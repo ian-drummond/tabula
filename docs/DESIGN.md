@@ -1,7 +1,7 @@
-# Tabula design guide
+# Second Thoughts design guide
 
 This is the standard every interface change is checked against. It comes from the November 2026 design review
-(the "Tabula, refined" artifact). If a change and this guide disagree, either the change adapts or the guide is
+(the "Tabula, refined" artifact, from before the app was renamed). If a change and this guide disagree, either the change adapts or the guide is
 updated on purpose, in the same pull request, with a reason. Never quietly.
 
 ## Principles
@@ -87,11 +87,12 @@ All defined at the top of the stylesheet in `index.html`. Components use tokens 
   colours computed from data: sphere colours and avatar colours.
 - **Type:** UI font is the system font. Sizes: 30 display (full-page titles), 22 title, 17 heading, 15 body,
   13 secondary, 12 label, 11.5 footnote, 10 micro (avatar initials only): `--t-display --t-title --t-head --t-body
-  --t-small --t-label --t-foot --t-micro`. Classes `.t-title .t-head .t-body .t-small .t-foot` apply them in markup.
+  --t-small --t-label --t-foot --t-micro`, plus `--t-brand` (28, the logo wordmark only). Classes `.t-title
+  .t-head .t-body .t-small .t-foot` apply them in markup.
   The only literal size is 16px on phone form fields, which stops iOS zooming in. Weights 400, 500, 600, 700
   only. No all-caps labels.
 - **Writing font:** `--font-write`, `--font-title`, `--write-size` apply only to writing (editors, page titles).
-  The interface never changes font.
+  The interface never changes font. The one exception is the logo wordmark and tagline, which use `--font-title`.
 - **Space:** 4, 8, 12, 16, 24, 32, 48 (`--s1` to `--s7`).
 - **Shape and depth:** `--r1` chips, `--r2` controls, `--r3` cards and rows, `--r4` sheets; `--sh1` raised,
   `--sh2` popovers and sheets; `--edge` for outlines. These come from the Surface setting.
@@ -101,6 +102,9 @@ All defined at the top of the stylesheet in `index.html`. Components use tokens 
 Settings › Appearance holds exactly these: Theme, Light/Dark/Automatic, Accent, Writing font, Text size,
 Surface, Default density.
 
+- **Accent** presets: Theme, Rubric, Blue, Purple, Pink, Red, Orange, Yellow, Green, Graphite. Rubric (light
+  `#a8322d`, dark `#e27a70`) is the default for a device with no saved setting. The logo caret follows the
+  accent, so the brand never adds a colour of its own.
 - **Themes** (`data-palette`): Classic, Codex, Dusk ship first. Harbor, Sage and Highlighter are designed and can
   be added as one token block each. A theme changes color only, plus a suggested font and surface.
 - **Fonts** (`data-font`): System, New York, Literata, Newsreader, Rounded, Plex Mono, Hyperlegible.
@@ -110,6 +114,26 @@ Surface, Default density.
 - **Density:** Comfortable or Compact, switched from the toolbar, remembered per list. Changes row padding and
   whether metadata sits beside the title. Never text size, icons or control positions.
 - **No appearance setting may change layout, spacing, control size, icon shapes or where controls sit.**
+
+## Brand
+
+- **One source for the name.** `src/brand.ts` exports `APP_NAME` and `TAGLINE`. Interface code, the manifest and
+  the logo read them; nothing else hard-codes the name.
+- **One logo component.** `src/components/Logo.tsx` (React) and `src/components/logo.ts` (markup for code that
+  builds HTML strings) draw the same mark: a baseline and a caret. Variants are `mark` and `lockup` (mark plus
+  wordmark). The stroke gets thicker as the mark gets smaller so it holds at 16 px. A mark that stands alone has a
+  label; a mark beside the name is hidden from screen readers.
+- **Colour comes from the app.** The baseline follows the text colour and the caret follows the accent, so the
+  logo recolours when the accent changes. There is no brand colour. Rubric is an ordinary accent preset. Do not
+  add brand colours or brand tokens. The wordmark and tagline use the writing font at `--t-brand`.
+- **Where it may appear:** the sign-in screen (lockup and tagline), the Account panel (mark, name and version),
+  and the sidebar header (mark only). Not in the toolbar, not in the phone tab bar, no About sheet. The sidebar
+  mark must not compete with New or add a section.
+- **Icons.** The favicon, touch icon and manifest icons are image files with fixed colours, which is allowed
+  because they live outside the stylesheet. `theme-color` in `index.html` is a literal by necessity.
+- **Microcopy** is limited to three places: the empty Today (the tagline, with the Events, Tasks and Notes
+  sections collapsed to one line each so new items are one click away), the migration confirmation
+  ("Carried forward.") and the Review page title ("Read it again."). Add more only when asked.
 
 ## Copy
 
@@ -126,4 +150,4 @@ deliberately.
 - Does it use only tokens (no new hex colors, font sizes, radii, shadows)? `npm run check:design` must pass.
 - Does it work in every theme, light and dark, every surface, both densities, and at phone width?
 - Is there still at most one primary button on the screen?
-- Would someone who learned the rest of Tabula find it where they expect?
+- Would someone who learned the rest of the app find it where they expect?
