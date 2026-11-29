@@ -1,0 +1,17 @@
+# Known issues
+Remove a line when fixed.
+
+## Environment limits (what a Claude session cannot do)
+- Cannot sign in to the live app, Supabase or Vercel; deploys and dashboard settings are manual steps for the owner.
+- iOS builds and signing need a Mac (relevant only if the phone app uses Capacitor).
+
+## Code
+- `npm run lint` passes with warnings, all in the legacy `public/legacy/app.js`.
+- No tests and no `npm test` script yet (`vitest` is installed).
+- Deleting a record erases it for good; the `deleted_at` column exists but is unused (soft delete is planned).
+- A failed save leaves the on-screen copy changed until reload; two devices can silently overwrite each other.
+- No offline support: nothing loads without a connection.
+
+## Process
+- No CI: build, lint and `check:design` run only when someone runs them.
+- The database schema is applied by hand in the Supabase SQL editor; there is no `supabase/config.toml`.

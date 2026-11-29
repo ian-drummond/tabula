@@ -1,32 +1,19 @@
-# Second Thoughts
+# Start here
 
-Personal planner and journal (GTD + bullet journal + commonplace book). Vite + TypeScript shell in `src/`,
-the original app in `public/legacy/app.js`, Supabase for data. See `README.md` for setup.
+1. Read `AGENTS.md` (binding rules, including the design guide; nested `AGENTS.md` files apply inside their folders).
+2. Read `docs/STATE.md` (where we are now) and skim `docs/PRODUCT.md` if the product is new to you.
+3. Open work is in `roadmap.md`. Known quirks: `docs/known-issues.md`. Settled decisions: `docs/decisions.md`. File map: `docs/README.md`.
 
-## Design guide is binding
+Reply style and other working preferences are in `docs/STATE.md` under "Working preferences". Follow them.
 
-`docs/DESIGN.md` is the style and design guide. Every interface change must follow it.
+## Before you finish any session that changed code, content, or decisions
+Do the end-of-session routine in `docs/README.md` without being asked:
+- rewrite `docs/STATE.md`;
+- tick and delete finished items in `roadmap.md`, add new open ones;
+- log decisions in `docs/decisions.md`;
+- put new standing rules in `AGENTS.md` (never status or dates of work);
+- note new quirks in `docs/known-issues.md`.
 
-- Read `docs/DESIGN.md` before any change to markup, CSS or interface code.
-- When a request would break the guide (another button on a page, a new kind of popup, a one-off color or size,
-  emoji in the interface, a control that changes layout per theme), say so before building it. Name the rule,
-  explain the cost, and propose a version that fits: a menu item, View options, Settings, or reusing an
-  existing component. Build the off-guide version only if the user still wants it after hearing that, and then
-  update `docs/DESIGN.md` in the same change so the guide stays true.
-- Run the guide's "Checklist for any UI change" on your own changes before calling them done.
-- Use only the tokens at the top of the stylesheet in `index.html`. Text on an accent fill uses `--on-accent`.
+Commit these with the work. A Stop hook reminds you once if source files changed but `docs/STATE.md` did not.
 
-## Commands
-
-- `npm ci` then `npm run build` (type-check and build). `npm run dev` for local work.
-- `npm run lint` passes; the remaining warnings are in the legacy `public/legacy/app.js`.
-- `npm run check:design` fails if a colour or font size bypasses the tokens. Run it after any interface change;
-  it must pass before a change is done.
-
-## Code
-
-- Appearance settings (theme, mode, accent, font, text size, surface, density) live in `src/appearance.ts`,
-  with a small inline script in `index.html` that applies them before first paint.
-- Sign-in, password reset and the Account panel live in `src/auth.ts`. Messages there must never reveal whether
-  an email has an account.
-- Over time, parts of `public/legacy/app.js` move into typed modules in `src/`.
+Never include status in this file; it is loaded every session.

@@ -1,0 +1,34 @@
+# Current state
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-11-29.
+
+## Where we are
+- Product: see docs/PRODUCT.md. Version: read it from `package.json`.
+- Most recent work: app renamed to Second Thoughts; design system phases 1 to 5 and brand pieces done
+  (`docs/DESIGN.md`); safety, quality and phone-app plan written (`docs/product/plan-safety-quality-phone.md`).
+- This session: adopted the docs standard (this restructure).
+- Branches: sessions work on their assigned `claude/…` branch; one small change per pull request; no PR unless asked.
+
+## In progress
+- Nothing mid-flight; all work committed once the docs-standard change is pushed.
+
+## Waiting on the owner (manual)
+See roadmap.md §1.
+
+## Next, in order
+1. Phase 0 housekeeping (roadmap §1 and §2).
+2. CI (2.1), then test setup (2.2).
+3. Failed saves (1.3), soft delete (1.2), then automatic backup (1.1).
+Full order and sizes: `docs/product/plan-safety-quality-phone.md`.
+
+## Known issues
+See docs/known-issues.md. Most important: no soft delete or backup yet, failed saves are not undone, no CI or tests.
+
+## Working preferences (from the owner)
+- Short replies; even terser in voice chats. Offer follow-up suggestions or clarifying questions where needed.
+- At the start of a task, if a different model or effort level would clearly fit better, say so in one line with the
+  principle behind it, then wait for approval. Say nothing if the current setup fits. No coaching for simple questions.
+- Subagents: use them automatically, on a model suited to the sub-task, for clearly parallel low-risk work (research,
+  bulk lookups, independent drafts), and say in one line what was delegated. For costly, destructive, hard-to-reverse
+  or nuance-dependent work, recommend the split and wait for approval. Pass these preferences into every handoff.
+- Never touch any Veracross accounts or material.
+- Interface changes follow `docs/DESIGN.md` (see AGENTS.md).
