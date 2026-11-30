@@ -1185,6 +1185,8 @@ function sphereModal(mode,sel){
 const MAINT_DEF=()=>({snz:{},ign:{},skip:{},cfg:{},custom:[],declined:{},pace:5,rv:{last:false,rel:false,ctx:false,type:false},daily:{d:"",n:{},b:{}},enrich:"suggest",lastEnrich:"",gmailGuess:{},gmailTried:{},mine:"suggest",lastMine:"",mined:[],minedSeen:[]});
 S.maint=S.maint||MAINT_DEF();
 S.dpan={att:true,rev:false};try{const x=JSON.parse(localStorage.getItem("bj_dpan")||"null");if(x)S.dpan={...S.dpan,...x}}catch(e){}
+S.dpan.rev=false;/* the review list always starts closed */
+try{S.attOff=localStorage.getItem("bj_attoff")==="1"}catch(e){S.attOff=false}
 const MN_SNZ=14*864e5;
 const mIgn=k=>!!S.maint.ign[k]||(S.maint.skip&&S.maint.skip[k]>Date.now());
 const mSnoozed=c=>!!S.maint.snz[c]&&Date.now()-S.maint.snz[c]<MN_SNZ;
@@ -1432,7 +1434,7 @@ function revRow(c){if(c.err)return`<div class="nrow"><div class="nmid"><b>${esc(
   return`<div class="nrow"><div class="nmid"><b>${esc(c.title)}</b><div class="mute">${esc(c.sub)}</div></div><span class="nnum">${c.n}</span><button ${tgt}>Review</button><button class="lnk" data-act="mign" data-c="${c.id}" title="Hide this for 14 days">Ignore</button></div>`}
 function attStrip(d,nProps){
   /* one quiet banner instead of two panels (docs/DESIGN.md: summary before detail) */
-  d=d||today();
+  d=d||today();if(S.attOff)return"";
   const att=attentionItems().filter(x=>!(x.act==="setup"&&!x.daily)&&x.act!=="dupes"&&!(x.act==="triage"&&x.k==="stale")&&x.go!=="colls");
   const all=maintCats(),rev=all.filter(c=>!mSnoozed(c.id)),snz=all.length-rev.length,o=S.dpan;
   const chip=x=>`<button class="att-i${x.hot?" hot":""}" ${x.go?`data-go="${esc(x.go)}"`:`data-act="${x.act}"${x.d?` data-d="${x.d}"`:""}${x.k?` data-k="${x.k}"`:""}`} title="${esc(x.sub||"")}">${x.n!=null?`<b>${x.n}</b>`:""}${esc(x.title)}</button>`;
@@ -2543,6 +2545,7 @@ function paintTop0(){
     +mi("mdmode","Show raw Markdown",S.mdMode==="markdown")
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
+    +(S.view==="daily"?`<hr>`+mi("attoff","Show Review Banner",!S.attOff)+(S.attOff?mi("setup","Review Today",null,` data-d="${S.date}"`):""):"")
     +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+mi("exportmd","Export…")+`</div>`;
   paintBnav();
 }
@@ -2807,6 +2810,7 @@ document.addEventListener("click",async e=>{
     case"mig":if(it)openMigrate(it);break;
     case"drop":if(it){it.status="dropped";it.droppedOn=today();await saveItem(it)}break;
     case"stale":S.filt["list-tasks"]={carried:"3+ times"};S.tabs["list-tasks"]="Open";location.hash="#list:tasks";break;
+    case"attoff":S.attOff=!S.attOff;try{localStorage.setItem("bj_attoff",S.attOff?"1":"0")}catch(e){}paintTop();paintContent();break;
     case"setup":setupDay(el.dataset.d||S.date);break;
     case"findmore":findMore(S.view,S.arg);break;
     case"backfill":openBackfill(S.date);break;

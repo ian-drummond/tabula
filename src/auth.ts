@@ -8,7 +8,7 @@
 import { supabase } from "./supabase";
 import { APP_NAME, TAGLINE } from "./brand";
 import { logoLockupHtml, logoMarkSvg } from "./components/logo";
-import { VERSION } from "./version";
+import { VERSION, BUILD_ID } from "./version";
 
 const MIN_PW = 10;
 const MAX_PW = 72; // the hashing Supabase uses ignores anything longer
@@ -199,7 +199,7 @@ export async function openAccount() {
       <button class="pri">Change Password</button></form>
     <section><h3>Sign out</h3><div class="acct-out"><button type="button" class="warn" data-out="local">Sign Out</button><button type="button" class="warn" data-out="global">Sign Out Everywhere</button></div>
       <p class="apx-note">Sign Out Everywhere also signs out your other devices and browsers.</p></section>
-    <p class="acct-app">${logoMarkSvg({ size: 24, decorative: true })}<span>${esc(APP_NAME)} · Version ${esc(VERSION)}</span></p>
+    <p class="acct-app">${logoMarkSvg({ size: 24, decorative: true })}<span>${esc(APP_NAME)} · Version ${esc(VERSION)} · Build ${esc(BUILD_ID)}</span></p>
   </div>`;
   wireShowButtons(dialog);
   dialog.querySelector("[data-close]")!.addEventListener("click", () => dialog!.close());
