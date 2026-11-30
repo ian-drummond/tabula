@@ -2,9 +2,7 @@
 Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete it in the same change. Items marked **(confirm)** look done but were never ticked. Detail for each item: `docs/product/plan-safety-quality-phone.md`.
 
 ## 1. Manual steps waiting on the owner
-- Enable People API, add the contacts scope, redeploy the `google` function, reconnect Google (see the end of `docs/product/guide-google-setup.md`).
-- Deploy the Google sign-in: run the migration and deploy the two functions (Part 6 of `docs/product/guide-google-setup.md`), then press Connect Google on the Data page.
-- Google Cloud project and OAuth client for the Google connector (click-by-click steps in `docs/product/guide-google-setup.md`).
+- Redeploy the `google` Edge Function with the calendar, Gmail and contacts code, then Disconnect and Connect Google on the Data page (see the end of `docs/product/guide-google-setup.md`). The People API and contacts permission are already added.
 - **(confirm)** Run `supabase functions deploy ai` so the live function uses the new name; test an AI call.
 - **(confirm)** After renaming the Vercel project, update the preview Redirect URL pattern in Supabase and in the README.
 - Decide the backup repo name (`second-thoughts-data` suggested) and create a GitHub token limited to that repo.
@@ -26,11 +24,9 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Fuzzy dates in more places: daily log pages and filters still treat an approximate date as its middle day; sorting by exact time ignores them.
 - People as a story over time (see section 8 of `docs/product/smart-capture-and-sweeps.md`): the interview is just a journal note that is read and linked; make the person page lead with a timeline by default; show derived items on the original note's page; Find more for Gmail mentions.
 - LinkedIn Connections export import, and paste-a-profile, to enrich people (no logging in to LinkedIn or Facebook: against their terms and a security risk).
-- Smart capture and living reviews (ideation first): `docs/product/smart-capture-and-sweeps.md`. Includes the ignored state, guided Inbox review, attachments and customizable sweeps.
-- Google connector, then attachment storage choice (in app, Drive, or link only): `docs/product/plan-google-and-attachments.md`. Waits on the owner steps listed there. Evernote follows the same pattern.
-- Smart capture leftovers: suggest new organizations and spheres from a capture; Drive upload once Google is connected; smarter sweep suggestions from the AI (today they are fixed rules).
+- Drive: store attachments in the owner's Drive (needs the `drive.file` scope already granted) and read existing files (needs one more permission). Evernote connection follows the same pattern as Google.
+- Smart capture leftovers: suggest new spheres from a capture; smarter sweep suggestions from the AI (today they are fixed rules); other pop-ups that keep their open state only in the page.
 - Search using the database full-text index (only if search feels slow).
-- Google Calendar and Evernote connections (`mcp` is off).
 - Moving `public/legacy/app.js` into typed modules in `src/`, each piece with a test first.
 - Phone app Option B (Capacitor) if notifications, share sheet or biometric lock are wanted.
 - CHANGELOG.md.
@@ -39,7 +35,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 1. Backup repo name.
 2. Daily AI call limit.
 3. What to do with the `deep` model tier.
-4. Google Calendar, Evernote, or neither.
+4. Evernote: connect it, or leave it.
 5. App Store distribution (Option B) or home-screen install (Option A).
 
 ## 5. Verification backlog (things Claude cannot check itself)
