@@ -639,7 +639,7 @@ async function captureToInbox(text,day,sphere,dictated,preset,files){
   const rule=trustRule("quick:"+p.kind);
   if(rule&&rule.on&&!p.unknown.filter(n=>!isIgnored(n)).length){await acceptProp(prop.id,1,{auto:true});toast("Filed as "+(p.kind==="event"?"an event":"a "+p.kind)+" (auto-file is on). Undo it from the Inbox, Filed for you.",5000);render();return}
   S.inboxTab="New";S.inboxFocus=prop.id;
-  const worthAi=S.sample&&c&&!preset&&(wordsOf(text)>=14||/\n/.test(text.trim())||(text.match(/[.!?](\s|$)/g)||[]).length>=2);
+  const worthAi=S.sample&&c&&!preset;
   toastGo(worthAi?"Saved to your Inbox. Reading it more closely…":"Saved to your Inbox as "+(p.kind==="event"?"an event":"a "+p.kind)+".","Review it",()=>{S.inboxFocus=prop.id;location.hash="#review";setTimeout(()=>{const e=document.querySelector('[data-pid="'+prop.id+'"]');if(e)e.scrollIntoView({block:"center"})},150)},12000);
   render();
   if(worthAi)await reviseCapture(c.id,"",{quiet:true});
@@ -651,14 +651,14 @@ async function reviseCapture(capId,fix,o){
   S.capBusy=capId;render();
   let text=cap.text;
   if(fix&&fix.trim())text+="\n\n---\nThe owner looked at my first reading and says: "+fix.trim()+"\nMy current reading (JSON): "+JSON.stringify(old.map(p=>({kind:p.item.kind,text:p.item.text,date:p.item.date,due:p.item.due||null,list:p.item.list||null,people:p.tagPeople||[]})))+"\nRe-read the original text above the line and apply the correction. Output the full corrected set.";
-  const day=cap.day||today(),lo=addDays(day,-10),hi=addDays(day,45),evs=V().filter(i=>i.kind==="event"&&i.date>=lo&&i.date<=hi).slice(0,120);
+  const day=cap.day||today(),lo=addDays(day,-400),hi=addDays(day,400),evs=V().filter(i=>i.kind==="event"&&!i.archivedAt&&i.date>=lo&&i.date<=hi).sort((a,b)=>Math.abs(pd(a.date)-pd(day))-Math.abs(pd(b.date)-pd(day))).slice(0,150);
   let res=null;
   try{res=await engineRun({type:"quick",text,day,events:evs,what:"a quick entry typed or dictated into a planner"})}catch(e){res=null}
   S.capBusy=null;
   if(!res||!(res.outputs||[]).length){if(!o.quiet||fix)toast("I couldn't re-read that. Your first reading is still in the Inbox.",5000);render();return}
   const keepFocus=old.find(p=>p.id===S.inboxFocus);
   for(const p of old){S.props=S.props.filter(x=>x.id!==p.id);await del("props",p.id)}
-  const r=await engineFile(res.outputs,{type:"quick",day:cap.day,src:cap.src||{name:"Quick add"},capture:cap.id,sphere:null,reason:fix?"Revised with your correction":"Read by AI from your entry",evIds:new Set(evs.map(e=>e.id))});
+  const r=await engineFile(res.outputs,{type:"quick",day:cap.day,src:cap.src||{name:"Quick add"},capture:cap.id,sphere:null,reason:fix?"Revised with your correction":"Read by AI from your entry",origText:cap.text,evIds:new Set(evs.map(e=>e.id))});
   if(keepFocus){const np=S.props.find(p=>p.capture===capId&&p.status==="pending");if(np)S.inboxFocus=np.id}
   if(!r.n&&!r.auto){toast("Everything in it is already in your journal.",5000)}
   else toast(r.n>1?"Split into "+r.n+" pieces for your review.":fix?"Updated.":"Done reading. One piece to review.",4000);
@@ -3525,7 +3525,7 @@ const ENG_GUIDE={
   import:`This is imported journal text or notes. Split text that covers several days, topics or to-dos into separate outputs; every meaningful passage becomes exactly one output (a note unless it is clearly a task or an event). "text" = its first line or sentence VERBATIM; "detail" = the rest of that passage VERBATIM. Omit nothing meaningful. Infer each output's day from the text (dates, weekdays, "last week" relative to context); use null when it can't be determined.`};
 ENG_GUIDE.evernote=ENG_GUIDE.import;
 ENG_GUIDE.email="This is one email the owner received. Be strict. Create a task only when the owner must do something or reply (list \"next\"), or when someone owes the owner something (list \"waiting\", text \"Name to ...\", \"who\" = that name). Create an event only for a meeting, appointment or deadline with a stated date. Skip newsletters, receipts, notifications, marketing, automated messages and anything that needs no action: return an empty outputs list. Never create a note. At most 3 outputs.";
-ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. Put in \"detail\" nothing that repeats \"text\".";
+ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. A task is something to DO, even when it mentions an event: \"Edit photos from the holiday pops show\" is a task about an event, never the event itself. An event is something that happens at a time. If a task or note refers to a specific event, put that event's id from the existing events list in \"events\"; if it names a specific event that is not in the list, set \"mentionsEvent\" to the event's name. Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. Put in \"detail\" nothing that repeats \"text\".";
 async function engineRun(o){
   if(!S.sample)return null;
   const type=ENG_GUIDE[o.type]?o.type:"import",day=o.day||null,me=selfName();
@@ -3533,6 +3533,7 @@ async function engineRun(o){
   const ppl=S.people.slice(0,250).map(p=>p.name+(p.rel?" ("+p.rel+")":"")).join("; ");
   const evl=(o.events||[]).map(e=>e.id+"|"+e.date+"|"+(e.time||"")+"|"+cleanTitle(e).t.slice(0,70)).join("\n");
   const colls=S.colls.map(c=>c.name);
+  const fixEx=o.type==="quick"?((S.trust&&S.trust.fixes)||[]).filter(f=>f.text).slice(-12).map(f=>"- \""+f.text+"\" was read as "+f.from+" but the owner changed it to "+f.to).join("\n"):"";
   const text=String(o.text||""),chunks=[];for(let i=0;i<text.length;i+=12000)chunks.push(text.slice(i,i+12000));
   const res={title:"",sphere:null,people:[],outputs:[]},seen=new Set();
   for(let ci=0;ci<chunks.length;ci++){
@@ -3542,7 +3543,7 @@ Known people (when someone is the same person, use this exact full name): ${ppl|
 Existing events near that date (id|date|time|title):
 ${evl||"(none)"}
 Existing collections: ${JSON.stringify(colls)}
-${ENG_GUIDE[type]}
+${ENG_GUIDE[type]}${fixEx?"\nHow the owner corrected earlier readings of similar entries (learn from these):\n"+fixEx:""}
 Rules for every output: when the writer is vague about when something happened (a year, a season, a month, \"around 2011\"), set \"date\" to YYYY or YYYY-MM and add \"datePrec\":\"year|month|season\", \"dateText\":\"their words\" and \"dateApprox\":true when they say around; copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted.
 Return JSON {"title":"short descriptive title for the whole text, max 8 words","sphere":"best sphere or null","people":["people mentioned, full name if known"],"outputs":[{"kind":"task|event|note","list":"next|waiting|someday or empty","text":"title line","detail":"Markdown, verbatim where it comes from the text, or empty","date":"YYYY-MM-DD or null","due":"YYYY-MM-DD or null","dueGuess":true,"time":"e.g. 7:00 AM-12:00 PM, or empty","sphere":"one of the spheres or null","people":["names"],"who":"for waiting tasks the owner's name as spoken, else empty","uncertain":false,"match":"id of an existing event when this output IS that event, else empty","events":["ids of existing events it relates to"],"collections":["existing or sensible new collection names"],"quote":"…","confidence":0.8}]}. If there is nothing, return an empty outputs list.\n\nTEXT:\n${chunks[ci]}`);
     if(!out)continue;
@@ -3583,9 +3584,9 @@ async function engineFile(outs,o){
     const why=engDup(item,quote,o.src,o.parent);if(why){r.dup++;continue}
     const key=engKey(o.type,kind,item.list),conf=Math.max(0,Math.min(1,Number(x.confidence)||0.5));
     const newPeople=people.filter(n=>!engKnown(n));
-    const p=await addProp({kind:"add",date,src:o.src,parent:o.parent||null,capture:o.capture||null,srcType:o.type,ruleKey:key,quote,confidence:conf,dueGuess:kind==="task"&&!!item.due&&x.dueGuess!==false,
+    const p=await addProp({kind:"add",date,src:o.src,parent:o.parent||null,capture:o.capture||null,...(o.origText?{original:o.origText,guessKind:kind}:{}),srcType:o.type,ruleKey:key,quote,confidence:conf,dueGuess:kind==="task"&&!!item.due&&x.dueGuess!==false,
       reason:(o.reason||"From "+((o.src&&o.src.name)||"text"))+(kind==="task"&&x.list==="waiting"?" · waiting on "+(x.who||"someone"):"")+(x.uncertain?" · owner unclear, check":"")+(okDate(x.date)||kind!=="note"||o.day?"":" · day not found, check it"),
-      ignoreGuess:(o.type==='meeting'||o.type==='evernote')?people.filter(n=>!engKnown(n)):[],tagPeople:people,tagEvents:[],tagColls:(Array.isArray(x.collections)?x.collections:[]).map(String).filter(Boolean).slice(0,4),item});
+      ignoreGuess:(o.type==='meeting'||o.type==='evernote')?people.filter(n=>!engKnown(n)):[],...(kind!=="event"&&(item.events||[]).length?{linkEvents:item.events}:{}),...(kind!=="event"&&!(item.events||[]).length&&x.mentionsEvent?{eventOffer:{title:String(x.mentionsEvent).slice(0,100)}}:{}),tagPeople:people,tagEvents:[],tagColls:(Array.isArray(x.collections)?x.collections:[]).map(String).filter(Boolean).slice(0,4),item});
     const rule=trustRule(key);
     if(rule&&rule.on&&conf>=0.6&&!newPeople.length&&!/veracross/i.test(sphere)&&!x.uncertain){await acceptProp(p.id,1,{auto:true});r.auto++}else r.n++}
   return r}
@@ -3621,7 +3622,7 @@ function ctypePanel(x){const types=ctypeList();
 const headOf=t=>(String(t).toLowerCase().match(/[a-z']{2,}/)||[""])[0];
 /* remember when the owner changes what a quick add was read as; after two like corrections the guess changes */
 async function noteCorrection(p,to){const from=p&&p.guessKind;if(!from||!to||from===to||!p.original)return;
-  const h=headOf(p.original);if(!h)return;S.trust.fixes=[...(S.trust.fixes||[]).filter(f=>!(f.head===h&&f.from===from&&f.to===to&&Date.now()-f.at<1000)).slice(-79),{head:h,from,to,at:Date.now()}];p.guessKind=to;await saveTrust()}
+  const h=headOf(p.original);if(!h)return;S.trust.fixes=[...(S.trust.fixes||[]).filter(f=>!(f.head===h&&f.from===from&&f.to===to&&Date.now()-f.at<1000)).slice(-79),{head:h,from,to,text:String(p.original).slice(0,90),at:Date.now()}];p.guessKind=to;await saveTrust()}
 function learnedKind(t,kind){const h=headOf(t);if(!h||!S.trust)return null;const f=(S.trust.fixes||[]).filter(x=>x.head===h&&x.from===kind);
   const to=["task","event","note"].find(k=>f.filter(x=>x.to===k).length>=2);return to?{kind:to,why:"you changed entries starting with “"+h+"” from "+kind+" to "+to+" before"}:null}
 async function saveTrust(){try{await S.db.doc("meta/trust").set(S.trust)}catch(e){}}

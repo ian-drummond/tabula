@@ -34,5 +34,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 
 ## Process
 
+- **Fix the logic, not the instance.** When the owner reports a wrong result (a task filed as an event, a bad guess),
+  the example is only evidence. Change the general behaviour: the AI prompt or guide, the rules, or the learning from
+  corrections. Add the example to `docs/product/capture-examples.md` so it stays covered, and say in the reply which general
+  rule changed. Never fix one record or one phrase and stop.
+
 - One small change per pull request, so each is easy to check and to undo.
 - Nothing touches existing user data without a backup first.
