@@ -3,6 +3,7 @@ One line per decision, newest first. Rules the code must follow go in AGENTS.md;
 
 | Date | Decision | Detail |
 |---|---|---|
+| 2026-11-30 | All quick adds (capture box, inline add boxes, monthly-log add) go through the Inbox; AI re-read runs only for longer entries (14+ words, several sentences or lines). | `docs/product/smart-capture-and-sweeps.md` |
 | 2026-11-30 | Smart capture: the AI always asks (Inbox proposal), then learns through the existing auto-file rules (5 clean accepts offers auto-file per kind). Attachments get a per-owner storage choice: in the app, own Google Drive, or link only. | `docs/product/plan-google-and-attachments.md` |
 | 2026-11-30 | Density switch moves into the More menu; quick add defaults to a note, not a task, when there is no action cue. | `docs/DESIGN.md` |
 | 2026-11-30 | Smart capture, ignored items and customizable sweeps are designed before built. | `docs/product/smart-capture-and-sweeps.md` |

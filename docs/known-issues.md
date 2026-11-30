@@ -19,4 +19,5 @@ Remove a line when fixed.
 - Compact density only changes rows, panels and tiles; some pages may still look unchanged.
 - Weekly review "Pick date…" asks for typed YYYY-MM-DD, not a date picker.
 - Smart capture step 1 is untested in a browser; check quick add, the Review link, Edit, and Confirm on a real session.
-- Inline add boxes (per list or sphere) still add directly, not through the Inbox.
+- Smart capture step 2 is untested in a browser, and the AI re-read depends on the `ai` edge function being deployed.
+- The correction box does not yet learn from corrections or link and merge with existing items.

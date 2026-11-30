@@ -576,9 +576,9 @@ async function addQuick(txt,date,sphereOverride,preset){
 }
 
 /* ---------- smart capture, step 1: the raw entry is kept, a proposal waits in the Inbox ---------- */
-async function captureToInbox(text,day,sphere,dictated){
+async function captureToInbox(text,day,sphere,dictated,preset){
   const c=await saveCapture(text,{type:"quick",src:{name:"Quick add",loc:dictated?"dictated":"typed"},day});
-  const p=smartParse(text),base=day||today();
+  const p=smartParse(text,preset),base=day||today();
   const item={kind:p.kind,text:p.text,sphere:sphere||p.sphere||DEFAULT_SPHERE,star:p.star||undefined,date:base,created:Date.now(),history:[],src:{name:"Quick add"}};
   if(p.kind==="task"){item.due=p.when.date||base;item.logged=base;if(p.list)item.list=p.list;if(p.list==="someday")item.due=null}
   else if(p.kind==="event"){item.date=p.when.date||base;if(p.when.time)item.time=p.when.time;item.etype=guessEtype(item);item.etypeAuto=true}
@@ -588,9 +588,32 @@ async function captureToInbox(text,day,sphere,dictated){
   const rule=trustRule("quick:"+p.kind);
   if(rule&&rule.on&&!p.unknown.length){await acceptProp(prop.id,1,{auto:true});toast("Filed as "+(p.kind==="event"?"an event":"a "+p.kind)+" (auto-file is on). Undo it from the Inbox, Filed for you.",5000);render();return}
   S.inboxTab="New";S.inboxFocus=prop.id;
-  toastGo("Saved to your Inbox as "+(p.kind==="event"?"an event":"a "+p.kind)+".","Review it",()=>{S.inboxFocus=prop.id;location.hash="#review";setTimeout(()=>{const e=document.querySelector('[data-pid="'+prop.id+'"]');if(e)e.scrollIntoView({block:"center"})},150)},12000);
+  const worthAi=S.sample&&c&&!preset&&(wordsOf(text)>=14||/\n/.test(text.trim())||(text.match(/[.!?](\s|$)/g)||[]).length>=2);
+  toastGo(worthAi?"Saved to your Inbox. Reading it more closely…":"Saved to your Inbox as "+(p.kind==="event"?"an event":"a "+p.kind)+".","Review it",()=>{S.inboxFocus=prop.id;location.hash="#review";setTimeout(()=>{const e=document.querySelector('[data-pid="'+prop.id+'"]');if(e)e.scrollIntoView({block:"center"})},150)},12000);
+  render();
+  if(worthAi)await reviseCapture(c.id,"",{quiet:true});
+}
+/* the AI reads a capture again (optionally with the owner's correction) and replaces its pending proposals */
+async function reviseCapture(capId,fix,o){
+  o=o||{};const cap=(S.caps||[]).find(k=>k.id===capId);if(!cap||!S.sample){if(!o.quiet)toast("AI is not available here.");return}
+  const old=S.props.filter(p=>p.capture===capId&&p.status==="pending"&&p.item);
+  S.capBusy=capId;render();
+  let text=cap.text;
+  if(fix&&fix.trim())text+="\n\n---\nThe owner looked at my first reading and says: "+fix.trim()+"\nMy current reading (JSON): "+JSON.stringify(old.map(p=>({kind:p.item.kind,text:p.item.text,date:p.item.date,due:p.item.due||null,list:p.item.list||null,people:p.tagPeople||[]})))+"\nRe-read the original text above the line and apply the correction. Output the full corrected set.";
+  const day=cap.day||today(),lo=addDays(day,-10),hi=addDays(day,45),evs=V().filter(i=>i.kind==="event"&&i.date>=lo&&i.date<=hi).slice(0,120);
+  let res=null;
+  try{res=await engineRun({type:"quick",text,day,events:evs,what:"a quick entry typed or dictated into a planner"})}catch(e){res=null}
+  S.capBusy=null;
+  if(!res||!(res.outputs||[]).length){if(!o.quiet||fix)toast("I couldn't re-read that. Your first reading is still in the Inbox.",5000);render();return}
+  const keepFocus=old.find(p=>p.id===S.inboxFocus);
+  for(const p of old){S.props=S.props.filter(x=>x.id!==p.id);await del("props",p.id)}
+  const r=await engineFile(res.outputs,{type:"quick",day:cap.day,src:cap.src||{name:"Quick add"},capture:cap.id,sphere:null,reason:fix?"Revised with your correction":"Read by AI from your entry",evIds:new Set(evs.map(e=>e.id))});
+  if(keepFocus){const np=S.props.find(p=>p.capture===capId&&p.status==="pending");if(np)S.inboxFocus=np.id}
+  if(!r.n&&!r.auto){toast("Everything in it is already in your journal.",5000)}
+  else toast(r.n>1?"Split into "+r.n+" pieces for your review.":fix?"Updated.":"Done reading. One piece to review.",4000);
   render();
 }
+async function acceptCapture(capId){const ps=S.props.filter(p=>p.capture===capId&&isNew(p));for(const p of ps)await acceptProp(p.id,1);toast("Confirmed "+ps.length);render()}
 /* ---------- pages ---------- */
 function bySphere(items){const m=new Map();SPHERES.forEach(s=>m.set(s,[]));items.forEach(i=>{const s=i.sphere||DEFAULT_SPHERE;if(!m.has(s))m.set(s,[]);m.get(s).push(i)});return m}
 function prioChip(date){const n=V().filter(i=>isOpen(i)&&i.star&&i.date===date).length;return`<button class="chip ${n>CAP?"fl":"mu"}" data-act="prio" title="Show suggestions for what to prioritize" style="cursor:pointer">${n>CAP?"⚠ ":"★ "}${n} of ${CAP} priorities · ${n>CAP?"fix":n<CAP?"pick more":"full"}</button>`}
@@ -2048,7 +2071,6 @@ function propBody(p){
   else body=`<div><b>${esc(propLabel(p))}</b> ${p.item?`<span class="chip mu">${esc(p.item.kind||"note")}</span> ${esc(p.item.text)}`:""}</div>${p.item&&p.item.detail?`<div class="mute" style="white-space:pre-wrap">${esc(p.item.detail.slice(0,400))}${p.item.detail.length>400?"…":""}</div>`:""}${p.kind==="add"&&p.item&&p.status==="pending"?`<div class="row" style="gap:4px;flex-wrap:wrap"><span class="mute">People</span>${ppChips(p.tagPeople,true)}${ppAddBox()}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}</div><div class="row" style="gap:4px;flex-wrap:wrap"><span class="mute">Collections</span>${ppChips(p.tagColls,true,"colls")}${ppAddBox("colls")}</div>`:(p.tagPeople||[]).length||(p.tagColls||[]).length||(p.tagEvents||[]).length?`<div>${(p.tagPeople||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join("")}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}${(p.tagColls||[]).map(x=>`<span class="chip">📁 ${esc(x)}</span>`).join("")}</div>`:""}`;
   const lk=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` <a class="chip src" href="${esc(p.src.link)}" target="_blank" rel="noopener">⎘ Source</a>`:"";
   body+=(p.item&&p.item.kind==="task"&&p.item.due?`<div class="mute dsm">Due ${esc(shortDate(p.item.due))}${p.dueGuess?` <span class="chip mu" title="The AI guessed this date">guess</span>`:""}${p.item.list==="waiting"?" · waiting for":""}</div>`:"")+(p.quote?`<div class="pquote">“${esc(p.quote)}”${lk}</div>`:lk?`<div>${lk}</div>`:"");
-  if(p.original)body=`<div class="pquote">You wrote: “${esc(p.original.slice(0,600))}${p.original.length>600?"…":""}”</div>`+body;
   return body+`<div class="mute">${p.kind==="migrate"&&tgt?"Moves the existing task from "+esc(tgt.date)+" (no copy). ":""}${esc(p.reason||"")}${p.src&&p.src.name?` · source: ${esc(p.src.name)}${p.src.loc?" · "+esc(p.src.loc):""}`:""}</div>`;
 }
 function pageReview(){
@@ -2070,6 +2092,13 @@ function pageReview(){
     else if(tab==="Filed for you")btns=`<span class="mute">Auto-filed ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute">(removed)</span>`}`;
     else btns=`<span class="mute">Added to your journal</span>`;
     return`<div class="panel prop${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}"><div style="display:flex;gap:10px;align-items:flex-start">${tab==="New"?`<input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} style="margin-top:4px">`:""}<div style="flex:1;min-width:0">${propBody(p)}</div></div>${clar(p,tab)}<div class="row" style="margin-top:6px">${btns}</div></div>`};
+  if(tab==="New"){const bund=new Map(),rest=[];ps.forEach(p=>{const cp=p.capture&&(S.caps||[]).find(k=>k.id===p.capture&&k.type==="quick");if(cp){if(!bund.has(cp.id))bund.set(cp.id,{cp,list:[]});bund.get(cp.id).list.push(p)}else rest.push(p)});
+    if(bund.size){h+=`<div class="gt">From your entries <span class="c">${bund.size}</span></div>`;
+      [...bund.values()].sort((a,b)=>b.cp.at-a.cp.at).forEach(({cp,list})=>{const busy=S.capBusy===cp.id;
+        h+=`<div class="panel tint" style="--tc:var(--accent)" data-cap="${esc(cp.id)}"><div class="mute dsm">You wrote${cp.src&&cp.src.loc?" ("+esc(cp.src.loc)+")":""}</div><div class="pquote" style="white-space:pre-wrap">${esc(cp.text.slice(0,1200))}${cp.text.length>1200?"…":""}</div>
+        ${S.sample?`<div class="row" style="margin-top:6px"><input class="capfix" placeholder="${busy?"Reading it again…":"Tell me what to change, e.g. make that two tasks, the second due Friday"}" style="flex:1;min-width:200px" ${busy?"disabled":""}><button data-act="capfix" ${busy?"disabled":""}>${list.length&&!busy?"Revise":"Read"}</button></div>`:""}
+        <div class="row" style="margin-top:6px"><span class="mute">${list.length} piece${list.length===1?"":"s"} to review</span><span class="sp"></span>${list.length>1?`<button class="pri" data-act="capacc">Confirm all ${list.length}</button>`:""}</div></div>`+list.map(card).join("")})}
+    ps.length=0;rest.forEach(x=>ps.push(x));if(!rest.length&&bund.size)return h}
   if(grouped){const byd=new Map();ps.forEach(p=>{const k=p.date||"—";if(!byd.has(k))byd.set(k,[]);byd.get(k).push(p)});byd.forEach((a,d)=>{h+=`<div class="gt">${esc(d==="—"?d:dlabel(d))} <span class="c">${a.length}</span></div>`+a.map(card).join("")})}
   else h+=ps.map(card).join("");
   return h;
@@ -2515,7 +2544,7 @@ document.addEventListener("click",async e=>{
     case"imdir":S.imf=S.imf||{};S.imf.rev=!S.imf.rev;paintContent();break;
     case"cfdir":S.cf=S.cf||{};S.cf.rev=!S.cf.rev;paintContent();break;
     case"setthumb":{const it2=S.items.find(i=>i.id===el.dataset.id);if(it2){it2.thumb=el.dataset.iid;await saveItem(it2);paintContent()}break}
-    case"mq":{e.stopPropagation();const d=el.dataset.d,k=el.dataset.k;const t=await askText("New "+k+" on "+shortDate(d)+":","");if(t)await addQuick(t,d,undefined,k);break}
+    case"mq":{e.stopPropagation();const d=el.dataset.d,k=el.dataset.k;const t=await askText("New "+k+" on "+shortDate(d)+":","");if(t){if(S.db)await captureToInbox(t,d,undefined,false,k);else await addQuick(t,d,undefined,k)}break}
     case"evai":aiTypes();break;
     case"pmode":S.pf=S.pf||{};S.pf.mode=el.dataset.v;paintContent();break;
     case"mig":if(it)openMigrate(it);break;
@@ -2553,7 +2582,9 @@ document.addEventListener("click",async e=>{
     case"rejectall":for(const p of S.props.filter(p=>p.status==="pending"))await rejectProp(p.id,1);toast("Rejected");render();break;
     case"exportmd":exportMd();break;case"exportzip":exportZip(true);break;case"exportzipt":exportZip(false);break;case"exportjson":exportJson();break;case"snap":snapshot();break;
     case"evsearch":evSearch();break;case"evpull":evPull(el.dataset.nid,el.dataset.t);break;
-    case"qadd":{const i=el.closest(".quick").querySelector(".qa");const v=i.value,k=i.dataset.kind;i.value="";if(k)S.addIn=null;addQuick(v,undefined,undefined,k||undefined);break}
+    case"qadd":{const i=el.closest(".quick").querySelector(".qa");const v=i.value,k=i.dataset.kind;i.value="";if(k)S.addIn=null;if(v.trim()&&S.db)captureToInbox(v.trim(),S.view==="daily"?S.date:today(),i.dataset.sphere||undefined,false,k||undefined);else addQuick(v,undefined,undefined,k||undefined);break}
+    case"capfix":{const b=el.closest("[data-cap]"),i=b.querySelector(".capfix");const v=i.value;i.value="";reviseCapture(b.dataset.cap,v||"");break}
+    case"capacc":acceptCapture(el.closest("[data-cap]").dataset.cap);break;
     case"addin":S.addIn=S.addIn===el.dataset.k?null:el.dataset.k;paintContent();break;
     case"newitem":newSpec().go();break;
     case"theme":{const A=window.tabulaAppearance;if(A)A.open();break}
@@ -3050,13 +3081,14 @@ const ENG_SRC={journal:"journal entries",meeting:"meeting transcripts",import:"i
 const ENG_OUT={task:"Tasks",waiting:"Waiting-for items",event:"Events",note:"Notes"};
 const engKey=(type,kind,list)=>(ENG_SRC[type]?type:"import")+":"+(kind==="task"&&list==="waiting"?"waiting":kind);
 const engKeyLabel=k=>{const[a,b]=String(k).split(":");return(ENG_OUT[b]||b)+" from "+(ENG_SRC[a]||a)};
-const ENG_KEYS=["journal:task","journal:event","journal:note","meeting:task","meeting:waiting","meeting:event","import:task","import:event","import:note","evernote:task","evernote:event","evernote:note","quick:task","quick:event","quick:note"];
+const ENG_KEYS=["journal:task","journal:event","journal:note","meeting:task","meeting:waiting","meeting:event","import:task","import:event","import:note","evernote:task","evernote:event","evernote:note","quick:task","quick:waiting","quick:event","quick:note"];
 const okDate=s=>/^\d{4}-\d\d-\d\d$/.test(s||"");
 const ENG_GUIDE={
   journal:`This is a spoken or typed journal entry. It is already saved whole, so do not retell it. Pull out: events (things that happened or will happen that belong in a calendar log: meetings, outings, trips, appointments, calls, visits, including past ones the writer attended; set "match" when it is one of the existing events listed), tasks (things the writer says they need, plan or promised to do; waiting = someone else owes the writer something), and stand-alone notes only for a distinct topic worth its own note (an idea, a plan, a spec, a reflection), copied verbatim with Markdown structure. At most 12 events, 12 tasks and 5 notes.`,
   meeting:`This is a meeting transcript or meeting notes. Tasks: only real commitments that matter to the user: the user committed to it or was asked or assigned to do it (list "next"), or someone else committed to something the user relies on (list "waiting", text "Name to …", "who" = that name as spoken). Skip ideas, hypotheticals ("might", "could", "we should think about"), open discussion, things already done, and other people's tasks that don't involve the user. Speaker labels may be wrong; decide the owner from what was said and set "uncertain" true when unclear. Usually 3 to 10 tasks, at most 25. Events: only follow-up meetings or deadlines explicitly scheduled. No notes (the meeting gets its own summary).`,
   import:`This is imported journal text or notes. Split text that covers several days, topics or to-dos into separate outputs; every meaningful passage becomes exactly one output (a note unless it is clearly a task or an event). "text" = its first line or sentence VERBATIM; "detail" = the rest of that passage VERBATIM. Omit nothing meaningful. Infer each output's day from the text (dates, weekdays, "last week" relative to context); use null when it can't be determined.`};
 ENG_GUIDE.evernote=ENG_GUIDE.import;
+ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. Put in \"detail\" nothing that repeats \"text\".";
 async function engineRun(o){
   if(!S.sample)return null;
   const type=ENG_GUIDE[o.type]?o.type:"import",day=o.day||null,me=selfName();
@@ -3645,3 +3677,4 @@ async function boot(){
   subscribe();
 }
 boot();
+document.addEventListener("keydown",e=>{const t=e.target;if(e.key!=="Enter"||e.isComposing||!t||!t.classList||!t.classList.contains("capfix"))return;e.preventDefault();const b=t.closest("[data-cap]");if(!b)return;const v=t.value;t.value="";reviseCapture(b.dataset.cap,v)});
