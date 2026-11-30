@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
           singleEvents: "true", orderBy: "startTime", maxResults: String(Math.min(+p.pageSize || 50, 100)), timeZone: tz,
         });
         const j = await gget(tok, `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(String(p.calendarId))}/events?${q}`);
-        return json({ events: (j.items || []).map((e: any) => ({ summary: e.summary, status: e.status, start: e.start, end: e.end, htmlLink: e.htmlLink, attendees: (e.attendees || []).map((a: any) => a.displayName || a.email) })) });
+        return json({ events: (j.items || []).map((e: any) => ({ summary: e.summary, status: e.status, start: e.start, end: e.end, htmlLink: e.htmlLink, attendees: (e.attendees || []).map((a: any) => ({ name: a.displayName || "", email: a.email || "" })) })) });
       }
       return json({ error: "unknown calendar op" }, 400);
     }
