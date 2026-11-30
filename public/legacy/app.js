@@ -691,7 +691,7 @@ function evTtl(it,c,dl,o){
   const etbH=it.etype?`<span class="etb ${it.etypeAuto?"g":""}" title="${esc(etL(it.etype))}${it.etypeAuto?" (guessed)":""}">${esc(etL(it.etype))}</span>`:"";
   const notesH=!o.nonotes&&evNotes(it).length?`<span class="cb" data-act="edit" title="Notes attached to this event">✎ ${evNotes(it).length}</span>`:"";
   const dateH=o.showDate?` <span class="mute dsm">${esc(rel(it.date))}</span>`:"";
-  const sphH=it.sphere?`<span class="etb">${sphLabel(it.sphere)}</span>`:"";
+  const sphH=o.sphX!=null?o.sphX:(it.sphere?`<span class="etb">${sphLabel(it.sphere)}</span>`:"");
   const whoH=`<span class="wb ${wo?"o":"m"}" data-act="togwhose" role="button" aria-label="Toggle mine / not mine" title="${wo?"Not mine"+(it.whose?"":" (guessed from the title)")+" — click to mark as mine":"Mine"+(it.whose?"":" (assumed)")+" — click to mark as not mine"}">${wo?SVGI.userO:SVGI.userM}</span>`;
   const ttl=`<span data-act="edit">${mdTitle(it,c.t)}</span>`;
   if(o.grid)return`<div class="ttl eg"><span class="tm">${c.time?esc(c.time):""}</span><span class="tc">${sensH}${ttl}${notesH}${dateH}</span><span class="bd"><span class="wcol">${whoH}</span><span class="tcol">${o.sph?sphH:o.notype?"":etbH}</span></span></div>`;
@@ -843,7 +843,7 @@ function pageDaily(){
   /* day bar (docs/DESIGN.md): step through days, jump to a date; the toolbar owns Day/Week/Month/Year */
   let h=`<div class="daybar"><span class="seg"><button data-act="day" data-n="-1" title="Previous day" aria-label="Previous day">${ic("chev","flip")}</button><button data-act="day" data-n="0">Today</button><button data-act="day" data-n="1" title="Next day" aria-label="Next day">${ic("chev")}</button></span>
    <input type="date" class="dpick" value="${d}" data-act="pickday" aria-label="Go to a date">${S.range==="day"?"":`<b class="drange">${esc(title)}</b><span class="seg">${[["week","This week"],["next","Next week"]].map(([k,l])=>`<button data-act="range" data-v="${k}" class="${S.range===k?"on":""}">${l}</button>`).join("")}</span>`}
-   <span class="mute">Week ${weekNo(d)} · <a href="#month:${monthOf(d)}">${monthLog(d)}</a></span><span class="sp"></span>${S.range==="day"?prioChip(d):""}${S.busy?`<span class="mute">${esc(S.busy)}</span>`:""}</div>`;
+   <span class="mute">Week ${weekNo(d)} · <a href="#month:${monthOf(d)}">${monthLog(d)}</a></span><span class="sp"></span>${S.range==="day"?prioChip(d):""}${S.busy?`<span class="mute">${esc(S.busy)}</span>`:""}<button class="tbtn${S.attOpen?" on":""}" data-act="attopen" aria-expanded="${!!S.attOpen}" title="Things that need you">Review${(()=>{const n=attStrip(d,props.length,true);return n?` · ${n}`:""})()}</button><button class="tbtn${(S.copen&&S.copen.daily&&S.copen.daily.v)?" on":""}" data-act="dayview" aria-expanded="${!!(S.copen&&S.copen.daily&&S.copen.daily.v)}">${ic("viewopts")}<span>View</span></button></div>`;
   h+=attStrip(d,props.length)+(S.prioOpen&&S.range==="day"?prioPanel(d):"");
   const blank=S.range==="day"&&d===today()&&!S.addIn&&!(evsAll.length+tasks.length+done.length+notes.length);
   /* empty Today: the tagline, and the three sections collapsed to one line each; Add opens the full layout */
@@ -1182,7 +1182,7 @@ function sphereModal(mode,sel){
   setTimeout(()=>{const f=q("#sphnn");if(f)f.focus()},30);
 }
 /* ---------- dashboard: Needs your attention vs Needs review (maintenance sweeps) ---------- */
-const MAINT_DEF=()=>({snz:{},ign:{},skip:{},cfg:{},custom:[],declined:{},pace:5,rv:{last:false,rel:false,ctx:false,type:false},daily:{d:"",n:{},b:{}},enrich:"suggest",lastEnrich:"",gmailGuess:{},gmailTried:{},mine:"suggest",lastMine:"",mined:[],minedSeen:[]});
+const MAINT_DEF=()=>({snz:{},ign:{},skip:{},cfg:{},custom:[],declined:{},pace:5,calSphere:{},rv:{last:false,rel:false,ctx:false,type:false},daily:{d:"",n:{},b:{}},enrich:"suggest",lastEnrich:"",gmailGuess:{},gmailTried:{},mine:"suggest",lastMine:"",mined:[],minedSeen:[]});
 S.maint=S.maint||MAINT_DEF();
 S.dpan={att:true,rev:false};try{const x=JSON.parse(localStorage.getItem("bj_dpan")||"null");if(x)S.dpan={...S.dpan,...x}}catch(e){}
 S.dpan.rev=false;/* the review list always starts closed */
@@ -1432,15 +1432,16 @@ function maintCats(){
 }
 function revRow(c){if(c.err)return`<div class="nrow"><div class="nmid"><b>${esc(c.title)}</b><div class="mute" style="white-space:normal">${esc(c.sub)}</div></div></div>`;const tgt=c.go?`data-go="${esc(c.go)}"`:c.mrev?`data-act="mrev" data-c="${c.mrev}"`:`data-act="${c.act}"${c.k?` data-k="${c.k}"`:""}`;
   return`<div class="nrow"><div class="nmid"><b>${esc(c.title)}</b><div class="mute">${esc(c.sub)}</div></div><span class="nnum">${c.n}</span><button ${tgt}>Review</button><button class="lnk" data-act="mign" data-c="${c.id}" title="Hide this for 14 days">Ignore</button></div>`}
-function attStrip(d,nProps){
-  /* one quiet banner instead of two panels (docs/DESIGN.md: summary before detail) */
-  d=d||today();if(S.attOff)return"";
+function attStrip(d,nProps,countOnly){
+  /* one quiet banner instead of two panels (docs/DESIGN.md: summary before detail); closed until the Review button opens it */
+  d=d||today();if(!countOnly&&!S.attOpen)return"";
   const att=attentionItems().filter(x=>!(x.act==="setup"&&!x.daily)&&x.act!=="dupes"&&!(x.act==="triage"&&x.k==="stale")&&x.go!=="colls");
   const all=maintCats(),rev=all.filter(c=>!mSnoozed(c.id)),snz=all.length-rev.length,o=S.dpan;
   const chip=x=>`<button class="att-i${x.hot?" hot":""}" ${x.go?`data-go="${esc(x.go)}"`:`data-act="${x.act}"${x.d?` data-d="${x.d}"`:""}${x.k?` data-k="${x.k}"`:""}`} title="${esc(x.sub||"")}">${x.n!=null?`<b>${x.n}</b>`:""}${esc(x.title)}</button>`;
   const bits=att.map(chip);
   if(nProps)bits.push(`<button class="att-i" data-go="review"><b>${nProps}</b>Proposed</button>`);
   if(rev.length)bits.push(`<button class="att-i${o.rev?" on":""}" data-act="dpan" data-k="rev" aria-expanded="${!!o.rev}"><b>${rev.length}</b>To review</button>`);
+  if(countOnly)return att.reduce((n,x)=>n+(x.n!=null?x.n:1),0)+(nProps||0)+rev.length;
   const label=V().some(i=>i.date===d)?"Review "+(d===today()?"Today":shortDate(d)):"Set Up "+(d===today()?"Today":shortDate(d));
   return`<div class="att${bits.length?"":" calm"}"><div class="att-l">${bits.length?bits.join(""):`<span class="mute">Nothing needs you right now.</span>`}</div><button data-act="setup" data-d="${d}">${label}</button></div>`
    +(o.rev&&rev.length?`<div class="panel att-rev">${rev.map(revRow).join("")}${snz?`<div class="mute dsm" style="margin-top:var(--s2)">${snz} hidden for now · <button class="lnk" data-act="mrestore">Show</button></div>`:""}</div>`:"");
@@ -1831,7 +1832,7 @@ async function sweepPeople(){
   function open(sel){
     close();const r=sel.getBoundingClientRect();menu=document.createElement("div");menu.className="selmenu";
     menu.style.left=Math.max(4,Math.min(r.left,innerWidth-250))+"px";menu.style.top=Math.min(r.bottom+2,innerHeight-200)+"px";if(r.width>220)menu.style.minWidth=r.width+"px";
-    menu.innerHTML='<input placeholder="Type to filter…" autocomplete="off"><div class="opts"></div>'+(isSphSel(sel)?'<div class="sphft"><button type="button" data-sph="new">＋ New sphere…</button><button type="button" data-sph="edit">✎ Edit spheres…</button></div>':"");
+    menu.innerHTML='<input placeholder="Type to filter…" autocomplete="off"><div class="opts"></div>'+(isSphSel(sel)?'<div class="sphft"><button type="button" data-sph="new">New</button><button type="button" data-sph="edit">Edit</button></div>':"");
     const inp=menu.querySelector("input"),box=menu.querySelector(".opts");let hl=0,shown=[];
     const paint=()=>{const raw=inp.value.trim(),q=raw.toLowerCase();shown=[...sel.options].filter(o=>!o.disabled&&(!q||o.textContent.toLowerCase().includes(q)));
       if(sel.dataset.addnew&&raw&&![...sel.options].some(o=>o.textContent.trim().toLowerCase()===q))shown.push({add:raw});
@@ -2272,10 +2273,10 @@ function propBody(p){
 }
 /* ---------- Inbox rows: the same look as Today, with quick fields and one-click actions ---------- */
 const synthItem=p=>({...p.item,id:"p:"+p.id,date:p.item.date||p.date});
-function propTitleLine(p){const it=synthItem(p);
-  if(it.kind==="event")return evTtl(it,cleanTitle(it),"normal",{grid:1,sph:1});
+function propTitleLine(p){const it=synthItem(p),sx=`<select class="sphsel" data-act="pfield" data-f="sphere" aria-label="Sphere">${sphereOpts(it.sphere||DEFAULT_SPHERE)}</select>`;
+  if(it.kind==="event")return evTtl(it,cleanTitle(it),"normal",{grid:1,sph:1,sphX:sx});
   const c=cleanTitle(it);
-  return`<div class="ttl eg"><span class="tm"></span><span class="tc"><span data-act="edit">${esc(c.t||it.text)}</span>${it.star?` <span class="star">★</span>`:""}${it.kind==="task"&&it.due?` <span class="mute dsm">Due ${esc(shortDate(it.due))}${p.dueGuess?" (guess)":""}${it.list==="waiting"?" · waiting for":""}</span>`:""}</span><span class="bd"><span class="wcol"></span><span class="tcol">${it.sphere?`<span class="etb">${sphLabel(it.sphere)}</span>`:""}</span></span></div>`}
+  return`<div class="ttl eg"><span class="tm"></span><span class="tc"><span data-act="edit">${esc(c.t||it.text)}</span>${it.star?` <span class="star">★</span>`:""}${it.kind==="task"&&it.due?` <span class="mute dsm">Due ${esc(shortDate(it.due))}${p.dueGuess?" (guess)":""}${it.list==="waiting"?" · waiting for":""}</span>`:""}</span><span class="bd"><span class="wcol"></span><span class="tcol">${sx}</span></span></div>`}
 function propExtras(p){let h="";const it=p.item;
   if(it&&isFuzzy(it))h+=`<div class="mute dsm">Date: ${esc(dateLabel(it))} (approximate)</div>`;
   const le=(p.linkEvents||[]).map(id=>S.items.find(i=>i.id===id)).filter(Boolean)[0];
@@ -2292,8 +2293,7 @@ function propQuick(p){const it=p.item,k=it.kind||"note";
    <select data-act="pfield" data-f="kind" aria-label="Type">${["task","event","note"].map(x=>`<option value="${x}" ${k===x?"selected":""}>${x[0].toUpperCase()+x.slice(1)}</option>`).join("")}</select>
    ${k==="task"?`<select data-act="pfield" data-f="list" aria-label="List">${[["next","Next Action"],["waiting","Waiting For"],["someday","Someday/Maybe"]].map(([v,l])=>`<option value="${v}" ${(it.list||"next")===v?"selected":""}>${l}</option>`).join("")}</select>`:""}
    <input type="date" data-act="pfield" data-f="date" value="${esc(it.date||p.date||"")}" aria-label="Day">
-   ${k==="event"?`<input data-act="pfield" data-f="time" placeholder="Time" value="${esc(it.time||"")}" style="width:110px" aria-label="Time">`:""}
-   <select data-act="pfield" data-f="sphere" aria-label="Sphere">${sphereOpts(it.sphere||DEFAULT_SPHERE)}</select></div>`}
+   ${k==="event"?`<input data-act="pfield" data-f="time" placeholder="Time" value="${esc(it.time||"")}" style="width:110px" aria-label="Time">`:""}</div>`}
 function propRow(p,tab,sel){
   const srcLink=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` · <a href="${esc(p.src.link)}" target="_blank" rel="noopener">Open Source</a>`:"";
   const metaBits=[p.reason,(p.src&&p.src.name&&!/^Quick add$/.test(p.src.name)&&!/^From /.test(p.reason||""))?"Source: "+p.src.name:""].filter(Boolean).join(" · ");
@@ -2546,7 +2546,7 @@ function paintTop0(){
     +mi("mdmode","Show raw Markdown",S.mdMode==="markdown")
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
-    +(S.view==="daily"?`<hr>`+mi("attoff","Show Review Banner",!S.attOff)+(S.attOff?mi("setup","Review Today",null,` data-d="${S.date}"`):""):"")
+    +(S.view==="daily"?`<hr>`+mi("setup","Review Today",null,` data-d="${S.date}"`):"")
     +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+mi("exportmd","Export…")+`</div>`;
   paintBnav();
 }
@@ -2811,6 +2811,8 @@ document.addEventListener("click",async e=>{
     case"mig":if(it)openMigrate(it);break;
     case"drop":if(it){it.status="dropped";it.droppedOn=today();await saveItem(it)}break;
     case"stale":S.filt["list-tasks"]={carried:"3+ times"};S.tabs["list-tasks"]="Open";location.hash="#list:tasks";break;
+    case"attopen":S.attOpen=!S.attOpen;paintContent();break;
+    case"dayview":{S.copen=S.copen||{};const st=S.copen.daily=S.copen.daily||{};st.v=!st.v;const pp=document.querySelector('.ctlp[data-vk="daily"]');if(pp)pp.classList.toggle("vopen",st.v);el.classList.toggle("on",st.v);el.setAttribute("aria-expanded",String(st.v));break}
     case"attoff":S.attOff=!S.attOff;try{localStorage.setItem("bj_attoff",S.attOff?"1":"0")}catch(e){}paintTop();paintContent();break;
     case"setup":setupDay(el.dataset.d||S.date);break;
     case"findmore":findMore(S.view,S.arg);break;
@@ -3040,6 +3042,7 @@ async function acceptProp(id,quiet,opts){
     it.people=[...new Set(it.people)];it.events=[...new Set(it.events)];it.colls=[...new Set(it.colls)];
     if(p.linkEvents&&p.linkEvents.length)it.events=[...new Set([...(it.events||[]),...p.linkEvents])];if(opts.auto)it.autoFiled=true;if(p.quote&&!it.quote)it.quote=p.quote;if(p.capture){it.capture=p.capture;const cp=(S.caps||[]).find(k=>k.id===p.capture);if(cp&&cp.files&&cp.files.length&&!it.files)it.files=cp.files.map(f=>({...f}))}
     await saveItem(it);p.createdId=it.id;
+    if(p.calName&&it.sphere&&S.maint.calSphere[p.calName]!==it.sphere){S.maint.calSphere[p.calName]=it.sphere;saveMaint()}
     if(p.parent){const par=S.items.find(i=>i.id===p.parent);if(par&&par.id!==it.id){it.related=[...new Set([...(it.related||[]),par.id])];par.related=[...new Set([...(par.related||[]),it.id])];await saveItem(it);await saveItem(par)}}}
   else if(p.kind==="merge")await applyMerge(p);
   else if(p.kind==="migrate"){const it=S.items.find(i=>i.id===p.targetId);if(it&&isOpen(it))await migrate(it,p.date)}
@@ -3280,6 +3283,10 @@ async function pullMail(){
     S.mailSeen.push(m.id)}
   S.mailSeen=S.mailSeen.slice(-300);try{await S.db.doc("meta/mailseen").set({ids:S.mailSeen})}catch(e){}
   return n}
+/* which sphere a calendar's events go to: what you confirmed before, else a sphere named like the calendar */
+function calSphere(name){const m=S.maint.calSphere||{};if(m[name]&&SPHERES.includes(m[name]))return m[name];const k=normNm(name);
+  if(k){const hit=SPHERES.find(sp=>{const sn=normNm(sphName(sp));return sn&&(sn===k||(k.length>=4&&(sn.includes(k)||k.includes(sn))))});if(hit)return hit}
+  return /^Calendar$/.test(name)?SPHERES[0]:DEFAULT_SPHERE}
 /* a calendar named for another person ("Jen") holds their events, not mine */
 function calOwner(name){const k=normNm(name);if(!k)return null;const hit=S.people.filter(p=>!p.isSelf&&p.kind!=="group"&&[p.name,dispName(p),pFirst(p)].some(n=>normNm(n)===k));return hit.length===1?hit[0].id:null}
 /* ---------- set up a day ---------- */
@@ -3302,8 +3309,8 @@ async function setupDay(d){
         const title=(e.summary||"").trim();if(!title||e.status==="cancelled")continue;
         if([...existingTitles,...pend,...rejected].some(x=>sameEv(x,title)))continue;pend.push(title);
         const t=e.start&&e.start.dateTime?new Date(e.start.dateTime).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"}):"all day";
-        await addProp({kind:"add",date:d,reason:"From calendar “"+c.summary+"”",src:{name:"Google Calendar: "+c.summary,loc:t,link:e.htmlLink||""},
-          item:{kind:"event",text:title,time:t,sphere:/^Calendar$/.test(c.summary)?SPHERES[0]:DEFAULT_SPHERE,...(calOwner(c.summary)?{whose:"other",whoPerson:calOwner(c.summary),whoseAuto:false}:{})}});added++;
+        await addProp({kind:"add",date:d,calName:c.summary,reason:"From calendar “"+c.summary+"”",src:{name:"Google Calendar: "+c.summary,loc:t,link:e.htmlLink||""},
+          item:{kind:"event",text:title,time:t,sphere:calSphere(c.summary),...(calOwner(c.summary)?{whose:"other",whoPerson:calOwner(c.summary),whoseAuto:false}:{})}});added++;
       }
     }
   }catch(e){note.push("Calendars skipped ("+(e.code||e.message)+")")}
