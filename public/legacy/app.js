@@ -2402,7 +2402,7 @@ function paintSide(){
   if(!S.collapsed.spheres){
     h+=SPHERES.map(sp=>lk("#list:tasks",`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>`,esc(sphName(sp)),open.filter(i=>i.kind==="task"&&(i.sphere||DEFAULT_SPHERE)===sp).length,S.view==="list"&&S.arg==="tasks"&&sphF===sp?"on":"",` data-act="sphere" data-sp="${esc(sp)}"`)).join("");
   }
-  h+=`</div><div class="sfoot"><button class="sfb" data-act="smenu" aria-haspopup="menu">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu" role="menu">
+  h+=`</div><div class="sfoot"><button class="sfb" data-act="smenu" aria-haspopup="menu">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu${S.smenuOpen?" open":""}" role="menu">
     <button data-act="theme" role="menuitem">Appearance…</button>
     ${window.tabulaAccount?`<button data-act="account" role="menuitem">Account…</button>`:""}
     <a href="#data" role="menuitem">Data &amp; export</a>
@@ -2855,7 +2855,7 @@ document.addEventListener("click",async e=>{
     case"panelclose":closePanel();break;
     case"pp":togglePP();break;
     case"openfull":if(el.dataset.id)openFull(el.dataset.id);break;
-    case"smenu":{const m=document.getElementById("smenu");if(m)m.classList.toggle("open");break}
+    case"smenu":{const m=document.getElementById("smenu");if(m){m.classList.toggle("open");S.smenuOpen=m.classList.contains("open")}break}
     case"density":{const A=window.tabulaAppearance;if(A){const k=densKey(),v=el.dataset.v==="toggle"?(dens()==="compact"?"comfy":"compact"):el.dataset.v;A.setDensity(k,v)}paintTop();break}
     case"back":history.back();break;case"fwd":history.forward();break;
     case"burger":if(window.innerWidth<=860)document.getElementById("side").classList.toggle("open");else{document.body.classList.toggle("sbc");try{localStorage.setItem("bj-sbc",document.body.classList.contains("sbc")?"1":"")}catch(x){}}break;
@@ -4148,7 +4148,7 @@ document.addEventListener("click",e=>{
   const m=document.getElementById("mmenu");
   const t=e.target.closest("[data-act=mmore],[data-act=mctl],[data-mside]");
   if(t&&t.dataset.act==="mmore"){e.preventDefault();e.stopPropagation();if(m&&m.classList.contains("open"))m.classList.remove("open");else{paintTop0();const m2=document.getElementById("mmenu");if(m2)m2.classList.add("open")}return}
-  {const sm=document.getElementById("smenu");if(sm&&sm.classList.contains("open")&&!e.target.closest("[data-act=smenu]"))setTimeout(()=>sm.classList.remove("open"),0)}
+  {const sm=document.getElementById("smenu");if(sm&&sm.classList.contains("open")&&!e.target.closest("[data-act=smenu]"))S.smenuOpen=false;setTimeout(()=>sm.classList.remove("open"),0)}
   if(!e.target.closest("[data-act=imenu]"))document.querySelectorAll(".imenu.open").forEach(x=>setTimeout(()=>x.classList.remove("open"),0));
   if(m&&m.classList.contains("open")&&!e.target.closest("[data-act=mmore]"))setTimeout(()=>m.classList.remove("open"),0);
   if(t&&t.dataset.act==="mctl"){e.preventDefault();e.stopPropagation();S.mctl=!S.mctl;paintContent();return}
