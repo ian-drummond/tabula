@@ -24,4 +24,4 @@ Remove a line when fixed.
 - Attachments and similar-item suggestions are untested in a browser. File uploads reuse the `images` bucket (no size limit set server-side; the app caps files at 25 MB). Deleting an item does not delete its uploaded files.
 - Ignored people are only filtered from suggestions and review; an ignored person's record still shows in pickers and keeps existing tags. Not built for events, tasks or organizations.
 - Sweeps page, custom sweeps and ignore for tasks, events and organizations are untested in a browser. "Add to person's notes" appends to the person's context line.
-- Collection types are untested in a browser. Renaming or deleting a type is not possible yet; editing fields keeps existing values by field name.
+- Collection types are untested in a browser. Renaming or deleting a type is not possible yet.
