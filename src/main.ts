@@ -19,7 +19,7 @@ async function start() {
   (window as unknown as { tabulaBrand: unknown }).tabulaBrand = { name: APP_NAME, slug: APP_SLUG, tagline: TAGLINE, mark: (size: number) => logoMarkSvg({ size }) };
   w.tabulaImportZip = importZip;
   const s = document.createElement("script");
-  s.src = "/legacy/app.js";
+  s.src = `/legacy/app.js?v=${__BUILD_ID__}`; // new on every build, so a deployed change is never hidden by a cached copy
   document.body.appendChild(s);
 }
 
