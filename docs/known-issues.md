@@ -15,3 +15,6 @@ Remove a line when fixed.
 ## Process
 - No CI: build, lint and `check:design` run only when someone runs them.
 - The database schema is applied by hand in the Supabase SQL editor; there is no `supabase/config.toml`.
+- Connectors (Google Mail, Calendar, Evernote) cannot be set up in the app yet; the settings status shows "connectors off". Needs an OAuth edge function.
+- Compact density only changes rows, panels and tiles; some pages may still look unchanged.
+- Weekly review "Pick date…" asks for typed YYYY-MM-DD, not a date picker.

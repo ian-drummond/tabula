@@ -336,7 +336,9 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 .mzone.can{outline:1px dashed var(--line)}.mzone.can.over{outline:2px dashed var(--acc);background:var(--accbg)}
 .mcn{color:var(--mute);font-size:var(--t-label);text-align:right;line-height:1.35}
 .mcn .mq{float:none;display:block;margin-top:2px}.mg:hover .mq{opacity:1}
-.mgx{grid-column:1/-1;margin-top:8px;padding-top:6px;border-top:1px dashed var(--line)}
+.mgx{grid-column:1/-1;margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);display:grid;gap:10px}
+.mg.open{border:1px solid var(--line);border-radius:var(--r3);padding:10px;margin:6px 0;background:var(--soft)}
+.mgs{border-left:2px solid var(--line);padding-left:10px}.mgl{font-size:var(--t-label);font-weight:600;color:var(--mute);margin-bottom:2px}
 @media(max-width:860px) and (min-width:701px){.mg{grid-template-columns:76px minmax(0,1fr) minmax(0,1.4fr)}.mcn{display:none}.mg.mgh>div:last-child{display:none}}
 @media(max-width:700px){.mg.mgh{display:none}.mg{grid-template-columns:44px minmax(0,1fr);gap:0 8px}.mgd{grid-column:1;grid-row:1/4}.mg>.mzone,.mg>.mcn{grid-column:2}.mg>.mgx{grid-column:1/-1}.mcn{text-align:left;display:flex;gap:8px;flex-wrap:wrap}.mmain.mzone:has(.mph){display:none}.mev .mt{white-space:normal}}
 /* ---------- header: history buttons and sidebar-expand arrow ---------- */
@@ -560,6 +562,13 @@ th,td{border-bottom-color:var(--sep)}
 #content[data-density=compact] .it .clamp{max-height:1.45em}
 #content[data-density=compact] .panel{padding:10px 14px}
 #content[data-density=compact] .gt,#content[data-density=compact] .dh{margin-top:10px}
+#content[data-density=compact] .tile,#content[data-density=compact] .nrow,#content[data-density=compact] .pcard,#content[data-density=compact] .ecard,#content[data-density=compact] .ymc,#content[data-density=compact] .msb{padding:5px 8px;gap:6px}
+#content[data-density=compact] .panel{margin:6px 0}
+#content[data-density=compact] .panel h2{margin:0 0 4px}
+#content[data-density=compact] .mg{padding:3px 6px}
+#content[data-density=compact] .mev{padding-top:1px;padding-bottom:1px}
+#content[data-density=compact] p.mute{margin-top:2px;margin-bottom:2px}
+#content[data-density=compact] .row{gap:6px}
 /* Settings › Appearance */
 dialog.sheet{border:0;padding:0;border-radius:var(--r4);box-shadow:var(--sh2);background:var(--surface);color:var(--ink);width:min(560px,94vw);max-height:90vh}
 dialog.sheet::backdrop{background:var(--scrim)}

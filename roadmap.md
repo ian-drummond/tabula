@@ -20,6 +20,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 10. Phone app: Option A (PWA polish) first.
 
 ## 3. Not built yet
+- Smart capture and living reviews (ideation first): `docs/product/smart-capture-and-sweeps.md`. Includes the ignored state, guided Inbox review, attachments and customizable sweeps.
+- Connectors: Google Mail, Calendar and Evernote need an OAuth edge function (`mcp` is null in `src/platform.ts`); no in-app setup exists yet.
 - Search using the database full-text index (only if search feels slow).
 - Google Calendar and Evernote connections (`mcp` is off).
 - Moving `public/legacy/app.js` into typed modules in `src/`, each piece with a test first.

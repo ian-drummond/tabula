@@ -24,8 +24,8 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   on their Library pages, not in the sidebar. A Settings menu at the foot holds Appearance, Account, Data &
   export, Archived and Task report.
 - **Toolbar**, in this order: back/forward, page title, Day/Week/Month/Year control on calendar pages,
-  density switch, View options (lists), More (…), one primary New button. Nothing else. The More menu holds
-  view toggles (key images, details in every row, raw Markdown, page width) and Export.
+  View options (lists), More (…), one primary New button. Nothing else. The More menu holds
+  view toggles (density, key images, details in every row, raw Markdown, page width) and Export.
 - **Calendar**: Day, Week, Month and Year are one control, not separate pages in the sidebar.
 - **Today** has, from top to bottom:
   - a day bar: previous, Today and next, then a date picker

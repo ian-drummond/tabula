@@ -538,7 +538,7 @@ function smartParse(txt,preset){
   const evWord=/\b(lunch|dinner|breakfast|coffee|meeting|mtg|appointment|party|game|concert|flight|trip|visit|dentist|doctor|reunion|luncheon|wedding|service|class|practice|rehearsal|show|movie|brunch|date night|interview|call w|call with)\b/i.test(t);
   const noteWord=/^(idea|note|thought|reflection|i (think|realized|noticed|wonder|learned)|remember when|quote)\b|\?\s*$/i.test(t)||(t.length>140&&!taskVerb);
   const when=parseWhen(t,preset==="event"||(evWord&&!taskVerb));
-  let kind=preset||(noteWord?"note":(when.time||(evWord&&!taskVerb))?"event":"task");
+  let kind=preset||(noteWord?"note":(when.time||(evWord&&!taskVerb))?"event":(taskVerb||star||when.date||wordsOf(t)<6||/\b(need|needs|must|todo|to do|by (mon|tue|wed|thu|fri|sat|sun)\w*|due)\b/i.test(t))?"task":"note");
   const unknown=[];const m=t.matchAll(/\b(?:w\/|with|and)\s+([A-Z][a-z]{2,}(?:\s[A-Z][a-z]+)?)/g);
   for(const x of m){const nm=x[1];if(!S.people.some(p=>p.name.toLowerCase().startsWith(nm.split(" ")[0].toLowerCase())||(p.akas||[]).some(a=>a.toLowerCase()===nm.toLowerCase())))unknown.push(nm)}
   const colls=[];S.colls.forEach(c=>{if(new RegExp("\\b"+reEsc(c.name)+"\\b","i").test(t))colls.push(c.id)});
@@ -625,7 +625,7 @@ function attentionItems(){
   if(over)a.push({em:'❗',n:over,chip:'over '+CAP+' priorities',title:'Over the priority cap',sub:over+' day'+(over>1?'s have':' has')+' more than '+CAP+' starred.',hot:1,act:'triage',k:'prio',daily:1});
   if(wkDue())a.push({em:'🧭',chip:'Weekly review due',title:'Weekly review due',sub:S.lastWeekly?'Last done '+shortDate(ymd(new Date(S.lastWeekly.at))):'Not done yet',go:'weekly',daily:1});
   if(dyn)a.push({em:'✨',n:dyn,chip:dyn+' collection'+(dyn>1?'s':'')+' to refresh',title:'Collections to refresh',sub:'Dynamic collections not swept in 30+ days.',go:'colls',daily:1});
-  const ck=cuQueue().filter(p=>!p.name.trim().includes(' ')||!relList(p).length).length;if(ck)a.push({em:'👥',n:ck,chip:ck+' people need a name or relationship',title:'People missing a full name or relationship',sub:'These two are the key details.',go:'cleanup',daily:0});
+  const cq=cuQueue(),ck=cq.length,ckKey=cq.filter(p=>!p.name.trim().includes(' ')||!relList(p).length).length;if(ck)a.push({em:'👥',n:ck,chip:ck+' people to review',title:'People to review',sub:ckKey+' missing a full name or relationship; the rest need type or context.',go:'cleanup',daily:0});
   return a;
 }
 function attTile(x){return `<div class='tile ${x.hot?'hot':''}' ${x.go?`data-go='${esc(x.go)}'`:`data-act='${x.act}'${x.d?` data-d='${x.d}'`:''}${x.k?` data-k='${x.k}'`:''}`}><span class='em'>${x.em}</span><div style='min-width:0'><b>${esc(x.title)}</b><div class='mute' style='overflow:hidden;text-overflow:ellipsis;white-space:nowrap'>${esc(x.sub||'')}</div></div>${x.n!=null?`<span class='num'>${x.n}</span>`:''}</div>`}
@@ -667,9 +667,9 @@ function pageWeekly(){
   const lw=S.lastWeekly?ymd(new Date(S.lastWeekly.at)):'';
   let h=`<p class='mute' style='margin:0 0 6px'>${lw?'Last review '+esc(shortDate(lw))+' ('+agoDays(lw)+' days ago).':'No review recorded yet.'} Work top to bottom. Each step ticks itself off as you clear it.</p>`;
   h+=`<div class='panel'>${hd(1,'Clear the Inbox',inbox,!inbox)}${inbox?`<p class='mute'>${inbox} item${inbox>1?'s':''} waiting to be confirmed, snoozed or dismissed.</p><button class='pri' data-go='review'>Open Inbox</button>`:`<p class='mute'>Inbox is clear.</p>`}</div>`;
-  h+=`<div class='panel'>${hd(2,'Loose ends: overdue or migrated 3+ times',loose.length,!loose.length)}<p class='mute' style='margin:0 0 4px'>For each one: do it, move it to Waiting for, park it as Someday, or drop it.</p>${loose.slice(0,12).map(i=>wrRow(i,nb('today','Do today')+nb('wait','Waiting')+nb('some','Someday')+nb('drop','Drop','warn'),(overdue(i)?'was due '+esc(shortDate(tday(i))):'')+(carriedN(i)>=3?(overdue(i)?' · ':'')+'migrated '+carriedN(i)+'×':''))).join('')||`<p class='mute'>Nothing stuck.</p>`}${more(loose,12,'list:overdue')}</div>`;
-  h+=`<div class='panel'>${hd(3,'Waiting for: chase or close',wait.length,!wait.length)}${wait.slice(0,15).map(i=>wrRow(i,nb('chase','Chased, check in 1 week')+nb('done','Got it')+nb('next','Back to Next')+nb('drop','Drop','warn'),'waiting '+agoDays(loggedOf(i))+' days'+((i.people||[]).length?' · '+esc((i.people||[]).map(pname).join(', ')):'')+' · check back '+esc(shortDate(tday(i))))).join('')||`<p class='mute'>Nothing waiting.</p>`}${more(wait,15,'list:lwait')}</div>`;
-  h+=`<div class='panel'>${hd(4,'Skim Someday/Maybe',some.length,!some.length)}${some.length?`<p class='mute' style='margin:0 0 4px'>Oldest first. Make one a next action if it is time, or drop it.</p>`:''}${some.slice(0,8).map(i=>wrRow(i,nb('next','Make next action')+nb('drop','Drop','warn'),'parked '+agoDays(i.created?ymd(new Date(i.created)):i.date)+' days')).join('')||`<p class='mute'>Nothing parked.</p>`}${more(some,8,'list:lsome')}</div>`;
+  h+=`<div class='panel'>${hd(2,'Loose ends: overdue or migrated 3+ times',loose.length,!loose.length)}<p class='mute' style='margin:0 0 4px'>For each one: do it, move it to Waiting for, park it as Someday, or drop it.</p>${loose.slice(0,12).map(i=>wrRow(i,nb('today','Do today')+nb('tomorrow','Tomorrow')+nb('week','This week')+nb('nextmon','Next Mon')+nb('nextweek','Next week')+nb('date','Pick date…')+nb('wait','Waiting')+nb('some','Someday')+nb('drop','Drop','warn'),(overdue(i)?'was due '+esc(shortDate(tday(i))):'')+(carriedN(i)>=3?(overdue(i)?' · ':'')+'migrated '+carriedN(i)+'×':''))).join('')||`<p class='mute'>Nothing stuck.</p>`}${more(loose,12,'list:overdue')}</div>`;
+  h+=`<div class='panel'>${hd(3,'Waiting for: chase or close',wait.length,!wait.length)}${wait.slice(0,15).map(i=>wrRow(i,nb('chase','Chased, check in 1 week')+nb('tomorrow','Check tomorrow')+nb('nextweek','Check next week')+nb('date','Pick date…')+nb('done','Got it')+nb('next','Back to Next')+nb('drop','Drop','warn'),'waiting '+agoDays(loggedOf(i))+' days'+((i.people||[]).length?' · '+esc((i.people||[]).map(pname).join(', ')):'')+' · check back '+esc(shortDate(tday(i))))).join('')||`<p class='mute'>Nothing waiting.</p>`}${more(wait,15,'list:lwait')}</div>`;
+  h+=`<div class='panel'>${hd(4,'Skim Someday/Maybe',some.length,!some.length)}${some.length?`<p class='mute' style='margin:0 0 4px'>Oldest first. Make one a next action if it is time, or drop it.</p>`:''}${some.slice(0,8).map(i=>wrRow(i,nb('next','Make next action')+nb('tomorrow','Do tomorrow')+nb('week','This week')+nb('date','Pick date…')+nb('drop','Drop','warn'),'parked '+agoDays(i.created?ymd(new Date(i.created)):i.date)+' days')).join('')||`<p class='mute'>Nothing parked.</p>`}${more(some,8,'list:lsome')}</div>`;
   h+=`<div class='panel'>${hd(5,'Look ahead','',false)}<p class='mute'>Next 7 days: ${aT} task${aT===1?'':'s'} and ${aE} event${aE===1?'':'s'}.</p><button data-act='wrahead'>See next week</button></div>`;
   h+=`<div class='panel'><h2>Finish</h2><p class='mute'>Mark the review done so the reminder resets for a week.</p><button class='pri' data-act='wrdone'>Finish review</button></div>`;
   return h;
@@ -753,7 +753,7 @@ function pageDaily(){
 function pageMonthOld(){
   const ym=S.arg||monthOf(today()),[y,m]=ym.split("-").map(Number),days=new Date(y,m,0).getDate(),last=ym+"-"+String(days).padStart(2,"0");
   const prev=ymd(new Date(y,m-2,1)).slice(0,7),next=ymd(new Date(y,m,1)).slice(0,7);
-  let h=`<div class="row"><a href="#month:${prev}"><button>‹</button></a><b class="t-head" >${MON[m-1]} ${y}</b>${ym===monthOf(today())?`<span class="chip chip-acc" >This month</span>`:""}<a href="#month:${next}"><button>›</button></a><a href="#year:${y}">${y} Yearly Log</a><span class="sp"></span><button data-act="mall">${S.mallOpen?"Collapse all days":"Expand all days"}</button></div>
+  let h=`<div class="row"><a href="#month:${prev}"><button>‹</button></a><b class="t-head" >${MON[m-1]} ${y}</b><a href="#month:${next}"><button>›</button></a>${ym===monthOf(today())?`<span class="chip chip-acc" >This month</span>`:`<a href="#month:${monthOf(today())}"><button>This month</button></a>`}<a href="#year:${y}">${y} Yearly log</a><span class="sp"></span><button data-act="mall">${S.mallOpen?"Collapse all days":"Expand all days"}</button></div>
   <h2 class="t-body" style="margin:14px 0 4px">📅 Calendar</h2>`;
   for(let d=1;d<=days;d++){
     const ds=ym+"-"+String(d).padStart(2,"0"),dow=new Date(y,m-1,d).getDay();
@@ -766,7 +766,7 @@ function pageMonthOld(){
     h+=`<div class="mrow ${ds===today()?"t":""} ${its.length?"":"emp"}"><div class="md"><b>${d}</b><span>${WDN[dow]}</span></div><div class="mb"><span class="mq">${[["task","＋ Task"],["event","＋ Event"],["note","＋ Note"]].map(([k,l])=>`<button class="lnk" data-act="mq" data-d="${ds}" data-k="${k}">${l}</button>`).join("")}</span>`;
     if(!its.length)h+=`<span class="mute">—</span>`;
     else{
-      h+=`<div class="mh"><a class="dl" href="#day:${ds}">Daily Log</a><div class="mkeys">${keys}</div><span class="sp"></span><span class="mute">${evs.length?evs.length+" event"+(evs.length>1?"s":"")+" · ":""}${nOpen} open task${nOpen===1?"":"s"} · ${its.length} item${its.length===1?"":"s"}</span><button class="lnk" data-act="mday" data-d="${ds}">${isOpenDay?"▴":"▾"}</button></div>`;
+      h+=`<div class="mh"><a class="dl" href="#day:${ds}">Daily log</a><div class="mkeys">${keys}</div><span class="sp"></span><span class="mute">${evs.length?evs.length+" event"+(evs.length>1?"s":"")+" · ":""}${nOpen} open task${nOpen===1?"":"s"} · ${its.length} item${its.length===1?"":"s"}</span><button class="lnk" data-act="mday" data-d="${ds}">${isOpenDay?"▴":"▾"}</button></div>`;
       if(isOpenDay)h+=`<div style="margin-top:6px">${[...evs,...rest].map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")}</div>`;
     }
     h+=`</div></div>`;
@@ -774,7 +774,7 @@ function pageMonthOld(){
   const mt=V().filter(i=>i.kind==="task"&&i.monthly&&monthOf(i.due)===ym);
   h+=`<div class="panel" style="margin-top:16px"><h2>✅ Tasks <span class="c">${mt.length}</span></h2>${mt.length?sortItems(mt,"mt").map(i=>itemRow(i)).join(""):`<p class="mute">No tasks parked on this month.</p>`}</div>`;
   const fut=V().filter(i=>i.kind!=="note"&&((i.date>last&&i.date<addDays(last,400))||(i.kind==="task"&&isOpen(i)&&i.due>last&&i.date<=last))).sort((a,b)=>(a.date).localeCompare(b.date));
-  h+=`<div class="panel"><h2>🗓️ Future Log <span class="c">${fut.length}</span></h2>${fut.length?dedupeShow(fut).map(i=>itemRow(i,{showDate:1})).join(""):`<p class="mute">Nothing logged beyond this month.</p>`}</div>`;
+  h+=`<div class="panel"><h2>🗓️ Future log <span class="c">${fut.length}</span></h2>${fut.length?dedupeShow(fut).map(i=>itemRow(i,{showDate:1})).join(""):`<p class="mute">Nothing logged beyond this month.</p>`}</div>`;
   const sh=V().filter(i=>(i.colls||[]).includes("c-shows")&&monthOf(i.date)===ym);
   h+=`<div class="panel"><h2>📺 Shows &amp; Movies <span class="c">${sh.length}</span></h2>${sh.length?sh.map(i=>itemRow(i)).join(""):`<p class="mute">None logged.</p>`}</div>`;
   return h;
@@ -879,12 +879,12 @@ function monthRow(ds,d,dow,its,openDay){
   const mains=evs.filter(e=>e.main||e.mainGuess);
   const nOpen=rest.filter(isOpen).length;
   const cnt=[evs.length?evs.length+" event"+(evs.length>1?"s":""):"",nOpen?nOpen+" open task"+(nOpen>1?"s":""):"",its.length?its.length+" item"+(its.length>1?"s":""):""].filter(Boolean);
-  return`<div class="mg ${ds===today()?"t":""} ${its.length?"":"emp"}" data-d="${ds}">
+  return`<div class="mg ${ds===today()?"t":""} ${its.length?"":"emp"} ${openDay&&its.length?"open":""}" data-d="${ds}">
    <div class="mgd"><a href="#day:${ds}" title="Open this day's log"><b>${d}</b><span>${WDN[dow]}</span></a>${its.length?`<button class="lnk" data-act="mday" data-d="${ds}" title="${openDay?"Hide":"Show"} everything on this day">${openDay?"▴":"▾"}</button>`:""}</div>
    <div class="mzone mmain" data-zone="main" data-d="${ds}">${mains.map(e=>mevChip(e,"main")).join("")||`<span class="mph">—</span>`}</div>
    <div class="mzone mall2" data-zone="all" data-d="${ds}">${mevCell(ds,evs)}</div>
    <div class="mcn">${cnt.map(x=>`<div>${x}</div>`).join("")}<span class="mq">＋ ${["task","event","note"].map(k=>`<button class="lnk" data-act="mq" data-d="${ds}" data-k="${k}">${k}</button>`).join(" ")}</span></div>
-   ${openDay&&its.length?`<div class="mgx">${[...evs,...rest].map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")}</div>`:""}
+   ${openDay&&its.length?`<div class="mgx">${[["Events",evs],["Tasks",rest.filter(i=>i.kind==="task")],["Notes",rest.filter(i=>i.kind==="note")],["Other",rest.filter(i=>i.kind!=="task"&&i.kind!=="note")]].filter(x=>x[1].length).map(([l,a])=>`<div class="mgs"><div class="mgl">${l} <span class="c">${a.length}</span></div>${a.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")}</div>`).join("")}</div>`:""}
   </div>`;
 }
 function pageMonth(){
@@ -895,8 +895,8 @@ function pageMonth(){
   const evM=mi.filter(i=>i.kind==="event"),mC=evM.filter(i=>i.main),mG=evM.filter(i=>!i.main&&i.mainGuess);
   const nOpen=mi.filter(i=>i.kind==="task"&&isOpen(i)).length,nDone=mi.filter(i=>i.kind==="task"&&i.status==="done"&&!heldDone(i)).length,nNote=mi.filter(i=>i.kind==="note").length;
   const box=(n,l)=>`<div class="msb"><b>${n}</b><span>${l}</span></div>`;
-  let h=`<div class="row"><a href="#month:${prev}"><button>‹</button></a><b class="t-head" >${MON[m-1]} ${y}</b>${ym===monthOf(today())?`<span class="chip chip-acc" >This month</span>`:""}<a href="#month:${next}"><button>›</button></a><a href="#year:${y}">${y} Yearly Log</a><span class="sp"></span><button data-act="mevall" title="Show or hide the full list of events for every day">${S.mevAll?"Collapse all events":"Expand all events"}</button><button data-act="mall" title="Show or hide every item (tasks, notes) under each day">${S.mallOpen?"Hide day details":"Show day details"}</button></div>`;
-  h+=`<div class="msum">${box(evM.length,"events")}${box(mC.length,"main events"+(mG.length?" · "+mG.length+" ✨ guessed":""))}${box(nOpen,"open tasks")}${box(nDone,"tasks done")}${box(nNote,"notes")}${box(mi.length,"items in all")}<span class="sp"></span><div class="act"><button class="pri" data-act="mguess" data-ym="${ym}" title="Suggest one or two main events per day, only where something stands out">✨ Guess main events</button>${mG.length?`<button data-act="mconfall" data-ym="${ym}">✓ Confirm ${mG.length} guessed</button><button data-act="mclr" data-ym="${ym}">Clear guesses</button>`:""}</div></div>`;
+  let h=`<div class="row"><a href="#month:${prev}"><button>‹</button></a><b class="t-head" >${MON[m-1]} ${y}</b><a href="#month:${next}"><button>›</button></a>${ym===monthOf(today())?`<span class="chip chip-acc" >This month</span>`:`<a href="#month:${monthOf(today())}"><button>This month</button></a>`}<a href="#year:${y}">${y} Yearly log</a><span class="sp"></span><button data-act="mevall" title="Show or hide the full list of events for every day">${S.mevAll?"Collapse all events":"Expand all events"}</button><button data-act="mall" title="Show or hide every item (tasks, notes) under each day">${S.mallOpen?"Hide day details":"Show day details"}</button></div>`;
+  h+=`<div class="msum">${box(evM.length,"events")}${box(mC.length,"main events"+(mG.length?" · "+mG.length+" ✨ guessed":""))}${box(nOpen,"open tasks")}${box(nDone,"tasks done")}${box(nNote,"notes")}${box(mi.length,"items in all")}<span class="sp"></span><div class="act"><button class="lnk" data-act="mguess" data-ym="${ym}" title="Suggest one or two main events per day, only where something stands out">✨ Guess main events</button>${mG.length?`<button data-act="mconfall" data-ym="${ym}">✓ Confirm ${mG.length} guessed</button><button data-act="mclr" data-ym="${ym}">Clear guesses</button>`:""}</div></div>`;
   h+=`<p class="mute" style="margin:2px 0 8px">Main events are the one or two things that define a day. Click ☆ on an event, right-click it, or drag it between the Main and All columns. A ✨ is a guess until you confirm it.</p>`;
   h+=`<div class="mg mgh"><div></div><div>★ Main event(s)</div><div>All events</div><div style="text-align:right">Day summary</div></div>`;
   for(let d=1;d<=days;d++){
@@ -907,7 +907,7 @@ function pageMonth(){
   const mt=V().filter(i=>i.kind==="task"&&i.monthly&&monthOf(i.due)===ym);
   h+=`<div class="panel" style="margin-top:16px"><h2>✅ Tasks <span class="c">${mt.length}</span></h2>${mt.length?sortItems(mt,"mt").map(i=>itemRow(i)).join(""):`<p class="mute">No tasks parked on this month.</p>`}</div>`;
   const fut=V().filter(i=>i.kind!=="note"&&((i.date>last&&i.date<addDays(last,400))||(i.kind==="task"&&isOpen(i)&&i.due>last&&i.date<=last))).sort((a,b)=>(a.date).localeCompare(b.date));
-  h+=`<div class="panel"><h2>🗓️ Future Log <span class="c">${fut.length}</span></h2>${fut.length?dedupeShow(fut).map(i=>itemRow(i,{showDate:1})).join(""):`<p class="mute">Nothing logged beyond this month.</p>`}</div>`;
+  h+=`<div class="panel"><h2>🗓️ Future log <span class="c">${fut.length}</span></h2>${fut.length?dedupeShow(fut).map(i=>itemRow(i,{showDate:1})).join(""):`<p class="mute">Nothing logged beyond this month.</p>`}</div>`;
   const sh=V().filter(i=>(i.colls||[]).includes("c-shows")&&monthOf(i.date)===ym);
   h+=`<div class="panel"><h2>📺 Shows &amp; Movies <span class="c">${sh.length}</span></h2>${sh.length?sh.map(i=>itemRow(i)).join(""):`<p class="mute">None logged.</p>`}</div>`;
   return h;
@@ -1307,7 +1307,7 @@ function pageYear(){
   const byM={};all.forEach(i=>{const k=monthOf(i.date);(byM[k]=byM[k]||[]).push(i)});
   const maxN=Math.max(1,...Object.values(byM).map(a=>a.length));
   const box=(n,l)=>`<div class="msb"><b>${n}</b><span>${l}</span></div>`,pl=(n,w)=>n+" "+w+(n===1?"":"s");
-  let h=`<div class="row"><a href="#year:${yn-1}"><button>‹</button></a><b class="t-head" >${y} Yearly Log</b>${String(yn)===today().slice(0,4)?`<span class="chip chip-acc" >This year</span>`:""}<a href="#year:${yn+1}"><button>›</button></a></div>`;
+  let h=`<div class="row"><a href="#year:${yn-1}"><button>‹</button></a><b class="t-head" >${y} Yearly log</b>${String(yn)===today().slice(0,4)?`<span class="chip chip-acc" >This year</span>`:""}<a href="#year:${yn+1}"><button>›</button></a></div>`;
   h+=`<div class="msum">${box(evs.length,"events")}${box(mains.length,"main events")}${box(done.length,"tasks done")}${box(openY.length,"open tasks")}${box(nts.length,"notes")}${box(all.length,"items in all")}</div>`;
   if(!all.length)return h+`<p class="mute">Nothing logged in ${esc(y)} yet.</p>`;
   const card=m=>{const ym=y+"-"+String(m).padStart(2,"0"),a=byM[ym]||[],e=a.filter(i=>i.kind==="event"),t=a.filter(i=>i.kind==="task"),n=a.filter(i=>i.kind==="note"),
@@ -1329,7 +1329,7 @@ function pageYear(){
 }
 function pageYearOld(){
   const y=S.arg||String(new Date().getFullYear());
-  let h=`<div class="row"><b class="t-head" >${y} Yearly Log</b></div><div class="panel"><h2>🗓️ Months</h2><div class="row">`;
+  let h=`<div class="row"><b class="t-head" >${y} Yearly log</b></div><div class="panel"><h2>🗓️ Months</h2><div class="row">`;
   for(let m=1;m<=12;m++){const ym=y+"-"+String(m).padStart(2,"0");const c=V().filter(i=>monthOf(i.date)===ym).length;h+=`<a href="#month:${ym}"><button class="${ym===monthOf(today())?"pillsel on":""}">${MON[m-1]} <span class="mute">${c}</span></button></a>`}
   h+=`</div><div class="row" style="margin-top:8px"><a href="#year:${y-1}">‹ ${y-1}</a><a href="#year:${+y+1}">${+y+1} ›</a></div></div>`;
   h+=itemsView(V().filter(i=>(i.date||"").startsWith(y)||(i.due||"").startsWith(y)),"year-"+y,"month");return h;
@@ -2242,15 +2242,15 @@ document.addEventListener("click",e=>{if(window.innerWidth<=860&&document.body.c
 new MutationObserver(()=>growTitles(document.getElementById("content"))).observe(document.getElementById("content"),{childList:true});
 try{S.pp=localStorage.getItem("tabula-pp")==="1"}catch(e){S.pp=false}
 function paintTop0(){
-  /* Toolbar order (docs/DESIGN.md): back/forward, title, calendar range, density, More, New. */
+  /* Toolbar order (docs/DESIGN.md): back/forward, title, calendar range, More, New. Density lives in More. */
   {const c=document.getElementById("content");if(c){c.dataset.w=S.pw||"m";c.dataset.density=dens()}}
   const pw=S.pw||"m",dc=dens()==="compact";
-  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span><h1>${esc(pageTitle())}</h1>${calSeg()}<span class="seg dens dsk" role="radiogroup" aria-label="Row density"><button data-act="density" data-v="comfy" role="radio" aria-checked="${!dc}" class="${dc?"":"on"}" title="Comfortable rows" aria-label="Comfortable rows"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg></button><button data-act="density" data-v="compact" role="radio" aria-checked="${dc}" class="${dc?"on":""}" title="Compact rows" aria-label="Compact rows"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 3h11M2.5 6h11M2.5 9h11M2.5 12h11"/></svg></button></span><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button><button class="pri" data-act="newitem">${newSpec().label}</button><div id="mmenu" class="menu" role="menu">`
+  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span><h1>${esc(pageTitle())}</h1>${calSeg()}<button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button><button class="pri" data-act="newitem">${newSpec().label}</button><div id="mmenu" class="menu" role="menu">`
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("mdmode","Show raw Markdown",S.mdMode==="markdown")
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
-    +`<hr class="mob">`+mi("density","Compact rows",dc,` data-v="toggle" class="mob"`)
+    +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
     +`<hr>`+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+mi("exportmd","Export…")+`</div>`;
   paintBnav();
 }
@@ -2513,7 +2513,11 @@ document.addEventListener("click",async e=>{
     case"psnzgo":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){const v=el.dataset.v,to=v==="tom"?addDays(today(),1):v==="mon"?nextMon():addDays(today(),7);p.status="snoozed";p.snoozeUntil=to;await save("props",p);S.snzFor=null;toast("Snoozed until "+shortDate(to));render()}break}
     case"prest":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){p.status="pending";delete p.snoozeUntil;await save("props",p);render()}break}
     case"isweep":runSweep();break;
-    case'wr':if(it){const v=el.dataset.v;if(v==='today'){await migrate(it,today(),true);render()}else{if(v==='wait')setList(it,'waiting');else if(v==='some')setList(it,'someday');else if(v==='next')setList(it,'next');else if(v==='drop'){it.status='dropped';it.droppedOn=today()}else if(v==='done'){it.status='done';it.doneAt=localIso()}else if(v==='chase'){it.due=addDays(today(),7);it.chased=(it.chased||0)+1}await saveItem(it)}}break;
+    case'wr':if(it){const v=el.dataset.v,t=today();
+      if(['tomorrow','week','nextmon','nextweek','date'].includes(v)){let d=v==='tomorrow'?addDays(t,1):v==='week'?addDays(weekStart(t),6):v==='nextmon'?nextMon():v==='nextweek'?addDays(weekStart(t),13):null;
+        if(v==='date'){const r=await askText('Reschedule to (YYYY-MM-DD)',addDays(t,1));if(r===null)break;if(!/^\d{4}-\d\d-\d\d$/.test(r.trim())){toast('Use the form YYYY-MM-DD');break}d=r.trim()}
+        if(it.list==='someday'||it.list==='waiting'&&v!=='tomorrow'&&v!=='nextweek'&&v!=='date')setList(it,'next');it.due=d;await saveItem(it);toast('Moved to '+shortDate(d));break}
+      if(v==='today'){await migrate(it,today(),true);render()}else{if(v==='wait')setList(it,'waiting');else if(v==='some')setList(it,'someday');else if(v==='next')setList(it,'next');else if(v==='drop'){it.status='dropped';it.droppedOn=today()}else if(v==='done'){it.status='done';it.doneAt=localIso()}else if(v==='chase'){it.due=addDays(today(),7);it.chased=(it.chased||0)+1}await saveItem(it)}}break;
     case'attt':S.attOpen=!S.attOpen;paintContent();break;
     case'wrdone':{S.lastWeekly={at:Date.now()};try{await S.db.doc('meta/weekly').set(S.lastWeekly)}catch(x){}toast('Weekly review done');render();break}
     case'wrahead':S.range='next';location.hash='#day:'+today();break;

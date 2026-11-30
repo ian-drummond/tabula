@@ -3,6 +3,8 @@ One line per decision, newest first. Rules the code must follow go in AGENTS.md;
 
 | Date | Decision | Detail |
 |---|---|---|
+| 2026-11-30 | Density switch moves into the More menu; quick add defaults to a note, not a task, when there is no action cue. | `docs/DESIGN.md` |
+| 2026-11-30 | Smart capture, ignored items and customizable sweeps are designed before built. | `docs/product/smart-capture-and-sweeps.md` |
 | 2026-11-29 | Adopt the docs standard (STATE, roadmap, decisions, known issues, Stop hook). Design guide stays at `docs/DESIGN.md`. | `docs/README.md` |
 | 2026-11-28 | Safety, quality and phone-app work is planned in phases; data safety first. | `docs/product/plan-safety-quality-phone.md` |
 | 2026-11-27 | App renamed from Tabula to Second Thoughts. | git log |
