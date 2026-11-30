@@ -384,7 +384,7 @@ function itemsView(items,key,defGroup,opts){
     h+=`<div class="seg" data-vk="${key}" style="margin:6px 0 8px">${["Open","Done","Dropped"].map(t=>`<button data-act="tab" data-v="${t}" class="${tab===t?"on":""}">${t} <span class="mute">${opts.counts[t]}</span></button>`).join("")}</div>`}
   h+=`<div class="ctlp" data-vk="${key}">${opts.pre?`<div class="ctlr"><div class="ctll">Show</div><div class="ctlc">${opts.pre}</div></div>`:""}<div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="fq" placeholder="Search" value="${esc(q)}" style="width:170px">
     ${FIELDS.map(([f,l])=>{const o=opt(f);return o.length>12?`<input class="pillsel ${filt[f]?"on":""}" list="fl-${key}-${f}" data-act="filtq" data-f="${f}" placeholder="${l}…" value="${esc(filt[f]||"")}" style="width:${filt[f]?150:110}px"><datalist id="fl-${key}-${f}">${o.map(v=>`<option value="${esc(v)}"></option>`).join("")}</datalist>`:`<select class="pillsel ${filt[f]?"on":""}" data-act="filt" data-f="${f}"><option value="">${l}</option>${o.map(v=>`<option ${filt[f]===v?"selected":""}>${esc(v)}</option>`).join("")}</select>`}).join("")}</div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["table","list","board"].map(m=>`<button class="${mode===m?"on":""}" data-act="mode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
-    <span class="mute">${mode==="board"?"Columns":"Group"}</span><select data-act="group"><option value="">${mode==="board"?"Status":"No grouping"}</option>${FIELDS.map(([f,l])=>`<option value="${f}" ${group===f?"selected":""}>${l}</option>`).join("")}</select>
+    <div class="seg" role="radiogroup" aria-label="Layout">${[["list","List"],["cards","Cards"],["board","Board"],["timeline","Timeline"],["table","Table"]].map(([v,l])=>`<button data-act="mode" data-v="${v}" role="radio" aria-checked="${mode===v}" class="${mode===v?"on":""}">${l}</button>`).join("")}</div> <span class="mute">${mode==="board"?"Columns":"Group"}</span><select data-act="group"><option value="">${mode==="board"?"Status":"No grouping"}</option>${FIELDS.map(([f,l])=>`<option value="${f}" ${group===f?"selected":""}>${l}</option>`).join("")}</select>
     <span class="mute">Sort</span><select data-act="sortf">${SORTS.map(([f,l])=>`<option value="${f}" ${sort.f===f?"selected":""}>${l}</option>`).join("")}</select><button data-act="sortdir">${sort.d>0?"↑":"↓"}</button>
     <button data-act="fields">Fields</button><span class="sp"></span><span class="mute" id="cnt-${key}"></span><button data-act="more">⋯</button></div></div></div>`;
   h+=`<div id="res-${key}">${itemsBody(applyFilters(items,key),mode,group,key)}</div>`;return h;
@@ -402,6 +402,9 @@ function groupOf(list,group,key){
 function itemsBody(list,mode,group,key){
   if(!list.length)return`<p class="mute">Nothing matches.</p>`;
   const gs=groupOf(list,group,key);
+  if(mode==="cards"){const a=sortItems(list.slice(),key);return`<div class="cardgrid">${a.map(i=>`<div class="panel card" data-id="${esc(i.id)}">${keyThumb(i,"mkt")}<div class="mute dsm">${esc(({task:"Task",event:"Event",note:"Note"})[i.kind]||"")} · ${esc(dateLabel(i)||shortDate(tday(i)))}</div><b data-act="edit" style="cursor:pointer">${esc(safeTitle(i))}</b>${(i.people||[]).length?`<div class="mute dsm">${esc((i.people||[]).slice(0,4).map(pname).join(", "))}</div>`:""}</div>`).join("")}</div>`}
+  if(mode==="timeline"){const a=list.slice().sort((x,y)=>(x.date||"").localeCompare(y.date||"")),yrs=[...new Set(a.map(i=>(i.date||"").slice(0,4)))];
+    return`<div class="tlv">${yrs.map(y=>`<h3 class="t-body">${esc(y||"No date")}</h3>`+a.filter(i=>(i.date||"").slice(0,4)===y).map(i=>`<div class="tle"><span class="tld"></span><div class="mute dsm">${esc(isFuzzy(i)?dateLabel(i):(i.date?shortDate(i.date):""))}</div>${itemRow(i)}</div>`).join("")).join("")}</div>`}
   if(mode==="board"){const g=group?gs:groupOf(list,"status",key);
     return`<div class="board">${g.map(([k,a])=>`<div class="col"><h3>${esc(k)} <span class="mute">${a.length}</span></h3>${a.map(i=>itemRow(i,{showDate:1})).join("")}</div>`).join("")}</div>`}
   if(mode==="table"){
@@ -1804,7 +1807,7 @@ const orgLink=p=>p.company?(p.org&&S.orgs.some(o=>o.id===p.org)?`<a class="tl" d
 function pageOrg(){
   const o=S.orgs.find(x=>x.id===S.arg);if(!o)return`<p>Organization not found. <a href="#people">Back to people</a></p>`;
   const ppl=S.people.filter(p=>p.org===o.id||(p.orgs||[]).some(e=>e.org===o.id)).sort((a,b)=>lastName(a).localeCompare(lastName(b)));const ent=p=>(p.orgs||[]).find(e=>e.org===o.id)||{};
-  return`<div class="row" style="align-items:center"><b class="t-head" >${esc(o.name)}</b><span class="sp"></span><select data-act="orgtype" data-id="${esc(o.id)}" aria-label="Type of organization"><option value="">No type</option>${[...new Set([...(o.type&&!ORG_TYPES.includes(o.type)?[o.type]:[]),...ORG_TYPES])].map(t=>`<option ${o.type===t?"selected":""}>${esc(t)}</option>`).join("")}<option value="__new">Other…</option></select><button data-act="orgrename" data-id="${esc(o.id)}">Rename</button><button data-act="orggroup" data-id="${esc(o.id)}">Add a group of people…</button><button data-act="orgign" data-id="${esc(o.id)}">Don't track</button></div><p class="mute">${ppl.length} ${ppl.length===1?"person":"people"}</p>`+ppl.map(p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b><div class="mute">${esc([ent(p).rel,ent(p).role||p.role,orgRange(ent(p))||(p.org===o.id?"current":"")].filter(Boolean).join(" · "))}</div></div></div>`).join("")}
+  return`<div class="row" style="align-items:center"><b class="t-head" >${esc(o.name)}</b><span class="sp"></span><select data-act="orgtype" data-id="${esc(o.id)}" aria-label="Type of organization"><option value="">No type</option>${[...new Set([...(o.type&&!ORG_TYPES.includes(o.type)?[o.type]:[]),...ORG_TYPES])].map(t=>`<option ${o.type===t?"selected":""}>${esc(t)}</option>`).join("")}<option value="__new">Other…</option></select><button data-act="orgrename" data-id="${esc(o.id)}">Rename</button><button data-act="orggroup" data-id="${esc(o.id)}">Add a group of people…</button><button data-act="orgign" data-id="${esc(o.id)}">Don't track</button></div><p class="mute">${ppl.length} ${ppl.length===1?"person":"people"}</p>`+ppl.map(p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b><div class="mute">${esc([ent(p).rel,ent(p).role||p.role,orgRange(ent(p))||(p.org===o.id?"current":"")].filter(Boolean).join(" · "))}</div></div></div>`).join("")+(()=>{const ids=new Set(ppl.map(x=>x.id)),its=V().filter(i=>(i.people||[]).some(id=>ids.has(id)));return its.length?`<h2 class="t-body" style="margin-top:16px">Related items <span class="c">${its.length}</span></h2><p class="mute dsm">Items that tag anyone who has been here.</p>`+itemsView(its,"org"+o.id,""):""})()}
 function ctxSuggest(p){const b=[];if(p.company&&(p.area==="Veracross"||/veracross/i.test(p.company)))b.push("Works with me at "+p.company+(p.role?" ("+p.role+")":""));else if(p.company)b.push("Connected through "+p.company+(p.role?" ("+p.role+")":""));
   else if(p.area==="Gordon College")b.push("Gordon College");else if(p.area==="Asbury Grove")b.push("Asbury Grove neighbor or community");else if(p.area==="Church")b.push("From church");return b[0]||""}
 async function sweepPeople(){
@@ -2504,7 +2507,7 @@ function paintTop0(){
     +mi("mdmode","Show raw Markdown",S.mdMode==="markdown")
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
-    +`<hr>`+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+mi("exportmd","Export…")+`</div>`;
+    +`<hr>`+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find more about this…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+mi("exportmd","Export…")+`</div>`;
   paintBnav();
 }
 function route(){
@@ -2767,6 +2770,7 @@ document.addEventListener("click",async e=>{
     case"drop":if(it){it.status="dropped";it.droppedOn=today();await saveItem(it)}break;
     case"stale":S.filt["list-tasks"]={carried:"3+ times"};S.tabs["list-tasks"]="Open";location.hash="#list:tasks";break;
     case"setup":setupDay(el.dataset.d||S.date);break;
+    case"findmore":findMore(S.view,S.arg);break;
     case"backfill":openBackfill(S.date);break;
     case"newent":e.stopPropagation();if(el.dataset.k==="event")openNew("event");else openEntity(el.dataset.k);break;
     case"editent":openEntity(S.view,S.arg);break;
@@ -2992,7 +2996,8 @@ async function acceptProp(id,quiet,opts){
     if(it.kind==="task"){if(it.list==="someday")it.due=null;else if(it.list==="waiting"&&!it.due)it.due=addDays(it.date>today()?it.date:today(),7);if(it.list==="next")delete it.list}
     it.people=[...new Set(it.people)];it.events=[...new Set(it.events)];it.colls=[...new Set(it.colls)];
     if(p.linkEvents&&p.linkEvents.length)it.events=[...new Set([...(it.events||[]),...p.linkEvents])];if(opts.auto)it.autoFiled=true;if(p.quote&&!it.quote)it.quote=p.quote;if(p.capture){it.capture=p.capture;const cp=(S.caps||[]).find(k=>k.id===p.capture);if(cp&&cp.files&&cp.files.length&&!it.files)it.files=cp.files.map(f=>({...f}))}
-    await saveItem(it);p.createdId=it.id}
+    await saveItem(it);p.createdId=it.id;
+    if(p.parent){const par=S.items.find(i=>i.id===p.parent);if(par&&par.id!==it.id){it.related=[...new Set([...(it.related||[]),par.id])];par.related=[...new Set([...(par.related||[]),it.id])];await saveItem(it);await saveItem(par)}}}
   else if(p.kind==="merge")await applyMerge(p);
   else if(p.kind==="migrate"){const it=S.items.find(i=>i.id===p.targetId);if(it&&isOpen(it))await migrate(it,p.date)}
   else if(p.kind==="collAdd"){const it=S.items.find(i=>i.id===p.targetId);if(it){it.colls=[...new Set([...(it.colls||[]),p.collId])];await saveItem(it)}}
@@ -3057,8 +3062,8 @@ function mineSources(max){const m=S.maint,seen=new Set(m.minedSeen),out=[];
   const by={item:[],person:[],org:[],coll:[]};out.forEach(x=>by[x.type].push(x));by.item.sort((a,b)=>b.rank.localeCompare(a.rank));
   const pick=[...by.item.slice(0,Math.max(4,max-5)),...by.person.slice(0,3),...by.org.slice(0,1),...by.coll.slice(0,1)];
   return pick.slice(0,max)}
-async function mineNotes(max){
-  const m=S.maint;if(!S.sample)return 0;const src=mineSources(max||12);if(!src.length)return 0;
+async function mineNotes(max,opt){
+  const m=S.maint;if(!S.sample)return 0;const src=(opt&&opt.src)||mineSources(max||12);if(!src.length)return 0;
   const people=S.people.filter(p=>!p.isSelf&&p.kind!=="group").map(p=>p.id+"|"+p.name+(p.preferred?" (prefers "+p.preferred+")":"")+(p.nick?" (also "+p.nick+")":"")+(p.company?" @ "+p.company:"")).join("\n");
   const texts=src.map(x=>"SOURCE "+x.type+":"+x.id+" ["+x.ctx+"]\n"+x.text).join("\n\n---\n\n");
   let out=null;
@@ -3079,9 +3084,10 @@ Known people (id|name):\n${people}\nKnown organizations: ${JSON.stringify(S.orgs
     if(kind==="new_organization"&&(orgByName(v)||(S.ign.orgs&&S.ign.orgs[ignKey(v)])))continue;
     if(kind==="tag_person"&&(!itemObj||(itemObj.people||[]).includes(p.id)))continue;
     if(kind==="collection"&&(!itemObj||(itemObj.colls||[]).some(c=>cname(c).toLowerCase()===low)))continue;
-    const sig=sc.type+":"+sc.id+"|"+kind+"|"+(p?p.id:"")+"|"+low;if(seen.has(sig))continue;seen.add(sig);
-    m.mined.push({id:uid("ms"),sig,srcType:sc.type,srcId:sc.id,person:p?p.id:"",kind,value:v,role:String(x.role||"").trim(),rel:String(x.relation||"").trim(),orgType:String(x.org_type||"").trim(),start:validOD(x.start),end:validOD(x.end),notes:String(x.notes||"").trim(),quote:String(x.quote||"").slice(0,200),at:Date.now()});n++}
-  src.forEach(x=>m.minedSeen.push(x.key));m.minedSeen=m.minedSeen.slice(-4000);m.mined=m.mined.slice(-400);await saveMaint();S._mm=null;return n}
+    if(opt&&opt.keep&&!opt.keep(x,p))continue;
+    const sig=sc.type+":"+sc.id+"|"+kind+"|"+(p?p.id:"")+"|"+low;if(seen.has(sig)){if(opt){const ex=m.mined.find(z=>z.sig===sig);if(ex)S._focus.push(ex)}continue}seen.add(sig);
+    const ns={id:uid("ms"),sig,srcType:sc.type,srcId:sc.id,person:p?p.id:"",kind,value:v,role:String(x.role||"").trim(),rel:String(x.relation||"").trim(),orgType:String(x.org_type||"").trim(),start:validOD(x.start),end:validOD(x.end),notes:String(x.notes||"").trim(),quote:String(x.quote||"").slice(0,200),at:Date.now()};m.mined.push(ns);if(opt)S._focus.push(ns);n++}
+  if(!opt)src.forEach(x=>m.minedSeen.push(x.key));m.minedSeen=m.minedSeen.slice(-4000);m.mined=m.mined.slice(-400);await saveMaint();S._mm=null;return n}
 async function applyMined(sg){
   const p=sg.person?S.people.find(x=>x.id===sg.person):null,it=sg.srcType==="item"?S.items.find(i=>i.id===sg.srcId):null;
   if(sg.kind==="other_name"&&p){p.nick=[...nicksOf(p),sg.value].join(", ");p.akas=[...new Set([...(p.akas||[]),sg.value])]}
@@ -3091,10 +3097,11 @@ async function applyMined(sg){
   else if(sg.kind==="new_person"){const x=splitName(sg.value),np={id:slug(sg.value)+"-"+Math.random().toString(36).slice(2,5),name:sg.value,first:x.first,last:x.last,area:"Unsorted",areaGuess:true,created:Date.now()};if(sg.notes)np.context=sg.notes;upsertLocal("people",np);await save("people",np);if(it){it.people=[...new Set([...(it.people||[]),np.id])];await saveItem(it)}}
   else if(sg.kind==="new_organization"){const oid=await ensureOrg(sg.value);const o=S.orgs.find(z=>z.id===oid);if(o){if(sg.notes&&!o.note)o.note=sg.notes;if(sg.orgType&&!o.type)o.type=sg.orgType;upsertLocal("orgs",o);await save("orgs",o)}}
   else if(sg.kind==="tag_person"&&it&&p){it.people=[...new Set([...(it.people||[]),p.id])];await saveItem(it)}
+  else if(sg.kind==="link_item"){const a=S.items.find(i=>i.id===sg.srcId),b=S.items.find(i=>i.id===sg.value);if(a&&b)await linkItems(a,b)}
   else if(sg.kind==="collection"&&it){const cid=await ensureEntity("colls",sg.value);it.colls=[...new Set([...(it.colls||[]),cid])];await saveItem(it)}
   if(p&&["other_name","preferred_name","place","person_organization"].includes(sg.kind)){upsertLocal("people",p);await save("people",p)}
   S.maint.mined=S.maint.mined.filter(x=>x.id!==sg.id);await saveMaint()}
-function mnWhat(sg){const k=sg.kind;return k==="other_name"?"Other name “"+sg.value+"”":k==="preferred_name"?"Preferred name “"+sg.value+"”":k==="place"?"Lives in "+sg.value:k==="person_organization"?"Organization: "+sg.value+(sg.rel?" · "+sg.rel:"")+(sg.role?" · "+sg.role:"")+((sg.start||sg.end)?" · "+(fmtOD(sg.start)||"?")+" – "+(fmtOD(sg.end)||"present"):""):k==="new_person"?"New person: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="new_organization"?"New organization: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="tag_person"?"Tag "+(S.people.find(x=>x.id===sg.person)?dispName(S.people.find(x=>x.id===sg.person)):"a person")+" on this":"Add to collection “"+sg.value+"”"}
+function mnWhat(sg){const k=sg.kind;return k==="other_name"?"Other name “"+sg.value+"”":k==="preferred_name"?"Preferred name “"+sg.value+"”":k==="place"?"Lives in "+sg.value:k==="person_organization"?"Organization: "+sg.value+(sg.rel?" · "+sg.rel:"")+(sg.role?" · "+sg.role:"")+((sg.start||sg.end)?" · "+(fmtOD(sg.start)||"?")+" – "+(fmtOD(sg.end)||"present"):""):k==="new_person"?"New person: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="new_organization"?"New organization: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="link_item"?"Link to “"+(S.items.find(x=>x.id===sg.value)?shortOf(S.items.find(x=>x.id===sg.value)).slice(0,50):"another item")+"”":k==="tag_person"?"Tag "+(S.people.find(x=>x.id===sg.person)?dispName(S.people.find(x=>x.id===sg.person)):"a person")+" on this":"Add to collection “"+sg.value+"”"}
 function mnFind(){const rows=(S.maint.mined||[]).filter(sg=>(!sg.person||S.people.some(p=>p.id===sg.person))&&!mIgn("mn|"+sg.id)).map(sg=>{const p=sg.person?S.people.find(x=>x.id===sg.person):null;
   const srcItem=sg.srcType==="item"?S.items.find(i=>i.id===sg.srcId):null;
   const from=srcItem?({task:"a task",note:"a note",event:"an event"})[srcItem.kind]+" “"+shortOf(srcItem).slice(0,40)+"”":sg.srcType==="person"?"a person record":sg.srcType==="org"?"an organization record":"a collection record";
@@ -3143,6 +3150,41 @@ async function guessOrgTypes(){if(!S.sample)return 0;const m=S.maint;m.orgTypeGu
   const out=await S.sample.json(`Classify each organization as one of: ${ORG_TYPES.join(", ")}. Use its name, note and what its people do. Only answer when reasonably sure; skip otherwise. Return JSON {"types":[{"name":"exact name","type":"one of the types"}]}.\n${JSON.stringify(info)}`,{modelTier:"quick"});
   let n=0;for(const x of(out&&out.types)||[]){const o=todo.find(z=>z.name===x.name);if(o&&ORG_TYPES.includes(x.type)){m.orgTypeGuess[o.id]=x.type;n++}}
   await saveMaint();S._mm=null;return n}
+/* ---------- "Find more about this": a sweep for one person, organization, event or collection ---------- */
+const reWord=t=>new RegExp("(^|[^A-Za-z0-9])"+reEsc(t)+"(?![A-Za-z0-9])","i");
+function focusSource(i,why){return{type:"item",id:i.id,key:"focus:"+i.id+":"+Date.now(),text:(cleanTitle(i).t+"\n"+(i.detail||"")).slice(0,1500),ctx:i.kind+" dated "+i.date+"; people tagged: "+((i.people||[]).map(pfull).join("; ")||"none")+"; collections: "+((i.colls||[]).map(cname).join("; ")||"none")+(why?"; "+why:""),rank:i.date||""}}
+function addFocusSug(sg){const m=S.maint;sg.sig=sg.sig||(sg.srcType+":"+sg.srcId+"|"+sg.kind+"|"+(sg.person||"")+"|"+String(sg.value||"").toLowerCase());let ex=m.mined.find(x=>x.sig===sg.sig);if(!ex){sg.id=uid("ms");sg.at=Date.now();m.mined.push(sg);ex=sg}S._focus.push(ex)}
+async function findMore(view,id){
+  S._focus=[];const kindName=({person:"person",org:"organization",event:"event",coll:"collection"})[view]||"record";
+  const obj=view==="person"?S.people.find(x=>x.id===id):view==="org"?S.orgs.find(x=>x.id===id):view==="coll"?S.colls.find(x=>x.id===id):S.items.find(x=>x.id===id);if(!obj)return;
+  const title=view==="person"?dispName(obj):view==="event"?cleanTitle(obj).t:obj.name;
+  openModal(`<h3 style="margin-top:0">Find more about ${esc(title)}</h3><p class="mute" id="fm_s">Searching your records…</p><div id="fm_b" style="max-height:56vh;overflow:auto"></div><div class="row" style="margin-top:8px">${view==="person"&&S.mcp?`<button id="fm_g">Look up in Google</button>`:""}<span class="sp"></span><button class="pri" id="fm_x">Close</button></div>`,1);
+  g("fm_x").onclick=()=>{closeModal();render()};if(g("fm_g"))g("fm_g").onclick=()=>openGLook(id);
+  const items=V().filter(i=>!i.sensitive&&!i.archivedAt);let src=[],keep=null;
+  try{
+    if(view==="person"){const terms=nameTerms().filter(a=>a[1]===id).map(a=>a[0]).filter(t=>t.length>=3),res=terms.map(reWord);
+      const hits=items.filter(i=>!(i.people||[]).includes(id)&&res.some(r=>r.test(cleanTitle(i).t+" "+(i.detail||""))));
+      hits.slice(0,40).forEach(i=>{const tx=cleanTitle(i).t+" "+(i.detail||""),r=res.find(x=>x.test(tx)),m=r&&tx.match(r),q=m?tx.slice(Math.max(0,m.index-30),m.index+60).replace(/\s+/g," "):"";addFocusSug({srcType:"item",srcId:i.id,person:id,kind:"tag_person",value:"",quote:q})});
+      src=[...hits.slice(0,8),...items.filter(i=>(i.people||[]).includes(id)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,5)].map(i=>focusSource(i));
+      if(obj.context||obj.note)src.push({type:"person",id:obj.id,key:"focus:p:"+Date.now(),text:[obj.context,obj.note].filter(Boolean).join("\n"),ctx:"record for "+obj.name,rank:"9"});
+      keep=(x,p)=>(p&&p.id===id)||x.kind==="new_organization"}
+    else if(view==="org"){const low=obj.name.toLowerCase(),re=reWord(obj.name);
+      const hits=items.filter(i=>re.test(cleanTitle(i).t+" "+(i.detail||""))),pr=S.people.filter(p=>re.test([p.context,p.note].filter(Boolean).join(" ")));
+      src=[...hits.slice(0,10).map(i=>focusSource(i,"mentions "+obj.name)),...pr.slice(0,4).map(p=>({type:"person",id:p.id,key:"focus:p:"+p.id+Date.now(),text:[p.context,p.note].filter(Boolean).join("\n"),ctx:"record for "+p.name,rank:"9"}))];
+      keep=(x)=>(x.kind==="person_organization"&&String(x.value||x.org||"").toLowerCase()===low)||x.kind==="new_person"}
+    else if(view==="event"){const e=obj,td=pd(e.date),tk=new Set((cleanTitle(e).t.toLowerCase().match(/[a-z0-9]{4,}/g)||[]).filter(w=>!EV_STOP.has(w)));
+      items.filter(i=>i.id!==e.id&&!mLinked(i,e)&&i.kind!=="event"&&Math.abs((pd(i.date)-td)/864e5)<=7).forEach(i=>{const it2=new Set((cleanTitle(i).t+" "+(i.detail||"")).toLowerCase().match(/[a-z0-9]{4,}/g)||[]),n=[...tk].filter(w=>it2.has(w)).length,sp=(i.people||[]).filter(x=>(e.people||[]).includes(x)).length;
+        if(n>=1&&(n+sp>=2)||sp>=2)addFocusSug({srcType:"item",srcId:i.id,person:"",kind:"link_item",value:e.id,quote:n?"shares "+[...tk].filter(w=>it2.has(w)).slice(0,3).join(", "):"same people"})})}
+    else if(view==="coll"){const re=reWord(obj.name);items.filter(i=>!(i.colls||[]).includes(id)&&re.test(cleanTitle(i).t+" "+(i.detail||""))).slice(0,30).forEach(i=>addFocusSug({srcType:"item",srcId:i.id,person:"",kind:"collection",value:obj.name,quote:""}))}
+    if(src.length&&S.sample){g("fm_s").textContent="Reading what I found…";await mineNotes(src.length,{src,keep})}
+  }catch(e){}
+  const list=[...new Map(S._focus.map(x=>[x.id,x])).values()].filter(sg=>S.maint.mined.some(m=>m.id===sg.id));
+  await saveMaint();
+  const paint=()=>{const L=list.filter(sg=>S.maint.mined.some(m=>m.id===sg.id));g("fm_s").textContent=L.length?L.length+" suggestion"+(L.length===1?"":"s")+" for "+title+". Nothing changes until you press Add this.":"Nothing new found for "+title+".";
+    g("fm_b").innerHTML=L.map(sg=>{const si=sg.srcType==="item"?S.items.find(i=>i.id===sg.srcId):null;return`<div class="trr"><div class="trt"><b>${esc(mnWhat(sg))}</b><div class="mute dsm">${si?"In “"+esc(shortOf(si).slice(0,50))+"”":"In a "+esc(sg.srcType)+" record"}${sg.quote?" · “"+esc(sg.quote)+"”":""}</div></div><div class="tra"><button class="pri" data-fa="add" data-id="${esc(sg.id)}">Add this</button><button class="lnk" data-fa="no" data-id="${esc(sg.id)}">Not right</button></div></div>`}).join("")};
+  paint();
+  g("fm_b").onclick=async e=>{const b=e.target.closest("button[data-fa]");if(!b)return;const sg=S.maint.mined.find(x=>x.id===b.dataset.id);if(!sg)return;b.disabled=true;
+    if(b.dataset.fa==="add")await applyMined(sg);else{S.maint.mined=S.maint.mined.filter(x=>x.id!==sg.id);await saveMaint()}paint()}}
 /* background enrichment: once a day, a few people at a time (setting: off / suggest / automatic) */
 async function bgEnrich(){
   const m=S.maint;if(!S.ready||!S.mcp)return;const mode=m.enrich||"suggest";if(mode==="off"||m.lastEnrich===today())return;
@@ -3579,7 +3621,7 @@ async function engineFile(outs,o){
     if(kind==="task"){item.status=x.done?"done":"open";const due=okDate(x.due)?x.due:null;if(due){item.due=due}item.logged=o.day||today();if(x.list==="waiting"||x.list==="someday")item.list=x.list;if(o.taskOnDue&&due)item.date=date=due}
     if(kind==="event"){const tm=normRange(x.time);if(tm)item.time=tm}
     const evs=[...(o.linkEv?[o.linkEv]:[]),...(Array.isArray(x.events)?x.events:[]).filter(id=>o.evIds&&o.evIds.has(id))];if(evs.length)item.events=[...new Set(evs)];
-    if(o.parent&&kind==="note")item.parent=o.parent;
+    if(o.parent)item.parent=o.parent;
     const quote=String(x.quote||"").trim().slice(0,240);
     const why=engDup(item,quote,o.src,o.parent);if(why){r.dup++;continue}
     const key=engKey(o.type,kind,item.list),conf=Math.max(0,Math.min(1,Number(x.confidence)||0.5));

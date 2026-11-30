@@ -24,7 +24,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 
 ## 3. Not built yet
 - Fuzzy dates in more places: daily log pages and filters still treat an approximate date as its middle day; sorting by exact time ignores them.
-- People as a story over time: a relationship interview (talk about a person, AI splits it into dated events and facts), a person timeline page. See section 8 of `docs/product/smart-capture-and-sweeps.md`.
+- People as a story over time (see section 8 of `docs/product/smart-capture-and-sweeps.md`): the interview is just a journal note that is read and linked; make the person page lead with a timeline by default; show derived items on the original note's page; Find more for Gmail mentions.
 - LinkedIn Connections export import, and paste-a-profile, to enrich people (no logging in to LinkedIn or Facebook: against their terms and a security risk).
 - Smart capture and living reviews (ideation first): `docs/product/smart-capture-and-sweeps.md`. Includes the ignored state, guided Inbox review, attachments and customizable sweeps.
 - Google connector, then attachment storage choice (in app, Drive, or link only): `docs/product/plan-google-and-attachments.md`. Waits on the owner steps listed there. Evernote follows the same pattern.

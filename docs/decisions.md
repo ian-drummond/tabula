@@ -3,6 +3,7 @@ One line per decision, newest first. Rules the code must follow go in AGENTS.md;
 
 | Date | Decision | Detail |
 |---|---|---|
+| 2026-11-30 | No separate interview or timeline feature: a long dictation is a note that stays as written and is read by the AI, with everything derived linked to it. Timeline, cards, board, list and table are layouts of one standard related-items view for any object. "Find more about this" is a menu item (not a new button) that runs a focused sweep for one object. | `docs/product/smart-capture-and-sweeps.md` |
 | 2026-11-30 | Fixes from a single wrong example change the general logic (AI guide, rules, learning) and add a row to `docs/product/capture-examples.md`. Every auto capture now goes through the AI re-read, with the owner's past corrections as examples, and wide event search for linking. | `AGENTS.md` |
 | 2026-11-30 | Organizations: an entry on a person has a relationship (student, employee…) separate from a title; organizations have a type. Approximate dates keep a real middle date so sorting works, and carry a precision. The money-and-pipeline side of a CRM is out of scope: this is a personal CRM of relationships and memories. | `docs/product/smart-capture-and-sweeps.md` |
 | 2026-11-30 | People review requires only a first name by default. A person has many organizations over time (start and end as a full date or a year); the AI only suggests changes, never applies them. | `docs/product/smart-capture-and-sweeps.md` |
