@@ -27,3 +27,4 @@ Remove a line when fixed.
 - Collection types are untested in a browser. Renaming or deleting a type is not possible yet.
 - Google sign-in code is untested against Google. While the Google app is in Testing mode, the connection expires about every 7 days and must be reconnected.
 - Gmail pull sends each recent email to the AI (up to 8 per Review Today, today only). Drive reading is not built. Evernote still has no connection.
+- People enrichment is untested against Google. Matching uses full names, so unusual spellings or two contacts with the same name are skipped rather than guessed.

@@ -1254,6 +1254,7 @@ const MAINT={
  tm:{em:"🕐",title:"Event times and days",sub:"Missing times, or a title that disagrees with the day.",intro:"Only recent and upcoming events are checked for a missing time. Older events are flagged only when their own text mentions a time. Nothing changes until you press a button.",run:tmFind},
  lk:{em:"🔗",title:"Items that look related",sub:"Notes, tasks and events sharing people and rare words.",intro:"Linking attaches a note or task to an event, or two items to each other. Skip pairs that only look alike.",run:lkFind},
  np:{em:"🆕",title:"Names not in People yet",sub:"Names after “with” that appear on several items.",intro:"Adding creates a person and tags them on those items. You'll then need their full name and relationship.",run:npFind},
+ pg:{em:"📇",title:"People: details found in Google Contacts",sub:"Email, phone, organization or role is in your contacts but not on the person.",intro:"Only names that match exactly one contact are offered. Adding fills empty fields only and never overwrites. If the email address suggests work or personal, that is set as a guess you can confirm in people review.",run:gFind,bulk:true},
  pd:{em:"🪪",title:"People missing contact details",sub:"Full name and relationship are set; email, phone, company or role aren't.",intro:"Lower priority. These people already have a full name and relationship.",run:pdFind}
 };
 /* ---------- more sweeps ---------- */
@@ -1357,7 +1358,7 @@ function maintCats(){
   const add=k=>{const n=(R[k]&&R[k].rows.length)||0;if(n&&sweepActive(k))L.push({id:k,em:MAINT[k].em,title:MAINT[k].title,sub:MAINT[k].sub,n,...(k==="pc"?{go:"cleanup"}:{mrev:k})})};
   add("pm");add("tm");
   if(dc)L.push({id:"dupes",em:"🧹",title:"Duplicates to merge",sub:"Same item logged more than once.",n:dc,act:"dupes"});
-  add("lk");add("mg");add("np");add("sx");add("im");add("ot");add("on");add("sd");add("pt");add("pd");Object.keys(MAINT).filter(k=>k.startsWith("x:")).forEach(add);const bad=Object.values(R).filter(x=>x.err);if(bad.length)L.push({id:"err",err:1,em:"⚠️",title:bad.length+" check"+(bad.length>1?"s":"")+" failed to run",sub:bad.map(x=>x.err).join(" | ").slice(0,200),n:bad.length});
+  add("lk");add("mg");add("np");add("pg");add("sx");add("im");add("ot");add("on");add("sd");add("pt");add("pd");Object.keys(MAINT).filter(k=>k.startsWith("x:")).forEach(add);const bad=Object.values(R).filter(x=>x.err);if(bad.length)L.push({id:"err",err:1,em:"⚠️",title:bad.length+" check"+(bad.length>1?"s":"")+" failed to run",sub:bad.map(x=>x.err).join(" | ").slice(0,200),n:bad.length});
   if(stale)L.push({id:"stale",em:"🔁",title:"Migrated 3+ times",sub:"Do it, park it as Someday, or drop it.",n:stale,act:"triage",k:"stale"});
   if(dyn)L.push({id:"colls",em:"✨",title:"Collections to refresh",sub:"Dynamic collections not swept in 30+ days.",n:dyn,go:"colls"});
   return L;
@@ -1727,7 +1728,7 @@ function pageCleanup(){
    <div class="f" style="margin-top:8px"><label class="${rv("name")}">Full name</label><input class="${rv("name")}" id="cu_name" value="${esc(p.name)}" placeholder="First Last"><label>Nicknames</label><input id="cu_nick" value="${esc(p.nick||"")}" placeholder="Several allowed, separated by commas"><label class="${rv("rel")}">Relationship</label><div class="${rv("rel")}">${relMulti("cu_rel",relList(p))}</div><label class="${rv("type")}">Type</label><div class="${rv("type")}">${ptypeMulti("cu_type",ptList(p).length?ptList(p):guessPtype(p))}</div><label class="${rv("ctx")}">How I know them</label><textarea class="${rv("ctx")}" id="cu_ctx" style="min-height:50px" placeholder="e.g. I work with them at Veracross">${esc(p.context||"")}</textarea>${!p.context&&ctxSuggest(p)?`<span></span><span class="mute">Suggested: ${esc(ctxSuggest(p))} <button data-act="cuuse" data-v="${esc(ctxSuggest(p))}">Use</button></span>`:""}<label>Organization</label><div class="row"><select id="cu_co" data-addnew="organization"><option value="">—</option>${[...new Set([...(p.company?[p.company]:[]),...S.orgs.map(o=>o.name)])].sort().map(n=>`<option ${p.company===n?"selected":""}>${esc(n)}</option>`).join("")}</select><input id="cu_role" placeholder="Role / title there" value="${esc(p.role||"")}" style="flex:1;min-width:140px"></div><label>Email</label><input id="cu_email" value="${esc(p.email||"")}"></div>
    <div class="mute" style="margin:6px 0 2px">Context${seen.length?" · often with "+seen.map(([id,n])=>`<a href="javascript:void 0" data-act="whyco" data-a="${esc(p.id)}" data-b="${esc(id)}" title="Why? See the ${n} shared entries">${esc(pname(id))} (${n})</a>`).join(", "):""}${p.email?" · "+esc(p.email):""}</div>${mine.length?mine.map(i=>`<div class="mute t-small" style="cursor:pointer" data-act="whyit" data-id="${esc(i.id)}" data-a="${esc(p.id)}" title="Open this entry to see or fix who is tagged">${esc(shortDate(i.date))} · ${i.sensitive?"🔒 Sensitive":esc(cleanTitle(i).t.slice(0,90))}</div>`).join(""):`<div class="mute t-small" >Not in any entries yet.</div>`}
    ${same.length?`<div class="mute" style="margin-top:6px">Others with this first name: ${same.map(x=>esc(x.name)).join(", ")}. If this is one of them, use Merge into.</div>`:""}
-   <div class="row" style="margin-top:10px"><button data-act="cuback" ${(S.cuStack||[]).length?"":"disabled"}>← Back</button><button class="pri" data-act="cusave" data-id="${esc(p.id)}">Confirm and next</button><button data-act="cuskip" data-id="${esc(p.id)}">Skip</button><button data-act="mergeinto2" data-id="${esc(p.id)}">Merge into…</button><span class="sp"></span><button data-act="cuign" data-id="${esc(p.id)}" title="Hide from review and stop suggesting">Don't track</button><button class="warn" data-act="cuarch" data-id="${esc(p.id)}">🗄 Archive</button></div></div>`}
+   <div class="row" style="margin-top:10px"><button data-act="cuback" ${(S.cuStack||[]).length?"":"disabled"}>← Back</button><button class="pri" data-act="cusave" data-id="${esc(p.id)}">Confirm and next</button><button data-act="cuskip" data-id="${esc(p.id)}">Skip</button><button data-act="mergeinto2" data-id="${esc(p.id)}">Merge into…</button>${S.mcp?`<button data-act="glook" data-id="${esc(p.id)}" title="Look for their email and details in your Google Contacts and email">Look up in Google</button>`:""}<span class="sp"></span><button data-act="cuign" data-id="${esc(p.id)}" title="Hide from review and stop suggesting">Don't track</button><button class="warn" data-act="cuarch" data-id="${esc(p.id)}">🗄 Archive</button></div></div>`}
 const orgByName=n=>S.orgs.find(o=>o.name.toLowerCase()===String(n||"").trim().toLowerCase());
 async function ensureOrg(name){name=String(name||"").trim();if(!name)return null;if(S.ign&&S.ign.orgs[ignKey(name)]&&!orgByName(name))return null;let o=orgByName(name);if(!o){o={id:"o-"+slug(name)+"-"+Math.random().toString(36).slice(2,5),name,created:Date.now()};upsertLocal("orgs",o);await save("orgs",o)}return o.id}
 const orgLink=p=>p.company?(p.org&&S.orgs.some(o=>o.id===p.org)?`<a class="tl" data-go="org:${esc(p.org)}">${esc(p.company)}</a>`:esc(p.company)):"";
@@ -2239,7 +2240,7 @@ function googleReturn(){try{const u=new URL(location.href),r=u.searchParams.get(
   toast(({connected:"Google is connected.",denied:"Google sign-in was cancelled.",expired:"That sign-in took too long. Try Connect again.",failed:"Google sign-in didn't finish. Try again."})[r]||"",5000);location.hash="#data"}catch(e){}}
 function googlePanel(){if(S.gs===undefined){S.gs=null;loadGoogle()}const g=S.gs;
   const st=!g?`<span class="mute">Checking…</span>`:g.off?`<span class="mute">Not available here.</span>`:g.err?`<span class="mute">Couldn't check. The Google functions may not be deployed yet.</span>`:g.connected?`<span>Connected${g.email?" as "+esc(g.email):""}.</span> <button data-act="gdisc">Disconnect</button>`:`<button class="pri" data-act="gconnect">Connect Google</button>`;
-  return`<div class="panel"><h2>Google</h2><p class="mute">Calendar and Gmail (read only) and files the app creates in your Drive. Nothing is imported yet; this only sets up the sign-in.</p><div class="row">${st}</div></div>`}
+  return`<div class="panel"><h2>Google</h2><p class="mute">Calendar, Gmail and Contacts (read only) and files the app creates in your Drive. They feed Review Today and fill in people's details; you confirm everything first.${S.gcErr==="scope_missing"?" <b>Contacts need one more permission: press Disconnect, then Connect again.</b>":""}</p><div class="row">${st}</div></div>`}
 function ignPanel(){const L=Object.entries(S.ign.people).sort((a,b)=>b[1].at-a[1].at),hid=S.people.filter(p=>p.ignored),LI=Object.entries(S.ign.items),LO=Object.entries(S.ign.orgs);
   return`<div class="panel"><h2>Not tracked <span class="c">${L.length+LI.length+LO.length}</span></h2><p class="mute">People, organizations, tasks and events you chose not to track. The app keeps only their name so it stops suggesting them. Restore one and they can be suggested again.</p>${L.length?L.map(([k,v])=>`<div class="row"><span>${esc(v.name)}</span><span class="mute dsm">${esc(shortDate(ymd(new Date(v.at))))}</span><span class="sp"></span><button data-act="unign" data-k="${esc(k)}">Restore</button></div>`).join(""):`<p class="mute">Nothing yet. Use "Don't track" on a suggested person in the Inbox, or in people review.</p>`}${LO.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">organization</span></span><span class="sp"></span><button data-act="unigno" data-k="${esc(k)}">Restore</button></div>`).join("")}${LI.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">${esc(v.kind)}</span></span><span class="sp"></span><button data-act="unigni" data-k="${esc(k)}">Restore</button></div>`).join("")}${hid.length?`<p class="mute dsm">${hid.length} saved person record${hid.length>1?"s are":" is"} hidden from lists: ${esc(hid.map(x=>x.name).join(", "))}. Restoring unhides them.</p>`:""}</div>`}
 function pageData(){
@@ -2709,6 +2710,7 @@ document.addEventListener("click",async e=>{
     case"swkeep":{const c=sweepCfg(el.dataset.id);c.ignored=0;c.dismissed=0;S.maint.declined["retire|"+el.dataset.id]=Date.now();await saveMaint();render();break}
     case"swdel":{if(await ask("Delete this sweep?","Delete")){S.maint.custom=S.maint.custom.filter(x=>x.id!==el.dataset.id);registerCustomSweeps();await saveMaint();render()}break}
     case"swnew":{const t=(g("sw_t").value||"").trim();if(!t){toast("Give the sweep a name.");break}const f={kind:g("sw_k").value};const a=+g("sw_a").value;if(a)f.olderDays=a;if(g("sw_p").checked)f.noPeople=true;if(g("sw_c").checked)f.noColl=true;S.maint.custom.push({id:"u"+Date.now().toString(36),title:t,why:"A sweep you set up.",filter:f});registerCustomSweeps();await saveMaint();render();break}
+    case"glook":openGLook(el.dataset.id);break;
     case"gconnect":{try{await window.tabulaGoogle.connect()}catch(e){toast("Couldn't start Google sign-in.")}break}
     case"gdisc":{if(await ask("Disconnect Google? Nothing in your journal changes.","Disconnect")){try{await window.tabulaGoogle.disconnect();S.gs={connected:false};render()}catch(e){toast("Couldn't disconnect.")}}break}
     case"unign":{await unignorePerson(el.dataset.k);render();break}
@@ -2892,6 +2894,56 @@ function editProp(id){const p=S.props.find(x=>x.id===id);if(!p||!p.item)return;c
       noteCorrection(p,ni.kind);p.item=ni;p.edited=true;p.date=ni.date;p.tagPeople=[...S.peNames];const tc=(document.querySelector("#pe_cl input")||{}).value||"";if(tc.trim()&&!S.peColls.some(n=>n.toLowerCase()===tc.trim().toLowerCase()))S.peColls.push(tc.trim());p.tagColls=[...S.peColls];
       closeModal();await save("props",p);render();toast("Saved")
     }catch(e){toast("Couldn't save: "+(e&&e.message||e),6000)}}}
+/* ---------- people details from Google Contacts and email ---------- */
+const CONSUMER_DOM=/^(gmail|googlemail|yahoo|ymail|icloud|me|mac|outlook|hotmail|live|msn|aol|comcast|verizon|proton|protonmail|att|sbcglobal|earthlink|optonline)\./i;
+const normNm=n=>String(n||"").toLowerCase().replace(/[^a-z ]/g," ").replace(/\s+/g," ").trim();
+function ensureGContacts(){
+  if(S._gcP)return S._gcP;if(!S.ready||!S.mcp)return Promise.resolve();
+  S._gcP=S.mcp.callTool("Google Contacts","list",{}).then(r=>{S.gcon=(r.payload&&r.payload.contacts)||[]}).catch(e=>{S.gcon=[];S.gcErr=(e&&e.code)||"error"}).then(()=>{S._mm=null;if(S.ready)render()});
+  return S._gcP}
+function contactFor(p){const idx=S._gcIdx&&S._gcIdx.n===(S.gcon||[]).length?S._gcIdx.m:(()=>{const m=new Map();(S.gcon||[]).forEach(c=>{const k=normNm(c.name);if(k){if(!m.has(k))m.set(k,[]);m.get(k).push(c)}});S._gcIdx={n:(S.gcon||[]).length,m};return m})();
+  for(const n of[p.name,...(p.akas||[])]){const a=idx.get(normNm(n));if(a&&a.length===1)return a[0]}return null}
+/* what a contact or email could fill in; only empty fields, nothing is overwritten */
+function gDetails(p,c,email){const d={};
+  if(!p.email&&(email||(c.emails||[])[0]))d.email=email||c.emails[0];
+  if(!p.phone&&(c.phones||[])[0])d.phone=c.phones[0];
+  if(!p.company&&c.org)d.company=c.org;
+  if(!p.role&&c.title)d.role=c.title;
+  const em=d.email||p.email||"";
+  if(!ptList(p).length&&em){const dom=(em.split("@")[1]||"").toLowerCase();if(dom){d.ptype=CONSUMER_DOM.test(dom)?"Personal":"Work";d.ptypeWhy=CONSUMER_DOM.test(dom)?"a personal email address ("+dom+")":"a company email address ("+dom+")"}}
+  return d}
+async function applyGDetails(p,d){
+  if(d.email)p.email=d.email;if(d.phone)p.phone=d.phone;if(d.role)p.role=d.role;
+  if(d.company){const oid=await ensureOrg(d.company);p.company=oid?S.orgs.find(o=>o.id===oid).name:d.company;if(oid)p.org=oid}
+  if(d.ptype&&!ptList(p).length){p.ptype=[d.ptype];p.ptypeAuto=true}
+  upsertLocal("people",p);await save("people",p)}
+const gLabel=d=>[d.email&&"email "+d.email,d.phone&&"phone "+d.phone,d.company&&"company "+d.company,d.role&&"role "+d.role,d.ptype&&"looks "+d.ptype.toLowerCase()+" ("+d.ptypeWhy+")"].filter(Boolean).join(" · ");
+function gFind(){ensureGContacts();if(!(S.gcon||[]).length)return{rows:[]};
+  const rows=S.people.filter(p=>!p.isSelf&&!p.ignored&&p.kind!=="group"&&!mIgn("pg|"+p.id)).map(p=>{const c=contactFor(p);if(!c)return null;const d=gDetails(p,c);if(!Object.keys(d).filter(k=>k!=="ptypeWhy").length)return null;
+    return{key:"pg|"+p.id,go:"person:"+p.id,dl:"Not them",title:p.name,sub:"In your Google Contacts: "+gLabel(d),acts:[{id:"apply",label:"Add these details",cls:"pri",run:()=>applyGDetails(p,d)}]}}).filter(Boolean);
+  return{rows}}
+async function openGLook(id){
+  const p=S.people.find(x=>x.id===id);if(!p||!S.mcp)return;
+  openModal(`<h3 style="margin-top:0">Look up ${esc(p.name)} in Google</h3><p class="mute" id="gl_s">Checking your contacts and email…</p><div id="gl_b"></div><div class="row"><span class="sp"></span><button id="gl_x">Close</button></div>`);
+  g("gl_x").onclick=closeModal;const st=g("gl_s"),bx=g("gl_b");
+  let c=null,mail=null,err="";
+  try{await ensureGContacts();c=contactFor(p)}catch(e){}
+  if(S.gcErr==="scope_missing")err="Contacts aren't allowed yet. Reconnect Google on the Data page to allow them.";
+  try{mail=(await S.mcp.callTool("Gmail","person_lookup",{name:p.name,email:p.email||""})).payload}catch(e){err=err||(e&&e.code==="scope_missing"?"Reconnect Google to allow this.":"Couldn't search email ("+((e&&e.code)||"error")+").")}
+  let sig=null;
+  if(mail&&mail.signature&&S.sample){try{sig=await S.sample.json("Extract contact details for "+p.name+" from this email signature or message tail. Only use what is written. Return JSON {\"title\":\"job title or empty\",\"company\":\"organization or empty\",\"phone\":\"phone or empty\"}.\n\n"+mail.signature,{modelTier:"quick"})}catch(e){}}
+  const cc=c||{emails:[],phones:[],org:"",title:""};
+  const em=(mail&&mail.addresses&&mail.addresses[0])||"";
+  const merged={emails:cc.emails&&cc.emails.length?cc.emails:(em?[em]:[]),phones:cc.phones&&cc.phones.length?cc.phones:(sig&&sig.phone?[sig.phone]:[]),org:cc.org||(sig&&sig.company)||"",title:cc.title||(sig&&sig.title)||""};
+  const d=gDetails(p,merged);const keys=Object.keys(d).filter(k=>k!=="ptypeWhy");
+  const src=k=>c&&((k==="email"&&cc.emails.length)||(k==="phone"&&cc.phones.length)||(k==="company"&&cc.org)||(k==="role"&&cc.title))?"Google Contacts":"email";
+  const lab={email:"Email",phone:"Phone",company:"Organization",role:"Role",ptype:"Work or personal"};
+  st.textContent=err||(keys.length?"Found something. Tick what is right; nothing changes until you press Add.":"Nothing new to add"+(c||mail&&mail.total?".":", and no match found in contacts or email."));
+  bx.innerHTML=keys.map(k=>`<label class="row" style="gap:8px;margin:4px 0"><input type="checkbox" data-gk="${k}" checked> <b>${lab[k]}</b> ${esc(k==="ptype"?d.ptype+" (a guess: "+d.ptypeWhy+")":d[k])} <span class="mute dsm">${k==="ptype"?"":"from "+src(k)}</span></label>`).join("")
+    +(mail&&mail.total?`<p class="mute dsm">${mail.total} message${mail.total===1?"":"s"} in your email${mail.lastDate?", latest "+esc(shortDate(ymd(new Date(mail.lastDate)))):""}. Recent subjects: ${esc((mail.subjects||[]).filter(Boolean).slice(0,3).join(" · "))}</p>`:"")
+    +(keys.length?`<div class="row"><button class="pri" id="gl_ok">Add selected</button></div>`:"");
+  const ok=g("gl_ok");if(ok)ok.onclick=async()=>{const pick={};bx.querySelectorAll("input[data-gk]:checked").forEach(i=>{pick[i.dataset.gk]=d[i.dataset.gk]});if(pick.ptype)pick.ptypeWhy=d.ptypeWhy;await applyGDetails(p,pick);closeModal();render();toast("Details added. Confirm them in people review.")}
+}
 /* ---------- mail: recent Gmail becomes Inbox proposals, one email at a time ---------- */
 async function loadMailSeen(){if(S.mailSeen)return;S.mailSeen=[];try{const d=await S.db.doc("meta/mailseen").get();if(d.exists)S.mailSeen=(d.data()||{}).ids||[]}catch(e){}}
 async function pullMail(){

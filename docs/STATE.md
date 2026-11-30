@@ -34,3 +34,4 @@ See docs/known-issues.md. Most important: no soft delete or backup yet, failed s
 - Interface changes follow `docs/DESIGN.md` (see AGENTS.md).
 
 - Sweep fixes (2026-11-30): counts are no longer capped at 40; related-items sweep proposes moving a note into its event, compares both items, and the "mentions an event" sweep is gone; new sweep for notes that are only a title with a bulk retitle; people-review double-counting removed; migrated 3+ items leave the list once triaged (`carryAck`).
+- People enrichment built (needs People API enabled, the contacts scope, a `google` redeploy and a reconnect; see the guide): sweep `pg` offers details from Google Contacts (exact single name matches only, empty fields only), and people review has Look up in Google (Contacts plus Gmail search, AI reads the email signature). Work or personal is guessed from the email domain and left as a guess to confirm. LinkedIn export import is next.

@@ -68,3 +68,10 @@ The `google` function gained calendar and Gmail actions after the first version,
 The `drive.file` permission only covers files this app creates. Pulling in your existing Drive files needs one more
 permission, `drive.metadata.readonly` (Data Access in Google Auth Platform, then reconnect on the Data page).
 Not built yet; ask when you want it.
+
+## Contacts and email details for people (added later)
+1. Google Cloud console > APIs & Services > Library > search **People API** > **Enable**.
+2. Google Auth Platform > **Data Access** > Add or remove scopes > add `https://www.googleapis.com/auth/contacts.readonly` > Update > Save.
+3. Supabase > Edge Functions > `google` > Code > paste the new `supabase/functions/google/index.ts` > Deploy updates.
+4. In the app: Data page > Google > **Disconnect**, then **Connect Google** again, and allow Contacts.
+Then: a sweep called "People: details found in Google Contacts" appears, and people review has a "Look up in Google" button.

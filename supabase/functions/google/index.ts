@@ -15,6 +15,7 @@ const SCOPES = [
   "https://www.googleapis.com/auth/calendar.readonly",
   "https://www.googleapis.com/auth/gmail.readonly",
   "https://www.googleapis.com/auth/drive.file",
+  "https://www.googleapis.com/auth/contacts.readonly",
 ].join(" ");
 
 const enc = new TextEncoder();
@@ -49,7 +50,10 @@ async function accessToken(admin: ReturnType<typeof createClient>, uid: string) 
 async function gget(tok: string, url: string) {
   const r = await fetch(url, { headers: { authorization: "Bearer " + tok } });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j?.error?.message || "google_error_" + r.status);
+  if (!r.ok) {
+    if (r.status === 403 && /scope|insufficient|permission|not been used|disabled/i.test(j?.error?.message || "")) throw new Error("scope_missing:" + (j?.error?.message || ""));
+    throw new Error(j?.error?.message || "google_error_" + r.status);
+  }
   return j;
 }
 // "2026-11-30T00:00:00" in a named time zone -> RFC 3339 with that zone's offset
@@ -137,6 +141,56 @@ Deno.serve(async (req) => {
       return json({ messages: out });
     }
 
+    if (action === "contacts") {
+      const tok = await accessToken(admin, uid);
+      const out: unknown[] = [];
+      let page = "";
+      for (let n = 0; n < 5; n++) {
+        const q = new URLSearchParams({ personFields: "names,emailAddresses,phoneNumbers,organizations", pageSize: "1000" });
+        if (page) q.set("pageToken", page);
+        const j = await gget(tok, "https://people.googleapis.com/v1/people/me/connections?" + q);
+        for (const c of j.connections || []) {
+          const nm = c.names?.[0]?.displayName;
+          if (!nm) continue;
+          out.push({
+            name: nm,
+            emails: (c.emailAddresses || []).map((e: any) => e.value).filter(Boolean),
+            phones: (c.phoneNumbers || []).map((e: any) => e.value).filter(Boolean),
+            org: c.organizations?.[0]?.name || "",
+            title: c.organizations?.[0]?.title || "",
+          });
+        }
+        page = j.nextPageToken || "";
+        if (!page) break;
+      }
+      return json({ contacts: out });
+    }
+
+    if (action === "person_lookup") {
+      const tok = await accessToken(admin, uid);
+      const name = String(body.name || "").trim(), email = String(body.email || "").trim();
+      if (!name && !email) return json({ error: "name or email required" }, 400);
+      const q = email ? `from:${email} OR to:${email}` : `from:"${name.replace(/"/g, "")}"`;
+      const list = await gget(tok, "https://gmail.googleapis.com/gmail/v1/users/me/messages?" + new URLSearchParams({ q, maxResults: "6" }));
+      const last = name.toLowerCase().split(/\s+/).pop() || "";
+      const addrs = new Map<string, number>();
+      const subjects: string[] = [];
+      let sig = "", lastDate = "";
+      for (const m of (list.messages || []).slice(0, 5)) {
+        const j = await gget(tok, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=full`);
+        const h = (n: string) => (j.payload?.headers || []).find((x: any) => x.name.toLowerCase() === n)?.value || "";
+        const from = h("from");
+        const mm = from.match(/^(.*?)\s*<([^>]+)>$/) || [];
+        const dn = (mm[1] || "").replace(/"/g, "").toLowerCase(), addr = (mm[2] || from).toLowerCase();
+        if (email ? addr === email.toLowerCase() : dn.includes(last)) {
+          addrs.set(addr, (addrs.get(addr) || 0) + 1);
+          if (!sig) { sig = bodyText(j.payload).slice(-700); lastDate = h("date"); }
+        }
+        subjects.push(h("subject"));
+      }
+      return json({ total: list.resultSizeEstimate || 0, addresses: [...addrs.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0]), subjects: subjects.slice(0, 5), signature: sig, lastDate });
+    }
+
     if (action === "disconnect") {
       const { data } = await admin.from("google_tokens").select("refresh_token").eq("owner", uid).maybeSingle();
       if (data?.refresh_token) {
@@ -153,7 +207,8 @@ Deno.serve(async (req) => {
     return json({ error: "unknown action" }, 400);
   } catch (e) {
     const m = String((e as Error).message || e);
-    return json({ error: m, code: m === "not_connected" || m === "expired" ? m : undefined }, m === "not_connected" || m === "expired" ? 409 : 500);
+    const code = m === "not_connected" || m === "expired" ? m : m.startsWith("scope_missing") ? "scope_missing" : undefined;
+    return json({ error: m, code }, code ? 409 : 500);
   }
 });
 

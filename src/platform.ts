@@ -255,7 +255,7 @@ async function gcall(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke("google", { body });
   if (error) {
     let code = "error";
-    try { const j = await (error as unknown as { context: Response }).context.json(); code = j?.code === "not_connected" ? "server_not_connected" : j?.code === "expired" ? "google_expired" : j?.error || code; } catch { /* keep generic */ }
+    try { const j = await (error as unknown as { context: Response }).context.json(); code = j?.code === "not_connected" ? "server_not_connected" : j?.code === "expired" ? "google_expired" : j?.code === "scope_missing" ? "scope_missing" : j?.error || code; } catch { /* keep generic */ }
     throw { code, message: code };
   }
   return data;
@@ -263,12 +263,14 @@ async function gcall(body: Record<string, unknown>) {
 const googleMcp = {
   async listTools() {
     const st = await google.status();
-    return { servers: st.connected ? [{ server: "Google Calendar" }, { server: "Gmail" }] : [] };
+    return { servers: st.connected ? [{ server: "Google Calendar" }, { server: "Gmail" }, { server: "Google Contacts" }] : [] };
   },
   async describeTool() { return null; },
   async callTool(server: string, tool: string, input: Record<string, unknown>) {
     if (server === "Google Calendar") return { payload: await gcall({ action: "calendar", op: tool, params: input }) };
     if (server === "Gmail" && tool === "search_messages") return { payload: await gcall({ action: "gmail", q: input.q, max: input.max }) };
+    if (server === "Gmail" && tool === "person_lookup") return { payload: await gcall({ action: "person_lookup", name: input.name, email: input.email }) };
+    if (server === "Google Contacts" && tool === "list") return { payload: await gcall({ action: "contacts" }) };
     throw { code: "server_not_connected", message: "No such connector" };
   },
 };
