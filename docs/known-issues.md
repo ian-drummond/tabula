@@ -28,3 +28,4 @@ Remove a line when fixed.
 - Google sign-in code is untested against Google. While the Google app is in Testing mode, the connection expires about every 7 days and must be reconnected.
 - Gmail pull sends each recent email to the AI (up to 8 per Review Today, today only). Drive reading is not built. Evernote still has no connection.
 - People enrichment is untested against Google. Matching uses full names, so unusual spellings or two contacts with the same name are skipped rather than guessed.
+- Names, pacing and background enrichment are untested in a browser. Names are split by a simple rule (last word is the last name, with common particles and Jr/Sr handled); check unusual names. Preferred names are shown in most lists and headers but not yet everywhere.
