@@ -21,3 +21,4 @@ Remove a line when fixed.
 - Smart capture step 1 is untested in a browser; check quick add, the Review link, Edit, and Confirm on a real session.
 - Smart capture step 2 is untested in a browser, and the AI re-read depends on the `ai` edge function being deployed.
 - The correction box does not yet learn from corrections or link and merge with existing items.
+- Attachments and similar-item suggestions are untested in a browser. File uploads reuse the `images` bucket (no size limit set server-side; the app caps files at 25 MB). Deleting an item does not delete its uploaded files.

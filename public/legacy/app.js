@@ -295,7 +295,7 @@ function expHtml(it,o){
   return`<div class="exp${o.insp?" in-insp":""}${o.panel?" in-panel":""}" data-xid="${id}">
    <div class="xhead">${o.panel?"":`<div class="xtr"><textarea class="xtitle" data-f="text" rows="1" aria-label="Title">${esc(it.text)}</textarea></div>`}
     <div class="xg xprops"><label>Type</label><div>${seg("kind",[["task","Task"],["event","Event"],["note","Note"]],k)}</div>${isEv?`<label>Kind</label><div>${seg("sub",[["","Event"],["meeting","Meeting"]],it.sub||"")}</div>`:""}${k==="task"?`<label>Status</label><div>${seg("status",[["open","Open"],["done","Done"],["dropped","Dropped"]],st)}</div><label>List</label><div>${seg("list",[["next","Next"],["waiting","Waiting"],["someday","Someday"]],listOf(it))}</div>`:""}<label>Priority</label><div>${seg("star",[["0","Normal"],["1","Priority"]],it.star?"1":"0")}</div>${it.sensitive?`<label>Sensitive</label><div class="mute dsm">Hidden in lists until opened. <button data-act="unreveal" data-id="${id}" class="lnk">Hide Again</button></div>`:""}</div></div>
-   ${o.panel?"":`<div class="xs"><div class="xt">Notes</div><div class="kwrap">${keyHero(it)}<div class="kmain">${noteEditor(it)}</div></div><div class="xg" style="margin-top:8px">${imagesRow(it)}</div></div>`}
+   ${o.panel?"":`<div class="xs"><div class="xt">Notes</div><div class="kwrap">${keyHero(it)}<div class="kmain">${noteEditor(it)}</div></div><div class="xg" style="margin-top:8px">${imagesRow(it)}${filesRow(it)}</div></div>`}
    ${o.panel?"":meetH}
    <div class="xs"><div class="xt">When</div><div class="xg">
     ${k==="task"?"":row(isEv?"Date":"Day",`<input type="date" data-f="date" value="${esc(it.date||"")}"> ${isEv?`<input data-f="time" placeholder="time, e.g. 10:00 AM" value="${esc(it.time||"")}" style="width:140px"> <span class="mute">through</span> <input type="date" data-f="end" value="${esc(it.end||"")}">`:""} <span class="mute">${esc(rel(it.date))}</span>`)}
@@ -545,6 +545,7 @@ function smartParse(txt,preset){
   else if(when.time||(evWord&&!taskVerb)){kind="event";why=when.time?"it has a time ("+when.time+")":"it mentions an occasion with no action to take"}
   else if(actCue){kind="task";why=taskVerb?"it starts with an action word":star?"you marked it important":when.date?"it has a date to act by":wordsOf(t)<6?"it is short, so I assumed an action":"it says something needs doing"}
   else{kind="note";why="it describes something and I found no action or date to act on"}
+  if(!preset){const L=learnedKind(t,kind);if(L){kind=L.kind;why=L.why}}
   const unknown=[];const m=t.matchAll(/\b(?:w\/|with|and)\s+([A-Z][a-z]{2,}(?:\s[A-Z][a-z]+)?)/g);
   for(const x of m){const nm=x[1];if(!S.people.some(p=>p.name.toLowerCase().startsWith(nm.split(" ")[0].toLowerCase())||(p.akas||[]).some(a=>a.toLowerCase()===nm.toLowerCase())))unknown.push(nm)}
   const colls=[];S.colls.forEach(c=>{if(new RegExp("\\b"+reEsc(c.name)+"\\b","i").test(t))colls.push(c.id)});
@@ -576,8 +577,17 @@ async function addQuick(txt,date,sphereOverride,preset){
 }
 
 /* ---------- smart capture, step 1: the raw entry is kept, a proposal waits in the Inbox ---------- */
-async function captureToInbox(text,day,sphere,dictated,preset){
-  const c=await saveCapture(text,{type:"quick",src:{name:"Quick add",loc:dictated?"dictated":"typed"},day});
+const attachMode=()=>{const A=window.tabulaAppearance;return A&&A.get&&A.get().attach==="link"?"link":"app"};
+const fileFromLink=u=>{u=String(u||"").trim();if(!/^https?:\/\/\S+$/i.test(u))return null;let n=u;try{const x=new URL(u);n=(x.hostname.replace(/^www\./,"")+x.pathname).replace(/\/$/,"").slice(0,60)}catch(e){}return{id:uid("f"),name:n,where:"link",link:u,at:Date.now()}};
+async function fileFromUpload(file){if(!S.assets||!S.assets.uploadFile){toast("File storage isn't available here. Add a link instead.");return null}
+  if(file.size>25*1024*1024){toast(file.name+" is over 25 MB. Add a link to it instead.");return null}
+  try{const up=await S.assets.uploadFile(file);return{id:uid("f"),name:file.name,type:file.type||"",size:file.size,where:"app",aid:up.id,at:Date.now()}}catch(e){toast("Couldn't upload "+file.name+".");return null}}
+const fileHref=f=>f.where==="app"?(window.tabulaAssetUrl?window.tabulaAssetUrl(f.aid):""):f.link;
+function fileChips(files,cap,itemId){return(files||[]).map(f=>`<span class="chip"><a href="${esc(fileHref(f))}" target="_blank" rel="noopener" data-aid="${esc(f.aid||"")}">${esc(f.name)}</a> <button class="lnk" data-act="filerm" data-fid="${esc(f.id)}" ${cap?`data-cap="${esc(cap)}"`:""} aria-label="Remove ${esc(f.name)}">×</button></span>`).join("")}
+function fileAddBtns(cap){return`${attachMode()==="app"?`<button class="lnk" data-act="fileadd">Attach file</button><input type="file" multiple hidden data-act="filepick" ${cap?`data-cap="${esc(cap)}"`:""}>`:""}<button class="lnk" data-act="linkadd" ${cap?`data-cap="${esc(cap)}"`:""}>Add link</button>`}
+function filesRow(it){return`<label>Files</label><div class="row" style="gap:6px;flex-wrap:wrap" data-id="${esc(it.id)}">${fileChips(it.files)}${fileAddBtns("")}<span class="mute dsm">${attachMode()==="app"?"Stored in the app.":"Links only; nothing is stored in the app."}</span></div>`}
+async function captureToInbox(text,day,sphere,dictated,preset,files){
+  const c=await saveCapture(text,{type:"quick",src:{name:"Quick add",loc:dictated?"dictated":"typed"},day});if(c&&files&&files.length){c.files=files;await save("caps",c)}
   const p=smartParse(text,preset),base=day||today();
   const item={kind:p.kind,text:p.text,sphere:sphere||p.sphere||DEFAULT_SPHERE,star:p.star||undefined,date:base,created:Date.now(),history:[],src:{name:"Quick add"}};
   if(p.kind==="task"){item.due=p.when.date||base;item.logged=base;if(p.list)item.list=p.list;if(p.list==="someday")item.due=null}
@@ -2071,6 +2081,7 @@ function propBody(p){
   else body=`<div><b>${esc(propLabel(p))}</b> ${p.item?`<span class="chip mu">${esc(p.item.kind||"note")}</span> ${esc(p.item.text)}`:""}</div>${p.item&&p.item.detail?`<div class="mute" style="white-space:pre-wrap">${esc(p.item.detail.slice(0,400))}${p.item.detail.length>400?"…":""}</div>`:""}${p.kind==="add"&&p.item&&p.status==="pending"?`<div class="row" style="gap:4px;flex-wrap:wrap"><span class="mute">People</span>${ppChips(p.tagPeople,true)}${ppAddBox()}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}</div><div class="row" style="gap:4px;flex-wrap:wrap"><span class="mute">Collections</span>${ppChips(p.tagColls,true,"colls")}${ppAddBox("colls")}</div>`:(p.tagPeople||[]).length||(p.tagColls||[]).length||(p.tagEvents||[]).length?`<div>${(p.tagPeople||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join("")}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}${(p.tagColls||[]).map(x=>`<span class="chip">📁 ${esc(x)}</span>`).join("")}</div>`:""}`;
   const lk=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` <a class="chip src" href="${esc(p.src.link)}" target="_blank" rel="noopener">⎘ Source</a>`:"";
   body+=(p.item&&p.item.kind==="task"&&p.item.due?`<div class="mute dsm">Due ${esc(shortDate(p.item.due))}${p.dueGuess?` <span class="chip mu" title="The AI guessed this date">guess</span>`:""}${p.item.list==="waiting"?" · waiting for":""}</div>`:"")+(p.quote?`<div class="pquote">“${esc(p.quote)}”${lk}</div>`:lk?`<div>${lk}</div>`:"");
+  if(p.similar&&p.similar.length&&p.status==="pending"){const ex=S.items.find(i=>i.id===p.similar[0]);if(ex)body+=`<div class="panel tint" style="--tc:var(--accent);margin:6px 0"><div class="mute dsm">You may already have this</div><div>${esc(ex.kind==="task"?"Task":"Note")}: ${esc(cleanTitle(ex).t.slice(0,160))}</div><div class="row" style="gap:4px;margin-top:4px"><button data-act="psim" data-m="merge">Merge into it</button><button data-act="psim" data-m="link">Keep both, link them</button><button class="lnk" data-act="psim" data-m="no">Not the same</button></div></div>`}
   return body+`<div class="mute">${p.kind==="migrate"&&tgt?"Moves the existing task from "+esc(tgt.date)+" (no copy). ":""}${esc(p.reason||"")}${p.src&&p.src.name?` · source: ${esc(p.src.name)}${p.src.loc?" · "+esc(p.src.loc):""}`:""}</div>`;
 }
 function pageReview(){
@@ -2096,7 +2107,7 @@ function pageReview(){
     if(bund.size){h+=`<div class="gt">From your entries <span class="c">${bund.size}</span></div>`;
       [...bund.values()].sort((a,b)=>b.cp.at-a.cp.at).forEach(({cp,list})=>{const busy=S.capBusy===cp.id;
         h+=`<div class="panel tint" style="--tc:var(--accent)" data-cap="${esc(cp.id)}"><div class="mute dsm">You wrote${cp.src&&cp.src.loc?" ("+esc(cp.src.loc)+")":""}</div><div class="pquote" style="white-space:pre-wrap">${esc(cp.text.slice(0,1200))}${cp.text.length>1200?"…":""}</div>
-        ${S.sample?`<div class="row" style="margin-top:6px"><input class="capfix" placeholder="${busy?"Reading it again…":"Tell me what to change, e.g. make that two tasks, the second due Friday"}" style="flex:1;min-width:200px" ${busy?"disabled":""}><button data-act="capfix" ${busy?"disabled":""}>${list.length&&!busy?"Revise":"Read"}</button></div>`:""}
+        ${S.sample?`<div class="row" style="margin-top:6px"><input class="capfix" placeholder="${busy?"Reading it again…":"Tell me what to change, e.g. make that two tasks, the second due Friday"}" style="flex:1;min-width:200px" ${busy?"disabled":""}>${S.dict?`<button data-act="capmic" title="Dictate a correction">Dictate</button>`:""}<button data-act="capfix" ${busy?"disabled":""}>${list.length&&!busy?"Revise":"Read"}</button></div>`:""}<div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap">${fileChips(cp.files,cp.id)}${fileAddBtns(cp.id)}</div>
         <div class="row" style="margin-top:6px"><span class="mute">${list.length} piece${list.length===1?"":"s"} to review</span><span class="sp"></span>${list.length>1?`<button class="pri" data-act="capacc">Confirm all ${list.length}</button>`:""}</div></div>`+list.map(card).join("")})}
     ps.length=0;rest.forEach(x=>ps.push(x));if(!rest.length&&bund.size)return h}
   if(grouped){const byd=new Map();ps.forEach(p=>{const k=p.date||"—";if(!byd.has(k))byd.set(k,[]);byd.get(k).push(p)});byd.forEach((a,d)=>{h+=`<div class="gt">${esc(d==="—"?d:dlabel(d))} <span class="c">${a.length}</span></div>`+a.map(card).join("")})}
@@ -2400,6 +2411,9 @@ document.addEventListener("change",e=>{
     it[f]=(f==="due"||f==="recur"||f==="end")?(v||null):f==="text"?(v.trim()||it.text):v;Promise.resolve(saveItem(it)).then(()=>{if(f==="detail"||f==="text")return autoTag(it)})}return}
   if(t.dataset.act==="filtq"){const key=t.closest("[data-vk]").dataset.vk,v=t.value.trim();const opts=[...new Set(S.base[key].flatMap(i=>fieldVals(i,t.dataset.f)))];const hit=!v?"":(opts.find(o=>o.toLowerCase()===v.toLowerCase())||opts.find(o=>o.toLowerCase().includes(v.toLowerCase()))||"");(S.filt[key]=S.filt[key]||{})[t.dataset.f]=hit;paintContent();return}
   if(t.dataset.act==="imf"){S.imf=S.imf||{};S.imf[t.dataset.k]=t.value;paintContent();return}
+  if(t.dataset.act==="filepick"){const files=[...t.files],cap=t.dataset.cap,iid=t.closest("[data-id]")&&t.closest("[data-id]").dataset.id;t.value="";(async()=>{const out=[];for(const f of files){const r=await fileFromUpload(f);if(r)out.push(r)}if(!out.length)return;
+      if(cap){const cp=(S.caps||[]).find(k=>k.id===cap);if(cp){cp.files=[...(cp.files||[]),...out];await save("caps",cp);render()}}
+      else{const it2=S.items.find(i=>i.id===iid);if(it2){it2.files=[...(it2.files||[]),...out];await saveItem(it2)}}})();return}
   if(t.dataset.act==="imgfile"){const files=[...t.files],pid=t.dataset.id,isP=!!t.dataset.person;t.value="";(async()=>{for(const f of files){const m=await addImage(f,pid,isP?{people:[pid]}:{people:[]});if(m&&isP){const p=S.people.find(x=>x.id===pid);if(p&&!p.photoImg){p.photoImg=m.id;upsertLocal("people",p);await save("people",p)}}}paintContent()})();return}
   if(t.dataset.act==="edimgfile"){const f=t.files[0],box=t.closest(".nedit"),ta=box.querySelector("textarea"),xp=t.closest(".exp");t.value="";if(f&&xp){(async()=>{const m=await addImage(f,xp.dataset.xid,{});if(m){ta.setRangeText("[img:"+m.id+"]\n",ta.selectionStart,ta.selectionEnd,"end");ta.dispatchEvent(new Event("change",{bubbles:true}))}})()}return}
   if(t.dataset.imgf){const c=t.closest(".imc"),m=c&&S.imgs.find(x=>x.id===c.dataset.iid);if(m){m[t.dataset.imgf]=t.value;upsertLocal("imgs",m);save("imgs",m)}return}
@@ -2415,7 +2429,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="psort"){S.pf=S.pf||{};S.pf.sort=t.value;paintContent();return}
   if(!a)return;
   const vk=t.closest("[data-vk]"),key=vk&&vk.dataset.vk;
-  if(a==='pfield'){const pid=t.closest('[data-pid]').dataset.pid,p=S.props.find(x=>x.id===pid);if(p&&p.item){const f=t.dataset.f;p.item[f]=t.value;p.edited=true;if(f==='date')p.date=t.value||p.date;if(f==='kind'&&t.value==='task'&&!p.item.status)p.item.status='open';save('props',p);paintContent()}return}
+  if(a==='pfield'){const pid=t.closest('[data-pid]').dataset.pid,p=S.props.find(x=>x.id===pid);if(p&&p.item){const f=t.dataset.f;p.item[f]=t.value;p.edited=true;if(f==='date')p.date=t.value||p.date;if(f==='kind'&&t.value==='task'&&!p.item.status)p.item.status='open';if(f==='kind')noteCorrection(p,t.value);save('props',p);paintContent()}return}
   if(a==="isel"){const pid=t.closest("[data-pid]").dataset.pid;(S.inboxSel=S.inboxSel||{})[pid]=t.checked;paintContent();return}
   if(a==="iall"){S.inboxSel={};if(t.checked)inboxNew().forEach(p=>S.inboxSel[p.id]=true);paintContent();return}
   if(a==="pickday")location.hash="#day:"+t.value;
@@ -2584,6 +2598,19 @@ document.addEventListener("click",async e=>{
     case"evsearch":evSearch();break;case"evpull":evPull(el.dataset.nid,el.dataset.t);break;
     case"qadd":{const i=el.closest(".quick").querySelector(".qa");const v=i.value,k=i.dataset.kind;i.value="";if(k)S.addIn=null;if(v.trim()&&S.db)captureToInbox(v.trim(),S.view==="daily"?S.date:today(),i.dataset.sphere||undefined,false,k||undefined);else addQuick(v,undefined,undefined,k||undefined);break}
     case"capfix":{const b=el.closest("[data-cap]"),i=b.querySelector(".capfix");const v=i.value;i.value="";reviseCapture(b.dataset.cap,v||"");break}
+    case"psim":{const pid=el.closest("[data-pid]").dataset.pid,pr=S.props.find(x=>x.id===pid);if(!pr)break;const ex=S.items.find(i=>i.id===(pr.similar||[])[0]),m=el.dataset.m;
+      if(m==="no"||!ex){pr.similar=[];await save("props",pr);render();break}
+      if(m==="merge"){const add=(pr.item.detail||"").trim()||(ex.kind==="note"?pr.item.text:"");if(add&&!(ex.detail||"").includes(add))ex.detail=(ex.detail?ex.detail+"\n\n":"")+add;
+        for(const n of pr.tagPeople||[]){const id=await ensureEntity("people",n);ex.people=[...new Set([...(ex.people||[]),id])]}
+        await saveItem(ex);pr.status="accepted";pr.accepted=Date.now();pr.mergedInto=ex.id;await save("props",pr);toast("Merged into the existing "+ex.kind+".");render();break}
+      await acceptProp(pid,1);const ni=S.items.find(i=>i.id===pr.createdId);if(ni){ni.related=[...new Set([...(ni.related||[]),ex.id])];ex.related=[...new Set([...(ex.related||[]),ni.id])];await saveItem(ni);await saveItem(ex)}toast("Added and linked.");render();break}
+    case"capmic":{const b=el.closest("[data-cap]"),inp=b.querySelector(".capfix");if(!S.dict||!inp)break;if(S.capUi&&S.capUi.rec&&S.capUi.ta===inp){S.dict.stop();break}S.capUi={rec:false,dictated:false,ta:inp};inp.focus();S.dict.start().catch(()=>toast("Couldn't start dictation."));break}
+    case"fileadd":{const i=el.parentNode.querySelector('input[data-act="filepick"]');if(i)i.click();break}
+    case"linkadd":{const url=await askText("Link to the file (Google Drive, Evernote, or any web address):","https://");if(!url)break;const f=fileFromLink(url);if(!f){toast("That doesn't look like a web address.");break}
+      if(el.dataset.cap){const cp=(S.caps||[]).find(k=>k.id===el.dataset.cap);if(cp){cp.files=[...(cp.files||[]),f];await save("caps",cp);render()}}
+      else if(it){it.files=[...(it.files||[]),f];await saveItem(it)}break}
+    case"filerm":{const fid=el.dataset.fid;if(el.dataset.cap){const cp=(S.caps||[]).find(k=>k.id===el.dataset.cap);if(cp){cp.files=(cp.files||[]).filter(x=>x.id!==fid);await save("caps",cp);render()}}
+      else if(it){it.files=(it.files||[]).filter(x=>x.id!==fid);await saveItem(it)}break}
     case"capacc":acceptCapture(el.closest("[data-cap]").dataset.cap);break;
     case"addin":S.addIn=S.addIn===el.dataset.k?null:el.dataset.k;paintContent();break;
     case"newitem":newSpec().go();break;
@@ -2725,7 +2752,10 @@ function openEntity(kind,id){
     closeModal();upsertLocal(c,o);await save(c,o);render();if(!id)location.hash="#"+kind+":"+o.id};
 }
 /* ---------- proposals ---------- */
-async function addProp(p){const o={id:uid("p"),status:"pending",created:Date.now(),...p};upsertLocal("props",o);await save("props",o);return o}
+const wtok=x=>new Set(String(x||"").toLowerCase().match(/[a-z0-9]{3,}/g)||[]);
+function similarTo(item){if(!item||item.kind==="event")return[];const a=wtok(item.text);if(a.size<2)return[];
+  return V().filter(i=>i.kind===item.kind&&i.id!==item.id&&(i.kind!=="task"||isOpen(i))).map(i=>{const b=wtok(i.text),n=[...a].filter(w=>b.has(w)).length;return{id:i.id,sc:n/Math.min(a.size,b.size),n}}).filter(x=>x.n>=2&&x.sc>=0.7).sort((x,y)=>y.sc-x.sc).slice(0,2).map(x=>x.id)}
+async function addProp(p){const o={id:uid("p"),status:"pending",created:Date.now(),...p};if(o.kind==="add"&&o.item&&o.capture){const sm=similarTo(o.item);if(sm.length)o.similar=sm}upsertLocal("props",o);await save("props",o);return o}
 async function acceptProp(id,quiet,opts){
   opts=opts||{};const p=S.props.find(x=>x.id===id);if(!p)return;
   if(p.kind==="add"){const it={id:uid("i"),status:p.item.kind==="task"?"open":undefined,sphere:DEFAULT_SPHERE,people:[],events:[],colls:[],created:Date.now(),history:[],...p.item,date:p.item.date||p.date,src:p.item.src||p.src};
@@ -2734,7 +2764,7 @@ async function acceptProp(id,quiet,opts){
     for(const n of p.tagColls||[])it.colls.push(await ensureEntity("colls",n));
     if(it.kind==="task"){if(it.list==="someday")it.due=null;else if(it.list==="waiting"&&!it.due)it.due=addDays(it.date>today()?it.date:today(),7);if(it.list==="next")delete it.list}
     it.people=[...new Set(it.people)];it.events=[...new Set(it.events)];it.colls=[...new Set(it.colls)];
-    if(opts.auto)it.autoFiled=true;if(p.quote&&!it.quote)it.quote=p.quote;if(p.capture)it.capture=p.capture;
+    if(opts.auto)it.autoFiled=true;if(p.quote&&!it.quote)it.quote=p.quote;if(p.capture){it.capture=p.capture;const cp=(S.caps||[]).find(k=>k.id===p.capture);if(cp&&cp.files&&cp.files.length&&!it.files)it.files=cp.files.map(f=>({...f}))}
     await saveItem(it);p.createdId=it.id}
   else if(p.kind==="merge")await applyMerge(p);
   else if(p.kind==="migrate"){const it=S.items.find(i=>i.id===p.targetId);if(it&&isOpen(it))await migrate(it,p.date)}
@@ -2757,7 +2787,7 @@ function editProp(id){const p=S.props.find(x=>x.id===id);if(!p||!p.item)return;c
       const typed=(document.querySelector("#pe_ppl input")||{}).value||"";if(typed.trim()&&!S.peNames.some(n=>n.toLowerCase()===typed.trim().toLowerCase()))S.peNames.push(typed.trim());
       const ni={...it,text:g("pe_t").value.trim()||it.text,detail:g("pe_d").value,kind:g("pe_k").value,sphere:g("pe_s").value,date:g("pe_dt").value||p.date};
       if(ni.kind==="task"&&!ni.status)ni.status="open";
-      p.item=ni;p.edited=true;p.date=ni.date;p.tagPeople=[...S.peNames];const tc=(document.querySelector("#pe_cl input")||{}).value||"";if(tc.trim()&&!S.peColls.some(n=>n.toLowerCase()===tc.trim().toLowerCase()))S.peColls.push(tc.trim());p.tagColls=[...S.peColls];
+      noteCorrection(p,ni.kind);p.item=ni;p.edited=true;p.date=ni.date;p.tagPeople=[...S.peNames];const tc=(document.querySelector("#pe_cl input")||{}).value||"";if(tc.trim()&&!S.peColls.some(n=>n.toLowerCase()===tc.trim().toLowerCase()))S.peColls.push(tc.trim());p.tagColls=[...S.peColls];
       closeModal();await save("props",p);render();toast("Saved")
     }catch(e){toast("Couldn't save: "+(e&&e.message||e),6000)}}}
 /* ---------- set up a day ---------- */
@@ -3157,8 +3187,14 @@ function engToast(r,lead,extra){
   const m=(lead?lead+" · ":"")+(bits.join(" · ")||"nothing new to pull out");
   if(r.n||r.auto)toastGo(m,r.n?"Review":"See filed",()=>{if(!r.n)S.inboxTab="Filed for you";location.hash="#review";render()},12000);else toast(m,5000)}
 /* ---------- trust: review by default, auto-file only what Ian turns on ---------- */
-S.trust={rules:{},streak:{},declined:{}};
-async function loadTrust(){try{const d=await S.db.doc("meta/trust").get();if(d.exists){const x=d.data()||{};S.trust={rules:x.rules||{},streak:x.streak||{},declined:x.declined||{}}}}catch(e){}}
+S.trust={rules:{},streak:{},declined:{},fixes:[]};
+async function loadTrust(){try{const d=await S.db.doc("meta/trust").get();if(d.exists){const x=d.data()||{};S.trust={rules:x.rules||{},streak:x.streak||{},declined:x.declined||{},fixes:x.fixes||[]}}}catch(e){}}
+const headOf=t=>(String(t).toLowerCase().match(/[a-z']{2,}/)||[""])[0];
+/* remember when the owner changes what a quick add was read as; after two like corrections the guess changes */
+async function noteCorrection(p,to){const from=p&&p.guessKind;if(!from||!to||from===to||!p.original)return;
+  const h=headOf(p.original);if(!h)return;S.trust.fixes=[...(S.trust.fixes||[]).filter(f=>!(f.head===h&&f.from===from&&f.to===to&&Date.now()-f.at<1000)).slice(-79),{head:h,from,to,at:Date.now()}];p.guessKind=to;await saveTrust()}
+function learnedKind(t,kind){const h=headOf(t);if(!h||!S.trust)return null;const f=(S.trust.fixes||[]).filter(x=>x.head===h&&x.from===kind);
+  const to=["task","event","note"].find(k=>f.filter(x=>x.to===k).length>=2);return to?{kind:to,why:"you changed entries starting with “"+h+"” from "+kind+" to "+to+" before"}:null}
 async function saveTrust(){try{await S.db.doc("meta/trust").set(S.trust)}catch(e){}}
 const trustRule=k=>S.trust.rules[k]||null;
 const TRUST_N=5;
@@ -3539,11 +3575,18 @@ function openNew(kind,day){
   <div class="cap-pills" id="cap_p">${P.map(([v,l])=>`<button type="button" data-p="${v}" class="${pill===v?"on":""}">${l}</button>`).join("")}</div>
   <textarea id="cap_t" placeholder="${esc(PH[pill])}" autocomplete="off"></textarea>
   <div class="cap-live" id="cap_l"></div>
+  <div class="row cap-files" id="cap_f" style="gap:6px;flex-wrap:wrap;margin:4px 0"></div>
   <div class="cap-bar">${S.dict?`<button type="button" id="cap_m" class="cap-mic">🎙 Dictate</button>`:""}<span class="cap-hint" id="cap_h"></span><span class="sp"></span><span class="cap-hint" id="cap_n"></span></div>
   <div class="row cap-go"><button class="pri" id="cap_ok">Add</button><button type="button" id="cap_raw" title="Save the text exactly as a note, without sorting it">Save only, no sorting</button><span class="sp"></span><button type="button" id="cap_c">Cancel</button></div>
   <div class="cap-opts"><label>Day</label><input type="date" id="n_d" value="${d0}"><label>Sphere</label><select id="n_s" onchange="this.dataset.set=1"><option value="">Pick automatically</option>${SPHERES.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div>`,1);
   g("mbox").classList.add("capbox");
-  const ta=g("cap_t"),ui=S.capUi={rec:false,dictated:false,ta};
+  const ta=g("cap_t"),ui=S.capUi={rec:false,dictated:false,ta,files:[]};
+  const paintFiles=()=>{const box=g("cap_f");box.innerHTML=ui.files.map(f=>`<span class="chip">${esc(f.name)} <button type="button" class="lnk" data-i="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">×</button></span>`).join("")+(attachMode()==="app"?`<button type="button" class="lnk" id="cap_att">Attach file</button><input type="file" id="cap_fi" multiple hidden>`:"")+`<button type="button" class="lnk" id="cap_lk">Add link</button>`;
+    box.onclick=async e=>{const x=e.target.closest("button");if(!x)return;if(x.dataset.i){ui.files=ui.files.filter(f=>f.id!==x.dataset.i);paintFiles();return}
+      if(x.id==="cap_att"){g("cap_fi").click();return}
+      if(x.id==="cap_lk"){const u=await askText("Link to the file (Google Drive, Evernote, or any web address):","https://");const f=u&&fileFromLink(u);if(u&&!f)toast("That doesn't look like a web address.");else if(f){ui.files.push(f);paintFiles()}}};
+    const fi=g("cap_fi");if(fi)fi.onchange=async()=>{const fs=[...fi.files];fi.value="";for(const f of fs){const r=await fileFromUpload(f);if(r)ui.files.push(r)}paintFiles()}};
+  paintFiles();
   wireDict();
   const refresh=()=>{const t=ta.value,w=wordsOf(t),jr=pill==="journal"||(pill==="auto"&&journalish(t));
     ta.placeholder=PH[pill];g("cap_n").textContent=w?w+" word"+(w===1?"":"s"):"";
@@ -3558,10 +3601,10 @@ function openNew(kind,day){
     const day=g("n_d").value||d0,sph=g("n_s").dataset.set?(g("n_s").value||undefined):undefined;
     const jr=pill==="journal"||(pill==="auto"&&journalish(text));
     try{localStorage.removeItem(CAPKEY)}catch(_){}
-    const dictated=ui.dictated;closeModal();
-    if(jr||(pill==="note"&&journalish(text))){await captureJournal(text,{day,sphere:sph,dictated,ai:!!(jr&&!raw&&S.sample)});return}
-    if(pill==="auto"){await captureToInbox(text,day,sph,dictated);return}
-    await addQuick(text,day,sph,pill)};
+    const dictated=ui.dictated,files=ui.files.slice();closeModal();
+    if(jr||(pill==="note"&&journalish(text))){await captureJournal(text,{day,sphere:sph,dictated,files,ai:!!(jr&&!raw&&S.sample)});return}
+    if(pill==="auto"){await captureToInbox(text,day,sph,dictated,undefined,files);return}
+    await captureToInbox(text,day,sph,dictated,pill,files)};
   g("cap_ok").onclick=()=>submit(false);g("cap_raw").onclick=()=>submit(true);
   g("cap_c").onclick=g("cap_x").onclick=()=>{clearTimeout(tm);const keep=ta.value.trim();try{keep?localStorage.setItem(CAPKEY,ta.value):localStorage.removeItem(CAPKEY)}catch(_){}closeModal();if(keep)toast("Draft kept. It will be here when you tap + again.",3500)};
   ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){const t=ta.value;if(e.metaKey||e.ctrlKey||(!e.shiftKey&&pill!=="journal"&&!/\n/.test(t)&&!journalish(t))){e.preventDefault();submit(false)}}});
@@ -3573,7 +3616,7 @@ async function captureJournal(text,o){
   const day=o.day||today(),first=text.split("\n")[0].replace(/^#+\s*/,"").trim();
   const sent=(first.match(/^(.{12,90}?[.!?])(\s|$)/)||[])[1];
   const title=sent||(first.slice(0,70)+(first.length>70?"…":""))||"Journal entry";
-  const it={id:uid("i"),kind:"note",text:title,detail:text,date:day,sphere:o.sphere||DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),history:[],journal:true,src:{name:"Journal entry",loc:o.dictated?"dictated":"typed"}};
+  const it={id:uid("i"),kind:"note",text:title,detail:text,date:day,sphere:o.sphere||DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),history:[],journal:true,src:{name:"Journal entry",loc:o.dictated?"dictated":"typed"}};if(o.files&&o.files.length)it.files=o.files;
   if(day===today())it.loggedAt=localIso();
   await saveItem(it);await autoTag(it);
   if(!o.ai){toast("Journal entry saved");return}

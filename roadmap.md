@@ -23,7 +23,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 ## 3. Not built yet
 - Smart capture and living reviews (ideation first): `docs/product/smart-capture-and-sweeps.md`. Includes the ignored state, guided Inbox review, attachments and customizable sweeps.
 - Google connector, then attachment storage choice (in app, Drive, or link only): `docs/product/plan-google-and-attachments.md`. Waits on the owner steps listed there. Evernote follows the same pattern.
-- Smart capture step 2 follow-ups: link or merge with existing items, learn from corrections (kind changes), dictate the correction; step 3 attachments; step 4 ignored state; step 5 sweeps as data.
+- Smart capture: step 4 ignored state (people, events, tasks you don't want tracked); step 5 sweeps as data; later, suggest new organizations and spheres, and Drive upload once Google is connected.
 - Search using the database full-text index (only if search feels slow).
 - Google Calendar and Evernote connections (`mcp` is off).
 - Moving `public/legacy/app.js` into typed modules in `src/`, each piece with a test first.
