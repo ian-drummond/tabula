@@ -3,6 +3,14 @@ One line per decision, newest first. Rules the code must follow go in AGENTS.md;
 
 | Date | Decision | Detail |
 |---|---|---|
+| 2026-11-30 | A collection type is only a label (`ctype` on the collection; types in `meta/ctypes`). No per-type fields; the owner did not ask for them. | `docs/product/smart-capture-and-sweeps.md` |
+| 2026-11-30 | Sweeps stay in the existing maintenance system (`MAINT`); per-sweep settings, custom sweeps and suggestions are stored in `meta/maint` (`cfg`, `custom`, `declined`). Suggestions are fixed rules for now, not AI. | `docs/product/smart-capture-and-sweeps.md` |
+| 2026-11-30 | "Ignored" is a stored name list (`meta/ignored`) plus a hidden flag on existing person records; ignored people are tracked only to stop suggestions. | `docs/product/smart-capture-and-sweeps.md` |
+| 2026-11-30 | Attachments are stored as `files` records `{where: app or link}` on captures and items; the storage choice is a device setting in Appearance. Files share the private `images` bucket. | `docs/product/plan-google-and-attachments.md` |
+| 2026-11-30 | All quick adds (capture box, inline add boxes, monthly-log add) go through the Inbox; AI re-read runs only for longer entries (14+ words, several sentences or lines). | `docs/product/smart-capture-and-sweeps.md` |
+| 2026-11-30 | Smart capture: the AI always asks (Inbox proposal), then learns through the existing auto-file rules (5 clean accepts offers auto-file per kind). Attachments get a per-owner storage choice: in the app, own Google Drive, or link only. | `docs/product/plan-google-and-attachments.md` |
+| 2026-11-30 | Density switch moves into the More menu; quick add defaults to a note, not a task, when there is no action cue. | `docs/DESIGN.md` |
+| 2026-11-30 | Smart capture, ignored items and customizable sweeps are designed before built. | `docs/product/smart-capture-and-sweeps.md` |
 | 2026-11-29 | Adopt the docs standard (STATE, roadmap, decisions, known issues, Stop hook). Design guide stays at `docs/DESIGN.md`. | `docs/README.md` |
 | 2026-11-28 | Safety, quality and phone-app work is planned in phases; data safety first. | `docs/product/plan-safety-quality-phone.md` |
 | 2026-11-27 | App renamed from Tabula to Second Thoughts. | git log |

@@ -168,6 +168,14 @@ const assets = {
     await signMany([id]);
     return { id };
   },
+  async uploadFile(file: File) {
+    const ext = (file.name.match(/\.[A-Za-z0-9]{1,8}$/) || [""])[0].toLowerCase();
+    const id = crypto.randomUUID() + ext;
+    const { error } = await supabase.storage.from("images").upload(assetPath(id), file, { contentType: file.type || "application/octet-stream", upsert: false });
+    if (error) throw error;
+    await signMany([id]);
+    return { id };
+  },
   async delete(id: string) { await supabase.storage.from("images").remove([assetPath(id)]); signed.delete(id); },
 };
 

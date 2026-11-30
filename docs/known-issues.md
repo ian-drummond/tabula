@@ -15,3 +15,13 @@ Remove a line when fixed.
 ## Process
 - No CI: build, lint and `check:design` run only when someone runs them.
 - The database schema is applied by hand in the Supabase SQL editor; there is no `supabase/config.toml`.
+- Connectors (Google Mail, Calendar, Evernote) cannot be set up in the app yet; the settings status shows "connectors off". Needs an OAuth edge function.
+- Compact density only changes rows, panels and tiles; some pages may still look unchanged.
+- Weekly review "Pick date…" asks for typed YYYY-MM-DD, not a date picker.
+- Smart capture step 1 is untested in a browser; check quick add, the Review link, Edit, and Confirm on a real session.
+- Smart capture step 2 is untested in a browser, and the AI re-read depends on the `ai` edge function being deployed.
+- The correction box does not yet learn from corrections or link and merge with existing items.
+- Attachments and similar-item suggestions are untested in a browser. File uploads reuse the `images` bucket (no size limit set server-side; the app caps files at 25 MB). Deleting an item does not delete its uploaded files.
+- Ignored people are only filtered from suggestions and review; an ignored person's record still shows in pickers and keeps existing tags. Not built for events, tasks or organizations.
+- Sweeps page, custom sweeps and ignore for tasks, events and organizations are untested in a browser. "Add to person's notes" appends to the person's context line.
+- Collection types are untested in a browser. Renaming or deleting a type is not possible yet.

@@ -2,6 +2,7 @@
 Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete it in the same change. Items marked **(confirm)** look done but were never ticked. Detail for each item: `docs/product/plan-safety-quality-phone.md`.
 
 ## 1. Manual steps waiting on the owner
+- Google Cloud project and OAuth client for the Google connector (steps in `docs/product/plan-google-and-attachments.md`).
 - **(confirm)** Run `supabase functions deploy ai` so the live function uses the new name; test an AI call.
 - **(confirm)** After renaming the Vercel project, update the preview Redirect URL pattern in Supabase and in the README.
 - Decide the backup repo name (`second-thoughts-data` suggested) and create a GitHub token limited to that repo.
@@ -20,6 +21,9 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 10. Phone app: Option A (PWA polish) first.
 
 ## 3. Not built yet
+- Smart capture and living reviews (ideation first): `docs/product/smart-capture-and-sweeps.md`. Includes the ignored state, guided Inbox review, attachments and customizable sweeps.
+- Google connector, then attachment storage choice (in app, Drive, or link only): `docs/product/plan-google-and-attachments.md`. Waits on the owner steps listed there. Evernote follows the same pattern.
+- Smart capture leftovers: suggest new organizations and spheres from a capture; Drive upload once Google is connected; smarter sweep suggestions from the AI (today they are fixed rules).
 - Search using the database full-text index (only if search feels slow).
 - Google Calendar and Evernote connections (`mcp` is off).
 - Moving `public/legacy/app.js` into typed modules in `src/`, each piece with a test first.

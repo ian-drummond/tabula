@@ -11,12 +11,13 @@ type Font = "theme" | "system" | "newyork" | "literata" | "newsreader" | "rounde
 type Size = "s" | "m" | "l" | "xl";
 type Surface = "theme" | "soft" | "paper" | "crisp";
 type Density = "comfy" | "compact";
+type Attach = "app" | "link";
 
-export type Settings = { palette: Palette; mode: Mode; accent: Accent; font: Font; size: Size; surface: Surface; density: Density };
+export type Settings = { palette: Palette; mode: Mode; accent: Accent; font: Font; size: Size; surface: Surface; density: Density; attach: Attach };
 
 const KEY = "tabula-appearance";
 const DENS_KEY = "tabula-density";
-const DEFAULTS: Settings = { palette: "classic", mode: "auto", accent: "rubric", font: "theme", size: "m", surface: "theme", density: "comfy" };
+const DEFAULTS: Settings = { palette: "classic", mode: "auto", accent: "rubric", font: "theme", size: "m", surface: "theme", density: "comfy", attach: "app" };
 
 const THEMES: Record<Palette, { name: string; desc: string; font: Exclude<Font, "theme">; surface: Exclude<Surface, "theme">; swatch: string[] }> = {
   classic: { name: "Classic", desc: "System grays and blue", font: "system", surface: "soft", swatch: ["#f5f5f7", "#1d1d1f", "#0a66e8", "#d93025"] },
@@ -59,7 +60,7 @@ function write(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: settings last for this visit only */ }
 }
 
-let settings: Settings = read(KEY, DEFAULTS);
+let settings: Settings = { ...DEFAULTS, ...read(KEY, DEFAULTS) };
 if (!THEMES[settings.palette]) settings.palette = "classic";
 let perView: Record<string, Density> = read(DENS_KEY, {} as Record<string, Density>);
 
@@ -155,6 +156,8 @@ function paintDialog() {
     <section class="apx-line"><h3>Text size</h3>${seg("size", [["s", "S"], ["m", "M"], ["l", "L"], ["xl", "XL"]], s.size)}</section>
     <section class="apx-line"><h3>Surface</h3>${seg("surface", [["theme", "Theme (" + surfName[0].toUpperCase() + surfName.slice(1) + ")"], ["soft", "Soft"], ["paper", "Paper"], ["crisp", "Crisp"]], s.surface)}</section>
     <section class="apx-line"><h3>Density for new lists</h3>${seg("density", [["comfy", "Comfortable"], ["compact", "Compact"]], s.density)}</section>
+    <section class="apx-line"><h3>Attachments</h3>${seg("attach", [["app", "Store in the app"], ["link", "Links only"]], s.attach)}</section>
+    <p class="apx-note">Links only keeps files in your own Drive or Evernote; the app saves just the link. Drive upload arrives with the Google connection.</p>
     <p class="apx-note">Saved on this device. Switch density for a single list from its toolbar.</p>
   </form>`;
 }
