@@ -35,3 +35,4 @@ Remove a line when fixed.
 - Fixed: the sidebar Settings menu closed itself whenever the sidebar redrew (background tasks redraw after Google, contacts and scans finish). Its open state is now kept across redraws. Other popovers may still close on a redraw.
 - Fixed: the app script `/legacy/app.js` was loaded without a version, so a browser could keep showing an old copy after a deploy. It now carries a build id in its address. Browsers that already cached the old script need one hard refresh.
 - Fixed (2026-11-30): the Settings menu fix in PR 15 lost a pair of braces, so every click closed the menu and Settings could not be opened. Lesson: after editing event handlers, test the click in a browser, not only syntax.
+- A calendar's events take the sphere you last confirmed for that calendar (`meta/maint` calSphere), else a sphere named like the calendar. Proposals already in the Inbox keep the sphere they were made with.

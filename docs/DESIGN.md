@@ -27,8 +27,8 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   View options (lists), More (…), one primary New button. Nothing else. The More menu holds
   view toggles (density, key images, details in every row, raw Markdown, page width) and Export.
 - **Calendar**: Day, Week, Month and Year are one control, not separate pages in the sidebar.
-- **Today's review banner can be hidden** (More menu, Show Review Banner). Hidden means nothing sits above the content, and
-  Review Today moves into the More menu. The list of review items under the banner always starts closed.
+- **Today's day bar carries two small buttons, Review (with a count) and View.** Each opens its panel under the bar; both
+  start closed so nothing sits above the content. Review Today is also in the More menu.
 - **Today** has, from top to bottom:
   - a day bar: previous, Today and next, then a date picker
   - one attention banner: counts you can click, plus a secondary Review Today button (New is the screen's
