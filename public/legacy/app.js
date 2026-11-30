@@ -682,6 +682,7 @@ function attentionItems(){
   if(wkDue())a.push({em:'🧭',chip:'Weekly review due',title:'Weekly review due',sub:S.lastWeekly?'Last done '+shortDate(ymd(new Date(S.lastWeekly.at))):'Not done yet',go:'weekly',daily:1});
   if(dyn)a.push({em:'✨',n:dyn,chip:dyn+' collection'+(dyn>1?'s':'')+' to refresh',title:'Collections to refresh',sub:'Dynamic collections not swept in 30+ days.',go:'colls',daily:1});
   const cq=cuQueue(),ck=cq.length,ckKey=cq.filter(p=>!p.name.trim().includes(' ')||!relList(p).length).length;if(ck)a.push({em:'👥',n:ck,chip:ck+' people to review',title:'People to review',sub:ckKey+' missing a full name or relationship; the rest need type or context.',go:'cleanup',daily:0});
+  { const sg=sweepSuggestions().length;if(sg)a.push({em:'🧭',n:sg,chip:sg+' sweep suggestion'+(sg>1?'s':''),title:'Sweep suggestions',sub:'The app noticed data going stale or a sweep you ignore.',go:'sweeps',daily:0}) }
   return a;
 }
 function attTile(x){return `<div class='tile ${x.hot?'hot':''}' ${x.go?`data-go='${esc(x.go)}'`:`data-act='${x.act}'${x.d?` data-d='${x.d}'`:''}${x.k?` data-k='${x.k}'`:''}`}><span class='em'>${x.em}</span><div style='min-width:0'><b>${esc(x.title)}</b><div class='mute' style='overflow:hidden;text-overflow:ellipsis;white-space:nowrap'>${esc(x.sub||'')}</div></div>${x.n!=null?`<span class='num'>${x.n}</span>`:''}</div>`}
@@ -727,6 +728,7 @@ function pageWeekly(){
   h+=`<div class='panel'>${hd(3,'Waiting for: chase or close',wait.length,!wait.length)}${wait.slice(0,15).map(i=>wrRow(i,nb('chase','Chased, check in 1 week')+nb('tomorrow','Check tomorrow')+nb('nextweek','Check next week')+nb('date','Pick date…')+nb('done','Got it')+nb('next','Back to Next')+nb('drop','Drop','warn'),'waiting '+agoDays(loggedOf(i))+' days'+((i.people||[]).length?' · '+esc((i.people||[]).map(pname).join(', ')):'')+' · check back '+esc(shortDate(tday(i))))).join('')||`<p class='mute'>Nothing waiting.</p>`}${more(wait,15,'list:lwait')}</div>`;
   h+=`<div class='panel'>${hd(4,'Skim Someday/Maybe',some.length,!some.length)}${some.length?`<p class='mute' style='margin:0 0 4px'>Oldest first. Make one a next action if it is time, or drop it.</p>`:''}${some.slice(0,8).map(i=>wrRow(i,nb('next','Make next action')+nb('tomorrow','Do tomorrow')+nb('week','This week')+nb('date','Pick date…')+nb('drop','Drop','warn'),'parked '+agoDays(i.created?ymd(new Date(i.created)):i.date)+' days')).join('')||`<p class='mute'>Nothing parked.</p>`}${more(some,8,'list:lsome')}</div>`;
   h+=`<div class='panel'>${hd(5,'Look ahead','',false)}<p class='mute'>Next 7 days: ${aT} task${aT===1?'':'s'} and ${aE} event${aE===1?'':'s'}.</p><button data-act='wrahead'>See next week</button></div>`;
+  { const sw=maintCats().length,sg=sweepSuggestions().length; h+=`<div class='panel'><h2>Sweeps <span class='c'>${sw}</span></h2><p class='mute'>${sw?sw+' regular review'+(sw>1?'s have':' has')+' items waiting.':'Nothing waiting.'}${sg?' '+sg+' suggestion'+(sg>1?'s':'')+' from the app.':''}</p><button data-go='sweeps'>Open sweeps</button></div>` }
   h+=`<div class='panel'><h2>Finish</h2><p class='mute'>Mark the review done so the reminder resets for a week.</p><button class='pri' data-act='wrdone'>Finish review</button></div>`;
   return h;
 }
@@ -1134,13 +1136,13 @@ function sphereModal(mode,sel){
   setTimeout(()=>{const f=q("#sphnn");if(f)f.focus()},30);
 }
 /* ---------- dashboard: Needs your attention vs Needs review (maintenance sweeps) ---------- */
-S.maint=S.maint||{snz:{},ign:{}};
+S.maint=S.maint||{snz:{},ign:{},cfg:{},custom:[],declined:{}};
 S.dpan={att:true,rev:false};try{const x=JSON.parse(localStorage.getItem("bj_dpan")||"null");if(x)S.dpan={...S.dpan,...x}}catch(e){}
 const MN_SNZ=14*864e5;
 const mIgn=k=>!!S.maint.ign[k];
 const mSnoozed=c=>!!S.maint.snz[c]&&Date.now()-S.maint.snz[c]<MN_SNZ;
-async function saveMaint(){S._mm=null;try{await S.db.doc("meta/maint").set({snz:S.maint.snz,ign:S.maint.ign,at:Date.now()})}catch(e){}}
-async function loadMaint(){try{const d=await S.db.doc("meta/maint").get();if(d.exists){const x=d.data()||{};S.maint={snz:x.snz||{},ign:x.ign||{}};S._mm=null;if(S.ready)render()}}catch(e){}}
+async function saveMaint(){S._mm=null;try{await S.db.doc("meta/maint").set({snz:S.maint.snz,ign:S.maint.ign,cfg:S.maint.cfg||{},custom:S.maint.custom||[],declined:S.maint.declined||{},at:Date.now()})}catch(e){}}
+async function loadMaint(){try{const d=await S.db.doc("meta/maint").get();if(d.exists){const x=d.data()||{};S.maint={snz:x.snz||{},ign:x.ign||{},cfg:x.cfg||{},custom:x.custom||[],declined:x.declined||{}};registerCustomSweeps();S._mm=null;if(S.ready)render()}}catch(e){}}
 (function w(n){if(S.db){loadMaint();return}if(n<80)setTimeout(()=>w(n+1),500)})(0);
 const sphType=s=>/veracross|gordon/i.test(s||"")?"Work":"Personal";
 const personTypes=p=>{const t=ptList(p);return t.length?t:guessPtype(p)};
@@ -1290,14 +1292,49 @@ Object.assign(MAINT,{
  sx:{em:"🔒",title:"Possibly sensitive, not marked",sub:"The text mentions health, money or similar.",intro:"Marking hides the item's text and images from lists until you reveal it.",run:sxFind},
  mg:{em:"✨",title:"Main-event guesses to confirm",sub:"Guessed from the month; not yet decided.",intro:"Make main, or say it isn't. A \"not main\" is never guessed again.",run:mgFind}
 });
+/* ---------- sweeps as data: custom sweeps, cadence, retiring, suggestions ---------- */
+const CADENCE=[[0,"Every visit"],[7,"Weekly"],[14,"Every 2 weeks"],[30,"Monthly"]];
+const sweepCfg=id=>(S.maint.cfg[id]=S.maint.cfg[id]||{state:"active",cadence:0,opened:0,dismissed:0,acted:0,ignored:0});
+function sweepStat(id,k){const c=sweepCfg(id);c[k]=(c[k]||0)+1;saveMaint()}
+const sweepActive=id=>{const c=S.maint.cfg[id];if(!c)return true;if(c.state==="retired")return false;if(c.cadence&&c.lastReviewed&&Date.now()-c.lastReviewed<c.cadence*864e5)return false;return true};
+function customFind(c){const f=c.filter||{},lo=f.olderDays?addDays(today(),-f.olderDays):null;
+  const rows=V().filter(i=>i.kind===f.kind&&!i.archivedAt&&(i.kind!=="task"||(i.status||"open")==="open")&&(!f.list||(i.list||"next")===f.list)&&(!lo||(i.date||"")<lo)&&(!f.noPeople||!(i.people||[]).length)&&(!f.noColl||!(i.colls||[]).length)&&!mIgn("cx|"+c.id+"|"+i.id)).sort((a,b)=>(a.date||"").localeCompare(b.date||"")).slice(0,40).map(i=>{
+    const acts=[];
+    if(i.kind==="task"){acts.push({id:"done",label:"Done",cls:"pri",run:async()=>{i.status="done";i.doneAt=localIso();await saveItem(i)}},{id:"tom",label:"Tomorrow",run:async()=>{i.due=addDays(today(),1);if(i.list==="someday")setList(i,"next");await saveItem(i)}},{id:"drop",label:"Drop",run:async()=>{i.status="dropped";i.droppedOn=today();await saveItem(i)}})}
+    if(i.kind==="note"&&(i.people||[]).length){const pp=S.people.find(x=>x.id===i.people[0]);if(pp)acts.push({id:"fold",label:"Add to "+pp.name.split(" ")[0]+"'s notes, remove note",cls:"pri",run:async()=>{const t=cleanTitle(i).t+(i.detail?": "+String(i.detail).replace(/\s+/g," ").slice(0,300):"");pp.context=((pp.context||"")+(pp.context?"\n":"")+t).slice(0,1500);await save("people",pp);await archiveEnt("items",i)}})}
+    acts.push({id:"coll",label:"File in collection…",run:async()=>{const n=await askText("Collection name (new or existing):","");if(!n||!n.trim())return false;const nm=n.trim();let ty="";if(!orgCollExists(nm)){const t=await askText("Collection type, optional (for example Project or Reading list):","");ty=(t||"").trim()}const id=await ensureEntity("colls",nm);const co=S.colls.find(x=>x.id===id);if(co&&ty&&!co.ctype){co.ctype=ty;await save("colls",co)}i.colls=[...new Set([...(i.colls||[]),id])];await saveItem(i)}});
+    return{key:"cx|"+c.id+"|"+i.id,itemId:i.id,go:"item:"+i.id,dl:"Keep",title:"“"+shortOf(i).slice(0,70)+"”",sub:({task:"Task",note:"Note",event:"Event"})[i.kind]+" · "+shortDate(i.date),acts}});
+  return{rows}}
+const orgCollExists=n=>S.colls.some(x=>x.name.toLowerCase()===n.toLowerCase());
+function registerCustomSweeps(){Object.keys(MAINT).filter(k=>k.startsWith("x:")).forEach(k=>delete MAINT[k]);
+  (S.maint.custom||[]).forEach(c=>{MAINT["x:"+c.id]={em:"",title:c.title,sub:c.why||"Your own sweep.",intro:c.why||"A sweep you set up.",run:()=>customFind(c),custom:true}})}
+const SWEEP_IDEAS=[
+ {id:"idea-waiting",title:"Waiting-for older than 3 weeks",why:"These have been waiting a while. Chase, close or drop them.",filter:{kind:"task",list:"waiting",olderDays:21},min:3},
+ {id:"idea-undated",title:"Open tasks older than 2 months",why:"Open for 60+ days. Still wanted?",filter:{kind:"task",olderDays:60},min:8},
+ {id:"idea-loose-notes",title:"Notes with no person or collection",why:"File these, fold them into a person's notes, or leave them.",filter:{kind:"note",olderDays:30,noPeople:true,noColl:true},min:15}];
+function sweepSuggestions(){if(!S.ready)return[];const out=[];
+  SWEEP_IDEAS.forEach(d=>{if(S.maint.declined[d.id]||(S.maint.custom||[]).some(c=>c.id===d.id))return;const n=customFind({id:d.id,filter:d.filter}).rows.length;if(n>=d.min)out.push({type:"new",id:d.id,title:d.title,why:d.why,n,filter:d.filter})});
+  Object.keys(S.maint.cfg).forEach(id=>{const c=S.maint.cfg[id];if(c.state==="retired"||S.maint.declined["retire|"+id]||!MAINT[id])return;
+    if((c.ignored>=3&&!c.opened)||(c.dismissed>=12&&!c.acted&&c.opened>=2))out.push({type:"retire",id,title:MAINT[id].title,why:c.ignored>=3&&!c.opened?"You've hidden this "+c.ignored+" times without opening it.":"You've kept "+c.dismissed+" items without acting on any."})});
+  return out}
+function pageSweeps(){
+  const R=maintRun(),sg=sweepSuggestions(),ids=Object.keys(MAINT).filter(k=>k!=="pc");
+  let h=`<p class="mute" style="margin:0 0 8px">Sweeps are regular looks at one kind of data. Retire the ones you don't care about, set how often each comes back, or add your own. The app suggests new ones when something goes stale, and asks before retiring one you ignore.</p>`;
+  if(sg.length)h+=`<div class="panel tint" style="--tc:var(--accent)"><h2>Suggestions <span class="c">${sg.length}</span></h2>`+sg.map(x=>x.type==="new"?`<div class="row" style="margin:6px 0"><div style="flex:1;min-width:0"><b>${esc(x.title)}</b><div class="mute">${x.n} item${x.n===1?"":"s"} match now. ${esc(x.why)}</div></div><button class="pri" data-act="swon" data-id="${esc(x.id)}">Add this sweep</button><button data-act="swno" data-id="${esc(x.id)}">No thanks</button></div>`:`<div class="row" style="margin:6px 0"><div style="flex:1;min-width:0"><b>Still care about “${esc(x.title)}”?</b><div class="mute">${esc(x.why)}</div></div><button data-act="swretire" data-id="${esc(x.id)}">Retire it</button><button data-act="swkeep" data-id="${esc(x.id)}">Keep it</button></div>`).join("")+`</div>`;
+  h+=`<div class="panel"><h2>Your sweeps <span class="c">${ids.length}</span></h2>`+ids.map(id=>{const M=MAINT[id],c=S.maint.cfg[id]||{},ret=c.state==="retired",n=(R[id]&&R[id].rows&&R[id].rows.length)||0;
+    return`<div class="row" style="margin:6px 0;align-items:center;flex-wrap:wrap;${ret?"opacity:.6":""}"><div style="flex:1;min-width:180px"><b>${esc(M.title)}</b>${ret?` <span class="chip mu">retired</span>`:""}<div class="mute dsm">${esc(M.sub)} · ${n} waiting${c.lastReviewed?" · last reviewed "+esc(shortDate(ymd(new Date(c.lastReviewed)))):""}</div></div>
+      <select data-act="swcad" data-id="${esc(id)}" aria-label="How often">${CADENCE.map(([v,l])=>`<option value="${v}" ${(c.cadence||0)===v?"selected":""}>${l}</option>`).join("")}</select>
+      ${ret?`<button data-act="swrestore" data-id="${esc(id)}">Restore</button>`:`<button data-act="mrev" data-c="${esc(id)}">Review</button><button data-act="swretire" data-id="${esc(id)}">Retire</button>`}${M.custom?`<button class="lnk" data-act="swdel" data-id="${esc(id.slice(2))}">Delete</button>`:""}</div>`}).join("")+`</div>`;
+  h+=`<div class="panel"><h2>New sweep</h2><div class="row" style="flex-wrap:wrap;gap:6px"><input id="sw_t" placeholder="Name, e.g. Old reading notes" style="flex:1;min-width:180px"><select id="sw_k"><option value="task">Tasks</option><option value="note">Notes</option><option value="event">Events</option></select><select id="sw_a"><option value="0">Any age</option><option value="30">Older than a month</option><option value="90">Older than 3 months</option><option value="365">Older than a year</option></select><label><input type="checkbox" id="sw_p"> With no person</label><label><input type="checkbox" id="sw_c"> With no collection</label><button class="pri" data-act="swnew">Create</button></div></div>`;
+  return h}
 function maintRun(){const now=Date.now();if(S._mm&&now-S._mm.t<30000)return S._mm.r;const r={};Object.keys(MAINT).forEach(k=>{try{r[k]=MAINT[k].run()}catch(e){r[k]={rows:[],err:k+": "+(e&&e.message||e)}}});S._mm={t:now,r};return r}
 function maintCats(){
   if(!S.ready)return[];
   const R=maintRun(),L=[],dc=dupCount(),stale=V().filter(i=>isOpen(i)&&carriedN(i)>=3).length,dyn=S.colls.filter(c=>c.dynamic&&(!c.lastRun||Date.now()-c.lastRun>30*864e5)).length;
-  const add=k=>{const n=(R[k]&&R[k].rows.length)||0;if(n)L.push({id:k,em:MAINT[k].em,title:MAINT[k].title,sub:MAINT[k].sub,n,...(k==="pc"?{go:"cleanup"}:{mrev:k})})};
+  const add=k=>{const n=(R[k]&&R[k].rows.length)||0;if(n&&sweepActive(k))L.push({id:k,em:MAINT[k].em,title:MAINT[k].title,sub:MAINT[k].sub,n,...(k==="pc"?{go:"cleanup"}:{mrev:k})})};
   add("pm");add("tm");
   if(dc)L.push({id:"dupes",em:"🧹",title:"Duplicates to merge",sub:"Same item logged more than once.",n:dc,act:"dupes"});
-  add("lk");add("xr");add("mg");add("np");add("sx");add("im");add("on");add("sd");add("pt");add("pd");add("pc");const bad=Object.values(R).filter(x=>x.err);if(bad.length)L.push({id:"err",err:1,em:"⚠️",title:bad.length+" check"+(bad.length>1?"s":"")+" failed to run",sub:bad.map(x=>x.err).join(" | ").slice(0,200),n:bad.length});
+  add("lk");add("xr");add("mg");add("np");add("sx");add("im");add("on");add("sd");add("pt");add("pd");add("pc");Object.keys(MAINT).filter(k=>k.startsWith("x:")).forEach(add);const bad=Object.values(R).filter(x=>x.err);if(bad.length)L.push({id:"err",err:1,em:"⚠️",title:bad.length+" check"+(bad.length>1?"s":"")+" failed to run",sub:bad.map(x=>x.err).join(" | ").slice(0,200),n:bad.length});
   if(stale)L.push({id:"stale",em:"🔁",title:"Migrated 3+ times",sub:"Do it, park it as Someday, or drop it.",n:stale,act:"triage",k:"stale"});
   if(dyn)L.push({id:"colls",em:"✨",title:"Collections to refresh",sub:"Dynamic collections not swept in 30+ days.",n:dyn,go:"colls"});
   return L;
@@ -1317,17 +1354,25 @@ function attStrip(d,nProps){
   return`<div class="att${bits.length?"":" calm"}"><div class="att-l">${bits.length?bits.join(""):`<span class="mute">Nothing needs you right now.</span>`}</div><button data-act="setup" data-d="${d}">${label}</button></div>`
    +(o.rev&&rev.length?`<div class="panel att-rev">${rev.map(revRow).join("")}${snz?`<div class="mute dsm" style="margin-top:6px">${snz} hidden for now · <button class="lnk" data-act="mrestore">Show</button></div>`:""}</div>`:"");
 }
+async function aiSuggestColls(id,res,box){const rows=res.rows.filter(r=>r.itemId).slice(0,25);const btn=box.querySelector("#mai");if(btn){btn.disabled=true;btn.textContent="Thinking…"}
+  try{const list=rows.map(r=>{const it=S.items.find(x=>x.id===r.itemId);return r.key+"|"+(it?(it.text+" "+String(it.detail||"").slice(0,120)).replace(/\s+/g," "):r.title)}).join("\n");
+    const out=await S.sample.json(`Suggest a collection for each planner item below. Existing collections: ${JSON.stringify(S.colls.map(c=>c.name))}. Prefer an existing collection; propose a new short name only when several items clearly share a theme; leave empty when unsure. Items (key|text):\n${list}\nReturn JSON {"picks":[{"key":"the key","collection":"name or empty"}]}`,{modelTier:"quick"});
+    let n=0;(out&&out.picks||[]).forEach(pk=>{const r=S._mf[pk.key];const nm=String(pk.collection||"").trim();if(!r||!nm)return;r.aipick=nm;const tr=[...box.querySelectorAll(".trr")].find(t=>t.querySelector('[data-mk="'+pk.key+'"]'));if(tr){const ta=tr.querySelector(".tra");if(ta&&!ta.querySelector('[data-ma="aifile"]')){ta.insertAdjacentHTML("afterbegin",`<button data-mk="${esc(pk.key)}" data-ma="aifile" class="pri">File in ${esc(nm)}</button>`);n++}}});
+    toast(n?"Suggested "+n+". Confirm the ones you agree with.":"No confident suggestions.",3500)}catch(e){toast("The AI couldn't suggest right now.")}
+  if(btn){btn.disabled=false;btn.textContent="Suggest collections"}}
 function openMaint(id){
-  const M=MAINT[id];if(!M)return;S._mm=null;const res=maintRun()[id]||{rows:[]};S._mf={};res.rows.forEach(r=>S._mf[r.key]=r);
+  const M=MAINT[id];if(!M)return;S._mm=null;const res=maintRun()[id]||{rows:[]};sweepStat(id,"opened");S._mf={};res.rows.forEach(r=>S._mf[r.key]=r);
   const row=r=>`<div class="trr">${r.img?`<img src="${esc(r.img)}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;margin-right:10px;flex:none">`:""}<div class="trt"><b>${esc(r.title)}</b><div class="mute dsm">${esc(r.sub)}</div></div><div class="tra">${r.input?`<input data-mi placeholder="${esc(r.input)}" style="width:110px">`:""}${r.acts.map(a=>`<button data-mk="${esc(r.key)}" data-ma="${a.id}" class="${a.cls||""}">${esc(a.label)}</button>`).join("")}${r.go?`<button class="lnk" data-mk="${esc(r.key)}" data-ma="open">Open</button>`:""}<button class="lnk" data-mk="${esc(r.key)}" data-ma="dismiss">${esc(r.dl||"Not an issue")}</button></div></div>`;
-  openModal(`<h3 style="margin-top:0">${M.em} ${esc(M.title)} <span class="mute" id="mcnt">${res.rows.length}</span></h3><p class="mute" style="margin:0 0 8px">${esc(M.intro)}</p><div id="mrl" style="max-height:58vh;overflow:auto">${res.rows.map(row).join("")||"<p>All clear. 🎉</p>"}</div>${res.extra||""}<div class="row" style="margin-top:10px"><span class="sp"></span><button class="pri" id="mclose">Close</button></div>`);
+  openModal(`<h3 style="margin-top:0">${M.em} ${esc(M.title)} <span class="mute" id="mcnt">${res.rows.length}</span></h3><p class="mute" style="margin:0 0 8px">${esc(M.intro)}</p><div id="mrl" style="max-height:58vh;overflow:auto">${res.rows.map(row).join("")||"<p>All clear. 🎉</p>"}</div>${res.extra||""}<div class="row" style="margin-top:10px">${S.sample&&res.rows.some(r=>r.itemId)?`<button id="mai" title="Ask the AI to guess a collection for each item; you confirm each one">Suggest collections</button>`:""}<span class="sp"></span><button class="pri" id="mclose">Close</button></div>`);
   const box=document.getElementById("mbox");
   box.onclick=async e=>{
-    if(e.target.id==="mclose"){closeModal();return}
+    if(e.target.id==="mclose"){sweepCfg(id).lastReviewed=Date.now();saveMaint();closeModal();render();return}
+    if(e.target.id==="mai"){aiSuggestColls(id,res,box);return}
     const b=e.target.closest&&e.target.closest("button[data-ma]");if(!b)return;const r=S._mf[b.dataset.mk];if(!r)return;const ma=b.dataset.ma;
     if(ma==="open"){closeModal();location.hash="#"+r.go;return}
-    if(ma==="dismiss"){S.maint.ign[r.key]=Date.now();await saveMaint()}
-    else{const a=r.acts.find(x=>x.id===ma);if(!a)return;const inp=b.closest(".trr").querySelector("input[data-mi]");b.disabled=true;const ok=await a.run(inp?inp.value:"");if(ok===false){b.disabled=false;return}S._mm=null}
+    if(ma==="aifile"){const nm=r.aipick;const cid=await ensureEntity("colls",nm);const it2=S.items.find(x=>x.id===r.itemId);if(it2){it2.colls=[...new Set([...(it2.colls||[]),cid])];await saveItem(it2)}S._mm=null}
+    else if(ma==="dismiss"){S.maint.ign[r.key]=Date.now();sweepStat(id,"dismissed");await saveMaint()}
+    else{const a=r.acts.find(x=>x.id===ma);if(!a)return;const inp=b.closest(".trr").querySelector("input[data-mi]");b.disabled=true;const ok=await a.run(inp?inp.value:"");if(ok===false){b.disabled=false;return}sweepStat(id,"acted");S._mm=null}
     const tr=b.closest(".trr");if(tr)tr.remove();const left=box.querySelectorAll(".trr").length,c=box.querySelector("#mcnt");if(c)c.textContent=left;if(!left)box.querySelector("#mrl").innerHTML="<p>All clear. 🎉</p>";
     render();
   };
@@ -1336,7 +1381,7 @@ document.addEventListener("click",async e=>{
   const b=e.target.closest&&e.target.closest("[data-act='dpan'],[data-act='mign'],[data-act='mrestore'],[data-act='mrev']");if(!b)return;
   const a=b.dataset.act;
   if(a==="dpan"){const k=b.dataset.k;S.dpan[k]=!S.dpan[k];try{localStorage.setItem("bj_dpan",JSON.stringify(S.dpan))}catch(_){}paintContent();return}
-  if(a==="mign"){S.maint.snz[b.dataset.c]=Date.now();await saveMaint();paintContent();toast("Hidden for 14 days");return}
+  if(a==="mign"){S.maint.snz[b.dataset.c]=Date.now();sweepCfg(b.dataset.c).ignored++;await saveMaint();paintContent();toast("Hidden for 14 days");return}
   if(a==="mrestore"){S.maint.snz={};await saveMaint();paintContent();return}
   if(a==="mrev")openMaint(b.dataset.c);
 });
@@ -1656,12 +1701,12 @@ function pageCleanup(){
    ${same.length?`<div class="mute" style="margin-top:6px">Others with this first name: ${same.map(x=>esc(x.name)).join(", ")}. If this is one of them, use Merge into.</div>`:""}
    <div class="row" style="margin-top:10px"><button data-act="cuback" ${(S.cuStack||[]).length?"":"disabled"}>← Back</button><button class="pri" data-act="cusave" data-id="${esc(p.id)}">Confirm and next</button><button data-act="cuskip" data-id="${esc(p.id)}">Skip</button><button data-act="mergeinto2" data-id="${esc(p.id)}">Merge into…</button><span class="sp"></span><button data-act="cuign" data-id="${esc(p.id)}" title="Hide from review and stop suggesting">Don't track</button><button class="warn" data-act="cuarch" data-id="${esc(p.id)}">🗄 Archive</button></div></div>`}
 const orgByName=n=>S.orgs.find(o=>o.name.toLowerCase()===String(n||"").trim().toLowerCase());
-async function ensureOrg(name){name=String(name||"").trim();if(!name)return null;let o=orgByName(name);if(!o){o={id:"o-"+slug(name)+"-"+Math.random().toString(36).slice(2,5),name,created:Date.now()};upsertLocal("orgs",o);await save("orgs",o)}return o.id}
+async function ensureOrg(name){name=String(name||"").trim();if(!name)return null;if(S.ign&&S.ign.orgs[ignKey(name)]&&!orgByName(name))return null;let o=orgByName(name);if(!o){o={id:"o-"+slug(name)+"-"+Math.random().toString(36).slice(2,5),name,created:Date.now()};upsertLocal("orgs",o);await save("orgs",o)}return o.id}
 const orgLink=p=>p.company?(p.org&&S.orgs.some(o=>o.id===p.org)?`<a class="tl" data-go="org:${esc(p.org)}">${esc(p.company)}</a>`:esc(p.company)):"";
 function pageOrg(){
   const o=S.orgs.find(x=>x.id===S.arg);if(!o)return`<p>Organization not found. <a href="#people">Back to people</a></p>`;
   const ppl=S.people.filter(p=>p.org===o.id).sort((a,b)=>lastName(a).localeCompare(lastName(b)));
-  return`<div class="row" style="align-items:center"><b class="t-head" >${esc(o.name)}</b><span class="sp"></span><button data-act="orgrename" data-id="${esc(o.id)}">Rename</button></div><p class="mute">${ppl.length} ${ppl.length===1?"person":"people"}</p>`+ppl.map(p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(p.name)}</b><div class="mute">${esc(p.context||[p.rel,p.role].filter(Boolean).join(" · "))}</div></div></div>`).join("")}
+  return`<div class="row" style="align-items:center"><b class="t-head" >${esc(o.name)}</b><span class="sp"></span><button data-act="orgrename" data-id="${esc(o.id)}">Rename</button><button data-act="orgign" data-id="${esc(o.id)}">Don't track</button></div><p class="mute">${ppl.length} ${ppl.length===1?"person":"people"}</p>`+ppl.map(p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(p.name)}</b><div class="mute">${esc(p.context||[p.rel,p.role].filter(Boolean).join(" · "))}</div></div></div>`).join("")}
 function ctxSuggest(p){const b=[];if(p.company&&(p.area==="Veracross"||/veracross/i.test(p.company)))b.push("Works with me at "+p.company+(p.role?" ("+p.role+")":""));else if(p.company)b.push("Connected through "+p.company+(p.role?" ("+p.role+")":""));
   else if(p.area==="Gordon College")b.push("Gordon College");else if(p.area==="Asbury Grove")b.push("Asbury Grove neighbor or community");else if(p.area==="Church")b.push("From church");return b[0]||""}
 async function sweepPeople(){
@@ -2078,7 +2123,7 @@ function propBody(p){
   const tgt=p.targetId&&S.items.find(i=>i.id===p.targetId);
   let body;
   if(p.kind==="merge"){const keep=S.items.find(i=>i.id===p.keepId);body=`<div><b>Merge duplicates</b> · ${esc(keep?cleanTitle(keep).t:p.item.text)}</div><div class="mute">Keeps the fullest copy and folds people, notes and tags from ${(p.dropIds||[]).length} other${(p.dropIds||[]).length>1?"s":""}: ${(p.dropIds||[]).map(x=>{const o=S.items.find(i=>i.id===x);return o?esc(o.text):""}).join(" · ")}</div>`}
-  else body=`<div><b>${esc(propLabel(p))}</b> ${p.item?`<span class="chip mu">${esc(p.item.kind||"note")}</span> ${esc(p.item.text)}`:""}</div>${p.item&&p.item.detail?`<div class="mute" style="white-space:pre-wrap">${esc(p.item.detail.slice(0,400))}${p.item.detail.length>400?"…":""}</div>`:""}${p.kind==="add"&&p.item&&p.status==="pending"?`<div class="row" style="gap:4px;flex-wrap:wrap"><span class="mute">People</span>${ppChips(p.tagPeople,true)}${ppAddBox()}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}${(p.tagPeople||[]).filter(n=>!engKnown(n)).map(n=>`<button class="lnk" data-act="pign" data-n="${esc(n)}" title="Don't create a record for ${esc(n)}, and stop suggesting them">Don't track ${esc(n)}</button>`).join("")}</div><div class="row" style="gap:4px;flex-wrap:wrap"><span class="mute">Collections</span>${ppChips(p.tagColls,true,"colls")}${ppAddBox("colls")}</div>`:(p.tagPeople||[]).length||(p.tagColls||[]).length||(p.tagEvents||[]).length?`<div>${(p.tagPeople||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join("")}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}${(p.tagColls||[]).map(x=>`<span class="chip">📁 ${esc(x)}</span>`).join("")}</div>`:""}`;
+  else body=`<div><b>${esc(propLabel(p))}</b> ${p.item?`<span class="chip mu">${esc(p.item.kind||"note")}</span> ${esc(p.item.text)}`:""}</div>${p.item&&p.item.detail?`<div class="mute" style="white-space:pre-wrap">${esc(p.item.detail.slice(0,400))}${p.item.detail.length>400?"…":""}</div>`:""}${p.kind==="add"&&p.item&&p.status==="pending"?`<div class="row" style="gap:4px;flex-wrap:wrap"><span class="mute">People</span>${ppChips(p.tagPeople,true)}${ppAddBox()}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}${(p.tagPeople||[]).filter(n=>!engKnown(n)).map(n=>`${(p.ignoreGuess||[]).includes(n)?'<span class="mute dsm">Probably not worth tracking (only named in a meeting).</span>':''}<button class="lnk" data-act="pign" data-n="${esc(n)}" title="Don't create a record for ${esc(n)}, and stop suggesting them">Don't track ${esc(n)}</button>`).join("")}</div><div class="row" style="gap:4px;flex-wrap:wrap"><span class="mute">Collections</span>${ppChips(p.tagColls,true,"colls")}${ppAddBox("colls")}</div>`:(p.tagPeople||[]).length||(p.tagColls||[]).length||(p.tagEvents||[]).length?`<div>${(p.tagPeople||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join("")}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}${(p.tagColls||[]).map(x=>`<span class="chip">📁 ${esc(x)}</span>`).join("")}</div>`:""}`;
   const lk=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` <a class="chip src" href="${esc(p.src.link)}" target="_blank" rel="noopener">⎘ Source</a>`:"";
   body+=(p.item&&p.item.kind==="task"&&p.item.due?`<div class="mute dsm">Due ${esc(shortDate(p.item.due))}${p.dueGuess?` <span class="chip mu" title="The AI guessed this date">guess</span>`:""}${p.item.list==="waiting"?" · waiting for":""}</div>`:"")+(p.quote?`<div class="pquote">“${esc(p.quote)}”${lk}</div>`:lk?`<div>${lk}</div>`:"");
   if(p.similar&&p.similar.length&&p.status==="pending"){const ex=S.items.find(i=>i.id===p.similar[0]);if(ex)body+=`<div class="panel tint" style="--tc:var(--accent);margin:6px 0"><div class="mute dsm">You may already have this</div><div>${esc(ex.kind==="task"?"Task":"Note")}: ${esc(cleanTitle(ex).t.slice(0,160))}</div><div class="row" style="gap:4px;margin-top:4px"><button data-act="psim" data-m="merge">Merge into it</button><button data-act="psim" data-m="link">Keep both, link them</button><button class="lnk" data-act="psim" data-m="no">Not the same</button></div></div>`}
@@ -2097,7 +2142,7 @@ function pageReview(){
   if(!ps.length)return h+`<p class="mute">${tab==="New"?"Inbox is clear.":"Nothing here."}</p>`;
   const card=p=>{
     let btns="";
-    if(tab==="New")btns=`<button class="pri" data-act="pacc">Confirm</button>${p.item&&p.kind==="add"?`<button data-act="pedit">Edit</button>`:""}<button data-act="psnz">Snooze</button><button class="warn" data-act="prej">Dismiss</button>`+(S.snzFor===p.id?`<span class="row" style="gap:4px"><span class="mute">until</span><button data-act="psnzgo" data-v="tom">Tomorrow</button><button data-act="psnzgo" data-v="mon">Next Mon</button><button data-act="psnzgo" data-v="wk">In a week</button></span>`:"");
+    if(tab==="New")btns=`<button class="pri" data-act="pacc">Confirm</button>${p.item&&p.kind==="add"?`<button data-act="pedit">Edit</button>`:""}<button data-act="psnz">Snooze</button><button class="warn" data-act="prej">Dismiss</button>${p.item&&p.kind==="add"?`<button class="lnk" data-act="prejign" title="Dismiss, and never suggest this again">Dismiss and ignore</button>`:""}`+(S.snzFor===p.id?`<span class="row" style="gap:4px"><span class="mute">until</span><button data-act="psnzgo" data-v="tom">Tomorrow</button><button data-act="psnzgo" data-v="mon">Next Mon</button><button data-act="psnzgo" data-v="wk">In a week</button></span>`:"");
     else if(tab==="Snoozed")btns=`<span class="mute">Back ${esc(shortDate(p.snoozeUntil))}</span><button data-act="prest">Move to New now</button><button class="warn" data-act="prej">Dismiss</button>`;
     else if(tab==="Dismissed")btns=`<button data-act="prest">Restore to New</button>`;
     else if(tab==="Filed for you")btns=`<span class="mute">Auto-filed ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute">(removed)</span>`}`;
@@ -2160,8 +2205,8 @@ function pageReviewOld(){
   return h;
 }
 function pageSearch(){return`<p class="mute">Results for “${esc(S.q)}”</p>`+itemsView(V().filter(i=>matches(i,{},S.q)),"search","month")}
-function ignPanel(){const L=Object.entries(S.ign.people).sort((a,b)=>b[1].at-a[1].at),hid=S.people.filter(p=>p.ignored);
-  return`<div class="panel"><h2>Not tracked <span class="c">${L.length}</span></h2><p class="mute">People you chose not to track. The app keeps only their name so it stops suggesting them. Restore one and they can be suggested again.</p>${L.length?L.map(([k,v])=>`<div class="row"><span>${esc(v.name)}</span><span class="mute dsm">${esc(shortDate(ymd(new Date(v.at))))}</span><span class="sp"></span><button data-act="unign" data-k="${esc(k)}">Restore</button></div>`).join(""):`<p class="mute">Nothing yet. Use "Don't track" on a suggested person in the Inbox, or in people review.</p>`}${hid.length?`<p class="mute dsm">${hid.length} saved person record${hid.length>1?"s are":" is"} hidden from lists: ${esc(hid.map(x=>x.name).join(", "))}. Restoring unhides them.</p>`:""}</div>`}
+function ignPanel(){const L=Object.entries(S.ign.people).sort((a,b)=>b[1].at-a[1].at),hid=S.people.filter(p=>p.ignored),LI=Object.entries(S.ign.items),LO=Object.entries(S.ign.orgs);
+  return`<div class="panel"><h2>Not tracked <span class="c">${L.length+LI.length+LO.length}</span></h2><p class="mute">People, organizations, tasks and events you chose not to track. The app keeps only their name so it stops suggesting them. Restore one and they can be suggested again.</p>${L.length?L.map(([k,v])=>`<div class="row"><span>${esc(v.name)}</span><span class="mute dsm">${esc(shortDate(ymd(new Date(v.at))))}</span><span class="sp"></span><button data-act="unign" data-k="${esc(k)}">Restore</button></div>`).join(""):`<p class="mute">Nothing yet. Use "Don't track" on a suggested person in the Inbox, or in people review.</p>`}${LO.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">organization</span></span><span class="sp"></span><button data-act="unigno" data-k="${esc(k)}">Restore</button></div>`).join("")}${LI.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">${esc(v.kind)}</span></span><span class="sp"></span><button data-act="unigni" data-k="${esc(k)}">Restore</button></div>`).join("")}${hid.length?`<p class="mute dsm">${hid.length} saved person record${hid.length>1?"s are":" is"} hidden from lists: ${esc(hid.map(x=>x.name).join(", "))}. Restoring unhides them.</p>`:""}</div>`}
 function pageData(){
   let le=0;try{le=+localStorage.getItem("tabula_lastexport")||0}catch(e){}
   return ignPanel()+`<div class="panel"><h2>Export everything</h2><div class="row"><button class="pri" data-act="exportzip">⬇ Download all (Markdown files + images, .zip)</button><button data-act="exportzipt">Without images</button></div>
@@ -2174,7 +2219,7 @@ function pageData(){
   <div class="panel"><h2>Status</h2><p class="mute">${S.items.length} items · ${S.people.length} people · ${S.events.length} events · ${S.colls.length} collections · AI ${S.sample?"on":"off"} · connectors ${S.mcp?"on":"off"} · dictation ${S.dict?"on":"off"}</p></div>`;
 }
 /* ---------- shell: sidebar, header, router ---------- */
-const TITLES={img:"Image",images:"Images",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",review:"Inbox",weekly:"Weekly review",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",org:"Organization"};
+const TITLES={img:"Image",images:"Images",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",review:"Inbox",weekly:"Weekly review",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
 function pageTitle(){
   if(S.view==="list")return(LISTS[S.arg]||{}).title||"Tasks";
   if(S.view==="person")return pname(S.arg);if(S.view==="event"||S.view==="obj"){const x=itemById(S.arg);return x?kindName(x):"Item"}if(S.view==="coll")return cname(S.arg);
@@ -2344,7 +2389,7 @@ function paintContent(){
   else{
     switch(S.view){case"daily":body=pageDaily();break;case"month":body=pageMonth();break;case"year":body=pageYear();break;
       case"list":body=pageList(S.arg);break;case"people":body=entityList("person");break;case"events":body=entityList("event");break;case"colls":body=entityList("coll");break;
-      case"person":case"event":case"coll":body=pageEntity(S.view);break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;default:body=pageDaily()}
+      case"person":case"event":case"coll":body=pageEntity(S.view);break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;default:body=pageDaily()}
   }
   const st=window.scrollY;
   {const tb=document.getElementById("tabbar");if(tb)tb.innerHTML=tabBar()}
@@ -2413,6 +2458,7 @@ document.addEventListener("change",e=>{
     it[f]=(f==="due"||f==="recur"||f==="end")?(v||null):f==="text"?(v.trim()||it.text):v;Promise.resolve(saveItem(it)).then(()=>{if(f==="detail"||f==="text")return autoTag(it)})}return}
   if(t.dataset.act==="filtq"){const key=t.closest("[data-vk]").dataset.vk,v=t.value.trim();const opts=[...new Set(S.base[key].flatMap(i=>fieldVals(i,t.dataset.f)))];const hit=!v?"":(opts.find(o=>o.toLowerCase()===v.toLowerCase())||opts.find(o=>o.toLowerCase().includes(v.toLowerCase()))||"");(S.filt[key]=S.filt[key]||{})[t.dataset.f]=hit;paintContent();return}
   if(t.dataset.act==="imf"){S.imf=S.imf||{};S.imf[t.dataset.k]=t.value;paintContent();return}
+  if(t.dataset.act==="swcad"){sweepCfg(t.dataset.id).cadence=+t.value;saveMaint();return}
   if(t.dataset.act==="filepick"){const files=[...t.files],cap=t.dataset.cap,iid=t.closest("[data-id]")&&t.closest("[data-id]").dataset.id;t.value="";(async()=>{const out=[];for(const f of files){const r=await fileFromUpload(f);if(r)out.push(r)}if(!out.length)return;
       if(cap){const cp=(S.caps||[]).find(k=>k.id===cap);if(cp){cp.files=[...(cp.files||[]),...out];await save("caps",cp);render()}}
       else{const it2=S.items.find(i=>i.id===iid);if(it2){it2.files=[...(it2.files||[]),...out];await saveItem(it2)}}})();return}
@@ -2614,6 +2660,17 @@ document.addEventListener("click",async e=>{
     case"filerm":{const fid=el.dataset.fid;if(el.dataset.cap){const cp=(S.caps||[]).find(k=>k.id===el.dataset.cap);if(cp){cp.files=(cp.files||[]).filter(x=>x.id!==fid);await save("caps",cp);render()}}
       else if(it){it.files=(it.files||[]).filter(x=>x.id!==fid);await saveItem(it)}break}
     case"pign":{await ignorePerson(el.dataset.n);toast(el.dataset.n+" won't be suggested again. Undo in Data, Not tracked.",5000);render();break}
+    case"prejign":{const pr=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid);if(pr&&pr.item){await ignoreItem(pr.item);await rejectProp(pr.id,1)}toast("Dismissed. It won't be suggested again. Undo in Data, Not tracked.",5000);render();break}
+    case"unigni":{delete S.ign.items[el.dataset.k];await saveIgn();render();break}
+    case"unigno":{delete S.ign.orgs[el.dataset.k];await saveIgn();render();break}
+    case"orgign":{const o=S.orgs.find(x=>x.id===el.dataset.id);if(o&&await ask("Stop tracking "+o.name+"? The organization record is removed and people keep its name as plain text.","Don't track")){for(const pp of S.people.filter(x=>x.org===o.id)){pp.org=null;await save("people",pp)}await ignoreOrg(o.name);S.orgs=S.orgs.filter(x=>x.id!==o.id);await del("orgs",o.id);location.hash="#people"}break}
+    case"swon":{const d=SWEEP_IDEAS.find(x=>x.id===el.dataset.id);if(d){S.maint.custom.push({id:d.id,title:d.title,why:d.why,filter:d.filter});registerCustomSweeps();await saveMaint()}render();break}
+    case"swno":{S.maint.declined[el.dataset.id]=Date.now();await saveMaint();render();break}
+    case"swretire":{sweepCfg(el.dataset.id).state="retired";await saveMaint();toast("Retired. You can restore it here any time.");render();break}
+    case"swrestore":{const c=sweepCfg(el.dataset.id);c.state="active";c.ignored=0;c.dismissed=0;await saveMaint();render();break}
+    case"swkeep":{const c=sweepCfg(el.dataset.id);c.ignored=0;c.dismissed=0;S.maint.declined["retire|"+el.dataset.id]=Date.now();await saveMaint();render();break}
+    case"swdel":{if(await ask("Delete this sweep?","Delete")){S.maint.custom=S.maint.custom.filter(x=>x.id!==el.dataset.id);registerCustomSweeps();await saveMaint();render()}break}
+    case"swnew":{const t=(g("sw_t").value||"").trim();if(!t){toast("Give the sweep a name.");break}const f={kind:g("sw_k").value};const a=+g("sw_a").value;if(a)f.olderDays=a;if(g("sw_p").checked)f.noPeople=true;if(g("sw_c").checked)f.noColl=true;S.maint.custom.push({id:"u"+Date.now().toString(36),title:t,why:"A sweep you set up.",filter:f});registerCustomSweeps();await saveMaint();render();break}
     case"unign":{await unignorePerson(el.dataset.k);render();break}
     case"cuign":{const pp=S.people.find(x=>x.id===el.dataset.id);if(pp&&await ask("Stop tracking "+pp.name+"? They are hidden from review and from people lists. Their tags on items stay.","Don't track")){pp.ignored=true;pp.reviewed=true;await save("people",pp);await ignorePerson(pp.name);S.cuCur=null;render()}break}
     case"capacc":acceptCapture(el.closest("[data-cap]").dataset.cap);break;
@@ -3152,6 +3209,7 @@ const engCanon=n=>{n=String(n||"").trim();const l=n.toLowerCase();if(!l)return""
 const engKnown=n=>{const l=String(n||"").toLowerCase();return S.people.some(x=>x.name.toLowerCase()===l)};
 function engDup(item,quote,src,parent){
   const k=nzT(item.text),qk=nzT(quote);if(!k)return"empty";
+  if(S.ign&&S.ign.items[k])return"ignored";
   if(item.kind==="task"&&V().some(i=>i.kind==="task"&&isOpen(i)&&nzT(i.text)===k))return"open task";
   if(item.kind==="event"&&V().some(i=>i.kind==="event"&&i.date===item.date&&sameEv(i.text,item.text)))return"existing event";
   if(item.kind==="note"&&parent&&V().some(i=>i.kind==="note"&&i.parent===parent&&nzT(i.text)===k))return"existing note";
@@ -3181,7 +3239,7 @@ async function engineFile(outs,o){
     const newPeople=people.filter(n=>!engKnown(n));
     const p=await addProp({kind:"add",date,src:o.src,parent:o.parent||null,capture:o.capture||null,srcType:o.type,ruleKey:key,quote,confidence:conf,dueGuess:kind==="task"&&!!item.due&&x.dueGuess!==false,
       reason:(o.reason||"From "+((o.src&&o.src.name)||"text"))+(kind==="task"&&x.list==="waiting"?" · waiting on "+(x.who||"someone"):"")+(x.uncertain?" · owner unclear, check":"")+(okDate(x.date)||kind!=="note"||o.day?"":" · day not found, check it"),
-      tagPeople:people,tagEvents:[],tagColls:(Array.isArray(x.collections)?x.collections:[]).map(String).filter(Boolean).slice(0,4),item});
+      ignoreGuess:(o.type==='meeting'||o.type==='evernote')?people.filter(n=>!engKnown(n)):[],tagPeople:people,tagEvents:[],tagColls:(Array.isArray(x.collections)?x.collections:[]).map(String).filter(Boolean).slice(0,4),item});
     const rule=trustRule(key);
     if(rule&&rule.on&&conf>=0.6&&!newPeople.length&&!/veracross/i.test(sphere)&&!x.uncertain){await acceptProp(p.id,1,{auto:true});r.auto++}else r.n++}
   return r}
@@ -3195,13 +3253,15 @@ function engToast(r,lead,extra){
 S.trust={rules:{},streak:{},declined:{},fixes:[]};
 async function loadTrust(){try{const d=await S.db.doc("meta/trust").get();if(d.exists){const x=d.data()||{};S.trust={rules:x.rules||{},streak:x.streak||{},declined:x.declined||{},fixes:x.fixes||[]}}}catch(e){}}
 /* ---------- ignored: tracked only so the app stops suggesting them ---------- */
-S.ign={people:{}};
+S.ign={people:{},items:{},orgs:{}};
 const ignKey=n=>String(n||"").trim().toLowerCase();
 const isIgnored=n=>!!(S.ign&&S.ign.people[ignKey(n)]);
-async function loadIgn(){try{const d=await S.db.doc("meta/ignored").get();if(d.exists){const x=d.data()||{};S.ign={people:x.people||{}}}}catch(e){}}
+async function loadIgn(){try{const d=await S.db.doc("meta/ignored").get();if(d.exists){const x=d.data()||{};S.ign={people:x.people||{},items:x.items||{},orgs:x.orgs||{}}}}catch(e){}}
 async function saveIgn(){try{await S.db.doc("meta/ignored").set(S.ign)}catch(e){}}
 async function ignorePerson(name){const k=ignKey(name);if(!k)return;S.ign.people[k]={name:String(name).trim(),at:Date.now(),n:((S.ign.people[k]||{}).n||0)+1};await saveIgn();
   for(const p of S.props.filter(x=>x.status==="pending"&&(x.tagPeople||[]).some(n=>ignKey(n)===k))){p.tagPeople=p.tagPeople.filter(n=>ignKey(n)!==k);await save("props",p)}}
+async function ignoreItem(item){const k=nzT(item.text);if(!k)return;S.ign.items[k]={name:String(item.text).slice(0,80),kind:item.kind||"note",at:Date.now()};await saveIgn()}
+async function ignoreOrg(name){S.ign.orgs[ignKey(name)]={name:String(name).trim(),at:Date.now()};await saveIgn()}
 async function unignorePerson(k){const nm=(S.ign.people[k]||{}).name;delete S.ign.people[k];await saveIgn();for(const pp of S.people.filter(x=>x.ignored&&ignKey(x.name)===k)){delete pp.ignored;await save("people",pp)}}
 const headOf=t=>(String(t).toLowerCase().match(/[a-z']{2,}/)||[""])[0];
 /* remember when the owner changes what a quick add was read as; after two like corrections the guess changes */
