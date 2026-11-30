@@ -535,7 +535,7 @@ function smartParse(txt,preset){
   if(/(^|\s)!(\s|$)/.test(t)){star=true;t=t.replace(/(^|\s)!(\s|$)/g," ").trim()}
   if(/\b(urgent|asap|high priority|top priority|important)\b/i.test(t))star=true;
   const people=findPeople(t);
-  const taskVerb=/^(call|email|send|buy|get|set|schedule|book|pay|finish|write|review|update|prepare|follow up|check|fix|make|order|renew|submit|draft|plan|pick up|drop off|ask|remind|read|clean|talk to|text|need to|have to|remember to|don't forget|todo|to do|should)\b/i.test(t);
+  const taskVerb=/^(call|email|send|buy|get|set|schedule|book|pay|finish|write|review|update|prepare|follow up|check|fix|make|order|renew|submit|draft|plan|pick up|drop off|ask|remind|read|clean|talk to|text|need to|have to|remember to|don't forget|todo|to do|should|edit|upload|post|print|return|pack|sort|organize|organise|file|share|publish|record|transcribe|scan|back up|backup|label|archive|create|build|design|proofread|revise|research|find|look up|look into|figure out|decide|choose|confirm|cancel|reschedule|register|sign up|sign|fill out|complete|deliver|mail|ship|wash|repair|replace|install|set up|take|bring|invite|thank|tag|caption)\b/i.test(t);
   const evWord=/\b(lunch|dinner|breakfast|coffee|meeting|mtg|appointment|party|game|concert|flight|trip|visit|dentist|doctor|reunion|luncheon|wedding|service|class|practice|rehearsal|show|movie|brunch|date night|interview|call w|call with)\b/i.test(t);
   const noteWord=/^(idea|note|thought|reflection|i (think|realized|noticed|wonder|learned)|remember when|quote)\b|\?\s*$/i.test(t)||(t.length>140&&!taskVerb);
   const when=parseWhen(t,preset==="event"||(evWord&&!taskVerb));
@@ -587,6 +587,20 @@ const fileHref=f=>f.where==="app"?(window.tabulaAssetUrl?window.tabulaAssetUrl(f
 function fileChips(files,cap,itemId){return(files||[]).map(f=>`<span class="chip"><a href="${esc(fileHref(f))}" target="_blank" rel="noopener" data-aid="${esc(f.aid||"")}">${esc(f.name)}</a> <button class="lnk" data-act="filerm" data-fid="${esc(f.id)}" ${cap?`data-cap="${esc(cap)}"`:""} aria-label="Remove ${esc(f.name)}">×</button></span>`).join("")}
 function fileAddBtns(cap){return`${attachMode()==="app"?`<button class="lnk" data-act="fileadd">Attach file</button><input type="file" multiple hidden data-act="filepick" ${cap?`data-cap="${esc(cap)}"`:""}>`:""}<button class="lnk" data-act="linkadd" ${cap?`data-cap="${esc(cap)}"`:""}>Add link</button>`}
 function filesRow(it){return`<label>Files</label><div class="row" style="gap:6px;flex-wrap:wrap" data-id="${esc(it.id)}">${fileChips(it.files)}${fileAddBtns("")}<span class="mute dsm">${attachMode()==="app"?"Stored in the app.":"Links only; nothing is stored in the app."}</span></div>`}
+/* a task or note that mentions an event: find the event, or offer to create it */
+const EV_STOP=new Set(["the","and","with","for","from","show","photos","photo","edit","about","after","before","during","this","that","some","all","new","old","our","my","of","at","to","in","on"]);
+function eventRefFor(text){
+  const m=String(text).match(/\b(?:from|for|at|after|before|during|of|about|re:?)\s+(?:the\s+|our\s+|my\s+)?(.+?)[.!?]*$/i);if(!m)return null;
+  const phrase=m[1].trim();if(!phrase)return null;
+  const evW=/\b(lunch|dinner|breakfast|coffee|meeting|mtg|appointment|party|game|concert|flight|trip|visit|reunion|wedding|service|class|practice|rehearsal|show|movie|brunch|recital|performance|pops|gala|festival|retreat|conference|workshop|ceremony|graduation|play|musical|tour|picnic|banquet)\b/i;
+  const caps=(phrase.match(/\b[A-Z][a-z]{2,}\b/g)||[]).length;
+  if(!evW.test(phrase)&&caps<2)return null;
+  const tok=x=>String(x).toLowerCase().match(/[a-z0-9]{3,}/g)||[],pt=tok(phrase).filter(w=>!EV_STOP.has(w)),td=pd(today());
+  if(pt.length<1)return null;
+  let best=null;
+  V().filter(e=>e.kind==="event"&&!e.archivedAt&&Math.abs((pd(e.date)-td)/864e5)<=400).forEach(e=>{const et=new Set(tok(cleanTitle(e).t+" "+(e.detail||"").slice(0,120)));const n=pt.filter(w=>et.has(w)).length;
+    if(n>=2||(pt.length===1&&n===1&&pt[0].length>=5)){const d=Math.abs((pd(e.date)-td)/864e5);if(!best||n>best.n||(n===best.n&&d<best.d))best={e,n,d}}});
+  return best?{event:best.e}:{phrase:phrase.replace(/\s+(on|at|next|this|last)\s+.*$/i,"").trim()||phrase}}
 async function captureToInbox(text,day,sphere,dictated,preset,files){
   const c=await saveCapture(text,{type:"quick",src:{name:"Quick add",loc:dictated?"dictated":"typed"},day});if(c&&files&&files.length){c.files=files;await save("caps",c)}
   const p=smartParse(text,preset),base=day||today();
@@ -595,7 +609,7 @@ async function captureToInbox(text,day,sphere,dictated,preset,files){
   else if(p.kind==="event"){item.date=p.when.date||base;if(p.when.time)item.time=p.when.time;item.etype=guessEtype(item);item.etypeAuto=true}
   else if(p.when.date)item.date=p.when.date;
   Object.keys(item).forEach(k=>item[k]===undefined&&delete item[k]);
-  const prop=await addProp({kind:"add",date:item.date,src:{name:"Quick add",loc:dictated?"dictated":"typed"},capture:c&&c.id,original:text,guessKind:p.kind,ruleKey:"quick:"+p.kind,item,tagPeople:[...p.people.map(pfull),...p.unknown.filter(n=>!isIgnored(n))],tagColls:p.colls.map(cname),reason:"I read this as "+(p.kind==="event"?"an event":"a "+p.kind)+" because "+p.why+"."});
+  const prop=await addProp({kind:"add",date:item.date,src:{name:"Quick add",loc:dictated?"dictated":"typed"},capture:c&&c.id,original:text,guessKind:p.kind,ruleKey:"quick:"+p.kind,item,tagPeople:[...p.people.map(pfull),...p.unknown.filter(n=>!isIgnored(n))],tagColls:p.colls.map(cname),...(p.kind!=="event"?(()=>{const r=eventRefFor(p.text);return r?(r.event?{linkEvents:[r.event.id]}:{eventOffer:{title:r.phrase}}):{}})():{}),reason:"I read this as "+(p.kind==="event"?"an event":"a "+p.kind)+" because "+p.why+"."});
   const rule=trustRule("quick:"+p.kind);
   if(rule&&rule.on&&!p.unknown.filter(n=>!isIgnored(n)).length){await acceptProp(prop.id,1,{auto:true});toast("Filed as "+(p.kind==="event"?"an event":"a "+p.kind)+" (auto-file is on). Undo it from the Inbox, Filed for you.",5000);render();return}
   S.inboxTab="New";S.inboxFocus=prop.id;
@@ -2212,6 +2226,10 @@ function propBody(p){
   else body=`<div><b>${esc(propLabel(p))}</b> ${p.item?`<span class="chip mu">${esc(p.item.kind||"note")}</span> ${esc(p.item.text)}`:""}</div>${p.item&&p.item.detail?`<div class="mute" style="white-space:pre-wrap">${esc(p.item.detail.slice(0,400))}${p.item.detail.length>400?"…":""}</div>`:""}${p.kind==="add"&&p.item&&p.status==="pending"?`<div class="row" style="gap:4px;flex-wrap:wrap"><span class="mute">People</span>${ppChips(p.tagPeople,true)}${ppAddBox()}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}${(p.tagPeople||[]).filter(n=>!engKnown(n)).map(n=>`${(p.ignoreGuess||[]).includes(n)?'<span class="mute dsm">Probably not worth tracking (only named in a meeting).</span>':''}<button class="lnk" data-act="pign" data-n="${esc(n)}" title="Don't create a record for ${esc(n)}, and stop suggesting them">Don't track ${esc(n)}</button>`).join("")}</div><div class="row" style="gap:4px;flex-wrap:wrap"><span class="mute">Collections</span>${ppChips(p.tagColls,true,"colls")}${ppAddBox("colls")}</div>`:(p.tagPeople||[]).length||(p.tagColls||[]).length||(p.tagEvents||[]).length?`<div>${(p.tagPeople||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join("")}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}${(p.tagColls||[]).map(x=>`<span class="chip">📁 ${esc(x)}</span>`).join("")}</div>`:""}`;
   const lk=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` <a class="chip src" href="${esc(p.src.link)}" target="_blank" rel="noopener">⎘ Source</a>`:"";
   body+=(p.item&&p.item.kind==="task"&&p.item.due?`<div class="mute dsm">Due ${esc(shortDate(p.item.due))}${p.dueGuess?` <span class="chip mu" title="The AI guessed this date">guess</span>`:""}${p.item.list==="waiting"?" · waiting for":""}</div>`:"")+(p.quote?`<div class="pquote">“${esc(p.quote)}”${lk}</div>`:lk?`<div>${lk}</div>`:"");
+  if(p.kind==="add"&&p.status==="pending"){
+    const le=(p.linkEvents||[]).map(id=>S.items.find(i=>i.id===id)).filter(Boolean)[0];
+    if(le)body+=`<div class="panel tint" style="--tc:var(--accent);margin:6px 0"><div class="mute dsm">This mentions an event you already have</div><div>${esc(cleanTitle(le).t)} · ${esc(shortDate(le.date))}</div><div class="row" style="gap:4px;margin-top:4px"><span class="mute dsm">It will be linked when you confirm.</span><button class="lnk" data-act="pevno">Not this event</button></div></div>`;
+    else if(p.eventOffer)body+=`<div class="panel tint" style="--tc:var(--accent);margin:6px 0"><div class="mute dsm">This seems to mention an event I can't find in your log</div><div>“${esc(p.eventOffer.title)}”</div><div class="row" style="gap:4px;margin-top:4px"><button data-act="pevnew">Create the event too…</button><button class="lnk" data-act="pevno">No event</button></div></div>`}
   if(p.similar&&p.similar.length&&p.status==="pending"){const ex=S.items.find(i=>i.id===p.similar[0]);if(ex)body+=`<div class="panel tint" style="--tc:var(--accent);margin:6px 0"><div class="mute dsm">You may already have this</div><div>${esc(ex.kind==="task"?"Task":"Note")}: ${esc(cleanTitle(ex).t.slice(0,160))}</div><div class="row" style="gap:4px;margin-top:4px"><button data-act="psim" data-m="merge">Merge into it</button><button data-act="psim" data-m="link">Keep both, link them</button><button class="lnk" data-act="psim" data-m="no">Not the same</button></div></div>`}
   return body+`<div class="mute">${p.kind==="migrate"&&tgt?"Moves the existing task from "+esc(tgt.date)+" (no copy). ":""}${esc(p.reason||"")}${p.src&&p.src.name?` · source: ${esc(p.src.name)}${p.src.loc?" · "+esc(p.src.loc):""}`:""}</div>`;
 }
@@ -2776,6 +2794,12 @@ document.addEventListener("click",async e=>{
     case"gdisc":{if(await ask("Disconnect Google? Nothing in your journal changes.","Disconnect")){try{await window.tabulaGoogle.disconnect();S.gs={connected:false};render()}catch(e){toast("Couldn't disconnect.")}}break}
     case"unign":{await unignorePerson(el.dataset.k);render();break}
     case"cuign":{const pp=S.people.find(x=>x.id===el.dataset.id);if(pp&&await ask("Stop tracking "+pp.name+"? They are hidden from review and from people lists. Their tags on items stay.","Don't track")){pp.ignored=true;pp.reviewed=true;await save("people",pp);await ignorePerson(pp.name);S.cuCur=null;render()}break}
+    case"pevno":{const pr=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid);if(pr){delete pr.linkEvents;delete pr.eventOffer;await save("props",pr);render()}break}
+    case"pevnew":{const pr=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid);if(!pr||!pr.eventOffer)break;const t0=pr.eventOffer.title;
+      openModal(`<h3 style="margin-top:0">Create the event too</h3><div class="f"><label>Event</label><input id="ne_t" value="${esc(t0)}"><label>Day</label><input type="date" id="ne_d" value="${esc(pr.item.date||today())}"><label>Time</label><input id="ne_tm" placeholder="e.g. 7:00 PM (optional)"><label>Where</label><input id="ne_w" placeholder="optional"><label>Notes</label><textarea id="ne_n" style="min-height:50px" placeholder="Who was there, what it was (optional)"></textarea></div><div class="row"><button class="pri" id="ne_ok">Create and link</button><button id="ne_c">Cancel</button></div>`);
+      g("ne_c").onclick=closeModal;g("ne_ok").onclick=async()=>{const t=g("ne_t").value.trim();if(!t)return;const ev={id:uid("i"),kind:"event",text:t,date:g("ne_d").value||today(),sphere:pr.item.sphere||DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),history:[],src:{name:"Quick add"}};
+        if(g("ne_tm").value.trim())ev.time=g("ne_tm").value.trim();const w=g("ne_w").value.trim(),n=g("ne_n").value.trim();if(w||n)ev.detail=[w?"Where: "+w:"",n].filter(Boolean).join("\n\n");ev.etype=guessEtype(ev);ev.etypeAuto=true;
+        await saveItem(ev);pr.linkEvents=[ev.id];delete pr.eventOffer;await save("props",pr);closeModal();toast("Event created. It will be linked to the task when you confirm.");render()};break}
     case"capacc":acceptCapture(el.closest("[data-cap]").dataset.cap);break;
     case"addin":S.addIn=S.addIn===el.dataset.k?null:el.dataset.k;paintContent();break;
     case"newitem":newSpec().go();break;
@@ -2930,7 +2954,7 @@ async function acceptProp(id,quiet,opts){
     for(const n of p.tagColls||[])it.colls.push(await ensureEntity("colls",n));
     if(it.kind==="task"){if(it.list==="someday")it.due=null;else if(it.list==="waiting"&&!it.due)it.due=addDays(it.date>today()?it.date:today(),7);if(it.list==="next")delete it.list}
     it.people=[...new Set(it.people)];it.events=[...new Set(it.events)];it.colls=[...new Set(it.colls)];
-    if(opts.auto)it.autoFiled=true;if(p.quote&&!it.quote)it.quote=p.quote;if(p.capture){it.capture=p.capture;const cp=(S.caps||[]).find(k=>k.id===p.capture);if(cp&&cp.files&&cp.files.length&&!it.files)it.files=cp.files.map(f=>({...f}))}
+    if(p.linkEvents&&p.linkEvents.length)it.events=[...new Set([...(it.events||[]),...p.linkEvents])];if(opts.auto)it.autoFiled=true;if(p.quote&&!it.quote)it.quote=p.quote;if(p.capture){it.capture=p.capture;const cp=(S.caps||[]).find(k=>k.id===p.capture);if(cp&&cp.files&&cp.files.length&&!it.files)it.files=cp.files.map(f=>({...f}))}
     await saveItem(it);p.createdId=it.id}
   else if(p.kind==="merge")await applyMerge(p);
   else if(p.kind==="migrate"){const it=S.items.find(i=>i.id===p.targetId);if(it&&isOpen(it))await migrate(it,p.date)}
