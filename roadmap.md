@@ -2,6 +2,7 @@
 Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete it in the same change. Items marked **(confirm)** look done but were never ticked. Detail for each item: `docs/product/plan-safety-quality-phone.md`.
 
 ## 1. Manual steps waiting on the owner
+- Enable People API, add the contacts scope, redeploy the `google` function, reconnect Google (see the end of `docs/product/guide-google-setup.md`).
 - Deploy the Google sign-in: run the migration and deploy the two functions (Part 6 of `docs/product/guide-google-setup.md`), then press Connect Google on the Data page.
 - Google Cloud project and OAuth client for the Google connector (click-by-click steps in `docs/product/guide-google-setup.md`).
 - **(confirm)** Run `supabase functions deploy ai` so the live function uses the new name; test an AI call.
@@ -22,6 +23,9 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 10. Phone app: Option A (PWA polish) first.
 
 ## 3. Not built yet
+- Fuzzy dates in more places: daily log pages and filters still treat an approximate date as its middle day; sorting by exact time ignores them.
+- People as a story over time (see section 8 of `docs/product/smart-capture-and-sweeps.md`): the interview is just a journal note that is read and linked; make the person page lead with a timeline by default; show derived items on the original note's page; Find more for Gmail mentions.
+- LinkedIn Connections export import, and paste-a-profile, to enrich people (no logging in to LinkedIn or Facebook: against their terms and a security risk).
 - Smart capture and living reviews (ideation first): `docs/product/smart-capture-and-sweeps.md`. Includes the ignored state, guided Inbox review, attachments and customizable sweeps.
 - Google connector, then attachment storage choice (in app, Drive, or link only): `docs/product/plan-google-and-attachments.md`. Waits on the owner steps listed there. Evernote follows the same pattern.
 - Smart capture leftovers: suggest new organizations and spheres from a capture; Drive upload once Google is connected; smarter sweep suggestions from the AI (today they are fixed rules).

@@ -15,6 +15,7 @@ const SCOPES = [
   "https://www.googleapis.com/auth/calendar.readonly",
   "https://www.googleapis.com/auth/gmail.readonly",
   "https://www.googleapis.com/auth/drive.file",
+  "https://www.googleapis.com/auth/contacts.readonly",
 ].join(" ");
 
 const enc = new TextEncoder();
@@ -24,6 +25,52 @@ async function hmac(data: string, secret: string) {
   return btoa(String.fromCharCode(...new Uint8Array(sig))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 const b64 = (s: string) => btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+
+/* ---- calling Google on the user's behalf ---- */
+async function accessToken(admin: ReturnType<typeof createClient>, uid: string) {
+  const { data } = await admin.from("google_tokens").select("refresh_token").eq("owner", uid).maybeSingle();
+  if (!data?.refresh_token) throw new Error("not_connected");
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      client_id: Deno.env.get("GOOGLE_CLIENT_ID")!,
+      client_secret: Deno.env.get("GOOGLE_CLIENT_SECRET")!,
+      refresh_token: data.refresh_token,
+      grant_type: "refresh_token",
+    }),
+  }).then((x) => x.json());
+  if (!r.access_token) {
+    if (r.error === "invalid_grant") { await admin.from("google_tokens").delete().eq("owner", uid); throw new Error("expired"); }
+    throw new Error("token_refresh_failed");
+  }
+  return r.access_token as string;
+}
+async function gget(tok: string, url: string) {
+  const r = await fetch(url, { headers: { authorization: "Bearer " + tok } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (r.status === 403 && /scope|insufficient|permission|not been used|disabled/i.test(j?.error?.message || "")) throw new Error("scope_missing:" + (j?.error?.message || ""));
+    throw new Error(j?.error?.message || "google_error_" + r.status);
+  }
+  return j;
+}
+// "2026-11-30T00:00:00" in a named time zone -> RFC 3339 with that zone's offset
+function withOffset(local: string, tz: string) {
+  const d = new Date(local + "Z");
+  const part = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "longOffset" }).formatToParts(d).find((x) => x.type === "timeZoneName")?.value || "GMT";
+  const off = part === "GMT" ? "+00:00" : part.replace("GMT", "");
+  return local + off;
+}
+const b64d = (s: string) => { try { return decodeURIComponent(escape(atob(s.replace(/-/g, "+").replace(/_/g, "/")))); } catch { return ""; } };
+function bodyText(payload: any): string {
+  if (!payload) return "";
+  if (payload.mimeType === "text/plain" && payload.body?.data) return b64d(payload.body.data);
+  for (const p of payload.parts || []) { const t = bodyText(p); if (t) return t; }
+  if (payload.mimeType === "text/html" && payload.body?.data) return b64d(payload.body.data).replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  return "";
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -62,6 +109,88 @@ Deno.serve(async (req) => {
       return json({ url: "https://accounts.google.com/o/oauth2/v2/auth?" + q });
     }
 
+    if (action === "calendar") {
+      const tok = await accessToken(admin, uid);
+      const p = body.params || {};
+      if (body.op === "list_calendars") {
+        const j = await gget(tok, "https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader");
+        return json({ calendars: (j.items || []).map((c: any) => ({ id: c.id, summary: c.summaryOverride || c.summary, primary: !!c.primary })) });
+      }
+      if (body.op === "list_events") {
+        const tz = String(p.timeZone || "America/New_York");
+        const q = new URLSearchParams({
+          timeMin: withOffset(String(p.startTime), tz), timeMax: withOffset(String(p.endTime), tz),
+          singleEvents: "true", orderBy: "startTime", maxResults: String(Math.min(+p.pageSize || 50, 100)), timeZone: tz,
+        });
+        const j = await gget(tok, `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(String(p.calendarId))}/events?${q}`);
+        return json({ events: (j.items || []).map((e: any) => ({ summary: e.summary, status: e.status, start: e.start, end: e.end, htmlLink: e.htmlLink, attendees: (e.attendees || []).map((a: any) => a.displayName || a.email) })) });
+      }
+      return json({ error: "unknown calendar op" }, 400);
+    }
+
+    if (action === "gmail") {
+      const tok = await accessToken(admin, uid);
+      const q = new URLSearchParams({ q: String(body.q || "newer_than:2d in:inbox"), maxResults: String(Math.min(+body.max || 10, 20)) });
+      const list = await gget(tok, "https://gmail.googleapis.com/gmail/v1/users/me/messages?" + q);
+      const out = [];
+      for (const m of list.messages || []) {
+        const j = await gget(tok, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=full`);
+        const h = (n: string) => (j.payload?.headers || []).find((x: any) => x.name.toLowerCase() === n)?.value || "";
+        out.push({ id: j.id, threadId: j.threadId, from: h("from"), subject: h("subject"), date: h("date"), snippet: j.snippet || "", body: bodyText(j.payload).slice(0, 3000) });
+      }
+      return json({ messages: out });
+    }
+
+    if (action === "contacts") {
+      const tok = await accessToken(admin, uid);
+      const out: unknown[] = [];
+      let page = "";
+      for (let n = 0; n < 5; n++) {
+        const q = new URLSearchParams({ personFields: "names,emailAddresses,phoneNumbers,organizations", pageSize: "1000" });
+        if (page) q.set("pageToken", page);
+        const j = await gget(tok, "https://people.googleapis.com/v1/people/me/connections?" + q);
+        for (const c of j.connections || []) {
+          const nm = c.names?.[0]?.displayName;
+          if (!nm) continue;
+          out.push({
+            name: nm,
+            emails: (c.emailAddresses || []).map((e: any) => e.value).filter(Boolean),
+            phones: (c.phoneNumbers || []).map((e: any) => e.value).filter(Boolean),
+            org: c.organizations?.[0]?.name || "",
+            title: c.organizations?.[0]?.title || "",
+          });
+        }
+        page = j.nextPageToken || "";
+        if (!page) break;
+      }
+      return json({ contacts: out });
+    }
+
+    if (action === "person_lookup") {
+      const tok = await accessToken(admin, uid);
+      const name = String(body.name || "").trim(), email = String(body.email || "").trim();
+      if (!name && !email) return json({ error: "name or email required" }, 400);
+      const q = email ? `from:${email} OR to:${email}` : `from:"${name.replace(/"/g, "")}"`;
+      const list = await gget(tok, "https://gmail.googleapis.com/gmail/v1/users/me/messages?" + new URLSearchParams({ q, maxResults: "6" }));
+      const last = name.toLowerCase().split(/\s+/).pop() || "";
+      const addrs = new Map<string, number>();
+      const subjects: string[] = [];
+      let sig = "", lastDate = "";
+      for (const m of (list.messages || []).slice(0, 5)) {
+        const j = await gget(tok, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=full`);
+        const h = (n: string) => (j.payload?.headers || []).find((x: any) => x.name.toLowerCase() === n)?.value || "";
+        const from = h("from");
+        const mm = from.match(/^(.*?)\s*<([^>]+)>$/) || [];
+        const dn = (mm[1] || "").replace(/"/g, "").toLowerCase(), addr = (mm[2] || from).toLowerCase();
+        if (email ? addr === email.toLowerCase() : dn.includes(last)) {
+          addrs.set(addr, (addrs.get(addr) || 0) + 1);
+          if (!sig) { sig = bodyText(j.payload).slice(-700); lastDate = h("date"); }
+        }
+        subjects.push(h("subject"));
+      }
+      return json({ total: list.resultSizeEstimate || 0, addresses: [...addrs.entries()].sort((a, b) => b[1] - a[1]).map((x) => x[0]), subjects: subjects.slice(0, 5), signature: sig, lastDate });
+    }
+
     if (action === "disconnect") {
       const { data } = await admin.from("google_tokens").select("refresh_token").eq("owner", uid).maybeSingle();
       if (data?.refresh_token) {
@@ -77,7 +206,9 @@ Deno.serve(async (req) => {
 
     return json({ error: "unknown action" }, 400);
   } catch (e) {
-    return json({ error: String((e as Error).message || e) }, 500);
+    const m = String((e as Error).message || e);
+    const code = m === "not_connected" || m === "expired" ? m : m.startsWith("scope_missing") ? "scope_missing" : undefined;
+    return json({ error: m, code }, code ? 409 : 500);
   }
 });
 

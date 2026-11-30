@@ -37,6 +37,25 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
 - **Phone**: tab bar with Today, Tasks, New, Inbox and More (More opens the sidebar). Same components, no
   separate design.
 
+## Object pages, sweeps and suggestions
+
+Added with the people, organization and sweep work. Same components, no new containers.
+
+- **Related items** on any object page (person, organization, collection, event) use the one standard item view, with one
+  segmented control for layout: List, Cards, Board, Timeline (four, never more). Cards and Timeline are layouts of the
+  same rows, not new components.
+- **Rare actions for an object live in the More (…) menu**, not on the page: Find More About This… on person,
+  organization, event and collection pages; Set Type…, Add a Group of People…, Rename… and Don't Track on organization
+  pages. A type shows as a chip next to the name. In people review, Merge, Look Up in Google, Don't Track and Archive are in
+  that row's … menu.
+- **Sweeps** is a full page (not in the sidebar), reached from the attention banner's "sweep suggestions" chip, the To
+  review chip's list and the weekly review. It holds the review settings (pace, background enrichment, what people review
+  asks for) because they only matter to reviews. Settings that apply everywhere stay in Settings.
+- **Suggestions** (similar item, mentioned event, found in your data, probable new person) are plain panels inside a
+  card or sheet, never tinted. Their buttons are secondary; the card's Confirm stays the single primary action.
+- **Approximate dates** show as text ("Summer 2004", "c. 2011") wherever a date shows; the item editor has one "How exact"
+  select next to the date.
+
 ## Where things open
 
 | Container | Used for | Nothing else |
