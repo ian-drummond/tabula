@@ -23,7 +23,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 ## 3. Not built yet
 - Smart capture and living reviews (ideation first): `docs/product/smart-capture-and-sweeps.md`. Includes the ignored state, guided Inbox review, attachments and customizable sweeps.
 - Google connector, then attachment storage choice (in app, Drive, or link only): `docs/product/plan-google-and-attachments.md`. Waits on the owner steps listed there. Evernote follows the same pattern.
-- Smart capture leftovers: suggest new organizations and spheres from a capture; show a collection's type on its page; Drive upload once Google is connected; smarter sweep suggestions from the AI (today they are fixed rules).
+- Smart capture leftovers: suggest new organizations and spheres from a capture; Drive upload once Google is connected; smarter sweep suggestions from the AI (today they are fixed rules).
 - Search using the database full-text index (only if search feels slow).
 - Google Calendar and Evernote connections (`mcp` is off).
 - Moving `public/legacy/app.js` into typed modules in `src/`, each piece with a test first.

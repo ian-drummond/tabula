@@ -82,7 +82,7 @@ function subscribe(){
       if(c==="people"||c==="colls"){S["arch_"+c]=S[c].filter(o=>o.archivedAt);S[c]=S[c].filter(o=>!o.archivedAt)}
       if(c==="people")S.people.filter(x=>x._fix).forEach(x=>{delete x._fix;save("people",x)});
       got.add(c);
-      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>loadIgn()).then(()=>render()).catch(()=>{})}
+      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>loadIgn()).then(()=>loadCtypes()).then(()=>render()).catch(()=>{})}
       render();
     },err=>{S.loadErr="Database error: "+(err.code||err.message);render()});
   });
@@ -1441,11 +1441,11 @@ function entityList(kind){
   if(kind==='person')return personList();
   let arr=kind==="person"?S.people:kind==="event"?S.events:S.colls;
   const label=kind==="person"?"People":kind==="event"?"Events":"Collections";
-  const CF=S.cf=S.cf||{q:"",sort:"count",rev:false};const arr0=arr;arr=arr0.filter(x=>!CF.q||(x.name+" "+(x.def||x.description||"")).toLowerCase().includes(CF.q.toLowerCase()));arr=arr.slice().sort((a,b)=>CF.sort==="name"?a.name.localeCompare(b.name):CF.sort==="new"?(b.created||0)-(a.created||0):cntFor(kind,b.id)-cntFor(kind,a.id)||a.name.localeCompare(b.name));if(CF.rev)arr.reverse();
-  let h=`<div class="ctlp"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="cf" data-k="q" placeholder="Search ${label.toLowerCase()}" value="${esc(CF.q)}" style="width:220px"></div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><span class="mute">Sort</span><select data-act="cf" data-k="sort">${[["count","Most items"],["name","Name"],["new","Newest"]].map(([v,l])=>`<option value="${v}" ${CF.sort===v?"selected":""}>${l}</option>`).join("")}</select><button data-act="cfdir">${CF.rev?"↓":"↑"}</button><span class="sp"></span><span class="mute">${arr.length} of ${arr0.length}</span></div></div></div>
+  const CF=S.cf=S.cf||{q:"",sort:"count",rev:false};const arr0=arr;arr=arr0.filter(x=>(!CF.type||(x.ctype||"")===(CF.type==="_none"?"":CF.type))&&(!CF.q||(x.name+" "+(x.def||x.description||"")).toLowerCase().includes(CF.q.toLowerCase())));arr=arr.slice().sort((a,b)=>CF.sort==="name"?a.name.localeCompare(b.name):CF.sort==="new"?(b.created||0)-(a.created||0):cntFor(kind,b.id)-cntFor(kind,a.id)||a.name.localeCompare(b.name));if(CF.rev)arr.reverse();
+  let h=`<div class="ctlp"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="cf" data-k="q" placeholder="Search ${label.toLowerCase()}" value="${esc(CF.q)}" style="width:220px">${kind==="coll"?`<select data-act="cf" data-k="type" aria-label="Type"><option value="">All types</option>${ctypeList().map(t=>`<option ${CF.type===t.name?"selected":""}>${esc(t.name)}</option>`).join("")}<option value="_none" ${CF.type==="_none"?"selected":""}>No type</option></select>`:""}</div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><span class="mute">Sort</span><select data-act="cf" data-k="sort">${[["count","Most items"],["name","Name"],["new","Newest"]].map(([v,l])=>`<option value="${v}" ${CF.sort===v?"selected":""}>${l}</option>`).join("")}</select><button data-act="cfdir">${CF.rev?"↓":"↑"}</button><span class="sp"></span><span class="mute">${arr.length} of ${arr0.length}</span></div></div></div>
   <div class="row"><span class="mute">${arr.length} ${label.toLowerCase()}</span><span class="sp"></span><button class="pri" data-act="newent" data-k="${kind}">+ New ${kind==="coll"?"collection":kind}</button></div>`;
   if(kind==="coll")h+=`<p class="mute">Dynamic collections use a plain-language definition. Refresh sweeps your items with AI and proposes additions for review.</p>`;
-  h+=`<div class="row" style="margin-top:10px;align-items:stretch">`+arr.slice().sort((a,b)=>cntFor(kind,b.id)-cntFor(kind,a.id)||a.name.localeCompare(b.name)).map(x=>`<div class="ecard" data-go="${kind}:${esc(x.id)}">${kind==="person"?`<span class="avatar" style="background:hsl(${hue(x.name)} 50% 42%)">${esc(initials(x.name))}</span>`:`<span class="t-title" >${kind==="event"?"🗓️":"📁"}</span>`}<div><b>${esc(x.name)}</b> <span class="mute">${cntFor(kind,x.id)}</span>${x.dynamic?`<div class="mute">✨ ${esc(x.definition||"")}</div>`:""}${x.rel?`<div class="mute">${esc(x.rel)}</div>`:""}${x.start?`<div class="mute">${esc(x.start)}${x.end?" → "+esc(x.end):""}</div>`:""}</div></div>`).join("")+`</div>`;
+  h+=`<div class="row" style="margin-top:10px;align-items:stretch">`+arr.slice().sort((a,b)=>cntFor(kind,b.id)-cntFor(kind,a.id)||a.name.localeCompare(b.name)).map(x=>`<div class="ecard" data-go="${kind}:${esc(x.id)}">${kind==="person"?`<span class="avatar" style="background:hsl(${hue(x.name)} 50% 42%)">${esc(initials(x.name))}</span>`:`<span class="t-title" >${kind==="event"?"🗓️":"📁"}</span>`}<div><b>${esc(x.name)}</b> <span class="mute">${cntFor(kind,x.id)}</span>${x.ctype?` <span class="chip mu">${esc(x.ctype)}</span>`:""}${kind==="coll"&&x.fields&&x.fields.status?` <span class="mute dsm">${esc(x.fields.status)}</span>`:""}${x.dynamic?`<div class="mute">✨ ${esc(x.definition||"")}</div>`:""}${x.rel?`<div class="mute">${esc(x.rel)}</div>`:""}${x.start?`<div class="mute">${esc(x.start)}${x.end?" → "+esc(x.end):""}</div>`:""}</div></div>`).join("")+`</div>`;
   if(!arr.length)h+=`<p class="mute">None yet.</p>`;return h;
 }
 const PTYPES=["Work","Personal"];
@@ -2110,6 +2110,7 @@ function pageEntity(kind){
   if(!x)return`<p>Not found. <a href="#${kind==="person"?"people":kind==="event"?"events":"colls"}">Back</a></p>`;
   const f=kind==="person"?"people":kind==="event"?"events":"colls";const items=V().filter(i=>(i[f]||[]).includes(x.id));
   let h=kind==="person"?personHead(x)+personPhotos(x)+`<div class="row"><span class="mute">${items.length} items</span></div>`:`<div class="row"><button data-act="editent">Edit</button>${kind==="coll"&&x.dynamic?`<button class="pri" data-act="sweep">✨ Refresh with AI</button>`:""}<span class="mute">${items.length} items</span><span class="sp"></span></div>`;
+  if(kind==="coll")h+=ctypePanel(x);
   if(x.definition)h+=`<p class="mute">Definition: ${esc(x.definition)}${x.lastRun?" · last refreshed "+new Date(x.lastRun).toLocaleDateString():""}</p>`;
   if(x.start)h+=`<p class="mute">${esc(x.start)}${x.end?" → "+esc(x.end):""}</p>`;
   if(x.note)h+=`<div class="panel mkd">${inlineImgs(mdRender(null,x.note),1)}</div>`;
@@ -2458,6 +2459,10 @@ document.addEventListener("change",e=>{
     it[f]=(f==="due"||f==="recur"||f==="end")?(v||null):f==="text"?(v.trim()||it.text):v;Promise.resolve(saveItem(it)).then(()=>{if(f==="detail"||f==="text")return autoTag(it)})}return}
   if(t.dataset.act==="filtq"){const key=t.closest("[data-vk]").dataset.vk,v=t.value.trim();const opts=[...new Set(S.base[key].flatMap(i=>fieldVals(i,t.dataset.f)))];const hit=!v?"":(opts.find(o=>o.toLowerCase()===v.toLowerCase())||opts.find(o=>o.toLowerCase().includes(v.toLowerCase()))||"");(S.filt[key]=S.filt[key]||{})[t.dataset.f]=hit;paintContent();return}
   if(t.dataset.act==="imf"){S.imf=S.imf||{};S.imf[t.dataset.k]=t.value;paintContent();return}
+  if(t.dataset.act==="ctype"){const x=S.colls.find(c=>c.id===S.arg);if(!x)return;let v=t.value;
+    (async()=>{if(v==="__new"){const n=await askText("Name the new type (for example Trip or Recipe):","");if(!n||!n.trim()){paintContent();return}v=n.trim();if(!ctypeDef(v)){const fl=await askText("Fields, separated by commas. Use Label: option|option for a pick list. Example: Status: Active|Done, Owner, Next action","Status: Active|On hold|Done");S.ctypes=[...ctypeList(),{name:v,fields:parseCtFields(fl)}];await saveCtypes()}}
+      if(v)x.ctype=v;else delete x.ctype;upsertLocal("colls",x);await save("colls",x);paintContent()})();return}
+  if(t.dataset.act==="cfv"){const x=S.colls.find(c=>c.id===S.arg);if(!x)return;x.fields={...(x.fields||{}),[t.dataset.f]:t.value};upsertLocal("colls",x);save("colls",x);return}
   if(t.dataset.act==="swcad"){sweepCfg(t.dataset.id).cadence=+t.value;saveMaint();return}
   if(t.dataset.act==="filepick"){const files=[...t.files],cap=t.dataset.cap,iid=t.closest("[data-id]")&&t.closest("[data-id]").dataset.id;t.value="";(async()=>{const out=[];for(const f of files){const r=await fileFromUpload(f);if(r)out.push(r)}if(!out.length)return;
       if(cap){const cp=(S.caps||[]).find(k=>k.id===cap);if(cp){cp.files=[...(cp.files||[]),...out];await save("caps",cp);render()}}
@@ -2671,6 +2676,7 @@ document.addEventListener("click",async e=>{
     case"swkeep":{const c=sweepCfg(el.dataset.id);c.ignored=0;c.dismissed=0;S.maint.declined["retire|"+el.dataset.id]=Date.now();await saveMaint();render();break}
     case"swdel":{if(await ask("Delete this sweep?","Delete")){S.maint.custom=S.maint.custom.filter(x=>x.id!==el.dataset.id);registerCustomSweeps();await saveMaint();render()}break}
     case"swnew":{const t=(g("sw_t").value||"").trim();if(!t){toast("Give the sweep a name.");break}const f={kind:g("sw_k").value};const a=+g("sw_a").value;if(a)f.olderDays=a;if(g("sw_p").checked)f.noPeople=true;if(g("sw_c").checked)f.noColl=true;S.maint.custom.push({id:"u"+Date.now().toString(36),title:t,why:"A sweep you set up.",filter:f});registerCustomSweeps();await saveMaint();render();break}
+    case"ctedit":{const tp=ctypeDef(el.dataset.t);if(!tp)break;const fl=await askText("Fields for “"+tp.name+"”, separated by commas. Use Label: option|option for a pick list.",fmtCtFields(tp));if(fl===null)break;S.ctypes=ctypeList().map(z=>z.name===tp.name?{...z,fields:parseCtFields(fl)}:z);await saveCtypes();paintContent();break}
     case"unign":{await unignorePerson(el.dataset.k);render();break}
     case"cuign":{const pp=S.people.find(x=>x.id===el.dataset.id);if(pp&&await ask("Stop tracking "+pp.name+"? They are hidden from review and from people lists. Their tags on items stay.","Don't track")){pp.ignored=true;pp.reviewed=true;await save("people",pp);await ignorePerson(pp.name);S.cuCur=null;render()}break}
     case"capacc":acceptCapture(el.closest("[data-cap]").dataset.cap);break;
@@ -3263,6 +3269,17 @@ async function ignorePerson(name){const k=ignKey(name);if(!k)return;S.ign.people
 async function ignoreItem(item){const k=nzT(item.text);if(!k)return;S.ign.items[k]={name:String(item.text).slice(0,80),kind:item.kind||"note",at:Date.now()};await saveIgn()}
 async function ignoreOrg(name){S.ign.orgs[ignKey(name)]={name:String(name).trim(),at:Date.now()};await saveIgn()}
 async function unignorePerson(k){const nm=(S.ign.people[k]||{}).name;delete S.ign.people[k];await saveIgn();for(const pp of S.people.filter(x=>x.ignored&&ignKey(x.name)===k)){delete pp.ignored;await save("people",pp)}}
+/* ---------- collection types: a name plus fields each collection of that type fills in ---------- */
+const CTYPE_SEED=[{name:"Project",fields:[{key:"status",label:"Status",options:["Active","On hold","Done"]},{key:"owner",label:"Owner"},{key:"next",label:"Next action"}]},{name:"Reading list",fields:[{key:"author",label:"Author"},{key:"status",label:"Status",options:["To read","Reading","Finished"]}]},{name:"Reference",fields:[]}];
+S.ctypes=null;
+const ctypeList=()=>S.ctypes||CTYPE_SEED;
+const ctypeDef=n=>ctypeList().find(t=>t.name===n)||null;
+async function loadCtypes(){try{const d=await S.db.doc("meta/ctypes").get();if(d.exists){const x=d.data()||{};if(Array.isArray(x.types))S.ctypes=x.types}}catch(e){}}
+async function saveCtypes(){try{await S.db.doc("meta/ctypes").set({types:ctypeList()})}catch(e){}}
+function parseCtFields(txt){return String(txt||"").split(",").map(x=>x.trim()).filter(Boolean).map(x=>{const[l,o]=x.split(":");const label=l.trim();const f={key:slug(label)||("f"+Math.random().toString(36).slice(2,5)),label};const opts=(o||"").split("|").map(z=>z.trim()).filter(Boolean);if(opts.length)f.options=opts;return f})}
+const fmtCtFields=t=>(t.fields||[]).map(f=>f.label+(f.options?": "+f.options.join("|"):"")).join(", ");
+function ctypePanel(x){const types=ctypeList(),def=ctypeDef(x.ctype);
+  return`<div class="panel"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><label class="mute" for="ct_sel">Type</label><select id="ct_sel" data-act="ctype"><option value="">None</option>${types.map(t=>`<option ${x.ctype===t.name?"selected":""}>${esc(t.name)}</option>`).join("")}${x.ctype&&!def?`<option selected>${esc(x.ctype)}</option>`:""}<option value="__new">New type…</option></select>${x.ctype?`<button class="lnk" data-act="ctedit" data-t="${esc(x.ctype)}">Edit fields</button>`:""}</div>${def&&def.fields.length?`<div class="xg" style="margin-top:8px">${def.fields.map(f=>`<label>${esc(f.label)}</label>${f.options?`<select data-act="cfv" data-f="${esc(f.key)}"><option value=""></option>${f.options.map(o=>`<option ${(x.fields||{})[f.key]===o?"selected":""}>${esc(o)}</option>`).join("")}</select>`:`<input data-act="cfv" data-f="${esc(f.key)}" value="${esc((x.fields||{})[f.key]||"")}">`}`).join("")}</div>`:""}</div>`}
 const headOf=t=>(String(t).toLowerCase().match(/[a-z']{2,}/)||[""])[0];
 /* remember when the owner changes what a quick add was read as; after two like corrections the guess changes */
 async function noteCorrection(p,to){const from=p&&p.guessKind;if(!from||!to||from===to||!p.original)return;
