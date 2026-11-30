@@ -230,6 +230,25 @@ function makeDictation() {
   };
 }
 
+/* ---------- Google connection (Edge Functions `google` and `google-callback`) ---------- */
+const google = {
+  async status() {
+    const { data, error } = await supabase.functions.invoke("google", { body: { action: "status" } });
+    if (error) throw error;
+    return data as { connected: boolean; email: string | null };
+  },
+  async connect() {
+    const { data, error } = await supabase.functions.invoke("google", { body: { action: "start", origin: location.origin } });
+    if (error || !data?.url) throw error || new Error(data?.error || "Could not start sign-in");
+    location.href = data.url;
+  },
+  async disconnect() {
+    const { error } = await supabase.functions.invoke("google", { body: { action: "disconnect" } });
+    if (error) throw error;
+  },
+};
+(window as unknown as { tabulaGoogle: typeof google }).tabulaGoogle = google;
+
 /* ---------- install ---------- */
 export async function installPlatform() {
   const { data } = await supabase.auth.getUser();

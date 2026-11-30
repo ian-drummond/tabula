@@ -2,6 +2,7 @@
 Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete it in the same change. Items marked **(confirm)** look done but were never ticked. Detail for each item: `docs/product/plan-safety-quality-phone.md`.
 
 ## 1. Manual steps waiting on the owner
+- Deploy the Google sign-in: run the migration and deploy the two functions (Part 6 of `docs/product/guide-google-setup.md`), then press Connect Google on the Data page.
 - Google Cloud project and OAuth client for the Google connector (click-by-click steps in `docs/product/guide-google-setup.md`).
 - **(confirm)** Run `supabase functions deploy ai` so the live function uses the new name; test an AI call.
 - **(confirm)** After renaming the Vercel project, update the preview Redirect URL pattern in Supabase and in the README.

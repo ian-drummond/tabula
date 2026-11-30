@@ -82,7 +82,7 @@ function subscribe(){
       if(c==="people"||c==="colls"){S["arch_"+c]=S[c].filter(o=>o.archivedAt);S[c]=S[c].filter(o=>!o.archivedAt)}
       if(c==="people")S.people.filter(x=>x._fix).forEach(x=>{delete x._fix;save("people",x)});
       got.add(c);
-      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>loadIgn()).then(()=>loadCtypes()).then(()=>render()).catch(()=>{})}
+      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>loadIgn()).then(()=>loadCtypes()).then(()=>googleReturn()).then(()=>render()).catch(()=>{})}
       render();
     },err=>{S.loadErr="Database error: "+(err.code||err.message);render()});
   });
@@ -2206,11 +2206,17 @@ function pageReviewOld(){
   return h;
 }
 function pageSearch(){return`<p class="mute">Results for “${esc(S.q)}”</p>`+itemsView(V().filter(i=>matches(i,{},S.q)),"search","month")}
+async function loadGoogle(){const G=window.tabulaGoogle;if(!G){S.gs={off:true};return}try{S.gs=await G.status()}catch(e){S.gs={err:true}}if(S.view==="data")paintContent()}
+function googleReturn(){try{const u=new URL(location.href),r=u.searchParams.get("google");if(!r)return;u.searchParams.delete("google");history.replaceState(null,"",u.pathname+u.search+u.hash);
+  toast(({connected:"Google is connected.",denied:"Google sign-in was cancelled.",expired:"That sign-in took too long. Try Connect again.",failed:"Google sign-in didn't finish. Try again."})[r]||"",5000);location.hash="#data"}catch(e){}}
+function googlePanel(){if(S.gs===undefined){S.gs=null;loadGoogle()}const g=S.gs;
+  const st=!g?`<span class="mute">Checking…</span>`:g.off?`<span class="mute">Not available here.</span>`:g.err?`<span class="mute">Couldn't check. The Google functions may not be deployed yet.</span>`:g.connected?`<span>Connected${g.email?" as "+esc(g.email):""}.</span> <button data-act="gdisc">Disconnect</button>`:`<button class="pri" data-act="gconnect">Connect Google</button>`;
+  return`<div class="panel"><h2>Google</h2><p class="mute">Calendar and Gmail (read only) and files the app creates in your Drive. Nothing is imported yet; this only sets up the sign-in.</p><div class="row">${st}</div></div>`}
 function ignPanel(){const L=Object.entries(S.ign.people).sort((a,b)=>b[1].at-a[1].at),hid=S.people.filter(p=>p.ignored),LI=Object.entries(S.ign.items),LO=Object.entries(S.ign.orgs);
   return`<div class="panel"><h2>Not tracked <span class="c">${L.length+LI.length+LO.length}</span></h2><p class="mute">People, organizations, tasks and events you chose not to track. The app keeps only their name so it stops suggesting them. Restore one and they can be suggested again.</p>${L.length?L.map(([k,v])=>`<div class="row"><span>${esc(v.name)}</span><span class="mute dsm">${esc(shortDate(ymd(new Date(v.at))))}</span><span class="sp"></span><button data-act="unign" data-k="${esc(k)}">Restore</button></div>`).join(""):`<p class="mute">Nothing yet. Use "Don't track" on a suggested person in the Inbox, or in people review.</p>`}${LO.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">organization</span></span><span class="sp"></span><button data-act="unigno" data-k="${esc(k)}">Restore</button></div>`).join("")}${LI.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">${esc(v.kind)}</span></span><span class="sp"></span><button data-act="unigni" data-k="${esc(k)}">Restore</button></div>`).join("")}${hid.length?`<p class="mute dsm">${hid.length} saved person record${hid.length>1?"s are":" is"} hidden from lists: ${esc(hid.map(x=>x.name).join(", "))}. Restoring unhides them.</p>`:""}</div>`}
 function pageData(){
   let le=0;try{le=+localStorage.getItem("tabula_lastexport")||0}catch(e){}
-  return ignPanel()+`<div class="panel"><h2>Export everything</h2><div class="row"><button class="pri" data-act="exportzip">⬇ Download all (Markdown files + images, .zip)</button><button data-act="exportzipt">Without images</button></div>
+  return googlePanel()+ignPanel()+`<div class="panel"><h2>Export everything</h2><div class="row"><button class="pri" data-act="exportzip">⬇ Download all (Markdown files + images, .zip)</button><button data-act="exportzipt">Without images</button></div>
   <p class="mute">A folder you can open as an Obsidian vault or read in any editor: one Markdown file per day, task, event, note, person and collection, each with YAML frontmatter and [[links]], plus your images, the original text of every import, and a complete backup file for restoring. ${le?"Last full export: "+esc(fmtDT(new Date(le).toISOString()))+".":"No full export yet."}</p>
   <div class="row"><button data-act="exportmd">One Markdown file</button><button data-act="exportjson">Full backup (.json)</button></div></div>
   <div class="panel"><h2>Evernote (manual, optional)</h2><p class="mute">The journal keeps its own data and never writes to Evernote on its own. Use these only when you want to.</p>
@@ -2675,6 +2681,8 @@ document.addEventListener("click",async e=>{
     case"swkeep":{const c=sweepCfg(el.dataset.id);c.ignored=0;c.dismissed=0;S.maint.declined["retire|"+el.dataset.id]=Date.now();await saveMaint();render();break}
     case"swdel":{if(await ask("Delete this sweep?","Delete")){S.maint.custom=S.maint.custom.filter(x=>x.id!==el.dataset.id);registerCustomSweeps();await saveMaint();render()}break}
     case"swnew":{const t=(g("sw_t").value||"").trim();if(!t){toast("Give the sweep a name.");break}const f={kind:g("sw_k").value};const a=+g("sw_a").value;if(a)f.olderDays=a;if(g("sw_p").checked)f.noPeople=true;if(g("sw_c").checked)f.noColl=true;S.maint.custom.push({id:"u"+Date.now().toString(36),title:t,why:"A sweep you set up.",filter:f});registerCustomSweeps();await saveMaint();render();break}
+    case"gconnect":{try{await window.tabulaGoogle.connect()}catch(e){toast("Couldn't start Google sign-in.")}break}
+    case"gdisc":{if(await ask("Disconnect Google? Nothing in your journal changes.","Disconnect")){try{await window.tabulaGoogle.disconnect();S.gs={connected:false};render()}catch(e){toast("Couldn't disconnect.")}}break}
     case"unign":{await unignorePerson(el.dataset.k);render();break}
     case"cuign":{const pp=S.people.find(x=>x.id===el.dataset.id);if(pp&&await ask("Stop tracking "+pp.name+"? They are hidden from review and from people lists. Their tags on items stay.","Don't track")){pp.ignored=true;pp.reviewed=true;await save("people",pp);await ignorePerson(pp.name);S.cuCur=null;render()}break}
     case"capacc":acceptCapture(el.closest("[data-cap]").dataset.cap);break;

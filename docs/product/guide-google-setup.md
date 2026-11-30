@@ -48,3 +48,14 @@ Google shows this when you sign in.
 - "Access blocked: app not verified": you are not on the test user list (Part 3, step 6).
 - "redirect_uri_mismatch": the address in Part 4 does not match exactly (watch for a trailing slash or a typo).
 - You can't find a menu: Google renames these screens often. Search the console's top bar for "OAuth consent screen" or "Credentials".
+
+## Part 6: Put the sign-in code on Supabase (after the code is merged)
+Do these in the Supabase dashboard (no command line needed).
+1. **Database:** SQL Editor > New query. Paste the contents of `supabase/migrations/20261130000000_google_tokens.sql` and Run.
+2. **Function `google`:** Edge Functions > Deploy a new function > Via Editor. Name it exactly `google`. Paste `supabase/functions/google/index.ts` and Deploy.
+   Leave "Verify JWT" ON.
+3. **Function `google-callback`:** same way, name it exactly `google-callback`, paste `supabase/functions/google-callback/index.ts`.
+   Open its settings and turn "Verify JWT" OFF (Google's redirect carries no Supabase login; the function checks its own signed state).
+4. Check Edge Functions > Secrets has `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+5. In the app: Data page > Google > **Connect Google**. Sign in, allow the three permissions, and you return to the app showing "Connected as ...".
+   Google will warn "Google hasn't verified this app". That is expected for your own test app: click Advanced, then continue.
