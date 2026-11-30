@@ -2273,9 +2273,9 @@ function propBody(p){
 /* ---------- Inbox rows: the same look as Today, with quick fields and one-click actions ---------- */
 const synthItem=p=>({...p.item,id:"p:"+p.id,date:p.item.date||p.date});
 function propTitleLine(p){const it=synthItem(p);
-  if(it.kind==="event")return evTtl(it,cleanTitle(it),"normal",{});
+  if(it.kind==="event")return evTtl(it,cleanTitle(it),"normal",{grid:1,sph:1});
   const c=cleanTitle(it);
-  return`<div class="ttl"><span class="etb">${it.kind==="task"?"Task":"Note"}</span> <span data-act="edit">${esc(c.t||it.text)}</span>${it.star?` <span class="star">★</span>`:""}${it.kind==="task"&&it.due?` <span class="mute dsm">Due ${esc(shortDate(it.due))}${p.dueGuess?" (guess)":""}${it.list==="waiting"?" · waiting for":""}</span>`:""}</div>`}
+  return`<div class="ttl eg"><span class="tm"></span><span class="tc"><span data-act="edit">${esc(c.t||it.text)}</span>${it.star?` <span class="star">★</span>`:""}${it.kind==="task"&&it.due?` <span class="mute dsm">Due ${esc(shortDate(it.due))}${p.dueGuess?" (guess)":""}${it.list==="waiting"?" · waiting for":""}</span>`:""}</span><span class="bd"><span class="wcol"></span><span class="tcol">${it.sphere?`<span class="etb">${sphLabel(it.sphere)}</span>`:""}</span></span></div>`}
 function propExtras(p){let h="";const it=p.item;
   if(it&&isFuzzy(it))h+=`<div class="mute dsm">Date: ${esc(dateLabel(it))} (approximate)</div>`;
   const le=(p.linkEvents||[]).map(id=>S.items.find(i=>i.id===id)).filter(Boolean)[0];
@@ -2332,7 +2332,8 @@ function pageReview(){
         ${S.sample?`<div class="row" style="margin-top:var(--s2)"><input class="capfix" placeholder="${busy?"Reading it again…":"Tell me what to change, e.g. make that two tasks, the second due Friday"}" style="flex:1;min-width:200px" ${busy?"disabled":""}>${S.dict?`<button data-act="capmic" title="Dictate a correction">Dictate</button>`:""}<button data-act="capfix" ${busy?"disabled":""}>${list.length&&!busy?"Revise":"Read"}</button></div>`:""}<div class="row" style="margin-top:var(--s2);gap:var(--s2);flex-wrap:wrap">${fileChips(cp.files,cp.id)}${fileAddBtns(cp.id)}</div>
         <div class="row" style="margin-top:var(--s2)"><span class="mute">${list.length} piece${list.length===1?"":"s"} to review</span><span class="sp"></span>${list.length>1?`<button class="pri" data-act="capacc">Confirm all ${list.length}</button>`:""}</div></div>`+list.map(card).join("")})}
     ps.length=0;rest.forEach(x=>ps.push(x));if(!rest.length&&bund.size)return h}
-  if(grouped){const byd=new Map();ps.forEach(p=>{const k=p.date||"—";if(!byd.has(k))byd.set(k,[]);byd.get(k).push(p)});byd.forEach((a,d)=>{h+=`<div class="gt">${esc(d==="—"?d:dlabel(d))} <span class="c">${a.length}</span></div>`+a.map(card).join("")})}
+  if(grouped){const byd=new Map();ps.forEach(p=>{const k=p.date||"—";if(!byd.has(k))byd.set(k,[]);byd.get(k).push(p)});const dayCards=a=>{let o="";const used=new Set();[["Events","event"],["Tasks","task"],["Notes","note"]].forEach(([l,k])=>{const arr=a.filter(q=>q.kind==="add"&&q.item&&(q.item.kind||"note")===k);if(!arr.length)return;arr.forEach(q=>used.add(q.id));o+=`<div class="panel"><h2>${l} <span class="c">${arr.length}</span></h2>${arr.map(card).join("")}</div>`});return o+a.filter(q=>!used.has(q.id)).map(card).join("")};
+    byd.forEach((a,d)=>{h+=`<div class="gt">${esc(d==="—"?d:dlabel(d))} <span class="c">${a.length}</span></div>`+dayCards(a)})}
   else h+=ps.map(card).join("");
   return h;
 }
