@@ -3,6 +3,7 @@ One line per decision, newest first. Rules the code must follow go in AGENTS.md;
 
 | Date | Decision | Detail |
 |---|---|---|
+| 2026-11-30 | The Google connection is exposed to the app as `S.mcp` (same shape as the old MCP hooks) so calendar pull needed no rewrite; mail is read through a separate `Gmail` server name and always lands as Inbox proposals. | `src/platform.ts` |
 | 2026-11-30 | Google sign-in: refresh token stored in `google_tokens` (row level security on, no policies, so only Edge Functions can read it), unencrypted at the application level. Scopes: calendar.readonly, gmail.readonly, drive.file, openid, email. | `supabase/functions/google/index.ts` |
 | 2026-11-30 | A collection type is only a label (`ctype` on the collection; types in `meta/ctypes`). No per-type fields; the owner did not ask for them. | `docs/product/smart-capture-and-sweeps.md` |
 | 2026-11-30 | Sweeps stay in the existing maintenance system (`MAINT`); per-sweep settings, custom sweeps and suggestions are stored in `meta/maint` (`cfg`, `custom`, `declined`). Suggestions are fixed rules for now, not AI. | `docs/product/smart-capture-and-sweeps.md` |

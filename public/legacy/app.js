@@ -667,7 +667,7 @@ function evRow(it,o){o=o||{};
    ${th?`<img class="evthumb" data-act="imgview" data-iid="${esc(th.id)}" src="${esc(imgSrc(th))}" alt="" title="${esc(th.desc||"")}">`:""}${acs}</div>`;
 }
 function attentionItems(){
-  const a=[],td=today(),open=V().filter(isOpen),pn=inboxNew(),od=open.filter(overdue).sort((x,y)=>tday(x).localeCompare(tday(y))),stale=open.filter(i=>carriedN(i)>=3);
+  const a=[],td=today(),open=V().filter(isOpen),pn=inboxNew(),od=open.filter(overdue).sort((x,y)=>tday(x).localeCompare(tday(y))),stale=open.filter(i=>(carriedN(i)-(i.carryAck||0))>=3);
   const over=[...new Set(open.filter(i=>i.star).map(i=>i.date))].filter(d=>open.filter(i=>i.star&&i.date===d).length>CAP).length;
   const dyn=S.colls.filter(c=>c.dynamic&&(!c.lastRun||Date.now()-c.lastRun>30*864e5)).length;
   const chase=open.filter(i=>listOf(i)==='waiting'&&tday(i)<=td).sort((x,y)=>tday(x).localeCompare(tday(y)));
@@ -714,7 +714,7 @@ function wrRow(i,btns,meta){return `<div class='it' data-id='${esc(i.id)}'><span
 function pageWeekly(){
   const td=today(),open=V().filter(isOpen),nb=(v,l,c)=>`<button data-act='wr' data-v='${v}' ${c?`class='${c}'`:''}>${l}</button>`;
   const inbox=inboxNew().length;
-  const loose=open.filter(i=>listOf(i)==='next'&&(overdue(i)||carriedN(i)>=3)).sort((a,b)=>carriedN(b)-carriedN(a)||tday(a).localeCompare(tday(b)));
+  const loose=open.filter(i=>listOf(i)==='next'&&(overdue(i)||(carriedN(i)-(i.carryAck||0))>=3)).sort((a,b)=>carriedN(b)-carriedN(a)||tday(a).localeCompare(tday(b)));
   const wait=open.filter(i=>listOf(i)==='waiting').sort((a,b)=>loggedOf(a).localeCompare(loggedOf(b)));
   const some=V().filter(i=>i.kind==='task'&&(i.status||'open')==='open'&&i.list==='someday').sort((a,b)=>(a.created||0)-(b.created||0));
   const a1=addDays(td,1),a2=addDays(td,7);
@@ -724,7 +724,7 @@ function pageWeekly(){
   const lw=S.lastWeekly?ymd(new Date(S.lastWeekly.at)):'';
   let h=`<p class='mute' style='margin:0 0 6px'>${lw?'Last review '+esc(shortDate(lw))+' ('+agoDays(lw)+' days ago).':'No review recorded yet.'} Work top to bottom. Each step ticks itself off as you clear it.</p>`;
   h+=`<div class='panel'>${hd(1,'Clear the Inbox',inbox,!inbox)}${inbox?`<p class='mute'>${inbox} item${inbox>1?'s':''} waiting to be confirmed, snoozed or dismissed.</p><button class='pri' data-go='review'>Open Inbox</button>`:`<p class='mute'>Inbox is clear.</p>`}</div>`;
-  h+=`<div class='panel'>${hd(2,'Loose ends: overdue or migrated 3+ times',loose.length,!loose.length)}<p class='mute' style='margin:0 0 4px'>For each one: do it, move it to Waiting for, park it as Someday, or drop it.</p>${loose.slice(0,12).map(i=>wrRow(i,nb('today','Do today')+nb('tomorrow','Tomorrow')+nb('week','This week')+nb('nextmon','Next Mon')+nb('nextweek','Next week')+nb('date','Pick date…')+nb('wait','Waiting')+nb('some','Someday')+nb('drop','Drop','warn'),(overdue(i)?'was due '+esc(shortDate(tday(i))):'')+(carriedN(i)>=3?(overdue(i)?' · ':'')+'migrated '+carriedN(i)+'×':''))).join('')||`<p class='mute'>Nothing stuck.</p>`}${more(loose,12,'list:overdue')}</div>`;
+  h+=`<div class='panel'>${hd(2,'Loose ends: overdue or migrated 3+ times',loose.length,!loose.length)}<p class='mute' style='margin:0 0 4px'>For each one: do it, move it to Waiting for, park it as Someday, or drop it.</p>${loose.slice(0,12).map(i=>wrRow(i,nb('today','Do today')+nb('tomorrow','Tomorrow')+nb('week','This week')+nb('nextmon','Next Mon')+nb('nextweek','Next week')+nb('date','Pick date…')+nb('wait','Waiting')+nb('some','Someday')+nb('drop','Drop','warn'),(overdue(i)?'was due '+esc(shortDate(tday(i))):'')+((carriedN(i)-(i.carryAck||0))>=3?(overdue(i)?' · ':'')+'migrated '+carriedN(i)+'×':''))).join('')||`<p class='mute'>Nothing stuck.</p>`}${more(loose,12,'list:overdue')}</div>`;
   h+=`<div class='panel'>${hd(3,'Waiting for: chase or close',wait.length,!wait.length)}${wait.slice(0,15).map(i=>wrRow(i,nb('chase','Chased, check in 1 week')+nb('tomorrow','Check tomorrow')+nb('nextweek','Check next week')+nb('date','Pick date…')+nb('done','Got it')+nb('next','Back to Next')+nb('drop','Drop','warn'),'waiting '+agoDays(loggedOf(i))+' days'+((i.people||[]).length?' · '+esc((i.people||[]).map(pname).join(', ')):'')+' · check back '+esc(shortDate(tday(i))))).join('')||`<p class='mute'>Nothing waiting.</p>`}${more(wait,15,'list:lwait')}</div>`;
   h+=`<div class='panel'>${hd(4,'Skim Someday/Maybe',some.length,!some.length)}${some.length?`<p class='mute' style='margin:0 0 4px'>Oldest first. Make one a next action if it is time, or drop it.</p>`:''}${some.slice(0,8).map(i=>wrRow(i,nb('next','Make next action')+nb('tomorrow','Do tomorrow')+nb('week','This week')+nb('date','Pick date…')+nb('drop','Drop','warn'),'parked '+agoDays(i.created?ymd(new Date(i.created)):i.date)+' days')).join('')||`<p class='mute'>Nothing parked.</p>`}${more(some,8,'list:lsome')}</div>`;
   h+=`<div class='panel'>${hd(5,'Look ahead','',false)}<p class='mute'>Next 7 days: ${aT} task${aT===1?'':'s'} and ${aE} event${aE===1?'':'s'}.</p><button data-act='wrahead'>See next week</button></div>`;
@@ -733,7 +733,7 @@ function pageWeekly(){
   return h;
 }
 function attStripOld(){
-  const t=[],pn=inboxNew().length,od=V().filter(overdue).length,stale=V().filter(i=>isOpen(i)&&carriedN(i)>=3).length;
+  const t=[],pn=inboxNew().length,od=V().filter(overdue).length,stale=V().filter(i=>isOpen(i)&&(carriedN(i)-(i.carryAck||0))>=3).length;
   const over=[...new Set(V().filter(i=>isOpen(i)&&i.star).map(i=>i.date))].filter(d=>V().filter(i=>isOpen(i)&&i.star&&i.date===d).length>CAP).length;
   const dyn=S.colls.filter(c=>c.dynamic&&(!c.lastRun||Date.now()-c.lastRun>30*864e5)).length;
   if(pn)t.push(`<span class="sg hot" data-go="review">📥 ${pn} in Inbox</span>`);
@@ -747,7 +747,7 @@ function attStripOld(){
 }
 const TRI={chase:{t:"Waiting for: time to chase",d:"Nudge the person, then push the check-back date.",f:()=>V().filter(i=>isOpen(i)&&listOf(i)==="waiting"&&tday(i)<=today())},
  overdue:{t:"Overdue tasks",d:"Decide what happens to each one.",f:()=>V().filter(overdue)},
- stale:{t:"Migrated 3+ times",d:"These keep getting carried. Do it, re-date it, or drop it.",f:()=>V().filter(i=>isOpen(i)&&carriedN(i)>=3)},
+ stale:{t:"Migrated 3+ times",d:"These keep getting carried. Do it, re-date it, or drop it.",f:()=>V().filter(i=>isOpen(i)&&(carriedN(i)-(i.carryAck||0))>=3)},
  prio:{t:"Too many priorities",d:"More than "+CAP+" starred on a day. Un-star, move or finish some.",f:()=>{const days=[...new Set(V().filter(i=>isOpen(i)&&i.star).map(i=>i.date))].filter(d=>V().filter(i=>isOpen(i)&&i.star&&i.date===d).length>CAP);return V().filter(i=>isOpen(i)&&i.star&&days.includes(i.date))}}};
 function openTriage(k){const T=TRI[k];if(!T)return;S.triK=k;
   const list=T.f().sort((a,b)=>(tday(a)).localeCompare(tday(b)));
@@ -760,7 +760,7 @@ function openTriage(k){const T=TRI[k];if(!T)return;S.triK=k;
   const box=g("mbox");
   const act=async(btn)=>{const k2=btn.dataset.tz,row=btn.closest(".trr"),it=row&&S.items.find(i=>i.id===row.dataset.id);
     if(k2==="close"){closeModal();return}
-    if(k2==="alltoday"){for(const i of T.f())await migrate(i,today(),true);openTriage(k);return}
+    if(k2==="alltoday"){for(const i of T.f()){await migrate(i,today(),true);if(k==="stale"){i.carryAck=carriedN(i);await saveItem(i)}}openTriage(k);return}
     if(!it)return;
     if(k2==="open"){closeModal();openItem(it.id);return}
     if(k2==="done"){it.status="done";it.doneAt=localIso();await saveItem(it)}
@@ -771,6 +771,7 @@ function openTriage(k){const T=TRI[k];if(!T)return;S.triK=k;
     else if(k2==="someday"){setList(it,"someday");await saveItem(it)}
     else if(k2==="waiting"){setList(it,"waiting");await saveItem(it)}
     else if(k2==="drop"){it.status="dropped";it.doneAt=localIso();await saveItem(it)}
+    if(k==="stale"&&it.status!=="done"&&it.status!=="dropped"){it.carryAck=carriedN(it);await saveItem(it)}
     openTriage(k)};
   box.onclick=e=>{const b=e.target.closest("button[data-tz]");if(b)act(b)};
   box.onchange=async e=>{const t=e.target;if(t.dataset.tz==="date"&&t.value){const it=S.items.find(i=>i.id===t.closest(".trr").dataset.id);if(it){await migrate(it,t.value,true);openTriage(k)}}}}
@@ -1167,7 +1168,7 @@ function mmFind(){
   rows.sort((a,b)=>b.alt-a.alt);
   const mx=Object.entries(stat).filter(([id,o])=>o.n>=3&&Object.keys(o.sph).length>=2&&S.people.some(p=>p.id===id&&!p.isSelf)).sort((a,b)=>Math.min(b[1].Work,b[1].Personal)-Math.min(a[1].Work,a[1].Personal)||b[1].n-a[1].n).slice(0,14);
   const extra=mx.length?`<details style="margin-top:10px"><summary class="mute">Person × sphere matrix (${mx.length} people who span spheres)</summary><table class="mxt"><tr><th>Person</th>${SPHERES.map(s=>`<th title="${esc(s)}">${esc(s.split(" ")[0])}</th>`).join("")}</tr>${mx.map(([id,o])=>`<tr><td>${esc(pname(id))}</td>${SPHERES.map(s=>{const n=o.sph[s]||0,top=Math.max(...Object.values(o.sph));return`<td class="${n&&n<=top*.15?"lo":""}">${n||"·"}</td>`}).join("")}</tr>`).join("")}</table><div class="mute dsm">Red = rare for that person. Counts are tagged items over the last ~16 months.</div></details>`:"";
-  return{rows:rows.slice(0,60),extra};
+  return{rows:rows.slice(0,500),extra};
 }
 /* 2. event times and days */
 const WDIX={sun:0,mon:1,tue:2,wed:3,thu:4,fri:5,sat:6};
@@ -1190,7 +1191,7 @@ function tmFind(){
         if(!mIgn(key))rows.push({key,go:"event:"+e.id,dl:"Date is right",title:"“"+shortOf(e)+"” · "+longDate(e.date),sub:"The title says "+m[1]+", but the day is a "+WDL[d0.getDay()]+".",acts:[{id:"mv",label:"Move to "+longDate(nd),cls:"pri",run:async()=>{e.date=nd;await saveItem(e)}}]})}}
     }
   });
-  return{rows:rows.sort((a,b)=>a.key.localeCompare(b.key)).slice(0,60)};
+  return{rows:rows.sort((a,b)=>a.key.localeCompare(b.key)).slice(0,500)};
 }
 /* 3. related items */
 async function linkItems(a,b){
@@ -1214,8 +1215,22 @@ function lkFind(){
     out.push({t,key,a,b,sh,sp})});
   out.sort((x,y)=>y.t-x.t);
   const lab=i=>({event:"Event",task:"Task",note:"Note"})[i.kind]+" “"+shortOf(i).slice(0,48)+"” ("+shortDate(i.date)+")";
-  return{rows:out.slice(0,40).map(o=>({key:o.key,go:"item:"+o.a.id,title:lab(o.a)+"  ↔  "+lab(o.b),sub:"Shared: "+o.sh.join(", ")+(o.sp?" · same "+(o.sp>1?"people":"person"):""),acts:[{id:"link",label:"Link them",cls:"pri",run:()=>linkItems(o.a,o.b)}],dl:"Not related"}))};
+  return{rows:out.slice(0,500).map(o=>{
+    const ev=o.a.kind==="event"?o.a:o.b.kind==="event"?o.b:null,nt=ev?(ev===o.a?o.b:o.a):null,note2=(o.a.kind==="note"&&o.b.kind==="note");
+    const noteIsAbout=ev&&nt&&nt.kind==="note"&&Math.abs((pd(nt.date)-pd(ev.date))/864e5)<=3;
+    const acts=[];let plan;
+    if(noteIsAbout){plan="Proposal: move the text of the note into the event's description, then delete the note. It looks like a record of, or notes about, that event.";
+      acts.push({id:"fold",label:"Move note into event, delete note",cls:"pri",run:()=>foldNoteIntoEvent(nt,ev)});acts.push({id:"link",label:"Just link them",run:()=>linkItems(o.a,o.b)})}
+    else if(note2){plan="Proposal: merge the later note into the earlier one and delete the later one, or just link them. They look like parts of the same topic.";
+      const [first,later]=(o.a.date||"")<=(o.b.date||"")?[o.a,o.b]:[o.b,o.a];
+      acts.push({id:"link",label:"Link them",cls:"pri",run:()=>linkItems(o.a,o.b)});acts.push({id:"merge",label:"Merge into the earlier note",run:()=>foldNoteIntoNote(later,first)})}
+    else{plan="Proposal: link them so each shows on the other's page.";acts.push({id:"link",label:"Link them",cls:"pri",run:()=>linkItems(o.a,o.b)})}
+    return{key:o.key,compare:[o.a.id,o.b.id],title:lab(o.a)+"  ↔  "+lab(o.b),sub:plan+" Shared: "+o.sh.join(", ")+(o.sp?" · same "+(o.sp>1?"people":"person"):""),acts,dl:"Not related"}})};
 }
+async function foldNoteIntoEvent(n,ev){const add=((n.detail||"").trim()||String(n.text||"").trim());if(add&&!(ev.detail||"").includes(add))ev.detail=((ev.detail||"")+((ev.detail||"").trim()?"\n\n":"")+add).trim();
+  ev.people=[...new Set([...(ev.people||[]),...(n.people||[])])];await saveItem(ev);await archiveEnt("items",n)}
+async function foldNoteIntoNote(later,first){const add=((later.detail||"").trim()||String(later.text||"").trim());first.detail=((first.detail||"")+((first.detail||"").trim()?"\n\n":"")+"**"+cleanTitle(later).t+"**\n"+add).trim();
+  first.people=[...new Set([...(first.people||[]),...(later.people||[])])];await saveItem(first);await archiveEnt("items",later)}
 /* 4. names that look like people but aren't in People */
 function npFind(){
   const lo=addDays(today(),-240),cnt={},known=new Set();
@@ -1232,61 +1247,69 @@ function pdFind(){
   S.people.forEach(p=>{if(p.isSelf||(n[p.id]||0)<3)return;if(String(p.name).trim().split(/\s+/).length<2||!(p.rel||relList(p).length))return;
     const work=personTypes(p).includes("Work"),miss=[];if(!p.email)miss.push("email");if(!p.phone)miss.push("phone");if(work&&!p.company)miss.push("company");if(work&&!p.role)miss.push("role");
     const key="pd|"+p.id;if(!miss.length||mIgn(key))return;rows.push({key,n:n[p.id],go:"person:"+p.id,dl:"Skip",title:p.name,sub:"Missing "+miss.join(", ")+" · on "+n[p.id]+" items",acts:[]})});
-  return{rows:rows.sort((a,b)=>b.n-a.n).slice(0,40)};
+  return{rows:rows.sort((a,b)=>b.n-a.n).slice(0,500)};
 }
 const MAINT={
  pm:{em:"🧑‍🤝‍🧑",title:"Possible wrong person",sub:"A tagged person doesn't usually fit this sphere (work vs personal).",intro:"Each person has a work or personal “home” from their area, relationship and history. These items tag someone outside it, often two people who share a first name.",run:mmFind},
  tm:{em:"🕐",title:"Event times and days",sub:"Missing times, or a title that disagrees with the day.",intro:"Only recent and upcoming events are checked for a missing time. Older events are flagged only when their own text mentions a time. Nothing changes until you press a button.",run:tmFind},
  lk:{em:"🔗",title:"Items that look related",sub:"Notes, tasks and events sharing people and rare words.",intro:"Linking attaches a note or task to an event, or two items to each other. Skip pairs that only look alike.",run:lkFind},
  np:{em:"🆕",title:"Names not in People yet",sub:"Names after “with” that appear on several items.",intro:"Adding creates a person and tags them on those items. You'll then need their full name and relationship.",run:npFind},
- pd:{em:"🪪",title:"People missing details",sub:"Name and relationship are set; contact details aren't.",intro:"Lower priority. These people already have a full name and relationship.",run:pdFind}
+ pd:{em:"🪪",title:"People missing contact details",sub:"Full name and relationship are set; email, phone, company or role aren't.",intro:"Lower priority. These people already have a full name and relationship.",run:pdFind}
 };
 /* ---------- more sweeps ---------- */
 const PEOPLE_KEY=p=>!String(p.name).trim().includes(" ")||!relList(p).length;
 function pcFind(){
   const rows=cuQueue().filter(p=>!PEOPLE_KEY(p)).map(p=>({key:"pc|"+p.id,n:0,go:"person:"+p.id,dl:"Skip",title:p.name,sub:"Still to confirm: "+cuNeeds(p).filter(x=>!/full name|relationship/.test(x)).join(", "),acts:[]})).filter(r=>!mIgn(r.key));
-  return{rows:rows.slice(0,60)};
+  return{rows:rows.slice(0,500)};
 }
 function xrFind(){
   const td=today(),lo=addDays(td,-180),hi=addDays(td,120),evs=dedupeShow(V().filter(e=>e.kind==="event"&&!e.sensitive&&e.date>=lo&&e.date<=hi)).map(e=>({e,t:shortOf(e).toLowerCase().trim()})).filter(x=>x.t.length>=10&&x.t.includes(" "));
   const its=V().filter(i=>i.kind!=="event"&&!i.sensitive&&i.date>=lo&&i.date<=hi&&(i.detail||"").length>10),out=[];
   its.forEach(i=>{const tx=((i.text||"")+" "+(i.detail||"")).toLowerCase();evs.forEach(({e,t})=>{if(out.length>200||!tx.includes(t)||mLinked(i,e))return;const key="xr|"+i.id+"|"+e.id;if(mIgn(key))return;
     out.push({key,go:"item:"+i.id,title:"“"+shortOf(i).slice(0,50)+"” mentions “"+shortOf(e)+"”",sub:({note:"Note",task:"Task"})[i.kind]+" · "+shortDate(i.date)+" · event on "+shortDate(e.date),acts:[{id:"link",label:"Link to event",cls:"pri",run:()=>linkItems(i,e)}],dl:"Not related"})})});
-  return{rows:out.slice(0,40)};
+  return{rows:out.slice(0,500)};
 }
 function sdFind(){
   const lo=addDays(today(),-90);
-  const rows=V().filter(i=>i.kind==="task"&&i.list==="someday"&&(i.status||"open")==="open"&&i.date<lo&&!mIgn("sd|"+i.id)).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,40).map(i=>({key:"sd|"+i.id,go:"item:"+i.id,dl:"Keep",title:"“"+shortOf(i).slice(0,70)+"”",sub:"Parked as Someday since "+shortDate(i.date),acts:[{id:"next",label:"Move to Next",cls:"pri",run:async()=>{setList(i,"next");await saveItem(i)}},{id:"drop",label:"Drop",run:async()=>{i.status="dropped";await saveItem(i)}}]}));
+  const rows=V().filter(i=>i.kind==="task"&&i.list==="someday"&&(i.status||"open")==="open"&&i.date<lo&&!mIgn("sd|"+i.id)).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,500).map(i=>({key:"sd|"+i.id,go:"item:"+i.id,dl:"Keep",title:"“"+shortOf(i).slice(0,70)+"”",sub:"Parked as Someday since "+shortDate(i.date),acts:[{id:"next",label:"Move to Next",cls:"pri",run:async()=>{setList(i,"next");await saveItem(i)}},{id:"drop",label:"Drop",run:async()=>{i.status="dropped";await saveItem(i)}}]}));
   return{rows};
 }
 function onFind(){
   const lo=addDays(today(),-365);
-  const rows=V().filter(i=>i.kind==="note"&&!i.sensitive&&i.date>=lo&&!(i.people||[]).length&&!(i.events||[]).length&&!(i.colls||[]).length&&String(i.detail||i.text).length>60&&!mIgn("on|"+i.id)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,40).map(i=>({key:"on|"+i.id,go:"item:"+i.id,dl:"Fine as is",title:"“"+shortOf(i).slice(0,70)+"”",sub:"Note · "+shortDate(i.date)+" · no person, event or collection attached",acts:[]}));
+  const rows=V().filter(i=>i.kind==="note"&&!i.sensitive&&i.date>=lo&&String(i.detail||"").trim().length>0&&!(i.people||[]).length&&!(i.events||[]).length&&!(i.colls||[]).length&&!mIgn("on|"+i.id)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,500).map(i=>({key:"on|"+i.id,go:"item:"+i.id,dl:"Fine as is",title:"“"+shortOf(i).slice(0,70)+"”",sub:"Note · "+shortDate(i.date)+" · not linked to a person, event or collection",acts:[]}));
+  return{rows};
+}
+async function retitleNote(i){const full=String(i.text||"");let t="";
+  if(S.sample){try{const r=await S.sample("Write a short title (at most 8 words) for this note. Reply with the title only, no quotes.\n\n"+full,{modelTier:"quick"});t=(r.text||"").trim().replace(/^["“]|["”]$/g,"").slice(0,80)}catch(e){}}
+  if(!t)t=autoShort(i);i.detail=full;i.text=t;await saveItem(i)}
+function otFind(){
+  const rows=V().filter(i=>i.kind==="note"&&!i.sensitive&&!String(i.detail||"").trim()&&String(i.text||"").length>60&&!mIgn("ot|"+i.id)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,500).map(i=>({key:"ot|"+i.id,go:"item:"+i.id,dl:"Leave it",title:"“"+String(i.text).slice(0,90)+(String(i.text).length>90?"…":"")+"”",sub:"Note · "+shortDate(i.date)+" · the whole note is in the title. Proposal: move the text into the note body and give it a short title.",acts:[{id:"retitle",label:"Move into body, add short title",cls:"pri",run:()=>retitleNote(i)}]}));
   return{rows};
 }
 function imFind(){
-  const rows=S.imgs.filter(m=>!m.desc&&!/profile photo/i.test(m.src||"")&&!mIgn("im|"+m.id)).sort((a,b)=>(b.created||0)-(a.created||0)).slice(0,40).map(m=>({key:"im|"+m.id,img:imgSrc(m),input:"Describe it",dl:"No description needed",title:m.name||m.src||"Image",sub:"Added "+(m.at?String(m.at).slice(0,10):"")+" · no description"+((m.people||[]).length?"":" or people tagged"),acts:[{id:"desc",label:"Save description",cls:"pri",run:async v=>{if(!String(v).trim()){toast("Type a short description first");return false}m.desc=String(v).trim();upsertLocal("imgs",m);await save("imgs",m)}}]}));
+  const rows=S.imgs.filter(m=>!m.desc&&!/profile photo/i.test(m.src||"")&&!mIgn("im|"+m.id)).sort((a,b)=>(b.created||0)-(a.created||0)).slice(0,500).map(m=>({key:"im|"+m.id,img:imgSrc(m),input:"Describe it",dl:"No description needed",title:m.name||m.src||"Image",sub:"Added "+(m.at?String(m.at).slice(0,10):"")+" · no description"+((m.people||[]).length?"":" or people tagged"),acts:[{id:"desc",label:"Save description",cls:"pri",run:async v=>{if(!String(v).trim()){toast("Type a short description first");return false}m.desc=String(v).trim();upsertLocal("imgs",m);await save("imgs",m)}}]}));
   return{rows};
 }
 function ptFind(){
   const td=today(),lo=addDays(td,-180),last={},n={};
   V().forEach(i=>(i.people||[]).forEach(p=>{n[p]=(n[p]||0)+1;if(i.date<=td&&(!last[p]||i.date>last[p]))last[p]=i.date}));
-  const rows=S.people.filter(p=>!p.isSelf&&p.kind!=="group"&&(n[p.id]||0)>=5&&last[p.id]&&last[p.id]<lo&&!mIgn("pt|"+p.id)).sort((a,b)=>last[a.id].localeCompare(last[b.id])).slice(0,40).map(p=>({key:"pt|"+p.id,go:"person:"+p.id,dl:"Fine",title:p.name,sub:"Last in your log "+shortDate(last[p.id])+" · "+n[p.id]+" items in all",acts:[]}));
+  const rows=S.people.filter(p=>!p.isSelf&&p.kind!=="group"&&(n[p.id]||0)>=5&&last[p.id]&&last[p.id]<lo&&!mIgn("pt|"+p.id)).sort((a,b)=>last[a.id].localeCompare(last[b.id])).slice(0,500).map(p=>({key:"pt|"+p.id,go:"person:"+p.id,dl:"Fine",title:p.name,sub:"Last in your log "+shortDate(last[p.id])+" · "+n[p.id]+" items in all",acts:[]}));
   return{rows};
 }
 function sxFind(){
-  const rows=V().filter(i=>i.sensitive===undefined&&!i.sensSet&&sensWhy(i)&&!mIgn("sx|"+i.id)).slice(0,40).map(i=>{const w=sensWhy(i);return{key:"sx|"+i.id,go:"item:"+i.id,dl:"Not sensitive",title:"“"+String(i.text||"").slice(0,70)+"”",sub:({event:"Event",task:"Task",note:"Note"})[i.kind]+" · "+shortDate(i.date)+" · the text mentions "+w,acts:[{id:"mark",label:"Mark sensitive",cls:"pri",run:async()=>{i.sensitive=true;i.sensSet=true;i.sensWhy="the text mentions "+w;await saveItem(i)}}]}});
+  const rows=V().filter(i=>i.sensitive===undefined&&!i.sensSet&&sensWhy(i)&&!mIgn("sx|"+i.id)).slice(0,500).map(i=>{const w=sensWhy(i);return{key:"sx|"+i.id,go:"item:"+i.id,dl:"Not sensitive",title:"“"+String(i.text||"").slice(0,70)+"”",sub:({event:"Event",task:"Task",note:"Note"})[i.kind]+" · "+shortDate(i.date)+" · the text mentions "+w,acts:[{id:"mark",label:"Mark sensitive",cls:"pri",run:async()=>{i.sensitive=true;i.sensSet=true;i.sensWhy="the text mentions "+w;await saveItem(i)}}]}});
   return{rows};
 }
 function mgFind(){
-  const rows=V().filter(e=>e.kind==="event"&&e.mainGuess&&!e.main&&!mIgn("mg|"+e.id)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,60).map(e=>({key:"mg|"+e.id,go:"event:"+e.id,dl:"Decide later",title:"“"+shortOf(e)+"” · "+shortDate(e.date),sub:"Guessed as a main event for the day.",acts:[{id:"ok",label:"Make main",cls:"pri",run:async()=>{e.main=true;e.mainGuess=false;delete e.mainNo;await saveItem(e)}},{id:"no",label:"Not main",run:async()=>{e.main=false;e.mainGuess=false;e.mainNo=true;await saveItem(e)}}]}));
+  const rows=V().filter(e=>e.kind==="event"&&e.mainGuess&&!e.main&&!mIgn("mg|"+e.id)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,500).map(e=>({key:"mg|"+e.id,go:"event:"+e.id,dl:"Decide later",title:"“"+shortOf(e)+"” · "+shortDate(e.date),sub:"Guessed as a main event for the day.",acts:[{id:"ok",label:"Make main",cls:"pri",run:async()=>{e.main=true;e.mainGuess=false;delete e.mainNo;await saveItem(e)}},{id:"no",label:"Not main",run:async()=>{e.main=false;e.mainGuess=false;e.mainNo=true;await saveItem(e)}}]}));
   return{rows};
 }
 Object.assign(MAINT,{
  pc:{em:"👥",title:"People: other details to confirm",sub:"Full name and relationship are set; how you know them or Work/Personal isn't confirmed.",intro:"Opens the people cleanup page. Full name and relationship are handled under Needs your attention.",run:pcFind},
  xr:{em:"🔎",title:"Notes that mention an event",sub:"A note or task names an event but isn't linked to it.",intro:"Linking attaches the note or task to that event so it shows with it. Or update the event's own notes by hand from Open.",run:xrFind},
  sd:{em:"💭",title:"Someday items gone stale",sub:"Parked 90+ days ago.",intro:"Move it back to Next, drop it, or keep it.",run:sdFind},
- on:{em:"🏝️",title:"Notes with nothing attached",sub:"No person, event or collection.",intro:"Attach people, an event or a collection from Open so these can be found later.",run:onFind},
+ on:{em:"🏝️",title:"Notes not linked to anything",sub:"Has text but no person, event or collection.",intro:"Link a person, an event or a collection from Open so these can be found later.",run:onFind},
+ ot:{em:"🏷️",title:"Notes that are only a title",sub:"The whole note sits in the title; the body is empty.",intro:"Moving the text into the body and giving the note a short title keeps it readable in lists. Nothing is lost.",run:otFind,bulk:true},
  im:{em:"🖼️",title:"Images with no description",sub:"Add a line so they can be found.",intro:"Type a short description and save. Nothing else changes.",run:imFind},
  pt:{em:"💤",title:"People not seen in a while",sub:"Regulars with nothing logged in 6+ months.",intro:"Maybe time to reach out, or they simply drifted. Open a person to see their history.",run:ptFind},
  sx:{em:"🔒",title:"Possibly sensitive, not marked",sub:"The text mentions health, money or similar.",intro:"Marking hides the item's text and images from lists until you reveal it.",run:sxFind},
@@ -1298,7 +1321,7 @@ const sweepCfg=id=>(S.maint.cfg[id]=S.maint.cfg[id]||{state:"active",cadence:0,o
 function sweepStat(id,k){const c=sweepCfg(id);c[k]=(c[k]||0)+1;saveMaint()}
 const sweepActive=id=>{const c=S.maint.cfg[id];if(!c)return true;if(c.state==="retired")return false;if(c.cadence&&c.lastReviewed&&Date.now()-c.lastReviewed<c.cadence*864e5)return false;return true};
 function customFind(c){const f=c.filter||{},lo=f.olderDays?addDays(today(),-f.olderDays):null;
-  const rows=V().filter(i=>i.kind===f.kind&&!i.archivedAt&&(i.kind!=="task"||(i.status||"open")==="open")&&(!f.list||(i.list||"next")===f.list)&&(!lo||(i.date||"")<lo)&&(!f.noPeople||!(i.people||[]).length)&&(!f.noColl||!(i.colls||[]).length)&&!mIgn("cx|"+c.id+"|"+i.id)).sort((a,b)=>(a.date||"").localeCompare(b.date||"")).slice(0,40).map(i=>{
+  const rows=V().filter(i=>i.kind===f.kind&&!i.archivedAt&&(i.kind!=="task"||(i.status||"open")==="open")&&(!f.list||(i.list||"next")===f.list)&&(!lo||(i.date||"")<lo)&&(!f.noPeople||!(i.people||[]).length)&&(!f.noColl||!(i.colls||[]).length)&&!mIgn("cx|"+c.id+"|"+i.id)).sort((a,b)=>(a.date||"").localeCompare(b.date||"")).slice(0,500).map(i=>{
     const acts=[];
     if(i.kind==="task"){acts.push({id:"done",label:"Done",cls:"pri",run:async()=>{i.status="done";i.doneAt=localIso();await saveItem(i)}},{id:"tom",label:"Tomorrow",run:async()=>{i.due=addDays(today(),1);if(i.list==="someday")setList(i,"next");await saveItem(i)}},{id:"drop",label:"Drop",run:async()=>{i.status="dropped";i.droppedOn=today();await saveItem(i)}})}
     if(i.kind==="note"&&(i.people||[]).length){const pp=S.people.find(x=>x.id===i.people[0]);if(pp)acts.push({id:"fold",label:"Add to "+pp.name.split(" ")[0]+"'s notes, remove note",cls:"pri",run:async()=>{const t=cleanTitle(i).t+(i.detail?": "+String(i.detail).replace(/\s+/g," ").slice(0,300):"");pp.context=((pp.context||"")+(pp.context?"\n":"")+t).slice(0,1500);await save("people",pp);await archiveEnt("items",i)}})}
@@ -1330,11 +1353,11 @@ function pageSweeps(){
 function maintRun(){const now=Date.now();if(S._mm&&now-S._mm.t<30000)return S._mm.r;const r={};Object.keys(MAINT).forEach(k=>{try{r[k]=MAINT[k].run()}catch(e){r[k]={rows:[],err:k+": "+(e&&e.message||e)}}});S._mm={t:now,r};return r}
 function maintCats(){
   if(!S.ready)return[];
-  const R=maintRun(),L=[],dc=dupCount(),stale=V().filter(i=>isOpen(i)&&carriedN(i)>=3).length,dyn=S.colls.filter(c=>c.dynamic&&(!c.lastRun||Date.now()-c.lastRun>30*864e5)).length;
+  const R=maintRun(),L=[],dc=dupCount(),stale=V().filter(i=>isOpen(i)&&(carriedN(i)-(i.carryAck||0))>=3).length,dyn=S.colls.filter(c=>c.dynamic&&(!c.lastRun||Date.now()-c.lastRun>30*864e5)).length;
   const add=k=>{const n=(R[k]&&R[k].rows.length)||0;if(n&&sweepActive(k))L.push({id:k,em:MAINT[k].em,title:MAINT[k].title,sub:MAINT[k].sub,n,...(k==="pc"?{go:"cleanup"}:{mrev:k})})};
   add("pm");add("tm");
   if(dc)L.push({id:"dupes",em:"🧹",title:"Duplicates to merge",sub:"Same item logged more than once.",n:dc,act:"dupes"});
-  add("lk");add("xr");add("mg");add("np");add("sx");add("im");add("on");add("sd");add("pt");add("pd");add("pc");Object.keys(MAINT).filter(k=>k.startsWith("x:")).forEach(add);const bad=Object.values(R).filter(x=>x.err);if(bad.length)L.push({id:"err",err:1,em:"⚠️",title:bad.length+" check"+(bad.length>1?"s":"")+" failed to run",sub:bad.map(x=>x.err).join(" | ").slice(0,200),n:bad.length});
+  add("lk");add("mg");add("np");add("sx");add("im");add("ot");add("on");add("sd");add("pt");add("pd");Object.keys(MAINT).filter(k=>k.startsWith("x:")).forEach(add);const bad=Object.values(R).filter(x=>x.err);if(bad.length)L.push({id:"err",err:1,em:"⚠️",title:bad.length+" check"+(bad.length>1?"s":"")+" failed to run",sub:bad.map(x=>x.err).join(" | ").slice(0,200),n:bad.length});
   if(stale)L.push({id:"stale",em:"🔁",title:"Migrated 3+ times",sub:"Do it, park it as Someday, or drop it.",n:stale,act:"triage",k:"stale"});
   if(dyn)L.push({id:"colls",em:"✨",title:"Collections to refresh",sub:"Dynamic collections not swept in 30+ days.",n:dyn,go:"colls"});
   return L;
@@ -1362,13 +1385,18 @@ async function aiSuggestColls(id,res,box){const rows=res.rows.filter(r=>r.itemId
   if(btn){btn.disabled=false;btn.textContent="Suggest collections"}}
 function openMaint(id){
   const M=MAINT[id];if(!M)return;S._mm=null;const res=maintRun()[id]||{rows:[]};sweepStat(id,"opened");S._mf={};res.rows.forEach(r=>S._mf[r.key]=r);
-  const row=r=>`<div class="trr">${r.img?`<img src="${esc(r.img)}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;margin-right:10px;flex:none">`:""}<div class="trt"><b>${esc(r.title)}</b><div class="mute dsm">${esc(r.sub)}</div></div><div class="tra">${r.input?`<input data-mi placeholder="${esc(r.input)}" style="width:110px">`:""}${r.acts.map(a=>`<button data-mk="${esc(r.key)}" data-ma="${a.id}" class="${a.cls||""}">${esc(a.label)}</button>`).join("")}${r.go?`<button class="lnk" data-mk="${esc(r.key)}" data-ma="open">Open</button>`:""}<button class="lnk" data-mk="${esc(r.key)}" data-ma="dismiss">${esc(r.dl||"Not an issue")}</button></div></div>`;
-  openModal(`<h3 style="margin-top:0">${M.em} ${esc(M.title)} <span class="mute" id="mcnt">${res.rows.length}</span></h3><p class="mute" style="margin:0 0 8px">${esc(M.intro)}</p><div id="mrl" style="max-height:58vh;overflow:auto">${res.rows.map(row).join("")||"<p>All clear. 🎉</p>"}</div>${res.extra||""}<div class="row" style="margin-top:10px">${S.sample&&res.rows.some(r=>r.itemId)?`<button id="mai" title="Ask the AI to guess a collection for each item; you confirm each one">Suggest collections</button>`:""}<span class="sp"></span><button class="pri" id="mclose">Close</button></div>`);
+  const row=r=>`<div class="trr">${r.img?`<img src="${esc(r.img)}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;margin-right:10px;flex:none">`:""}<div class="trt"><b>${esc(r.title)}</b><div class="mute dsm">${esc(r.sub)}</div></div><div class="tra">${r.input?`<input data-mi placeholder="${esc(r.input)}" style="width:110px">`:""}${r.acts.map(a=>`<button data-mk="${esc(r.key)}" data-ma="${a.id}" class="${a.cls||""}">${esc(a.label)}</button>`).join("")}${r.compare?`<button class="lnk" data-mk="${esc(r.key)}" data-ma="compare">Compare</button>`:""}${r.go&&!r.compare?`<button class="lnk" data-mk="${esc(r.key)}" data-ma="open">Open</button>`:""}<button class="lnk" data-mk="${esc(r.key)}" data-ma="dismiss">${esc(r.dl||"Not an issue")}</button></div></div>`;
+  openModal(`<h3 style="margin-top:0">${M.em} ${esc(M.title)} <span class="mute" id="mcnt">${res.rows.length}</span></h3><p class="mute" style="margin:0 0 8px">${esc(M.intro)}</p><div id="mrl" style="max-height:58vh;overflow:auto">${res.rows.slice(0,40).map(row).join("")||"<p>All clear. 🎉</p>"}${res.rows.length>40?`<p class="mute dsm">Showing the first 40 of ${res.rows.length}. The rest follow as you clear these.</p>`:""}</div>${res.extra||""}<div class="row" style="margin-top:10px">${M.bulk&&res.rows.length>1?`<button id="mbulk" title="Do the first action for every row">${esc(res.rows[0].acts[0].label)} for all ${res.rows.length}</button>`:""}${S.sample&&res.rows.some(r=>r.itemId)?`<button id="mai" title="Ask the AI to guess a collection for each item; you confirm each one">Suggest collections</button>`:""}<span class="sp"></span><button class="pri" id="mclose">Close</button></div>`);
   const box=document.getElementById("mbox");
   box.onclick=async e=>{
     if(e.target.id==="mclose"){sweepCfg(id).lastReviewed=Date.now();saveMaint();closeModal();render();return}
     if(e.target.id==="mai"){aiSuggestColls(id,res,box);return}
-    const b=e.target.closest&&e.target.closest("button[data-ma]");if(!b)return;const r=S._mf[b.dataset.mk];if(!r)return;const ma=b.dataset.ma;
+    if(e.target.id==="mbulk"){const rows=res.rows.slice();if(!await ask(rows[0].acts[0].label+" for all "+rows.length+"? This can take a minute.","Do it all"))return;e.target.disabled=true;let n=0;for(const r of rows){try{await r.acts[0].run("");n++;e.target.textContent="Done "+n+" of "+rows.length+"…"}catch(x){}}sweepStat(id,"acted");S._mm=null;closeModal();render();toast(n+" done.");return}
+    const b=e.target.closest&&e.target.closest("button[data-ma]");if(!b)return;if(b.dataset.ma==="open2"){closeModal();location.hash="#item:"+b.dataset.go;return}const r=S._mf[b.dataset.mk];if(!r)return;const ma=b.dataset.ma;
+    if(ma==="compare"){const tr=b.closest(".trr"),ex=tr.nextElementSibling;if(ex&&ex.classList.contains("cmpx")){ex.remove();return}
+      const card=i=>i?`<div style="flex:1;min-width:0"><div class="mute dsm">${esc(({event:"Event",task:"Task",note:"Note"})[i.kind])} · ${esc(shortDate(i.date))}${(i.people||[]).length?" · "+esc(i.people.map(pname).join(", ")):""}</div><b>${esc(cleanTitle(i).t)}</b><div style="white-space:pre-wrap;max-height:200px;overflow:auto;margin-top:4px">${esc(String(i.detail||"(no description)").slice(0,1200))}</div><button class="lnk" data-ma="open2" data-go="${esc(i.id)}">Open this one</button></div>`:"";
+      tr.insertAdjacentHTML("afterend",`<div class="cmpx panel" style="display:flex;gap:16px;margin:4px 0">${r.compare.map(id=>card(itemById(id))).join('<div style="width:1px;background:var(--line)"></div>')}</div>`);return}
+    if(ma==="open2"){closeModal();location.hash="#item:"+b.dataset.go;return}
     if(ma==="open"){closeModal();location.hash="#"+r.go;return}
     if(ma==="aifile"){const nm=r.aipick;const cid=await ensureEntity("colls",nm);const it2=S.items.find(x=>x.id===r.itemId);if(it2){it2.colls=[...new Set([...(it2.colls||[]),cid])];await saveItem(it2)}S._mm=null}
     else if(ma==="dismiss"){S.maint.ign[r.key]=Date.now();sweepStat(id,"dismissed");await saveMaint()}
@@ -1585,7 +1613,7 @@ async function autoTag(it){
 }
 /* ---------- archive, confirm, tabs, tint, sensitivity, picker, people review ---------- */
 const MONTHS_L=["January","February","March","April","May","June","July","August","September","October","November","December"];
-function monthLog(d){const[y,m]=String(d).split("-").map(Number);return MONTHS_L[m-1]+(y!==pd(today()).getFullYear()?" "+y:"")+" Log"}
+function monthLog(d){const[y,m]=String(d).split("-").map(Number);return MONTHS_L[m-1]+(y!==pd(today()).getFullYear()?" "+y:"")+" log"}
 function ask(msg,ok){return new Promise(res=>{let b=document.getElementById("ask");if(b)b.remove();b=document.createElement("div");b.id="ask";b.className="askbar";b.innerHTML=`<div style="margin-bottom:8px">${esc(msg)}</div><div class="row"><button class="pri" id="ask_ok">${ok||"OK"}</button><button id="ask_no">Cancel</button></div>`;document.body.appendChild(b);const done=v=>{b.remove();res(v)};b.querySelector("#ask_ok").onclick=()=>done(true);b.querySelector("#ask_no").onclick=()=>done(false)})}
 function askText(msg,val){return new Promise(res=>{let b=document.getElementById("ask");if(b)b.remove();b=document.createElement("div");b.id="ask";b.className="askbar";b.innerHTML=`<div style="margin-bottom:6px">${esc(msg)}</div><input id="ask_in" value="${esc(val||"")}" style="width:100%;margin-bottom:8px"><div class="row"><button class="pri" id="ask_ok">Save</button><button id="ask_no">Cancel</button></div>`;document.body.appendChild(b);const i=b.querySelector("#ask_in");i.focus();i.select();const done=v=>{b.remove();res(v)};b.querySelector("#ask_ok").onclick=()=>done(i.value);b.querySelector("#ask_no").onclick=()=>done(null);i.onkeydown=e=>{if(e.key==="Enter")done(i.value)}})}
 const ARCH_MSG="Archived items are kept for 30 days, then deleted for good. You can restore them from Archived in the sidebar.";
@@ -1646,7 +1674,7 @@ function closePick(){document.querySelectorAll(".pickmenu").forEach(m=>m.remove(
 const MEETRE=/\b(mtg|meeting|1:1|1-1|sync|stand-?up|huddle|zoom|teams call|webinar|call w|call with|interview|office hours|check-?in|kickoff|retro|demo)\b/i;
 function meetingSec(it){
   const tr=it.transcript||"",open=S.showTr&&S.showTr[it.id],id=esc(it.id),work=S.trWork&&S.trWork[it.id];
-  const evb=S.mcp?`<button data-act="trevernote" data-id="${id}" title="Search Evernote for this meeting's notes">🐘 ${tr?"Replace from":"Find in"} Evernote</button>`:"";
+  const evb=S.mcp&&S.mcp.evernote?`<button data-act="trevernote" data-id="${id}" title="Search Evernote for this meeting's notes">🐘 ${tr?"Replace from":"Find in"} Evernote</button>`:"";
   const ai=tr?`<div class="mute" style="margin-top:4px">${work?"Pulling action items…":it.trSig?`Action items: ${it.trCount||0} sent to your Inbox.`:"No action items pulled yet."} ${S.sample&&!work?`<button data-act="trextract" data-id="${id}">${it.trSig?"Pull again":"Pull action items"}</button>`:""}</div>`:"";
   const sw=S.sumWork&&S.sumWork[it.id],sf=it.sumFmt||"para";
   const sumHd=S.sample?`<div class="sumhd"><span class="mute dsm">${sw?"Writing summary…":it.summary&&it.summaryAuto?"AI summary: "+esc((SUMFMT.find(x=>x[0]===sf)||SUMFMT[0])[1]).toLowerCase():""}</span><span class="sp"></span><button data-act="summenu" data-id="${id}" title="${tr?"Generate or regenerate the summary in a different format":"Add a transcript first"}" ${sw?"disabled":""}>✨ Summary ▾</button>${S.sumMenu===it.id?`<div class="summenu">${SUMFMT.map(([k,l])=>`<button data-act="sumgen" data-id="${id}" data-fmt="${k}" class="${sf===k&&it.summary&&it.summaryAuto?"on":""}">${l}${sf===k&&it.summary&&it.summaryAuto?" ✓":""}</button>`).join("")}</div>`:""}</div>`:"";
@@ -2864,6 +2892,20 @@ function editProp(id){const p=S.props.find(x=>x.id===id);if(!p||!p.item)return;c
       noteCorrection(p,ni.kind);p.item=ni;p.edited=true;p.date=ni.date;p.tagPeople=[...S.peNames];const tc=(document.querySelector("#pe_cl input")||{}).value||"";if(tc.trim()&&!S.peColls.some(n=>n.toLowerCase()===tc.trim().toLowerCase()))S.peColls.push(tc.trim());p.tagColls=[...S.peColls];
       closeModal();await save("props",p);render();toast("Saved")
     }catch(e){toast("Couldn't save: "+(e&&e.message||e),6000)}}}
+/* ---------- mail: recent Gmail becomes Inbox proposals, one email at a time ---------- */
+async function loadMailSeen(){if(S.mailSeen)return;S.mailSeen=[];try{const d=await S.db.doc("meta/mailseen").get();if(d.exists)S.mailSeen=(d.data()||{}).ids||[]}catch(e){}}
+async function pullMail(){
+  if(!S.sample)return 0;await loadMailSeen();
+  const r=(await S.mcp.callTool("Gmail","search_messages",{q:"newer_than:2d in:inbox -category:promotions -category:social -category:forums",max:10})).payload;
+  const msgs=((r&&r.messages)||[]).filter(m=>!S.mailSeen.includes(m.id)).slice(0,8);let n=0;
+  for(const m of msgs){
+    const from=String(m.from||"").replace(/<.*>/,"").replace(/"/g,"").trim()||"someone";
+    try{const res=await engineRun({type:"email",text:"From: "+m.from+"\nSubject: "+m.subject+"\nDate: "+m.date+"\n\n"+(m.body||m.snippet),day:today(),what:"an email"});
+      const f=await engineFile((res&&res.outputs)||[],{type:"email",day:today(),src:{name:"Gmail: "+String(m.subject||"(no subject)").slice(0,60),loc:from,link:"https://mail.google.com/mail/u/0/#inbox/"+m.threadId},reason:"From an email from "+from+": “"+String(m.subject||"").slice(0,70)+"”"});
+      n+=f.n+f.auto}catch(e){continue}
+    S.mailSeen.push(m.id)}
+  S.mailSeen=S.mailSeen.slice(-300);try{await S.db.doc("meta/mailseen").set({ids:S.mailSeen})}catch(e){}
+  return n}
 /* ---------- set up a day ---------- */
 async function setupDay(d){
   if(S.busy)return;S.busy=(V().some(i=>i.date===d)?"Reviewing ":"Setting up ")+d+"…";render();
@@ -2889,6 +2931,7 @@ async function setupDay(d){
       }
     }
   }catch(e){note.push("Calendars skipped ("+(e.code||e.message)+")")}
+  if(d===today()&&S.mcp){try{added+=await pullMail()}catch(e){if(e&&e.code&&e.code!=="server_not_connected")note.push("Mail skipped ("+(e.code||e.message)+")")}}
   {const od=V().filter(i=>isOpen(i)&&tday(i)<d).length;if(od&&d===today())note.push(od+" overdue task"+(od>1?"s are":" is")+" already on today's list; use ↪ to move them");}
   added+=await proposeMerges(d);
   const md=d.slice(5);V().filter(i=>i.date&&i.date.slice(5)===md&&i.date<d&&i.kind!=="task").slice(0,3).forEach(i=>note.push("On this day "+i.date+": "+i.text.slice(0,50)));
@@ -3181,17 +3224,18 @@ function openBackfill(d){
 /* ---------- engine: one way to read any text and propose records ----------
    Every source (Capture/journal entry, meeting transcript, imported or pasted text, Evernote pull)
    goes through engineRun() (AI reads the text) and engineFile() (dedupe, trust rules, Inbox). */
-const ENG_SRC={journal:"journal entries",meeting:"meeting transcripts",import:"imported text",evernote:"Evernote notes",quick:"quick adds"};
+const ENG_SRC={journal:"journal entries",meeting:"meeting transcripts",import:"imported text",evernote:"Evernote notes",quick:"quick adds",email:"emails"};
 const ENG_OUT={task:"Tasks",waiting:"Waiting-for items",event:"Events",note:"Notes"};
 const engKey=(type,kind,list)=>(ENG_SRC[type]?type:"import")+":"+(kind==="task"&&list==="waiting"?"waiting":kind);
 const engKeyLabel=k=>{const[a,b]=String(k).split(":");return(ENG_OUT[b]||b)+" from "+(ENG_SRC[a]||a)};
-const ENG_KEYS=["journal:task","journal:event","journal:note","meeting:task","meeting:waiting","meeting:event","import:task","import:event","import:note","evernote:task","evernote:event","evernote:note","quick:task","quick:waiting","quick:event","quick:note"];
+const ENG_KEYS=["journal:task","journal:event","journal:note","meeting:task","meeting:waiting","meeting:event","import:task","import:event","import:note","evernote:task","evernote:event","evernote:note","quick:task","quick:waiting","quick:event","quick:note","email:task","email:waiting","email:event","email:note"];
 const okDate=s=>/^\d{4}-\d\d-\d\d$/.test(s||"");
 const ENG_GUIDE={
   journal:`This is a spoken or typed journal entry. It is already saved whole, so do not retell it. Pull out: events (things that happened or will happen that belong in a calendar log: meetings, outings, trips, appointments, calls, visits, including past ones the writer attended; set "match" when it is one of the existing events listed), tasks (things the writer says they need, plan or promised to do; waiting = someone else owes the writer something), and stand-alone notes only for a distinct topic worth its own note (an idea, a plan, a spec, a reflection), copied verbatim with Markdown structure. At most 12 events, 12 tasks and 5 notes.`,
   meeting:`This is a meeting transcript or meeting notes. Tasks: only real commitments that matter to the user: the user committed to it or was asked or assigned to do it (list "next"), or someone else committed to something the user relies on (list "waiting", text "Name to …", "who" = that name as spoken). Skip ideas, hypotheticals ("might", "could", "we should think about"), open discussion, things already done, and other people's tasks that don't involve the user. Speaker labels may be wrong; decide the owner from what was said and set "uncertain" true when unclear. Usually 3 to 10 tasks, at most 25. Events: only follow-up meetings or deadlines explicitly scheduled. No notes (the meeting gets its own summary).`,
   import:`This is imported journal text or notes. Split text that covers several days, topics or to-dos into separate outputs; every meaningful passage becomes exactly one output (a note unless it is clearly a task or an event). "text" = its first line or sentence VERBATIM; "detail" = the rest of that passage VERBATIM. Omit nothing meaningful. Infer each output's day from the text (dates, weekdays, "last week" relative to context); use null when it can't be determined.`};
 ENG_GUIDE.evernote=ENG_GUIDE.import;
+ENG_GUIDE.email="This is one email the owner received. Be strict. Create a task only when the owner must do something or reply (list \"next\"), or when someone owes the owner something (list \"waiting\", text \"Name to ...\", \"who\" = that name). Create an event only for a meeting, appointment or deadline with a stated date. Skip newsletters, receipts, notifications, marketing, automated messages and anything that needs no action: return an empty outputs list. Never create a note. At most 3 outputs.";
 ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. Put in \"detail\" nothing that repeats \"text\".";
 async function engineRun(o){
   if(!S.sample)return null;

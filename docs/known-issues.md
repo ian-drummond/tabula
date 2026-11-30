@@ -26,3 +26,4 @@ Remove a line when fixed.
 - Sweeps page, custom sweeps and ignore for tasks, events and organizations are untested in a browser. "Add to person's notes" appends to the person's context line.
 - Collection types are untested in a browser. Renaming or deleting a type is not possible yet.
 - Google sign-in code is untested against Google. While the Google app is in Testing mode, the connection expires about every 7 days and must be reconnected.
+- Gmail pull sends each recent email to the AI (up to 8 per Review Today, today only). Drive reading is not built. Evernote still has no connection.

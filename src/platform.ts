@@ -249,6 +249,30 @@ const google = {
 };
 (window as unknown as { tabulaGoogle: typeof google }).tabulaGoogle = google;
 
+/* Calendar and mail for the app's existing "connector" hooks (S.mcp): same shape as an MCP client,
+   backed by the `google` Edge Function. Servers named here are what the app looks for. */
+async function gcall(body: Record<string, unknown>) {
+  const { data, error } = await supabase.functions.invoke("google", { body });
+  if (error) {
+    let code = "error";
+    try { const j = await (error as unknown as { context: Response }).context.json(); code = j?.code === "not_connected" ? "server_not_connected" : j?.code === "expired" ? "google_expired" : j?.error || code; } catch { /* keep generic */ }
+    throw { code, message: code };
+  }
+  return data;
+}
+const googleMcp = {
+  async listTools() {
+    const st = await google.status();
+    return { servers: st.connected ? [{ server: "Google Calendar" }, { server: "Gmail" }] : [] };
+  },
+  async describeTool() { return null; },
+  async callTool(server: string, tool: string, input: Record<string, unknown>) {
+    if (server === "Google Calendar") return { payload: await gcall({ action: "calendar", op: tool, params: input }) };
+    if (server === "Gmail" && tool === "search_messages") return { payload: await gcall({ action: "gmail", q: input.q, max: input.max }) };
+    throw { code: "server_not_connected", message: "No such connector" };
+  },
+};
+
 /* ---------- install ---------- */
 export async function installPlatform() {
   const { data } = await supabase.auth.getUser();
@@ -256,7 +280,7 @@ export async function installPlatform() {
   const caps: Record<string, unknown> = {
     db, sample, assets, downloads,
     dictation: makeDictation(),
-    mcp: null, // Google Calendar / Evernote: to come through OAuth in an Edge Function
+    mcp: googleMcp, // Google Calendar and Gmail through the `google` Edge Function; Evernote not connected yet
   };
   (window as unknown as { claude: { use: (n: string) => Promise<unknown> } }).claude = {
     use: async (n: string) => caps[n] ?? null,

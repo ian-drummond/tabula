@@ -53,9 +53,18 @@ Google shows this when you sign in.
 Do these in the Supabase dashboard (no command line needed).
 1. **Database:** SQL Editor > New query. Paste the contents of `supabase/migrations/20261130000000_google_tokens.sql` and Run.
 2. **Function `google`:** Edge Functions > Deploy a new function > Via Editor. Name it exactly `google`. Paste `supabase/functions/google/index.ts` and Deploy.
-   Leave "Verify JWT" ON.
+   Turn "Verify JWT with legacy secret" OFF after deploying (Settings tab, then Save changes). The function checks the signed-in user itself.
 3. **Function `google-callback`:** same way, name it exactly `google-callback`, paste `supabase/functions/google-callback/index.ts`.
    Open its settings and turn "Verify JWT" OFF (Google's redirect carries no Supabase login; the function checks its own signed state).
 4. Check Edge Functions > Secrets has `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 5. In the app: Data page > Google > **Connect Google**. Sign in, allow the three permissions, and you return to the app showing "Connected as ...".
    Google will warn "Google hasn't verified this app". That is expected for your own test app: click Advanced, then continue.
+
+## Updating a function after the code changes
+Edge Functions > the function > **Code** tab > select all, paste the new file from GitHub, **Deploy updates**.
+The `google` function gained calendar and Gmail actions after the first version, so redeploy it once.
+
+## Google Drive reading (not set up)
+The `drive.file` permission only covers files this app creates. Pulling in your existing Drive files needs one more
+permission, `drive.metadata.readonly` (Data Access in Google Auth Platform, then reconnect on the Data page).
+Not built yet; ask when you want it.
