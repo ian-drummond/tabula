@@ -271,6 +271,7 @@ function chips(it){
 }
 function duePill(it){
   if(it.kind!=="task"||!isOpen(it)||!it.due)return"";const d=it.due,late=d<today();
+  if(isFuzzy(it))return`<span class="pill" data-go="month:${esc(monthOf(d))}" title="Approximate date">${esc(dateLabel(it))}</span>`;
   return`<span class="pill ${late?"late":""}" data-go="day:${esc(d)}">${it.monthly?"Month of "+MON[pd(d).getMonth()]:esc(rel(d))}</span>`;
 }
 function nextMon(){const d=pd(today());let n=(8-d.getDay())%7;if(n===0)n=7;return addDays(today(),n)}
@@ -299,7 +300,7 @@ function expHtml(it,o){
    ${o.panel?"":`<div class="xs"><div class="xt">Notes</div><div class="kwrap">${keyHero(it)}<div class="kmain">${noteEditor(it)}</div></div><div class="xg" style="margin-top:8px">${imagesRow(it)}${filesRow(it)}</div></div>`}
    ${o.panel?"":meetH}
    <div class="xs"><div class="xt">When</div><div class="xg">
-    ${k==="task"?"":row(isEv?"Date":"Day",`<input type="date" data-f="date" value="${esc(it.date||"")}"> ${isEv?`<input data-f="time" placeholder="time, e.g. 10:00 AM" value="${esc(it.time||"")}" style="width:140px"> <span class="mute">through</span> <input type="date" data-f="end" value="${esc(it.end||"")}">`:""} <span class="mute">${esc(rel(it.date))}</span>`)}
+    ${k==="task"?"":row(isEv?"Date":"Day",`<input type="date" data-f="date" value="${esc(it.date||"")}"> ${isEv?`<input data-f="time" placeholder="time, e.g. 10:00 AM" value="${esc(it.time||"")}" style="width:140px"> <span class="mute">through</span> <input type="date" data-f="end" value="${esc(it.end||"")}">`:""} <select data-f="datePrec" aria-label="How exact is this date"><option value="day" ${!isFuzzy(it)?"selected":""}>Exact day</option><option value="month" ${it.datePrec==="month"?"selected":""}>Month only</option><option value="season" ${it.datePrec==="season"?"selected":""}>Season only</option><option value="year" ${it.datePrec==="year"?"selected":""}>Year only</option></select>${isFuzzy(it)?` <label class="mute"><input type="checkbox" data-f="dateApprox" ${it.dateApprox?"checked":""}> around</label> <b>${esc(dateLabel(it))}</b>`:` <span class="mute">${esc(rel(it.date))}</span>`}`)}
     ${k==="task"?row("Due",`<div class="qb"><input type="date" data-f="due" value="${esc(it.due||"")}"> ${dueQ.map(([v,l])=>`<button data-act="duebtn" data-id="${id}" data-v="${v}">${l}</button>`).join("")}</div>`):""}
     ${k==="task"?row("Repeats",`<select data-f="recur">${["","daily","weekly","monthly","yearly"].map(r=>`<option value="${r}" ${(it.recur||"")===r?"selected":""}>${r||"Doesn't repeat"}</option>`).join("")}</select>`):""}
    </div></div>
@@ -555,7 +556,8 @@ function smartParse(txt,preset){
   if(ar.includes("Veracross"))sphere=SPHERES[0];else if(ar.includes("Gordon College"))sphere=SPHERES[1];else if(ar.includes("Asbury Grove"))sphere=SPHERES[2];else if(ar.includes("Core Homeschool"))sphere=SPHERES[3];
   if(!sphere){if(/\b(veracross|knowledge base|support team|release notes?|kb article|help center)\b/i.test(t))sphere=SPHERES[0];else if(/\b(gordon|latin|syllabus|students?|quiz|midterm|task force)\b/i.test(t))sphere=SPHERES[1];else if(/\b(asbury|grove)\b/i.test(t))sphere=SPHERES[2];else if(/\b(core homeschool|core board|990)\b/i.test(t))sphere=SPHERES[3]}
   const list=/^\s*(waiting\s+(on|for)\b|wf\s*:)/i.test(t)?"waiting":/^\s*(someday\b|maybe\s*:)/i.test(t)?"someday":"";if(list&&!preset)kind="task";
-  return{kind,why,star,when,people,colls,unknown,sphere,text:(kind==="event"&&(when.date||when.time)&&when.clean)?when.clean:t,list};
+  const fuzzy=(!when.date&&kind!=="task")?parseFuzzy(t):null;
+  return{kind,why,fuzzy,star,when,people,colls,unknown,sphere,text:(kind==="event"&&(when.date||when.time)&&when.clean)?when.clean:t,list};
 }
 async function addQuick(txt,date,sphereOverride,preset){
   if(!txt||!txt.trim())return;const p=smartParse(txt,preset);
@@ -587,6 +589,29 @@ const fileHref=f=>f.where==="app"?(window.tabulaAssetUrl?window.tabulaAssetUrl(f
 function fileChips(files,cap,itemId){return(files||[]).map(f=>`<span class="chip"><a href="${esc(fileHref(f))}" target="_blank" rel="noopener" data-aid="${esc(f.aid||"")}">${esc(f.name)}</a> <button class="lnk" data-act="filerm" data-fid="${esc(f.id)}" ${cap?`data-cap="${esc(cap)}"`:""} aria-label="Remove ${esc(f.name)}">×</button></span>`).join("")}
 function fileAddBtns(cap){return`${attachMode()==="app"?`<button class="lnk" data-act="fileadd">Attach file</button><input type="file" multiple hidden data-act="filepick" ${cap?`data-cap="${esc(cap)}"`:""}>`:""}<button class="lnk" data-act="linkadd" ${cap?`data-cap="${esc(cap)}"`:""}>Add link</button>`}
 function filesRow(it){return`<label>Files</label><div class="row" style="gap:6px;flex-wrap:wrap" data-id="${esc(it.id)}">${fileChips(it.files)}${fileAddBtns("")}<span class="mute dsm">${attachMode()==="app"?"Stored in the app.":"Links only; nothing is stored in the app."}</span></div>`}
+/* ---------- approximate dates: a year, a season or a month instead of an exact day ----------
+   it.date still holds a real date (the middle of the period) so sorting works; it.datePrec is "month", "season" or "year"
+   (none or "day" = exact), it.dateApprox marks "around", it.dateText keeps the writer's words. */
+const SEASON_MID={spring:"04-15",summer:"07-15",fall:"10-15",winter:"01-15"};
+const seasonOfMonth=m=>m>=3&&m<=5?"spring":m>=6&&m<=8?"summer":m>=9&&m<=11?"fall":"winter";
+function fuzzyNorm(prec,date){const y=+String(date).slice(0,4);if(!y)return date;
+  if(prec==="year")return y+"-07-01";
+  if(prec==="month")return y+"-"+(String(date).slice(5,7)||"06")+"-15";
+  if(prec==="season")return y+"-"+SEASON_MID[seasonOfMonth(+String(date).slice(5,7)||7)];
+  return date}
+const isFuzzy=i=>!!(i&&i.datePrec&&i.datePrec!=="day");
+function dateLabel(i){if(!isFuzzy(i))return i&&i.date?shortDate(i.date):"";const d=pd(i.date),y=d.getFullYear(),c=i.dateApprox?"c. ":"";
+  if(i.datePrec==="year")return c+y;if(i.datePrec==="month")return c+MON[d.getMonth()]+" "+y;
+  const se=seasonOfMonth(d.getMonth()+1);return c+se[0].toUpperCase()+se.slice(1)+" "+y}
+const MON3=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+function parseFuzzy(t){let m;const cap=x=>x[0].toUpperCase()+x.slice(1);
+  if(m=t.match(/\b(spring|summer|fall|autumn|winter)\s+(?:of\s+)?((?:19|20)\d\d)\b/i)){const se=m[1].toLowerCase().replace("autumn","fall");return{prec:"season",date:m[2]+"-"+SEASON_MID[se],label:cap(se)+" "+m[2]}}
+  if(m=t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?,?\s+(?:of\s+)?((?:19|20)\d\d)\b/i)){const mo=MON3.indexOf(m[1].toLowerCase().slice(0,3))+1;return{prec:"month",date:m[2]+"-"+String(mo).padStart(2,"0")+"-15",label:cap(m[1].toLowerCase())+" "+m[2]}}
+  if(m=t.match(/\b(?:around|circa|about|roughly|c\.|ca\.)\s+((?:19|20)\d\d)\b/i))return{prec:"year",date:m[1]+"-07-01",label:"c. "+m[1],approx:true}
+  if(m=t.match(/\b(?:in|during|back in)\s+((?:19|20)\d\d)\b/i))return{prec:"year",date:m[1]+"-07-01",label:m[1]}
+  return null}
+function fuzzyFromOutput(x){const d=String(x&&x.date||"");if(/^\d{4}$/.test(d)||/^\d{4}-\d\d$/.test(d)){const prec=/^\d{4}$/.test(d)?"year":"month";return{prec:["year","month","season"].includes(x.datePrec)?x.datePrec:prec,date:fuzzyNorm(["year","month","season"].includes(x.datePrec)?x.datePrec:prec,d),label:String(x.dateText||"").slice(0,40),approx:!!x.dateApprox}}
+  if(["year","month","season"].includes(x&&x.datePrec)&&/^\d{4}-\d\d-\d\d$/.test(d))return{prec:x.datePrec,date:fuzzyNorm(x.datePrec,d),label:String(x.dateText||"").slice(0,40),approx:!!x.dateApprox};return null}
 /* a task or note that mentions an event: find the event, or offer to create it */
 const EV_STOP=new Set(["the","and","with","for","from","show","photos","photo","edit","about","after","before","during","this","that","some","all","new","old","our","my","of","at","to","in","on"]);
 function eventRefFor(text){
@@ -608,6 +633,7 @@ async function captureToInbox(text,day,sphere,dictated,preset,files){
   if(p.kind==="task"){item.due=p.when.date||base;item.logged=base;if(p.list)item.list=p.list;if(p.list==="someday")item.due=null}
   else if(p.kind==="event"){item.date=p.when.date||base;if(p.when.time)item.time=p.when.time;item.etype=guessEtype(item);item.etypeAuto=true}
   else if(p.when.date)item.date=p.when.date;
+  if(p.fuzzy&&item.kind!=="task"){item.date=p.fuzzy.date;item.datePrec=p.fuzzy.prec;item.dateText=p.fuzzy.label;if(p.fuzzy.approx)item.dateApprox=true}
   Object.keys(item).forEach(k=>item[k]===undefined&&delete item[k]);
   const prop=await addProp({kind:"add",date:item.date,src:{name:"Quick add",loc:dictated?"dictated":"typed"},capture:c&&c.id,original:text,guessKind:p.kind,ruleKey:"quick:"+p.kind,item,tagPeople:[...p.people.map(pfull),...p.unknown.filter(n=>!isIgnored(n))],tagColls:p.colls.map(cname),...(p.kind!=="event"?(()=>{const r=eventRefFor(p.text);return r?(r.event?{linkEvents:[r.event.id]}:{eventOffer:{title:r.phrase}}):{}})():{}),reason:"I read this as "+(p.kind==="event"?"an event":"a "+p.kind)+" because "+p.why+"."});
   const rule=trustRule("quick:"+p.kind);
@@ -845,6 +871,7 @@ function pageMonthOld(){
     }
     h+=`</div></div>`;
   }
+  if(apxM.length)h+=`<div class="panel" style="margin-top:16px"><h2>Approximate dates <span class="c">${apxM.length}</span></h2><p class="mute dsm">Logged for this month, not a particular day.</p>${apxM.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")}</div>`;
   const mt=V().filter(i=>i.kind==="task"&&i.monthly&&monthOf(i.due)===ym);
   h+=`<div class="panel" style="margin-top:16px"><h2>✅ Tasks <span class="c">${mt.length}</span></h2>${mt.length?sortItems(mt,"mt").map(i=>itemRow(i)).join(""):`<p class="mute">No tasks parked on this month.</p>`}</div>`;
   const fut=V().filter(i=>i.kind!=="note"&&((i.date>last&&i.date<addDays(last,400))||(i.kind==="task"&&isOpen(i)&&i.due>last&&i.date<=last))).sort((a,b)=>(a.date).localeCompare(b.date));
@@ -964,7 +991,7 @@ function monthRow(ds,d,dow,its,openDay){
 function pageMonth(){
   const ym=S.arg||monthOf(today()),[y,m]=ym.split("-").map(Number),days=new Date(y,m,0).getDate(),last=ym+"-"+String(days).padStart(2,"0");
   const prev=ymd(new Date(y,m-2,1)).slice(0,7),next=ymd(new Date(y,m,1)).slice(0,7);
-  const mi=dedupeShow(V().filter(i=>monthOf(i.date)===ym)),byD=new Map();
+  const mi=dedupeShow(V().filter(i=>monthOf(i.date)===ym&&!isFuzzy(i))),byD=new Map();const apxM=dedupeShow(V().filter(i=>monthOf(i.date)===ym&&i.datePrec==="month"));
   mi.forEach(i=>{if(!byD.has(i.date))byD.set(i.date,[]);byD.get(i.date).push(i)});
   const evM=mi.filter(i=>i.kind==="event"),mC=evM.filter(i=>i.main),mG=evM.filter(i=>!i.main&&i.mainGuess);
   const nOpen=mi.filter(i=>i.kind==="task"&&isOpen(i)).length,nDone=mi.filter(i=>i.kind==="task"&&i.status==="done"&&!heldDone(i)).length,nNote=mi.filter(i=>i.kind==="note").length;
@@ -1159,7 +1186,7 @@ const MN_SNZ=14*864e5;
 const mIgn=k=>!!S.maint.ign[k]||(S.maint.skip&&S.maint.skip[k]>Date.now());
 const mSnoozed=c=>!!S.maint.snz[c]&&Date.now()-S.maint.snz[c]<MN_SNZ;
 async function saveMaint(){S._mm=null;try{await S.db.doc("meta/maint").set({...S.maint,at:Date.now()})}catch(e){}}
-async function loadMaint(){try{const d=await S.db.doc("meta/maint").get();if(d.exists){const x=d.data()||{};{const D=MAINT_DEF();S.maint={...D,...x,rv:{...D.rv,...(x.rv||{})},daily:x.daily||D.daily};delete S.maint.at}registerCustomSweeps();S._mm=null;if(S.ready)render()}}catch(e){}}
+async function loadMaint(){try{const d=await S.db.doc("meta/maint").get();if(d.exists){const x=d.data()||{};{const D=MAINT_DEF();S.maint={...D,orgTypeGuess:{},...x,rv:{...D.rv,...(x.rv||{})},daily:x.daily||D.daily};delete S.maint.at}registerCustomSweeps();S._mm=null;if(S.ready)render()}}catch(e){}}
 (function w(n){if(S.db){loadMaint();return}if(n<80)setTimeout(()=>w(n+1),500)})(0);
 const sphType=s=>/veracross|gordon/i.test(s||"")?"Work":"Personal";
 const personTypes=p=>{const t=ptList(p);return t.length?t:guessPtype(p)};
@@ -1271,6 +1298,7 @@ const MAINT={
  lk:{em:"🔗",title:"Items that look related",sub:"Notes, tasks and events sharing people and rare words.",intro:"Linking attaches a note or task to an event, or two items to each other. Skip pairs that only look alike.",run:lkFind},
  np:{em:"🆕",title:"Names not in People yet",sub:"Names after “with” that appear on several items.",intro:"Adding creates a person and tags them on those items. You'll then need their full name and relationship.",run:npFind},
  mn:{em:"🧩",title:"Found in your data: people, organizations and links",sub:"Names, organizations over time, new people, links and collections the AI noticed.",intro:"The AI reads a few of your tasks, notes, events, people, organizations and collections each day. Nothing is added until you press Add this; it never guesses.",run:mnFind,bulk:false,scan:true},
+ ty:{em:"🏫",title:"Organizations without a type",sub:"School, business, nonprofit, church…",intro:"The type helps group organizations and read their history. The AI can guess; you confirm each one.",run:tyFind,bulk:true,guessTypes:true},
  pg:{em:"📇",title:"People: details found in Google Contacts",sub:"Email, phone, organization or role is in your contacts but not on the person.",intro:"Only names that match exactly one contact are offered. Adding fills empty fields only and never overwrites. If the email address suggests work or personal, that is set as a guess you can confirm in people review.",run:gFind,bulk:true},
  pd:{em:"🪪",title:"People missing contact details",sub:"Full name and relationship are set; email, phone, company or role aren't.",intro:"Lower priority. These people already have a full name and relationship.",run:pdFind}
 };
@@ -1391,7 +1419,7 @@ function maintCats(){
   const add=k=>{const tot=(R[k]&&R[k].rows.length)||0;if(!tot||!sweepActive(k))return;const q=sweepQuota(k);if(q<=0)return;const n=Math.min(tot,q);L.push({id:k,em:MAINT[k].em,title:MAINT[k].title,sub:MAINT[k].sub+(n<tot?" · "+n+" today, "+tot+" waiting":""),n,...(k==="pc"?{go:"cleanup"}:{mrev:k})})};
   add("pm");add("tm");
   if(dc)L.push({id:"dupes",em:"🧹",title:"Duplicates to merge",sub:"Same item logged more than once.",n:dc,act:"dupes"});
-  add("lk");add("mg");add("np");add("mn");add("pg");add("sx");add("im");add("ot");add("on");add("sd");add("pt");add("pd");Object.keys(MAINT).filter(k=>k.startsWith("x:")).forEach(add);const bad=Object.values(R).filter(x=>x.err);if(bad.length)L.push({id:"err",err:1,em:"⚠️",title:bad.length+" check"+(bad.length>1?"s":"")+" failed to run",sub:bad.map(x=>x.err).join(" | ").slice(0,200),n:bad.length});
+  add("lk");add("mg");add("np");add("mn");add("ty");add("pg");add("sx");add("im");add("ot");add("on");add("sd");add("pt");add("pd");Object.keys(MAINT).filter(k=>k.startsWith("x:")).forEach(add);const bad=Object.values(R).filter(x=>x.err);if(bad.length)L.push({id:"err",err:1,em:"⚠️",title:bad.length+" check"+(bad.length>1?"s":"")+" failed to run",sub:bad.map(x=>x.err).join(" | ").slice(0,200),n:bad.length});
   if(stale)L.push({id:"stale",em:"🔁",title:"Migrated 3+ times",sub:"Do it, park it as Someday, or drop it.",n:stale,act:"triage",k:"stale"});
   if(dyn)L.push({id:"colls",em:"✨",title:"Collections to refresh",sub:"Dynamic collections not swept in 30+ days.",n:dyn,go:"colls"});
   L.sort((a,b)=>((MAINT[b.id]&&MAINT[b.id].tier==="time")?1:0)-((MAINT[a.id]&&MAINT[a.id].tier==="time")?1:0));
@@ -1421,7 +1449,7 @@ async function aiSuggestColls(id,res,box){const rows=res.rows.filter(r=>r.itemId
 function openMaint(id,full){
   const M=MAINT[id];if(!M)return;S._mm=null;const res=maintRun()[id]||{rows:[]};const quota=full?Infinity:sweepQuota(id),shownRows=res.rows.slice(0,Math.min(40,quota));sweepStat(id,"opened");S._mf={};res.rows.forEach(r=>S._mf[r.key]=r);
   const row=r=>`<div class="trr">${r.img?`<img src="${esc(r.img)}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;margin-right:10px;flex:none">`:""}<div class="trt"><b>${esc(r.title)}</b><div class="mute dsm">${esc(r.sub)}</div></div><div class="tra">${r.input?`<input data-mi placeholder="${esc(r.input)}" style="width:110px">`:""}${r.acts.map(a=>`<button data-mk="${esc(r.key)}" data-ma="${a.id}" class="${a.cls||""}">${esc(a.label)}</button>`).join("")}${r.compare?`<button class="lnk" data-mk="${esc(r.key)}" data-ma="compare">Compare</button>`:""}${r.go&&!r.compare?`<button class="lnk" data-mk="${esc(r.key)}" data-ma="open">Open</button>`:""}<button class="lnk" data-mk="${esc(r.key)}" data-ma="dismiss">${esc(r.dl||"Not an issue")}</button></div></div>`;
-  openModal(`<h3 style="margin-top:0">${M.em} ${esc(M.title)} <span class="mute" id="mcnt">${res.rows.length}</span></h3><p class="mute" style="margin:0 0 8px">${esc(M.intro)}</p><div id="mrl" style="max-height:58vh;overflow:auto">${shownRows.map(row).join("")||"<p>All clear. 🎉</p>"}${res.rows.length>shownRows.length?`<p class="mute dsm">Showing ${quota<40&&!full?"today's ":"the first "}${shownRows.length} of ${res.rows.length}. The rest come later. ${full?"":`<button class="lnk" id="mmore">Show 5 more today</button>`}</p>`:""}</div>${res.extra||""}<div class="row" style="margin-top:10px">${M.scan&&S.sample?`<button id="mscan" title="Read more of your records now">Scan more records</button>`:""}${shownRows.length>1?`<button id="mskip" title="Hide these for 30 days; they come back later">Skip these for 30 days</button>`:""}${M.bulk&&res.rows.length>1?`<button id="mbulk" title="Do the first action for every row">${esc(res.rows[0].acts[0].label)} for all ${res.rows.length}</button>`:""}${S.sample&&res.rows.some(r=>r.itemId)?`<button id="mai" title="Ask the AI to guess a collection for each item; you confirm each one">Suggest collections</button>`:""}<span class="sp"></span><button class="pri" id="mclose">Close</button></div>`);
+  openModal(`<h3 style="margin-top:0">${M.em} ${esc(M.title)} <span class="mute" id="mcnt">${res.rows.length}</span></h3><p class="mute" style="margin:0 0 8px">${esc(M.intro)}</p><div id="mrl" style="max-height:58vh;overflow:auto">${shownRows.map(row).join("")||"<p>All clear. 🎉</p>"}${res.rows.length>shownRows.length?`<p class="mute dsm">Showing ${quota<40&&!full?"today's ":"the first "}${shownRows.length} of ${res.rows.length}. The rest come later. ${full?"":`<button class="lnk" id="mmore">Show 5 more today</button>`}</p>`:""}</div>${res.extra||""}<div class="row" style="margin-top:10px">${M.scan&&S.sample?`<button id="mscan" title="Read more of your records now">Scan more records</button>`:""}${shownRows.length>1?`<button id="mskip" title="Hide these for 30 days; they come back later">Skip these for 30 days</button>`:""}${M.guessTypes&&S.sample?`<button id="mgt">Guess types with AI</button>`:""}${M.bulk&&res.rows.filter(r=>r.acts[0]).length>1?`<button id="mbulk" title="Do the first action for every row">${esc(res.rows.find(r=>r.acts[0]).acts[0].label.replace(/: .*/,""))} for all ${res.rows.filter(r=>r.acts[0]).length}</button>`:""}${S.sample&&res.rows.some(r=>r.itemId)?`<button id="mai" title="Ask the AI to guess a collection for each item; you confirm each one">Suggest collections</button>`:""}<span class="sp"></span><button class="pri" id="mclose">Close</button></div>`);
   const box=document.getElementById("mbox");
   box.onclick=async e=>{
     if(e.target.id==="mclose"){sweepCfg(id).lastReviewed=Date.now();saveMaint();closeModal();render();return}
@@ -1429,7 +1457,8 @@ function openMaint(id,full){
     if(e.target.id==="mmore"){const d=dailyRec();d.b[id]=(d.b[id]||0)+5;saveMaint();openMaint(id,false);return}
     if(e.target.id==="mskip"){for(const r of shownRows)S.maint.skip[r.key]=Date.now()+30*864e5;sweepStat(id,"dismissed");S._mm=null;closeModal();render();toast("Skipped "+shownRows.length+". They come back in 30 days.");return}
     if(e.target.id==="mai"){aiSuggestColls(id,res,box);return}
-    if(e.target.id==="mbulk"){const rows=res.rows.slice();if(!await ask(rows[0].acts[0].label+" for all "+rows.length+"? This can take a minute.","Do it all"))return;e.target.disabled=true;let n=0;for(const r of rows){try{await r.acts[0].run("");n++;e.target.textContent="Done "+n+" of "+rows.length+"…"}catch(x){}}sweepStat(id,"acted");S._mm=null;closeModal();render();toast(n+" done.");return}
+    if(e.target.id==="mgt"){e.target.disabled=true;e.target.textContent="Thinking…";let n=0;try{n=await guessOrgTypes()}catch(x){}toast(n?"Guessed "+n+". Confirm the ones you agree with.":"No confident guesses.");openMaint(id,full);return}
+    if(e.target.id==="mbulk"){const rows=res.rows.filter(r=>r.acts[0]);if(!await ask("Apply the suggestion to all "+rows.length+"? This can take a minute.","Do it all"))return;e.target.disabled=true;let n=0;for(const r of rows){try{await r.acts[0].run("");n++;e.target.textContent="Done "+n+" of "+rows.length+"…"}catch(x){}}sweepStat(id,"acted");S._mm=null;closeModal();render();toast(n+" done.");return}
     const b=e.target.closest&&e.target.closest("button[data-ma]");if(!b)return;if(b.dataset.ma==="open2"){closeModal();location.hash="#item:"+b.dataset.go;return}const r=S._mf[b.dataset.mk];if(!r)return;const ma=b.dataset.ma;
     if(ma==="compare"){const tr=b.closest(".trr"),ex=tr.nextElementSibling;if(ex&&ex.classList.contains("cmpx")){ex.remove();return}
       const card=i=>i?`<div style="flex:1;min-width:0"><div class="mute dsm">${esc(({event:"Event",task:"Task",note:"Note"})[i.kind])} · ${esc(shortDate(i.date))}${(i.people||[]).length?" · "+esc(i.people.map(pname).join(", ")):""}</div><b>${esc(cleanTitle(i).t)}</b><div style="white-space:pre-wrap;max-height:200px;overflow:auto;margin-top:4px">${esc(String(i.detail||"(no description)").slice(0,1200))}</div><button class="lnk" data-ma="open2" data-go="${esc(i.id)}">Open this one</button></div>`:"";
@@ -1476,6 +1505,7 @@ function pageYear(){
   const box=(n,l)=>`<div class="msb"><b>${n}</b><span>${l}</span></div>`,pl=(n,w)=>n+" "+w+(n===1?"":"s");
   let h=`<div class="row"><a href="#year:${yn-1}"><button>‹</button></a><b class="t-head" >${y} Yearly log</b>${String(yn)===today().slice(0,4)?`<span class="chip chip-acc" >This year</span>`:""}<a href="#year:${yn+1}"><button>›</button></a></div>`;
   h+=`<div class="msum">${box(evs.length,"events")}${box(mains.length,"main events")}${box(done.length,"tasks done")}${box(openY.length,"open tasks")}${box(nts.length,"notes")}${box(all.length,"items in all")}</div>`;
+  {const apxY=all.filter(i=>i.datePrec==="year"||i.datePrec==="season"||i.datePrec==="month");if(apxY.length)h+=`<div class="panel"><h2>Approximate dates <span class="c">${apxY.length}</span></h2><p class="mute dsm">Logged for the year or a season, not a particular day.</p>${apxY.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")}</div>`}
   if(!all.length)return h+`<p class="mute">Nothing logged in ${esc(y)} yet.</p>`;
   const card=m=>{const ym=y+"-"+String(m).padStart(2,"0"),a=byM[ym]||[],e=a.filter(i=>i.kind==="event"),t=a.filter(i=>i.kind==="task"),n=a.filter(i=>i.kind==="note"),
       mn=e.filter(x=>x.main).sort((p,q)=>p.date.localeCompare(q.date)),dn=t.filter(i=>i.status==="done").length;
@@ -1774,7 +1804,7 @@ const orgLink=p=>p.company?(p.org&&S.orgs.some(o=>o.id===p.org)?`<a class="tl" d
 function pageOrg(){
   const o=S.orgs.find(x=>x.id===S.arg);if(!o)return`<p>Organization not found. <a href="#people">Back to people</a></p>`;
   const ppl=S.people.filter(p=>p.org===o.id||(p.orgs||[]).some(e=>e.org===o.id)).sort((a,b)=>lastName(a).localeCompare(lastName(b)));const ent=p=>(p.orgs||[]).find(e=>e.org===o.id)||{};
-  return`<div class="row" style="align-items:center"><b class="t-head" >${esc(o.name)}</b><span class="sp"></span><button data-act="orgrename" data-id="${esc(o.id)}">Rename</button><button data-act="orgign" data-id="${esc(o.id)}">Don't track</button></div><p class="mute">${ppl.length} ${ppl.length===1?"person":"people"}</p>`+ppl.map(p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b><div class="mute">${esc([ent(p).role||p.role,orgRange(ent(p))||(p.org===o.id?"current":"")].filter(Boolean).join(" · "))}</div></div></div>`).join("")}
+  return`<div class="row" style="align-items:center"><b class="t-head" >${esc(o.name)}</b><span class="sp"></span><select data-act="orgtype" data-id="${esc(o.id)}" aria-label="Type of organization"><option value="">No type</option>${[...new Set([...(o.type&&!ORG_TYPES.includes(o.type)?[o.type]:[]),...ORG_TYPES])].map(t=>`<option ${o.type===t?"selected":""}>${esc(t)}</option>`).join("")}<option value="__new">Other…</option></select><button data-act="orgrename" data-id="${esc(o.id)}">Rename</button><button data-act="orggroup" data-id="${esc(o.id)}">Add a group of people…</button><button data-act="orgign" data-id="${esc(o.id)}">Don't track</button></div><p class="mute">${ppl.length} ${ppl.length===1?"person":"people"}</p>`+ppl.map(p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b><div class="mute">${esc([ent(p).rel,ent(p).role||p.role,orgRange(ent(p))||(p.org===o.id?"current":"")].filter(Boolean).join(" · "))}</div></div></div>`).join("")}
 function ctxSuggest(p){const b=[];if(p.company&&(p.area==="Veracross"||/veracross/i.test(p.company)))b.push("Works with me at "+p.company+(p.role?" ("+p.role+")":""));else if(p.company)b.push("Connected through "+p.company+(p.role?" ("+p.role+")":""));
   else if(p.area==="Gordon College")b.push("Gordon College");else if(p.area==="Asbury Grove")b.push("Asbury Grove neighbor or community");else if(p.area==="Church")b.push("From church");return b[0]||""}
 async function sweepPeople(){
@@ -1829,6 +1859,7 @@ const dispFirst=p=>(p.preferred||"").trim()||pFirst(p);
 const dispName=p=>[dispFirst(p),pLast(p)].filter(Boolean).join(" ")||p.name||"";
 /* organizations over time: p.orgs = [{id, org, name, role, start, end, notes}]; start/end are "YYYY" or "YYYY-MM-DD"; no end = current.
    p.company, p.role and p.org always mirror the current entry so older code keeps working. */
+const ORG_RELS=["Student","Teacher","Employee","Member","Volunteer","Board member","Alumnus","Parent","Client","Attendee"],ORG_TYPES=["School","College","Business","Nonprofit","Church","Government","Club or group","Restaurant","Medical","Other"];
 const orgsOf=p=>p.orgs||(p.company?[{id:"legacy",org:p.org||null,name:p.company,role:p.role||"",start:"",end:"",notes:""}]:[]);
 function syncCurrentOrg(p){const cur=(p.orgs||[]).filter(e=>!e.end).sort((a,b)=>String(b.start||"").localeCompare(String(a.start||"")))[0];
   if(cur){p.company=cur.name;p.role=cur.role||"";p.org=cur.org||null}else{p.company="";p.role="";p.org=null}}
@@ -1839,14 +1870,14 @@ const fmtOD=v=>/^\d{4}$/.test(v||"")?v:/^\d{4}-\d\d-\d\d$/.test(v||"")?new Date(
 const orgRange=e=>{const a=fmtOD(e.start),b=fmtOD(e.end);return a||b?(a||"?")+" – "+(b||"present"):""};
 const validOD=v=>/^\d{4}(-\d\d-\d\d)?$/.test(v||"")?v:"";
 function orgHist(x){return orgsOf(x).slice().sort((a,b)=>String(b.start||"9999").localeCompare(String(a.start||"9999"))).map(e=>{const nm=e.org&&S.orgs.some(o=>o.id===e.org)?`<a class="tl" data-go="org:${esc(e.org)}">${esc(e.name)}</a>`:esc(e.name);const r=orgRange(e);
-  return`<div>${nm}${e.role?" · "+esc(e.role):""}${r?` <span class="mute dsm">${esc(r)}</span>`:""}${e.notes?`<div class="mute dsm">${esc(e.notes)}</div>`:""}</div>`}).join("")}
+  return`<div>${nm}${e.rel?" · "+esc(e.rel):""}${e.role?" · "+esc(e.role):""}${r?` <span class="mute dsm">${esc(r)}</span>`:""}${e.notes?`<div class="mute dsm">${esc(e.notes)}</div>`:""}</div>`}).join("")}
 function orgEditor(box,list){
   const st=list.map(e=>({...e})),dv=v=>/^\d{4}-\d\d-\d\d$/.test(v||"")?v:"",yv=v=>/^\d{4}$/.test(v||"")?v:"";
-  const paint=()=>{box.innerHTML=st.map((e,i)=>`<div class="panel" data-i="${i}" style="margin:6px 0"><div class="row" style="gap:6px;flex-wrap:wrap"><input data-f="name" list="orglist" placeholder="Organization" value="${esc(e.name||"")}" style="flex:2;min-width:160px"><input data-f="role" placeholder="Role or title there" value="${esc(e.role||"")}" style="flex:2;min-width:140px"><button type="button" class="lnk" data-x="${i}">Remove</button></div>
+  const paint=()=>{box.innerHTML=st.map((e,i)=>`<div class="panel" data-i="${i}" style="margin:6px 0"><div class="row" style="gap:6px;flex-wrap:wrap"><input data-f="name" list="orglist" placeholder="Organization" value="${esc(e.name||"")}" style="flex:2;min-width:160px"><input data-f="rel" list="orgrels" placeholder="Relationship (student, employee…)" value="${esc(e.rel||"")}" style="flex:2;min-width:150px"><input data-f="role" placeholder="Title (optional)" value="${esc(e.role||"")}" style="flex:2;min-width:130px"><button type="button" class="lnk" data-x="${i}">Remove</button></div>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px;align-items:center"><span class="mute dsm">Start</span><input type="date" data-f="sd" value="${dv(e.start)}"><span class="mute dsm">or just a year</span><input type="number" data-f="sy" min="1900" max="2100" placeholder="Year" value="${yv(e.start)}" style="width:90px"></div>
     <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:4px;align-items:center"><span class="mute dsm">End</span><input type="date" data-f="ed" value="${dv(e.end)}"><span class="mute dsm">or just a year</span><input type="number" data-f="ey" min="1900" max="2100" placeholder="Year" value="${yv(e.end)}" style="width:90px"><span class="mute dsm">Leave the end empty if this is current.</span></div>
-    <textarea data-f="notes" placeholder="Notes about this role" style="min-height:40px;margin-top:4px;width:100%">${esc(e.notes||"")}</textarea></div>`).join("")+`<datalist id="orglist">${S.orgs.map(o=>`<option value="${esc(o.name)}"></option>`).join("")}</datalist><button type="button" class="lnk" data-add="1">+ Add organization</button>`};
-  const sync=()=>{box.querySelectorAll("[data-i]").forEach(r=>{const e=st[+r.dataset.i],q=f=>r.querySelector('[data-f="'+f+'"]').value.trim();e.name=q("name");e.role=q("role");e.start=validOD(q("sd")||q("sy"));e.end=validOD(q("ed")||q("ey"));e.notes=q("notes")})};
+    <textarea data-f="notes" placeholder="Notes about this role" style="min-height:40px;margin-top:4px;width:100%">${esc(e.notes||"")}</textarea></div>`).join("")+`<datalist id="orglist">${S.orgs.map(o=>`<option value="${esc(o.name)}"></option>`).join("")}</datalist><datalist id="orgrels">${ORG_RELS.map(r=>`<option value="${r}"></option>`).join("")}</datalist><button type="button" class="lnk" data-add="1">+ Add organization</button>`};
+  const sync=()=>{box.querySelectorAll("[data-i]").forEach(r=>{const e=st[+r.dataset.i],q=f=>r.querySelector('[data-f="'+f+'"]').value.trim();e.name=q("name");e.rel=q("rel");e.role=q("role");e.start=validOD(q("sd")||q("sy"));e.end=validOD(q("ed")||q("ey"));e.notes=q("notes")})};
   box.onclick=ev=>{const x=ev.target.closest("button");if(!x)return;sync();if(x.dataset.add)st.push({id:uid("po"),name:"",role:"",start:"",end:"",notes:""});else if(x.dataset.x!==undefined)st.splice(+x.dataset.x,1);else return;paint()};
   paint();return{get:()=>{sync();return st.filter(e=>e.name)}}}
 async function migratePeopleNames(){const todo=S.people.filter(p=>p.kind!=="group"&&(p.first===undefined||(p.company&&p.orgs===undefined)));if(!todo.length)return;
@@ -2226,6 +2257,7 @@ function propBody(p){
   else body=`<div><b>${esc(propLabel(p))}</b> ${p.item?`<span class="chip mu">${esc(p.item.kind||"note")}</span> ${esc(p.item.text)}`:""}</div>${p.item&&p.item.detail?`<div class="mute" style="white-space:pre-wrap">${esc(p.item.detail.slice(0,400))}${p.item.detail.length>400?"…":""}</div>`:""}${p.kind==="add"&&p.item&&p.status==="pending"?`<div class="row" style="gap:4px;flex-wrap:wrap"><span class="mute">People</span>${ppChips(p.tagPeople,true)}${ppAddBox()}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}${(p.tagPeople||[]).filter(n=>!engKnown(n)).map(n=>`${(p.ignoreGuess||[]).includes(n)?'<span class="mute dsm">Probably not worth tracking (only named in a meeting).</span>':''}<button class="lnk" data-act="pign" data-n="${esc(n)}" title="Don't create a record for ${esc(n)}, and stop suggesting them">Don't track ${esc(n)}</button>`).join("")}</div><div class="row" style="gap:4px;flex-wrap:wrap"><span class="mute">Collections</span>${ppChips(p.tagColls,true,"colls")}${ppAddBox("colls")}</div>`:(p.tagPeople||[]).length||(p.tagColls||[]).length||(p.tagEvents||[]).length?`<div>${(p.tagPeople||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join("")}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}${(p.tagColls||[]).map(x=>`<span class="chip">📁 ${esc(x)}</span>`).join("")}</div>`:""}`;
   const lk=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` <a class="chip src" href="${esc(p.src.link)}" target="_blank" rel="noopener">⎘ Source</a>`:"";
   body+=(p.item&&p.item.kind==="task"&&p.item.due?`<div class="mute dsm">Due ${esc(shortDate(p.item.due))}${p.dueGuess?` <span class="chip mu" title="The AI guessed this date">guess</span>`:""}${p.item.list==="waiting"?" · waiting for":""}</div>`:"")+(p.quote?`<div class="pquote">“${esc(p.quote)}”${lk}</div>`:lk?`<div>${lk}</div>`:"");
+  if(p.item&&isFuzzy(p.item))body+=`<div class="mute dsm">Date: ${esc(dateLabel(p.item))} (approximate)</div>`;
   if(p.kind==="add"&&p.status==="pending"){
     const le=(p.linkEvents||[]).map(id=>S.items.find(i=>i.id===id)).filter(Boolean)[0];
     if(le)body+=`<div class="panel tint" style="--tc:var(--accent);margin:6px 0"><div class="mute dsm">This mentions an event you already have</div><div>${esc(cleanTitle(le).t)} · ${esc(shortDate(le.date))}</div><div class="row" style="gap:4px;margin-top:4px"><span class="mute dsm">It will be linked when you confirm.</span><button class="lnk" data-act="pevno">Not this event</button></div></div>`;
@@ -2563,6 +2595,9 @@ document.addEventListener("change",e=>{
     if(f==="due"&&it.kind==="task"&&v&&isOpen(it)&&v!==tday(it)){reschedule(it,v);saveItem(it);return}
     if(f==="date"&&!v)return;if(f==="end"&&!v){delete it.end;saveItem(it);return}
     if(f==="time"){it.time=normRange(v)||null;saveItem(it);return}
+    if(f==="datePrec"){it.datePrec=v==="day"?undefined:v;if(!it.datePrec)delete it.datePrec;else if(it.date)it.date=fuzzyNorm(v,it.date);delete it.dateText;saveItem(it);return}
+    if(f==="dateApprox"){it.dateApprox=t.checked;if(!t.checked)delete it.dateApprox;delete it.dateText;saveItem(it);return}
+    if(f==="date"&&isFuzzy(it)&&v){it.date=fuzzyNorm(it.datePrec,v);delete it.dateText;saveItem(it);return}
     if(f==="loggedAt"){it.loggedAt=v?v+":00":null;if(v)it.logged=v.slice(0,10);saveItem(it);return}
     if(f==="summary")it.summaryAuto=false;
     it[f]=(f==="due"||f==="recur"||f==="end")?(v||null):f==="text"?(v.trim()||it.text):v;Promise.resolve(saveItem(it)).then(()=>{if(f==="detail"||f==="text")return autoTag(it)})}return}
@@ -2571,6 +2606,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="ctype"){const x=S.colls.find(c=>c.id===S.arg);if(!x)return;let v=t.value;
     (async()=>{if(v==="__new"){const n=await askText("Name the new type (for example Trip or Recipe):","");if(!n||!n.trim()){paintContent();return}v=n.trim();if(!ctypeDef(v)){S.ctypes=[...ctypeList(),{name:v}];await saveCtypes()}}
       if(v)x.ctype=v;else delete x.ctype;upsertLocal("colls",x);await save("colls",x);paintContent()})();return}
+  if(t.dataset.act==="orgtype"){const o=S.orgs.find(x=>x.id===t.dataset.id);if(!o)return;let v=t.value;(async()=>{if(v==="__new"){const n=await askText("Type of organization (for example Camp or Library):","");v=(n||"").trim();if(!v){paintContent();return}}if(v)o.type=v;else delete o.type;upsertLocal("orgs",o);await save("orgs",o);paintContent()})();return}
   if(t.dataset.act==="swpace"){const v=t.value;if(t.dataset.id){const c=sweepCfg(t.dataset.id);if(v==="")delete c.pace;else c.pace=+v}else S.maint.pace=+v;saveMaint();render();return}
   if(t.dataset.act==="swmine"){S.maint.mine=t.value;saveMaint();render();return}
   if(t.dataset.act==="swenrich"){S.maint.enrich=t.value;S.maint.lastEnrich="";saveMaint();render();return}
@@ -2703,6 +2739,7 @@ document.addEventListener("click",async e=>{
     case"whygo":{closeModal();location.hash="#day:"+el.dataset.id;break}
     case"mclose":closeModal();break;
     case"cuuse":{const t=document.getElementById("cu_ctx");if(t)t.value=el.dataset.v;break}
+    case"orggroup":openOrgGroup(el.dataset.id);break;
     case"orgrename":{const o=S.orgs.find(x=>x.id===el.dataset.id);if(o){const nn=await askText("Rename organization",o.name);if(nn&&nn.trim()){o.name=nn.trim();upsertLocal("orgs",o);await save("orgs",o);for(const p of S.people.filter(p=>p.org===o.id)){p.company=o.name;upsertLocal("people",p);await save("people",p)}render()}}break}
     case"cuskip":S.cuSkip=[...(S.cuSkip||[]),el.dataset.id];(S.cuStack=S.cuStack||[]).push(el.dataset.id);S.cuCur=null;paintContent();break;
     case"cuback":{const b=(S.cuStack||[]).pop();if(b){S.cuSkip=(S.cuSkip||[]).filter(x=>x!==b);S.cuCur=b}paintContent();break}
@@ -3025,7 +3062,7 @@ async function mineNotes(max){
   const people=S.people.filter(p=>!p.isSelf&&p.kind!=="group").map(p=>p.id+"|"+p.name+(p.preferred?" (prefers "+p.preferred+")":"")+(p.nick?" (also "+p.nick+")":"")+(p.company?" @ "+p.company:"")).join("\n");
   const texts=src.map(x=>"SOURCE "+x.type+":"+x.id+" ["+x.ctx+"]\n"+x.text).join("\n\n---\n\n");
   let out=null;
-  try{out=await S.sample.json(`You read records from a personal planner (tasks, notes, events, people, organizations, collections) and find facts that keep the data complete. Return JSON {"suggestions":[{"source":"the SOURCE id exactly as given","kind":"other_name|preferred_name|place|person_organization|new_person|new_organization|tag_person|collection","person":"id from the known people (not for new_person, new_organization, collection)","value":"the name, place, organization or collection name","org":"organization name (person_organization only)","role":"","start":"YYYY or YYYY-MM-DD or empty","end":"YYYY or YYYY-MM-DD or empty","notes":"short note (role details, who the new person or organization is) or empty","quote":"short verbatim snippet (20 words or fewer)"}]}.
+  try{out=await S.sample.json(`You read records from a personal planner (tasks, notes, events, people, organizations, collections) and find facts that keep the data complete. Return JSON {"suggestions":[{"source":"the SOURCE id exactly as given","kind":"other_name|preferred_name|place|person_organization|new_person|new_organization|tag_person|collection","person":"id from the known people (not for new_person, new_organization, collection)","value":"the name, place, organization or collection name","org":"organization name (person_organization only)","org_type":"school, college, business, nonprofit, church, restaurant, government, club… (person_organization and new_organization only)","org_type":"school, college, business, nonprofit, church, restaurant… (organization kinds only)","relation":"student, teacher, employee, member, volunteer… (person_organization only)","role":"title only, e.g. Director","start":"YYYY or YYYY-MM-DD or empty","end":"YYYY or YYYY-MM-DD or empty","notes":"short note (role details, who the new person or organization is) or empty","quote":"short verbatim snippet (20 words or fewer)"}]}.
 Kinds: other_name = another name the text uses for a known person; preferred_name = only if it says they go by it; place = where a known person lives; person_organization = a known person works, studied or belongs at an organization (role and dates if stated, also past ones); new_person = a named person who is not in the known list; new_organization = a named organization, school, company or church not already known; tag_person = the text is about a known person who is not tagged on that record (person = their id); collection = a collection this record clearly belongs to, existing or new. Rules: only when the text clearly says it; never guess; skip anything already known; at most 3 suggestions per source.
 Known people (id|name):\n${people}\nKnown organizations: ${JSON.stringify(S.orgs.map(o=>o.name))}\nKnown collections: ${JSON.stringify(S.colls.map(c=>c.name))}\n\n${texts}`,{modelTier:"default"})}catch(e){return 0}
   let n=0;const seen=new Set((m.mined||[]).map(x=>x.sig)),bySrc=new Map(src.map(x=>[x.type+":"+x.id,x]));
@@ -3043,27 +3080,69 @@ Known people (id|name):\n${people}\nKnown organizations: ${JSON.stringify(S.orgs
     if(kind==="tag_person"&&(!itemObj||(itemObj.people||[]).includes(p.id)))continue;
     if(kind==="collection"&&(!itemObj||(itemObj.colls||[]).some(c=>cname(c).toLowerCase()===low)))continue;
     const sig=sc.type+":"+sc.id+"|"+kind+"|"+(p?p.id:"")+"|"+low;if(seen.has(sig))continue;seen.add(sig);
-    m.mined.push({id:uid("ms"),sig,srcType:sc.type,srcId:sc.id,person:p?p.id:"",kind,value:v,role:String(x.role||"").trim(),start:validOD(x.start),end:validOD(x.end),notes:String(x.notes||"").trim(),quote:String(x.quote||"").slice(0,200),at:Date.now()});n++}
+    m.mined.push({id:uid("ms"),sig,srcType:sc.type,srcId:sc.id,person:p?p.id:"",kind,value:v,role:String(x.role||"").trim(),rel:String(x.relation||"").trim(),orgType:String(x.org_type||"").trim(),start:validOD(x.start),end:validOD(x.end),notes:String(x.notes||"").trim(),quote:String(x.quote||"").slice(0,200),at:Date.now()});n++}
   src.forEach(x=>m.minedSeen.push(x.key));m.minedSeen=m.minedSeen.slice(-4000);m.mined=m.mined.slice(-400);await saveMaint();S._mm=null;return n}
 async function applyMined(sg){
   const p=sg.person?S.people.find(x=>x.id===sg.person):null,it=sg.srcType==="item"?S.items.find(i=>i.id===sg.srcId):null;
   if(sg.kind==="other_name"&&p){p.nick=[...nicksOf(p),sg.value].join(", ");p.akas=[...new Set([...(p.akas||[]),sg.value])]}
   else if(sg.kind==="preferred_name"&&p)p.preferred=sg.value;
   else if(sg.kind==="place"&&p)p.place=sg.value;
-  else if(sg.kind==="person_organization"&&p){const oid=await ensureOrg(sg.value);const nm=oid?S.orgs.find(o=>o.id===oid).name:sg.value;p.orgs=p.orgs||orgsOf(p).map(e=>({...e}));p.orgs.push({id:uid("po"),org:oid||null,name:nm,role:sg.role||"",start:sg.start||"",end:sg.end||"",notes:sg.notes||""});syncCurrentOrg(p)}
+  else if(sg.kind==="person_organization"&&p){const oid=await ensureOrg(sg.value);const nm=oid?S.orgs.find(o=>o.id===oid).name:sg.value;p.orgs=p.orgs||orgsOf(p).map(e=>({...e}));p.orgs.push({id:uid("po"),org:oid||null,name:nm,rel:sg.rel||"",role:sg.role||"",start:sg.start||"",end:sg.end||"",notes:sg.notes||""});syncCurrentOrg(p);if(oid&&sg.orgType){const oo=S.orgs.find(z=>z.id===oid);if(oo&&!oo.type){oo.type=sg.orgType;upsertLocal("orgs",oo);await save("orgs",oo)}}}
   else if(sg.kind==="new_person"){const x=splitName(sg.value),np={id:slug(sg.value)+"-"+Math.random().toString(36).slice(2,5),name:sg.value,first:x.first,last:x.last,area:"Unsorted",areaGuess:true,created:Date.now()};if(sg.notes)np.context=sg.notes;upsertLocal("people",np);await save("people",np);if(it){it.people=[...new Set([...(it.people||[]),np.id])];await saveItem(it)}}
-  else if(sg.kind==="new_organization"){const oid=await ensureOrg(sg.value);const o=S.orgs.find(z=>z.id===oid);if(o&&sg.notes&&!o.note){o.note=sg.notes;upsertLocal("orgs",o);await save("orgs",o)}}
+  else if(sg.kind==="new_organization"){const oid=await ensureOrg(sg.value);const o=S.orgs.find(z=>z.id===oid);if(o){if(sg.notes&&!o.note)o.note=sg.notes;if(sg.orgType&&!o.type)o.type=sg.orgType;upsertLocal("orgs",o);await save("orgs",o)}}
   else if(sg.kind==="tag_person"&&it&&p){it.people=[...new Set([...(it.people||[]),p.id])];await saveItem(it)}
   else if(sg.kind==="collection"&&it){const cid=await ensureEntity("colls",sg.value);it.colls=[...new Set([...(it.colls||[]),cid])];await saveItem(it)}
   if(p&&["other_name","preferred_name","place","person_organization"].includes(sg.kind)){upsertLocal("people",p);await save("people",p)}
   S.maint.mined=S.maint.mined.filter(x=>x.id!==sg.id);await saveMaint()}
-function mnWhat(sg){const k=sg.kind;return k==="other_name"?"Other name “"+sg.value+"”":k==="preferred_name"?"Preferred name “"+sg.value+"”":k==="place"?"Lives in "+sg.value:k==="person_organization"?"Organization: "+sg.value+(sg.role?" · "+sg.role:"")+((sg.start||sg.end)?" · "+(fmtOD(sg.start)||"?")+" – "+(fmtOD(sg.end)||"present"):""):k==="new_person"?"New person: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="new_organization"?"New organization: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="tag_person"?"Tag "+(S.people.find(x=>x.id===sg.person)?dispName(S.people.find(x=>x.id===sg.person)):"a person")+" on this":"Add to collection “"+sg.value+"”"}
+function mnWhat(sg){const k=sg.kind;return k==="other_name"?"Other name “"+sg.value+"”":k==="preferred_name"?"Preferred name “"+sg.value+"”":k==="place"?"Lives in "+sg.value:k==="person_organization"?"Organization: "+sg.value+(sg.rel?" · "+sg.rel:"")+(sg.role?" · "+sg.role:"")+((sg.start||sg.end)?" · "+(fmtOD(sg.start)||"?")+" – "+(fmtOD(sg.end)||"present"):""):k==="new_person"?"New person: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="new_organization"?"New organization: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="tag_person"?"Tag "+(S.people.find(x=>x.id===sg.person)?dispName(S.people.find(x=>x.id===sg.person)):"a person")+" on this":"Add to collection “"+sg.value+"”"}
 function mnFind(){const rows=(S.maint.mined||[]).filter(sg=>(!sg.person||S.people.some(p=>p.id===sg.person))&&!mIgn("mn|"+sg.id)).map(sg=>{const p=sg.person?S.people.find(x=>x.id===sg.person):null;
   const srcItem=sg.srcType==="item"?S.items.find(i=>i.id===sg.srcId):null;
   const from=srcItem?({task:"a task",note:"a note",event:"an event"})[srcItem.kind]+" “"+shortOf(srcItem).slice(0,40)+"”":sg.srcType==="person"?"a person record":sg.srcType==="org"?"an organization record":"a collection record";
   return{key:"mn|"+sg.id,go:srcItem?"item:"+srcItem.id:sg.srcType+":"+sg.srcId,dl:"Not right",title:mnWhat(sg),sub:"Found in "+from+(sg.quote?" · “"+sg.quote+"”":""),acts:[{id:"apply",label:"Add this",cls:"pri",run:()=>applyMined(sg)}]}});
   return{rows}}
 async function bgMine(){const m=S.maint;if(!S.ready||!S.sample||(m.mine||"suggest")==="off"||m.lastMine===today())return;m.lastMine=today();await saveMaint();const n=await mineNotes(12);if(n)render()}
+/* ---------- organizations: bulk "a group of people belongs here" and AI-guessed types ---------- */
+function matchPerson(name){const k=normNm(name);if(!k)return null;const hit=S.people.filter(p=>[p.name,dispName(p),...(p.akas||[]),...nicksOf(p)].some(n=>normNm(n)===k));return hit.length===1?hit[0]:null}
+async function openOrgGroup(orgId){
+  const o=S.orgs.find(x=>x.id===orgId);if(!o)return;const imgs=[];
+  openModal(`<h3 style="margin-top:0">Add a group of people to ${esc(o.name)}</h3><p class="mute">Describe the group and paste names, one per line or in a sentence. Example: “They went to high school with me, class of 1996.” You can also add a photo of a yearbook or roster page. Nothing is saved until you confirm the list.</p>
+   <textarea id="og_t" style="min-height:90px;width:100%" placeholder="Describe the group, then the names"></textarea>
+   <div class="row" style="gap:6px;margin:6px 0"><button id="og_img" type="button">Add a photo</button><input type="file" id="og_fi" accept="image/*" multiple hidden><span id="og_ic" class="mute dsm"></span><span class="sp"></span><button class="pri" id="og_read">Read it</button><button id="og_x" type="button">Cancel</button></div><div id="og_out"></div>`,1);
+  g("og_x").onclick=closeModal;g("og_img").onclick=()=>g("og_fi").click();
+  g("og_fi").onchange=()=>{[...g("og_fi").files].forEach(f=>imgs.push(f));g("og_fi").value="";g("og_ic").textContent=imgs.length+" photo"+(imgs.length===1?"":"s")+" added"};
+  g("og_read").onclick=async()=>{
+    const txt=g("og_t").value.trim();if(!txt&&!imgs.length){toast("Add some text or a photo first.");return}
+    g("og_read").disabled=true;g("og_read").textContent="Reading…";
+    let r=null;
+    if(S.sample){try{const blobs=[];for(const f of imgs.slice(0,4))blobs.push((await shrink(f,1600)).blob);
+      const prompt=`The owner is adding people to the organization "${o.name}"${o.type?" ("+o.type+")":""}. Read their description and any images and extract: "relation" (how these people relate to it: student, teacher, employee, member, volunteer, alumnus… or empty), "title" (a job title only if one is stated, else empty), "start" and "end" (YYYY, or YYYY-MM-DD if exact; for "class of 1996" at a high school use 4 years: start 1992, end 1996; for a college 4 years too; empty if unknown), "notes" (short, or empty), and "people" (every person's full name as written, no titles like Mr., one entry per person). Never invent names. Description:\n${txt||"(none, use the images)"}\nReturn JSON {"relation":"","title":"","start":"","end":"","notes":"","people":["Full Name"]}`;
+      if(blobs.length){const t=(await S.sample(prompt+"\n\nReply with the JSON only.",{images:blobs,json:true,modelTier:"default"})).text;const m=String(t).match(/\{[\s\S]*\}/);r=m?JSON.parse(m[0]):null}else r=await S.sample.json(prompt,{modelTier:"default"})}catch(e){r=null}}
+    if(!r){r={relation:"",title:"",start:"",end:"",notes:"",people:txt.split(/[\n;,]+/).map(x=>x.trim()).filter(x=>/^[A-Za-z][\w.'’ -]+$/.test(x)&&x.split(/\s+/).length<=4)}}
+    const names=[...new Set((r.people||[]).map(x=>String(x).trim()).filter(Boolean))];
+    g("og_read").remove();
+    g("og_out").innerHTML=`<div class="f"><label>Relationship</label><input id="og_rel" list="orgrels" value="${esc(r.relation||"")}" placeholder="student, employee…"><label>Title</label><input id="og_role" value="${esc(r.title||"")}" placeholder="optional"><label>Start</label><div class="row"><input type="date" id="og_sd" value="${/^\d{4}-\d\d-\d\d$/.test(r.start||"")?esc(r.start):""}"><span class="mute dsm">or year</span><input type="number" id="og_sy" style="width:90px" value="${/^\d{4}$/.test(r.start||"")?esc(r.start):""}"></div><label>End</label><div class="row"><input type="date" id="og_ed" value="${/^\d{4}-\d\d-\d\d$/.test(r.end||"")?esc(r.end):""}"><span class="mute dsm">or year</span><input type="number" id="og_ey" style="width:90px" value="${/^\d{4}$/.test(r.end||"")?esc(r.end):""}"></div><label>Notes</label><input id="og_n" value="${esc(r.notes||"")}"></div><datalist id="orgrels">${ORG_RELS.map(x=>`<option value="${x}"></option>`).join("")}</datalist>
+      <b>${names.length} ${names.length===1?"person":"people"} found</b><p class="mute dsm">Existing people are matched by name. Untick anyone who isn't right. People marked New get a record.</p>
+      <div style="max-height:34vh;overflow:auto">${names.map((n,i)=>{const m=matchPerson(n);return`<label class="row" style="gap:8px;margin:3px 0"><input type="checkbox" data-i="${i}" checked> <span>${esc(n)}</span> <span class="chip ${m?"mu":""}">${m?"Existing: "+esc(dispName(m)):"New"}</span></label>`}).join("")||"<p class=\"mute\">No names found.</p>"}</div>
+      <div class="row" style="margin-top:8px"><button class="pri" id="og_go" ${names.length?"":"disabled"}>Add them to ${esc(o.name)}</button></div>`;
+    const go=g("og_go");if(go)go.onclick=async()=>{
+      const q=i=>g(i).value.trim(),start=validOD(q("og_sd")||q("og_sy")),end=validOD(q("og_ed")||q("og_ey")),rel=q("og_rel"),role=q("og_role"),notes=q("og_n");
+      go.disabled=true;let made=0,added=0;
+      for(const cb of g("og_out").querySelectorAll("input[data-i]:checked")){const n=names[+cb.dataset.i];let p=matchPerson(n);
+        if(!p){if(isIgnored(n))continue;const x=splitName(n);p={id:slug(n)+"-"+Math.random().toString(36).slice(2,5),name:n,first:x.first,last:x.last,area:"Unsorted",areaGuess:true,created:Date.now()};made++}
+        p.orgs=p.orgs||orgsOf(p).map(e=>({...e}));
+        if(p.orgs.some(e=>e.org===o.id&&(e.start||"")===start))continue;
+        p.orgs.push({id:uid("po"),org:o.id,name:o.name,rel,role,start,end,notes});syncCurrentOrg(p);upsertLocal("people",p);await save("people",p);added++}
+      closeModal();render();toast("Added "+added+" "+(added===1?"person":"people")+(made?" ("+made+" new)":"")+" to "+o.name+".",5000)}
+  }}
+function tyFind(){const rows=S.orgs.filter(o=>!o.type&&!mIgn("ty|"+o.id)).map(o=>{const gs=(S.maint.orgTypeGuess||{})[o.id],n=S.people.filter(p=>orgsOf(p).some(e=>e.org===o.id)).length;
+  return{key:"ty|"+o.id,go:"org:"+o.id,dl:"Leave",title:o.name,sub:(n?n+" "+(n===1?"person":"people")+" · ":"")+(gs?"The AI guesses: "+gs:"No type yet"),acts:gs?[{id:"set",label:"Set type: "+gs,cls:"pri",run:async()=>{o.type=gs;upsertLocal("orgs",o);await save("orgs",o)}}]:[]}});
+  return{rows}}
+async function guessOrgTypes(){if(!S.sample)return 0;const m=S.maint;m.orgTypeGuess=m.orgTypeGuess||{};
+  const todo=S.orgs.filter(o=>!o.type&&!m.orgTypeGuess[o.id]).slice(0,40);if(!todo.length)return 0;
+  const info=todo.map(o=>({name:o.name,note:String(o.note||"").slice(0,120),people:S.people.filter(p=>orgsOf(p).some(e=>e.org===o.id)).slice(0,4).map(p=>{const e=orgsOf(p).find(z=>z.org===o.id);return[e.rel,e.role].filter(Boolean).join(" ")}).filter(Boolean)}));
+  const out=await S.sample.json(`Classify each organization as one of: ${ORG_TYPES.join(", ")}. Use its name, note and what its people do. Only answer when reasonably sure; skip otherwise. Return JSON {"types":[{"name":"exact name","type":"one of the types"}]}.\n${JSON.stringify(info)}`,{modelTier:"quick"});
+  let n=0;for(const x of(out&&out.types)||[]){const o=todo.find(z=>z.name===x.name);if(o&&ORG_TYPES.includes(x.type)){m.orgTypeGuess[o.id]=x.type;n++}}
+  await saveMaint();S._mm=null;return n}
 /* background enrichment: once a day, a few people at a time (setting: off / suggest / automatic) */
 async function bgEnrich(){
   const m=S.maint;if(!S.ready||!S.mcp)return;const mode=m.enrich||"suggest";if(mode==="off"||m.lastEnrich===today())return;
@@ -3464,7 +3543,7 @@ Existing events near that date (id|date|time|title):
 ${evl||"(none)"}
 Existing collections: ${JSON.stringify(colls)}
 ${ENG_GUIDE[type]}
-Rules for every output: copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted.
+Rules for every output: when the writer is vague about when something happened (a year, a season, a month, \"around 2011\"), set \"date\" to YYYY or YYYY-MM and add \"datePrec\":\"year|month|season\", \"dateText\":\"their words\" and \"dateApprox\":true when they say around; copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted.
 Return JSON {"title":"short descriptive title for the whole text, max 8 words","sphere":"best sphere or null","people":["people mentioned, full name if known"],"outputs":[{"kind":"task|event|note","list":"next|waiting|someday or empty","text":"title line","detail":"Markdown, verbatim where it comes from the text, or empty","date":"YYYY-MM-DD or null","due":"YYYY-MM-DD or null","dueGuess":true,"time":"e.g. 7:00 AM-12:00 PM, or empty","sphere":"one of the spheres or null","people":["names"],"who":"for waiting tasks the owner's name as spoken, else empty","uncertain":false,"match":"id of an existing event when this output IS that event, else empty","events":["ids of existing events it relates to"],"collections":["existing or sensible new collection names"],"quote":"…","confidence":0.8}]}. If there is nothing, return an empty outputs list.\n\nTEXT:\n${chunks[ci]}`);
     if(!out)continue;
     if(ci===0){res.title=String(out.title||"").trim();res.sphere=SPHERES.includes(out.sphere)?out.sphere:null}
@@ -3495,6 +3574,7 @@ async function engineFile(outs,o){
     const sphere=SPHERES.includes(x.sphere)?x.sphere:(o.sphere||DEFAULT_SPHERE);
     const people=[...new Set((Array.isArray(x.people)?x.people:[]).map(mapName).filter(Boolean))].filter(n=>engKnown(n)||!isIgnored(n));
     const item={kind,text:String(x.text||String(x.detail||"").split("\n")[0]).trim().slice(0,kind==="task"?300:600),detail:String(x.detail||""),sphere,date};
+    {const fz=kind==="task"?null:fuzzyFromOutput(x);if(fz){date=fz.date;item.date=date;item.datePrec=fz.prec;if(fz.label)item.dateText=fz.label;if(fz.approx)item.dateApprox=true}}
     if(kind==="task"){item.status=x.done?"done":"open";const due=okDate(x.due)?x.due:null;if(due){item.due=due}item.logged=o.day||today();if(x.list==="waiting"||x.list==="someday")item.list=x.list;if(o.taskOnDue&&due)item.date=date=due}
     if(kind==="event"){const tm=normRange(x.time);if(tm)item.time=tm}
     const evs=[...(o.linkEv?[o.linkEv]:[]),...(Array.isArray(x.events)?x.events:[]).filter(id=>o.evIds&&o.evIds.has(id))];if(evs.length)item.events=[...new Set(evs)];
