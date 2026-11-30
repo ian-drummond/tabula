@@ -18,3 +18,5 @@ Remove a line when fixed.
 - Connectors (Google Mail, Calendar, Evernote) cannot be set up in the app yet; the settings status shows "connectors off". Needs an OAuth edge function.
 - Compact density only changes rows, panels and tiles; some pages may still look unchanged.
 - Weekly review "Pick date…" asks for typed YYYY-MM-DD, not a date picker.
+- Smart capture step 1 is untested in a browser; check quick add, the Review link, Edit, and Confirm on a real session.
+- Inline add boxes (per list or sphere) still add directly, not through the Inbox.
