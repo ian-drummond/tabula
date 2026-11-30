@@ -22,3 +22,4 @@ Remove a line when fixed.
 - Smart capture step 2 is untested in a browser, and the AI re-read depends on the `ai` edge function being deployed.
 - The correction box does not yet learn from corrections or link and merge with existing items.
 - Attachments and similar-item suggestions are untested in a browser. File uploads reuse the `images` bucket (no size limit set server-side; the app caps files at 25 MB). Deleting an item does not delete its uploaded files.
+- Ignored people are only filtered from suggestions and review; an ignored person's record still shows in pickers and keeps existing tags. Not built for events, tasks or organizations.

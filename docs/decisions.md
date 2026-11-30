@@ -3,6 +3,7 @@ One line per decision, newest first. Rules the code must follow go in AGENTS.md;
 
 | Date | Decision | Detail |
 |---|---|---|
+| 2026-11-30 | "Ignored" is a stored name list (`meta/ignored`) plus a hidden flag on existing person records; ignored people are tracked only to stop suggestions. | `docs/product/smart-capture-and-sweeps.md` |
 | 2026-11-30 | Attachments are stored as `files` records `{where: app or link}` on captures and items; the storage choice is a device setting in Appearance. Files share the private `images` bucket. | `docs/product/plan-google-and-attachments.md` |
 | 2026-11-30 | All quick adds (capture box, inline add boxes, monthly-log add) go through the Inbox; AI re-read runs only for longer entries (14+ words, several sentences or lines). | `docs/product/smart-capture-and-sweeps.md` |
 | 2026-11-30 | Smart capture: the AI always asks (Inbox proposal), then learns through the existing auto-file rules (5 clean accepts offers auto-file per kind). Attachments get a per-owner storage choice: in the app, own Google Drive, or link only. | `docs/product/plan-google-and-attachments.md` |
