@@ -3,6 +3,7 @@ One line per decision, newest first. Rules the code must follow go in AGENTS.md;
 
 | Date | Decision | Detail |
 |---|---|---|
+| 2026-11-30 | People review requires only a first name by default. A person has many organizations over time (start and end as a full date or a year); the AI only suggests changes, never applies them. | `docs/product/smart-capture-and-sweeps.md` |
 | 2026-11-30 | Review load: maintenance reviews are paced at 5 a day by default; time-sensitive ones are never paced. People review requires only first and last name unless the owner ticks more. Preferred name replaces the first name for display only; matching and data flows keep the legal name. | `docs/product/smart-capture-and-sweeps.md` |
 | 2026-11-30 | Do not log in to LinkedIn or Facebook as the owner to look people up (terms of service, account risk, credential storage). Use Google Contacts and email now; LinkedIn export and pasted profiles later. Enrichment only fills empty fields and is always confirmed. | `docs/decisions.md` |
 | 2026-11-30 | The Google connection is exposed to the app as `S.mcp` (same shape as the old MCP hooks) so calendar pull needed no rewrite; mail is read through a separate `Gmail` server name and always lands as Inbox proposals. | `src/platform.ts` |

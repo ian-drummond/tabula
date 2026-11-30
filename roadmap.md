@@ -23,6 +23,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 10. Phone app: Option A (PWA polish) first.
 
 ## 3. Not built yet
+- People as a story over time: fuzzy dates (year or season only) on events and notes, a relationship interview (talk about a person, AI splits it into dated events and facts), a person timeline page. See section 8 of `docs/product/smart-capture-and-sweeps.md`.
 - LinkedIn Connections export import, and paste-a-profile, to enrich people (no logging in to LinkedIn or Facebook: against their terms and a security risk).
 - Smart capture and living reviews (ideation first): `docs/product/smart-capture-and-sweeps.md`. Includes the ignored state, guided Inbox review, attachments and customizable sweeps.
 - Google connector, then attachment storage choice (in app, Drive, or link only): `docs/product/plan-google-and-attachments.md`. Waits on the owner steps listed there. Evernote follows the same pattern.

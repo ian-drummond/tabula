@@ -29,3 +29,4 @@ Remove a line when fixed.
 - Gmail pull sends each recent email to the AI (up to 8 per Review Today, today only). Drive reading is not built. Evernote still has no connection.
 - People enrichment is untested against Google. Matching uses full names, so unusual spellings or two contacts with the same name are skipped rather than guessed.
 - Names, pacing and background enrichment are untested in a browser. Names are split by a simple rule (last word is the last name, with common particles and Jr/Sr handled); check unusual names. Preferred names are shown in most lists and headers but not yet everywhere.
+- Organization history editing and note mining are untested in a browser. The cleanup page and the Google enrichment still edit only the current organization. Mining sends up to 12 notes a day to the AI.

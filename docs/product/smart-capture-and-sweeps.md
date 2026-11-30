@@ -69,3 +69,15 @@ people-review mismatch fix).
 5. Sweeps as data; AI-proposed and AI-retired sweeps; collection types.
 Open questions: how aggressive auto-accept should be; whether files are stored in Supabase storage or only linked;
 cost cap for the AI pass.
+
+## 8. People as a story over time (ideas, not built)
+Goal: the app is a long record of relationships, not just a contact list.
+- **Organization history** (built): a person has several organizations, each with start and end (a full date or just a year),
+  role and notes; the current one mirrors `company`, `role` and `org`.
+- **Mining notes** (built): the AI reads notes and events for other names, preferred names, organizations over time and where
+  people live, and only suggests.
+- **Fuzzy dates** (next): events and notes need approximate dates ("summer 2004", "around 2011") so a 20-year friendship can be
+  logged without inventing exact days.
+- **Relationship interview** (next): sit down and talk (typed or dictated) about someone; the AI splits it into dated events,
+  notes and org or place facts, links them to the person, and each lands in the Inbox as one reviewable bundle.
+- **Person timeline** (next): one page that merges events, notes, organization changes and moves, in date order.
