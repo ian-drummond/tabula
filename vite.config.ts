@@ -42,7 +42,7 @@ function brandManifest(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), brandManifest()],
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: { __APP_VERSION__: JSON.stringify(pkg.version), __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
   // only public values: the integration's secret keys have no NEXT_PUBLIC_ prefix
   envPrefix: ["VITE_", "NEXT_PUBLIC_"],
 })

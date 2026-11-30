@@ -33,3 +33,4 @@ Remove a line when fixed.
 - Fuzzy dates, group add, org types and the event-reference link are untested in a browser. A year-only date sits on July 1 and a season on its middle day in the daily log. Group add reads names with the AI and can misread a photo, so check the list before confirming.
 - Layout switcher, org related items and Find more are untested in a browser. Find more for a person does not search Gmail on its own (use Look up in Google in the same window); collections match by name only.
 - Fixed: the sidebar Settings menu closed itself whenever the sidebar redrew (background tasks redraw after Google, contacts and scans finish). Its open state is now kept across redraws. Other popovers may still close on a redraw.
+- Fixed: the app script `/legacy/app.js` was loaded without a version, so a browser could keep showing an old copy after a deploy. It now carries a build id in its address. Browsers that already cached the old script need one hard refresh.
