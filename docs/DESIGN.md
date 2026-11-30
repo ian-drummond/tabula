@@ -51,6 +51,9 @@ Added with the people, organization and sweep work. Same components, no new cont
 - **Sweeps** is a full page (not in the sidebar), reached from the attention banner's "sweep suggestions" chip, the To
   review chip's list and the weekly review. It holds the review settings (pace, background enrichment, what people review
   asks for) because they only matter to reviews. Settings that apply everywhere stay in Settings.
+- **Inbox rows** look like Today rows (time, title, Mine or Others icon, sphere) with a quick-adjust line under them (type, day, time,
+  sphere) and Confirm, Dismiss and a … menu (Edit, Snooze, Dismiss and Ignore) at the right. Rows are grouped by day, events
+  first in time order. Checkboxes and the sticky bar at the top approve, snooze or dismiss in bulk.
 - **Suggestions** (similar item, mentioned event, found in your data, probable new person) are plain panels inside a
   card or sheet, never tinted. Their buttons are secondary; the card's Confirm stays the single primary action.
 - **Approximate dates** show as text ("Summer 2004", "c. 2011") wherever a date shows; the item editor has one "How exact"

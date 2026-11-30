@@ -10,7 +10,7 @@ The one living status file. Rewrite at the end of every session that changes cod
   preferred names with "Other names"; organizations over time (relationship, title, start and end as a date or year) and
   organization types; approximate dates; a daily scan that suggests names, organizations, new people, links and collections;
   Find More About This; one related-items view (List, Cards, Board, Timeline). Details of each are in `docs/decisions.md`.
-- Open pull request: #15, keeps the sidebar Settings menu open across redraws (background tasks redraw the sidebar).
+- Inbox redesign (2026-11-30): proposals show as Today-style rows with quick fields, Mine or Others (also guessed for calendars named for a person), Confirm and Dismiss, and a … menu; sticky bulk bar. Open pull request: #15 (menu fix; the Inbox redesign is on the same branch), keeps the sidebar Settings menu open across redraws (background tasks redraw the sidebar).
 - Style guide: `docs/DESIGN.md` now covers object pages, the Sweeps page and suggestion panels. New work follows it (AGENTS.md).
 - Working rule added: fix the general logic, not the instance; examples go in `docs/product/capture-examples.md`.
 

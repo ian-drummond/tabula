@@ -2268,18 +2268,54 @@ function propBody(p){
   if(p.similar&&p.similar.length&&p.status==="pending"){const ex=S.items.find(i=>i.id===p.similar[0]);if(ex)body+=`<div class="panel" style="margin:var(--s2) 0"><div class="mute dsm">You may already have this</div><div>${esc(ex.kind==="task"?"Task":"Note")}: ${esc(cleanTitle(ex).t.slice(0,160))}</div><div class="row" style="gap:var(--s1);margin-top:var(--s1)"><button data-act="psim" data-m="merge">Merge into It</button><button data-act="psim" data-m="link">Keep Both and Link Them</button><button class="lnk" data-act="psim" data-m="no">Not the Same</button></div></div>`}
   return body+`<div class="mute">${p.kind==="migrate"&&tgt?"Moves the existing task from "+esc(tgt.date)+" (no copy). ":""}${esc(p.reason||"")}${p.src&&p.src.name?` · source: ${esc(p.src.name)}${p.src.loc?" · "+esc(p.src.loc):""}`:""}</div>`;
 }
+/* ---------- Inbox rows: the same look as Today, with quick fields and one-click actions ---------- */
+const synthItem=p=>({...p.item,id:"p:"+p.id,date:p.item.date||p.date});
+function propTitleLine(p){const it=synthItem(p);
+  if(it.kind==="event")return evTtl(it,cleanTitle(it),"normal",{sph:1})+(it.sphere?`<span class="etb">${sphLabel(it.sphere)}</span>`:"");
+  const c=cleanTitle(it);
+  return`<div class="ttl"><span class="etb">${it.kind==="task"?"Task":"Note"}</span> <span data-act="edit">${esc(c.t||it.text)}</span>${it.star?` <span class="star">★</span>`:""}${it.sphere?` <span class="etb">${sphLabel(it.sphere)}</span>`:""}${it.kind==="task"&&it.due?` <span class="mute dsm">Due ${esc(shortDate(it.due))}${p.dueGuess?" (guess)":""}${it.list==="waiting"?" · waiting for":""}</span>`:""}</div>`}
+function propExtras(p){let h="";const it=p.item;
+  if(it&&isFuzzy(it))h+=`<div class="mute dsm">Date: ${esc(dateLabel(it))} (approximate)</div>`;
+  const le=(p.linkEvents||[]).map(id=>S.items.find(i=>i.id===id)).filter(Boolean)[0];
+  if(p.status==="pending"){
+    if(le)h+=`<div class="panel" style="margin:var(--s2) 0"><div class="mute dsm">This mentions an event you already have</div><div>${esc(cleanTitle(le).t)} · ${esc(shortDate(le.date))}</div><div class="row" style="gap:var(--s1);margin-top:var(--s1)"><span class="mute dsm">It will be linked when you confirm.</span><button class="lnk" data-act="pevno">Not This Event</button></div></div>`;
+    else if(p.eventOffer)h+=`<div class="panel" style="margin:var(--s2) 0"><div class="mute dsm">This seems to mention an event I can't find in your log</div><div>“${esc(p.eventOffer.title)}”</div><div class="row" style="gap:var(--s1);margin-top:var(--s1)"><button data-act="pevnew">Create the Event Too…</button><button class="lnk" data-act="pevno">No Event</button></div></div>`;
+    if(p.similar&&p.similar.length){const ex=S.items.find(i=>i.id===p.similar[0]);if(ex)h+=`<div class="panel" style="margin:var(--s2) 0"><div class="mute dsm">You may already have this</div><div>${esc(ex.kind==="task"?"Task":"Note")}: ${esc(cleanTitle(ex).t.slice(0,160))}</div><div class="row" style="gap:var(--s1);margin-top:var(--s1)"><button data-act="psim" data-m="merge">Merge into It</button><button data-act="psim" data-m="link">Keep Both and Link Them</button><button class="lnk" data-act="psim" data-m="no">Not the Same</button></div></div>`}}
+  const chipsH=[...(p.tagPeople||[]).map(n=>`<span class="chip ${engKnown(n)?"":"newp"}">${esc(n)}${engKnown(n)?"":' <span class="mute">new</span>'}</span>${p.status==="pending"&&!engKnown(n)?`<button class="lnk" data-act="pign" data-n="${esc(n)}" title="Don't create a record for ${esc(n)}, and stop suggesting them">Don't Track</button>`:""}`),...(p.tagColls||[]).map(n=>`<span class="chip">${esc(n)}</span>`)].join(" ");
+  if(chipsH)h+=`<div class="row" style="gap:var(--s1);flex-wrap:wrap;margin-top:var(--s1)">${chipsH}</div>`;
+  const lk=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` <a class="chip src" href="${esc(p.src.link)}" target="_blank" rel="noopener">Source</a>`:"";
+  if(p.quote)h+=`<div class="pquote">“${esc(p.quote)}”${lk}</div>`;else if(lk)h+=`<div>${lk}</div>`;
+  return h}
+function propQuick(p){const it=p.item,k=it.kind||"note";
+  return`<div class="row pq" style="gap:var(--s2);flex-wrap:wrap;margin-top:var(--s2);align-items:center">
+   <select data-act="pfield" data-f="kind" aria-label="Type">${["task","event","note"].map(x=>`<option value="${x}" ${k===x?"selected":""}>${x[0].toUpperCase()+x.slice(1)}</option>`).join("")}</select>
+   ${k==="task"?`<select data-act="pfield" data-f="list" aria-label="List">${[["next","Next Action"],["waiting","Waiting For"],["someday","Someday/Maybe"]].map(([v,l])=>`<option value="${v}" ${(it.list||"next")===v?"selected":""}>${l}</option>`).join("")}</select>`:""}
+   <input type="date" data-act="pfield" data-f="date" value="${esc(it.date||p.date||"")}" aria-label="Day">
+   ${k==="event"?`<input data-act="pfield" data-f="time" placeholder="Time" value="${esc(it.time||"")}" style="width:110px" aria-label="Time">`:""}
+   <select data-act="pfield" data-f="sphere" aria-label="Sphere">${sphereOpts(it.sphere||DEFAULT_SPHERE)}</select></div>`}
+function propRow(p,tab,sel){
+  const metaBits=[p.reason,(p.src&&p.src.name&&!/^Quick add$/.test(p.src.name)&&!/^From /.test(p.reason||""))?"Source: "+p.src.name:""].filter(Boolean).join(" · ");
+  let acts="";
+  if(tab==="New")acts=`<button data-act="pacc">Confirm</button><button class="lnk red" data-act="prej">Dismiss</button><span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="pedit" role="menuitem">Edit…</button><button data-act="psnzgo" data-v="tom" role="menuitem">Snooze Until Tomorrow</button><button data-act="psnzgo" data-v="mon" role="menuitem">Snooze Until Next Mon</button><button data-act="psnzgo" data-v="wk" role="menuitem">Snooze for a Week</button><hr><button data-act="prejign" role="menuitem" class="red">Dismiss and Ignore</button></div></span>`;
+  else if(tab==="Snoozed")acts=`<span class="mute dsm">Back ${esc(shortDate(p.snoozeUntil))}</span><button data-act="prest">Move to New Now</button><button class="lnk red" data-act="prej">Dismiss</button>`;
+  else if(tab==="Dismissed")acts=`<button data-act="prest">Restore to New</button>`;
+  else if(tab==="Filed for you")acts=`<span class="mute dsm">Auto-filed ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute dsm">(removed)</span>`}`;
+  else acts=`<span class="mute dsm">Added to your journal</span>`;
+  return`<div class="it prow${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}">${tab==="New"?`<input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select">`:""}<div class="mid">${propTitleLine(p)}${metaBits?`<div class="mute dsm">${esc(metaBits)}</div>`:""}${propExtras(p)}${tab==="New"?propQuick(p):""}</div><div class="pact">${acts}</div></div>`}
 function pageReview(){
   const tab=S.inboxTab||"New",sel=S.inboxSel=S.inboxSel||{},td=today();
   const sets={New:inboxNew(),Snoozed:S.props.filter(p=>p.status==="snoozed"&&(p.snoozeUntil||"")>td),Dismissed:S.props.filter(p=>p.status==="rejected"),Confirmed:S.props.filter(p=>p.status==="accepted"&&!p.auto),"Filed for you":S.props.filter(p=>p.status==="accepted"&&p.auto)};
   const grouped=tab==="New"||tab==="Snoozed";
-  const ps=sets[tab].slice().sort(grouped?(a,b)=>(a.date||"").localeCompare(b.date||""):(a,b)=>(b.created||0)-(a.created||0)).slice(0,grouped?9999:60);
+  const kord=x=>({event:0,task:1,note:2})[(x.item&&x.item.kind)||"note"]??3,tmv=x=>{const m=timeMin(x.item&&x.item.time);return m==null?9999:m};
+  const ps=sets[tab].slice().sort(grouped?(a,b)=>(a.date||"").localeCompare(b.date||"")||kord(a)-kord(b)||tmv(a)-tmv(b):(a,b)=>(b.created||0)-(a.created||0)).slice(0,grouped?9999:60);
   const ls=S.lastSweep?"Last sweep "+fmtDT(new Date(S.lastSweep.at).toISOString())+(S.lastSweep.n!=null?" · "+S.lastSweep.n+" new":""):"Not swept yet";
   let h=`<div class="ctlp"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><div class="seg">${["New","Snoozed","Dismissed","Confirmed","Filed for you"].map(t=>`<button data-act="itab" data-v="${t}" class="${tab===t?"on":""}">${t} <span class="mute">${sets[t].length}</span></button>`).join("")}</div></div></div>
    <div class="ctlr"><div class="ctll">Sweeps</div><div class="ctlc"><button data-act="isweep" ${S.busy?"disabled":""}>🔄 Sweep now</button><span class="mute">${S.busy?"⏳ "+esc(S.busy):esc(ls)}</span><span class="sp"></span><button class="lnk" data-go="data">Pull from Evernote…</button></div></div></div>
   <p class="mute" style="margin:4px 0 8px">Nothing the AI, calendars or imports propose is written to your journal until you confirm it, unless you turned on an auto-file rule below. Dismiss remembers your no. Snooze brings it back later.</p>`+trustPanel();
-  if(tab==="New"&&ps.length){const n=ps.filter(p=>sel[p.id]).length;h+=`<div class="panel" style="padding:8px 12px"><div class="row"><label><input type="checkbox" data-act="iall" ${n===ps.length?"checked":""}> Select all</label><span class="mute">${n?n+" selected":ps.length+" waiting"}</span><span class="sp"></span>${n?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n}</button><button data-act="ibulk" data-v="snooze">Snooze ${n}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n}</button>`:""}</div></div>`}
+  if(tab==="New"&&ps.length){const n=ps.filter(p=>sel[p.id]).length;h+=`<div class="panel bulkbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="iall" ${n===ps.length?"checked":""}> Select all</label><span class="mute">${n?n+" selected":ps.length+" waiting"}</span><span class="sp"></span>${n?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n}</button><button data-act="ibulk" data-v="snooze">Snooze ${n}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n}</button>`:""}</div></div>`}
   if(!ps.length)return h+`<p class="mute">${tab==="New"?"Inbox is clear.":"Nothing here."}</p>`;
   const card=p=>{
+    if(p.kind==="add"&&p.item)return propRow(p,tab,sel);
     let btns="";
     if(tab==="New")btns=`<button class="pri" data-act="pacc">Confirm</button>${p.item&&p.kind==="add"?`<button data-act="pedit">Edit</button>`:""}<button data-act="psnz">Snooze</button><button class="warn" data-act="prej">Dismiss</button>${p.item&&p.kind==="add"?`<button class="lnk" data-act="prejign" title="Dismiss, and never suggest this again">Dismiss and Ignore</button>`:""}`+(S.snzFor===p.id?`<span class="row" style="gap:var(--s1)"><span class="mute">until</span><button data-act="psnzgo" data-v="tom">Tomorrow</button><button data-act="psnzgo" data-v="mon">Next Mon</button><button data-act="psnzgo" data-v="wk">In a week</button></span>`:"");
     else if(tab==="Snoozed")btns=`<span class="mute">Back ${esc(shortDate(p.snoozeUntil))}</span><button data-act="prest">Move to New now</button><button class="warn" data-act="prej">Dismiss</button>`;
@@ -2652,6 +2688,7 @@ document.addEventListener("click",async e=>{
   const act=el.dataset.act,row=el.closest("[data-id]"),id=(row&&row.dataset.id)||el.dataset.id;
   const vk=el.closest("[data-vk]"),key=vk&&vk.dataset.vk;
   const it=id&&S.items.find(i=>i.id===id);
+  if(id&&String(id).startsWith("p:")&&act==="edit"){editProp(String(id).slice(2));return}
   switch(act){
     case"mdtog":mdToggle(el);break;
     case"capture":e.preventDefault();openNew(undefined,S.view==="daily"?S.date:today());break;
@@ -2754,7 +2791,7 @@ document.addEventListener("click",async e=>{
     case"moretxt":S.moreOpen[id]=!S.moreOpen[id];paintContent();break;
     case"delitem":if(it)await archiveItem(it);break;
     case"setf":if(it){const f=el.dataset.f,v=el.dataset.v;if(f==="star")it.star=v==="1";else if(f==="kind")it.kind=v;else if(f==="list"){setList(it,v)}else if(f==="status"){it.status=v;it.doneAt=v==="done"?localIso():null}else if(f==="sub")it.sub=v||"event";else if(f==="etype"){it.etype=v;it.etypeAuto=false;delete it.etypeAI}else if(f==="main"){it.main=v==="1";it.mainGuess=false;if(it.main)delete it.mainNo}else if(f==="whose"){setWhose(it,v)}await saveItem(it)}break;
-    case"togwhose":if(it){setWhose(it,whoseOf(it)==="other"?"mine":"other");await saveItem(it)}break;
+    case"togwhose":if(it){setWhose(it,whoseOf(it)==="other"?"mine":"other");await saveItem(it)}else if(id&&id.startsWith("p:")){const pr=S.props.find(x=>x.id===id.slice(2));if(pr&&pr.item){setWhose(pr.item,whoseOf({...pr.item,id})==="other"?"mine":"other");await save("props",pr);render()}}break;
     case"evfset":setEvf(el.dataset.k,el.dataset.v);break;
     case"duebtn":if(it){const v=el.dataset.v,t=today();it.due=v==="today"?t:v==="tomorrow"?addDays(t,1):v==="nextmon"?nextMon():v==="week"?addDays(weekStart(t),6):v==="next"?addDays(weekStart(t),13):v==="month"?ymd(new Date(pd(t).getFullYear(),pd(t).getMonth()+1,0)):null;await saveItem(it)}break;
     case"rment":if(it){const e=el.dataset.ent,x=el.dataset.eid;if(e==="link")it.links=(it.links||[]).filter((_,n)=>n!==+x);else{const f=e==="person"?"people":e==="event"?"events":e==="rel"?"related":"colls";it[f]=(it[f]||[]).filter(y=>y!==x)}await saveItem(it)}break;
@@ -3238,6 +3275,8 @@ async function pullMail(){
     S.mailSeen.push(m.id)}
   S.mailSeen=S.mailSeen.slice(-300);try{await S.db.doc("meta/mailseen").set({ids:S.mailSeen})}catch(e){}
   return n}
+/* a calendar named for another person ("Jen") holds their events, not mine */
+function calOwner(name){const k=normNm(name);if(!k)return null;const hit=S.people.filter(p=>!p.isSelf&&p.kind!=="group"&&[p.name,dispName(p),pFirst(p)].some(n=>normNm(n)===k));return hit.length===1?hit[0].id:null}
 /* ---------- set up a day ---------- */
 async function setupDay(d){
   if(S.busy)return;S.busy=(V().some(i=>i.date===d)?"Reviewing ":"Setting up ")+d+"…";render();
@@ -3259,7 +3298,7 @@ async function setupDay(d){
         if([...existingTitles,...pend,...rejected].some(x=>sameEv(x,title)))continue;pend.push(title);
         const t=e.start&&e.start.dateTime?new Date(e.start.dateTime).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"}):"all day";
         await addProp({kind:"add",date:d,reason:"From calendar “"+c.summary+"” · "+t,src:{name:"Google Calendar: "+c.summary,loc:t,link:e.htmlLink||""},
-          item:{kind:"event",text:title,time:t,sphere:/^Calendar$/.test(c.summary)?SPHERES[0]:DEFAULT_SPHERE}});added++;
+          item:{kind:"event",text:title,time:t,sphere:/^Calendar$/.test(c.summary)?SPHERES[0]:DEFAULT_SPHERE,...(calOwner(c.summary)?{whose:"other",whoPerson:calOwner(c.summary),whoseAuto:false}:{})}});added++;
       }
     }
   }catch(e){note.push("Calendars skipped ("+(e.code||e.message)+")")}
