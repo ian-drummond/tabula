@@ -2,7 +2,7 @@
 Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete it in the same change. Items marked **(confirm)** look done but were never ticked. Detail for each item: `docs/product/plan-safety-quality-phone.md`.
 
 ## 1. Manual steps waiting on the owner
-- Google Cloud project and OAuth client for the Google connector (steps in `docs/product/plan-google-and-attachments.md`).
+- Google Cloud project and OAuth client for the Google connector (click-by-click steps in `docs/product/guide-google-setup.md`).
 - **(confirm)** Run `supabase functions deploy ai` so the live function uses the new name; test an AI call.
 - **(confirm)** After renaming the Vercel project, update the preview Redirect URL pattern in Supabase and in the README.
 - Decide the backup repo name (`second-thoughts-data` suggested) and create a GitHub token limited to that repo.
