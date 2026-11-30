@@ -2273,9 +2273,9 @@ function propBody(p){
 /* ---------- Inbox rows: the same look as Today, with quick fields and one-click actions ---------- */
 const synthItem=p=>({...p.item,id:"p:"+p.id,date:p.item.date||p.date});
 function propTitleLine(p){const it=synthItem(p);
-  if(it.kind==="event")return evTtl(it,cleanTitle(it),"normal",{sph:1})+(it.sphere?`<span class="etb">${sphLabel(it.sphere)}</span>`:"");
+  if(it.kind==="event")return evTtl(it,cleanTitle(it),"normal",{});
   const c=cleanTitle(it);
-  return`<div class="ttl"><span class="etb">${it.kind==="task"?"Task":"Note"}</span> <span data-act="edit">${esc(c.t||it.text)}</span>${it.star?` <span class="star">★</span>`:""}${it.sphere?` <span class="etb">${sphLabel(it.sphere)}</span>`:""}${it.kind==="task"&&it.due?` <span class="mute dsm">Due ${esc(shortDate(it.due))}${p.dueGuess?" (guess)":""}${it.list==="waiting"?" · waiting for":""}</span>`:""}</div>`}
+  return`<div class="ttl"><span class="etb">${it.kind==="task"?"Task":"Note"}</span> <span data-act="edit">${esc(c.t||it.text)}</span>${it.star?` <span class="star">★</span>`:""}${it.kind==="task"&&it.due?` <span class="mute dsm">Due ${esc(shortDate(it.due))}${p.dueGuess?" (guess)":""}${it.list==="waiting"?" · waiting for":""}</span>`:""}</div>`}
 function propExtras(p){let h="";const it=p.item;
   if(it&&isFuzzy(it))h+=`<div class="mute dsm">Date: ${esc(dateLabel(it))} (approximate)</div>`;
   const le=(p.linkEvents||[]).map(id=>S.items.find(i=>i.id===id)).filter(Boolean)[0];
@@ -2285,17 +2285,17 @@ function propExtras(p){let h="";const it=p.item;
     if(p.similar&&p.similar.length){const ex=S.items.find(i=>i.id===p.similar[0]);if(ex)h+=`<div class="panel" style="margin:var(--s2) 0"><div class="mute dsm">You may already have this</div><div>${esc(ex.kind==="task"?"Task":"Note")}: ${esc(cleanTitle(ex).t.slice(0,160))}</div><div class="row" style="gap:var(--s1);margin-top:var(--s1)"><button data-act="psim" data-m="merge">Merge into It</button><button data-act="psim" data-m="link">Keep Both and Link Them</button><button class="lnk" data-act="psim" data-m="no">Not the Same</button></div></div>`}}
   const chipsH=[...(p.tagPeople||[]).map(n=>`<span class="chip ${engKnown(n)?"":"newp"}">${esc(n)}${engKnown(n)?"":' <span class="mute">new</span>'}</span>${p.status==="pending"&&!engKnown(n)?`<button class="lnk" data-act="pign" data-n="${esc(n)}" title="Don't create a record for ${esc(n)}, and stop suggesting them">Don't Track</button>`:""}`),...(p.tagColls||[]).map(n=>`<span class="chip">${esc(n)}</span>`)].join(" ");
   if(chipsH)h+=`<div class="row" style="gap:var(--s1);flex-wrap:wrap;margin-top:var(--s1)">${chipsH}</div>`;
-  const lk=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` <a class="chip src" href="${esc(p.src.link)}" target="_blank" rel="noopener">Source</a>`:"";
-  if(p.quote)h+=`<div class="pquote">“${esc(p.quote)}”${lk}</div>`;else if(lk)h+=`<div>${lk}</div>`;
+  if(p.quote)h+=`<div class="pquote">“${esc(p.quote)}”</div>`;
   return h}
 function propQuick(p){const it=p.item,k=it.kind||"note";
-  return`<div class="row pq" style="gap:var(--s2);flex-wrap:wrap;margin-top:var(--s2);align-items:center">
+  return`<div class="row pq" style="gap:var(--s2);flex-wrap:wrap;align-items:center">
    <select data-act="pfield" data-f="kind" aria-label="Type">${["task","event","note"].map(x=>`<option value="${x}" ${k===x?"selected":""}>${x[0].toUpperCase()+x.slice(1)}</option>`).join("")}</select>
    ${k==="task"?`<select data-act="pfield" data-f="list" aria-label="List">${[["next","Next Action"],["waiting","Waiting For"],["someday","Someday/Maybe"]].map(([v,l])=>`<option value="${v}" ${(it.list||"next")===v?"selected":""}>${l}</option>`).join("")}</select>`:""}
    <input type="date" data-act="pfield" data-f="date" value="${esc(it.date||p.date||"")}" aria-label="Day">
    ${k==="event"?`<input data-act="pfield" data-f="time" placeholder="Time" value="${esc(it.time||"")}" style="width:110px" aria-label="Time">`:""}
    <select data-act="pfield" data-f="sphere" aria-label="Sphere">${sphereOpts(it.sphere||DEFAULT_SPHERE)}</select></div>`}
 function propRow(p,tab,sel){
+  const srcLink=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` · <a href="${esc(p.src.link)}" target="_blank" rel="noopener">Open Source</a>`:"";
   const metaBits=[p.reason,(p.src&&p.src.name&&!/^Quick add$/.test(p.src.name)&&!/^From /.test(p.reason||""))?"Source: "+p.src.name:""].filter(Boolean).join(" · ");
   let acts="";
   if(tab==="New")acts=`<button data-act="pacc">Confirm</button><button class="lnk red" data-act="prej">Dismiss</button><span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="pedit" role="menuitem">Edit…</button><button data-act="psnzgo" data-v="tom" role="menuitem">Snooze Until Tomorrow</button><button data-act="psnzgo" data-v="mon" role="menuitem">Snooze Until Next Mon</button><button data-act="psnzgo" data-v="wk" role="menuitem">Snooze for a Week</button><hr><button data-act="prejign" role="menuitem" class="red">Dismiss and Ignore</button></div></span>`;
@@ -2303,7 +2303,7 @@ function propRow(p,tab,sel){
   else if(tab==="Dismissed")acts=`<button data-act="prest">Restore to New</button>`;
   else if(tab==="Filed for you")acts=`<span class="mute dsm">Auto-filed ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute dsm">(removed)</span>`}`;
   else acts=`<span class="mute dsm">Added to your journal</span>`;
-  return`<div class="it prow${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}">${tab==="New"?`<input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select">`:""}<div class="mid">${propTitleLine(p)}${metaBits?`<div class="mute dsm">${esc(metaBits)}</div>`:""}${propExtras(p)}${tab==="New"?propQuick(p):""}</div><div class="pact">${acts}</div></div>`}
+  return`<div class="it prow${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}">${tab==="New"?`<input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select">`:""}<div class="mid">${propTitleLine(p)}${metaBits||srcLink?`<div class="mute dsm">${esc(metaBits)}${srcLink}</div>`:""}${propExtras(p)}</div>${tab==="New"?propQuick(p):""}<div class="pact">${acts}</div></div>`}
 function pageReview(){
   const tab=S.inboxTab||"New",sel=S.inboxSel=S.inboxSel||{},td=today();
   const sets={New:inboxNew(),Snoozed:S.props.filter(p=>p.status==="snoozed"&&(p.snoozeUntil||"")>td),Dismissed:S.props.filter(p=>p.status==="rejected"),Confirmed:S.props.filter(p=>p.status==="accepted"&&!p.auto),"Filed for you":S.props.filter(p=>p.status==="accepted"&&p.auto)};
@@ -3301,7 +3301,7 @@ async function setupDay(d){
         const title=(e.summary||"").trim();if(!title||e.status==="cancelled")continue;
         if([...existingTitles,...pend,...rejected].some(x=>sameEv(x,title)))continue;pend.push(title);
         const t=e.start&&e.start.dateTime?new Date(e.start.dateTime).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"}):"all day";
-        await addProp({kind:"add",date:d,reason:"From calendar “"+c.summary+"” · "+t,src:{name:"Google Calendar: "+c.summary,loc:t,link:e.htmlLink||""},
+        await addProp({kind:"add",date:d,reason:"From calendar “"+c.summary+"”",src:{name:"Google Calendar: "+c.summary,loc:t,link:e.htmlLink||""},
           item:{kind:"event",text:title,time:t,sphere:/^Calendar$/.test(c.summary)?SPHERES[0]:DEFAULT_SPHERE,...(calOwner(c.summary)?{whose:"other",whoPerson:calOwner(c.summary),whoseAuto:false}:{})}});added++;
       }
     }
@@ -4191,7 +4191,7 @@ document.addEventListener("click",e=>{
   const m=document.getElementById("mmenu");
   const t=e.target.closest("[data-act=mmore],[data-act=mctl],[data-mside]");
   if(t&&t.dataset.act==="mmore"){e.preventDefault();e.stopPropagation();if(m&&m.classList.contains("open"))m.classList.remove("open");else{paintTop0();const m2=document.getElementById("mmenu");if(m2)m2.classList.add("open")}return}
-  {const sm=document.getElementById("smenu");if(sm&&sm.classList.contains("open")&&!e.target.closest("[data-act=smenu]"))S.smenuOpen=false;setTimeout(()=>sm.classList.remove("open"),0)}
+  {const sm=document.getElementById("smenu");if(sm&&sm.classList.contains("open")&&!e.target.closest("[data-act=smenu]")){S.smenuOpen=false;setTimeout(()=>sm.classList.remove("open"),0)}}
   if(!e.target.closest("[data-act=imenu]"))document.querySelectorAll(".imenu.open").forEach(x=>setTimeout(()=>x.classList.remove("open"),0));
   if(m&&m.classList.contains("open")&&!e.target.closest("[data-act=mmore]"))setTimeout(()=>m.classList.remove("open"),0);
   if(t&&t.dataset.act==="mctl"){e.preventDefault();e.stopPropagation();S.mctl=!S.mctl;paintContent();return}
