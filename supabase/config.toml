@@ -1,0 +1,6 @@
+# Minimal config so function settings are tracked. Run `supabase functions deploy` to apply.
+project_id = "tkhujafyhjfjuotyrzrz"
+
+# Google redirects the browser here, so it carries no Supabase login. It checks its own signed state instead.
+[functions.google-callback]
+verify_jwt = false

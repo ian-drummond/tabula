@@ -25,3 +25,4 @@ Remove a line when fixed.
 - Ignored people are only filtered from suggestions and review; an ignored person's record still shows in pickers and keeps existing tags. Not built for events, tasks or organizations.
 - Sweeps page, custom sweeps and ignore for tasks, events and organizations are untested in a browser. "Add to person's notes" appends to the person's context line.
 - Collection types are untested in a browser. Renaming or deleting a type is not possible yet.
+- Google sign-in code is untested against Google. While the Google app is in Testing mode, the connection expires about every 7 days and must be reconnected.

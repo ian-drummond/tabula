@@ -1,0 +1,61 @@
+# Guide: set up Google for Second Thoughts
+About 20 minutes, done once, in a browser. Use the Google account whose mail and calendar you want connected.
+You do not need to pay anything or have a business.
+
+## Part 1: Create the project
+1. Go to https://console.cloud.google.com and sign in.
+2. At the top left, click the project name (or "Select a project"), then **New project**.
+3. Name it `Second Thoughts`. Leave Organization as is. Click **Create**, then make sure it is selected at the top.
+
+## Part 2: Turn on the three services
+1. Menu (three lines, top left) > **APIs & Services** > **Library**.
+2. Search for **Gmail API**, open it, click **Enable**.
+3. Go back to the Library, do the same for **Google Calendar API**, then **Google Drive API**.
+
+## Part 3: The consent screen
+Google shows this when you sign in.
+1. **APIs & Services** > **OAuth consent screen** (it may be called **Google Auth Platform**).
+2. Click **Get started** (or **Configure**).
+3. App name: `Second Thoughts`. User support email: your email. Click Next.
+4. Audience: choose **External**. Click Next.
+5. Contact email: your email. Agree to the policy. Click **Create**.
+6. Under **Audience**, click **Add users** and add your own Google address as a test user. Save.
+   Leave the app in **Testing**. That is correct: only you will use it, and you never need Google's review.
+   Note: while in Testing, Google signs you out of the connection about every 7 days, so you will have to reconnect weekly.
+   Tell me if that bothers you; there is a longer fix (publishing the app for personal use).
+7. Under **Data Access**, click **Add or remove scopes** and add these, then Save:
+   - `.../auth/calendar.readonly`
+   - `.../auth/gmail.readonly`
+   - `.../auth/drive.file`
+   Use the filter box to find each one.
+
+## Part 4: Create the sign-in key (OAuth client)
+1. **APIs & Services** > **Credentials** (or **Clients** in Google Auth Platform) > **Create credentials** / **Create client** > **OAuth client ID**.
+2. Application type: **Web application**. Name: `Second Thoughts web`.
+3. **Authorized redirect URIs** > **Add URI**, and paste:
+   `https://YOUR-SUPABASE-PROJECT.supabase.co/functions/v1/google-callback`
+   Replace YOUR-SUPABASE-PROJECT with the name in your Supabase project's URL (Supabase dashboard > Project Settings > API > Project URL).
+   I will build that function; the address just has to match.
+4. Click **Create**. A box shows a **Client ID** and a **Client secret**.
+
+## Part 5: Hand it over safely
+- **Client ID**: safe to paste to me in chat. It is not secret.
+- **Client secret**: do NOT paste it in chat or commit it. Put it in Supabase: Dashboard > Edge Functions > Secrets > add
+  `GOOGLE_CLIENT_SECRET` with the value. Also add `GOOGLE_CLIENT_ID` with the ID.
+- Then tell me: "Google is set up", plus the Client ID and your Supabase project name (the part before `.supabase.co`).
+
+## If something goes wrong
+- "Access blocked: app not verified": you are not on the test user list (Part 3, step 6).
+- "redirect_uri_mismatch": the address in Part 4 does not match exactly (watch for a trailing slash or a typo).
+- You can't find a menu: Google renames these screens often. Search the console's top bar for "OAuth consent screen" or "Credentials".
+
+## Part 6: Put the sign-in code on Supabase (after the code is merged)
+Do these in the Supabase dashboard (no command line needed).
+1. **Database:** SQL Editor > New query. Paste the contents of `supabase/migrations/20261130000000_google_tokens.sql` and Run.
+2. **Function `google`:** Edge Functions > Deploy a new function > Via Editor. Name it exactly `google`. Paste `supabase/functions/google/index.ts` and Deploy.
+   Leave "Verify JWT" ON.
+3. **Function `google-callback`:** same way, name it exactly `google-callback`, paste `supabase/functions/google-callback/index.ts`.
+   Open its settings and turn "Verify JWT" OFF (Google's redirect carries no Supabase login; the function checks its own signed state).
+4. Check Edge Functions > Secrets has `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+5. In the app: Data page > Google > **Connect Google**. Sign in, allow the three permissions, and you return to the app showing "Connected as ...".
+   Google will warn "Google hasn't verified this app". That is expected for your own test app: click Advanced, then continue.
