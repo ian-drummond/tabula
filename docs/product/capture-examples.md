@@ -9,3 +9,4 @@ When tests exist (roadmap 2.2) these become test cases.
 | The dining room table plus the other table together are 150 inches long. Looking at getting a table cloth to span both. | Note | A description with no action is a note. Default for no action cue is note. |
 | Starbucks 7-12 with Jen | Event | Has a time and an occasion. |
 | Summer of 2004 at the lake with Dan | Event or note with an approximate date (Summer 2004) | Fuzzy dates keep the owner's words. |
+| Pendo process, on the "Veracross" calendar | Sphere Veracross | The old rule only mapped a calendar literally named "Calendar". Now the calendar name, what you confirmed for that calendar, attendees (people and email domains), wording like past items, and keywords vote together (`guessSphere`); the Inbox row says why. |

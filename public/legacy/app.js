@@ -82,7 +82,7 @@ function subscribe(){
       if(c==="people"||c==="colls"){S["arch_"+c]=S[c].filter(o=>o.archivedAt);S[c]=S[c].filter(o=>!o.archivedAt)}
       if(c==="people")S.people.filter(x=>x._fix).forEach(x=>{delete x._fix;save("people",x)});
       got.add(c);
-      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadCtypes()).then(()=>googleReturn()).then(()=>{render();bgEnrich();bgMine()}).catch(()=>{})}
+      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadCtypes()).then(()=>googleReturn()).then(()=>{render();fixSpheresOnce();bgEnrich();bgMine()}).catch(()=>{})}
       render();
     },err=>{S.loadErr="Database error: "+(err.code||err.message);render()});
   });
@@ -632,7 +632,7 @@ function eventRefFor(text){
 async function captureToInbox(text,day,sphere,dictated,preset,files){
   const c=await saveCapture(text,{type:"quick",src:{name:"Quick add",loc:dictated?"dictated":"typed"},day});if(c&&files&&files.length){c.files=files;await save("caps",c)}
   const p=smartParse(text,preset),base=day||today();
-  const item={kind:p.kind,text:p.text,sphere:sphere||p.sphere||DEFAULT_SPHERE,star:p.star||undefined,date:base,created:Date.now(),history:[],src:{name:"Quick add"}};
+  const item={kind:p.kind,text:p.text,sphere:sphere||p.sphere||(guessSphere({title:text})||{}).sphere||DEFAULT_SPHERE,star:p.star||undefined,date:base,created:Date.now(),history:[],src:{name:"Quick add"}};
   if(p.kind==="task"){item.due=p.when.date||base;item.logged=base;if(p.list)item.list=p.list;if(p.list==="someday")item.due=null}
   else if(p.kind==="event"){item.date=p.when.date||base;if(p.when.time)item.time=p.when.time;item.etype=guessEtype(item);item.etypeAuto=true}
   else if(p.when.date)item.date=p.when.date;
@@ -1182,7 +1182,7 @@ function sphereModal(mode,sel){
   setTimeout(()=>{const f=q("#sphnn");if(f)f.focus()},30);
 }
 /* ---------- dashboard: Needs your attention vs Needs review (maintenance sweeps) ---------- */
-const MAINT_DEF=()=>({snz:{},ign:{},skip:{},cfg:{},custom:[],declined:{},pace:5,calSphere:{},rv:{last:false,rel:false,ctx:false,type:false},daily:{d:"",n:{},b:{}},enrich:"suggest",lastEnrich:"",gmailGuess:{},gmailTried:{},mine:"suggest",lastMine:"",mined:[],minedSeen:[]});
+const MAINT_DEF=()=>({snz:{},ign:{},skip:{},cfg:{},custom:[],declined:{},pace:5,calSphere:{},domSphere:{},sphereFixV:0,rv:{last:false,rel:false,ctx:false,type:false},daily:{d:"",n:{},b:{}},enrich:"suggest",lastEnrich:"",gmailGuess:{},gmailTried:{},mine:"suggest",lastMine:"",mined:[],minedSeen:[]});
 S.maint=S.maint||MAINT_DEF();
 S.dpan={att:true,rev:false};try{const x=JSON.parse(localStorage.getItem("bj_dpan")||"null");if(x)S.dpan={...S.dpan,...x}}catch(e){}
 S.dpan.rev=false;/* the review list always starts closed */
@@ -2296,7 +2296,8 @@ function propQuick(p){const it=p.item,k=it.kind||"note";
    ${k==="event"?`<input data-act="pfield" data-f="time" placeholder="Time" value="${esc(it.time||"")}" style="width:110px" aria-label="Time">`:""}</div>`}
 function propRow(p,tab,sel){
   const srcLink=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` · <a href="${esc(p.src.link)}" target="_blank" rel="noopener">Open Source</a>`:"";
-  const metaBits=[p.reason,(p.src&&p.src.name&&!/^Quick add$/.test(p.src.name)&&!/^From /.test(p.reason||""))?"Source: "+p.src.name:""].filter(Boolean).join(" · ");
+  const sphWhy=(p.sphereWhy&&p.sphereWhy.length&&p.item&&!p.item.sphereSet)?"Sphere: "+p.sphereWhy.join(", "):"";
+  const metaBits=[p.reason,sphWhy,(p.src&&p.src.name&&!/^Quick add$/.test(p.src.name)&&!/^From /.test(p.reason||""))?"Source: "+p.src.name:""].filter(Boolean).join(" · ");
   let acts="";
   if(tab==="New")acts=`<button data-act="pacc">Confirm</button><button class="lnk red" data-act="prej">Dismiss</button><span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="pedit" role="menuitem">Edit…</button><button data-act="psnzgo" data-v="tom" role="menuitem">Snooze Until Tomorrow</button><button data-act="psnzgo" data-v="mon" role="menuitem">Snooze Until Next Mon</button><button data-act="psnzgo" data-v="wk" role="menuitem">Snooze for a Week</button><hr><button data-act="prejign" role="menuitem" class="red">Dismiss and Ignore</button></div></span>`;
   else if(tab==="Snoozed")acts=`<span class="mute dsm">Back ${esc(shortDate(p.snoozeUntil))}</span><button data-act="prest">Move to New Now</button><button class="lnk red" data-act="prej">Dismiss</button>`;
@@ -2353,6 +2354,7 @@ async function runSweep(){
   const before=inboxNew().length;
   await reassignWhose();
   await setupDay(today());await setupDay(addDays(today(),1));
+  try{await resweepSpheres()}catch(e){}
   try{await proposeMerges()}catch(e){}
   const n=Math.max(0,inboxNew().length-before);
   S.lastSweep={at:Date.now(),n};try{await S.db.doc("meta/sweep").set(S.lastSweep)}catch(e){}
@@ -2673,7 +2675,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="psort"){S.pf=S.pf||{};S.pf.sort=t.value;paintContent();return}
   if(!a)return;
   const vk=t.closest("[data-vk]"),key=vk&&vk.dataset.vk;
-  if(a==='pfield'){const pid=t.closest('[data-pid]').dataset.pid,p=S.props.find(x=>x.id===pid);if(p&&p.item){const f=t.dataset.f;p.item[f]=t.value;p.edited=true;if(f==='date')p.date=t.value||p.date;if(f==='kind'&&t.value==='task'&&!p.item.status)p.item.status='open';if(f==='kind')noteCorrection(p,t.value);save('props',p);paintContent()}return}
+  if(a==='pfield'){const pid=t.closest('[data-pid]').dataset.pid,p=S.props.find(x=>x.id===pid);if(p&&p.item){const f=t.dataset.f;p.item[f]=t.value;p.edited=true;if(f==='date')p.date=t.value||p.date;if(f==='kind'&&t.value==='task'&&!p.item.status)p.item.status='open';if(f==='kind')noteCorrection(p,t.value);if(f==='sphere')p.item.sphereSet=true;save('props',p);paintContent()}return}
   if(a==="isel"){const pid=t.closest("[data-pid]").dataset.pid;(S.inboxSel=S.inboxSel||{})[pid]=t.checked;paintContent();return}
   if(a==="iall"){S.inboxSel={};if(t.checked)inboxNew().forEach(p=>S.inboxSel[p.id]=true);paintContent();return}
   if(a==="pickday")location.hash="#day:"+t.value;
@@ -3042,7 +3044,8 @@ async function acceptProp(id,quiet,opts){
     it.people=[...new Set(it.people)];it.events=[...new Set(it.events)];it.colls=[...new Set(it.colls)];
     if(p.linkEvents&&p.linkEvents.length)it.events=[...new Set([...(it.events||[]),...p.linkEvents])];if(opts.auto)it.autoFiled=true;if(p.quote&&!it.quote)it.quote=p.quote;if(p.capture){it.capture=p.capture;const cp=(S.caps||[]).find(k=>k.id===p.capture);if(cp&&cp.files&&cp.files.length&&!it.files)it.files=cp.files.map(f=>({...f}))}
     await saveItem(it);p.createdId=it.id;
-    if(p.calName&&it.sphere&&S.maint.calSphere[p.calName]!==it.sphere){S.maint.calSphere[p.calName]=it.sphere;saveMaint()}
+    if(it.sphere&&SPHERES.includes(it.sphere)){let ch=false;if(p.calName&&S.maint.calSphere[p.calName]!==it.sphere){S.maint.calSphere[p.calName]=it.sphere;ch=true}
+      (p.attendees||[]).forEach(a=>{const em=typeof a==="string"?(a.includes("@")?a:""):(a.email||""),dom=(em.split("@")[1]||"").toLowerCase();if(dom&&!CONSUMER_DOM.test(dom)&&S.maint.domSphere[dom]!==it.sphere){S.maint.domSphere[dom]=it.sphere;ch=true}});if(ch)saveMaint()}
     if(p.parent){const par=S.items.find(i=>i.id===p.parent);if(par&&par.id!==it.id){it.related=[...new Set([...(it.related||[]),par.id])];par.related=[...new Set([...(par.related||[]),it.id])];await saveItem(it);await saveItem(par)}}}
   else if(p.kind==="merge")await applyMerge(p);
   else if(p.kind==="migrate"){const it=S.items.find(i=>i.id===p.targetId);if(it&&isOpen(it))await migrate(it,p.date)}
@@ -3283,10 +3286,34 @@ async function pullMail(){
     S.mailSeen.push(m.id)}
   S.mailSeen=S.mailSeen.slice(-300);try{await S.db.doc("meta/mailseen").set({ids:S.mailSeen})}catch(e){}
   return n}
-/* which sphere a calendar's events go to: what you confirmed before, else a sphere named like the calendar */
-function calSphere(name){const m=S.maint.calSphere||{};if(m[name]&&SPHERES.includes(m[name]))return m[name];const k=normNm(name);
-  if(k){const hit=SPHERES.find(sp=>{const sn=normNm(sphName(sp));return sn&&(sn===k||(k.length>=4&&(sn.includes(k)||k.includes(sn))))});if(hit)return hit}
-  return /^Calendar$/.test(name)?SPHERES[0]:DEFAULT_SPHERE}
+/* ---------- which sphere: the calendar, the people, past items and the wording all vote ---------- */
+const SPH_STOP=new Set("this that with from have they them then than were been will would could should about after before into over under your their there here what when where which while also just like some more most only very much many such each other another again still back down even well need needs make made going went come came take took want wants call called talk talked meeting meet email text send sent follow check update review plan prepare finish write work week today tomorrow yesterday morning afternoon evening night".split(" "));
+function sphIndex(){const n=S.items.length;if(S._sphIdx&&S._sphIdx.n===n)return S._sphIdx.m;const m=new Map();
+  S.items.forEach(i=>{if(i.archivedAt||!i.sphere||!SPHERES.includes(i.sphere)||i.sensitive)return;
+    new Set(((cleanTitle(i).t||"")+" "+String(i.detail||"").slice(0,100)).toLowerCase().match(/[a-z0-9]{4,}/g)||[]).forEach(w=>{if(SPH_STOP.has(w))return;let e=m.get(w);if(!e){e={};m.set(w,e)}e[i.sphere]=(e[i.sphere]||0)+1})});
+  S._sphIdx={n,m};return m}
+const kwSphere=t=>/\b(veracross|knowledge base|support team|release notes?|kb article|help center|pendo|chatbot|rollout)\b/i.test(t)?SPHERES[0]:/\b(gordon|latin|syllabus|students?|quiz|midterm|task force)\b/i.test(t)?SPHERES[1]:/\b(asbury|grove)\b/i.test(t)?SPHERES[2]:/\b(core homeschool|core board|990)\b/i.test(t)?SPHERES[3]:null;
+function sphereOfPerson(p){if(!p)return null;const a=p.area;if(a==="Veracross")return SPHERES[0];if(a==="Gordon College")return SPHERES[1];if(a==="Core Homeschool")return SPHERES[3];
+  if(/veracross/i.test(p.company||""))return SPHERES[0];if(/gordon/i.test(p.company||""))return SPHERES[1];return null}
+function guessSphere(ctx){
+  const sc={},why={},m=S.maint,add=(sp,v,w)=>{if(!SPHERES.includes(sp))return;sc[sp]=(sc[sp]||0)+v;(why[sp]=why[sp]||[]).push(w)};
+  if(ctx.cal){const l=(m.calSphere||{})[ctx.cal];if(l)add(l,3,"calendar “"+ctx.cal+"”");const k=normNm(ctx.cal);
+    if(k){const hit=SPHERES.find(sp=>{const sn=normNm(sphName(sp));return sn&&(sn===k||(k.length>=4&&(sn.includes(k)||k.includes(sn))))});if(hit)add(hit,3,"calendar name")}
+    else if(/^Calendar$/.test(ctx.cal))add(SPHERES[0],0.5,"calendar")}
+  let pc=0;(ctx.attendees||[]).forEach(a=>{const name=typeof a==="string"?a:(a.name||""),email=typeof a==="string"?(a.includes("@")?a:""):(a.email||"");
+    const dom=(email.split("@")[1]||"").toLowerCase();if(dom&&!CONSUMER_DOM.test(dom)){const ds=(m.domSphere||{})[dom];if(ds)add(ds,2,"attendee at "+dom)}
+    const per=S.people.find(q=>!q.isSelf&&normNm(name)&&[q.name,dispName(q)].some(n=>normNm(n)===normNm(name)));const sp=sphereOfPerson(per);if(sp&&pc<2){add(sp,1.5,per.name.split(" ")[0]+" works there");pc++}});
+  const idx=sphIndex(),ts={};
+  new Set(((ctx.title||"")+" "+(ctx.detail||"")).toLowerCase().match(/[a-z0-9]{4,}/g)||[]).forEach(w=>{const e=idx.get(w);if(!e)return;const tot=Object.values(e).reduce((a,b)=>a+b,0),wg=Math.min(1,tot/3);Object.entries(e).forEach(([sp,c])=>{ts[sp]=(ts[sp]||0)+wg*c/tot})});
+  Object.entries(ts).forEach(([sp,v])=>{if(v>=0.5)add(sp,Math.min(v,3),"wording like your other items")});
+  const kw=kwSphere(ctx.title||"");if(kw)add(kw,2,"keywords in the title");
+  const r=Object.entries(sc).sort((a,b)=>b[1]-a[1]);if(!r.length||r[0][1]<2||(r[1]&&r[0][1]-r[1][1]<1))return null;
+  return{sphere:r[0][0],why:[...new Set(why[r[0][0]])]}}
+async function resweepSpheres(){let n=0;
+  for(const p of S.props.filter(x=>x.status==="pending"&&x.kind==="add"&&x.item&&!x.item.sphereSet)){const it=p.item,g=guessSphere({title:cleanTitle(it).t||it.text,detail:it.detail,cal:p.calName,attendees:p.attendees});
+    if(!g||g.sphere===it.sphere)continue;it.sphere=g.sphere;p.sphereWhy=g.why;await save("props",p);n++}
+  return n}
+async function fixSpheresOnce(){if(!S.ready||S.maint.sphereFixV>=2)return;const n=await resweepSpheres();S.maint.sphereFixV=2;await saveMaint();if(n){toast("Re-checked spheres in your Inbox: "+n+" changed. Each row shows why.",6000);render()}}
 /* a calendar named for another person ("Jen") holds their events, not mine */
 function calOwner(name){const k=normNm(name);if(!k)return null;const hit=S.people.filter(p=>!p.isSelf&&p.kind!=="group"&&[p.name,dispName(p),pFirst(p)].some(n=>normNm(n)===k));return hit.length===1?hit[0].id:null}
 /* ---------- set up a day ---------- */
@@ -3309,8 +3336,9 @@ async function setupDay(d){
         const title=(e.summary||"").trim();if(!title||e.status==="cancelled")continue;
         if([...existingTitles,...pend,...rejected].some(x=>sameEv(x,title)))continue;pend.push(title);
         const t=e.start&&e.start.dateTime?new Date(e.start.dateTime).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"}):"all day";
-        await addProp({kind:"add",date:d,calName:c.summary,reason:"From calendar “"+c.summary+"”",src:{name:"Google Calendar: "+c.summary,loc:t,link:e.htmlLink||""},
-          item:{kind:"event",text:title,time:t,sphere:calSphere(c.summary),...(calOwner(c.summary)?{whose:"other",whoPerson:calOwner(c.summary),whoseAuto:false}:{})}});added++;
+        const gs=guessSphere({title,cal:c.summary,attendees:e.attendees});
+        await addProp({kind:"add",date:d,calName:c.summary,attendees:e.attendees||[],sphereWhy:gs?gs.why:[],reason:"From calendar “"+c.summary+"”",src:{name:"Google Calendar: "+c.summary,loc:t,link:e.htmlLink||""},
+          item:{kind:"event",text:title,time:t,sphere:gs?gs.sphere:DEFAULT_SPHERE,...(calOwner(c.summary)?{whose:"other",whoPerson:calOwner(c.summary),whoseAuto:false}:{})}});added++;
       }
     }
   }catch(e){note.push("Calendars skipped ("+(e.code||e.message)+")")}
