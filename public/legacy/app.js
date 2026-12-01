@@ -1199,7 +1199,7 @@ function sphereModal(mode,sel){
   setTimeout(()=>{const f=q("#sphnn");if(f)f.focus()},30);
 }
 /* ---------- dashboard: Needs your attention vs Needs review (maintenance sweeps) ---------- */
-const MAINT_DEF=()=>({snz:{},ign:{},skip:{},cfg:{},custom:[],declined:{},pace:5,capFmt:true,calSphere:{},domSphere:{},fitSugs:{},lastFit:"",sphereFixV:0,rv:{last:false,rel:false,ctx:false,type:false},daily:{d:"",n:{},b:{}},enrich:"suggest",lastEnrich:"",gmailGuess:{},gmailTried:{},mine:"suggest",lastMine:"",mined:[],minedSeen:[]});
+const MAINT_DEF=()=>({snz:{},ign:{},skip:{},cfg:{},custom:[],declined:{},pace:5,capFmt:true,capEnter:false,calSphere:{},domSphere:{},fitSugs:{},lastFit:"",sphereFixV:0,rv:{last:false,rel:false,ctx:false,type:false},daily:{d:"",n:{},b:{}},enrich:"suggest",lastEnrich:"",gmailGuess:{},gmailTried:{},mine:"suggest",lastMine:"",mined:[],minedSeen:[]});
 S.maint=S.maint||MAINT_DEF();
 S.dpan={att:true,rev:false};try{const x=JSON.parse(localStorage.getItem("bj_dpan")||"null");if(x)S.dpan={...S.dpan,...x}}catch(e){}
 S.dpan.rev=false;/* the review list always starts closed */
@@ -2860,7 +2860,7 @@ document.addEventListener("click",async e=>{
     case"togwhose":if(it){setWhose(it,whoseOf(it)==="other"?"mine":"other");await saveItem(it)}else if(id&&id.startsWith("p:")){const pr=S.props.find(x=>x.id===id.slice(2));if(pr&&pr.item){setWhose(pr.item,whoseOf({...pr.item,id})==="other"?"mine":"other");await save("props",pr);render()}}break;
     case"evfset":setEvf(el.dataset.k,el.dataset.v);break;
     case"duebtn":if(it){const v=el.dataset.v,t=today();it.due=v==="today"?t:v==="tomorrow"?addDays(t,1):v==="nextmon"?nextMon():v==="week"?addDays(weekStart(t),6):v==="next"?addDays(weekStart(t),13):v==="month"?ymd(new Date(pd(t).getFullYear(),pd(t).getMonth()+1,0)):null;await saveItem(it)}break;
-    case"capset":{openModal(`<h3 style="margin-top:0">Capture</h3><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_f" ${capFmtOn()?"checked":""}> Format and light edit everything I capture</label><p class="mute dsm">Every quick add and journal entry gets short paragraphs, bullets and lists, plus light fixes to grammar and spelling. Your exact words are always kept (the capture record and a copy on the note).</p><div class="row"><span class="sp"></span><button class="pri" id="cs_ok">Done</button></div>`);g("cs_f").onchange=()=>{S.maint.capFmt=g("cs_f").checked;saveMaint()};g("cs_ok").onclick=closeModal;break}
+    case"capset":{openModal(`<h3 style="margin-top:0">Capture</h3><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_f" ${capFmtOn()?"checked":""}> Format and light edit everything I capture</label><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_e" ${capEnterOn()?"checked":""}> Enter submits a capture (otherwise ⌘↩ or Ctrl+↩)</label><p class="mute dsm">Every quick add and journal entry gets short paragraphs, bullets and lists, plus light fixes to grammar and spelling. Your exact words are always kept (the capture record and a copy on the note).</p><div class="row"><span class="sp"></span><button class="pri" id="cs_ok">Done</button></div>`);g("cs_f").onchange=()=>{S.maint.capFmt=g("cs_f").checked;saveMaint()};g("cs_e").onchange=()=>{S.maint.capEnter=g("cs_e").checked;saveMaint()};g("cs_ok").onclick=closeModal;break}
     case"resync":resyncFromNote(el.dataset.id||id);break;
     case"unlink2":{const cur=S.items.find(i=>i.id===S.arg);if(cur&&it&&it.id!==cur.id&&await ask("Unlink “"+shortOf(it).slice(0,50)+"” from “"+shortOf(cur).slice(0,50)+"”? Both stay; only the link is removed.","Unlink")){for(const[a,b]of[[cur,it],[it,cur]]){a.events=(a.events||[]).filter(y=>y!==b.id);a.related=(a.related||[]).filter(y=>y!==b.id);await saveItem(a)}toast("Unlinked.")}break}
     case"rment":if(it){const e=el.dataset.ent,x=el.dataset.eid;if(e==="link")it.links=(it.links||[]).filter((_,n)=>n!==+x);else{const f=e==="person"?"people":e==="event"?"events":e==="rel"?"related":"colls";it[f]=(it[f]||[]).filter(y=>y!==x)}await saveItem(it)}break;
@@ -4072,6 +4072,7 @@ async function snapshot(){
 const FMT_AGGR="Be aggressive about structure: break long paragraphs into short ones of one to three sentences, one topic each; start a new paragraph whenever the topic changes; turn runs of items, steps, names, options or decisions into bullet or numbered lists; when there are three or more topics, give each a short heading; leave prose as prose only when it is one short thought.";
 const FMT_EDIT="Format and lightly edit this text. "+FMT_AGGR+" Then edit lightly: fix grammar, spelling, punctuation and capitalization, and remove filler words and false starts if it sounds dictated. Keep the writer's own words, voice, first person and meaning; never add facts or change names, dates, times or numbers. Keep Markdown markers, @mentions, #tags, URLs and [img:...] tokens exactly as written.";
 const capFmtOn=()=>S.maint&&S.maint.capFmt!==false;
+const capEnterOn=()=>!!(S.maint&&S.maint.capEnter);
 async function formatLight(text){if(!S.sample||!String(text||"").trim())return text;
   try{const r=await S.sample(`You edit text typed or dictated into a personal planner and journal. Reply with the edited text only, no commentary.\n\nTask: ${FMT_EDIT}\n\n<<<\n${text}\n>>>`,{modelTier:"default",cache:false});const o=(r.text||"").trim().replace(/^<<<\s*/,"").replace(/\s*>>>$/,"");return o||text}catch(e){return text}}
 /* ---------- mentions: @ links in text, a hover card for any linked thing, and an @ picker ---------- */
@@ -4357,13 +4358,14 @@ function openNew(kind,day){
   <div class="cap-pills" id="cap_p">${P.map(([v,l])=>`<button type="button" data-p="${v}" class="${pill===v?"on":""}">${l}</button>`).join("")}</div>
   <textarea id="cap_t" placeholder="${esc(PH[pill])}" autocomplete="off"></textarea>
   <div class="cap-live" id="cap_l"></div>
-  <label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)"><input type="checkbox" id="cap_fmt" ${capFmtOn()?"checked":""}> Format and light edit</label>
+  <div class="row" style="gap:var(--s3);flex-wrap:wrap"><label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)"><input type="checkbox" id="cap_fmt" ${capFmtOn()?"checked":""}> Format and light edit</label><label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)" title="Off: Enter adds a new line, and ⌘↩ or Ctrl+↩ saves. On: Enter saves, and Shift+Enter adds a new line."><input type="checkbox" id="cap_ent" ${capEnterOn()?"checked":""}> Enter to Submit</label></div>
   <div class="row cap-files" id="cap_f" style="gap:var(--s2);flex-wrap:wrap;margin:4px 0"></div>
   <div class="cap-bar">${S.dict?`<button type="button" id="cap_m" class="cap-mic">${ic("mic")} Dictate</button>`:""}<span class="cap-hint" id="cap_h"></span><span class="sp"></span><span class="cap-hint" id="cap_n"></span></div>
   <div class="row cap-go"><button class="pri" id="cap_ok">Add</button><button type="button" id="cap_raw" title="Save the text exactly as a note, without sorting it">Save only, no sorting</button><span class="sp"></span><button type="button" id="cap_c">Cancel</button></div>
   <div class="cap-opts"><label>Day</label><input type="date" id="n_d" value="${d0}"><label>Sphere</label><select id="n_s" onchange="this.dataset.set=1"><option value="">Pick automatically</option>${SPHERES.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div>`,1);
   g("mbox").classList.add("capbox");
   g("cap_fmt").onchange=()=>{S.maint.capFmt=g("cap_fmt").checked;saveMaint()};
+  g("cap_ent").onchange=()=>{S.maint.capEnter=g("cap_ent").checked;saveMaint();refresh();ta.focus()};
   const ta=g("cap_t"),ui=S.capUi={rec:false,dictated:false,ta,files:[]};
   const paintFiles=()=>{const box=g("cap_f");box.innerHTML=ui.files.map(f=>`<span class="chip">${esc(f.name)} <button type="button" class="lnk" data-i="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">×</button></span>`).join("")+(attachMode()==="app"?`<button type="button" class="lnk" id="cap_att">Attach File</button><input type="file" id="cap_fi" multiple hidden>`:"")+`<button type="button" class="lnk" id="cap_lk">Add Link</button>`;
     box.onclick=async e=>{const x=e.target.closest("button");if(!x)return;if(x.dataset.i){ui.files=ui.files.filter(f=>f.id!==x.dataset.i);paintFiles();return}
@@ -4373,7 +4375,8 @@ function openNew(kind,day){
   paintFiles();
   wireDict();
   const refresh=()=>{const t=ta.value,w=wordsOf(t),jr=pill==="journal"||(pill==="auto"&&journalish(t));
-    ta.placeholder=PH[pill];g("cap_n").textContent=w?w+" word"+(w===1?"":"s"):"";
+    ta.placeholder=PH[pill];const sk=matchMedia("(pointer:coarse)").matches?"":capEnterOn()?"Enter saves":/Mac|iPhone|iPad/.test(navigator.platform||"")?"⌘↩ saves":"Ctrl+↩ saves";
+    g("cap_n").textContent=[w?w+" word"+(w===1?"":"s"):"",sk].filter(Boolean).join(" · ");
     g("cap_ok").textContent=jr?(S.sample?"Save entry & sort":"Save entry"):"Add";
     g("cap_h").textContent=!t.trim()?"You can also tap the microphone key on your keyboard to dictate.":jr?(S.sample?"Saved whole as a journal entry. Events, tasks and notes in it go to your Inbox.":"Saved whole as a journal entry."):pill==="auto"?"Quick add: I'll work out whether it's a task, event or note.":"";
     g("cap_raw").style.display=(t.trim()&&jr&&S.sample)?"":"none"};
@@ -4391,7 +4394,8 @@ function openNew(kind,day){
     await captureToInbox(text,day,sph,dictated,pill,files)};
   g("cap_ok").onclick=()=>submit(false);g("cap_raw").onclick=()=>submit(true);
   g("cap_c").onclick=g("cap_x").onclick=()=>{if(ui.rec&&S.dict)S.dict.stop();clearTimeout(tm);const keep=ta.value.trim();try{keep?localStorage.setItem(CAPKEY,ta.value):localStorage.removeItem(CAPKEY)}catch(_){}closeModal();if(keep)toast("Draft kept. It will be here when you tap + again.",3500)};
-  ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){const t=ta.value;if(e.metaKey||e.ctrlKey||(!e.shiftKey&&pill!=="journal"&&!/\n/.test(t)&&!journalish(t))){e.preventDefault();submit(false)}}});
+  /* Enter adds a new line, so a long entry is never saved by accident; ⌘↩ or Ctrl+↩ saves. "Enter to Submit" restores the old habit (Shift+Enter then adds the new line). */
+  ta.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.isComposing)return;if(e.metaKey||e.ctrlKey||(capEnterOn()&&!e.shiftKey)){e.preventDefault();submit(false)}});
   const mic=g("cap_m");
   if(mic)mic.onclick=()=>{if(ui.rec){S.dict.stop();return}ta.focus();S.dict.start().catch(err=>{const c=err&&err.code;if(c==="not_granted")toast("Microphone access was declined.");else if(c!=="dismissed")toast("Couldn't start dictation.")})};
   ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);
