@@ -85,17 +85,41 @@ const db = {
       async set(obj: Data) {
         const d = clone(obj);
         if (!cache.has(coll)) cache.set(coll, new Map());
-        cache.get(coll)!.set(id, d);
+        const m = cache.get(coll)!, prev = m.get(id);
+        m.set(id, d);
         const { error } = await supabase.from("records").upsert({ owner: uid, coll, id, data: d, deleted_at: null }, { onConflict: "owner,coll,id" });
-        if (error) { console.error("save failed", coll, id, error); throw error; }
+        // a failed save puts the cache back, so the next snapshot shows what is really stored
+        if (error) { if (prev === undefined) m.delete(id); else m.set(id, prev); console.error("save failed", coll, id, error); throw error; }
       },
+      // soft delete: the row stays for 30 days with deleted_at set (reads skip it), so Archived › Deleted can restore it
       async delete() {
-        cache.get(coll)?.delete(id);
-        const { error } = await supabase.from("records").delete().eq("coll", coll).eq("id", id);
-        if (error) throw error;
+        const m = cache.get(coll), prev = m?.get(id);
+        m?.delete(id);
+        const { error } = await supabase.from("records").update({ deleted_at: new Date().toISOString() }).eq("coll", coll).eq("id", id);
+        if (error) { if (m && prev !== undefined) m.set(id, prev); throw error; }
         emit(coll);
       },
     };
+  },
+};
+
+/* ---------- trash: soft-deleted records, restorable for 30 days ---------- */
+const trash = {
+  async list(days = 30) {
+    const since = new Date(Date.now() - days * 864e5).toISOString();
+    const { data, error } = await supabase.from("records").select("coll,id,data,deleted_at").not("deleted_at", "is", null).gte("deleted_at", since).order("deleted_at", { ascending: false }).limit(300);
+    if (error) throw error;
+    return (data || []) as { coll: string; id: string; data: Data; deleted_at: string }[];
+  },
+  async restore(coll: string, id: string) {
+    const { data, error } = await supabase.from("records").update({ deleted_at: null }).eq("coll", coll).eq("id", id).select("data").maybeSingle();
+    if (error) throw error;
+    if (data) { if (!cache.has(coll)) cache.set(coll, new Map()); cache.get(coll)!.set(id, data.data as Data); emit(coll); }
+    return (data?.data as Data) || null;
+  },
+  async purgeOlder(days = 30) {
+    const before = new Date(Date.now() - days * 864e5).toISOString();
+    await supabase.from("records").delete().not("deleted_at", "is", null).lt("deleted_at", before);
   },
 };
 
@@ -309,7 +333,7 @@ export async function installPlatform() {
   const { data } = await supabase.auth.getUser();
   uid = data.user?.id || "";
   const caps: Record<string, unknown> = {
-    db, sample, assets, downloads,
+    db, sample, assets, downloads, trash,
     dictation: makeDictation(),
     mcp: googleMcp, // Google Calendar and Gmail through the `google` Edge Function; Evernote not connected yet
   };

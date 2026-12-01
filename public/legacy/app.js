@@ -71,8 +71,14 @@ function avatar(n,cls){return`<i class="av ${cls||""}" style="background:hsl(${h
 /* ---------- data layer ---------- */
 const COLS={caps:"caps",imgs:"imgs",orgs:"orgs",items:"items",people:"people",events:"events",colls:"colls",props:"props",views:"views"};
 function ref(c,id){return S.db.doc(c+"/"+id)}
-async function save(c,obj){if(!S.db){toast("Database not available");return}try{await ref(c,obj.id).set({...obj})}catch(e){toast("Save failed: "+(e.message||e.code))}}
-async function del(c,id){try{await ref(c,id).delete()}catch(e){toast("Delete failed")}}
+/* A save is tried twice. If it still fails, the screen goes back to what is really stored and says so (roadmap 1.3). */
+async function save(c,obj){if(!S.db){toast("Database not available");return false}
+  for(let t=0;t<2;t++){try{await ref(c,obj.id).set({...obj});return true}catch(e){
+    if(t===0&&navigator.onLine!==false){await new Promise(r=>setTimeout(r,800));continue}
+    toast("Not saved ("+(navigator.onLine===false?"no connection":(e.message||e.code||"error"))+"). Showing what is stored.",7000);
+    try{const d=await ref(c,obj.id).get();const a=S[c];if(Array.isArray(a)){const i=a.findIndex(x=>x.id===obj.id);if(d.exists){const o={id:obj.id,...d.data()};if(i<0)a.push(o);else a[i]=o}else if(i>=0)a.splice(i,1);if(c==="items")S._m=null;render()}}catch(_){}
+    return false}}}
+async function del(c,id){try{await ref(c,id).delete()}catch(e){toast("Delete failed ("+(navigator.onLine===false?"no connection":"error")+")")}}
 function upsertLocal(c,obj){if(c==="items")S._m=null;if((c==="people"||c==="colls")){const ak="arch_"+c;S[ak]=(S[ak]||[]).filter(x=>x.id!==obj.id);if(obj.archivedAt){S[c]=S[c].filter(x=>x.id!==obj.id);S[ak].push(obj);return}}const a=S[c];const i=a.findIndex(x=>x.id===obj.id);if(i<0)a.push(obj);else a[i]=obj}
 async function saveItem(it){fixTime(it);if(!it.loggedAt&&!it.logged&&it.created&&Date.now()-it.created<60000)it.loggedAt=localIso();it.people=it.people||[];it.events=it.events||[];it.colls=it.colls||[];it.updated=Date.now();upsertLocal("items",it);await save("items",it);render()}
 function subscribe(){
@@ -1728,12 +1734,18 @@ async function purgeArchive(){const lim=Date.now()-30*864e5;let n=0;
 function pageArchived(){
   const its=S.items.filter(i=>i.archivedAt).sort((a,b)=>b.archivedAt-a.archivedAt),pp=S.arch_people||[],cc=S.arch_colls||[];
   const left=t=>Math.max(0,30-Math.floor((Date.now()-t)/864e5))+" days left";
-  const row=(c,id,label,t)=>`<div class="it"><span class="gl">🗄</span><div class="mid"><div class="ttl">${label}</div><div class="mute dsm">Archived ${esc(shortDate(ymd(new Date(t))))} · ${left(t)}</div></div><span class="ac" style="opacity:1"><button data-act="restore" data-c="${c}" data-id="${esc(id)}">↩ Restore</button><button class="warn" data-act="purgeone" data-c="${c}" data-id="${esc(id)}">Delete now</button></span></div>`;
-  return`<p class="mute">${ARCH_MSG}</p>`+(!its.length&&!pp.length&&!cc.length?`<p class="mute">Nothing archived.</p>`:"")+
+  const row=(c,id,label,t)=>`<div class="it"><span class="gl">🗄</span><div class="mid"><div class="ttl">${label}</div><div class="mute dsm">Archived ${esc(shortDate(ymd(new Date(t))))} · ${left(t)}</div></div><span class="ac acs"><button data-act="restore" data-c="${c}" data-id="${esc(id)}">↩ Restore</button><button class="warn" data-act="purgeone" data-c="${c}" data-id="${esc(id)}">Delete now</button></span></div>`;
+  setTimeout(fillTrash,0);
+  return`<p class="mute">${ARCH_MSG}</p>`+(!its.length&&!pp.length&&!cc.length?`<p class="mute">Nothing archived.</p>`:"")+`<div id="trashbox"></div>`+
    (its.length?`<h2 class="t-body" >Items <span class="c">${its.length}</span></h2>`+its.map(i=>row("items",i.id,(i.sensitive?"🔒 Sensitive "+i.kind:esc(cleanTitle(i).t))+` <span class="mute">${esc(i.kind)} · ${esc(shortDate(i.date))}</span>`,i.archivedAt)).join(""):"")+
    (pp.length?`<h2 class="t-body" >People <span class="c">${pp.length}</span></h2>`+pp.map(p=>row("people",p.id,esc(p.name),p.archivedAt)).join(""):"")+
    (cc.length?`<h2 class="t-body" >Collections <span class="c">${cc.length}</span></h2>`+cc.map(p=>row("colls",p.id,esc(p.name),p.archivedAt)).join(""):"");
 }
+/* Deleted: soft-deleted records from the last 30 days (src/platform.ts, trash), with Restore */
+async function fillTrash(){const box=g("trashbox");if(!box||!S.trash)return;let L=[];try{L=await S.trash.list(30)}catch(e){box.innerHTML=`<p class="mute">Couldn't load deleted items.</p>`;return}
+  L=L.filter(r=>r.coll!=="drafts"&&r.coll!=="meta");if(!g("trashbox"))return;
+  const nm=r=>{const d=r.data||{};return d.text||d.name||(d.item&&d.item.text)||r.id};
+  box.innerHTML=L.length?`<h2 class="t-body">Deleted <span class="c">${L.length}</span></h2><p class="mute dsm">Kept for 30 days after you delete them.</p>`+L.map(r=>`<div class="it"><div class="mid"><div class="ttl">${esc(String(nm(r)).slice(0,120))} <span class="mute">${esc(r.coll==="items"?(r.data.kind||"item"):r.coll==="props"?"Inbox proposal":r.coll)}</span></div><div class="mute dsm">Deleted ${esc(shortDate(ymd(new Date(r.deleted_at))))}</div></div><span class="ac acs"><button data-act="trashrestore" data-c="${esc(r.coll)}" data-id="${esc(r.id)}">Restore</button></span></div>`).join(""):""}
 async function restoreOne(c,id){
   if(c==="items"){const i=S.items.find(x=>x.id===id);if(i){delete i.archivedAt;await saveItem(i)}}
   else{const x=(S["arch_"+c]||[]).find(y=>y.id===id);if(x){delete x.archivedAt;S["arch_"+c]=S["arch_"+c].filter(y=>y.id!==id);upsertLocal(c,x);await save(c,x)}}
@@ -2982,6 +2994,7 @@ document.addEventListener("click",async e=>{
     case"capacc":acceptCapture(el.closest("[data-cap]").dataset.cap);break;
     case"addin":S.addIn=S.addIn===el.dataset.k?null:el.dataset.k;paintContent();break;
     case"newitem":newSpec().go();break;
+    case"trashrestore":{if(!S.trash)break;try{const d=await S.trash.restore(el.dataset.c,el.dataset.id);if(d&&Array.isArray(S[el.dataset.c])){upsertLocal(el.dataset.c,{id:el.dataset.id,...d});if(el.dataset.c==="items")S._m=null}toast("Restored.");paintContent()}catch(e){toast("Couldn't restore it.")}break}
     case"daysheet":openDaySheet();break;
     case"swipes":{try{localStorage.setItem("bj_swipe",swipesOn()?"off":"on")}catch(_){}toast(swipesOn()?"Swipe actions are on.":"Swipe actions are off on this device.");paintTop();break}
     case"drafts":{if(S.capDraft&&S.capLeave)S.capLeave();openDrafts();break}
@@ -4637,7 +4650,8 @@ async function boot(){
   const use=async n=>{try{return await window.claude.use(n)}catch(e){return null}};
   S.db=await use("db");
   if(!S.db){S.loadErr="Database unavailable in this view — open the journal in Claude to use it.";render();return}
-  [S.sample,S.mcp,S.dl,S.dict,S.assets]=await Promise.all([use("sample"),use("mcp"),use("downloads"),use("dictation"),use("assets")]);
+  [S.sample,S.mcp,S.dl,S.dict,S.assets,S.trash]=await Promise.all([use("sample"),use("mcp"),use("downloads"),use("dictation"),use("assets"),use("trash")]);
+  if(S.trash)setTimeout(()=>S.trash.purgeOlder(30).catch(()=>{}),20000);
   subscribe();subscribeDrafts();
 }
 boot();

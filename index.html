@@ -142,6 +142,8 @@ a{color:var(--acc);text-decoration:none}
 .ac{display:none;position:absolute;right:4px;top:3px;gap:2px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 3px;box-shadow:var(--sh2)}
 .it:hover .ac{display:flex}
 @media (hover:none){.ac{display:none}}
+/* actions that must always show (Archived, Deleted): in the row, not floating */
+.it .ac.acs{display:flex;position:static;box-shadow:none;background:none;border:0;gap:var(--s2);align-self:center}
 .star{color:var(--warn)}
 .col .it{background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 8px;margin-bottom:6px}
 .board{display:flex;gap:12px;overflow-x:auto;align-items:flex-start;padding-bottom:10px}

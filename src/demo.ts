@@ -49,6 +49,7 @@ function seed(): Record<string, Data[]> {
 
 export function installDemo() {
   const store = new Map<string, Map<string, Data>>();
+  const gone: { coll: string; id: string; data: Data; deleted_at: string }[] = [];
   for (const [c, rows] of Object.entries(seed())) store.set(c, new Map(rows.map((r) => [String(r.id), r])));
   const listeners = new Map<string, Set<(s: Snap) => void>>();
   const coll = (c: string) => { if (!store.has(c)) store.set(c, new Map()); return store.get(c)!; };
@@ -70,11 +71,16 @@ export function installDemo() {
       return {
         async get(): Promise<Doc> { const d = coll(c).get(id); return { id, exists: !!d, data: () => clone(d || {}) }; },
         async set(obj: Data) { coll(c).set(id, clone(obj)); },
-        async delete() { coll(c).delete(id); emit(c); },
+        async delete() { const d = coll(c).get(id); if (d) gone.unshift({ coll: c, id, data: clone(d), deleted_at: new Date().toISOString() }); coll(c).delete(id); emit(c); },
       };
     },
   };
-  const caps: Record<string, unknown> = { db, sample: null, assets: null, downloads: null, dictation: null, mcp: null };
+  const trash = {
+    async list() { return gone.slice(); },
+    async restore(c: string, id: string) { const i = gone.findIndex((g) => g.coll === c && g.id === id); if (i < 0) return null; const [g] = gone.splice(i, 1); coll(c).set(id, g.data); emit(c); return clone(g.data); },
+    async purgeOlder() {},
+  };
+  const caps: Record<string, unknown> = { db, trash, sample: null, assets: null, downloads: null, dictation: null, mcp: null };
   const w = window as unknown as Record<string, unknown>;
   w.claude = { use: async (n: string) => caps[n] ?? null };
   w.tabulaDemo = true;
