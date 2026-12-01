@@ -834,6 +834,10 @@ function taskGroups(tasks,days,range,doneList){
   if(!grp)return sortItems(tasks.slice(),"daily").map(i=>itemRow(i,{showDate:1})).join("")+tail;
   return groupOf(tasks,grp,"daily").map(([k,a])=>`<div class="sub${nw(k)}">${grp==="sphere"?sphLabel(k):esc(lab(k))} · ${a.length}</div>`+a.map(i=>itemRow(i,{showDate:grp!=="due"})).join("")).join("")+tail;
 }
+/* one header bar for pages: a card of labelled rows (Show, Sweeps...), controls at the left, extras at the right */
+const pbar=rows=>`<div class="pbar">${rows.map(r=>`<div class="pbr"><span class="pbl">${esc(r.l)}</span><div class="pbc">${r.c||""}</div>${r.x?`<div class="pbx">${r.x}</div>`:""}</div>`).join("")}</div>`;
+function sweptAgo(){if(S.busy)return esc(S.busy);if(!S.lastSweep)return"Not swept yet";const m=Math.max(0,Math.round((Date.now()-S.lastSweep.at)/6e4));return"Swept "+(m<1?"just now":m<60?m+"m ago":m<1440?Math.round(m/60)+"h ago":Math.round(m/1440)+"d ago")+(S.lastSweep.n!=null?" · "+S.lastSweep.n+" new":"")}
+const sweepBtn=()=>`<button class="tbi" data-act="isweep" ${S.busy?"disabled":""} title="Sweep now: check calendars, mail and duplicates for new proposals" aria-label="Sweep now">${ic("refresh")}</button>`;
 function pageDaily(){
   const d=S.date,days=dayList(S.range,d),a=days[0],b=days[days.length-1];
   const inR=i=>i.date>=a&&i.date<=b,inT=i=>{const x=tday(i);return x>=a&&x<=b};
@@ -846,9 +850,14 @@ function pageDaily(){
   const trail=S.range==="day"?V().filter(i=>i.kind==="task"&&(i.history||[]).includes(d)&&tday(i)!==d):[];
   const title=S.range==="day"?dlabel(d):shortDate(a)+" – "+shortDate(b);
   /* day bar (docs/DESIGN.md): step through days, jump to a date; the toolbar owns Day/Week/Month/Year */
-  let h=`<div class="daybar"><span class="seg"><button data-act="day" data-n="-1" title="Previous day" aria-label="Previous day">${ic("chev","flip")}</button><button data-act="day" data-n="0">Today</button><button data-act="day" data-n="1" title="Next day" aria-label="Next day">${ic("chev")}</button></span>
-   <input type="date" class="dpick" value="${d}" data-act="pickday" aria-label="Go to a date">${S.range==="day"?"":`<b class="drange">${esc(title)}</b><span class="seg">${[["week","This week"],["next","Next week"]].map(([k,l])=>`<button data-act="range" data-v="${k}" class="${S.range===k?"on":""}">${l}</button>`).join("")}</span>`}
-   <span class="mute">Week ${weekNo(d)} · <a href="#month:${monthOf(d)}">${monthLog(d)}</a></span><span class="sp"></span>${S.range==="day"?prioChip(d):""}${S.busy?`<span class="mute">${esc(S.busy)}</span>`:""}<button class="tbtn${S.attOpen?" on":""}" data-act="attopen" aria-expanded="${!!S.attOpen}" title="Things that need you">Review${(()=>{const n=attStrip(d,props.length,true);return n?` · ${n}`:""})()}</button><button class="tbtn${(S.copen&&S.copen.daily&&S.copen.daily.v)?" on":""}" data-act="dayview" aria-expanded="${!!(S.copen&&S.copen.daily&&S.copen.daily.v)}">${ic("viewopts")}<span>View</span></button></div>`;
+  const nrev=attStrip(d,props.length,true),vOpen=!!(S.copen&&S.copen.daily&&S.copen.daily.v);
+  let h=pbar([
+   {l:"Show",c:`<span class="seg">${[["day","Today"],["week","This Week"],["next","Next Week"]].map(([k,l])=>`<button data-act="showrange" data-v="${k}" class="${S.range===k?"on":""}">${l}</button>`).join("")}</span>
+     <span class="seg"><button data-act="day" data-n="-1" title="Previous day" aria-label="Previous day">${ic("chev","flip")}</button><button data-act="day" data-n="1" title="Next day" aria-label="Next day">${ic("chev")}</button></span>
+     ${S.range==="day"?`<input type="date" class="dpick" value="${d}" data-act="pickday" aria-label="Go to a date">`:`<b class="drange">${esc(title)}</b>`}
+     <span class="mute dsm">Week ${weekNo(d)} · <a href="#month:${monthOf(d)}">${monthLog(d)}</a></span>`,
+    x:`${S.range==="day"?prioChip(d):""}<button class="tbtn${S.attOpen?" on":""}" data-act="attopen" aria-expanded="${!!S.attOpen}" title="Things that need you">Review${nrev?` · ${nrev}`:""}</button><button class="tbtn${vOpen?" on":""}" data-act="dayview" aria-expanded="${vOpen}">${ic("viewopts")}<span>View</span></button>`},
+   {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:`<button class="lnk" data-go="review">Inbox${inboxNew().length?" ("+inboxNew().length+")":""}</button>`}]);
   h+=attStrip(d,props.length)+(S.prioOpen&&S.range==="day"?prioPanel(d):"");
   const blank=S.range==="day"&&d===today()&&!S.addIn&&!(evsAll.length+tasks.length+done.length+notes.length);
   /* empty Today: the tagline, and the three sections collapsed to one line each; Add opens the full layout */
@@ -2352,8 +2361,9 @@ function pageReview(){
   const kord=x=>({event:0,task:1,note:2})[(x.item&&x.item.kind)||"note"]??3,tmv=x=>{const m=timeMin(x.item&&x.item.time);return m==null?9999:m};
   const ps=sets[tab].slice().sort(grouped?(a,b)=>(a.date||"").localeCompare(b.date||"")||kord(a)-kord(b)||tmv(a)-tmv(b):(a,b)=>(b.created||0)-(a.created||0)).slice(0,grouped?9999:60);
   const ls=S.lastSweep?"Last sweep "+fmtDT(new Date(S.lastSweep.at).toISOString())+(S.lastSweep.n!=null?" · "+S.lastSweep.n+" new":""):"Not swept yet";
-  let h=`<div class="ctlp"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><div class="seg">${["New","Snoozed","Dismissed","Confirmed","Filed for you"].map(t=>`<button data-act="itab" data-v="${t}" class="${tab===t?"on":""}">${t} <span class="mute">${sets[t].length}</span></button>`).join("")}</div></div></div>
-   <div class="ctlr"><div class="ctll">Sweeps</div><div class="ctlc"><button class="tbi" data-act="isweep" ${S.busy?"disabled":""} title="Sweep now: check calendars, mail and duplicates for new proposals" aria-label="Sweep now">${ic("refresh")}</button><span class="mute">${S.busy?"⏳ "+esc(S.busy):esc(ls)}</span><span class="sp"></span>${S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}</div></div></div>
+  let h=pbar([
+    {l:"Show",c:`<div class="seg">${["New","Snoozed","Dismissed","Confirmed","Filed for you"].map(t=>`<button data-act="itab" data-v="${t}" class="${tab===t?"on":""}">${t} <span class="mute">${sets[t].length}</span></button>`).join("")}</div>`},
+    {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}])+`
   <p class="mute" style="margin:4px 0 8px">Nothing the AI, calendars or imports propose is written to your journal until you confirm it, unless you turned on an auto-file rule below. Dismiss remembers your no. Snooze brings it back later.</p>`+trustPanel();
   if(tab==="New"&&ps.length){const n=ps.filter(p=>sel[p.id]).length;h+=`<div class="panel bulkbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="iall" ${n===ps.length?"checked":""}> Select all</label><span class="mute">${n?n+" selected":ps.length+" waiting"}</span><span class="sp"></span>${n?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n}</button><button data-act="ibulk" data-v="snooze">Snooze ${n}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n}</button>`:""}</div></div>`}
   if(!ps.length)return h+`<p class="mute">${tab==="New"?"Inbox is clear.":"Nothing here."}</p>`;
@@ -2744,6 +2754,7 @@ document.addEventListener("click",async e=>{
     case"capture":e.preventDefault();openNew(undefined,S.view==="daily"?S.date:today());break;
     case"day":{const n=+el.dataset.n;location.hash="#day:"+(n===0?today():addDays(S.date,n));break}
     case"range":S.range=el.dataset.v;paintContent();break;
+    case"showrange":{const v=el.dataset.v;S.range=v;if(v==="day"&&S.date!==today())location.hash="#day:"+today();else paintContent();break}
     case"tab":S.tabs[key]=el.dataset.v;paintContent();break;
     case"mode":S.modes[key]=el.dataset.v;paintContent();break;
     case"sortdir":{const s=S.sorts[key]||{f:"date",d:1};S.sorts[key]={f:s.f,d:-s.d};paintContent();break}

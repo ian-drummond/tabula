@@ -21,7 +21,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 10. Phone app: Option A (PWA polish) first.
 
 ## 3. Not built yet
-- Today blocks: more block types (people to see, meetings summary, priorities), three-column width, saving the block layout to the account instead of the device, and one consistent Show and Sweeps filter header across Today, Inbox and lists (the owner's work dashboard is the model).
+- Today blocks: more block types (people to see, meetings summary, priorities), three-column width, saving the block layout to the account instead of the device,.
 - Style review of the rest of the app against the new "Icons over buttons" rule (People, Notes, Collections and list pages still have labelled buttons and the old filter bars).
 - Fuzzy dates in more places: daily log pages and filters still treat an approximate date as its middle day; sorting by exact time ignores them.
 - People as a story over time (see section 8 of `docs/product/smart-capture-and-sweeps.md`): the interview is just a journal note that is read and linked; make the person page lead with a timeline by default; show derived items on the original note's page; Find more for Gmail mentions.

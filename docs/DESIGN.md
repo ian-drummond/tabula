@@ -61,6 +61,18 @@ Added with the people, organization and sweep work. Same components, no new cont
 - **Approximate dates** show as text ("Summer 2004", "c. 2011") wherever a date shows; the item editor has one "How exact"
   select next to the date.
 
+## Page header bar
+
+One header for pages, modelled on the owner's work dashboard. It is a single card of labelled rows; the label is quiet text at the
+left (Show, Sweeps, Filter, View), controls follow it, and extras sit at the far right.
+
+- **Today:** Show (Today, This Week, Next Week; previous and next; the date; the priorities chip; Review; View) and Sweeps (the sweep
+  icon, "Swept 4h ago", and an Inbox link with its count).
+- **Inbox:** Show (the five tabs with counts) and Sweeps (the same icon and status).
+- **Lists, People, Collections, Sweeps page:** the same card, with the search field, Filter and View in it.
+- A new page with filters uses this bar (`pbar()` in the code, or the existing `ctlp` rows, which look the same). Do not invent
+  another arrangement.
+
 ## Where things open
 
 | Container | Used for | Nothing else |

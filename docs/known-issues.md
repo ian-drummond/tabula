@@ -38,3 +38,4 @@ Remove a line when fixed.
 - A calendar's events take the sphere you last confirmed for that calendar (`meta/maint` calSphere), else a sphere named like the calendar. Proposals already in the Inbox keep the sphere they were made with.
 - The fit and slip sweep is untested in a browser. Month placement uses the task's `monthly` flag and the first of the month as its due date; it relies on the AI's reading of the next 14 days of events.
 - Today blocks are untested in a browser. The block layout is saved per device. Minimized and hidden blocks both stay off the page; By Sphere and Timeline layouts do not use blocks.
+- The shared header bar is untested in a browser. Notes, Events, Images and other pages that build their own control rows may not match yet; check them and move them onto `pbar()`.
