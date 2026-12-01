@@ -1,6 +1,6 @@
 # Plan: a phone design language, one assistant, and capture drafts
 
-Status: **proposal, waiting for the owner's review.** Nothing here is built. Written 2026-12-01 from the owner's
+Status: **approved 2026-12-01: the owner said to go with the recommendations for all 12 questions.** Step A is built (see `docs/STATE.md`); steps B to F are not. Written 2026-12-01 from the owner's
 iPhone screenshots, the tasks the owner dictated that morning, and a read of the whole app
 (`public/legacy/app.js`, `index.html`, `src/platform.ts`, `supabase/functions/ai`).
 

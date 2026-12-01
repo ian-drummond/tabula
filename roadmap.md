@@ -9,8 +9,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - In GitHub settings, require CI to pass before merging (after 2.1 exists).
 
 ## 2. Next product work (in order)
-0. **Phone design, assistant and capture drafts:** proposal in `docs/product/plan-mobile-and-assistant.md`, waiting for the owner's
-   answers to its questions. Its steps A to F then slot in here; its safety steps (B) are items 2 to 5 and 8 below.
+0. **Phone design, assistant and capture drafts:** `docs/product/plan-mobile-and-assistant.md` (approved). Step A is built and waits for an
+   iPhone test. Next: C1 to C3 and D1, with B alongside (B is items 2 to 5 and 8 below), then E1 to E3. The plan's list is the order.
 1. Phase 0: remove leftover old-name mentions (README `tabula-data`, preview URL).
 2. 2.1 CI on every pull request (`.github/workflows/ci.yml`).
 3. 2.2 `npm test`, then tests for `firstJson`, `importZip.ts`, the `db` adapter, the backup format.
@@ -36,8 +36,6 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - CHANGELOG.md.
 
 ## 4. Open questions for the owner
-0. The 12 questions at the end of `docs/product/plan-mobile-and-assistant.md` (More as a page, the centre button, assistant model and
-   daily cap, speech-to-text fallback, the Veracross sphere, how much the assistant does without asking, Journal, and others).
 1. Backup repo name.
 2. Daily AI call limit.
 3. What to do with the `deep` model tier.

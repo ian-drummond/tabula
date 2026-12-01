@@ -3,6 +3,7 @@ One line per decision, newest first. Rules the code must follow go in AGENTS.md;
 
 | Date | Decision | Detail |
 |---|---|---|
+| 2026-12-01 | The owner approved the recommended answer to every question in the phone, assistant and capture plan: More as a page; centre button tap for Capture and hold for Ask; assistant on Opus 5.5 with a 200 a day cap; Veracross readable but changed only with a confirm; the middle "ask for bulk and risky" setting; Journal type removed for a Journal collection; assistant chats forgotten with a Save as Note button; Messages API through the app's own function, not Managed Agents; swipes with a setting to turn them off. Step A was built the same day. | `docs/product/plan-mobile-and-assistant.md` |
 | 2026-12-01 | "Process" is the word for the AI reading a capture and proposing tasks, events and notes ("Save and Process"); "sort" is only for ordering a list. In Capture, Enter makes a new line and Command or Control+Enter submits, with an "Enter to Submit" checkbox for the old behaviour. Captures autosave and can be kept as several drafts. | `docs/product/plan-mobile-and-assistant.md` |
 | 2026-12-01 | One AI assistant, by typing or voice, on phone and web, able to answer questions about the data and do anything a button does. Buttons stay; the assistant is added on top. | `docs/product/plan-mobile-and-assistant.md` |
 | 2026-12-01 | Ignored, dismissed and other set-aside things are shown as a count where they would have appeared, with a tap to see them, never as a prominent list. | `docs/product/plan-mobile-and-assistant.md` |

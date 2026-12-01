@@ -15,27 +15,28 @@ The one living status file. Rewrite at the end of every session that changes cod
 - Working rule added: fix the general logic, not the instance; examples go in `docs/product/capture-examples.md`.
 
 ## In progress
-- **Plan waiting for the owner's review (2026-12-01):** `docs/product/plan-mobile-and-assistant.md`. A phone design language,
-  one assistant (type or talk; buttons stay; both call the same named commands), capture drafts and autosave, quiet counts for
-  set-aside items, and the order of work (steps A to F). Nothing in it is built. It ends with 12 questions for the owner.
-  Phone mockups: https://claude.ai/artifact/5bisi9344BAVk4xPbrneWj (Today, Tasks, Filter, Inbox, Capture, Ask; the More screen
-  is written but was not published, so that board shows empty).
+- **Phone, assistant and capture plan: `docs/product/plan-mobile-and-assistant.md`, approved 2026-12-01 with all recommended answers.**
+  Step A (five quick fixes) is built as separate commits on `claude/fervent-keller-2n0zpd`, no pull request yet: A1 dictation keeps what
+  was said at Stop and shows errors (6 tests, `npm test`); A2 sheets sit above the drawer and tab bar and opening one closes the
+  drawer; A3 Enter makes a new line, ⌘↩ or Ctrl+↩ saves, "Enter to Submit" checkbox; A4 "Save and Process" / "Save Only" and "process"
+  instead of "sort"; A5 one New on a phone, "Overdue · Nov 30" (red) and "Moved 2×". None of it has been run on a phone or in a browser.
+  Phone mockups: https://claude.ai/artifact/5bisi9344BAVk4xPbrneWj (the More screen is written but its publish was denied, so it is empty).
 - Waiting for the owner to test PR 14's features on the live app. Nothing has been run in a browser by Claude.
 
 ## Waiting on the owner (manual)
 See roadmap.md §1 (Google contacts steps, Supabase function redeploy, reconnect).
 
 ## Next, in order
-0. Owner answers the questions in the plan; then step A (five quick fixes: iPhone dictation, sheets above the drawer and tab
-   bar, Enter in Capture, "Save and Process", the second New button and overdue wording), one pull request each.
+0. Owner tests step A on an iPhone (dictation, Capture settings no longer behind the panel, Enter, the buttons) and opens a pull request when happy.
+   Then, from the plan: C1 to C3 (phone tokens, one sheet, tab bar and More page) and D1 (capture drafts), with B (safety) alongside.
 1. Fix what testing finds.
 2. Phase 0 housekeeping, CI (2.1), tests (2.2), failed saves (1.3), soft delete (1.2), automatic backup (1.1): see roadmap §2.
 3. People as a story (roadmap §3), LinkedIn export import, Drive upload.
 
 ## Known issues
 See docs/known-issues.md. Most important: no soft delete or backup yet; failed saves are not undone; no CI or tests;
-most of the 2026-11-30 work is untested in a browser; other pop-ups may close on a redraw. Phone: dictation loses text on
-iPhone, Capture settings open behind the side panel, tap targets are under 44 px (all in the plan above).
+most of the 2026-11-30 work is untested in a browser; other pop-ups may close on a redraw. Phone: tap targets under 44 px, hover-only row actions, More opens the left drawer
+(plan above); step A's fixes are untested on a phone.
 
 ## Working preferences (from the owner)
 - Short replies; even terser in voice chats. Offer follow-up suggestions or clarifying questions where needed.
