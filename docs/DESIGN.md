@@ -125,8 +125,8 @@ left (Show, Sweeps, Filter, View), controls follow it, and extras sit at the far
 
 | Container (on a phone, every one is a sheet) | Used for | Nothing else |
 |---|---|---|
-| Full page | Notes, people, events, meetings. ⌘I shows every property beside the page. Esc goes back. | |
-| Inspector (right panel; sheet on phone) | Tasks, so the list stays in view. ⌘↩ opens a task full page. Also: the Details beside a full page, and editing a person or collection. | |
+| Full page | Notes, people, events, meetings. ⌘I shows every property beside the page. Esc goes back. Editing a person or collection happens here too, in edit mode (see Editing objects). | |
+| Inspector (right panel; sheet on phone) | Tasks, so the list stays in view. ⌘↩ opens a task full page. Also: the Details beside a full page. | |
 | Popover | Picking one value: date, person, sphere, collection, related item, filters. | |
 | Sheet (dimmed, titled, ends with Done) | Focused flows with an end: Review, Import, New item. | |
 | Menu | Rare or destructive actions: Migrate, Drop, Archive, Export, Convert. | |
@@ -136,6 +136,27 @@ Rows never expand inline into editors, and there are no pop-out tabs. Never add 
 Keyboard: Esc closes the side panel (or goes back from a full page), ⌘↩ opens the selected task full page,
 ⌘I shows or hides Details on a full page. The item menu (…) holds Open Full Page, Migrate, Drop, Mark as
 Sensitive and Archive.
+
+## Editing objects
+
+Added after the owner found the person editor in the side panel too busy (labels beside fields in a narrow panel, nine
+controls per organization). Applies to people and collections now, and to organizations and events as they move over.
+
+- **Edit happens on the object's own page.** Edit turns the page's details into a form in the same place; the related items
+  stay below it. The top bar swaps New for **Cancel** and **Done** (Done is the one primary button). Esc cancels. Nothing saves
+  until Done, and nothing typed is lost to a redraw (the draft lives in `S.ed`). On a phone it is the same page.
+- **One column, labels above fields.** Two short fields may share a row (first and last name, email and phone); on a phone
+  they stack.
+- **Quiet sections**, each a small heading over a hairline: for a person Name, About, Organizations, Contact, Notes. No boxes,
+  no tinted panels, no nested cards.
+- **Empty optional fields stay hidden** behind small plain links at the end of their section ("+ Preferred Name",
+  "+ Lives In", "+ Links"). Fields used often (first and last name, type, relationship, how I know them, email, phone) always show.
+- **Help text** is one short line under the field it explains, never a paragraph.
+- **Repeating entries** (a person's organizations) are two lines each with a hairline between: organization, relationship,
+  title; then start and end, each with one "How exact" select (Day, Month, Year), an empty end meaning current, and "+ Note".
+  A remove icon (×, with a tooltip) sits at the right. "+ Add Organization" ends the list.
+- **Rare and destructive actions stay in the More (…) menu**, never in the form: Merge Into…, This Is Me, Archive… (red).
+- The photo is changed from the avatar at the top of the form (Add Photo or Change Photo under it).
 
 ## Controls
 

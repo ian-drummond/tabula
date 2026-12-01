@@ -6,6 +6,8 @@ Remove a line when fixed.
 - iOS builds and signing need a Mac (relevant only if the phone app uses Capacitor).
 
 ## Code
+- Edit mode (people, collections): leaving the page by a link or Back while editing drops the unsaved changes without asking.
+- The New person and New collection dialogs still use the old two-column form; the people-review form is still its own layout.
 - `npm run lint` passes with warnings, all in the legacy `public/legacy/app.js` (and one in `src/importZip.ts`).
 - Two devices can silently overwrite each other (roadmap 1.4). A failed save is retried once, then the screen reloads that record.
 - Offline: the app's own files and new captures work without a connection; the data itself does not load offline yet.
