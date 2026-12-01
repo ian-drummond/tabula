@@ -61,6 +61,8 @@ See docs/known-issues.md. Most important: no automatic backup yet; two devices c
 - Never touch any Veracross accounts or material (for Claude's own work). In the app, the owner records Veracross matters like any
   other sphere; the only rule is that the app never connects to Veracross systems or apps.
 - For quick, clear captures, add the item rather than asking; ask (Inbox) only when the AI had to work something out.
+- Standing permission (2026-12-01): Claude opens its own pull requests and merges them itself once CI passes, without asking.
+  Don't send the owner to GitHub to merge.
 - Interface changes follow `docs/DESIGN.md` (see AGENTS.md).
 - Says "process" (not "sort") for the AI reading a capture. Things set aside (dismissed, ignored, done) show as a count to tap, not a list.
 - Wants maximum flexibility: settings for pace, automation level and what counts as "reviewed"; the AI suggests, never applies silently.
