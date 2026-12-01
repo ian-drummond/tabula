@@ -36,7 +36,10 @@ const ICON={
  filter:'<path d="M2 4h12M4 8h8M6 12h4"/>',
  viewopts:'<rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M2 6h12M6 6v7.5"/>',
  expand:'<path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/>',
- fwd:'<path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5"/>'
+ fwd:'<path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5"/>',
+ ask:'<path d="M3 3h10a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5H8.5l-3 2.5V11.5H3A1.5 1.5 0 0 1 1.5 10V4.5A1.5 1.5 0 0 1 3 3z"/>',
+ chevd:'<path d="m4 6 4 4 4-4"/>',
+ mic:'<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.6a4.5 4.5 0 0 0 9 0M8 12.1v2.1"/>'
 };
 Object.assign(ICON,{swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2.5 4h7M2.5 8h5M2.5 12h3"/><path d="M12 3v9.5M12 12.5l-2-2.2M12 12.5l2-2.2"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
 function ic(n,c){return`<svg class="ic${c?" "+c:""}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]||""}</svg>`}
@@ -69,8 +72,14 @@ function avatar(n,cls){return`<i class="av ${cls||""}" style="background:hsl(${h
 /* ---------- data layer ---------- */
 const COLS={caps:"caps",imgs:"imgs",orgs:"orgs",items:"items",people:"people",events:"events",colls:"colls",props:"props",views:"views"};
 function ref(c,id){return S.db.doc(c+"/"+id)}
-async function save(c,obj){if(!S.db){toast("Database not available");return}try{await ref(c,obj.id).set({...obj})}catch(e){toast("Save failed: "+(e.message||e.code))}}
-async function del(c,id){try{await ref(c,id).delete()}catch(e){toast("Delete failed")}}
+/* A save is tried twice. If it still fails, the screen goes back to what is really stored and says so (roadmap 1.3). */
+async function save(c,obj){if(!S.db){toast("Database not available");return false}
+  for(let t=0;t<2;t++){try{await ref(c,obj.id).set({...obj});return true}catch(e){
+    if(t===0&&navigator.onLine!==false){await new Promise(r=>setTimeout(r,800));continue}
+    toast("Not saved ("+(navigator.onLine===false?"no connection":(e.message||e.code||"error"))+"). Showing what is stored.",7000);
+    try{const d=await ref(c,obj.id).get();const a=S[c];if(Array.isArray(a)){const i=a.findIndex(x=>x.id===obj.id);if(d.exists){const o={id:obj.id,...d.data()};if(i<0)a.push(o);else a[i]=o}else if(i>=0)a.splice(i,1);if(c==="items")S._m=null;render()}}catch(_){}
+    return false}}}
+async function del(c,id){try{await ref(c,id).delete()}catch(e){toast("Delete failed ("+(navigator.onLine===false?"no connection":"error")+")")}}
 function upsertLocal(c,obj){if(c==="items")S._m=null;if((c==="people"||c==="colls")){const ak="arch_"+c;S[ak]=(S[ak]||[]).filter(x=>x.id!==obj.id);if(obj.archivedAt){S[c]=S[c].filter(x=>x.id!==obj.id);S[ak].push(obj);return}}const a=S[c];const i=a.findIndex(x=>x.id===obj.id);if(i<0)a.push(obj);else a[i]=obj}
 async function saveItem(it){fixTime(it);if(!it.loggedAt&&!it.logged&&it.created&&Date.now()-it.created<60000)it.loggedAt=localIso();it.people=it.people||[];it.events=it.events||[];it.colls=it.colls||[];it.updated=Date.now();upsertLocal("items",it);await save("items",it);render()}
 function subscribe(){
@@ -319,7 +328,7 @@ function expHtml(it,o){
     ${row("Links",`${lk.join("")}<input class="add" data-ent="link" placeholder="Paste a link, press Enter" style="width:210px">`)}
    </div></div>
    <div class="xmeta">${k==="task"?`Logged <input type="datetime-local" data-f="loggedAt" value="${esc((it.loggedAt||"").slice(0,16))}" style="width:180px"> <button data-act="lognow" data-id="${id}">Now</button> · <span title="The daily page this task sits on. It moves forward when the task is migrated.">Logged on day <input type="date" data-f="date" value="${esc(it.date||"")}" style="width:128px"></span> · ${it.status==="done"&&it.doneAt?"Completed "+esc(fmtDT(it.doneAt)):"Due "+esc(shortDate(tday(it)))} · Migrated ${nmig(it)}×${(it.migs||[]).length?" ("+(it.migs||[]).map(m=>esc(shortDate(m.from)+"→"+shortDate(m.to))).join(", ")+")":""}`:`Logged <input type="datetime-local" data-f="loggedAt" value="${esc((it.loggedAt||"").slice(0,16))}" style="width:180px"> <button data-act="lognow" data-id="${id}">Now</button>`}</div>
-   <div class="ft"><span>Originally logged ${esc(shortDate(carriedN(it)?it.history[0]:it.date))}${carriedN(it)?" · migrated "+carriedN(it)+"× · now on "+esc(shortDate(it.date)):""}</span><span class="sp"></span>
+   <div class="ft"><span>Originally logged ${esc(shortDate(carriedN(it)?it.history[0]:it.date))}${carriedN(it)?" · moved "+carriedN(it)+"× · now on "+esc(shortDate(it.date)):""}</span><span class="sp"></span>
     ${o.insp||o.panel?"":`${canMig?`<button data-act="mig" data-id="${id}">Migrate to…</button><button data-act="drop" data-id="${id}">Drop</button>`:""}<button class="warn" data-act="delitem" data-id="${id}">Archive</button><button data-act="collapse" data-id="${id}">Close</button>`}</div></div>`;
 }
 function detailHtml(it){
@@ -358,8 +367,8 @@ async function reopenTask(it){
 function itemRow(it,o){
   o=o||{};const k=it.kind||"task",st=it.status||"open",open=S.expanded[it.id];
   const lead=leadIcon(it);
-  const car=carriedN(it)?`<span class="cb" title="Originally logged ${esc(it.history[0])}; migrated ${carriedN(it)}×">↪${carriedN(it)}</span>`:"";
-  const left=o.showDate&&k==="task"&&isOpen(it)&&tday(it)<today()?`<span class="cb" title="Due ${esc(tday(it))}; logged ${esc((it.history&&it.history[0])||it.date)}">overdue · was due ${esc(shortDate(tday(it)))}</span>`:(o.showDate&&it.date&&tday(it)!==S.date&&!(k==="task"&&isOpen(it))?`<span class="cb">${esc(shortDate(tday(it)))}</span>`:"");
+  const car=carriedN(it)?`<span class="cb" title="Originally logged ${esc(it.history[0])}; moved ${carriedN(it)}×">Moved ${carriedN(it)}×</span>`:"";
+  const left=o.showDate&&k==="task"&&isOpen(it)&&tday(it)<today()?`<span class="cb od" title="Due ${esc(tday(it))}; logged ${esc((it.history&&it.history[0])||it.date)}">Overdue · ${esc(shortDate(tday(it)))}</span>`:(o.showDate&&it.date&&tday(it)!==S.date&&!(k==="task"&&isOpen(it))?`<span class="cb">${esc(shortDate(tday(it)))}</span>`:"");
   const c=k==="event"?cleanTitle(it):{t:it.text,time:it.time};
   const lt=k==="note"&&it.loggedAt&&it.loggedAt.length>10?`<span class="tm" title="Logged ${esc(fmtDT(it.loggedAt))}">${esc(normTime(it.loggedAt.slice(11,16)))}</span>`:"";
   const onEv=k==="note"&&(it.events||[]).length?`<span class="cb" data-go="event:${esc(it.events[0])}" style="cursor:pointer" title="Attached to this event">↳ ${esc(evLabel(itemById(it.events[0])||{text:"event",date:""}))}</span>`:"";
@@ -382,7 +391,7 @@ function itemsView(items,key,defGroup,opts){
   const opt=f=>{const set=new Set();items.forEach(i=>fieldVals(i,f).forEach(v=>set.add(v)));return[...set].sort()};
   let h="";
   if(opts.tabs){const tab=S.tabs[key]||"Open";
-    h+=`<div class="seg" data-vk="${key}" style="margin:var(--s2) 0 8px">${["Open","Done","Dropped"].map(t=>`<button data-act="tab" data-v="${t}" class="${tab===t?"on":""}">${t} <span class="mute">${opts.counts[t]}</span></button>`).join("")}</div>`}
+    if(tab!=="Open")h+=quietBack("Open tasks",` data-vk="${key}"`,`data-act="tab" data-v="Open"`)+`<h2 class="quiettitle">${esc(tab)} <span class="c">${opts.counts[tab]}</span></h2>`}
   h+=`<div class="ctlp" data-vk="${key}">${opts.pre?`<div class="ctlr"><div class="ctll">Show</div><div class="ctlc">${opts.pre}</div></div>`:""}<div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="fq" placeholder="Search" value="${esc(q)}" style="width:170px">
     ${FIELDS.map(([f,l])=>{const o=opt(f);return o.length>12?`<input class="pillsel ${filt[f]?"on":""}" list="fl-${key}-${f}" data-act="filtq" data-f="${f}" placeholder="${l}…" value="${esc(filt[f]||"")}" style="width:${filt[f]?150:110}px"><datalist id="fl-${key}-${f}">${o.map(v=>`<option value="${esc(v)}"></option>`).join("")}</datalist>`:`<select class="pillsel ${filt[f]?"on":""}" data-act="filt" data-f="${f}"><option value="">${l}</option>${o.map(v=>`<option ${filt[f]===v?"selected":""}>${esc(v)}</option>`).join("")}</select>`}).join("")}</div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["table","list","board"].map(m=>`<button class="${mode===m?"on":""}" data-act="mode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
     <div class="seg" role="radiogroup" aria-label="Layout">${[["list","List"],["cards","Cards"],["board","Board"],["timeline","Timeline"]].map(([v,l])=>`<button data-act="mode" data-v="${v}" role="radio" aria-checked="${mode===v}" class="${mode===v?"on":""}">${l}</button>`).join("")}</div> <span class="mute">${mode==="board"?"Columns":"Group"}</span><select data-act="group"><option value="">${mode==="board"?"Status":"No grouping"}</option>${FIELDS.map(([f,l])=>`<option value="${f}" ${group===f?"selected":""}>${l}</option>`).join("")}</select>
@@ -427,18 +436,24 @@ const LISTS={
  lwait:{title:"Waiting for",sub:"Things you are waiting on. The due date is when to check back.",base:i=>isOpen(i)&&listOf(i)==="waiting",group:"person"},
  lsome:{title:"Someday/Maybe",sub:"Parked ideas with no day. They stay off your daily log until you make them a next action.",base:i=>i.kind==="task"&&(i.status||"open")==="open"&&i.list==="someday",group:"sphere"}
 };
+/* Quiet counts (docs/DESIGN.md): what you set aside (done, dropped, dismissed, snoozed, ignored, archived) is never a tab or a
+   section, only one line of counts at the end of the list it came from. Zero counts are left out. parts: [label, n, attributes]. */
+function quietLine(parts,attrs){const p=parts.filter(x=>x[1]);return p.length?`<p class="quiet"${attrs||""}>${p.map(([l,n,a])=>`<button class="lnk" ${a}>${esc(l)} ${n}</button>`).join(`<span aria-hidden="true">·</span>`)}</p>`:""}
+function quietBack(label,attrs,what){return`<div class="quiethead"${attrs||""}><button class="lnk" ${what}>${ic("back")}<span>${esc(label)}</span></button></div>`}
 function inRange(i,a,b){const d=tday(i);return d>=a&&d<=b}
 function overdue(i){return isOpen(i)&&tday(i)<today()}
 function pageList(k){
   const L=LISTS[k];if(!L)return"<p>Unknown list.</p>";
   const all=V().filter(L.base);const key="list-"+k;
   let items=all,opts={};
+  let tail="";
   if(L.tabs){const c={Open:0,Done:0,Dropped:0};all.forEach(i=>c[({open:"Open",done:"Done",dropped:"Dropped"})[i.status||"open"]]++);
-    const tab=S.tabs[key]||"Open";items=all.filter(i=>fieldVals(i,"status")[0]===tab);opts={tabs:1,counts:c}}
+    const tab=S.tabs[key]||"Open";items=all.filter(i=>fieldVals(i,"status")[0]===tab);opts={tabs:1,counts:c};
+    if(tab==="Open")tail=quietLine([["Done",c.Done,`data-act="tab" data-v="Done"`],["Dropped",c.Dropped,`data-act="tab" data-v="Dropped"`]],` data-vk="${key}"`)}
   const sub=typeof L.sub==="function"?L.sub():L.sub;
   const tq=k==="notes"?"":[["today","Due today"],["week","This week"],["next","Next week"],["prio","Priorities"],["overdue","Overdue"],["lnext","Next actions"],["lwait","Waiting for"],["lsome","Someday"],["tasks","All tasks"]].map(([v,l])=>{const n=V().filter(LISTS[v].base).filter(i=>v==="tasks"?isOpen(i):true).length;return`<a href="#list:${v}" class="${k===v?"on":""}">${l} <span class="mute">${n}</span></a>`}).join("");
   if(tq)opts.pre=`<div class="seg">${tq}</div>`;
-  return`<p class="mute" style="margin:0 0 4px">${esc(sub)} · ${items.length} item${items.length===1?"":"s"}</p>`+quickBar()+itemsView(items,key,L.group||"",opts);
+  return`<p class="mute lsub" style="margin:0 0 4px">${esc(sub)} · ${items.length} item${items.length===1?"":"s"}</p>`+quickBar()+itemsView(items,key,L.group||"",opts)+tail;
 }
 /* ---------- quick add ---------- */
 function quickBar(){return"";
@@ -723,7 +738,7 @@ function attentionItems(){
   const dyn=S.colls.filter(c=>c.dynamic&&(!c.lastRun||Date.now()-c.lastRun>30*864e5)).length;
   const chase=open.filter(i=>listOf(i)==='waiting'&&tday(i)<=td).sort((x,y)=>tday(x).localeCompare(tday(y)));
   const dc=dupCount(),cu=cuQueue().length,pl=p=>p.item?p.item.text:(p.kind==='merge'?'Merge duplicates':propLabel(p));
-  if(pn.length)a.push({em:'📥',n:pn.length,chip:pn.length+' in Inbox',title:'Inbox to sort',sub:pl(pn[0]),hot:1,go:'review',daily:1});
+  if(pn.length)a.push({em:'📥',n:pn.length,chip:pn.length+' in Inbox',title:'Inbox to process',sub:pl(pn[0]),hot:1,go:'review',daily:1});
   if(!V().some(i=>i.date===td))a.push({em:'📓',chip:"Today isn't set up",title:"Today isn't set up",sub:'Pull in calendar items and review the day.',hot:1,act:'setup',d:td,daily:S.date===td});
   if(dc)a.push({em:'🧹',n:dc,chip:dc+' duplicate'+(dc>1?'s':'')+' to merge',title:'Duplicates to merge',sub:'Same item logged more than once.',hot:1,act:'dupes',daily:1});
   if(od.length)a.push({em:'⏳',n:od.length,chip:od.length+' overdue',title:'Overdue',sub:od[0].text,act:'triage',k:'overdue',daily:1});
@@ -744,7 +759,7 @@ function attStripV1(){
 function attStripChips(){const a=attentionItems().filter(x=>x.daily);return a.length?`<div class='strip'>${a.map(x=>`<span class='sg${x.hot?' hot':''}' ${x.go?`data-go='${esc(x.go)}'`:`data-act='${x.act}'${x.d?` data-d='${x.d}'`:''}${x.k?` data-k='${x.k}'`:''}`}>${x.em} ${esc(x.chip)}</span>`).join('')}</div>`:''}
 function agoDays(s){return s?Math.max(0,Math.round((pd(today())-pd(String(s).slice(0,10)))/86400000)):0}
 const wkDue=()=>!S.lastWeekly||agoDays(ymd(new Date(S.lastWeekly.at)))>=7;
-const lbadge=i=>i.kind==='task'&&i.list==='waiting'?`<span class='cb' title='Waiting for'>⏳ waiting</span>`:i.kind==='task'&&i.list==='someday'?`<span class='cb'>💭 someday</span>`:'';
+const lbadge=i=>i.kind==='task'&&i.list==='waiting'?`<span class='cb' title='Waiting for'>Waiting</span>`:i.kind==='task'&&i.list==='someday'?`<span class='cb'>💭 someday</span>`:'';
 function setList(it,v){
   const was=listOf(it);
   if(v==='next')delete it.list;else it.list=v;
@@ -775,7 +790,7 @@ function pageWeekly(){
   const lw=S.lastWeekly?ymd(new Date(S.lastWeekly.at)):'';
   let h=`<p class='mute' style='margin:0 0 6px'>${lw?'Last review '+esc(shortDate(lw))+' ('+agoDays(lw)+' days ago).':'No review recorded yet.'} Work top to bottom. Each step ticks itself off as you clear it.</p>`;
   h+=`<div class='panel'>${hd(1,'Clear the Inbox',inbox,!inbox)}${inbox?`<p class='mute'>${inbox} item${inbox>1?'s':''} waiting to be confirmed, snoozed or dismissed.</p><button class='pri' data-go='review'>Open Inbox</button>`:`<p class='mute'>Inbox is clear.</p>`}</div>`;
-  h+=`<div class='panel'>${hd(2,'Loose ends: overdue or migrated 3+ times',loose.length,!loose.length)}<p class='mute' style='margin:0 0 4px'>For each one: do it, move it to Waiting for, park it as Someday, or drop it.</p>${loose.slice(0,12).map(i=>wrRow(i,nb('today','Do today')+nb('tomorrow','Tomorrow')+nb('week','This week')+nb('nextmon','Next Mon')+nb('nextweek','Next week')+nb('date','Pick date…')+nb('wait','Waiting')+nb('some','Someday')+nb('drop','Drop','warn'),(overdue(i)?'was due '+esc(shortDate(tday(i))):'')+((carriedN(i)-(i.carryAck||0))>=3?(overdue(i)?' · ':'')+'migrated '+carriedN(i)+'×':''))).join('')||`<p class='mute'>Nothing stuck.</p>`}${more(loose,12,'list:overdue')}</div>`;
+  h+=`<div class='panel'>${hd(2,'Loose ends: overdue or migrated 3+ times',loose.length,!loose.length)}<p class='mute' style='margin:0 0 4px'>For each one: do it, move it to Waiting for, park it as Someday, or drop it.</p>${loose.slice(0,12).map(i=>wrRow(i,nb('today','Do today')+nb('tomorrow','Tomorrow')+nb('week','This week')+nb('nextmon','Next Mon')+nb('nextweek','Next week')+nb('date','Pick date…')+nb('wait','Waiting')+nb('some','Someday')+nb('drop','Drop','warn'),(overdue(i)?'Overdue · '+esc(shortDate(tday(i))):'')+((carriedN(i)-(i.carryAck||0))>=3?(overdue(i)?' · ':'')+'Moved '+carriedN(i)+'×':''))).join('')||`<p class='mute'>Nothing stuck.</p>`}${more(loose,12,'list:overdue')}</div>`;
   h+=`<div class='panel'>${hd(3,'Waiting for: chase or close',wait.length,!wait.length)}${wait.slice(0,15).map(i=>wrRow(i,nb('chase','Chased, check in 1 week')+nb('tomorrow','Check tomorrow')+nb('nextweek','Check next week')+nb('date','Pick date…')+nb('done','Got it')+nb('next','Back to Next')+nb('drop','Drop','warn'),'waiting '+agoDays(loggedOf(i))+' days'+((i.people||[]).length?' · '+esc((i.people||[]).map(pname).join(', ')):'')+' · check back '+esc(shortDate(tday(i))))).join('')||`<p class='mute'>Nothing waiting.</p>`}${more(wait,15,'list:lwait')}</div>`;
   h+=`<div class='panel'>${hd(4,'Skim Someday/Maybe',some.length,!some.length)}${some.length?`<p class='mute' style='margin:0 0 4px'>Oldest first. Make one a next action if it is time, or drop it.</p>`:''}${some.slice(0,8).map(i=>wrRow(i,nb('next','Make next action')+nb('tomorrow','Do tomorrow')+nb('week','This week')+nb('date','Pick date…')+nb('drop','Drop','warn'),'parked '+agoDays(i.created?ymd(new Date(i.created)):i.date)+' days')).join('')||`<p class='mute'>Nothing parked.</p>`}${more(some,8,'list:lsome')}</div>`;
   h+=`<div class='panel'>${hd(5,'Look ahead','',false)}<p class='mute'>Next 7 days: ${aT} task${aT===1?'':'s'} and ${aE} event${aE===1?'':'s'}.</p><button data-act='wrahead'>See next week</button></div>`;
@@ -1198,7 +1213,7 @@ function sphereModal(mode,sel){
   setTimeout(()=>{const f=q("#sphnn");if(f)f.focus()},30);
 }
 /* ---------- dashboard: Needs your attention vs Needs review (maintenance sweeps) ---------- */
-const MAINT_DEF=()=>({snz:{},ign:{},skip:{},cfg:{},custom:[],declined:{},pace:5,capFmt:true,calSphere:{},domSphere:{},fitSugs:{},lastFit:"",sphereFixV:0,rv:{last:false,rel:false,ctx:false,type:false},daily:{d:"",n:{},b:{}},enrich:"suggest",lastEnrich:"",gmailGuess:{},gmailTried:{},mine:"suggest",lastMine:"",mined:[],minedSeen:[]});
+const MAINT_DEF=()=>({snz:{},ign:{},skip:{},cfg:{},custom:[],declined:{},pace:5,capFmt:true,capEnter:false,calSphere:{},domSphere:{},fitSugs:{},lastFit:"",sphereFixV:0,rv:{last:false,rel:false,ctx:false,type:false},daily:{d:"",n:{},b:{}},enrich:"suggest",lastEnrich:"",gmailGuess:{},gmailTried:{},mine:"suggest",lastMine:"",mined:[],minedSeen:[]});
 S.maint=S.maint||MAINT_DEF();
 S.dpan={att:true,rev:false};try{const x=JSON.parse(localStorage.getItem("bj_dpan")||"null");if(x)S.dpan={...S.dpan,...x}}catch(e){}
 S.dpan.rev=false;/* the review list always starts closed */
@@ -1720,12 +1735,18 @@ async function purgeArchive(){const lim=Date.now()-30*864e5;let n=0;
 function pageArchived(){
   const its=S.items.filter(i=>i.archivedAt).sort((a,b)=>b.archivedAt-a.archivedAt),pp=S.arch_people||[],cc=S.arch_colls||[];
   const left=t=>Math.max(0,30-Math.floor((Date.now()-t)/864e5))+" days left";
-  const row=(c,id,label,t)=>`<div class="it"><span class="gl">🗄</span><div class="mid"><div class="ttl">${label}</div><div class="mute dsm">Archived ${esc(shortDate(ymd(new Date(t))))} · ${left(t)}</div></div><span class="ac" style="opacity:1"><button data-act="restore" data-c="${c}" data-id="${esc(id)}">↩ Restore</button><button class="warn" data-act="purgeone" data-c="${c}" data-id="${esc(id)}">Delete now</button></span></div>`;
-  return`<p class="mute">${ARCH_MSG}</p>`+(!its.length&&!pp.length&&!cc.length?`<p class="mute">Nothing archived.</p>`:"")+
+  const row=(c,id,label,t)=>`<div class="it"><span class="gl">🗄</span><div class="mid"><div class="ttl">${label}</div><div class="mute dsm">Archived ${esc(shortDate(ymd(new Date(t))))} · ${left(t)}</div></div><span class="ac acs"><button data-act="restore" data-c="${c}" data-id="${esc(id)}">↩ Restore</button><button class="warn" data-act="purgeone" data-c="${c}" data-id="${esc(id)}">Delete now</button></span></div>`;
+  setTimeout(fillTrash,0);
+  return`<p class="mute">${ARCH_MSG}</p>`+(!its.length&&!pp.length&&!cc.length?`<p class="mute">Nothing archived.</p>`:"")+`<div id="trashbox"></div>`+
    (its.length?`<h2 class="t-body" >Items <span class="c">${its.length}</span></h2>`+its.map(i=>row("items",i.id,(i.sensitive?"🔒 Sensitive "+i.kind:esc(cleanTitle(i).t))+` <span class="mute">${esc(i.kind)} · ${esc(shortDate(i.date))}</span>`,i.archivedAt)).join(""):"")+
    (pp.length?`<h2 class="t-body" >People <span class="c">${pp.length}</span></h2>`+pp.map(p=>row("people",p.id,esc(p.name),p.archivedAt)).join(""):"")+
    (cc.length?`<h2 class="t-body" >Collections <span class="c">${cc.length}</span></h2>`+cc.map(p=>row("colls",p.id,esc(p.name),p.archivedAt)).join(""):"");
 }
+/* Deleted: soft-deleted records from the last 30 days (src/platform.ts, trash), with Restore */
+async function fillTrash(){const box=g("trashbox");if(!box||!S.trash)return;let L=[];try{L=await S.trash.list(30)}catch(e){box.innerHTML=`<p class="mute">Couldn't load deleted items.</p>`;return}
+  L=L.filter(r=>r.coll!=="drafts"&&r.coll!=="meta");if(!g("trashbox"))return;
+  const nm=r=>{const d=r.data||{};return d.text||d.name||(d.item&&d.item.text)||r.id};
+  box.innerHTML=L.length?`<h2 class="t-body">Deleted <span class="c">${L.length}</span></h2><p class="mute dsm">Kept for 30 days after you delete them.</p>`+L.map(r=>`<div class="it"><div class="mid"><div class="ttl">${esc(String(nm(r)).slice(0,120))} <span class="mute">${esc(r.coll==="items"?(r.data.kind||"item"):r.coll==="props"?"Inbox proposal":r.coll)}</span></div><div class="mute dsm">Deleted ${esc(shortDate(ymd(new Date(r.deleted_at))))}</div></div><span class="ac acs"><button data-act="trashrestore" data-c="${esc(r.coll)}" data-id="${esc(r.id)}">Restore</button></span></div>`).join(""):""}
 async function restoreOne(c,id){
   if(c==="items"){const i=S.items.find(x=>x.id===id);if(i){delete i.archivedAt;await saveItem(i)}}
   else{const x=(S["arch_"+c]||[]).find(y=>y.id===id);if(x){delete x.archivedAt;S["arch_"+c]=S["arch_"+c].filter(y=>y.id!==id);upsertLocal(c,x);await save(c,x)}}
@@ -2271,21 +2292,23 @@ function personList(){
   const sorters={name:(a,b)=>lastName(a).localeCompare(lastName(b))||firstName(a).localeCompare(firstName(b)),type:(a,b)=>ptList(a).join().localeCompare(ptList(b).join())||a.name.localeCompare(b.name),items:(a,b)=>n(b)-n(a)||a.name.localeCompare(b.name),company:(a,b)=>(a.company||"~").localeCompare(b.company||"~")||a.name.localeCompare(b.name)};
   arr.sort(sorters[P.sort]||sorters.name);if(P.dir<0)arr.reverse();
   const counts={Work:0,Personal:0,_none:0};S.people.forEach(p=>{const l=ptList(p);if(!l.length)counts._none++;l.forEach(a=>counts[a]++)});
-  let h=`<div class="row"><span class="mute">${arr.length} of ${S.people.length} people</span><span class="sp"></span><button data-go="cleanup">🧹 Clean up / review</button><button class="pri" data-act="newent" data-k="person">+ New person</button></div>
-  <div class="ctlp"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><button class="pillsel ${P.ptype?"":"on"}" data-act="ptfilt" data-v="">All <span class="mute">${S.people.length}</span></button>${[["Work","💼 Work"],["Personal","🏠 Personal"],["_none","Untyped"]].filter(([v])=>counts[v]).map(([v,l])=>`<button class="pillsel ${P.ptype===v?"on":""}" data-act="ptfilt" data-v="${v}">${l} <span class="mute">${counts[v]}</span></button>`).join("")}</div></div><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="pq" placeholder="Search people" value="${esc(P.q)}" style="width:190px"><select class="pillsel ${P.rel?"on":""}" data-act="pfsel" data-k="rel"><option value="">Relationship</option>${allRels().map(x=>`<option ${P.rel===x?"selected":""}>${esc(x)}</option>`).join("")}</select><select class="pillsel ${P.org?"on":""}" data-act="pfsel" data-k="org"><option value="">Organization</option>${[...new Set(S.people.map(p=>p.company).filter(Boolean))].sort().map(x=>`<option ${P.org===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["list","table","board"].map(m=>`<button class="${P.mode===m?"on":""}" data-act="pmode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
+  const hidden=S.people.filter(p=>p.ignored).length;
+  const tail=quietLine([["Not tracked",hidden,`data-go="data"`],["Archived",(S.arch_people||[]).length,`data-go="archived"`]]);
+  let h=`<div class="row"><span class="mute lsub">${arr.length} of ${S.people.length-hidden} people</span><span class="sp"></span><button class="lnk" data-go="cleanup">Review People</button></div>
+  <div class="ctlp"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><button class="pillsel ${P.ptype?"":"on"}" data-act="ptfilt" data-v="">All <span class="mute">${S.people.length-hidden}</span></button>${[["Work","💼 Work"],["Personal","🏠 Personal"],["_none","Untyped"]].filter(([v])=>counts[v]).map(([v,l])=>`<button class="pillsel ${P.ptype===v?"on":""}" data-act="ptfilt" data-v="${v}">${l} <span class="mute">${counts[v]}</span></button>`).join("")}</div></div><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="pq" placeholder="Search people" value="${esc(P.q)}" style="width:190px"><select class="pillsel ${P.rel?"on":""}" data-act="pfsel" data-k="rel"><option value="">Relationship</option>${allRels().map(x=>`<option ${P.rel===x?"selected":""}>${esc(x)}</option>`).join("")}</select><select class="pillsel ${P.org?"on":""}" data-act="pfsel" data-k="org"><option value="">Organization</option>${[...new Set(S.people.map(p=>p.company).filter(Boolean))].sort().map(x=>`<option ${P.org===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["list","table","board"].map(m=>`<button class="${P.mode===m?"on":""}" data-act="pmode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
    <span class="mute">Group</span><select data-act="pgroup">${[["","None"],["type","Type"],["rel","Relationship"],["company","Organization"],["letter","Last-name letter"],["open","Open tasks"]].map(([v,l])=>`<option value="${v}" ${(P.group||"")===v?"selected":""}>${l}</option>`).join("")}</select><span class="mute">Sort</span><select data-act="psort">${[["name","Last name"],["type","Type"],["items","Most mentioned"],["company","Organization"]].map(([v,l])=>`<option value="${v}" ${P.sort===v?"selected":""}>${l}</option>`).join("")}</select><button data-act="pdir">${P.dir<0?"↓":"↑"}</button><span class="sp"></span><span class="mute">${arr.length} of ${S.people.length}</span></div></div></div>`;
   const ms=mergeSuggest();
   if(ms.length&&!P.q)h+=`<div class="panel"><h2>Possible duplicates <span class="c">${ms.length}</span></h2>${ms.map(([a,b])=>`<div class="row" style="margin:3px 0"><span>${esc(a.name)} <span class="mute">→</span> <b>${esc(b.name)}</b></span><span class="sp"></span><button data-act="pmerge" data-from="${esc(a.id)}" data-to="${esc(b.id)}">Merge</button></div>`).join("")}</div>`;
-  if(!arr.length)return h+`<p class="mute">No one matches.</p>`;
+  if(!arr.length)return h+`<p class="mute">No one matches.</p>`+tail;
   const sub=p=>p.context?p.context:[p.rel,p.role,p.company].filter(Boolean).join(" · ");
   const info=p=>{const st=personStats(p);const bits=[];if(st.open.length)bits.push(st.open.length+" open");if(st.last)bits.push("last "+shortDate(st.last));if(st.open[0])bits.push("next: "+st.open[0].text.slice(0,40));return bits.join(" · ")};
   const card=p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b> <span class="mute">${n(p)}</span>${p.kind==="group"?` <span class="chip mu">group</span>`:""}<div class="mute" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(sub(p))||"&nbsp;"}${p.areaGuess&&p.area!=="Unsorted"?" <span title='Area guessed from where they appear'>~</span>":""}</div><div class="x">${esc(info(p))}</div></div></div>`;
-  if(P.mode==="board"){const gf=GK[P.group||"type"];P.group=P.group||"type";return h+`<div class="board">${gkeys(arr,gf).map(([k,a])=>`<div class="col"><h3>${esc(k)} <span class="mute">${a.length}</span></h3>${a.map(card).join("")}</div>`).join("")}</div>`}
+  if(P.mode==="board"){const gf=GK[P.group||"type"];P.group=P.group||"type";return h+`<div class="board">${gkeys(arr,gf).map(([k,a])=>`<div class="col"><h3>${esc(k)} <span class="mute">${a.length}</span></h3>${a.map(card).join("")}</div>`).join("")}</div>`+tail}
   if(P.mode==="table"){const row=p=>`<tr data-go="person:${esc(p.id)}" style="cursor:pointer"><td>${avatar(p.name)} ${esc(dispName(p))}</td><td>${esc(ptList(p).join(" + "))}</td><td>${esc(p.rel||"")}</td><td>${esc(p.company||"")}${p.role?` <span class='mute'>· ${esc(p.role)}</span>`:""}</td><td>${esc(p.email||"")}</td><td>${personStats(p).open.length||""}</td><td>${personStats(p).n}</td></tr>`;
     const body=P.group&&GK[P.group]?gkeys(arr,GK[P.group]).map(([k,a])=>`<tr><td class="bg2" colspan="8" ><b>${esc(k)}</b> <span class="mute">${a.length}</span></td></tr>`+a.map(row).join("")).join(""):arr.map(row).join("");
-    return h+`<div class="tw"><table><thead><tr><th>Name</th><th>Type</th><th>Relationship</th><th>Org · role</th><th>Email</th><th>Open</th><th>Items</th></tr></thead><tbody>${body}</tbody></table></div>`}
-  if(P.group&&GK[P.group])return h+gkeys(arr,GK[P.group]).map(([k,a])=>`<div class="gt">${esc(k)} <span class="c">${a.length}</span></div>`+a.map(card).join("")).join("");
-  return h+arr.map(card).join("");
+    return h+`<div class="tw"><table><thead><tr><th>Name</th><th>Type</th><th>Relationship</th><th>Org · role</th><th>Email</th><th>Open</th><th>Items</th></tr></thead><tbody>${body}</tbody></table></div>`+tail}
+  if(P.group&&GK[P.group])return h+gkeys(arr,GK[P.group]).map(([k,a])=>`<div class="gt">${esc(k)} <span class="c">${a.length}</span></div>`+a.map(card).join("")).join("")+tail;
+  return h+arr.map(card).join("")+tail;
 }
 function personHead(x){
   const fl=[["How I know them",x.context],["Type",ptList(x).join(", ")],["Relationship",relList(x).join(", ")],["Organizations",orgHist(x)],["Lives in",x.place],["Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:""],["Phone",x.phone]];
@@ -2356,7 +2379,7 @@ function propRow(p,tab,sel){
   else if(tab==="Dismissed")acts=`<button data-act="prest">Restore to New</button>`;
   else if(tab==="Filed for you")acts=`<span class="mute dsm">Auto-filed ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute dsm">(removed)</span>`}`;
   else acts=`<span class="mute dsm">Added to your journal</span>`;
-  return`<div class="it prow${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}">${tab==="New"?`<input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select">`:""}<div class="mid">${propTitleLine(p)}${metaBits||srcLink?`<div class="mute dsm">${esc(metaBits)}${srcLink}</div>`:""}${propExtras(p)}</div>${tab==="New"?propQuick(p):""}<div class="pact">${acts}</div></div>`}
+  return`<div class="it prow${S.pOpen===p.id?" qopen":""}${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}">${tab==="New"?`<input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select">`:""}<div class="mid">${propTitleLine(p)}${metaBits||srcLink?`<div class="mute dsm">${esc(metaBits)}${srcLink}</div>`:""}${propExtras(p)}</div>${tab==="New"?propQuick(p):""}<div class="pact">${acts}</div></div>`}
 function pageReview(){
   const tab=S.inboxTab||"New",sel=S.inboxSel=S.inboxSel||{},td=today();
   const sets={New:inboxNew(),Snoozed:S.props.filter(p=>p.status==="snoozed"&&(p.snoozeUntil||"")>td),Dismissed:S.props.filter(p=>p.status==="rejected"),Confirmed:S.props.filter(p=>p.status==="accepted"&&!p.auto),"Filed for you":S.props.filter(p=>p.status==="accepted"&&p.auto)};
@@ -2365,11 +2388,12 @@ function pageReview(){
   const ps=sets[tab].slice().sort(grouped?(a,b)=>(a.date||"").localeCompare(b.date||"")||kord(a)-kord(b)||tmv(a)-tmv(b):(a,b)=>(b.created||0)-(a.created||0)).slice(0,grouped?9999:60);
   const ls=S.lastSweep?"Last sweep "+fmtDT(new Date(S.lastSweep.at).toISOString())+(S.lastSweep.n!=null?" · "+S.lastSweep.n+" new":""):"Not swept yet";
   let h=pbar([
-    {l:"Show",c:`<div class="seg">${["New","Snoozed","Dismissed","Confirmed","Filed for you"].map(t=>`<button data-act="itab" data-v="${t}" class="${tab===t?"on":""}">${t} <span class="mute">${sets[t].length}</span></button>`).join("")}</div>`},
+    ...(tab==="New"?[]:[{l:"Show",c:quietBack("Inbox","",`data-act="itab" data-v="New"`)+`<span class="mute">${esc(tab)} · ${sets[tab].length}</span>`}]),
     {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}])+`
-  <p class="mute" style="margin:4px 0 8px">Nothing the AI, calendars or imports propose is written to your journal until you confirm it, unless you turned on an auto-file rule below. Dismiss remembers your no. Snooze brings it back later.</p>`+trustPanel();
+`+trustPanel();
+  const qline=tab==="New"?quietLine(["Snoozed","Dismissed","Confirmed","Filed for you"].map(t=>[t,sets[t].length,`data-act="itab" data-v="${t}"`])):"",fin=x=>x+qline;
   if(tab==="New"&&ps.length){const n=ps.filter(p=>sel[p.id]).length;h+=`<div class="panel bulkbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="iall" ${n===ps.length?"checked":""}> Select all</label><span class="mute">${n?n+" selected":ps.length+" waiting"}</span><span class="sp"></span>${n?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n}</button><button data-act="ibulk" data-v="snooze">Snooze ${n}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n}</button>`:""}</div></div>`}
-  if(!ps.length)return h+`<p class="mute">${tab==="New"?"Inbox is clear.":"Nothing here."}</p>`;
+  if(!ps.length)return fin(h+`<p class="mute">${tab==="New"?"Inbox is clear. Nothing the AI, calendars or imports propose is written to your journal until you confirm it, unless you turned on an auto-file rule. Dismiss remembers your no; Snooze brings it back later.":"Nothing here."}</p>`);
   const card=p=>{
     if(p.kind==="add"&&p.item)return propRow(p,tab,sel);
     let btns="";
@@ -2385,11 +2409,11 @@ function pageReview(){
         h+=`<div class="panel" data-cap="${esc(cp.id)}"><div class="mute dsm">You wrote${cp.src&&cp.src.loc?" ("+esc(cp.src.loc)+")":""}</div><div class="pquote" style="white-space:pre-wrap">${esc(cp.text.slice(0,1200))}${cp.text.length>1200?"…":""}</div>
         ${S.sample?`<div class="row" style="margin-top:var(--s2)"><input class="capfix" placeholder="${busy?"Reading it again…":"Tell me what to change, e.g. make that two tasks, the second due Friday"}" style="flex:1;min-width:200px" ${busy?"disabled":""}>${S.dict?`<button data-act="capmic" title="Dictate a correction">Dictate</button>`:""}<button data-act="capfix" ${busy?"disabled":""}>${list.length&&!busy?"Revise":"Read"}</button></div>`:""}<div class="row" style="margin-top:var(--s2);gap:var(--s2);flex-wrap:wrap">${fileChips(cp.files,cp.id)}${fileAddBtns(cp.id)}</div>
         <div class="row" style="margin-top:var(--s2)"><span class="mute">${list.length} piece${list.length===1?"":"s"} to review</span><span class="sp"></span>${list.length>1?`<button class="pri" data-act="capacc">Confirm all ${list.length}</button>`:""}</div></div>`+list.map(card).join("")})}
-    ps.length=0;rest.forEach(x=>ps.push(x));if(!rest.length&&bund.size)return h}
+    ps.length=0;rest.forEach(x=>ps.push(x));if(!rest.length&&bund.size)return fin(h)}
   if(grouped){const byd=new Map();ps.forEach(p=>{const k=p.date||"—";if(!byd.has(k))byd.set(k,[]);byd.get(k).push(p)});const dayCards=a=>{let o="";const used=new Set();[["Events","event"],["Tasks","task"],["Notes","note"]].forEach(([l,k])=>{const arr=a.filter(q=>q.kind==="add"&&q.item&&(q.item.kind||"note")===k);if(!arr.length)return;arr.forEach(q=>used.add(q.id));o+=`<div class="panel"><h2>${l} <span class="c">${arr.length}</span></h2>${arr.map(card).join("")}</div>`});return o+a.filter(q=>!used.has(q.id)).map(card).join("")};
     byd.forEach((a,d)=>{h+=`<div class="gt">${esc(d==="—"?d:dlabel(d))} <span class="c">${a.length}</span></div>`+dayCards(a)})}
   else h+=ps.map(card).join("");
-  return h;
+  return fin(h);
 }
 async function reassignWhose(){
   let n=0;
@@ -2437,7 +2461,8 @@ function pageReviewOld(){
     <div class="row" style="margin-top:var(--s2)"><button class="pri" data-act="pacc">Accept</button>${p.item&&p.kind==="add"?`<button data-act="pedit">Edit</button>`:""}<button class="warn" data-act="prej">Reject</button><button data-act="pdismiss">Dismiss</button></div></div>`}).join("")});
   return h;
 }
-function pageSearch(){return`<p class="mute">Results for “${esc(S.q)}”</p>`+itemsView(V().filter(i=>matches(i,{},S.q)),"search","month")}
+function pageSearch(){return searchBox()+`<div id="sres">${searchResults()}</div>`}
+function searchResults(){return`<p class="mute">Results for “${esc(S.q)}”</p>`+itemsView(V().filter(i=>matches(i,{},S.q)),"search","month")}
 async function loadGoogle(){const G=window.tabulaGoogle;if(!G){S.gs={off:true};return}try{S.gs=await G.status()}catch(e){S.gs={err:true}}if(S.view==="data")paintContent()}
 function googleReturn(){try{const u=new URL(location.href),r=u.searchParams.get("google");if(!r)return;u.searchParams.delete("google");history.replaceState(null,"",u.pathname+u.search+u.hash);
   toast(({connected:"Google is connected.",denied:"Google sign-in was cancelled.",expired:"That sign-in took too long. Try Connect again.",failed:"Google sign-in didn't finish. Try again."})[r]||"",5000);location.hash="#data"}catch(e){}}
@@ -2458,7 +2483,7 @@ function pageData(){
   <div class="panel"><h2>Status</h2><p class="mute">${S.items.length} items · ${S.people.length} people · ${S.events.length} events · ${S.colls.length} collections · AI ${S.sample?"on":"off"} · connectors ${S.mcp?"on":"off"} · dictation ${S.dict?"on":"off"}</p></div>`;
 }
 /* ---------- shell: sidebar, header, router ---------- */
-const TITLES={img:"Image",images:"Images",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",review:"Inbox",weekly:"Weekly review",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
+const TITLES={more:"More",img:"Image",images:"Images",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",review:"Inbox",weekly:"Weekly review",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
 function pageTitle(){
   if(S.view==="list")return(LISTS[S.arg]||{}).title||"Tasks";
   if(S.view==="person")return pname(S.arg);if(S.view==="event"||S.view==="obj"){const x=itemById(S.arg);return x?kindName(x):"Item"}if(S.view==="coll")return cname(S.arg);
@@ -2468,13 +2493,17 @@ function gh(key,label,extra){const c=S.collapsed[key];return`<div class="gh${c?"
 function paintSide(){
   /* Four fixed sections (docs/DESIGN.md): Today, Lists, Library, Spheres. Utilities sit in the Settings menu. */
   const el=document.getElementById("side");if(document.activeElement&&document.activeElement.id==="sq")return;
+  el.innerHTML=`<div class="brand">${window.tabulaBrand?window.tabulaBrand.mark(24):""}<button class="sbtn" data-act="burger" title="Hide sidebar" aria-label="Hide sidebar">${ic("sidebar")}</button></div><input id="sq" type="search" placeholder="Search or ask" aria-label="Search everything, or press Enter to ask" value="${esc(S.q)}">`+navHtml(false);
+}
+/* The sidebar's sections. page=true draws them for the phone's More page: plain rows, Settings items as rows. */
+function navHtml(page){
   const T=V(),open=T.filter(isOpen),td=today(),pend=inboxNew().length;
   const on=(v,a)=>S.view===v&&(a==null||S.arg===a)?"on":"";
   const sphF=(S.filt["list-tasks"]||{}).sphere||"";
   const lk=(h,icon,l,n,cls,attrs)=>`<a href="${h}" class="${cls}"${attrs||""}>${icon}<span class="lbl">${l}</span>${n!=null&&n!==0?`<span class="n">${n}</span>`:""}</a>`;
-  let h=`<div class="brand">${window.tabulaBrand?window.tabulaBrand.mark(24):""}<button class="sbtn" data-act="burger" title="Hide sidebar" aria-label="Hide sidebar">${ic("sidebar")}</button></div><input id="sq" type="search" placeholder="Search" aria-label="Search everything" value="${esc(S.q)}"><div class="nav">`;
-  h+=lk("#day:"+td,ic("today"),"Today",open.filter(i=>tday(i)===td).length,["daily","month","year"].includes(S.view)?"on":"")
-    +lk("#review",ic("inbox"),"Inbox",pend,on("review"))
+  let h=`<div class="nav">`;
+  h+=(page?"":lk("#day:"+td,ic("today"),"Today",open.filter(i=>tday(i)===td).length,["daily","month","year"].includes(S.view)?"on":"")
+    +lk("#review",ic("inbox"),"Inbox",pend,on("review")))
     +lk("#weekly",ic("review"),"Review",wkDue()?"due":null,on("weekly"));
   h+=gh("lists","Lists",`<span class="pl" data-act="saveview" title="Save the current view as a list" aria-label="Save the current view as a list">${ic("plus")}</span>`);
   if(!S.collapsed.lists){
@@ -2496,15 +2525,22 @@ function paintSide(){
   if(!S.collapsed.spheres){
     h+=SPHERES.map(sp=>lk("#list:tasks",`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>`,esc(sphName(sp)),open.filter(i=>i.kind==="task"&&(i.sphere||DEFAULT_SPHERE)===sp).length,S.view==="list"&&S.arg==="tasks"&&sphF===sp?"on":"",` data-act="sphere" data-sp="${esc(sp)}"`)).join("");
   }
+  if(page){const nb=(act,l)=>`<button class="navb" data-act="${act}">${l}</button>`;
+    return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
+      +lk("#data","","Data &amp; export")+lk("#archived","","Archived",archCount())+lk("#report","","Task report")+`</div>`}
   h+=`</div><div class="sfoot"><button class="sfb" data-act="smenu" aria-haspopup="menu">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu${S.smenuOpen?" open":""}" role="menu">
     <button data-act="theme" role="menuitem">Appearance…</button>
     <button data-act="capset" role="menuitem">Capture…</button>
+    <button data-act="asstset" role="menuitem">Assistant…</button>
     ${window.tabulaAccount?`<button data-act="account" role="menuitem">Account…</button>`:""}
     <a href="#data" role="menuitem">Data &amp; export</a>
     <a href="#archived" role="menuitem">Archived${archCount()?` <span class="n">${archCount()}</span>`:""}</a>
     <a href="#report" role="menuitem">Task report</a></div></div>`;
-  el.innerHTML=h;
+  return h;
 }
+function pageMore(){return`<div class="morepage">${searchBox()}${navHtml(true)}</div>`}
+/* the phone's search box (the sidebar has its own); typing opens Search and keeps the box */
+function searchBox(){return`<input id="msq" class="mobq" type="search" placeholder="Search or ask" aria-label="Search everything, or press Enter to ask" value="${esc(S.q)}">`}
 /* row density is remembered per list (src/appearance.ts) */
 function densKey(){return S.view==="list"||S.view==="view"?"list:"+S.arg:S.view}
 function dens(){const A=window.tabulaAppearance;return A?A.density(densKey()):"comfy"}
@@ -2596,9 +2632,10 @@ function paintTop0(){
   /* Toolbar order (docs/DESIGN.md): back/forward, title, calendar range, More, New. Density lives in More. */
   {const c=document.getElementById("content");if(c){c.dataset.w=S.pw||"m";c.dataset.density=dens();c.dataset.dash=dash().small?"small":""}}
   const pw=S.pw||"m",dc=dens()==="compact";
-  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span><h1>${esc(pageTitle())}</h1>${calSeg()}<button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button><button class="pri" data-act="newitem">${newSpec().label}</button><div id="mmenu" class="menu" role="menu">`
+  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("back")}</button>`}<h1>${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button><button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button><div id="mmenu" class="menu" role="menu">`
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
+    +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
     +mi("mdmode","Show raw Markdown",S.mdMode==="markdown")
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
@@ -2624,13 +2661,13 @@ function render(){
   paintSide();paintContent();
 }
 function paintContent(){
-  const c=document.getElementById("content");
+  const c=document.getElementById("content");document.body.dataset.view=S.view;
   let body="";
   if(!S.ready&&!S.loadErr)body=`<p class="mute">Loading journal…</p>`;
   else{
     switch(S.view){case"daily":body=pageDaily();break;case"month":body=pageMonth();break;case"year":body=pageYear();break;
       case"list":body=pageList(S.arg);break;case"people":body=entityList("person");break;case"events":body=entityList("event");break;case"colls":body=entityList("coll");break;
-      case"person":case"event":case"coll":body=pageEntity(S.view);break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;default:body=pageDaily()}
+      case"person":case"event":case"coll":body=pageEntity(S.view);break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;default:body=pageDaily()}
   }
   const st=window.scrollY;
   {const tb=document.getElementById("tabbar");if(tb)tb.innerHTML=tabBar()}
@@ -2668,6 +2705,10 @@ document.addEventListener("mousedown",e=>{if(!e.target.closest(".pw"))closePick(
 document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.pick)pickMenu(e.target);
   const t=e.target;
   if(t.id==="sq"){clearTimeout(S.qt);S.qt=setTimeout(()=>{S.q=t.value.trim();if(S.q){if(S.view!=="search")S.prev=location.hash;if(location.hash!=="#search")location.hash="#search";else paintContent()}else{if(S.view==="search")location.hash=S.prev||"#dash"}},300)}
+  if(t.id==="msq"){clearTimeout(S.qt);S.qt=setTimeout(()=>{S.q=t.value.trim();
+    if(S.view==="search"){const r=g("sres");if(r)r.innerHTML=searchResults();return}
+    if(!S.q)return;S.prev=location.hash;location.hash="#search";
+    setTimeout(()=>{const n=g("msq");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},60)},300)}
   if(t.dataset.act==="pq"){S.pf=S.pf||{};S.pf.q=t.value;clearTimeout(S.pqt);S.pqt=setTimeout(()=>{const pos=t.selectionStart;paintContent();const n=document.querySelector("[data-act=pq]");if(n){n.focus();n.setSelectionRange(pos,pos)}},200);return}
   if(t.dataset.act==="evq"){S.ev=S.ev||{};S.ev.q=t.value;paintContent();const n=document.querySelector('[data-act="evq"]');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}return}
   if(t.dataset.act==="fq"){const key=t.closest("[data-vk]").dataset.vk;S.fq[key]=t.value;refreshBody(key)}
@@ -2859,7 +2900,7 @@ document.addEventListener("click",async e=>{
     case"togwhose":if(it){setWhose(it,whoseOf(it)==="other"?"mine":"other");await saveItem(it)}else if(id&&id.startsWith("p:")){const pr=S.props.find(x=>x.id===id.slice(2));if(pr&&pr.item){setWhose(pr.item,whoseOf({...pr.item,id})==="other"?"mine":"other");await save("props",pr);render()}}break;
     case"evfset":setEvf(el.dataset.k,el.dataset.v);break;
     case"duebtn":if(it){const v=el.dataset.v,t=today();it.due=v==="today"?t:v==="tomorrow"?addDays(t,1):v==="nextmon"?nextMon():v==="week"?addDays(weekStart(t),6):v==="next"?addDays(weekStart(t),13):v==="month"?ymd(new Date(pd(t).getFullYear(),pd(t).getMonth()+1,0)):null;await saveItem(it)}break;
-    case"capset":{openModal(`<h3 style="margin-top:0">Capture</h3><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_f" ${capFmtOn()?"checked":""}> Format and light edit everything I capture</label><p class="mute dsm">Every quick add and journal entry gets short paragraphs, bullets and lists, plus light fixes to grammar and spelling. Your exact words are always kept (the capture record and a copy on the note).</p><div class="row"><span class="sp"></span><button class="pri" id="cs_ok">Done</button></div>`);g("cs_f").onchange=()=>{S.maint.capFmt=g("cs_f").checked;saveMaint()};g("cs_ok").onclick=closeModal;break}
+    case"capset":{openModal(`<h3 style="margin-top:0">Capture</h3><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_f" ${capFmtOn()?"checked":""}> Format and light edit everything I capture</label><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_e" ${capEnterOn()?"checked":""}> Enter saves a capture</label><p class="mute dsm">Every quick add and journal entry gets short paragraphs, bullets and lists, plus light fixes to grammar and spelling. Your exact words are always kept (the capture record and a copy on the note). With Enter off, Enter adds a new line and ⌘↩ or Ctrl+↩ saves.</p>${(()=>{const n=journalLoose().length;return n?`<p class="row" style="gap:var(--s2)"><span class="mute dsm" style="flex:1">${n} older journal ${n===1?"entry is":"entries are"} not in the Journal collection yet.</span><button id="cs_j">Add ${n===1?"It":"Them"}</button></p>`:""})()}<div class="row"><span class="sp"></span><button class="pri" id="cs_ok">Done</button></div>`);g("cs_f").onchange=()=>{S.maint.capFmt=g("cs_f").checked;saveMaint()};g("cs_e").onchange=()=>{S.maint.capEnter=g("cs_e").checked;saveMaint()};if(g("cs_j"))g("cs_j").onclick=async()=>{const L=journalLoose(),jc=await ensureEntity("colls","Journal");for(const it of L){it.colls=[...(it.colls||[]),jc];await saveItem(it)}closeModal();toastUndo("Added "+L.length+" to Journal.",async()=>{for(const it of L){it.colls=(it.colls||[]).filter(x=>x!==jc);await saveItem(it)}})};g("cs_ok").onclick=closeModal;break}
     case"resync":resyncFromNote(el.dataset.id||id);break;
     case"unlink2":{const cur=S.items.find(i=>i.id===S.arg);if(cur&&it&&it.id!==cur.id&&await ask("Unlink “"+shortOf(it).slice(0,50)+"” from “"+shortOf(cur).slice(0,50)+"”? Both stay; only the link is removed.","Unlink")){for(const[a,b]of[[cur,it],[it,cur]]){a.events=(a.events||[]).filter(y=>y!==b.id);a.related=(a.related||[]).filter(y=>y!==b.id);await saveItem(a)}toast("Unlinked.")}break}
     case"rment":if(it){const e=el.dataset.ent,x=el.dataset.eid;if(e==="link")it.links=(it.links||[]).filter((_,n)=>n!==+x);else{const f=e==="person"?"people":e==="event"?"events":e==="rel"?"related":"colls";it[f]=(it[f]||[]).filter(y=>y!==x)}await saveItem(it)}break;
@@ -2957,6 +2998,15 @@ document.addEventListener("click",async e=>{
     case"capacc":acceptCapture(el.closest("[data-cap]").dataset.cap);break;
     case"addin":S.addIn=S.addIn===el.dataset.k?null:el.dataset.k;paintContent();break;
     case"newitem":newSpec().go();break;
+    case"ask":openAsk();break;
+    case"toask":{if(S.capLeave&&S.capDraft)S.capLeave();openAsk();break}
+    case"tocap":{const t=g("ask_in");openNew();if(t&&t.value.trim()){const c=g("cap_t");if(c){c.value=t.value;c.dispatchEvent(new Event("input",{bubbles:true}))}}break}
+    case"askundo":{const A=window.tabulaAssistant;if(!A)break;const l=await A.undo(window.tabulaBridge);toast(l?"Undone: "+l:"Nothing to undo.");el.remove();break}
+    case"asstset":openAsstSettings();break;
+    case"trashrestore":{if(!S.trash)break;try{const d=await S.trash.restore(el.dataset.c,el.dataset.id);if(d&&Array.isArray(S[el.dataset.c])){upsertLocal(el.dataset.c,{id:el.dataset.id,...d});if(el.dataset.c==="items")S._m=null}toast("Restored.");paintContent()}catch(e){toast("Couldn't restore it.")}break}
+    case"daysheet":openDaySheet();break;
+    case"swipes":{try{localStorage.setItem("bj_swipe",swipesOn()?"off":"on")}catch(_){}toast(swipesOn()?"Swipe actions are on.":"Swipe actions are off on this device.");paintTop();break}
+    case"drafts":{if(S.capDraft&&S.capLeave)S.capLeave();openDrafts();break}
     case"theme":{const A=window.tabulaAppearance;if(A)A.open();break}
     case"cal":{const v=el.dataset.v,td=today(),base=S.view==="daily"?S.date:S.view==="month"?(S.arg||monthOf(td))+"-01":S.view==="year"?(S.arg||td.slice(0,4))+"-01-01":td;
       if(v==="day"||v==="week"){S.range=v;if(S.view==="daily"){paintContent();paintTop()}else location.hash="#day:"+(base.slice(0,S.view==="month"?7:4)===td.slice(0,S.view==="month"?7:4)?td:base)}
@@ -2978,8 +3028,9 @@ document.addEventListener("click",async e=>{
   }
 });
 /* ---------- modal ---------- */
-function openModal(html,wide){const b=document.getElementById("mbox");b.classList.remove("capbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
-function closeModal(){if(!document.getElementById("modal").classList.contains("on")&&S.panel){closePanel();return}if(S.capUi&&S.capUi.rec&&S.dict){try{S.dict.stop()}catch(_){}}document.getElementById("modal").classList.remove("on");if(S.pvCancel){const f=S.pvCancel;S.pvCancel=null;f()}}
+function closeDrawer(){const sd=document.getElementById("side");if(sd)sd.classList.remove("open");const sm=document.getElementById("smenu");if(sm)sm.classList.remove("open");S.smenuOpen=false}
+function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.onclick=null;b.onchange=null;b.classList.remove("capbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
+function closeModal(){if(!document.getElementById("modal").classList.contains("on")&&S.panel){closePanel();return}if(S.capUi&&S.capUi.rec&&S.dict){try{S.dict.stop()}catch(_){}}if(S.capDraft){const d=S.capDraft;S.capDraft=null;const t=g("cap_t");if(t)d.text=t.value;if(String(d.text||"").trim())draftSave(d)}document.getElementById("modal").classList.remove("on");if(S.pvCancel){const f=S.pvCancel;S.pvCancel=null;f()}}
 document.getElementById("modal").addEventListener("mousedown",e=>{if(e.target.id==="modal")closeModal()});
 function sphereOpts(sel){return SPHERES.map(s=>`<option ${s===sel?"selected":""}>${esc(s)}</option>`).join("")}
 function multiSel(arr,sel,id){return`<select multiple id="${id}" size="4" style="min-width:200px">${arr.map(x=>`<option value="${esc(x.id)}" ${(sel||[]).includes(x.id)?"selected":""}>${esc(x.name)}</option>`).join("")}</select>`}
@@ -2993,6 +3044,19 @@ function newSpec(){const v=S.view,a=S.arg;
   if(v==="images")return{label:"+ Add images",go:()=>{const i=document.createElement("input");i.type="file";i.accept="image/*";i.multiple=true;i.onchange=async()=>{for(const f of i.files)await addImage(f,"",{});paintContent()};i.click()}};
   if(v==="month"){const ym=a||monthOf(today());return{label:"+ New",go:()=>openNew(undefined,ym===monthOf(today())?today():ym+"-01")}}
   return{label:"+ New",go:()=>openNew()}}
+/* the phone's day sheet: what the Show row and the Day/Week/Month/Year control do on a desktop */
+function openDaySheet(){
+  const d=S.view==="daily"?S.date:today();
+  openModal(`<h3 style="margin:0 0 var(--s3)">Go to</h3>
+  <div class="dsheet">${calSeg()}
+  ${S.view==="daily"?`<div class="seg"><button data-act="showrange" data-v="day" class="${S.range==="day"?"on":""}">Today</button><button data-act="showrange" data-v="week" class="${S.range==="week"?"on":""}">This Week</button><button data-act="showrange" data-v="next" class="${S.range==="next"?"on":""}">Next Week</button></div>
+  <div class="row"><span class="seg"><button data-act="day" data-n="-1" aria-label="Previous day">${ic("back")}</button><button data-act="day" data-n="1" aria-label="Next day">${ic("fwd")}</button></span><input type="date" value="${esc(d)}" data-act="pickday" aria-label="Go to a date"></div>
+  <p class="mute dsm">Week ${weekNo(d)} · <a href="#month:${esc(d.slice(0,7))}">${esc(MONTHS_L[pd(d).getMonth()])} log</a></p>`:""}</div>
+  <div class="row" style="margin-top:var(--s3)"><span class="sp"></span><button class="pri" id="ds_ok">Done</button></div>`);
+  g("ds_ok").onclick=closeModal;
+  const box=g("mbox");box.onclick=e=>{if(e.target.closest("[data-act=cal],[data-act=showrange],a"))setTimeout(closeModal,0)};
+  box.onchange=e=>{if(e.target.closest("[data-act=pickday]"))setTimeout(closeModal,0)};
+}
 function openFields(){
   openModal(`<h3 style="margin-top:0">Fields</h3><div class="f"><label>Links &amp; tags</label><label><input type="checkbox" id="fl_c" ${S.fields.chips?"checked":""}> show</label><label>Detail</label><label><input type="checkbox" id="fl_d" ${S.fields.detail?"checked":""}> show</label><label>Due pill</label><label><input type="checkbox" id="fl_u" ${S.fields.due?"checked":""}> show</label></div><button class="pri" id="fl_ok">Done</button>`);
   g("fl_ok").onclick=()=>{S.fields={chips:g("fl_c").checked,detail:g("fl_d").checked,due:g("fl_u").checked};closeModal();paintContent()};
@@ -4070,6 +4134,8 @@ async function snapshot(){
 const FMT_AGGR="Be aggressive about structure: break long paragraphs into short ones of one to three sentences, one topic each; start a new paragraph whenever the topic changes; turn runs of items, steps, names, options or decisions into bullet or numbered lists; when there are three or more topics, give each a short heading; leave prose as prose only when it is one short thought.";
 const FMT_EDIT="Format and lightly edit this text. "+FMT_AGGR+" Then edit lightly: fix grammar, spelling, punctuation and capitalization, and remove filler words and false starts if it sounds dictated. Keep the writer's own words, voice, first person and meaning; never add facts or change names, dates, times or numbers. Keep Markdown markers, @mentions, #tags, URLs and [img:...] tokens exactly as written.";
 const capFmtOn=()=>S.maint&&S.maint.capFmt!==false;
+const capEnterOn=()=>!!(S.maint&&S.maint.capEnter);
+const journalLoose=()=>{const jc=(S.colls.find(c=>String(c.name).toLowerCase()==="journal")||{}).id;return S.items.filter(i=>i.journal&&!i.archivedAt&&!(jc&&(i.colls||[]).includes(jc)))};
 async function formatLight(text){if(!S.sample||!String(text||"").trim())return text;
   try{const r=await S.sample(`You edit text typed or dictated into a personal planner and journal. Reply with the edited text only, no commentary.\n\nTask: ${FMT_EDIT}\n\n<<<\n${text}\n>>>`,{modelTier:"default",cache:false});const o=(r.text||"").trim().replace(/^<<<\s*/,"").replace(/\s*>>>$/,"");return o||text}catch(e){return text}}
 /* ---------- mentions: @ links in text, a hover card for any linked thing, and an @ picker ---------- */
@@ -4161,10 +4227,10 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
 (function(){
   const css=document.createElement("style");
   css.textContent=`
-  #aiq-btn{position:fixed;z-index:25;width:24px;height:24px;padding:0;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--acc);font-size:13px;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center;box-shadow:var(--shadow)}
+  #aiq-btn{position:fixed;z-index:var(--z-card);width:24px;height:24px;padding:0;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--acc);font-size:13px;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center;box-shadow:var(--shadow)}
   #aiq-btn:hover,#aiq-btn.on{background:var(--accbg)}
   #aiq-btn.busy{opacity:.7;cursor:progress}
-  #aiq-menu{position:fixed;z-index:26;min-width:190px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:none}
+  #aiq-menu{position:fixed;z-index:var(--z-over);min-width:190px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:none}
   #aiq-menu .h{font-size:11px;color:var(--mute);padding:5px 8px 2px;text-transform:uppercase;letter-spacing:.04em}
   #aiq-menu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);padding:6px 8px;border-radius:6px;cursor:pointer;font:inherit}
   #aiq-menu button:hover{background:var(--soft)}
@@ -4338,53 +4404,122 @@ function wireDict(){
   S.dict.onFinal(({text})=>{const u=S.capUi;if(!u||!u.ta||!document.contains(u.ta))return;const t=u.ta,s=String(text||"").trim();if(!s)return;
     t.value=(t.value&&!/\s$/.test(t.value)?t.value+" ":t.value)+s;u.dictated=true;const l=g("cap_l");if(l)l.textContent="";
     t.dispatchEvent(new Event("input",{bubbles:true}));t.scrollTop=t.scrollHeight});
-  S.dict.onState(({state})=>{const u=S.capUi;if(!u)return;u.rec=state==="listening";const m=g("cap_m");if(m){m.classList.toggle("live",u.rec);m.textContent=u.rec?"Stop":"🎙 Dictate"}if(!u.rec){const l=g("cap_l");if(l)l.textContent=""}});
+  if(S.dict.onError)S.dict.onError(({code})=>{const m=code==="not-allowed"||code==="service-not-allowed"?"Dictation is blocked. Allow the microphone and speech recognition for this site. On iPhone, also turn on Settings › General › Keyboard › Enable Dictation."
+    :code==="audio-capture"?"No microphone was found."
+    :code==="network"?"Dictation needs a connection. Your words so far are kept."
+    :code==="language-not-supported"?"Dictation doesn't support this language."
+    :"Dictation stopped ("+code+"). Your words so far are kept.";toast(m,8000)});
+  S.dict.onState(({state})=>{const u=S.capUi;if(!u)return;u.rec=state==="listening";const m=g("cap_m");if(m){m.classList.toggle("live",u.rec);m.innerHTML=u.rec?"Stop":ic("mic")+" Dictate"}if(!u.rec){const l=g("cap_l");if(l)l.textContent=""}});
 }
-function openNew(kind,day){
+/* ---------- capture drafts: every capture autosaves; several can wait; they follow you between devices ----------
+   Stored as records in the "drafts" collection, with a copy on the device (bj_drafts) for when there is no signal.
+   A draft is removed only after its capture has been handed to the Inbox. Made offline, it waits and goes when the
+   connection returns. */
+const DRK="bj_drafts";
+function draftsLocal(){try{return JSON.parse(localStorage.getItem(DRK)||"[]")}catch(_){return[]}}
+function draftsSetLocal(a){try{localStorage.setItem(DRK,JSON.stringify(a.slice(-40)))}catch(_){}}
+function draftPutLocal(d){draftsSetLocal(draftsLocal().filter(x=>x.id!==d.id).concat([d]))}
+function draftsAll(){
+  try{const old=localStorage.getItem(CAPKEY);if(old&&old.trim()){draftPutLocal({id:uid("d"),text:old,pill:"auto",created:Date.now(),updated:Date.now()});localStorage.removeItem(CAPKEY)}}catch(_){}
+  const m=new Map();[...(S.drafts||[]),...draftsLocal()].forEach(d=>{const o=m.get(d.id);if(!o||(d.updated||0)>(o.updated||0))m.set(d.id,d)});
+  return[...m.values()].filter(d=>String(d.text||"").trim()).sort((a,b)=>(b.updated||0)-(a.updated||0))}
+async function draftSave(d){d.updated=Date.now();draftPutLocal(d);S.drafts=(S.drafts||[]).filter(x=>x.id!==d.id).concat([d]);
+  if(!S.db||navigator.onLine===false)return;
+  try{const{synced:_s,...rec}=d;await S.db.doc("drafts/"+d.id).set(rec);d.synced=true;draftPutLocal(d)}catch(_){}}
+async function draftDrop(id){draftsSetLocal(draftsLocal().filter(x=>x.id!==id));S.drafts=(S.drafts||[]).filter(x=>x.id!==id);
+  if(S.db){try{await S.db.doc("drafts/"+id).delete()}catch(_){}}}
+function subscribeDrafts(){if(!S.db)return;
+  S.db.collection("drafts").onSnapshot(snap=>{S.drafts=snap.docs.map(d=>({id:d.id,...d.data()}));
+    const ids=new Set(S.drafts.map(d=>d.id));draftsSetLocal(draftsLocal().filter(x=>ids.has(x.id)||!x.synced));
+    const b=g("cap_dr");if(b&&S.capDraft)b.outerHTML=draftBtn(S.capDraft.id);
+    sendWaiting()},()=>{})}
+function draftBtn(cur){const n=draftsAll().filter(d=>d.id!==cur).length;return n?`<button type="button" id="cap_dr" class="lnk" data-act="drafts">Drafts <span class="n">${n}</span></button>`:`<span id="cap_dr"></span>`}
+/* hand a capture to the Inbox: exactly what Save and Process (raw: Save Only) did before drafts existed */
+async function sendCapture(D){const text=String(D.text||"").trim();if(!text)return;
+  const day=D.day||today(),sph=D.sphereSet?(D.sphere||undefined):undefined,pill=D.pill||"auto",files=D.files||[],dictated=!!D.dictated;
+  const jr=pill==="journal"||(pill==="auto"&&journalish(text));
+  if(jr||(pill==="note"&&journalish(text))){await captureJournal(text,{day,sphere:sph,dictated,files,ai:!!(jr&&!D.raw&&S.sample)});return}
+  await captureToInbox(text,day,sph,dictated,pill==="auto"?undefined:pill,files)}
+let SENDING=false;
+async function sendWaiting(){if(SENDING||navigator.onLine===false||!S.ready)return;
+  /* waiting: made here with no connection. incoming: sent from outside the app (capture-in) asking to be processed;
+     claimed first (status "sending") so a second open device leaves it alone */
+  const mine=new Set(draftsLocal().map(d=>d.id)),w=draftsAll().filter(d=>(d.status==="waiting"&&mine.has(d.id))||d.status==="incoming");if(!w.length)return;
+  SENDING=true;let n=0;
+  try{for(const d of w){try{if(d.status==="incoming"){d.status="sending";await draftSave(d)}await sendCapture(d);await draftDrop(d.id);n++}catch(_){}}}finally{SENDING=false}
+  if(n)toast(n===1?"Sent the capture that was waiting for a connection.":"Sent "+n+" captures that were waiting for a connection.",5000)}
+window.addEventListener("online",()=>sendWaiting());
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&S.capDraft&&String(S.capDraft.text||"").trim())draftSave(S.capDraft)});
+window.addEventListener("pagehide",()=>{if(S.capDraft&&String(S.capDraft.text||"").trim())draftPutLocal({...S.capDraft,updated:Date.now()})});
+function openDrafts(){
+  const L=draftsAll();
+  const row=d=>{const t=String(d.text).trim(),first=t.split("\n")[0].slice(0,90),w=wordsOf(t);
+    return`<div class="drow"><button type="button" class="drop-open" data-did="${esc(d.id)}"><span class="dt">${esc(first)}</span><span class="dm">${esc(rel(ymd(new Date(d.updated||d.created||Date.now()))))} · ${w} word${w===1?"":"s"}${d.status==="waiting"?' · <span class="od">Waiting to send</span>':""}</span></button><button type="button" class="lnk" data-del="${esc(d.id)}" aria-label="Delete draft">Delete</button></div>`};
+  openModal(`<div class="row" style="margin-bottom:var(--s2)"><h3 style="margin:0;flex:1">Drafts</h3><button type="button" class="lnk" id="dr_x" aria-label="Close">${ic("close")}</button></div>
+  ${L.length?`<div class="drows">${L.map(row).join("")}</div>`:`<p class="mute">No drafts. Anything you start in Capture is kept here until you save it.</p>`}
+  <div class="row" style="margin-top:var(--s3)"><span class="sp"></span><button class="pri" id="dr_new">New Capture</button></div>`);
+  g("dr_x").onclick=closeModal;g("dr_new").onclick=()=>openNew();
+  g("mbox").querySelectorAll("[data-did]").forEach(b=>b.onclick=()=>openNew(undefined,undefined,b.dataset.did));
+  g("mbox").querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{const d=draftsAll().find(x=>x.id===b.dataset.del);if(!d)return;await draftDrop(d.id);openDrafts();toastUndo("Draft deleted.",async()=>{delete d.synced;await draftSave(d);if(g("dr_new"))openDrafts()})});
+}
+function openNew(kind,day,draftId){
   const d0=day||(S.view==="daily"?S.date:today());
-  let pill=["task","event","note","journal"].includes(kind)?kind:"auto";
-  let draft="";try{draft=localStorage.getItem(CAPKEY)||""}catch(_){}
-  const P=[["auto","Auto"],["task","Task"],["event","Event"],["note","Note"],["journal","Journal entry"]];
-  const PH={auto:"Type or dictate anything.\n\nA short line (“Starbucks 7–12 with Jen”) becomes a task, event or note. A longer ramble is saved whole as a journal entry, then sorted into events, tasks and notes.",task:"A task, due date, people…",event:"Event, date and time, people…",note:"A note or idea. Markdown works: - bullets, 1. numbers, ## headings.",journal:"Talk or type as long as you like. I'll save it whole, tag the people in it, then pull out events, tasks and notes for your Inbox."};
-  openModal(`<div class="row" style="margin-bottom:6px"><h3 style="margin:0;flex:1">Capture</h3><button type="button" id="cap_x" class="lnk" aria-label="Close">✕</button></div>
+  const D=(draftId&&draftsAll().find(x=>x.id===draftId))||{id:uid("d"),created:Date.now(),text:"",pill:["task","event","note","journal"].includes(kind)?kind:"auto",day:d0};
+  if(D.status==="waiting")delete D.status;
+  let pill=D.pill==="journal"?"auto":(D.pill||"auto");
+  /* no "Journal entry" type: a long entry is a note, filed in the built-in Journal collection (decision 2026-12-01) */
+  const P=[["auto","Auto"],["task","Task"],["event","Event"],["note","Note"]];
+  const PH={auto:"Type or dictate anything.\n\nA short line (“Starbucks 7–12 with Jen”) becomes a task, event or note. A longer entry is saved whole as a note in your Journal collection, then processed into events, tasks and notes.",task:"A task, due date, people…",event:"Event, date and time, people…",note:"A note or idea. Markdown works: - bullets, 1. numbers, ## headings.",journal:"Talk or type as long as you like. I'll save it whole, tag the people in it, then pull out events, tasks and notes for your Inbox."};
+  openModal(`<div class="row" style="margin-bottom:6px;gap:var(--s3)"><div class="seg capask"><button type="button" class="on" aria-pressed="true">Capture</button><button type="button" data-act="toask">Ask</button></div><span class="sp"></span>${draftBtn(D.id)}<button type="button" id="cap_x" class="lnk" aria-label="Close and keep as a draft">${ic("close")}</button></div>
   <div class="cap-pills" id="cap_p">${P.map(([v,l])=>`<button type="button" data-p="${v}" class="${pill===v?"on":""}">${l}</button>`).join("")}</div>
   <textarea id="cap_t" placeholder="${esc(PH[pill])}" autocomplete="off"></textarea>
   <div class="cap-live" id="cap_l"></div>
-  <label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)"><input type="checkbox" id="cap_fmt" ${capFmtOn()?"checked":""}> Format and light edit</label>
+  <div class="row" style="gap:var(--s3);flex-wrap:wrap"><label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)"><input type="checkbox" id="cap_fmt" ${capFmtOn()?"checked":""}> Format and light edit</label><label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)" title="Off: Enter adds a new line, and ⌘↩ or Ctrl+↩ saves. On: Enter saves, and Shift+Enter adds a new line."><input type="checkbox" id="cap_ent" ${capEnterOn()?"checked":""}> Enter to Submit</label></div>
   <div class="row cap-files" id="cap_f" style="gap:var(--s2);flex-wrap:wrap;margin:4px 0"></div>
-  <div class="cap-bar">${S.dict?`<button type="button" id="cap_m" class="cap-mic">🎙 Dictate</button>`:""}<span class="cap-hint" id="cap_h"></span><span class="sp"></span><span class="cap-hint" id="cap_n"></span></div>
-  <div class="row cap-go"><button class="pri" id="cap_ok">Add</button><button type="button" id="cap_raw" title="Save the text exactly as a note, without sorting it">Save only, no sorting</button><span class="sp"></span><button type="button" id="cap_c">Cancel</button></div>
-  <div class="cap-opts"><label>Day</label><input type="date" id="n_d" value="${d0}"><label>Sphere</label><select id="n_s" onchange="this.dataset.set=1"><option value="">Pick automatically</option>${SPHERES.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div>`,1);
+  <div class="cap-bar">${S.dict?`<button type="button" id="cap_m" class="cap-mic">${ic("mic")} Dictate</button>`:""}<span class="cap-hint" id="cap_h"></span><span class="sp"></span><span class="cap-hint" id="cap_n"></span></div>
+  <div class="row cap-go"><button class="pri" id="cap_ok">Add</button><button type="button" id="cap_raw" title="Save the text exactly as a note, without processing it">Save Only</button><span class="sp"></span><button type="button" id="cap_c">Close</button></div>
+  <div class="cap-opts"><label>Day</label><input type="date" id="n_d" value="${esc(D.day||d0)}"><label>Sphere</label><select id="n_s"><option value="">Pick automatically</option>${SPHERES.map(x=>`<option ${D.sphereSet&&D.sphere===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div>`,1);
   g("mbox").classList.add("capbox");
+  S.capDraft=D;
   g("cap_fmt").onchange=()=>{S.maint.capFmt=g("cap_fmt").checked;saveMaint()};
-  const ta=g("cap_t"),ui=S.capUi={rec:false,dictated:false,ta,files:[]};
+  g("cap_ent").onchange=()=>{S.maint.capEnter=g("cap_ent").checked;saveMaint();refresh();ta.focus()};
+  const ta=g("cap_t"),ui=S.capUi={rec:false,dictated:!!D.dictated,ta,files:(D.files||[]).slice()};
+  /* autosave: the device copy right away, the account copy after a short pause */
+  let tl=null,tr=null,saved=false;
+  const sync=()=>{D.text=ta.value;D.pill=pill;D.day=g("n_d").value||d0;D.sphere=g("n_s").value;D.sphereSet=!!g("n_s").dataset.set||!!D.sphereSet;D.dictated=ui.dictated;D.files=ui.files.slice()};
+  const autosave=()=>{sync();clearTimeout(tl);clearTimeout(tr);if(!D.text.trim())return;
+    tl=setTimeout(()=>{D.updated=Date.now();draftPutLocal(D);if(!saved){saved=true;refresh()}},250);
+    tr=setTimeout(()=>draftSave(D),1500)};
   const paintFiles=()=>{const box=g("cap_f");box.innerHTML=ui.files.map(f=>`<span class="chip">${esc(f.name)} <button type="button" class="lnk" data-i="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">×</button></span>`).join("")+(attachMode()==="app"?`<button type="button" class="lnk" id="cap_att">Attach File</button><input type="file" id="cap_fi" multiple hidden>`:"")+`<button type="button" class="lnk" id="cap_lk">Add Link</button>`;
-    box.onclick=async e=>{const x=e.target.closest("button");if(!x)return;if(x.dataset.i){ui.files=ui.files.filter(f=>f.id!==x.dataset.i);paintFiles();return}
+    box.onclick=async e=>{const x=e.target.closest("button");if(!x)return;if(x.dataset.i){ui.files=ui.files.filter(f=>f.id!==x.dataset.i);paintFiles();autosave();return}
       if(x.id==="cap_att"){g("cap_fi").click();return}
-      if(x.id==="cap_lk"){const u=await askText("Link to the file (Google Drive, Evernote, or any web address):","https://");const f=u&&fileFromLink(u);if(u&&!f)toast("That doesn't look like a web address.");else if(f){ui.files.push(f);paintFiles()}}};
-    const fi=g("cap_fi");if(fi)fi.onchange=async()=>{const fs=[...fi.files];fi.value="";for(const f of fs){const r=await fileFromUpload(f);if(r)ui.files.push(r)}paintFiles()}};
+      if(x.id==="cap_lk"){const u=await askText("Link to the file (Google Drive, Evernote, or any web address):","https://");const f=u&&fileFromLink(u);if(u&&!f)toast("That doesn't look like a web address.");else if(f){ui.files.push(f);paintFiles();autosave()}}};
+    const fi=g("cap_fi");if(fi)fi.onchange=async()=>{const fs=[...fi.files];fi.value="";for(const f of fs){const r=await fileFromUpload(f);if(r)ui.files.push(r)}paintFiles();autosave()}};
   paintFiles();
   wireDict();
   const refresh=()=>{const t=ta.value,w=wordsOf(t),jr=pill==="journal"||(pill==="auto"&&journalish(t));
-    ta.placeholder=PH[pill];g("cap_n").textContent=w?w+" word"+(w===1?"":"s"):"";
-    g("cap_ok").textContent=jr?(S.sample?"Save entry & sort":"Save entry"):"Add";
-    g("cap_h").textContent=!t.trim()?(S.dict?"":"Tip: tap the 🎙 key on your keyboard to dictate."):jr?(S.sample?"Saved whole as a journal entry. Events, tasks and notes in it go to your Inbox.":"Saved whole as a journal entry."):pill==="auto"?"Quick add: I'll work out whether it's a task, event or note.":"";
+    ta.placeholder=PH[pill];const sk=matchMedia("(pointer:coarse)").matches?"":capEnterOn()?"Enter saves":/Mac|iPhone|iPad/.test(navigator.platform||"")?"⌘↩ saves":"Ctrl+↩ saves";
+    g("cap_n").textContent=[w?w+" word"+(w===1?"":"s"):"",t.trim()&&saved?"Draft saved":"",sk].filter(Boolean).join(" · ");
+    g("cap_ok").textContent=S.sample?"Save and Process":jr?"Save entry":"Add";
+    g("cap_h").textContent=!t.trim()?"You can also tap the microphone key on your keyboard to dictate.":jr?(S.sample?"Saved whole in your Journal. Events, tasks and notes in it go to your Inbox.":"Saved whole in your Journal."):pill==="auto"?"Quick add: I'll work out whether it's a task, event or note.":"";
     g("cap_raw").style.display=(t.trim()&&jr&&S.sample)?"":"none"};
-  if(draft){ta.value=draft}
-  refresh();if(draft)g("cap_h").textContent="Restored your unsent draft.";
-  let tm=null;ta.addEventListener("input",()=>{refresh();clearTimeout(tm);tm=setTimeout(()=>{try{ta.value.trim()?localStorage.setItem(CAPKEY,ta.value):localStorage.removeItem(CAPKEY)}catch(_){}},250)});
-  g("cap_p").onclick=e=>{const b=e.target.closest("button[data-p]");if(!b)return;pill=b.dataset.p;[...g("cap_p").children].forEach(x=>x.classList.toggle("on",x===b));refresh();ta.focus()};
-  const submit=async raw=>{const text=ta.value.trim();if(!text)return;clearTimeout(tm);
-    const day=g("n_d").value||d0,sph=g("n_s").dataset.set?(g("n_s").value||undefined):undefined;
-    const jr=pill==="journal"||(pill==="auto"&&journalish(text));
-    try{localStorage.removeItem(CAPKEY)}catch(_){}
-    const dictated=ui.dictated,files=ui.files.slice();closeModal();
-    if(jr||(pill==="note"&&journalish(text))){await captureJournal(text,{day,sphere:sph,dictated,files,ai:!!(jr&&!raw&&S.sample)});return}
-    if(pill==="auto"){await captureToInbox(text,day,sph,dictated,undefined,files);return}
-    await captureToInbox(text,day,sph,dictated,pill,files)};
+  if(D.text){ta.value=D.text;saved=true}
+  refresh();
+  ta.addEventListener("input",()=>{refresh();autosave()});
+  g("n_d").onchange=autosave;g("n_s").onchange=()=>{g("n_s").dataset.set=1;autosave()};
+  g("cap_p").onclick=e=>{const b=e.target.closest("button[data-p]");if(!b)return;pill=b.dataset.p;[...g("cap_p").children].forEach(x=>x.classList.toggle("on",x===b));refresh();autosave();ta.focus()};
+  const submit=async raw=>{if(ui.rec&&S.dict)S.dict.stop();sync();if(!D.text.trim())return;clearTimeout(tl);clearTimeout(tr);
+    D.raw=raw;S.capDraft=null;closeModal();
+    if(navigator.onLine===false){D.status="waiting";await draftSave(D);toast("No connection. It's kept in Drafts and will be processed when you're back online.",6000);return}
+    draftPutLocal({...D,updated:Date.now()});
+    try{await sendCapture(D);await draftDrop(D.id)}
+    catch(e){D.status="waiting";await draftSave(D);toast("Couldn't process it. It's kept in Drafts and will be tried again.",6000)}};
   g("cap_ok").onclick=()=>submit(false);g("cap_raw").onclick=()=>submit(true);
-  g("cap_c").onclick=g("cap_x").onclick=()=>{clearTimeout(tm);const keep=ta.value.trim();try{keep?localStorage.setItem(CAPKEY,ta.value):localStorage.removeItem(CAPKEY)}catch(_){}closeModal();if(keep)toast("Draft kept. It will be here when you tap + again.",3500)};
-  ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){const t=ta.value;if(e.metaKey||e.ctrlKey||(!e.shiftKey&&pill!=="journal"&&!/\n/.test(t)&&!journalish(t))){e.preventDefault();submit(false)}}});
+  g("cap_c").onclick=g("cap_x").onclick=()=>{if(ui.rec&&S.dict)S.dict.stop();sync();clearTimeout(tl);clearTimeout(tr);S.capDraft=null;closeModal();
+    if(D.text.trim()){draftSave(D);toast("Kept in Drafts.",3000)}else if(draftId)draftDrop(D.id)};
+  S.capLeave=()=>{if(ui.rec&&S.dict)S.dict.stop();sync();clearTimeout(tl);clearTimeout(tr);if(D.text.trim())draftSave(D);S.capDraft=null};
+  /* Enter adds a new line, so a long entry is never saved by accident; ⌘↩ or Ctrl+↩ saves. "Enter to Submit" restores the old habit (Shift+Enter then adds the new line). */
+  ta.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.isComposing)return;if(e.metaKey||e.ctrlKey||(capEnterOn()&&!e.shiftKey)){e.preventDefault();submit(false)}});
   const mic=g("cap_m");
   if(mic)mic.onclick=()=>{if(ui.rec){S.dict.stop();return}ta.focus();S.dict.start().catch(err=>{const c=err&&err.code;if(c==="not_granted")toast("Microphone access was declined.");else if(c!=="dismissed")toast("Couldn't start dictation.")})};
   ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);
@@ -4396,14 +4531,15 @@ async function captureJournal(text,o){
   const title=sent||(first.slice(0,70)+(first.length>70?"…":""))||"Journal entry";
   const it={id:uid("i"),kind:"note",text:title,detail:text,date:day,sphere:o.sphere||DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),history:[],journal:true,...(text!==raw?{original:raw}:{}),src:{name:"Journal entry",loc:o.dictated?"dictated":"typed"}};if(o.files&&o.files.length)it.files=o.files;
   if(day===today())it.loggedAt=localIso();
+  try{const jc=await ensureEntity("colls","Journal");if(!it.colls.includes(jc))it.colls.push(jc)}catch(_){}
   await saveItem(it);await autoTag(it);
-  if(!o.ai){toast("Journal entry saved");return}
-  toast("Saved. Sorting out events, tasks and notes…",30000);
+  if(!o.ai){toast("Saved in your Journal");return}
+  toast("Saved. Processing it into events, tasks and notes…",30000);
   const lo=addDays(day,-10),hi=addDays(day,45);
   const evs=V().filter(i=>i.kind==="event"&&i.date>=lo&&i.date<=hi).slice(0,120);
   let res=null;
   try{res=await engineRun({type:"journal",text,day,events:evs,what:"a spoken or typed journal entry"})}
-  catch(e){toast("Saved. Sorting didn't work ("+((e&&e.code)||"error")+"), but the entry is safe.",6000);return}
+  catch(e){toast("Saved. Processing didn't work ("+((e&&e.code)||"error")+"), but the entry is safe.",6000);return}
   res=res||{outputs:[]};
   if(res.title)it.text=res.title.slice(0,100);
   if(!o.sphere&&SPHERES.includes(res.sphere))it.sphere=res.sphere;
@@ -4441,19 +4577,116 @@ document.addEventListener("toggle",e=>{if(e.target&&e.target.classList&&e.target
 })();
 
 /* ---------- phone helpers ---------- */
+document.addEventListener("click",e=>{
+  if(!window.matchMedia("(max-width:700px)").matches)return;
+  const open=[...document.querySelectorAll(".menu.open")];if(!open.length||e.target.closest(".menu"))return;
+  if(e.target.closest("[data-act=mmore],[data-act=smenu],[data-act=imenu]"))return;
+  e.preventDefault();e.stopImmediatePropagation();open.forEach(m=>m.classList.remove("open"));S.smenuOpen=false},true);
+/* ---------- the assistant: Ask (docs/product/plan-mobile-and-assistant.md, Part 3) ----------
+   One conversation per visit (kept while the app is open; Save as Note keeps it for good). Commands come from
+   src/commands.ts through window.tabulaAssistant; the app's functions go to them as window.tabulaBridge. */
+function askCtx(){const it=(S.sel&&itemById(S.sel))||((S.view==="obj"||S.view==="event")&&itemById(S.arg));
+  return["Today is "+WDL[pd(today()).getDay()]+", "+today()+".","On screen: "+(pageTitle()||S.view)+(S.view==="daily"?" ("+S.date+")":""),it?"Selected item: "+it.id+" ("+it.kind+") “"+String(it.text||"").slice(0,80)+"”":""].filter(Boolean).join("\n")}
+function askLog(html){const A=S.ask;A.log.push(html);const L=g("ask_log");if(L){const h=L.querySelector(".askhint");if(h)h.remove();L.insertAdjacentHTML("beforeend",html);L.scrollTop=L.scrollHeight}}
+function askMd(text){const out=[];let buf=[];const flush=()=>{if(buf.length){out.push(mdRender({},buf.join("\n")));buf=[]}};
+  String(text).split("\n").forEach(l=>{const m=l.match(/^\s*[-*]?\s*\[\[item:([^\]\s]+)\]\]\s*$/);const it=m&&itemById(m[1]);if(it){flush();out.push(`<div class="arow">${itemRow(it,{showDate:1})}</div>`)}else buf.push(l.replace(/\[\[item:([^\]\s]+)\]\]/g,(_,id)=>{const x=itemById(id);return x?"“"+String(x.text||"").slice(0,80)+"”":""}))});
+  flush();return out.join("")}
+function askState(){if(S.ask)return S.ask;const A=window.tabulaAssistant;if(!A)return null;
+  const send=S.asst?b=>S.asst.turn(b):async()=>({error:"The assistant isn't available here."});
+  S.ask={log:[],pending:{},busy:false};
+  const ui={text:m=>askLog(`<div class="ab">${askMd(m)}</div>`),error:m=>askLog(`<div class="ab aerr">${esc(m)}</div>`),
+    busy:(on,w)=>{S.ask.busy=on;const b=g("ask_busy");if(b){b.hidden=!on;b.textContent=w?"Looking up "+w.toLowerCase()+"…":"Thinking…"}const go=g("ask_go");if(go)go.disabled=on},
+    confirm:c=>new Promise(res=>{const id=uid("k");S.ask.pending[id]=res;askLog(`<div class="acard" data-k="${id}"><div class="ak">${c.veracross?"Touches the Veracross sphere. ":""}Nothing changes until you confirm</div><div class="av">${esc(c.summary||c.title)}</div>${c.lines.length?`<ul>${c.lines.slice(0,40).map(l=>`<li>${esc(l)}</li>`).join("")}</ul>`:""}<div class="row acbtn"><button class="pri" data-ok="${id}">Confirm</button><button data-no="${id}">Not Now</button></div></div>`)}),
+    done:(t,u)=>{askLog(`<div class="adone">${ic("check")}<span>${esc(t)}</span>${u?`<button class="lnk" data-act="askundo">Undo</button>`:""}</div>`);render()}};
+  S.ask.conv=new A.Conversation(window.tabulaBridge,send,ui);return S.ask}
+function openAsk(text,listen){
+  const A=askState();if(!A){toast("The assistant didn't load. Reload the page.");return}
+  if(S.capLeave&&S.capDraft)S.capLeave();
+  openModal(`<div class="askhead"><div class="seg capask"><button type="button" data-act="tocap">Capture</button><button type="button" class="on" aria-pressed="true">Ask</button></div><span class="sp"></span>${A.log.length?`<button type="button" class="lnk" id="ask_save">Save as Note</button><button type="button" class="lnk" id="ask_new">New Chat</button>`:""}<button type="button" class="lnk" id="ask_x" aria-label="Close">${ic("close")}</button></div>
+  <div class="asklog" id="ask_log">${A.log.join("")||`<p class="mute askhint">Ask about your tasks, events, notes and people, or say what to do. For example: “What's overdue?”, “Move the plumber task to Saturday”, “Process my inbox”.</p>`}</div>
+  <p class="mute dsm" id="ask_busy" ${A.busy?"":"hidden"}>Thinking…</p><div class="cap-live" id="cap_l"></div>
+  <div class="askin"><textarea id="ask_in" rows="1" placeholder="Ask, or say what to do" aria-label="Ask, or say what to do"></textarea>${S.dict?`<button type="button" id="cap_m" class="cap-mic" aria-label="Talk">${ic("mic")}</button>`:""}<button class="pri" id="ask_go" ${A.busy?"disabled":""}>Send</button></div>`);
+  g("mbox").classList.add("askbox");
+  const inp=g("ask_in"),L=g("ask_log");L.scrollTop=L.scrollHeight;
+  const ui=S.capUi={rec:false,dictated:false,ta:inp,files:[],askHold:!!listen};
+  wireDict();
+  const send=()=>{if(ui.rec&&S.dict)S.dict.stop();const t=inp.value.trim();if(!t||A.busy)return;inp.value="";inp.style.height="";askLog(`<div class="au">${esc(t)}</div>`);A.conv.ask(t,askCtx())};
+  g("ask_go").onclick=send;
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
+  inp.addEventListener("input",()=>{inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,160)+"px"});
+  g("ask_x").onclick=closeModal;
+  if(g("ask_new"))g("ask_new").onclick=()=>{S.ask=null;openAsk()};
+  if(g("ask_save"))g("ask_save").onclick=async()=>{const M=A.conv.messages,txt=[];M.forEach(m=>(m.content||[]).forEach(b=>{if(b.type==="text"&&b.text){const t=m.role==="user"?b.text.replace(/^<context>[\s\S]*?<\/context>\s*/,""):b.text;txt.push((m.role==="user"?"**You:** ":"")+t)}}));
+    const first=(txt[0]||"Conversation").replace(/^\*\*You:\*\* /,"").slice(0,70);const it={id:uid("i"),kind:"note",text:"Conversation: "+first,detail:txt.join("\n\n"),date:today(),sphere:DEFAULT_SPHERE,people:[],events:[],colls:[],related:[],created:Date.now(),history:[],src:{name:"Assistant",loc:"conversation"}};
+    await saveItem(it);toast("Saved as a note.")};
+  L.onclick=e=>{const ok=e.target.closest("[data-ok]"),no=e.target.closest("[data-no]");
+    if(ok||no){const id=(ok||no).dataset[ok?"ok":"no"],f=A.pending[id];if(f){delete A.pending[id];f(!!ok)}const row=(ok||no).closest(".acbtn");if(row)row.outerHTML=`<div class="mute dsm">${ok?"Confirmed.":"Not now."}</div>`;A.log=A.log.map(h=>h.includes('data-k="'+id+'"')?h.replace(/<div class="row acbtn">[\s\S]*?<\/div><\/div>$/,`<div class="mute dsm">${ok?"Confirmed.":"Not now."}</div></div>`):h);return}
+    if(e.target.closest("[data-act=edit],[data-go],a"))closeModal()};
+  const mic=g("cap_m");
+  if(mic)mic.onclick=()=>{if(ui.rec){S.dict.stop();if(ui.askHold){ui.askHold=false;setTimeout(send,50)}return}inp.focus();S.dict.start().catch(()=>toast("Couldn't start dictation."))};
+  if(text){inp.value=text;if(!listen)send()}
+  if(listen&&S.dict&&mic)setTimeout(()=>mic.click(),150);else inp.focus();
+}
+function openAsstSettings(){const m=(S.maint&&S.maint.asstMode)||"bulk";
+  openModal(`<h3 style="margin-top:0">Assistant</h3><p class="mute dsm">The assistant looks things up and opens pages at once. Changes you ask for by name run at once and can be undone.</p>
+  <label class="row" style="gap:var(--s2)"><input type="radio" name="am" value="bulk" ${m!=="always"?"checked":""}> Ask before changes to several items, or ones that are hard to undo (recommended)</label>
+  <label class="row" style="gap:var(--s2)"><input type="radio" name="am" value="always" ${m==="always"?"checked":""}> Ask before every change</label>
+  <p class="mute dsm">Anything in the Veracross sphere always asks first. Open it with the speech-bubble button, ⌘K or Ctrl+K, by pressing Enter in Search, or by holding the + button on a phone.</p>
+  <div class="row"><span class="sp"></span><button class="pri" id="as_ok">Done</button></div>`);
+  g("mbox").querySelectorAll("input[name=am]").forEach(r=>r.onchange=()=>{S.maint.asstMode=r.value;saveMaint()});g("as_ok").onclick=closeModal}
+/* ⌘K or Ctrl+K opens Ask anywhere; Enter in a search box asks the question */
+document.addEventListener("keydown",e=>{
+  if((e.metaKey||e.ctrlKey)&&!e.altKey&&e.key.toLowerCase()==="k"){e.preventDefault();openAsk();return}
+  const t=e.target;if(e.key==="Enter"&&!e.isComposing&&t&&(t.id==="sq"||t.id==="msq")&&t.value.trim()){e.preventDefault();const q=t.value.trim();openAsk(q)}});
+/* hold the + in the tab bar to talk to the assistant; a tap still opens Capture */
+(function(){let tm=null;
+  document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest("#bnav .capb");if(!b)return;clearTimeout(tm);S.capHeld=false;tm=setTimeout(()=>{S.capHeld=true;if(navigator.vibrate)navigator.vibrate(10);openAsk(undefined,true)},500)});
+  ["pointerup","pointercancel","pointerleave"].forEach(n=>document.addEventListener(n,()=>clearTimeout(tm)));
+  document.addEventListener("click",e=>{if(S.capHeld&&e.target.closest&&e.target.closest("#bnav .capb")){S.capHeld=false;e.preventDefault();e.stopImmediatePropagation()}},true);
+  document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#bnav .capb"))e.preventDefault()});
+})();
+/* ---------- touch gestures on rows (docs/DESIGN.md, Phone): each has a visible twin in the row or its … menu ----------
+   Task rows: swipe right completes, swipe left moves it on (the row's migrate button), hold opens it.
+   Inbox rows: swipe right confirms, swipe left dismisses, hold opens the … menu, a tap shows the quick fields.
+   More (…) › Swipe Actions turns swipes off on this device. */
+const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_){return true}};
+(function(){
+  let st=null,lp=null;
+  const rowOf=t=>t.closest&&t.closest("#content .it.prow,#content .it[data-id]");
+  const act=(row,sel)=>{const b=row.querySelector(sel);if(b){b.click();return true}return false};
+  document.addEventListener("touchstart",e=>{const row=rowOf(e.target);if(!row||e.touches.length>1||e.target.closest("input,select,textarea,.menu"))return;
+    const t=e.touches[0];st={row,x:t.clientX,y:t.clientY,dx:0,on:false};
+    clearTimeout(lp);lp=setTimeout(()=>{if(!st||st.on)return;const r=st.row;st=null;if(navigator.vibrate)navigator.vibrate(10);
+      if(!act(r,"[data-act=imenu]"))act(r,"[data-act=edit]")},550)},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!st)return;const t=e.touches[0],dx=t.clientX-st.x,dy=t.clientY-st.y;
+    if(!st.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){clearTimeout(lp);st=null;return}if(Math.abs(dx)<12)return;clearTimeout(lp);if(!swipesOn()){st=null;return}st.on=true}
+    st.dx=dx;st.row.classList.add("swiping");st.row.classList.toggle("sw-r",dx>0);st.row.classList.toggle("sw-l",dx<0);
+    st.row.style.transform=`translateX(${Math.max(-140,Math.min(140,dx))}px)`},{passive:true});
+  const end=()=>{clearTimeout(lp);if(!st)return;const{row,dx,on}=st;st=null;if(!on)return;
+    row.style.transform="";row.classList.remove("swiping","sw-r","sw-l");
+    const inbox=row.classList.contains("prow");
+    if(dx>90){inbox?act(row,"[data-act=pacc]"):act(row,"[data-act=cycle]")}
+    else if(dx<-90){inbox?act(row,"[data-act=prej]"):(act(row,"[data-act=qmig]")||act(row,"[data-act=edit]"))}};
+  document.addEventListener("touchend",end);document.addEventListener("touchcancel",end);
+  /* a tap on an Inbox row (not on a control) shows or hides its quick fields */
+  document.addEventListener("click",e=>{if(!window.matchMedia("(max-width:700px)").matches)return;const row=e.target.closest&&e.target.closest("#content .it.prow");
+    if(!row||e.target.closest("button,select,input,a,[data-act],.menu"))return;S.pOpen=S.pOpen===row.dataset.pid?null:row.dataset.pid;
+    document.querySelectorAll("#content .it.prow.qopen").forEach(x=>{if(x!==row)x.classList.remove("qopen")});row.classList.toggle("qopen",S.pOpen===row.dataset.pid)});
+})();
 function paintBnav(){
   /* Phone tab bar (docs/DESIGN.md): Today, Tasks, New, Inbox, More. */
   const n=document.getElementById("bnav");if(!n)return;
   const pend=(S.props||[]).filter(p=>p.status==="pending").length;
   const v=S.view;
   const tabs=[["day:"+today(),"today","Today",["daily","month","year"].includes(v)],["list:tasks","tasks","Tasks",v==="list"&&S.arg==="tasks"],["cap","plus","New",false],["review","inbox","Inbox",v==="review",pend]];
-  n.innerHTML=tabs.map(([h,i,l,a,c])=>h==="cap"?`<a href="#" class="capb" data-act="capture"><span class="i">${ic(i)}</span>${l}</a>`:`<a href="#${h}" class="${a?"on":""}"><span class="i">${ic(i)}</span>${c?`<span class="n">${c>99?"99+":c}</span>`:""}${l}</a>`).join("")+`<a href="#" data-mside="1"><span class="i">${ic("menu")}</span>More</a>`;
+  n.innerHTML=tabs.map(([h,i,l,a,c])=>h==="cap"?`<a href="#" class="capb" data-act="capture"><span class="i">${ic(i)}</span>${l}</a>`:`<a href="#${h}" class="${a?"on":""}"><span class="i">${ic(i)}</span>${c?`<span class="n">${c>99?"99+":c}</span>`:""}${l}</a>`).join("")+`<a href="#more" class="${v==="more"?"on":""}"><span class="i">${ic("menu")}</span>More</a>`;
 }
 document.addEventListener("click",e=>{
   const m=document.getElementById("mmenu");
   const t=e.target.closest("[data-act=mmore],[data-act=mctl],[data-mside]");
   if(t&&t.dataset.act==="mmore"){e.preventDefault();e.stopPropagation();if(m&&m.classList.contains("open"))m.classList.remove("open");else{paintTop0();const m2=document.getElementById("mmenu");if(m2)m2.classList.add("open")}return}
   {const sm=document.getElementById("smenu");if(sm&&sm.classList.contains("open")&&!e.target.closest("[data-act=smenu]")){S.smenuOpen=false;setTimeout(()=>sm.classList.remove("open"),0)}}
+  if(e.target.closest("#smenu"))setTimeout(closeDrawer,0);
   if(!e.target.closest("[data-act=imenu]"))document.querySelectorAll(".imenu.open").forEach(x=>setTimeout(()=>x.classList.remove("open"),0));
   if(m&&m.classList.contains("open")&&!e.target.closest("[data-act=mmore]"))setTimeout(()=>m.classList.remove("open"),0);
   if(t&&t.dataset.act==="mctl"){e.preventDefault();e.stopPropagation();S.mctl=!S.mctl;paintContent();return}
@@ -4489,13 +4722,23 @@ document.addEventListener("click",e=>{
     const p=b.closest(".ctlp"),vk=p.dataset.vk||"x",st=S.copen[vk]=S.copen[vk]||{},k=b.dataset.act==="ctlf"?"f":"v";st[k]=!st[k];
     p.classList.toggle(k==="f"?"fopen":"vopen",st[k]);b.classList.toggle("on",st[k]);b.setAttribute("aria-expanded",String(st[k]))},true);
 })();
+/* the app's functions, for the assistant's commands (src/commands.ts) */
+window.tabulaBridge={S,V:()=>V(),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
+  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,
+  get SPHERES(){return SPHERES},DEFAULT_SPHERE,
+  openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};
+/* once, on an iPhone or iPad in Safari (not installed): how to install the app to the home screen */
+setTimeout(()=>{try{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),inst=navigator.standalone||matchMedia("(display-mode: standalone)").matches;
+  if(!ios||inst||localStorage.getItem("bj_installtip"))return;localStorage.setItem("bj_installtip","1");
+  toast("Tip: install Second Thoughts on your home screen. Tap Share, then Add to Home Screen. It opens full screen, without Safari's bars.",12000)}catch(_){}},25000);
 async function boot(){
   route();
   const use=async n=>{try{return await window.claude.use(n)}catch(e){return null}};
   S.db=await use("db");
   if(!S.db){S.loadErr="Database unavailable in this view — open the journal in Claude to use it.";render();return}
-  [S.sample,S.mcp,S.dl,S.dict,S.assets]=await Promise.all([use("sample"),use("mcp"),use("downloads"),use("dictation"),use("assets")]);
-  subscribe();
+  [S.sample,S.mcp,S.dl,S.dict,S.assets,S.trash,S.asst]=await Promise.all([use("sample"),use("mcp"),use("downloads"),use("dictation"),use("assets"),use("trash"),use("assistant")]);
+  if(S.trash)setTimeout(()=>S.trash.purgeOlder(30).catch(()=>{}),20000);
+  subscribe();subscribeDrafts();
 }
 boot();
 document.addEventListener("keydown",e=>{const t=e.target;if(e.key!=="Enter"||e.isComposing||!t||!t.classList||!t.classList.contains("capfix"))return;e.preventDefault();const b=t.closest("[data-cap]");if(!b)return;const v=t.value;t.value="";reviseCapture(b.dataset.cap,v)});

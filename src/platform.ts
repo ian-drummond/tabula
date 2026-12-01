@@ -85,17 +85,54 @@ const db = {
       async set(obj: Data) {
         const d = clone(obj);
         if (!cache.has(coll)) cache.set(coll, new Map());
-        cache.get(coll)!.set(id, d);
+        const m = cache.get(coll)!, prev = m.get(id);
+        m.set(id, d);
         const { error } = await supabase.from("records").upsert({ owner: uid, coll, id, data: d, deleted_at: null }, { onConflict: "owner,coll,id" });
-        if (error) { console.error("save failed", coll, id, error); throw error; }
+        // a failed save puts the cache back, so the next snapshot shows what is really stored
+        if (error) { if (prev === undefined) m.delete(id); else m.set(id, prev); console.error("save failed", coll, id, error); throw error; }
       },
+      // soft delete: the row stays for 30 days with deleted_at set (reads skip it), so Archived › Deleted can restore it
       async delete() {
-        cache.get(coll)?.delete(id);
-        const { error } = await supabase.from("records").delete().eq("coll", coll).eq("id", id);
-        if (error) throw error;
+        const m = cache.get(coll), prev = m?.get(id);
+        m?.delete(id);
+        const { error } = await supabase.from("records").update({ deleted_at: new Date().toISOString() }).eq("coll", coll).eq("id", id);
+        if (error) { if (m && prev !== undefined) m.set(id, prev); throw error; }
         emit(coll);
       },
     };
+  },
+};
+
+/* ---------- trash: soft-deleted records, restorable for 30 days ---------- */
+const trash = {
+  async list(days = 30) {
+    const since = new Date(Date.now() - days * 864e5).toISOString();
+    const { data, error } = await supabase.from("records").select("coll,id,data,deleted_at").not("deleted_at", "is", null).gte("deleted_at", since).order("deleted_at", { ascending: false }).limit(300);
+    if (error) throw error;
+    return (data || []) as { coll: string; id: string; data: Data; deleted_at: string }[];
+  },
+  async restore(coll: string, id: string) {
+    const { data, error } = await supabase.from("records").update({ deleted_at: null }).eq("coll", coll).eq("id", id).select("data").maybeSingle();
+    if (error) throw error;
+    if (data) { if (!cache.has(coll)) cache.set(coll, new Map()); cache.get(coll)!.set(id, data.data as Data); emit(coll); }
+    return (data?.data as Data) || null;
+  },
+  async purgeOlder(days = 30) {
+    const before = new Date(Date.now() - days * 864e5).toISOString();
+    await supabase.from("records").delete().not("deleted_at", "is", null).lt("deleted_at", before);
+  },
+};
+
+/* ---------- assistant: one conversation turn through the `assistant` Edge Function ---------- */
+const assistant = {
+  async turn(body: { messages: unknown[]; tools: unknown[] }) {
+    const { data, error } = await supabase.functions.invoke("assistant", { body });
+    if (error) {
+      let msg = "The assistant isn't reachable. Check the connection, or that the assistant function is deployed.", code = "error";
+      try { const j = await (error as unknown as { context: Response }).context.json(); if (j?.error) { msg = j.error; code = j.code || code; } } catch { /* keep the generic message */ }
+      return { error: msg, code };
+    }
+    return data;
   },
 };
 
@@ -193,40 +230,69 @@ const downloads = {
   },
 };
 
-/* ---------- dictation (browser speech recognition) ---------- */
-function makeDictation() {
+/* ---------- dictation (browser speech recognition) ----------
+   iPhone Safari rarely marks a result "final" and often repeats earlier results in each event, so the old code, which kept only
+   final results, lost everything said before Stop. Here every event is read from the start of the session, results the browser
+   finished are handed on as they arrive, and whatever is still unfinished is handed on when you stop (or when the browser ends
+   the session). Errors are reported, not swallowed. */
+export function makeDictation() {
   const W = window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
   const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition;
   if (!Ctor) return null;
   type Res = { isFinal: boolean; 0: { transcript: string } };
   type SpeechRec = { continuous: boolean; interimResults: boolean; lang: string; start(): void; stop(): void;
     onresult: ((e: { resultIndex: number; results: ArrayLike<Res> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null };
-  let rec: SpeechRec | null = null, want = false;
-  const cbs = { partial: [] as ((x: { text: string }) => void)[], final: [] as ((x: { text: string }) => void)[], state: [] as ((x: { state: string }) => void)[] };
+  let rec: SpeechRec | null = null, want = false, stopped = false, done = 0, pending = "", flushed = "";
+  const cbs = { partial: [] as ((x: { text: string }) => void)[], final: [] as ((x: { text: string }) => void)[], state: [] as ((x: { state: string }) => void)[], error: [] as ((x: { code: string }) => void)[] };
   const setState = (state: string) => cbs.state.forEach((f) => f({ state }));
+  const fail = (code: string) => cbs.error.forEach((f) => f({ code }));
+  const commit = (text: string) => { const t = text.trim(); if (t) cbs.final.forEach((f) => f({ text: t })); };
+  // hand on what is still unfinished, so Stop never throws words away
+  const flush = () => { const t = pending; pending = ""; cbs.partial.forEach((f) => f({ text: "" })); commit(t); return t.trim(); };
+  // after Stop the browser may still deliver the words we already handed on; skip those and keep only what is new
+  const commitResult = (text: string) => {
+    const t = text.trim();
+    if (stopped && flushed) {
+      if (t === flushed) { flushed = ""; return; }
+      if (t.startsWith(flushed)) { const rest = t.slice(flushed.length); flushed = ""; commit(rest); return; }
+    }
+    commit(t);
+  };
   return {
     onPartial(f: (x: { text: string }) => void) { cbs.partial.push(f); return () => {}; },
     onFinal(f: (x: { text: string }) => void) { cbs.final.push(f); return () => {}; },
     onState(f: (x: { state: string }) => void) { cbs.state.push(f); return () => {}; },
+    onError(f: (x: { code: string }) => void) { cbs.error.push(f); return () => {}; },
     async start() {
-      want = true;
+      want = true; stopped = false; flushed = ""; done = 0; pending = "";
       rec = new Ctor();
       rec.continuous = true; rec.interimResults = true; rec.lang = navigator.language || "en-US";
       rec.onresult = (e) => {
         let interim = "";
-        for (let i = e.resultIndex; i < e.results.length; i++) {
+        for (let i = 0; i < e.results.length; i++) {
           const r = e.results[i];
-          if (r.isFinal) cbs.final.forEach((f) => f({ text: r[0].transcript.trim() }));
-          else interim += r[0].transcript;
+          if (i < done) continue;
+          if (r.isFinal && i === done) { commitResult(r[0].transcript); done = i + 1; }
+          else if (!r.isFinal) interim += r[0].transcript;
         }
-        if (interim) cbs.partial.forEach((f) => f({ text: interim }));
+        if (stopped) return;
+        pending = interim;
+        cbs.partial.forEach((f) => f({ text: interim }));
       };
-      rec.onerror = (e) => { if (e.error === "not-allowed") { want = false; setState("idle"); } };
-      rec.onend = () => { if (want && rec) { try { rec.start(); } catch { setState("idle"); } } else setState("idle"); };
+      rec.onerror = (e) => {
+        // "no-speech" and "aborted" are normal pauses; everything else the person should hear about
+        if (e.error === "no-speech" || e.error === "aborted") return;
+        want = false; stopped = true; flush(); setState("idle"); fail(e.error);
+      };
+      rec.onend = () => {
+        if (!stopped) flush();
+        done = 0;
+        if (want && rec) { try { rec.start(); } catch { want = false; setState("idle"); } } else setState("idle");
+      };
       rec.start();
       setState("listening");
     },
-    async stop() { want = false; try { rec?.stop(); } catch { /* ignore */ } setState("idle"); },
+    async stop() { want = false; stopped = true; flushed = flush(); try { rec?.stop(); } catch { /* ignore */ } setState("idle"); },
   };
 }
 
@@ -280,7 +346,7 @@ export async function installPlatform() {
   const { data } = await supabase.auth.getUser();
   uid = data.user?.id || "";
   const caps: Record<string, unknown> = {
-    db, sample, assets, downloads,
+    db, sample, assets, downloads, trash, assistant,
     dictation: makeDictation(),
     mcp: googleMcp, // Google Calendar and Gmail through the `google` Edge Function; Evernote not connected yet
   };

@@ -5,6 +5,15 @@ import { importZip } from "./importZip";
 import { showGate, isResetLink } from "./auth";
 import { logoMarkSvg } from "./components/logo";
 import { APP_NAME, APP_SLUG, TAGLINE } from "./brand";
+import { installDemo } from "./demo";
+import * as commands from "./commands";
+import { Conversation } from "./assistant";
+
+// the assistant layer, for the legacy app (public/legacy/app.js) to use
+(window as unknown as { tabulaAssistant: unknown }).tabulaAssistant = { ...commands, Conversation };
+
+// development only: /?demo opens the app on made-up sample data, with no sign-in (see src/demo.ts)
+const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");
 
 let started = false;
 async function start() {
@@ -13,7 +22,7 @@ async function start() {
   document.body.classList.remove("gate");
   const c = document.getElementById("content");
   if (c) c.innerHTML = `<p class="mute">Loading journal…</p>`;
-  await installPlatform();
+  if (DEMO) installDemo(); else await installPlatform();
   const w = window as unknown as { tabulaApp: boolean; tabulaImportZip: (f: File) => Promise<void> };
   w.tabulaApp = true;
   (window as unknown as { tabulaBrand: unknown }).tabulaBrand = { name: APP_NAME, slug: APP_SLUG, tagline: TAGLINE, mark: (size: number) => logoMarkSvg({ size }) };
@@ -24,6 +33,7 @@ async function start() {
 }
 
 (async () => {
+  if (DEMO) return start();
   if (!configured) return showGate("unconfigured");
   const resetting = isResetLink();
   const { data } = await supabase.auth.getSession();
@@ -35,6 +45,11 @@ async function start() {
     if (session && ev === "SIGNED_IN" && !isResetLink()) start();
   });
 })();
+
+// installed to the home screen: the service worker keeps the app's own files on the device (public/sw.js)
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}
 
 // sign-out for the app's Data page
 (window as unknown as { tabulaSignOut: () => Promise<void> }).tabulaSignOut = async () => { await supabase.auth.signOut(); location.reload(); };

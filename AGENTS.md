@@ -21,8 +21,11 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 
 - `npm ci` then `npm run build` (type-check and build). `npm run dev` for local work.
 - `npm run lint` passes; the remaining warnings are in the legacy `public/legacy/app.js`.
-- `npm run check:design` fails if a colour or font size bypasses the tokens. Run it after any interface change;
-  it must pass before a change is done.
+- `npm run check:design` fails if a colour, font size or layer (z-index) bypasses the tokens. Run it after any interface
+  change; it must pass before a change is done.
+- `npm test` runs the tests (vitest). CI runs build, lint, the design check and the tests on every pull request.
+- `npm run dev`, then open `/?demo`: the app on made-up data with no sign-in (`src/demo.ts`, dev only). Use it, at phone size,
+  to look at any interface change before calling it done.
 
 ## Code
 
@@ -31,6 +34,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Sign-in, password reset and the Account panel live in `src/auth.ts`. Messages there must never reveal whether
   an email has an account.
 - Over time, parts of `public/legacy/app.js` move into typed modules in `src/`.
+- Anything a person can do with a button should also be a command in `src/commands.ts` (name, plain description, input
+  schema, kind, and `touches` for Undo), so the assistant can do it too. The legacy app hands its functions over as
+  `window.tabulaBridge`.
+- Deletes are soft (`deleted_at`); never erase a row directly except the 30-day clean-up of deleted rows.
 
 ## Process
 
@@ -41,3 +48,4 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 
 - One small change per pull request, so each is easy to check and to undo.
 - Nothing touches existing user data without a backup first.
+- Words: "process" is the AI reading a capture and proposing items ("Save and Process"); "sort" is only for ordering a list. See `docs/DESIGN.md` Copy.

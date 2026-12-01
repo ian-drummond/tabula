@@ -6,15 +6,25 @@ Remove a line when fixed.
 - iOS builds and signing need a Mac (relevant only if the phone app uses Capacitor).
 
 ## Code
-- `npm run lint` passes with warnings, all in the legacy `public/legacy/app.js`.
-- No tests and no `npm test` script yet (`vitest` is installed).
-- Deleting a record erases it for good; the `deleted_at` column exists but is unused (soft delete is planned).
-- A failed save leaves the on-screen copy changed until reload; two devices can silently overwrite each other.
-- No offline support: nothing loads without a connection.
+- `npm run lint` passes with warnings, all in the legacy `public/legacy/app.js` (and one in `src/importZip.ts`).
+- Two devices can silently overwrite each other (roadmap 1.4). A failed save is retried once, then the screen reloads that record.
+- Offline: the app's own files and new captures work without a connection; the data itself does not load offline yet.
+- Deleted records stay in the database for 30 days (soft delete), then the app removes them in the background when it opens.
+
+## Phone and assistant (built 2026-12-01, `docs/product/plan-mobile-and-assistant.md`)
+- Nothing from that day has run on a real iPhone or against the live data; it was checked in a phone-sized browser on demo data.
+- Dictation: iPhone Safari rarely marks results final; the app now keeps interim text at Stop. If it still fails, the fallback is
+  server-side transcription with a separate speech service (needs the owner's go-ahead and a key).
+- The assistant answers in one piece (no word-by-word streaming yet). It needs the `ai_usage` migration and the `assistant` function
+  deployed; until then Ask says it isn't reachable.
+- On a phone the Inbox row's quick fields appear inline after a tap, not yet in a half sheet.
+- Hover-only row actions (pop out, edit, unlink) are still hover-only on a desktop; on touch, hold a row or open it instead.
+- The service worker serves the cached app when offline; after a deploy the first load fetches the new version (network first).
+- The people-type pills and a few older pages still use emoji.
 
 ## Process
-- No CI: build, lint and `check:design` run only when someone runs them.
-- The database schema is applied by hand in the Supabase SQL editor; there is no `supabase/config.toml`.
+- CI runs on pull requests (`.github/workflows/ci.yml`); requiring it before merge is a GitHub setting for the owner.
+- The database schema is applied by hand in the Supabase SQL editor (`supabase/config.toml` holds only function settings).
 - Connectors (Google Mail, Calendar, Evernote) cannot be set up in the app yet; the settings status shows "connectors off". Needs an OAuth edge function.
 - Compact density only changes rows, panels and tiles; some pages may still look unchanged.
 - Weekly review "Pick date…" asks for typed YYYY-MM-DD, not a date picker.

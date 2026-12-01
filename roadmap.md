@@ -6,23 +6,28 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - **(confirm)** Run `supabase functions deploy ai` so the live function uses the new name; test an AI call.
 - **(confirm)** After renaming the Vercel project, update the preview Redirect URL pattern in Supabase and in the README.
 - Decide the backup repo name (`second-thoughts-data` suggested) and create a GitHub token limited to that repo.
-- In GitHub settings, require CI to pass before merging (after 2.1 exists).
+- In GitHub settings, require CI to pass before merging (the workflow exists now: `.github/workflows/ci.yml`).
+- Merge pull request #25 (phone design, assistant, drafts, soft delete).
+- In the Supabase SQL editor, run `supabase/migrations/20261201000000_ai_usage.sql` (the daily AI counter). The assistant refuses to run
+  until it exists; the `ai` function just skips its cap.
+- Deploy the functions: `supabase functions deploy assistant`, `supabase functions deploy ai`, `supabase functions deploy capture-in`.
+  Optional secrets: `ASSISTANT_DAILY_CAP` (default 200), `AI_DAILY_CAP` (default 1000), `ASSISTANT_MODEL`, `ASSISTANT_EFFORT`.
+- For the iPhone Shortcut: set `CAPTURE_TOKEN` and `CAPTURE_OWNER`, then build the Shortcut (`docs/product/guide-iphone-shortcut.md`).
+- On the iPhone: Share › Add to Home Screen, so the app opens full screen.
 
 ## 2. Next product work (in order)
 1. Phase 0: remove leftover old-name mentions (README `tabula-data`, preview URL).
-2. 2.1 CI on every pull request (`.github/workflows/ci.yml`).
-3. 2.2 `npm test`, then tests for `firstJson`, `importZip.ts`, the `db` adapter, the backup format.
-4. 1.3 Undo and report failed saves.
-5. 1.2 Soft delete and a Trash view (menu item or existing list layout; follow the design guide).
-6. 1.1 Automatic backup to a private GitHub repo, with a tested restore.
-7. 1.4 Stop two devices overwriting each other; 2.3 migrations tracked with `supabase/config.toml`; 2.4 Dependabot.
-8. Phase 3: harden the `ai` edge function (daily cap, input validation, CORS, `deep` tier, quieter errors).
-9. Phase 4: offline (service worker, local copy, queued edits, reconnect). Not before 1.3, 1.4 and 2.2.
-10. Phone app: Option A (PWA polish) first.
+2. 2.2 more tests: `firstJson`, `importZip.ts`, the `db` adapter, the backup format (`npm test` exists; dictation and commands are covered).
+3. 1.1 Automatic backup to a private GitHub repo, with a tested restore.
+4. 1.4 Stop two devices overwriting each other; 2.3 migrations tracked with `supabase/config.toml`; 2.4 Dependabot.
+5. Assistant: stream answers; commands for people, organizations, collections, Find More and meeting summaries; server-side
+   transcription if Safari dictation stays unreliable (needs a speech service and key: owner's call).
+6. Phase 4: offline editing (local copy, queued edits, reconnect). The app shell and captures already work offline. Not before 1.4.
 
 ## 3. Not built yet
 - Today blocks: more block types (people to see, meetings summary, priorities), three-column width, saving the block layout to the account instead of the device,.
-- Style review of the rest of the app against the new "Icons over buttons" rule (People, Notes, Collections and list pages still have labelled buttons and the old filter bars).
+- Style review of the rest of the app against the new "Icons over buttons" rule (Collections, Images and the person page still have labelled buttons; some pages still use emoji such as the people-type pills).
+- Phone: the Inbox's quick fields as a proper half sheet; Notes and the note editor on a phone; spoken replies (owner said maybe later); reminders and notifications (needs the installed app).
 - Fuzzy dates in more places: daily log pages and filters still treat an approximate date as its middle day; sorting by exact time ignores them.
 - People as a story over time (see section 8 of `docs/product/smart-capture-and-sweeps.md`): the interview is just a journal note that is read and linked; make the person page lead with a timeline by default; show derived items on the original note's page; Find more for Gmail mentions.
 - LinkedIn Connections export import, and paste-a-profile, to enrich people (no logging in to LinkedIn or Facebook: against their terms and a security risk).
@@ -35,12 +40,15 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 
 ## 4. Open questions for the owner
 1. Backup repo name.
-2. Daily AI call limit.
-3. What to do with the `deep` model tier.
-4. Evernote: connect it, or leave it.
-5. App Store distribution (Option B) or home-screen install (Option A).
+2. What to do with the `deep` model tier.
+3. Evernote: connect it, or leave it.
+4. App Store distribution (Option B) or home-screen install (Option A, now built).
 
 ## 5. Verification backlog (things Claude cannot check itself)
 - Restore test of a backup into a fresh Supabase project (after 1.1).
-- Dictation behaviour on iOS Safari (Option A).
 - Sign-in links on a Vercel preview build.
+- On the iPhone, after #25 is live: dictation (say a sentence, tap Stop; the words should appear, or a message says why); Settings ›
+  Capture… opens on top; Enter makes a new line; Drafts (close Capture with text, reopen, find it under Drafts); airplane mode then
+  Save and Process (it waits, then sends); swipes on a task and an Inbox row; hold + to talk to the assistant; More page; Go to sheet.
+- The assistant against the live data: "What's overdue?", "Process my inbox", "Move <a task> to Saturday", then Undo.
+- Soft delete: delete something, find it under Archived › Deleted, Restore it.

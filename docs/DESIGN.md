@@ -36,8 +36,49 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   - a View button for layout, grouping and sorting
   - the content: Events, Tasks, Notes
   Never add panels above the content; new kinds of attention become chips in the banner.
-- **Phone**: tab bar with Today, Tasks, New, Inbox and More (More opens the sidebar). Same components, no
-  separate design.
+- **Phone**: see the Phone chapter below.
+
+## Phone
+
+The phone gets its own layout rules, not its own design: same data, components and tokens. Written so a native app
+later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobile-and-assistant.md`.
+
+- **One thumb.** What you do often sits in the bottom half. **One question per screen.** **One pop-up: the sheet.**
+  **Every gesture has a visible twin** (a swipe or long-press also exists in the … menu). **Set aside means out of sight**
+  (Quiet counts, below).
+- **Sizes.** Every control is at least `--tap` (44) tall on a touch screen; small checkboxes get an invisible 44 hit area.
+  Rows are at least `--row` (52). The tab bar is `--tabbar` plus the safe area. One phone breakpoint: 700 px.
+- **Layers** come from tokens, bottom to top: `--z-in --z-bulk --z-sticky --z-pop --z-float --z-bar --z-drawer --z-scrim
+  --z-panel --z-sheet --z-toast --z-card --z-over --z-top`. A literal `z-index` is a bug (`npm run check:design` fails).
+  Sheets and menus are always above the tab bar and the side panel; opening one closes the side panel.
+- **Tab bar:** Today, Tasks, New (centre), Inbox, More. **More opens a page** listing what the sidebar lists (search, Review,
+  Lists, Library, Spheres, Settings) as full-width rows. There is no side drawer on a phone.
+- **Top bar:** title, then … (and Ask, once built). The generic New is hidden: the tab bar's New does the same. Page-specific
+  ones (New person, New collection, Add images) stay.
+- **The sheet:** every dialog rises from the bottom with a grab handle; Capture fills the screen. Menus (…, item menus) are
+  sheets too: full width at the bottom over a scrim, rows at least 44 tall; a tap outside only closes them.
+- Use `100dvh`, not `100vh`, so sheets fit while Safari's bars show.
+- **Gestures** (each has a visible twin): on a task row, swipe right completes, swipe left moves it on (the migrate button), hold
+  opens it. On an Inbox row, swipe right confirms, swipe left dismisses, hold opens the … menu, and a tap shows the quick fields
+  (type, day, time, sphere), which are hidden otherwise. More (…) › Swipe Actions on Rows turns swipes off on that device.
+
+## Assistant (Ask)
+
+- One assistant, reached the same way everywhere: the speech-bubble button in the top bar, ⌘K or Ctrl+K, Enter in Search
+  ("Search or ask"), or holding the + in the phone's tab bar (which starts listening). Capture and Ask share one sheet with a
+  Capture | Ask switch at the top.
+- A right-hand panel on a desktop (where the Inspector sits); a tall sheet on a phone. Your words in a grey bubble on the right,
+  answers as plain text, items as normal tappable rows.
+- Buttons stay. Every button's action is a command (`src/commands.ts`); the assistant calls the same commands.
+- Changes: one you asked for by name runs and shows a line with Undo; several items, hard-to-undo changes and anything in the
+  Veracross sphere show a preview card (a plain panel, never tinted) with Confirm (primary) and Not Now. Settings › Assistant… can
+  make every change ask first.
+
+## Quiet counts
+
+Anything set aside (done, dropped, dismissed, snoozed, confirmed, filed for you, ignored, archived) never gets a tab, a section or
+a sidebar row. The list it came from ends with one quiet line of counts (`quietLine()`); zero counts are left out. Tapping a count
+shows those items, with a back link to the list. Inbox shows New only; Tasks shows Open only.
 
 ## Object pages, sweeps and suggestions
 
@@ -53,7 +94,7 @@ Added with the people, organization and sweep work. Same components, no new cont
 - **Sweeps** is a full page (not in the sidebar), reached from the attention banner's "sweep suggestions" chip, the To
   review chip's list and the weekly review. It holds the review settings (pace, background enrichment, what people review
   asks for) because they only matter to reviews. Settings that apply everywhere stay in Settings.
-- **Inbox rows** look like Today rows (time, title, Mine or Others icon, sphere) with a quick-adjust line under them (type, day, time,
+- **Inbox rows** (New only; the rest are quiet counts) look like Today rows (time, title, Mine or Others icon, sphere) with a quick-adjust line under them (type, day, time,
   sphere) and Confirm, Dismiss and a … menu (Edit, Snooze, Dismiss and Ignore) at the right. Rows are grouped by day, events
   first in time order. Checkboxes and the sticky bar at the top approve, snooze or dismiss in bulk.
 - **Suggestions** (similar item, mentioned event, found in your data, probable new person) are plain panels inside a
@@ -75,7 +116,7 @@ left (Show, Sweeps, Filter, View), controls follow it, and extras sit at the far
 
 ## Where things open
 
-| Container | Used for | Nothing else |
+| Container (on a phone, every one is a sheet) | Used for | Nothing else |
 |---|---|---|
 | Full page | Notes, people, events, meetings. ⌘I shows every property beside the page. Esc goes back. | |
 | Inspector (right panel; sheet on phone) | Tasks, so the list stays in view. ⌘↩ opens a task full page. Also: the Details beside a full page, and editing a person or collection. | |
@@ -113,6 +154,8 @@ Sensitive and Archive.
   role and where they are, an event's date, time and first lines, a collection's size and latest item), never bigger than a few
   lines. It has Open, Change (search and swap) and Remove link icons with tooltips.
 - Text boxes for notes and descriptions stay big: they grow with the text and never shrink.
+- **Capture autosaves.** Closing it (Close, ×, Escape or a tap outside) keeps the text as a draft; Drafts in Capture's header lists
+  them. Enter adds a new line; ⌘↩ or Ctrl+↩ saves (an "Enter to Submit" checkbox switches this). Buttons: Save and Process, Save Only.
 - The ✨ menu starts with **Format and light edit**; the Settings menu has **Capture…**, where formatting every capture is on by default.
 
 ## Dropdowns, menus and pickers
@@ -208,6 +251,9 @@ Surface, Default density.
 
 Plain words from the user's side: "Overdue · Nov 24", not "overdue · was due Nov 24"; "Moved 5×", not "↪5".
 Buttons say exactly what happens. Errors say what went wrong and how to fix it.
+
+**Process** is the word for the AI reading something you captured and proposing tasks, events and notes ("Save and Process",
+"process my Inbox"). **Sort** only ever means putting a list in order. Never say "sort" for the AI step.
 
 ## Checklist for any UI change
 

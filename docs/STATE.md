@@ -1,5 +1,5 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-11-30.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-01.
 
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`.
@@ -15,19 +15,38 @@ The one living status file. Rewrite at the end of every session that changes cod
 - Working rule added: fix the general logic, not the instance; examples go in `docs/product/capture-examples.md`.
 
 ## In progress
-- Waiting for the owner to test PR 14's features on the live app. Nothing has been run in a browser by Claude.
+- **Phone, assistant and capture plan (`docs/product/plan-mobile-and-assistant.md`) is built** on `claude/fervent-keller-2n0zpd`,
+  pull request #25 (open; Claude could not merge it). One commit per step, so any one can be reverted. Built 2026-12-01:
+  - Quick fixes: dictation keeps what was said at Stop and reports errors; sheets above the drawer and tab bar; Enter makes a new line
+    in Capture (⌘↩ saves, "Enter to Submit"); "Save and Process"; one New on a phone; "Overdue · Nov 30", "Moved 2×".
+  - Phone design language (Phone chapter in `docs/DESIGN.md`): layer tokens (the design check rejects a literal z-index), 44 px touch
+    targets, bottom sheets with a grab handle, menus as sheets, a More page instead of the drawer, a "Go to" day sheet, Today as plain
+    sections with one row of chips, one-row list headers, swipe and hold on rows, compact Inbox rows, back arrows, quiet counts
+    (Inbox New only; Tasks Open only; People not tracked).
+  - Capture drafts: autosave, several drafts synced as a `drafts` collection, "waiting to send" offline; no "Journal entry" type
+    (long entries join a built-in Journal collection); capture from an iPhone Shortcut (`capture-in` function).
+  - Safety: soft delete with Archived › Deleted and Restore; failed saves retried, then reverted with a message; CI workflow.
+  - Assistant: 20 commands with Undo (`src/commands.ts`), the `assistant` Edge Function (Opus 5.5, daily cap 200), the Ask sheet
+    (speech-bubble button, ⌘K, Enter in Search, hold + on a phone), preview cards for bulk or Veracross changes, Settings › Assistant….
+  - Install as an app: service worker for the app's own files, theme colours, one-time install tip, Reduce Motion.
+  - Dev: `/?demo` opens the app on made-up data (with a scripted assistant) for screenshots; `npm test` runs 12 tests.
+  Checked in a phone-sized browser on demo data (screens, drafts, offline send, swipes, Ask, Restore). Not run on a real iPhone or
+  against the live database or the real assistant function.
+- Waiting for the owner to test PR 14's features on the live app.
 
 ## Waiting on the owner (manual)
-See roadmap.md §1 (Google contacts steps, Supabase function redeploy, reconnect).
+See roadmap.md §1. New: apply the `ai_usage` migration, deploy `assistant`, `ai` and `capture-in`, set the capture secrets, merge #25.
 
 ## Next, in order
-1. Fix what testing finds.
-2. Phase 0 housekeeping, CI (2.1), tests (2.2), failed saves (1.3), soft delete (1.2), automatic backup (1.1): see roadmap §2.
-3. People as a story (roadmap §3), LinkedIn export import, Drive upload.
+1. Owner merges #25, does roadmap §1, and tests on the iPhone (list in roadmap §5). Fix what testing finds.
+2. Automatic backup (roadmap 1.1), two devices overwriting each other (1.4), migrations tracked (2.3), Dependabot (2.4).
+3. Assistant: stream answers word by word; more commands (people and organization edits, collections, Find More, meeting summaries);
+   server-side transcription if Safari dictation is still unreliable.
+4. People as a story (roadmap §3), LinkedIn export import, Drive upload.
 
 ## Known issues
-See docs/known-issues.md. Most important: no soft delete or backup yet; failed saves are not undone; no CI or tests;
-most of the 2026-11-30 work is untested in a browser; other pop-ups may close on a redraw.
+See docs/known-issues.md. Most important: no automatic backup yet; two devices can overwrite each other; everything built on
+2026-12-01 is untested on a real phone and against the live data; the assistant answers in one piece, not word by word.
 
 ## Working preferences (from the owner)
 - Short replies; even terser in voice chats. Offer follow-up suggestions or clarifying questions where needed.
@@ -38,6 +57,7 @@ most of the 2026-11-30 work is untested in a browser; other pop-ups may close on
   or nuance-dependent work, recommend the split and wait for approval. Pass these preferences into every handoff.
 - Never touch any Veracross accounts or material.
 - Interface changes follow `docs/DESIGN.md` (see AGENTS.md).
+- Says "process" (not "sort") for the AI reading a capture. Things set aside (dismissed, ignored, done) show as a count to tap, not a list.
 - Wants maximum flexibility: settings for pace, automation level and what counts as "reviewed"; the AI suggests, never applies silently.
 - Fit and slip sweep (2026-12-01): `sf` in the Sweeps page. Once a day (and via Review with AI) the AI checks up to 25 Someday, month-parked, later-dated or undated tasks against the next 14 days of events and suggests Today, This Week (calendar week, Sunday to Saturday as in the rest of the app) or a month; tasks moved 3+ times are offered next month, or Someday after 6. Nothing moves without a click. Suggestions are in `meta/maint` (`fitSugs`).
 - Today blocks (2026-12-01): `dash()` holds the block list (events, tasks, notes, review, summary, collections) with on, width and minimized per block, plus smaller text and more detail; stored in localStorage `bj_dash`. Blocks drag, resize (half or full), minimize to a bottom tray, and are switched on and off in the View panel. Only the Columns layout uses blocks.

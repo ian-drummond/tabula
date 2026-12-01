@@ -1,0 +1,112 @@
+/*
+  Demo mode, for development only: `npm run dev`, then open /?demo. It replaces Supabase with an in-memory store
+  holding made-up sample data, so the interface can be opened (and screenshotted at phone size) without signing in.
+  Nothing is saved; a reload starts again. Never included in a production build (main.ts checks import.meta.env.DEV).
+*/
+type Data = Record<string, unknown>;
+type Doc = { id: string; exists: boolean; data: () => Data };
+type Snap = { docs: Doc[] };
+
+const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+const ymd = (d: Date) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
+
+function seed(): Record<string, Data[]> {
+  const t = day(0), now = Date.now();
+  const P = "🏠 Personal", G = "🎓 Gordon College", A = "🏕️ Asbury Grove";
+  const task = (id: string, text: string, date: string, extra: Data = {}) => ({ id, kind: "task", text, date, status: "open", sphere: P, people: [], events: [], colls: [], created: now, history: [], ...extra });
+  return {
+    items: [
+      { id: "e1", kind: "event", text: "Coffee with Sam", date: t, time: "09:30", sphere: P, people: ["p1"], events: [], colls: [], created: now },
+      { id: "e2", kind: "event", text: "Department meeting", date: t, time: "13:00", sphere: G, people: [], events: [], colls: [], created: now },
+      { id: "e3", kind: "event", text: "Choir rehearsal", date: t, time: "19:00", sphere: A, people: [], events: [], colls: [], created: now },
+      task("t1", "Draft the reading list for spring", day(-1), { history: [day(-3), day(-2)] }),
+      task("t2", "Call the plumber about the kitchen sink", day(-1), { history: [day(-8), day(-6), day(-4), day(-3), day(-2), day(-1), day(-1)] }),
+      task("t3", "Send Sam the article about note-taking", t, { people: ["p1"] }),
+      task("t4", "Grade the first essay batch", t, { sphere: G }),
+      task("t5", "Book the campsite for June", day(2), { sphere: A }),
+      task("t6", "Renew library books", day(-7), { history: [day(-9)] }),
+      task("t7", "Ask Priya to review the budget", day(1), { list: "waiting", people: ["p2"] }),
+      { id: "t8", kind: "task", text: "Clean out the garage", date: day(-5), status: "done", sphere: P, people: [], events: [], colls: [], created: now, history: [] },
+      { id: "n1", kind: "note", text: "Ideas for the garden", detail: "- Raised beds along the fence\n- Tomatoes and basil", date: t, sphere: P, people: [], events: [], colls: ["c1"], created: now },
+      { id: "n2", kind: "note", text: "A quiet morning walk", detail: "Walked to the pond before anyone was up. I want more mornings like this.", date: day(-1), sphere: P, people: [], events: [], colls: [], created: now, journal: true },
+    ],
+    people: [
+      { id: "p1", name: "Sam Rivera", first: "Sam", last: "Rivera", rel: "friend" },
+      { id: "p2", name: "Priya Shah", first: "Priya", last: "Shah", rel: "colleague", company: "Gordon College" },
+      { id: "p3", name: "Jordan Lee", first: "Jordan", last: "Lee", ignored: true },
+    ],
+    colls: [{ id: "c1", name: "Garden" }],
+    props: [
+      { id: "pr1", status: "pending", kind: "add", date: t, item: { kind: "task", text: "Order seeds for the garden", date: t, sphere: P }, reason: "From your capture", confidence: 0.8, srcType: "quick", src: { name: "Capture" } },
+      { id: "pr2", status: "pending", kind: "add", date: t, item: { kind: "event", text: "Dentist", date: day(3), time: "10:00", sphere: P }, reason: "From your capture", confidence: 0.9, srcType: "quick", src: { name: "Capture" } },
+      { id: "pr3", status: "rejected", kind: "add", date: day(-2), item: { kind: "task", text: "Something dismissed", date: day(-2), sphere: P } },
+      { id: "pr4", status: "accepted", kind: "add", date: day(-2), item: { kind: "task", text: "Something confirmed", date: day(-2), sphere: P } },
+    ],
+    caps: [], imgs: [], orgs: [], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }],
+  };
+}
+
+export function installDemo() {
+  const store = new Map<string, Map<string, Data>>();
+  const gone: { coll: string; id: string; data: Data; deleted_at: string }[] = [];
+  for (const [c, rows] of Object.entries(seed())) store.set(c, new Map(rows.map((r) => [String(r.id), r])));
+  const listeners = new Map<string, Set<(s: Snap) => void>>();
+  const coll = (c: string) => { if (!store.has(c)) store.set(c, new Map()); return store.get(c)!; };
+  const snap = (c: string): Snap => ({ docs: [...coll(c).entries()].map(([id, d]) => ({ id, exists: true, data: () => clone(d) })) });
+  const emit = (c: string) => setTimeout(() => (listeners.get(c) || new Set()).forEach((cb) => cb(snap(c))), 20);
+  const db = {
+    collection(c: string) {
+      return {
+        onSnapshot(cb: (s: Snap) => void) {
+          if (!listeners.has(c)) listeners.set(c, new Set());
+          listeners.get(c)!.add(cb);
+          setTimeout(() => cb(snap(c)), 30);
+          return () => listeners.get(c)!.delete(cb);
+        },
+      };
+    },
+    doc(path: string) {
+      const i = path.indexOf("/"), c = path.slice(0, i), id = path.slice(i + 1);
+      return {
+        async get(): Promise<Doc> { const d = coll(c).get(id); return { id, exists: !!d, data: () => clone(d || {}) }; },
+        async set(obj: Data) { coll(c).set(id, clone(obj)); },
+        async delete() { const d = coll(c).get(id); if (d) gone.unshift({ coll: c, id, data: clone(d), deleted_at: new Date().toISOString() }); coll(c).delete(id); emit(c); },
+      };
+    },
+  };
+  const trash = {
+    async list() { return gone.slice(); },
+    async restore(c: string, id: string) { const i = gone.findIndex((g) => g.coll === c && g.id === id); if (i < 0) return null; const [g] = gone.splice(i, 1); coll(c).set(id, g.data); emit(c); return clone(g.data); },
+    async purgeOlder() {},
+  };
+  /* a scripted stand-in for the assistant, so the Ask sheet can be tried without the AI: it knows three requests */
+  // deno-lint-ignore no-explicit-any
+  const assistant = { async turn(body: { messages: any[] }) {
+    await new Promise((r) => setTimeout(r, 300));
+    const M = body.messages, last = M[M.length - 1];
+    const firstUser = [...M].reverse().find((m) => m.role === "user" && m.content.some((b: { type: string }) => b.type === "text"));
+    const q = String(firstUser?.content.find((b: { type: string }) => b.type === "text")?.text || "").replace(/^<context>[\s\S]*?<\/context>\s*/, "").toLowerCase();
+    const result = last.content.find((b: { type: string }) => b.type === "tool_result");
+    const call = (name: string, input: unknown) => ({ content: [{ type: "tool_use", id: "tu" + Date.now(), name, input }], stop_reason: "tool_use" });
+    const say = (text: string) => ({ content: [{ type: "text", text }], stop_reason: "end_turn" });
+    if (q.includes("overdue")) {
+      if (!result) return call("search_items", { status: "overdue" });
+      const d = JSON.parse(result.content).data; return say(`${d.total} tasks are overdue:\n` + d.items.map((i: { id: string }) => `[[item:${i.id}]]`).join("\n"));
+    }
+    if (q.includes("inbox")) {
+      if (!result) return call("list_inbox", {});
+      if (result.content.includes("proposals")) { const d = JSON.parse(result.content).data; return call("apply_changes", { summary: "Process the Inbox: confirm " + d.total, changes: d.proposals.map((p: { id: string }) => ({ command: "confirm_proposal", args: { id: p.id } })) }); }
+      return say("Done. " + JSON.parse(result.content.startsWith("{") ? result.content : '{"summary":""}').summary);
+    }
+    if (q.includes("someday")) {
+      if (!result) return call("set_task_list", { id: "t2", list: "someday" });
+      return say("Moved it to Someday.");
+    }
+    return say("This is demo mode, so there is no AI. Try “What's overdue?”, “Process my inbox” or “Put the plumber task on someday”.");
+  } };
+  const caps: Record<string, unknown> = { db, trash, assistant, sample: null, assets: null, downloads: null, dictation: null, mcp: null };
+  const w = window as unknown as Record<string, unknown>;
+  w.claude = { use: async (n: string) => caps[n] ?? null };
+  w.tabulaDemo = true;
+}

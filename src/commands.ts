@@ -1,0 +1,293 @@
+/*
+  Commands: everything the assistant can do, as named, described actions with typed inputs. A button and the assistant
+  call the same command, so anything with a button can also be asked for. See docs/product/plan-mobile-and-assistant.md,
+  Part 3.
+
+  kind decides what happens without asking (Settings, Assistant…):
+    read      looks something up; runs at once
+    navigate  opens a page or Capture; runs at once
+    change    one reversible change you asked for by name; runs, says what changed, offers Undo
+    risky     several items, or hard to reverse; shows a preview and waits for Confirm
+  Anything touching the Veracross sphere always waits for Confirm.
+
+  The legacy app (public/legacy/app.js) hands its functions over as `window.tabulaBridge` once it has loaded.
+*/
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export type Kind = "read" | "navigate" | "change" | "risky";
+export type Bridge = Record<string, any>;
+export type Snap = { coll: string; id: string; data: Record<string, unknown> | null };
+export type Result = { summary: string; data?: unknown; created?: [string, string][] };
+export type Schema = { type: "object"; properties: Record<string, unknown>; required?: string[] };
+export type Command = {
+  id: string; title: string; description: string; kind: Kind; input: Schema;
+  touches?: (args: any, app: Bridge) => [string, string][]; // records to snapshot for Undo
+  run: (args: any, app: Bridge) => Promise<Result>;
+};
+
+const str = (description: string, extra: Record<string, unknown> = {}) => ({ type: "string", description, ...extra });
+const DATE = "A date as YYYY-MM-DD.";
+const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+
+/* what the assistant sees of an item: enough to answer and to refer to it, never the whole record */
+export function brief(app: Bridge, it: any) {
+  const S = app.S, p = (id: string) => (S.people.find((x: any) => x.id === id) || {}).name;
+  const c = (id: string) => (S.colls.find((x: any) => x.id === id) || {}).name;
+  const o: Record<string, unknown> = { id: it.id, kind: it.kind, title: String(it.text || "").slice(0, 200), date: it.kind === "task" ? app.tday(it) : it.date };
+  if (it.time) o.time = it.time;
+  if (it.kind === "task") { o.status = it.status || "open"; o.list = app.listOf(it); if (it.star) o.priority = true; if (app.isOpen(it) && app.tday(it) < app.today()) o.overdue = true; const n = app.carriedN(it); if (n) o.moved = n; }
+  if (it.sphere) o.sphere = app.sphName(it.sphere);
+  const ppl = (it.people || []).map(p).filter(Boolean); if (ppl.length) o.people = ppl;
+  const cs = (it.colls || []).map(c).filter(Boolean); if (cs.length) o.collections = cs;
+  if (it.journal) o.journal = true;
+  return o;
+}
+const needItem = (app: Bridge, id: string) => { const it = app.itemById(id); if (!it) throw new Error("No item with id " + id); return it; };
+const needTask = (app: Bridge, id: string) => { const it = needItem(app, id); if (it.kind !== "task") throw new Error("That item is a " + it.kind + ", not a task"); return it; };
+const label = (it: any) => "“" + String(it.text || "").slice(0, 60) + "”";
+
+export const COMMANDS: Command[] = [
+  /* ---------- read ---------- */
+  {
+    id: "search_items", title: "Search", kind: "read",
+    description: "Find tasks, events and notes. Every filter is optional; with none, returns recent items. Words in query must all appear (title, details, people, collections). Returns up to `limit` items (default 25) and the total count.",
+    input: { type: "object", properties: {
+      query: str("Words to look for."), kind: str("task, event or note.", { enum: ["task", "event", "note"] }),
+      status: str("For tasks: open, done, dropped, overdue, waiting, someday or priority.", { enum: ["open", "done", "dropped", "overdue", "waiting", "someday", "priority"] }),
+      sphere: str("Sphere name, e.g. Personal."), person: str("A person's name."), from: str("Earliest date. " + DATE), to: str("Latest date. " + DATE),
+      limit: { type: "integer", description: "At most this many (1 to 100)." } } },
+    async run(a, app) {
+      const S = app.S, t = app.today();
+      let L: any[] = app.V().filter((i: any) => !a.kind || i.kind === a.kind);
+      if (a.query) L = L.filter((i: any) => app.matches(i, {}, a.query));
+      if (a.status) L = L.filter((i: any) => i.kind === "task" && ({
+        open: () => app.isOpen(i), done: () => i.status === "done", dropped: () => i.status === "dropped",
+        overdue: () => app.isOpen(i) && app.tday(i) < t, waiting: () => app.isOpen(i) && app.listOf(i) === "waiting",
+        someday: () => i.list === "someday" && (i.status || "open") === "open", priority: () => app.isOpen(i) && i.star,
+      } as Record<string, () => boolean>)[a.status]?.());
+      if (a.sphere) { const q = String(a.sphere).toLowerCase(); L = L.filter((i: any) => app.sphName(i.sphere || app.DEFAULT_SPHERE).toLowerCase().includes(q)); }
+      if (a.person) { const q = String(a.person).toLowerCase(); const ids = new Set(S.people.filter((p: any) => String(p.name).toLowerCase().includes(q)).map((p: any) => p.id)); L = L.filter((i: any) => (i.people || []).some((x: string) => ids.has(x))); }
+      const d = (i: any) => (i.kind === "task" ? app.tday(i) : i.date) || "";
+      if (a.from) L = L.filter((i: any) => d(i) >= a.from);
+      if (a.to) L = L.filter((i: any) => d(i) <= a.to);
+      L.sort((x: any, y: any) => d(y).localeCompare(d(x)));
+      const n = Math.max(1, Math.min(100, a.limit || 25));
+      return { summary: L.length + " found", data: { total: L.length, items: L.slice(0, n).map((i: any) => brief(app, i)) } };
+    },
+  },
+  {
+    id: "get_item", title: "Open an item's details", kind: "read",
+    description: "Everything about one item: title, details (Markdown, up to 6,000 characters), dates, people, collections, linked events.",
+    input: { type: "object", properties: { id: str("The item's id.") }, required: ["id"] },
+    async run(a, app) {
+      const it = needItem(app, a.id);
+      return { summary: label(it), data: { ...brief(app, it), details: String(it.detail || "").slice(0, 6000), due: it.due || undefined, summary: it.summary ? String(it.summary).slice(0, 3000) : undefined, linkedEvents: (it.events || []).map((e: string) => { const x = app.itemById(e); return x ? { id: e, title: x.text, date: x.date } : null; }).filter(Boolean) } };
+    },
+  },
+  {
+    id: "list_day", title: "A day's log", kind: "read",
+    description: "The events, open tasks and notes on one day (tasks: those sitting on or due that day).",
+    input: { type: "object", properties: { date: str(DATE + " Defaults to today.") } },
+    async run(a, app) {
+      const d = a.date || app.today(), V = app.V();
+      const ev = V.filter((i: any) => i.kind === "event" && i.date === d).sort((x: any, y: any) => String(x.time || "").localeCompare(String(y.time || "")));
+      const tk = V.filter((i: any) => app.isOpen(i) && app.tday(i) === d), nt = V.filter((i: any) => i.kind === "note" && i.date === d);
+      return { summary: d, data: { date: d, events: ev.map((i: any) => brief(app, i)), tasks: tk.map((i: any) => brief(app, i)), notes: nt.map((i: any) => brief(app, i)) } };
+    },
+  },
+  {
+    id: "list_inbox", title: "Inbox", kind: "read",
+    description: "Proposals waiting in the Inbox (things captured, or found in calendars and mail, that the owner has not confirmed yet).",
+    input: { type: "object", properties: {} },
+    async run(_a, app) {
+      const L = app.inboxNew().map((p: any) => ({ id: p.id, kind: p.kind, item: p.item ? { kind: p.item.kind, title: p.item.text, date: p.item.date, time: p.item.time, sphere: p.item.sphere ? app.sphName(p.item.sphere) : undefined } : undefined, reason: p.reason, confidence: p.confidence }));
+      return { summary: L.length + " waiting", data: { total: L.length, proposals: L.slice(0, 60) } };
+    },
+  },
+  {
+    id: "find_people", title: "Find people", kind: "read",
+    description: "People whose name matches, with organization, role, relationship, and how many items mention them. People the owner stopped tracking are left out.",
+    input: { type: "object", properties: { query: str("Part of a name.") }, required: ["query"] },
+    async run(a, app) {
+      const q = String(a.query).toLowerCase(), V = app.V();
+      const L = app.S.people.filter((p: any) => !p.ignored && [p.name, p.preferred, ...(p.akas || [])].some((n: any) => String(n || "").toLowerCase().includes(q))).slice(0, 20)
+        .map((p: any) => { const its = V.filter((i: any) => (i.people || []).includes(p.id)); const last = its.map((i: any) => i.date || "").sort().pop();
+          return { id: p.id, name: p.name, company: p.company || undefined, role: p.role || undefined, relationship: p.rel || undefined, mentions: its.length, lastMentioned: last || undefined }; });
+      return { summary: L.length + " found", data: { people: L } };
+    },
+  },
+  /* ---------- navigate ---------- */
+  {
+    id: "open_page", title: "Open a page", kind: "navigate",
+    description: "Show a page: today, a day (date), tasks, inbox, notes, people, events, collections, more, or an item or person by id.",
+    input: { type: "object", properties: { page: str("Which page.", { enum: ["today", "day", "tasks", "inbox", "notes", "people", "events", "collections", "more", "item", "person", "week", "month"] }), date: str(DATE), id: str("Item or person id.") }, required: ["page"] },
+    async run(a, app) {
+      const h: Record<string, string> = { today: "day:" + app.today(), day: "day:" + (a.date || app.today()), tasks: "list:tasks", inbox: "review", notes: "list:notes", people: "people", events: "events", collections: "colls", more: "more", item: "item:" + a.id, person: "person:" + a.id, week: "list:week", month: "month:" + String(a.date || app.today()).slice(0, 7) };
+      location.hash = h[a.page] || "";
+      return { summary: "Opened " + a.page };
+    },
+  },
+  {
+    id: "start_capture", title: "Start a capture", kind: "navigate",
+    description: "Open Capture, optionally with text already in it, and optionally start dictation so the owner can talk.",
+    input: { type: "object", properties: { text: str("Text to start with."), listen: { type: "boolean", description: "Start dictation at once." }, kind: str("auto, task, event or note.", { enum: ["auto", "task", "event", "note"] }) } },
+    async run(a, app) { app.openCapture({ text: a.text, listen: !!a.listen, kind: a.kind }); return { summary: "Capture is open" + (a.listen ? " and listening" : "") }; },
+  },
+  /* ---------- change: one reversible change ---------- */
+  {
+    id: "complete_task", title: "Complete a task", kind: "change", description: "Mark a task done.",
+    input: { type: "object", properties: { id: str("Task id.") }, required: ["id"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) { const it = needTask(app, a.id); await app.completeTask(it); return { summary: "Done: " + label(it) }; },
+  },
+  {
+    id: "reopen_task", title: "Reopen a task", kind: "change", description: "Mark a done or dropped task open again.",
+    input: { type: "object", properties: { id: str("Task id.") }, required: ["id"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) { const it = needTask(app, a.id); await app.reopenTask(it); return { summary: "Reopened " + label(it) }; },
+  },
+  {
+    id: "move_task", title: "Move a task to another day", kind: "change", description: "Carry a task to another day (it keeps its history).",
+    input: { type: "object", properties: { id: str("Task id."), date: str(DATE) }, required: ["id", "date"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) { const it = needTask(app, a.id); await app.migrate(it, a.date, true); return { summary: "Moved " + label(it) + " to " + app.shortDate(a.date) }; },
+  },
+  {
+    id: "set_task_list", title: "Put a task on a list", kind: "change", description: "Put a task on Next actions, Waiting for or Someday.",
+    input: { type: "object", properties: { id: str("Task id."), list: str("next, waiting or someday.", { enum: ["next", "waiting", "someday"] }) }, required: ["id", "list"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) { const it = needTask(app, a.id); app.setList(it, a.list); await app.saveItem(it); return { summary: label(it) + " is on " + ({ next: "Next actions", waiting: "Waiting for", someday: "Someday" } as Record<string, string>)[a.list] }; },
+  },
+  {
+    id: "set_priority", title: "Set a task's priority", kind: "change", description: "Mark a task as a priority, or not.",
+    input: { type: "object", properties: { id: str("Task id."), on: { type: "boolean" } }, required: ["id", "on"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) { const it = needTask(app, a.id); it.star = !!a.on; await app.saveItem(it); return { summary: (a.on ? "Priority: " : "No longer a priority: ") + label(it) }; },
+  },
+  {
+    id: "create_item", title: "Add a task, event or note", kind: "change",
+    description: "Add one item the owner asked for by name. For a longer entry to read and split, use start_capture instead.",
+    input: { type: "object", properties: { kind: str("task, event or note.", { enum: ["task", "event", "note"] }), text: str("Title."), date: str(DATE + " Defaults to today."), time: str("HH:MM, 24-hour, for events."), detail: str("Details, Markdown."), sphere: str("Sphere name.") }, required: ["kind", "text"] },
+    async run(a, app) {
+      const sp = a.sphere ? app.SPHERES.find((x: string) => app.sphName(x).toLowerCase() === String(a.sphere).toLowerCase()) : undefined;
+      const it: any = { id: app.uid("i"), kind: a.kind, text: String(a.text).slice(0, 300), date: a.date || app.today(), sphere: sp || app.DEFAULT_SPHERE, people: [], events: [], colls: [], related: [], created: Date.now(), history: [], src: { name: "Assistant", loc: "asked" } };
+      if (a.kind === "task") it.status = "open";
+      if (a.time) it.time = a.time;
+      if (a.detail) it.detail = String(a.detail);
+      await app.saveItem(it);
+      return { summary: "Added " + a.kind + " " + label(it), data: brief(app, it), created: [["items", it.id]] };
+    },
+  },
+  {
+    id: "update_item", title: "Change an item", kind: "change", description: "Change an item's title, details, date, time or sphere.",
+    input: { type: "object", properties: { id: str("Item id."), text: str("New title."), detail: str("New details (replaces them)."), date: str(DATE), time: str("HH:MM, 24-hour."), sphere: str("Sphere name.") }, required: ["id"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) {
+      const it = needItem(app, a.id);
+      if (a.text) it.text = String(a.text).slice(0, 300);
+      if (a.detail != null) it.detail = String(a.detail);
+      if (a.date) { if (it.kind === "task") await app.migrate(it, a.date, true); else it.date = a.date; }
+      if (a.time) it.time = a.time;
+      if (a.sphere) { const sp = app.SPHERES.find((x: string) => app.sphName(x).toLowerCase() === String(a.sphere).toLowerCase()); if (sp) it.sphere = sp; }
+      await app.saveItem(it);
+      return { summary: "Changed " + label(it) };
+    },
+  },
+  {
+    id: "confirm_proposal", title: "Confirm an Inbox proposal", kind: "change", description: "Accept one Inbox proposal, so it becomes a real item.",
+    input: { type: "object", properties: { id: str("Proposal id (from list_inbox).") }, required: ["id"] },
+    touches: (a) => [["props", a.id]],
+    async run(a, app) { const p = app.S.props.find((x: any) => x.id === a.id); if (!p) throw new Error("No proposal " + a.id); await app.acceptProp(a.id, true); const made = app.S.props.find((x: any) => x.id === a.id)?.createdId; return { summary: "Confirmed " + label(p.item || {}), created: made ? [["items", made]] : [] }; },
+  },
+  {
+    id: "dismiss_proposal", title: "Dismiss an Inbox proposal", kind: "change", description: "Dismiss one Inbox proposal. It stays under Dismissed and can be restored.",
+    input: { type: "object", properties: { id: str("Proposal id.") }, required: ["id"] },
+    touches: (a) => [["props", a.id]],
+    async run(a, app) { const p = app.S.props.find((x: any) => x.id === a.id); if (!p) throw new Error("No proposal " + a.id); await app.rejectProp(a.id, true); return { summary: "Dismissed " + label(p.item || {}) }; },
+  },
+  {
+    id: "format_note", title: "Format and light edit", kind: "change", description: "Tidy an item's details: short paragraphs, lists, light grammar and spelling fixes. Uses AI.",
+    input: { type: "object", properties: { id: str("Item id.") }, required: ["id"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) { const it = needItem(app, a.id); if (!it.detail) throw new Error("That item has no details to format"); it.detail = await app.formatLight(it.detail); await app.saveItem(it); return { summary: "Formatted " + label(it) }; },
+  },
+  {
+    id: "run_sweep", title: "Sweep for new proposals", kind: "change", description: "Check calendars, mail and duplicates now. New things arrive as Inbox proposals.",
+    input: { type: "object", properties: {} },
+    async run(_a, app) { await app.runSweep(); return { summary: "Swept. " + app.inboxNew().length + " waiting in the Inbox." }; },
+  },
+  /* ---------- risky: always previewed ---------- */
+  {
+    id: "drop_task", title: "Drop a task", kind: "risky", description: "Drop a task (it stays under Dropped and can be reopened).",
+    input: { type: "object", properties: { id: str("Task id.") }, required: ["id"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) { const it = needTask(app, a.id); it.status = "dropped"; it.droppedOn = app.today(); await app.saveItem(it); return { summary: "Dropped " + label(it) }; },
+  },
+  {
+    id: "archive_item", title: "Archive an item", kind: "risky", description: "Archive an item. It is kept for 30 days under Archived, then removed.",
+    input: { type: "object", properties: { id: str("Item id.") }, required: ["id"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) { const it = needItem(app, a.id); await app.archiveItem(it); return { summary: "Archived " + label(it) }; },
+  },
+  {
+    id: "apply_changes", title: "Several changes at once", kind: "risky",
+    description: "Make several changes in one step (for example, processing the Inbox: confirm some proposals, dismiss others; or moving several tasks). The owner sees the whole list and confirms once. Each change names another command and its arguments.",
+    input: { type: "object", properties: { summary: str("One line saying what this does."), changes: { type: "array", items: { type: "object", properties: { command: str("A change command's name."), args: { type: "object" } }, required: ["command", "args"] } } }, required: ["summary", "changes"] },
+    touches: (a, app) => (a.changes || []).flatMap((c: any) => { const k = byId(c.command); return k && k.touches ? k.touches(c.args || {}, app) : []; }),
+    async run(a, app) {
+      const done: string[] = [], failed: string[] = [], created: [string, string][] = [];
+      for (const c of a.changes || []) {
+        const k = byId(c.command);
+        if (!k || (k.kind !== "change" && k.kind !== "risky") || k.id === "apply_changes") { failed.push(c.command + ": not a change"); continue; }
+        try { const r = await k.run(c.args || {}, app); done.push(r.summary); created.push(...(r.created || [])); } catch (e) { failed.push(c.command + ": " + (e as Error).message); }
+      }
+      return { summary: done.length + " done" + (failed.length ? ", " + failed.length + " failed" : ""), data: { done, failed }, created };
+    },
+  },
+];
+
+export const byId = (id: string) => COMMANDS.find((c) => c.id === id);
+
+/* tool definitions for the Claude API (the assistant function passes them through) */
+export const tools = () => COMMANDS.map((c) => ({ name: c.id, description: c.description, input_schema: c.input }));
+
+/* what a command will touch, and whether that includes the Veracross sphere (always confirmed) */
+export function preview(id: string, args: any, app: Bridge) {
+  const k = byId(id);
+  if (!k) return { lines: [], veracross: false };
+  const touched = k.touches ? k.touches(args, app) : [];
+  const recs = touched.map(([c, i]) => (c === "items" ? app.itemById(i) : (app.S[c] || []).find((x: any) => x.id === i))).filter(Boolean);
+  const veracross = recs.some((r: any) => /veracross/i.test(String(r.sphere || (r.item && r.item.sphere) || ""))) || /veracross/i.test(String(args && args.sphere || ""));
+  const lines = id === "apply_changes"
+    ? (args.changes || []).map((c: any) => { const t = c.args && c.args.id ? (app.itemById(c.args.id) || (app.S.props || []).find((p: any) => p.id === c.args.id)) : null; return (byId(c.command)?.title || c.command) + (t ? ": " + String(t.text || (t.item && t.item.text) || "").slice(0, 70) : "") + (c.args && c.args.date ? " → " + c.args.date : ""); })
+    : recs.map((r: any) => String(r.text || (r.item && r.item.text) || r.name || "").slice(0, 80));
+  return { lines, veracross };
+}
+
+/* ---------- Undo: every change remembers what it touched, so "Undo that" works for the whole session ---------- */
+const undoStack: { label: string; snaps: Snap[] }[] = [];
+const snapOf = (app: Bridge, coll: string, id: string): Snap => {
+  const a = app.S[coll] || [], r = coll === "items" ? app.itemById(id) : a.find((x: any) => x.id === id);
+  return { coll, id, data: r ? clone(r) : null };
+};
+export async function exec(id: string, args: any, app: Bridge): Promise<Result & { undoable: boolean }> {
+  const k = byId(id);
+  if (!k) throw new Error("Unknown command " + id);
+  const snaps = k.touches ? k.touches(args, app).map(([c, i]) => snapOf(app, c, i)) : [];
+  const r = await k.run(args, app);
+  const all = snaps.concat((r.created || []).map(([c, i]) => ({ coll: c, id: i, data: null })));
+  const undoable = (k.kind === "change" || k.kind === "risky") && all.length > 0;
+  if (undoable) { undoStack.push({ label: r.summary, snaps: all }); if (undoStack.length > 50) undoStack.shift(); }
+  return { ...r, undoable };
+}
+export async function undo(app: Bridge): Promise<string | null> {
+  const u = undoStack.pop();
+  if (!u) return null;
+  for (const s of u.snaps.slice().reverse()) {
+    if (s.data) { const o = clone(s.data); app.upsertLocal(s.coll, o); await app.save(s.coll, o); }
+    else { app.S[s.coll] = (app.S[s.coll] || []).filter((x: any) => x.id !== s.id); await app.del(s.coll, s.id); }
+  }
+  if (app.S) app.S._m = null;
+  app.render();
+  return u.label;
+}
+export const canUndo = () => undoStack.length > 0;
