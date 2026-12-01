@@ -8,7 +8,6 @@
     navigate  opens a page or Capture; runs at once
     change    one reversible change you asked for by name; runs, says what changed, offers Undo
     risky     several items, or hard to reverse; shows a preview and waits for Confirm
-  Anything touching the Veracross sphere always waits for Confirm.
 
   The legacy app (public/legacy/app.js) hands its functions over as `window.tabulaBridge` once it has loaded.
 */
@@ -250,17 +249,16 @@ export const byId = (id: string) => COMMANDS.find((c) => c.id === id);
 /* tool definitions for the Claude API (the assistant function passes them through) */
 export const tools = () => COMMANDS.map((c) => ({ name: c.id, description: c.description, input_schema: c.input }));
 
-/* what a command will touch, and whether that includes the Veracross sphere (always confirmed) */
+/* what a command will touch, as lines for the preview card */
 export function preview(id: string, args: any, app: Bridge) {
   const k = byId(id);
-  if (!k) return { lines: [], veracross: false };
+  if (!k) return { lines: [] as string[] };
   const touched = k.touches ? k.touches(args, app) : [];
   const recs = touched.map(([c, i]) => (c === "items" ? app.itemById(i) : (app.S[c] || []).find((x: any) => x.id === i))).filter(Boolean);
-  const veracross = recs.some((r: any) => /veracross/i.test(String(r.sphere || (r.item && r.item.sphere) || ""))) || /veracross/i.test(String(args && args.sphere || ""));
-  const lines = id === "apply_changes"
+  const lines: string[] = id === "apply_changes"
     ? (args.changes || []).map((c: any) => { const t = c.args && c.args.id ? (app.itemById(c.args.id) || (app.S.props || []).find((p: any) => p.id === c.args.id)) : null; return (byId(c.command)?.title || c.command) + (t ? ": " + String(t.text || (t.item && t.item.text) || "").slice(0, 70) : "") + (c.args && c.args.date ? " → " + c.args.date : ""); })
     : recs.map((r: any) => String(r.text || (r.item && r.item.text) || r.name || "").slice(0, 80));
-  return { lines, veracross };
+  return { lines };
 }
 
 /* ---------- Undo: every change remembers what it touched, so "Undo that" works for the whole session ---------- */

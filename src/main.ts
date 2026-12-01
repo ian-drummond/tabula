@@ -21,7 +21,7 @@ async function start() {
   started = true;
   document.body.classList.remove("gate");
   const c = document.getElementById("content");
-  if (c) c.innerHTML = `<p class="mute">Loading journal…</p>`;
+  if (c) c.innerHTML = `<p class="mute">Loading…</p>`;
   if (DEMO) installDemo(); else await installPlatform();
   const w = window as unknown as { tabulaApp: boolean; tabulaImportZip: (f: File) => Promise<void> };
   w.tabulaApp = true;

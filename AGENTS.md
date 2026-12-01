@@ -38,6 +38,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   schema, kind, and `touches` for Undo), so the assistant can do it too. The legacy app hands its functions over as
   `window.tabulaBridge`.
 - Deletes are soft (`deleted_at`); never erase a row directly except the 30-day clean-up of deleted rows.
+- The app never connects to Veracross systems or apps. Veracross as a sphere is ordinary data: no special rules for it.
+- "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process
 

@@ -105,7 +105,17 @@ export function installDemo() {
     }
     return say("This is demo mode, so there is no AI. Try “What's overdue?”, “Process my inbox” or “Put the plumber task on someday”.");
   } };
-  const caps: Record<string, unknown> = { db, trash, assistant, sample: null, assets: null, downloads: null, dictation: null, mcp: null };
+  /* a scripted stand-in for the AI reading of a capture: a short line is one task it is sure about; a longer one is split
+     into two pieces it is less sure of. Anything else gets the text back unchanged. */
+  const read = (prompt: string) => {
+    const text = (prompt.split("TEXT:\n")[1] || "").trim(), words = text.split(/\s+/).filter(Boolean).length;
+    if (words <= 25) return { title: text.slice(0, 40), outputs: [{ kind: "task", text, confidence: 0.92, date: null }] };
+    const half = text.split(/(?<=[.!?])\s+/);
+    return { title: "Long capture", outputs: [{ kind: "task", text: half[0] || text, confidence: 0.6 }, { kind: "note", text: half[1] || "More", detail: half.slice(1).join(" "), confidence: 0.55 }] };
+  };
+  const sample = Object.assign(async (prompt: string) => ({ text: (prompt.split("\n\n").pop() || "").trim() }),
+    { json: async (prompt: string) => (prompt.includes("TEXT:\n") ? read(prompt) : null), limits: async () => ({ images: false }) });
+  const caps: Record<string, unknown> = { db, trash, assistant, sample, assets: null, downloads: null, dictation: null, mcp: null };
   const w = window as unknown as Record<string, unknown>;
   w.claude = { use: async (n: string) => caps[n] ?? null };
   w.tabulaDemo = true;

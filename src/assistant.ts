@@ -13,7 +13,7 @@ export type UI = {
   text: (markdown: string) => void;
   error: (message: string) => void;
   busy: (on: boolean, what?: string) => void;
-  confirm: (card: { title: string; summary?: string; lines: string[]; veracross: boolean }) => Promise<boolean>;
+  confirm: (card: { title: string; summary?: string; lines: string[] }) => Promise<boolean>;
   done: (summary: string, undoable: boolean) => void;
 };
 
@@ -51,8 +51,8 @@ export class Conversation {
     }
   }
 
-  /* runs one tool call: reads at once; changes at once (with Undo) unless risky, touching Veracross, or the owner chose
-     "Always ask" (Settings › Assistant…), in which case a preview card waits for Confirm */
+  /* runs one tool call: reads at once; changes at once (with Undo) unless risky or the owner chose "Always ask"
+     (Settings › Assistant…), in which case a preview card waits for Confirm */
   async runTool(b: any) {
     const res = (content: string, is_error = false) => ({ type: "tool_result", tool_use_id: b.id, content, ...(is_error ? { is_error } : {}) });
     const k = byId(b.name);
@@ -60,10 +60,10 @@ export class Conversation {
     const args = b.input || {};
     const always = this.app.S?.maint?.asstMode === "always";
     try {
-      const p = k.touches || k.id === "create_item" ? preview(k.id, args, this.app) : { lines: [], veracross: false };
-      const needOk = k.kind === "risky" || p.veracross || (always && k.kind === "change");
+      const needOk = k.kind === "risky" || (always && k.kind === "change");
       if (needOk) {
-        const ok = await this.ui.confirm({ title: k.title, summary: args.summary, lines: p.lines.length ? p.lines : [k.title], veracross: p.veracross });
+        const p = preview(k.id, args, this.app);
+        const ok = await this.ui.confirm({ title: k.title, summary: args.summary, lines: p.lines.length ? p.lines : [k.title] });
         if (!ok) return res("The owner chose Not Now. Nothing was changed.");
       }
       if (k.kind === "read") this.ui.busy(true, k.title);

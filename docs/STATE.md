@@ -27,7 +27,10 @@ The one living status file. Rewrite at the end of every session that changes cod
     (long entries join a built-in Journal collection); capture from an iPhone Shortcut (`capture-in` function).
   - Safety: soft delete with Archived › Deleted and Restore; failed saves retried, then reverted with a message; CI workflow.
   - Assistant: 20 commands with Undo (`src/commands.ts`), the `assistant` Edge Function (Opus 5.5, daily cap 200), the Ask sheet
-    (speech-bubble button, ⌘K, Enter in Search, hold + on a phone), preview cards for bulk or Veracross changes, Settings › Assistant….
+    (speech-bubble button, ⌘K, Enter in Search, hold + on a phone), preview cards for bulk changes, Settings › Assistant….
+  - After #25 (2026-12-01, owner's request): confident captures are added directly with Undo; the rest go to the Inbox; the
+    confidence bar is learned from what the owner does (Settings › Capture… shows it and has "Add directly" and Start Learning
+    Again). The auto-file switch list is gone. No "journal" wording outside the Journal collection. No Veracross special cases.
   - Install as an app: service worker for the app's own files, theme colours, one-time install tip, Reduce Motion.
   - Dev: `/?demo` opens the app on made-up data (with a scripted assistant) for screenshots; `npm test` runs 12 tests.
   Checked in a phone-sized browser on demo data (screens, drafts, offline send, swipes, Ask, Restore). Not run on a real iPhone or
@@ -55,7 +58,9 @@ See docs/known-issues.md. Most important: no automatic backup yet; two devices c
 - Subagents: use them automatically, on a model suited to the sub-task, for clearly parallel low-risk work (research,
   bulk lookups, independent drafts), and say in one line what was delegated. For costly, destructive, hard-to-reverse
   or nuance-dependent work, recommend the split and wait for approval. Pass these preferences into every handoff.
-- Never touch any Veracross accounts or material.
+- Never touch any Veracross accounts or material (for Claude's own work). In the app, the owner records Veracross matters like any
+  other sphere; the only rule is that the app never connects to Veracross systems or apps.
+- For quick, clear captures, add the item rather than asking; ask (Inbox) only when the AI had to work something out.
 - Interface changes follow `docs/DESIGN.md` (see AGENTS.md).
 - Says "process" (not "sort") for the AI reading a capture. Things set aside (dismissed, ignored, done) show as a count to tap, not a list.
 - Wants maximum flexibility: settings for pace, automation level and what counts as "reviewed"; the AI suggests, never applies silently.
