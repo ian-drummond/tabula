@@ -104,6 +104,17 @@ Sensitive and Archive.
 - **Every list row** is the same component: checkbox or type icon, title, one line of metadata, optional
   trailing date or thumbnail. Hover actions appear on hover only.
 
+## Mentions and hover cards
+
+- A thing linked in text shows as `@Name` with a dotted underline (people, events, collections, notes and tasks). Typing `@` in a
+  note opens a picker at the cursor: what you opened lately and what fits the item first, and a search that covers everything.
+  Picking one inserts `@[Name](kind:id)` and links it to the item.
+- Hovering any such link (including names in titles) shows one small card after a short pause: enough to tell what it is (a person's
+  role and where they are, an event's date, time and first lines, a collection's size and latest item), never bigger than a few
+  lines. It has Open, Change (search and swap) and Remove link icons with tooltips.
+- Text boxes for notes and descriptions stay big: they grow with the text and never shrink.
+- The ✨ menu starts with **Format and light edit**; the Settings menu has **Capture…**, where formatting every capture is on by default.
+
 ## Dropdowns, menus and pickers
 
 One set of paddings everywhere. Added after a review found closed dropdowns cramped and menus inconsistent.
