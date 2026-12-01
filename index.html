@@ -921,6 +921,24 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
  .morepage .ic{color:var(--accent)}
 }
 .mobq{display:none}
+/* touch rows: swipe feedback; no text-selection callout on a long press */
+@media (pointer:coarse){#content .it{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
+#content .it.swiping{position:relative;transition:none;z-index:var(--z-in)}
+#content .it.sw-r{background:color-mix(in srgb,var(--green) 16%,var(--surface))}
+#content .it.sw-l{background:var(--fill)}
+#content .it{transition:transform .18s}
+@media (max-width:700px){
+ #content .it.prow:not(.qopen) .pq,#content .it.prow:not(.qopen) .tcol{display:none}
+ #content .it.prow .pact>button:not(.tbi){display:none}
+ #content .it.prow.qopen .pact>button{display:inline-flex}
+ body[data-view=review] #content .panel{border:0;box-shadow:none;padding:0;background:none}
+}
+/* quiet counts: set-aside things as one line at the end of a list (docs/DESIGN.md) */
+.quiet{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);margin:var(--s4) 0;color:var(--ink2);font-size:var(--t-small)}
+.quiet .lnk{color:var(--ink2);font-weight:400;font-size:var(--t-small)}
+.quiet .lnk:hover{color:var(--accent)}
+.quiethead{margin:var(--s2) 0}.quiethead .lnk{display:inline-flex;align-items:center;gap:var(--s1)}
+.quiettitle{margin:var(--s2) 0}
 /* capture drafts list */
 .drows{display:flex;flex-direction:column}
 .drow{display:flex;align-items:center;gap:var(--s3);border-bottom:1px solid var(--sep)}

@@ -383,7 +383,7 @@ function itemsView(items,key,defGroup,opts){
   const opt=f=>{const set=new Set();items.forEach(i=>fieldVals(i,f).forEach(v=>set.add(v)));return[...set].sort()};
   let h="";
   if(opts.tabs){const tab=S.tabs[key]||"Open";
-    h+=`<div class="seg" data-vk="${key}" style="margin:var(--s2) 0 8px">${["Open","Done","Dropped"].map(t=>`<button data-act="tab" data-v="${t}" class="${tab===t?"on":""}">${t} <span class="mute">${opts.counts[t]}</span></button>`).join("")}</div>`}
+    if(tab!=="Open")h+=quietBack("Open tasks",` data-vk="${key}"`,`data-act="tab" data-v="Open"`)+`<h2 class="quiettitle">${esc(tab)} <span class="c">${opts.counts[tab]}</span></h2>`}
   h+=`<div class="ctlp" data-vk="${key}">${opts.pre?`<div class="ctlr"><div class="ctll">Show</div><div class="ctlc">${opts.pre}</div></div>`:""}<div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="fq" placeholder="Search" value="${esc(q)}" style="width:170px">
     ${FIELDS.map(([f,l])=>{const o=opt(f);return o.length>12?`<input class="pillsel ${filt[f]?"on":""}" list="fl-${key}-${f}" data-act="filtq" data-f="${f}" placeholder="${l}…" value="${esc(filt[f]||"")}" style="width:${filt[f]?150:110}px"><datalist id="fl-${key}-${f}">${o.map(v=>`<option value="${esc(v)}"></option>`).join("")}</datalist>`:`<select class="pillsel ${filt[f]?"on":""}" data-act="filt" data-f="${f}"><option value="">${l}</option>${o.map(v=>`<option ${filt[f]===v?"selected":""}>${esc(v)}</option>`).join("")}</select>`}).join("")}</div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["table","list","board"].map(m=>`<button class="${mode===m?"on":""}" data-act="mode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
     <div class="seg" role="radiogroup" aria-label="Layout">${[["list","List"],["cards","Cards"],["board","Board"],["timeline","Timeline"]].map(([v,l])=>`<button data-act="mode" data-v="${v}" role="radio" aria-checked="${mode===v}" class="${mode===v?"on":""}">${l}</button>`).join("")}</div> <span class="mute">${mode==="board"?"Columns":"Group"}</span><select data-act="group"><option value="">${mode==="board"?"Status":"No grouping"}</option>${FIELDS.map(([f,l])=>`<option value="${f}" ${group===f?"selected":""}>${l}</option>`).join("")}</select>
@@ -428,18 +428,24 @@ const LISTS={
  lwait:{title:"Waiting for",sub:"Things you are waiting on. The due date is when to check back.",base:i=>isOpen(i)&&listOf(i)==="waiting",group:"person"},
  lsome:{title:"Someday/Maybe",sub:"Parked ideas with no day. They stay off your daily log until you make them a next action.",base:i=>i.kind==="task"&&(i.status||"open")==="open"&&i.list==="someday",group:"sphere"}
 };
+/* Quiet counts (docs/DESIGN.md): what you set aside (done, dropped, dismissed, snoozed, ignored, archived) is never a tab or a
+   section, only one line of counts at the end of the list it came from. Zero counts are left out. parts: [label, n, attributes]. */
+function quietLine(parts,attrs){const p=parts.filter(x=>x[1]);return p.length?`<p class="quiet"${attrs||""}>${p.map(([l,n,a])=>`<button class="lnk" ${a}>${esc(l)} ${n}</button>`).join(`<span aria-hidden="true">·</span>`)}</p>`:""}
+function quietBack(label,attrs,what){return`<div class="quiethead"${attrs||""}><button class="lnk" ${what}>${ic("back")}<span>${esc(label)}</span></button></div>`}
 function inRange(i,a,b){const d=tday(i);return d>=a&&d<=b}
 function overdue(i){return isOpen(i)&&tday(i)<today()}
 function pageList(k){
   const L=LISTS[k];if(!L)return"<p>Unknown list.</p>";
   const all=V().filter(L.base);const key="list-"+k;
   let items=all,opts={};
+  let tail="";
   if(L.tabs){const c={Open:0,Done:0,Dropped:0};all.forEach(i=>c[({open:"Open",done:"Done",dropped:"Dropped"})[i.status||"open"]]++);
-    const tab=S.tabs[key]||"Open";items=all.filter(i=>fieldVals(i,"status")[0]===tab);opts={tabs:1,counts:c}}
+    const tab=S.tabs[key]||"Open";items=all.filter(i=>fieldVals(i,"status")[0]===tab);opts={tabs:1,counts:c};
+    if(tab==="Open")tail=quietLine([["Done",c.Done,`data-act="tab" data-v="Done"`],["Dropped",c.Dropped,`data-act="tab" data-v="Dropped"`]],` data-vk="${key}"`)}
   const sub=typeof L.sub==="function"?L.sub():L.sub;
   const tq=k==="notes"?"":[["today","Due today"],["week","This week"],["next","Next week"],["prio","Priorities"],["overdue","Overdue"],["lnext","Next actions"],["lwait","Waiting for"],["lsome","Someday"],["tasks","All tasks"]].map(([v,l])=>{const n=V().filter(LISTS[v].base).filter(i=>v==="tasks"?isOpen(i):true).length;return`<a href="#list:${v}" class="${k===v?"on":""}">${l} <span class="mute">${n}</span></a>`}).join("");
   if(tq)opts.pre=`<div class="seg">${tq}</div>`;
-  return`<p class="mute" style="margin:0 0 4px">${esc(sub)} · ${items.length} item${items.length===1?"":"s"}</p>`+quickBar()+itemsView(items,key,L.group||"",opts);
+  return`<p class="mute" style="margin:0 0 4px">${esc(sub)} · ${items.length} item${items.length===1?"":"s"}</p>`+quickBar()+itemsView(items,key,L.group||"",opts)+tail;
 }
 /* ---------- quick add ---------- */
 function quickBar(){return"";
@@ -2357,7 +2363,7 @@ function propRow(p,tab,sel){
   else if(tab==="Dismissed")acts=`<button data-act="prest">Restore to New</button>`;
   else if(tab==="Filed for you")acts=`<span class="mute dsm">Auto-filed ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute dsm">(removed)</span>`}`;
   else acts=`<span class="mute dsm">Added to your journal</span>`;
-  return`<div class="it prow${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}">${tab==="New"?`<input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select">`:""}<div class="mid">${propTitleLine(p)}${metaBits||srcLink?`<div class="mute dsm">${esc(metaBits)}${srcLink}</div>`:""}${propExtras(p)}</div>${tab==="New"?propQuick(p):""}<div class="pact">${acts}</div></div>`}
+  return`<div class="it prow${S.pOpen===p.id?" qopen":""}${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}">${tab==="New"?`<input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select">`:""}<div class="mid">${propTitleLine(p)}${metaBits||srcLink?`<div class="mute dsm">${esc(metaBits)}${srcLink}</div>`:""}${propExtras(p)}</div>${tab==="New"?propQuick(p):""}<div class="pact">${acts}</div></div>`}
 function pageReview(){
   const tab=S.inboxTab||"New",sel=S.inboxSel=S.inboxSel||{},td=today();
   const sets={New:inboxNew(),Snoozed:S.props.filter(p=>p.status==="snoozed"&&(p.snoozeUntil||"")>td),Dismissed:S.props.filter(p=>p.status==="rejected"),Confirmed:S.props.filter(p=>p.status==="accepted"&&!p.auto),"Filed for you":S.props.filter(p=>p.status==="accepted"&&p.auto)};
@@ -2366,11 +2372,12 @@ function pageReview(){
   const ps=sets[tab].slice().sort(grouped?(a,b)=>(a.date||"").localeCompare(b.date||"")||kord(a)-kord(b)||tmv(a)-tmv(b):(a,b)=>(b.created||0)-(a.created||0)).slice(0,grouped?9999:60);
   const ls=S.lastSweep?"Last sweep "+fmtDT(new Date(S.lastSweep.at).toISOString())+(S.lastSweep.n!=null?" · "+S.lastSweep.n+" new":""):"Not swept yet";
   let h=pbar([
-    {l:"Show",c:`<div class="seg">${["New","Snoozed","Dismissed","Confirmed","Filed for you"].map(t=>`<button data-act="itab" data-v="${t}" class="${tab===t?"on":""}">${t} <span class="mute">${sets[t].length}</span></button>`).join("")}</div>`},
+    ...(tab==="New"?[]:[{l:"Show",c:quietBack("Inbox","",`data-act="itab" data-v="New"`)+`<span class="mute">${esc(tab)} · ${sets[tab].length}</span>`}]),
     {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}])+`
-  <p class="mute" style="margin:4px 0 8px">Nothing the AI, calendars or imports propose is written to your journal until you confirm it, unless you turned on an auto-file rule below. Dismiss remembers your no. Snooze brings it back later.</p>`+trustPanel();
+`+trustPanel();
+  const qline=tab==="New"?quietLine(["Snoozed","Dismissed","Confirmed","Filed for you"].map(t=>[t,sets[t].length,`data-act="itab" data-v="${t}"`])):"",fin=x=>x+qline;
   if(tab==="New"&&ps.length){const n=ps.filter(p=>sel[p.id]).length;h+=`<div class="panel bulkbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="iall" ${n===ps.length?"checked":""}> Select all</label><span class="mute">${n?n+" selected":ps.length+" waiting"}</span><span class="sp"></span>${n?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n}</button><button data-act="ibulk" data-v="snooze">Snooze ${n}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n}</button>`:""}</div></div>`}
-  if(!ps.length)return h+`<p class="mute">${tab==="New"?"Inbox is clear.":"Nothing here."}</p>`;
+  if(!ps.length)return fin(h+`<p class="mute">${tab==="New"?"Inbox is clear. Nothing the AI, calendars or imports propose is written to your journal until you confirm it, unless you turned on an auto-file rule. Dismiss remembers your no; Snooze brings it back later.":"Nothing here."}</p>`);
   const card=p=>{
     if(p.kind==="add"&&p.item)return propRow(p,tab,sel);
     let btns="";
@@ -2386,11 +2393,11 @@ function pageReview(){
         h+=`<div class="panel" data-cap="${esc(cp.id)}"><div class="mute dsm">You wrote${cp.src&&cp.src.loc?" ("+esc(cp.src.loc)+")":""}</div><div class="pquote" style="white-space:pre-wrap">${esc(cp.text.slice(0,1200))}${cp.text.length>1200?"…":""}</div>
         ${S.sample?`<div class="row" style="margin-top:var(--s2)"><input class="capfix" placeholder="${busy?"Reading it again…":"Tell me what to change, e.g. make that two tasks, the second due Friday"}" style="flex:1;min-width:200px" ${busy?"disabled":""}>${S.dict?`<button data-act="capmic" title="Dictate a correction">Dictate</button>`:""}<button data-act="capfix" ${busy?"disabled":""}>${list.length&&!busy?"Revise":"Read"}</button></div>`:""}<div class="row" style="margin-top:var(--s2);gap:var(--s2);flex-wrap:wrap">${fileChips(cp.files,cp.id)}${fileAddBtns(cp.id)}</div>
         <div class="row" style="margin-top:var(--s2)"><span class="mute">${list.length} piece${list.length===1?"":"s"} to review</span><span class="sp"></span>${list.length>1?`<button class="pri" data-act="capacc">Confirm all ${list.length}</button>`:""}</div></div>`+list.map(card).join("")})}
-    ps.length=0;rest.forEach(x=>ps.push(x));if(!rest.length&&bund.size)return h}
+    ps.length=0;rest.forEach(x=>ps.push(x));if(!rest.length&&bund.size)return fin(h)}
   if(grouped){const byd=new Map();ps.forEach(p=>{const k=p.date||"—";if(!byd.has(k))byd.set(k,[]);byd.get(k).push(p)});const dayCards=a=>{let o="";const used=new Set();[["Events","event"],["Tasks","task"],["Notes","note"]].forEach(([l,k])=>{const arr=a.filter(q=>q.kind==="add"&&q.item&&(q.item.kind||"note")===k);if(!arr.length)return;arr.forEach(q=>used.add(q.id));o+=`<div class="panel"><h2>${l} <span class="c">${arr.length}</span></h2>${arr.map(card).join("")}</div>`});return o+a.filter(q=>!used.has(q.id)).map(card).join("")};
     byd.forEach((a,d)=>{h+=`<div class="gt">${esc(d==="—"?d:dlabel(d))} <span class="c">${a.length}</span></div>`+dayCards(a)})}
   else h+=ps.map(card).join("");
-  return h;
+  return fin(h);
 }
 async function reassignWhose(){
   let n=0;
@@ -2611,6 +2618,7 @@ function paintTop0(){
   document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span><h1>${esc(pageTitle())}</h1>${calSeg()}<button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button><button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button><div id="mmenu" class="menu" role="menu">`
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
+    +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
     +mi("mdmode","Show raw Markdown",S.mdMode==="markdown")
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
@@ -2636,7 +2644,7 @@ function render(){
   paintSide();paintContent();
 }
 function paintContent(){
-  const c=document.getElementById("content");
+  const c=document.getElementById("content");document.body.dataset.view=S.view;
   let body="";
   if(!S.ready&&!S.loadErr)body=`<p class="mute">Loading journal…</p>`;
   else{
@@ -2973,6 +2981,7 @@ document.addEventListener("click",async e=>{
     case"capacc":acceptCapture(el.closest("[data-cap]").dataset.cap);break;
     case"addin":S.addIn=S.addIn===el.dataset.k?null:el.dataset.k;paintContent();break;
     case"newitem":newSpec().go();break;
+    case"swipes":{try{localStorage.setItem("bj_swipe",swipesOn()?"off":"on")}catch(_){}toast(swipesOn()?"Swipe actions are on.":"Swipe actions are off on this device.");paintTop();break}
     case"drafts":{if(S.capDraft&&S.capLeave)S.capLeave();openDrafts();break}
     case"theme":{const A=window.tabulaAppearance;if(A)A.open();break}
     case"cal":{const v=el.dataset.v,td=today(),base=S.view==="daily"?S.date:S.view==="month"?(S.arg||monthOf(td))+"-01":S.view==="year"?(S.arg||td.slice(0,4))+"-01-01":td;
@@ -4531,6 +4540,34 @@ document.addEventListener("click",e=>{
   const open=[...document.querySelectorAll(".menu.open")];if(!open.length||e.target.closest(".menu"))return;
   if(e.target.closest("[data-act=mmore],[data-act=smenu],[data-act=imenu]"))return;
   e.preventDefault();e.stopImmediatePropagation();open.forEach(m=>m.classList.remove("open"));S.smenuOpen=false},true);
+/* ---------- touch gestures on rows (docs/DESIGN.md, Phone): each has a visible twin in the row or its … menu ----------
+   Task rows: swipe right completes, swipe left moves it on (the row's migrate button), hold opens it.
+   Inbox rows: swipe right confirms, swipe left dismisses, hold opens the … menu, a tap shows the quick fields.
+   More (…) › Swipe Actions turns swipes off on this device. */
+const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_){return true}};
+(function(){
+  let st=null,lp=null;
+  const rowOf=t=>t.closest&&t.closest("#content .it.prow,#content .it[data-id]");
+  const act=(row,sel)=>{const b=row.querySelector(sel);if(b){b.click();return true}return false};
+  document.addEventListener("touchstart",e=>{const row=rowOf(e.target);if(!row||e.touches.length>1||e.target.closest("input,select,textarea,.menu"))return;
+    const t=e.touches[0];st={row,x:t.clientX,y:t.clientY,dx:0,on:false};
+    clearTimeout(lp);lp=setTimeout(()=>{if(!st||st.on)return;const r=st.row;st=null;if(navigator.vibrate)navigator.vibrate(10);
+      if(!act(r,"[data-act=imenu]"))act(r,"[data-act=edit]")},550)},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!st)return;const t=e.touches[0],dx=t.clientX-st.x,dy=t.clientY-st.y;
+    if(!st.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){clearTimeout(lp);st=null;return}if(Math.abs(dx)<12)return;clearTimeout(lp);if(!swipesOn()){st=null;return}st.on=true}
+    st.dx=dx;st.row.classList.add("swiping");st.row.classList.toggle("sw-r",dx>0);st.row.classList.toggle("sw-l",dx<0);
+    st.row.style.transform=`translateX(${Math.max(-140,Math.min(140,dx))}px)`},{passive:true});
+  const end=()=>{clearTimeout(lp);if(!st)return;const{row,dx,on}=st;st=null;if(!on)return;
+    row.style.transform="";row.classList.remove("swiping","sw-r","sw-l");
+    const inbox=row.classList.contains("prow");
+    if(dx>90){inbox?act(row,"[data-act=pacc]"):act(row,"[data-act=cycle]")}
+    else if(dx<-90){inbox?act(row,"[data-act=prej]"):(act(row,"[data-act=qmig]")||act(row,"[data-act=edit]"))}};
+  document.addEventListener("touchend",end);document.addEventListener("touchcancel",end);
+  /* a tap on an Inbox row (not on a control) shows or hides its quick fields */
+  document.addEventListener("click",e=>{if(!window.matchMedia("(max-width:700px)").matches)return;const row=e.target.closest&&e.target.closest("#content .it.prow");
+    if(!row||e.target.closest("button,select,input,a,[data-act],.menu"))return;S.pOpen=S.pOpen===row.dataset.pid?null:row.dataset.pid;
+    document.querySelectorAll("#content .it.prow.qopen").forEach(x=>{if(x!==row)x.classList.remove("qopen")});row.classList.toggle("qopen",S.pOpen===row.dataset.pid)});
+})();
 function paintBnav(){
   /* Phone tab bar (docs/DESIGN.md): Today, Tasks, New, Inbox, More. */
   const n=document.getElementById("bnav");if(!n)return;

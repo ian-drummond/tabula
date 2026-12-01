@@ -58,6 +58,15 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 - **The sheet:** every dialog rises from the bottom with a grab handle; Capture fills the screen. Menus (…, item menus) are
   sheets too: full width at the bottom over a scrim, rows at least 44 tall; a tap outside only closes them.
 - Use `100dvh`, not `100vh`, so sheets fit while Safari's bars show.
+- **Gestures** (each has a visible twin): on a task row, swipe right completes, swipe left moves it on (the migrate button), hold
+  opens it. On an Inbox row, swipe right confirms, swipe left dismisses, hold opens the … menu, and a tap shows the quick fields
+  (type, day, time, sphere), which are hidden otherwise. More (…) › Swipe Actions on Rows turns swipes off on that device.
+
+## Quiet counts
+
+Anything set aside (done, dropped, dismissed, snoozed, confirmed, filed for you, ignored, archived) never gets a tab, a section or
+a sidebar row. The list it came from ends with one quiet line of counts (`quietLine()`); zero counts are left out. Tapping a count
+shows those items, with a back link to the list. Inbox shows New only; Tasks shows Open only.
 
 ## Object pages, sweeps and suggestions
 
@@ -73,7 +82,7 @@ Added with the people, organization and sweep work. Same components, no new cont
 - **Sweeps** is a full page (not in the sidebar), reached from the attention banner's "sweep suggestions" chip, the To
   review chip's list and the weekly review. It holds the review settings (pace, background enrichment, what people review
   asks for) because they only matter to reviews. Settings that apply everywhere stay in Settings.
-- **Inbox rows** look like Today rows (time, title, Mine or Others icon, sphere) with a quick-adjust line under them (type, day, time,
+- **Inbox rows** (New only; the rest are quiet counts) look like Today rows (time, title, Mine or Others icon, sphere) with a quick-adjust line under them (type, day, time,
   sphere) and Confirm, Dismiss and a … menu (Edit, Snooze, Dismiss and Ignore) at the right. Rows are grouped by day, events
   first in time order. Checkboxes and the sticky bar at the top approve, snooze or dismiss in bulk.
 - **Suggestions** (similar item, mentioned event, found in your data, probable new person) are plain panels inside a
