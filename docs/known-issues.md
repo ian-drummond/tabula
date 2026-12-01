@@ -37,3 +37,6 @@ Remove a line when fixed.
 - Fixed (2026-11-30): the Settings menu fix in PR 15 lost a pair of braces, so every click closed the menu and Settings could not be opened. Lesson: after editing event handlers, test the click in a browser, not only syntax.
 - A calendar's events take the sphere you last confirmed for that calendar (`meta/maint` calSphere), else a sphere named like the calendar. Proposals already in the Inbox keep the sphere they were made with.
 - The fit and slip sweep is untested in a browser. Month placement uses the task's `monthly` flag and the first of the month as its due date; it relies on the AI's reading of the next 14 days of events.
+- Today blocks are untested in a browser. The block layout is saved per device. Minimized and hidden blocks both stay off the page; By Sphere and Timeline layouts do not use blocks.
+- The shared header bar is untested in a browser. Notes, Events, Images and other pages that build their own control rows may not match yet; check them and move them onto `pbar()`.
+- Mentions, the hover card, formatting every capture and the note re-sync are untested in a browser. The `@` picker only opens in note and description boxes. A capture's formatting adds one AI call per capture. Existing items made from notes before this change keep thin descriptions until you run Update Linked Items from This Note or the sweep.

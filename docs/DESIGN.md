@@ -61,6 +61,18 @@ Added with the people, organization and sweep work. Same components, no new cont
 - **Approximate dates** show as text ("Summer 2004", "c. 2011") wherever a date shows; the item editor has one "How exact"
   select next to the date.
 
+## Page header bar
+
+One header for pages, modelled on the owner's work dashboard. It is a single card of labelled rows; the label is quiet text at the
+left (Show, Sweeps, Filter, View), controls follow it, and extras sit at the far right.
+
+- **Today:** Show (Today, This Week, Next Week; previous and next; the date; the priorities chip; Review; View) and Sweeps (the sweep
+  icon, "Swept 4h ago", and an Inbox link with its count).
+- **Inbox:** Show (the five tabs with counts) and Sweeps (the same icon and status).
+- **Lists, People, Collections, Sweeps page:** the same card, with the search field, Filter and View in it.
+- A new page with filters uses this bar (`pbar()` in the code, or the existing `ctlp` rows, which look the same). Do not invent
+  another arrangement.
+
 ## Where things open
 
 | Container | Used for | Nothing else |
@@ -92,6 +104,17 @@ Sensitive and Archive.
 - **Every list row** is the same component: checkbox or type icon, title, one line of metadata, optional
   trailing date or thumbnail. Hover actions appear on hover only.
 
+## Mentions and hover cards
+
+- A thing linked in text shows as `@Name` with a dotted underline (people, events, collections, notes and tasks). Typing `@` in a
+  note opens a picker at the cursor: what you opened lately and what fits the item first, and a search that covers everything.
+  Picking one inserts `@[Name](kind:id)` and links it to the item.
+- Hovering any such link (including names in titles) shows one small card after a short pause: enough to tell what it is (a person's
+  role and where they are, an event's date, time and first lines, a collection's size and latest item), never bigger than a few
+  lines. It has Open, Change (search and swap) and Remove link icons with tooltips.
+- Text boxes for notes and descriptions stay big: they grow with the text and never shrink.
+- The ✨ menu starts with **Format and light edit**; the Settings menu has **Capture…**, where formatting every capture is on by default.
+
 ## Dropdowns, menus and pickers
 
 One set of paddings everywhere. Added after a review found closed dropdowns cramped and menus inconsistent.
@@ -109,8 +132,10 @@ One set of paddings everywhere. Added after a review found closed dropdowns cram
   Text stays on primary actions and on the few buttons that carry a count (Review).
 - **Priority on a task is an exclamation-mark icon**, never a star and never the word "Priority". Stars mean main events.
 - Sorting and grouping tasks belong to the Tasks panel (its sort icon), not to the View panel.
-- Today's sections (Events, Tasks, Notes) can be rearranged: drag the grip in the section title, or focus it and press an arrow
-  key. The order is remembered on the device.
+- Today is a set of **blocks** (Events, Tasks, Notes, plus optional Needs review, Day summary and Collections). Drag the grip in a
+  block's title (or focus it and press an arrow key) to move it; the resize icon switches half and full width; the minimize icon
+  sends it to a tray of pills at the bottom, and a click on a pill brings it back. The View panel turns blocks on and off, sets
+  smaller text and more detail, and resets the layout. Everything is remembered on the device.
 
 ## Writing
 

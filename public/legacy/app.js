@@ -38,7 +38,7 @@ const ICON={
  expand:'<path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/>',
  fwd:'<path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5"/>'
 };
-Object.assign(ICON,{bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2.5 4h7M2.5 8h5M2.5 12h3"/><path d="M12 3v9.5M12 12.5l-2-2.2M12 12.5l2-2.2"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
+Object.assign(ICON,{swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2.5 4h7M2.5 8h5M2.5 12h3"/><path d="M12 3v9.5M12 12.5l-2-2.2M12 12.5l2-2.2"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
 function ic(n,c){return`<svg class="ic${c?" "+c:""}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]||""}</svg>`}
 function sphLabel(sp){return`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>${esc(sphName(sp))}`}
 function sphName(sp){return String(sp).replace(/^[\p{Extended_Pictographic}️‍\s]+/u,"")||String(sp)}
@@ -371,7 +371,7 @@ function itemRow(it,o){
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
    ${keyThumb(it)}<div class="rt">${heldDone(it)?`<button class="lnk undo-i" data-act="undone" data-id="${esc(it.id)}">Undo</button>`:""}${S.fields.due?duePill(it):""}</div>
-   <span class="ac"><button class="lnk" data-act="star" title="Priority" aria-label="Priority">${ic("bang")}</button><button class="lnk" data-act="popout" title="Open full page">⧉</button>${isOpen(it)?`<button class="lnk" data-act="qmig" title="Migrate to ${tday(it)<today()?"today":"tomorrow"}">↪</button>`:""}<button class="lnk" data-act="edit" title="Open">✎</button></span></div>`;
+   <span class="ac">${S._unlinkFor?`<button class="lnk" data-act="unlink2" title="Unlink from this page" aria-label="Unlink from this page">${ic("unlink")}</button>`:""}<button class="lnk" data-act="star" title="Priority" aria-label="Priority">${ic("bang")}</button><button class="lnk" data-act="popout" title="Open full page">⧉</button>${isOpen(it)?`<button class="lnk" data-act="qmig" title="Migrate to ${tday(it)<today()?"today":"tomorrow"}">↪</button>`:""}<button class="lnk" data-act="edit" title="Open">✎</button></span></div>`;
 }
 /* ---------- list / table / board with filters ---------- */
 function itemsView(items,key,defGroup,opts){
@@ -477,6 +477,7 @@ function linkTerms(it,raw){
   const terms=new Map();
   (it.people||[]).forEach(id=>{const p=S.people.find(x=>x.id===id);if(!p)return;[p.name,...(p.akas||[]),...nicksOf(p),p.name.split(/\s+/)[0]].forEach(n=>{if(n&&n.length>=3&&!/[&<>"']/.test(n))terms.set(n.toLowerCase(),"person:"+id)})});
   (it.colls||[]).forEach(id=>{const c=S.colls.find(x=>x.id===id);if(c&&!/[&<>"']/.test(c.name))terms.set(c.name.toLowerCase(),"coll:"+id)});
+  [...(it.events||[]),...(it.related||[])].forEach(id=>{const o=S.items.find(x=>x.id===id);if(!o)return;const t=cleanTitle(o).t;[t,shortOf(o)].forEach(n=>{n=String(n||"").trim();if(n.length>=6&&!/[&<>"']/.test(n))terms.set(n.toLowerCase(),(o.kind==="event"?"event:":"item:")+id)})});
   const h=esc(raw);if(!terms.size)return h;
   const keys=[...terms.keys()].sort((a,b)=>b.length-a.length).map(reEsc);
   return h.replace(new RegExp("(^|[^A-Za-z])("+keys.join("|")+")(?![A-Za-z])","gi"),(m,pre,t)=>pre+`<a class="tl" data-go="${esc(terms.get(t.toLowerCase()))}">${t}</a>`);
@@ -635,7 +636,8 @@ function eventRefFor(text){
     if(n>=2||(pt.length===1&&n===1&&pt[0].length>=5)){const d=Math.abs((pd(e.date)-td)/864e5);if(!best||n>best.n||(n===best.n&&d<best.d))best={e,n,d}}});
   return best?{event:best.e}:{phrase:phrase.replace(/\s+(on|at|next|this|last)\s+.*$/i,"").trim()||phrase}}
 async function captureToInbox(text,day,sphere,dictated,preset,files){
-  const c=await saveCapture(text,{type:"quick",src:{name:"Quick add",loc:dictated?"dictated":"typed"},day});if(c&&files&&files.length){c.files=files;await save("caps",c)}
+  const raw0=text;if(capFmtOn()&&S.sample){toast("Formatting and saving…",4000);text=await formatLight(text)}
+  const c=await saveCapture(raw0,{type:"quick",src:{name:"Quick add",loc:dictated?"dictated":"typed"},day});if(c&&(files&&files.length||text!==raw0)){if(files&&files.length)c.files=files;if(text!==raw0)c.formatted=text;await save("caps",c)}
   const p=smartParse(text,preset),base=day||today();
   const item={kind:p.kind,text:p.text,sphere:sphere||p.sphere||(guessSphere({title:text})||{}).sphere||DEFAULT_SPHERE,star:p.star||undefined,date:base,created:Date.now(),history:[],src:{name:"Quick add"}};
   if(p.kind==="task"){item.due=p.when.date||base;item.logged=base;if(p.list)item.list=p.list;if(p.list==="someday")item.due=null}
@@ -643,7 +645,7 @@ async function captureToInbox(text,day,sphere,dictated,preset,files){
   else if(p.when.date)item.date=p.when.date;
   if(p.fuzzy&&item.kind!=="task"){item.date=p.fuzzy.date;item.datePrec=p.fuzzy.prec;item.dateText=p.fuzzy.label;if(p.fuzzy.approx)item.dateApprox=true}
   Object.keys(item).forEach(k=>item[k]===undefined&&delete item[k]);
-  const prop=await addProp({kind:"add",date:item.date,src:{name:"Quick add",loc:dictated?"dictated":"typed"},capture:c&&c.id,original:text,guessKind:p.kind,ruleKey:"quick:"+p.kind,item,tagPeople:[...p.people.map(pfull),...p.unknown.filter(n=>!isIgnored(n))],tagColls:p.colls.map(cname),...(p.kind!=="event"?(()=>{const r=eventRefFor(p.text);return r?(r.event?{linkEvents:[r.event.id]}:{eventOffer:{title:r.phrase}}):{}})():{}),reason:"I read this as "+(p.kind==="event"?"an event":"a "+p.kind)+" because "+p.why+"."});
+  const prop=await addProp({kind:"add",date:item.date,src:{name:"Quick add",loc:dictated?"dictated":"typed"},capture:c&&c.id,original:raw0,guessKind:p.kind,ruleKey:"quick:"+p.kind,item,tagPeople:[...p.people.map(pfull),...p.unknown.filter(n=>!isIgnored(n))],tagColls:p.colls.map(cname),...(p.kind!=="event"?(()=>{const r=eventRefFor(p.text);return r?(r.event?{linkEvents:[r.event.id]}:{eventOffer:{title:r.phrase}}):{}})():{}),reason:"I read this as "+(p.kind==="event"?"an event":"a "+p.kind)+" because "+p.why+"."});
   const rule=trustRule("quick:"+p.kind);
   if(rule&&rule.on&&!p.unknown.filter(n=>!isIgnored(n)).length){await acceptProp(prop.id,1,{auto:true});toast("Filed as "+(p.kind==="event"?"an event":"a "+p.kind)+" (auto-file is on). Undo it from the Inbox, Filed for you.",5000);render();return}
   S.inboxTab="New";S.inboxFocus=prop.id;
@@ -657,7 +659,7 @@ async function reviseCapture(capId,fix,o){
   o=o||{};const cap=(S.caps||[]).find(k=>k.id===capId);if(!cap||!S.sample){if(!o.quiet)toast("AI is not available here.");return}
   const old=S.props.filter(p=>p.capture===capId&&p.status==="pending"&&p.item);
   S.capBusy=capId;render();
-  let text=cap.text;
+  let text=cap.formatted||cap.text;
   if(fix&&fix.trim())text+="\n\n---\nThe owner looked at my first reading and says: "+fix.trim()+"\nMy current reading (JSON): "+JSON.stringify(old.map(p=>({kind:p.item.kind,text:p.item.text,date:p.item.date,due:p.item.due||null,list:p.item.list||null,people:p.tagPeople||[]})))+"\nRe-read the original text above the line and apply the correction. Output the full corrected set.";
   const day=cap.day||today(),lo=addDays(day,-400),hi=addDays(day,400),evs=V().filter(i=>i.kind==="event"&&!i.archivedAt&&i.date>=lo&&i.date<=hi).sort((a,b)=>Math.abs(pd(a.date)-pd(day))-Math.abs(pd(b.date)-pd(day))).slice(0,150);
   let res=null;
@@ -706,7 +708,7 @@ function evRow(it,o){o=o||{};
   const open=S.expanded[it.id],has=it.detail&&it.detail.trim(),c=cleanTitle(it),dl=o.detail||"normal";
   const show=has&&!open&&!o.nonotes&&dl!=="compact"&&S.detailMode!=="none";
   const glyph=leadIcon(it);
-  const acs=`<span class="ac"><button class="lnk" data-act="popout" title="Open full page">⧉</button><button class="lnk" data-act="edit" title="Open">✎</button></span>`;
+  const acs=`<span class="ac">${S._unlinkFor?`<button class="lnk" data-act="unlink2" title="Unlink from this page" aria-label="Unlink from this page">${ic("unlink")}</button>`:""}<button class="lnk" data-act="popout" title="Open full page">⧉</button><button class="lnk" data-act="edit" title="Open">✎</button></span>`;
   if(it.sensitive&&!(open&&S.reveal[it.id]))return maskRow(it,glyph,acs);
   const ims=o.imgs?imgsOf(it.id):[],th=ims.length?(ims.find(m=>m.id===it.thumb)||ims[0]):null;
   const full=dl==="full"&&!open;
@@ -834,6 +836,10 @@ function taskGroups(tasks,days,range,doneList){
   if(!grp)return sortItems(tasks.slice(),"daily").map(i=>itemRow(i,{showDate:1})).join("")+tail;
   return groupOf(tasks,grp,"daily").map(([k,a])=>`<div class="sub${nw(k)}">${grp==="sphere"?sphLabel(k):esc(lab(k))} · ${a.length}</div>`+a.map(i=>itemRow(i,{showDate:grp!=="due"})).join("")).join("")+tail;
 }
+/* one header bar for pages: a card of labelled rows (Show, Sweeps...), controls at the left, extras at the right */
+const pbar=rows=>`<div class="pbar">${rows.map(r=>`<div class="pbr"><span class="pbl">${esc(r.l)}</span><div class="pbc">${r.c||""}</div>${r.x?`<div class="pbx">${r.x}</div>`:""}</div>`).join("")}</div>`;
+function sweptAgo(){if(S.busy)return esc(S.busy);if(!S.lastSweep)return"Not swept yet";const m=Math.max(0,Math.round((Date.now()-S.lastSweep.at)/6e4));return"Swept "+(m<1?"just now":m<60?m+"m ago":m<1440?Math.round(m/60)+"h ago":Math.round(m/1440)+"d ago")+(S.lastSweep.n!=null?" · "+S.lastSweep.n+" new":"")}
+const sweepBtn=()=>`<button class="tbi" data-act="isweep" ${S.busy?"disabled":""} title="Sweep now: check calendars, mail and duplicates for new proposals" aria-label="Sweep now">${ic("refresh")}</button>`;
 function pageDaily(){
   const d=S.date,days=dayList(S.range,d),a=days[0],b=days[days.length-1];
   const inR=i=>i.date>=a&&i.date<=b,inT=i=>{const x=tday(i);return x>=a&&x<=b};
@@ -846,14 +852,19 @@ function pageDaily(){
   const trail=S.range==="day"?V().filter(i=>i.kind==="task"&&(i.history||[]).includes(d)&&tday(i)!==d):[];
   const title=S.range==="day"?dlabel(d):shortDate(a)+" – "+shortDate(b);
   /* day bar (docs/DESIGN.md): step through days, jump to a date; the toolbar owns Day/Week/Month/Year */
-  let h=`<div class="daybar"><span class="seg"><button data-act="day" data-n="-1" title="Previous day" aria-label="Previous day">${ic("chev","flip")}</button><button data-act="day" data-n="0">Today</button><button data-act="day" data-n="1" title="Next day" aria-label="Next day">${ic("chev")}</button></span>
-   <input type="date" class="dpick" value="${d}" data-act="pickday" aria-label="Go to a date">${S.range==="day"?"":`<b class="drange">${esc(title)}</b><span class="seg">${[["week","This week"],["next","Next week"]].map(([k,l])=>`<button data-act="range" data-v="${k}" class="${S.range===k?"on":""}">${l}</button>`).join("")}</span>`}
-   <span class="mute">Week ${weekNo(d)} · <a href="#month:${monthOf(d)}">${monthLog(d)}</a></span><span class="sp"></span>${S.range==="day"?prioChip(d):""}${S.busy?`<span class="mute">${esc(S.busy)}</span>`:""}<button class="tbtn${S.attOpen?" on":""}" data-act="attopen" aria-expanded="${!!S.attOpen}" title="Things that need you">Review${(()=>{const n=attStrip(d,props.length,true);return n?` · ${n}`:""})()}</button><button class="tbtn${(S.copen&&S.copen.daily&&S.copen.daily.v)?" on":""}" data-act="dayview" aria-expanded="${!!(S.copen&&S.copen.daily&&S.copen.daily.v)}">${ic("viewopts")}<span>View</span></button></div>`;
+  const nrev=attStrip(d,props.length,true),vOpen=!!(S.copen&&S.copen.daily&&S.copen.daily.v);
+  let h=pbar([
+   {l:"Show",c:`<span class="seg">${[["day","Today"],["week","This Week"],["next","Next Week"]].map(([k,l])=>`<button data-act="showrange" data-v="${k}" class="${S.range===k?"on":""}">${l}</button>`).join("")}</span>
+     <span class="seg"><button data-act="day" data-n="-1" title="Previous day" aria-label="Previous day">${ic("chev","flip")}</button><button data-act="day" data-n="1" title="Next day" aria-label="Next day">${ic("chev")}</button></span>
+     ${S.range==="day"?`<input type="date" class="dpick" value="${d}" data-act="pickday" aria-label="Go to a date">`:`<b class="drange">${esc(title)}</b>`}
+     <span class="mute dsm">Week ${weekNo(d)} · <a href="#month:${monthOf(d)}">${monthLog(d)}</a></span>`,
+    x:`${S.range==="day"?prioChip(d):""}<button class="tbtn${S.attOpen?" on":""}" data-act="attopen" aria-expanded="${!!S.attOpen}" title="Things that need you">Review${nrev?` · ${nrev}`:""}</button><button class="tbtn${vOpen?" on":""}" data-act="dayview" aria-expanded="${vOpen}">${ic("viewopts")}<span>View</span></button>`},
+   {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:`<button class="lnk" data-go="review">Inbox${inboxNew().length?" ("+inboxNew().length+")":""}</button>`}]);
   h+=attStrip(d,props.length)+(S.prioOpen&&S.range==="day"?prioPanel(d):"");
   const blank=S.range==="day"&&d===today()&&!S.addIn&&!(evsAll.length+tasks.length+done.length+notes.length);
   /* empty Today: the tagline, and the three sections collapsed to one line each; Add opens the full layout */
   const lb=blank?`<p class="empty">${esc(BR().tagline)}</p><div class="panel blank">${[["Events","event"],["Tasks","task"],["Notes &amp; ideas","note"]].map(([l,k])=>`<h2>${l} <span class="c">0</span><span class="sp"></span><button class="lnk" data-act="addin" data-k="${k}">Add</button></h2>`).join("")}</div>`:layoutBody({evs,evsAll,tasks,done,notes,days});
-  h+=`<div class="ctlp" data-vk="daily"><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><span class="mute">Layout</span><div class="seg">${[["cols","Columns"],["sphere","By Sphere"],["flow","Timeline"]].map(([k,l])=>`<button data-act="layout" data-v="${k}" class="${(S.layout||"cols")===k?"on":""}">${l}</button>`).join("")}</div>${S.layout==="sphere"?S._ctl:""}</div></div></div>`;
+  h+=`<div class="ctlp" data-vk="daily"><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><span class="mute">Layout</span><div class="seg">${[["cols","Columns"],["sphere","By Sphere"],["flow","Timeline"]].map(([k,l])=>`<button data-act="layout" data-v="${k}" class="${(S.layout||"cols")===k?"on":""}">${l}</button>`).join("")}</div>${S.layout==="sphere"?S._ctl:""}</div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc dashopts"><span class="mute">Blocks</span>${dash().blocks.map(b=>`<label class="dopt"><input type="checkbox" data-act="dashon" data-id="${b.id}" ${b.on?"checked":""}> ${esc(DASH_BLOCKS[b.id])}</label>`).join("")}<span class="sp"></span><label class="dopt"><input type="checkbox" data-act="dashsmall" ${dash().small?"checked":""}> Smaller text</label><label class="dopt"><input type="checkbox" data-act="dashmore" ${dash().more?"checked":""}> More detail</label><button class="lnk" data-act="dashreset">Reset Layout</button></div></div></div>`;
   h+=lb;
   if(trail.length)h+=`<label class="mute"><input type="checkbox" data-act="trail" ${S.trail?"checked":""}> Show ${trail.length} task${trail.length>1?"s":""} migrated away from this day (history only) (not counted)</label>`+(S.trail?`<div class="panel">${trail.map(i=>`<div class="it"><span class="gl">↪</span><div class="mid"><div class="ttl ink2" >${esc(i.text)}</div><div class="dt">now on <a href="#day:${esc(i.date)}">${esc(i.date)}</a></div></div></div>`).join("")}</div>`:"");
   return h;
@@ -1187,7 +1198,7 @@ function sphereModal(mode,sel){
   setTimeout(()=>{const f=q("#sphnn");if(f)f.focus()},30);
 }
 /* ---------- dashboard: Needs your attention vs Needs review (maintenance sweeps) ---------- */
-const MAINT_DEF=()=>({snz:{},ign:{},skip:{},cfg:{},custom:[],declined:{},pace:5,calSphere:{},domSphere:{},fitSugs:{},lastFit:"",sphereFixV:0,rv:{last:false,rel:false,ctx:false,type:false},daily:{d:"",n:{},b:{}},enrich:"suggest",lastEnrich:"",gmailGuess:{},gmailTried:{},mine:"suggest",lastMine:"",mined:[],minedSeen:[]});
+const MAINT_DEF=()=>({snz:{},ign:{},skip:{},cfg:{},custom:[],declined:{},pace:5,capFmt:true,calSphere:{},domSphere:{},fitSugs:{},lastFit:"",sphereFixV:0,rv:{last:false,rel:false,ctx:false,type:false},daily:{d:"",n:{},b:{}},enrich:"suggest",lastEnrich:"",gmailGuess:{},gmailTried:{},mine:"suggest",lastMine:"",mined:[],minedSeen:[]});
 S.maint=S.maint||MAINT_DEF();
 S.dpan={att:true,rev:false};try{const x=JSON.parse(localStorage.getItem("bj_dpan")||"null");if(x)S.dpan={...S.dpan,...x}}catch(e){}
 S.dpan.rev=false;/* the review list always starts closed */
@@ -1309,6 +1320,7 @@ const MAINT={
  np:{em:"🆕",title:"Names not in People yet",sub:"Names after “with” that appear on several items.",intro:"Adding creates a person and tags them on those items. You'll then need their full name and relationship.",run:npFind},
  mn:{em:"",title:"Found in your data: people, organizations and links",sub:"Names, organizations over time, new people, links and collections the AI noticed.",intro:"The AI reads a few of your tasks, notes, events, people, organizations and collections each day. Nothing is added until you press Add this; it never guesses.",run:mnFind,bulk:false,scan:true},
  ty:{em:"",title:"Organizations without a type",sub:"School, business, nonprofit, church…",intro:"The type helps group organizations and read their history. The AI can guess; you confirm each one.",run:tyFind,bulk:true,guessTypes:true},
+ rs:{em:"",title:"Items made from a note, without its details",sub:"Events and tasks created from a note that have no description.",intro:"The AI copies what the note says about each item onto it. The same information then appears in both places, on purpose.",run:rsFind,bulk:true},
  sf:{em:"",title:"Tasks that fit now, or have slipped",sub:"Parked tasks that match this week or a month, and tasks that keep getting moved.",intro:"The AI looks at your Someday and later tasks against what is coming up in the next two weeks. It also offers to move tasks you have pushed three or more times to next month or Someday. You confirm each move; this week means the calendar week.",run:fitFind,fitReview:true},
  pg:{em:"",title:"People: details found in Google Contacts",sub:"Email, phone, organization or role is in your contacts but not on the person.",intro:"Only names that match exactly one contact are offered. Adding fills empty fields only and never overwrites. If the email address suggests work or personal, that is set as a guess you can confirm in people review.",run:gFind,bulk:true},
  pd:{em:"🪪",title:"People missing contact details",sub:"Full name and relationship are set; email, phone, company or role aren't.",intro:"Lower priority. These people already have a full name and relationship.",run:pdFind}
@@ -1430,7 +1442,7 @@ function maintCats(){
   const add=k=>{const tot=(R[k]&&R[k].rows.length)||0;if(!tot||!sweepActive(k))return;const q=sweepQuota(k);if(q<=0)return;const n=Math.min(tot,q);L.push({id:k,em:MAINT[k].em,title:MAINT[k].title,sub:MAINT[k].sub+(n<tot?" · "+n+" today, "+tot+" waiting":""),n,...(k==="pc"?{go:"cleanup"}:{mrev:k})})};
   add("pm");add("tm");
   if(dc)L.push({id:"dupes",em:"🧹",title:"Duplicates to merge",sub:"Same item logged more than once.",n:dc,act:"dupes"});
-  add("lk");add("mg");add("np");add("mn");add("ty");add("sf");add("pg");add("sx");add("im");add("ot");add("on");add("sd");add("pt");add("pd");Object.keys(MAINT).filter(k=>k.startsWith("x:")).forEach(add);const bad=Object.values(R).filter(x=>x.err);if(bad.length)L.push({id:"err",err:1,em:"⚠️",title:bad.length+" check"+(bad.length>1?"s":"")+" failed to run",sub:bad.map(x=>x.err).join(" | ").slice(0,200),n:bad.length});
+  add("lk");add("mg");add("np");add("mn");add("ty");add("rs");add("sf");add("pg");add("sx");add("im");add("ot");add("on");add("sd");add("pt");add("pd");Object.keys(MAINT).filter(k=>k.startsWith("x:")).forEach(add);const bad=Object.values(R).filter(x=>x.err);if(bad.length)L.push({id:"err",err:1,em:"⚠️",title:bad.length+" check"+(bad.length>1?"s":"")+" failed to run",sub:bad.map(x=>x.err).join(" | ").slice(0,200),n:bad.length});
   if(stale)L.push({id:"stale",em:"🔁",title:"Migrated 3+ times",sub:"Do it, park it as Someday, or drop it.",n:stale,act:"triage",k:"stale"});
   if(dyn)L.push({id:"colls",em:"✨",title:"Collections to refresh",sub:"Dynamic collections not swept in 30+ days.",n:dyn,go:"colls"});
   L.sort((a,b)=>((MAINT[b.id]&&MAINT[b.id].tier==="time")?1:0)-((MAINT[a.id]&&MAINT[a.id].tier==="time")?1:0));
@@ -1650,7 +1662,7 @@ async function sweepTimes(){let n=0;for(const i of S.items.slice()){if(fixTime(i
 /* ---------- notes on events, editor, auto-tagging ---------- */
 const evNotes=ev=>V().filter(i=>i.kind==="note"&&(i.events||[]).includes(ev.id)).sort((a,b)=>(a.loggedAt||"").localeCompare(b.loggedAt||"")||(a.created||0)-(b.created||0));
 function noteEditor(it){const big=it.kind!=="task",pv=mdStart(it.id,it.detail,S.mdPrev);return`<div class="nedit mdwrap ${big?"":"sm"}"><div class="tb"><button data-act="ed" data-v="bullet" title="Bulleted list for the selected lines">• List</button><button data-act="ed" data-v="num" title="Numbered list for the selected lines">1. List</button><button data-act="ed" data-v="indent" title="Indent (makes a sub-list)">⇥</button><button data-act="ed" data-v="outdent" title="Outdent">⇤</button><button data-act="ed" data-v="head" title="Make the line a heading">H</button><button data-act="ed" data-v="bold" title="Bold the selection"><b>B</b></button><button data-act="ed" data-v="time" title="Insert the current time">Time</button><button data-act="edimg" title="Insert an image here">Image</button><input type="file" accept="image/*" hidden data-act="edimgfile"><span class="mute t-foot" >Markdown. People, events and collections are tagged when you click out.</span><button type="button" class="mdtog" data-act="mdtog" title="Switch between the Markdown text and the formatted view">${pv?"Markdown":"Formatted"}</button></div><textarea data-f="detail" ${pv?"hidden":""} placeholder="${it.kind==="note"?"Write your note…":"Notes"}">${esc(it.detail||"")}</textarea><div class="mdp mkd" ${pv?"":"hidden"}>${pv?(inlineImgs(mdRender(it,it.detail||""),1)||'<span class="mute">Nothing yet.</span>'):""}</div></div>`}
-function growTa(t){t.style.height="auto";t.style.height=Math.max(t.scrollHeight+2,t.closest(".nedit.sm")?80:170)+"px"}
+function growTa(t){const h0=t.offsetHeight,min=t.closest(".nedit.sm")?140:320;t.style.height="auto";t.style.height=Math.max(t.scrollHeight+2,min,h0)+"px"}
 function edCmd(ta,c){
   const v=ta.value;let a=ta.selectionStart,b=ta.selectionEnd;const ls=v.lastIndexOf("\n",a-1)+1;let le=v.indexOf("\n",b);if(le<0)le=v.length;
   if(c==="time"){const t=new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});ta.setRangeText(t+" ",a,b,"end")}
@@ -2175,24 +2187,43 @@ function layoutBody(c){
   }
   const evHtml=evs.length?(S.range==="day"?evs.map(i=>evRow(i,{grid:1,sph:1,nonotes:1})).join(""):days.map(x=>{const q=evs.filter(e=>e.date===x);return q.length?`<div class="sub${nowc(x)}">${esc(longDate(x))}</div>`+q.map(i=>evRow(i,{grid:1,sph:1,nonotes:1})).join(""):""}).join("")):`<p class="mute">${evsAll.length?"No events match these filters.":"No events logged. Add one, or set up the day from your calendars."}</p>`;
   const wideEv=evs.some(e=>S.expanded[e.id]),wideTk=[...tasks,...done].some(e=>S.expanded[e.id]);
-  const grip=k=>`<span class="grip" draggable="true" tabindex="0" role="button" data-sec="${k}" title="Drag to rearrange (or use the arrow keys)" aria-label="Rearrange ${k}">${ic("grip")}</span>`;
-  let nh="";if(notes.length){bySphere(notes).forEach((arr,s)=>{if(arr.length)nh+=`<div class="sub">${sphLabel(s)} · ${arr.length}</div>`+arr.map(i=>itemRow(i,{showDate:S.range!=="day"})).join("")})}
-  const panel={
-   events:`<div class="panel"><h2>${grip("events")}Events <span class="c">${evs.length}${evs.length!==evsAll.length?" of "+evsAll.length:""}</span><span class="sp"></span>${addBtn("event")}</h2>${evfBar(evsAll)}${addRow("event","e.g. Lunch with Chris tomorrow at noon")}${evHtml}</div>`,
-   tasks:`<div class="panel"><h2>${grip("tasks")}Tasks <span class="c">${tasks.length}</span>${done.length?` <span class="mute t-small fw4" >${done.length} done</span>`:""}<span class="sp"></span><button class="tbi${S.tsortOpen?" on":""}" data-act="tsort" title="Group and sort tasks" aria-label="Group and sort tasks" aria-expanded="${!!S.tsortOpen}">${ic("sort")}</button>${addBtn("task")}<button class="lnk" data-go="list:tasks">All Tasks</button></h2>${S.tsortOpen?`<div class="tsortbar">${ctl}</div>`:""}${addRow("task","e.g. Send the Hackett follow-up by Friday")}${taskGroups(S.doneBottom?tasks:[...tasks,...done],days,S.range,S.doneBottom?done:[])}</div>`,
-   notes:`<div class="panel"><h2>${grip("notes")}Notes &amp; ideas <span class="c">${notes.length}</span><span class="sp"></span>${addBtn("note")}</h2>${addRow("note","A thought, idea or reflection")}${nh||`<p class="mute">No notes or ideas for this ${S.range==="day"?"day":"range"} yet.</p>`}</div>`};
-  return`<div class="cols2 daysecs">${dayOrder().map((k,i)=>`<div class="sec${(i===2||(k==="events"&&wideEv)||(k==="tasks"&&wideTk))?" full":""}" data-sec="${k}">${panel[k]}</div>`).join("")}</div>`;
+  return layoutBlocks({evs,evsAll,tasks,done,notes,days,evHtml,wideEv,wideTk,addBtn,addRow,ctl});
 }
-const DAY_SECS=["events","tasks","notes"];
-function dayOrder(){let o=DAY_SECS.slice();try{const x=JSON.parse(localStorage.getItem("bj_dayorder")||"null");if(Array.isArray(x)&&x.length===3&&DAY_SECS.every(k=>x.includes(k)))o=x}catch(e){}return o}
-function setDayOrder(o){try{localStorage.setItem("bj_dayorder",JSON.stringify(o))}catch(e){}paintContent()}
-function moveSec(a,b){const o=dayOrder(),from=o.indexOf(a),to=o.indexOf(b);if(from<0||to<0||from===to)return;o.splice(from,1);o.splice(to,0,a);setDayOrder(o)}
+const DASH_BLOCKS={events:"Events",tasks:"Tasks",notes:"Notes & ideas",review:"Needs review",summary:"Day summary",collections:"Collections"};
+const DASH_DEF=[{id:"events",on:true,w:1},{id:"tasks",on:true,w:1},{id:"notes",on:true,w:2},{id:"review",on:false,w:1},{id:"summary",on:false,w:1},{id:"collections",on:false,w:1}];
+function dash(){if(S._dash)return S._dash;let d=null;try{d=JSON.parse(localStorage.getItem("bj_dash")||"null")}catch(e){}
+  const ids=Object.keys(DASH_BLOCKS),b=(d&&Array.isArray(d.blocks)?d.blocks:[]).filter(x=>ids.includes(x.id)).map(x=>({id:x.id,on:!!x.on,w:x.w===2?2:1,min:!!x.min}));
+  DASH_DEF.forEach(x=>{if(!b.some(y=>y.id===x.id))b.push({...x,min:false})});
+  S._dash={blocks:b,small:!!(d&&d.small),more:!!(d&&d.more)};if(S._dash.more)S.detailMode="all";return S._dash}
+function saveDash(){try{localStorage.setItem("bj_dash",JSON.stringify(S._dash))}catch(e){}paintTop();paintContent()}
+function moveSec(a,b){const L=dash().blocks,from=L.findIndex(x=>x.id===a),to=L.findIndex(x=>x.id===b);if(from<0||to<0||from===to)return;const[x]=L.splice(from,1);L.splice(to,0,x);saveDash()}
+function layoutBlocks(c){
+  const{evs,evsAll,tasks,done,notes,days,evHtml,wideEv,wideTk,addBtn,addRow,ctl}=c,D=dash(),t=today();
+  const ctlb=id=>`<button class="tbi" data-act="blksize" data-id="${id}" title="${(D.blocks.find(x=>x.id===id)||{}).w===2?"Make narrower":"Make wider"}" aria-label="Resize ${DASH_BLOCKS[id]}">${ic("resize")}</button><button class="tbi" data-act="blkmin" data-id="${id}" title="Minimize to the bottom" aria-label="Minimize ${DASH_BLOCKS[id]}">${ic("minimize")}</button>`;
+  const grip=k=>`<span class="grip" draggable="true" tabindex="0" role="button" data-sec="${k}" title="Drag to rearrange (or use the arrow keys)" aria-label="Rearrange ${DASH_BLOCKS[k]}">${ic("grip")}</span>`;
+  const head=(k,title,n,extra)=>`<h2>${grip(k)}${title} <span class="c">${n}</span><span class="sp"></span>${extra||""}${ctlb(k)}</h2>`;
+  let nh="";if(notes.length){bySphere(notes).forEach((arr,s)=>{if(arr.length)nh+=`<div class="sub">${sphLabel(s)} · ${arr.length}</div>`+arr.map(i=>itemRow(i,{showDate:S.range!=="day"})).join("")})}
+  const box=(n,l)=>`<div class="msb"><b>${n}</b><span>${l}</span></div>`;
+  const panel={
+   events:()=>`<div class="panel">${head("events","Events",evs.length+(evs.length!==evsAll.length?" of "+evsAll.length:""),addBtn("event"))}${evfBar(evsAll)}${addRow("event","e.g. Lunch with Chris tomorrow at noon")}${evHtml}</div>`,
+   tasks:()=>`<div class="panel">${head("tasks","Tasks",tasks.length+(done.length?" · "+done.length+" done":""),`<button class="tbi${S.tsortOpen?" on":""}" data-act="tsort" title="Group and sort tasks" aria-label="Group and sort tasks" aria-expanded="${!!S.tsortOpen}">${ic("sort")}</button>${addBtn("task")}<button class="lnk" data-go="list:tasks">All Tasks</button>`)}${S.tsortOpen?`<div class="tsortbar">${ctl}</div>`:""}${addRow("task","e.g. Send the Hackett follow-up by Friday")}${taskGroups(S.doneBottom?tasks:[...tasks,...done],days,S.range,S.doneBottom?done:[])}</div>`,
+   notes:()=>`<div class="panel">${head("notes","Notes &amp; ideas",notes.length,addBtn("note"))}${addRow("note","A thought, idea or reflection")}${nh||`<p class="mute">No notes or ideas for this ${S.range==="day"?"day":"range"} yet.</p>`}</div>`,
+   summary:()=>{const od=V().filter(overdue).length,pr=V().filter(i=>isOpen(i)&&i.star&&i.date===S.date).length,nx=evs.filter(e=>S.date!==t||(timeMin(cleanTitle(e).time||e.time)??-1)>=new Date().getHours()*60+new Date().getMinutes())[0];
+     return`<div class="panel">${head("summary","Day summary","")}<div class="msum">${box(evs.length,"events")}${box(tasks.length,"open tasks")}${box(done.length,"done")}${box(pr+" of "+CAP,"priorities")}${box(od,"overdue")}${box(inboxNew().length,"in Inbox")}</div>${nx?`<p class="mute dsm" style="margin:var(--s2) 0 0">Next: ${esc(cleanTitle(nx).time||nx.time||"")} ${esc(cleanTitle(nx).t)}</p>`:""}</div>`},
+   review:()=>{const att=attentionItems().filter(x=>!(x.act==="setup"&&!x.daily)&&x.act!=="dupes"&&!(x.act==="triage"&&x.k==="stale")&&x.go!=="colls"),cats=maintCats().filter(x=>!mSnoozed(x.id));
+     const arow=x=>`<div class="nrow"><div class="nmid"><b>${esc(x.title)}</b><div class="mute">${esc(x.sub||"")}</div></div>${x.n!=null?`<span class="nnum">${x.n}</span>`:""}<button ${x.go?`data-go="${esc(x.go)}"`:`data-act="${x.act}"${x.d?` data-d="${x.d}"`:""}${x.k?` data-k="${x.k}"`:""}`}>Open</button></div>`;
+     return`<div class="panel">${head("review","Needs review",att.length+cats.length,`<button class="lnk" data-act="setup" data-d="${S.date}">Review Today</button>`)}${att.map(arow).join("")}${cats.map(revRow).join("")||(att.length?"":`<p class="mute">Nothing needs you right now.</p>`)}</div>`},
+   collections:()=>{const cs=S.colls.slice().sort((a,b)=>cntFor("coll",b.id)-cntFor("coll",a.id)||a.name.localeCompare(b.name)).slice(0,10);
+     return`<div class="panel">${head("collections","Collections",S.colls.length,`<button class="lnk" data-go="colls">All Collections</button>`)}${cs.map(co=>{const its=V().filter(i=>(i.colls||[]).includes(co.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),l=its[0];return`<div class="it"><div class="mid"><div class="ttl"><span data-go="coll:${esc(co.id)}" style="cursor:pointer">${esc(co.name)}</span>${co.ctype?` <span class="chip">${esc(co.ctype)}</span>`:""} <span class="mute dsm">${its.length}</span></div>${l?`<div class="mute dsm">Latest: ${esc(shortOf(l).slice(0,70))} · ${esc(shortDate(l.date))}</div>`:""}</div></div>`}).join("")||`<p class="mute">No collections yet.</p>`}</div>`}};
+  const on=D.blocks.filter(b=>b.on),vis=on.filter(b=>!b.min),tray=on.filter(b=>b.min);
+  const cnt={events:evs.length,tasks:tasks.length,notes:notes.length,review:"",summary:"",collections:S.colls.length};
+  return`<div class="cols2 daysecs">${vis.map(b=>`<div class="sec${(b.w===2||(b.id==="events"&&wideEv)||(b.id==="tasks"&&wideTk))?" full":""}" data-sec="${b.id}">${panel[b.id]()}</div>`).join("")}</div>${tray.length?`<div class="daytray"><span class="mute dsm">Minimized</span>${tray.map(b=>`<button class="pillb" data-act="blkmin" data-id="${b.id}" title="Show ${esc(DASH_BLOCKS[b.id])}">${esc(DASH_BLOCKS[b.id])}${cnt[b.id]!==""?" "+cnt[b.id]:""}</button>`).join("")}</div>`:""}`}
 (function(){let drag=null;
   document.addEventListener("dragstart",e=>{const g=e.target.closest&&e.target.closest(".grip");if(!g)return;drag=g.dataset.sec;e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",drag)}catch(x){}});
   document.addEventListener("dragend",()=>{drag=null;document.querySelectorAll(".sec.over").forEach(x=>x.classList.remove("over"))});
   document.addEventListener("dragover",e=>{const t=e.target.closest&&e.target.closest(".sec");if(!t||!drag)return;e.preventDefault();document.querySelectorAll(".sec.over").forEach(x=>x.classList.remove("over"));t.classList.add("over")});
   document.addEventListener("drop",e=>{const t=e.target.closest&&e.target.closest(".sec");if(!t||!drag)return;e.preventDefault();const a=drag;drag=null;moveSec(a,t.dataset.sec)});
-  document.addEventListener("keydown",e=>{const g=e.target.closest&&e.target.closest(".grip");if(!g)return;const d=({ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1})[e.key];if(!d)return;e.preventDefault();const o=dayOrder(),i=o.indexOf(g.dataset.sec),t=o[i+d];if(t){moveSec(g.dataset.sec,t);setTimeout(()=>{const n=document.querySelector('.grip[data-sec="'+g.dataset.sec+'"]');if(n)n.focus()},0)}});
+  document.addEventListener("keydown",e=>{const g=e.target.closest&&e.target.closest(".grip");if(!g)return;const d=({ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1})[e.key];if(!d)return;e.preventDefault();const v=dash().blocks.filter(b=>b.on&&!b.min),i=v.findIndex(b=>b.id===g.dataset.sec),t=v[i+d];if(t){moveSec(g.dataset.sec,t.id);setTimeout(()=>{const n=document.querySelector('.grip[data-sec="'+g.dataset.sec+'"]');if(n)n.focus()},0)}});
 })();
 /* drag to reorder in the timeline */
 (function(){
@@ -2333,8 +2364,9 @@ function pageReview(){
   const kord=x=>({event:0,task:1,note:2})[(x.item&&x.item.kind)||"note"]??3,tmv=x=>{const m=timeMin(x.item&&x.item.time);return m==null?9999:m};
   const ps=sets[tab].slice().sort(grouped?(a,b)=>(a.date||"").localeCompare(b.date||"")||kord(a)-kord(b)||tmv(a)-tmv(b):(a,b)=>(b.created||0)-(a.created||0)).slice(0,grouped?9999:60);
   const ls=S.lastSweep?"Last sweep "+fmtDT(new Date(S.lastSweep.at).toISOString())+(S.lastSweep.n!=null?" · "+S.lastSweep.n+" new":""):"Not swept yet";
-  let h=`<div class="ctlp"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><div class="seg">${["New","Snoozed","Dismissed","Confirmed","Filed for you"].map(t=>`<button data-act="itab" data-v="${t}" class="${tab===t?"on":""}">${t} <span class="mute">${sets[t].length}</span></button>`).join("")}</div></div></div>
-   <div class="ctlr"><div class="ctll">Sweeps</div><div class="ctlc"><button class="tbi" data-act="isweep" ${S.busy?"disabled":""} title="Sweep now: check calendars, mail and duplicates for new proposals" aria-label="Sweep now">${ic("refresh")}</button><span class="mute">${S.busy?"⏳ "+esc(S.busy):esc(ls)}</span><span class="sp"></span>${S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}</div></div></div>
+  let h=pbar([
+    {l:"Show",c:`<div class="seg">${["New","Snoozed","Dismissed","Confirmed","Filed for you"].map(t=>`<button data-act="itab" data-v="${t}" class="${tab===t?"on":""}">${t} <span class="mute">${sets[t].length}</span></button>`).join("")}</div>`},
+    {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}])+`
   <p class="mute" style="margin:4px 0 8px">Nothing the AI, calendars or imports propose is written to your journal until you confirm it, unless you turned on an auto-file rule below. Dismiss remembers your no. Snooze brings it back later.</p>`+trustPanel();
   if(tab==="New"&&ps.length){const n=ps.filter(p=>sel[p.id]).length;h+=`<div class="panel bulkbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="iall" ${n===ps.length?"checked":""}> Select all</label><span class="mute">${n?n+" selected":ps.length+" waiting"}</span><span class="sp"></span>${n?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n}</button><button data-act="ibulk" data-v="snooze">Snooze ${n}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n}</button>`:""}</div></div>`}
   if(!ps.length)return h+`<p class="mute">${tab==="New"?"Inbox is clear.":"Nothing here."}</p>`;
@@ -2466,6 +2498,7 @@ function paintSide(){
   }
   h+=`</div><div class="sfoot"><button class="sfb" data-act="smenu" aria-haspopup="menu">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu${S.smenuOpen?" open":""}" role="menu">
     <button data-act="theme" role="menuitem">Appearance…</button>
+    <button data-act="capset" role="menuitem">Capture…</button>
     ${window.tabulaAccount?`<button data-act="account" role="menuitem">Account…</button>`:""}
     <a href="#data" role="menuitem">Data &amp; export</a>
     <a href="#archived" role="menuitem">Archived${archCount()?` <span class="n">${archCount()}</span>`:""}</a>
@@ -2497,7 +2530,7 @@ function closePanel(){S.panel=null;paintInsp(true)}
 function itemMenu(x){const id=esc(x.id),open=isOpen(x);
   return`<span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">
    ${x.kind==="task"&&!isDocView()?`<button data-act="openfull" data-id="${id}" role="menuitem">Open Full Page<kbd>⌘↩</kbd></button>`:""}
-   ${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}
+   ${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}
    <button data-act="sens" data-id="${id}" role="menuitem">${x.sensitive?"Not Sensitive":"Mark as Sensitive"}</button>
    <hr><button data-act="delitem" data-id="${id}" role="menuitem" class="red">Archive</button></div></span>`}
 const kindName=x=>x.kind==="event"?(x.sub==="meeting"||x.transcript||x.summary?"Meeting":"Event"):x.kind==="note"?"Note":"Task";
@@ -2540,7 +2573,7 @@ function docPage(x){
     ${k==="event"?expHtml(x,{meetOnly:1}):""}
    </div>
    <section class="doc-linked"><h2>${k==="event"?"Notes and items for this event":"Linked here"} <span class="c">${linked.length}</span>${k==="event"?`<button class="lnk" data-act="newnote" data-id="${id}">New Note</button>`:""}</h2>
-    ${linked.length?(k==="event"?itemsView(linked,"evl-"+x.id,""):linked.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")):`<p class="mute">Nothing linked yet. Add people, events or related items in Details.</p>`}</section>
+    ${(()=>{S._unlinkFor=x.id;try{return linked.length?(k==="event"?itemsView(linked,"evl-"+x.id,""):linked.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")):`<p class="mute">Nothing linked yet. Add people, events or related items in Details.</p>`}finally{S._unlinkFor=null}})()}</section>
   </article>`;
 }
 document.addEventListener("keydown",e=>{
@@ -2561,7 +2594,7 @@ new MutationObserver(()=>growTitles(document.getElementById("content"))).observe
 try{S.pp=localStorage.getItem("tabula-pp")==="1"}catch(e){S.pp=false}
 function paintTop0(){
   /* Toolbar order (docs/DESIGN.md): back/forward, title, calendar range, More, New. Density lives in More. */
-  {const c=document.getElementById("content");if(c){c.dataset.w=S.pw||"m";c.dataset.density=dens()}}
+  {const c=document.getElementById("content");if(c){c.dataset.w=S.pw||"m";c.dataset.density=dens();c.dataset.dash=dash().small?"small":""}}
   const pw=S.pw||"m",dc=dens()==="compact";
   document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span><h1>${esc(pageTitle())}</h1>${calSeg()}<button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button><button class="pri" data-act="newitem">${newSpec().label}</button><div id="mmenu" class="menu" role="menu">`
     +mi("kimgtog","Show key images",!S.kimgOff)
@@ -2674,6 +2707,9 @@ document.addEventListener("change",e=>{
     (async()=>{if(v==="__new"){const n=await askText("Name the new type (for example Trip or Recipe):","");if(!n||!n.trim()){paintContent();return}v=n.trim();if(!ctypeDef(v)){S.ctypes=[...ctypeList(),{name:v}];await saveCtypes()}}
       if(v)x.ctype=v;else delete x.ctype;upsertLocal("colls",x);await save("colls",x);paintContent()})();return}
   if(t.dataset.act==="orgtype"){const o=S.orgs.find(x=>x.id===t.dataset.id);if(!o)return;let v=t.value;(async()=>{if(v==="__new"){const n=await askText("Type of organization (for example Camp or Library):","");v=(n||"").trim();if(!v){paintContent();return}}if(v)o.type=v;else delete o.type;upsertLocal("orgs",o);await save("orgs",o);paintContent()})();return}
+  if(t.dataset.act==="dashon"){const b=dash().blocks.find(x=>x.id===t.dataset.id);if(b){b.on=t.checked;if(t.checked)b.min=false;saveDash()}return}
+  if(t.dataset.act==="dashsmall"){dash().small=t.checked;saveDash();return}
+  if(t.dataset.act==="dashmore"){dash().more=t.checked;S.detailMode=t.checked?"all":"auto";saveDash();return}
   if(t.dataset.act==="swpace"){const v=t.value;if(t.dataset.id){const c=sweepCfg(t.dataset.id);if(v==="")delete c.pace;else c.pace=+v}else S.maint.pace=+v;saveMaint();render();return}
   if(t.dataset.act==="swmine"){S.maint.mine=t.value;saveMaint();render();return}
   if(t.dataset.act==="swenrich"){S.maint.enrich=t.value;S.maint.lastEnrich="";saveMaint();render();return}
@@ -2722,6 +2758,7 @@ document.addEventListener("click",async e=>{
     case"capture":e.preventDefault();openNew(undefined,S.view==="daily"?S.date:today());break;
     case"day":{const n=+el.dataset.n;location.hash="#day:"+(n===0?today():addDays(S.date,n));break}
     case"range":S.range=el.dataset.v;paintContent();break;
+    case"showrange":{const v=el.dataset.v;S.range=v;if(v==="day"&&S.date!==today())location.hash="#day:"+today();else paintContent();break}
     case"tab":S.tabs[key]=el.dataset.v;paintContent();break;
     case"mode":S.modes[key]=el.dataset.v;paintContent();break;
     case"sortdir":{const s=S.sorts[key]||{f:"date",d:1};S.sorts[key]={f:s.f,d:-s.d};paintContent();break}
@@ -2822,6 +2859,9 @@ document.addEventListener("click",async e=>{
     case"togwhose":if(it){setWhose(it,whoseOf(it)==="other"?"mine":"other");await saveItem(it)}else if(id&&id.startsWith("p:")){const pr=S.props.find(x=>x.id===id.slice(2));if(pr&&pr.item){setWhose(pr.item,whoseOf({...pr.item,id})==="other"?"mine":"other");await save("props",pr);render()}}break;
     case"evfset":setEvf(el.dataset.k,el.dataset.v);break;
     case"duebtn":if(it){const v=el.dataset.v,t=today();it.due=v==="today"?t:v==="tomorrow"?addDays(t,1):v==="nextmon"?nextMon():v==="week"?addDays(weekStart(t),6):v==="next"?addDays(weekStart(t),13):v==="month"?ymd(new Date(pd(t).getFullYear(),pd(t).getMonth()+1,0)):null;await saveItem(it)}break;
+    case"capset":{openModal(`<h3 style="margin-top:0">Capture</h3><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_f" ${capFmtOn()?"checked":""}> Format and light edit everything I capture</label><p class="mute dsm">Every quick add and journal entry gets short paragraphs, bullets and lists, plus light fixes to grammar and spelling. Your exact words are always kept (the capture record and a copy on the note).</p><div class="row"><span class="sp"></span><button class="pri" id="cs_ok">Done</button></div>`);g("cs_f").onchange=()=>{S.maint.capFmt=g("cs_f").checked;saveMaint()};g("cs_ok").onclick=closeModal;break}
+    case"resync":resyncFromNote(el.dataset.id||id);break;
+    case"unlink2":{const cur=S.items.find(i=>i.id===S.arg);if(cur&&it&&it.id!==cur.id&&await ask("Unlink “"+shortOf(it).slice(0,50)+"” from “"+shortOf(cur).slice(0,50)+"”? Both stay; only the link is removed.","Unlink")){for(const[a,b]of[[cur,it],[it,cur]]){a.events=(a.events||[]).filter(y=>y!==b.id);a.related=(a.related||[]).filter(y=>y!==b.id);await saveItem(a)}toast("Unlinked.")}break}
     case"rment":if(it){const e=el.dataset.ent,x=el.dataset.eid;if(e==="link")it.links=(it.links||[]).filter((_,n)=>n!==+x);else{const f=e==="person"?"people":e==="event"?"events":e==="rel"?"related":"colls";it[f]=(it[f]||[]).filter(y=>y!==x)}await saveItem(it)}break;
     case"ptfilt":S.pf=S.pf||{};S.pf.ptype=el.dataset.v;paintContent();break;
     case"ptog":el.classList.toggle("on");break;
@@ -2835,6 +2875,9 @@ document.addEventListener("click",async e=>{
     case"mig":if(it)openMigrate(it);break;
     case"drop":if(it){it.status="dropped";it.droppedOn=today();await saveItem(it)}break;
     case"stale":S.filt["list-tasks"]={carried:"3+ times"};S.tabs["list-tasks"]="Open";location.hash="#list:tasks";break;
+    case"blksize":{const b=dash().blocks.find(x=>x.id===el.dataset.id);if(b){b.w=b.w===2?1:2;saveDash()}break}
+    case"blkmin":{const b=dash().blocks.find(x=>x.id===el.dataset.id);if(b){b.min=!b.min;saveDash()}break}
+    case"dashreset":{S._dash=null;try{localStorage.removeItem("bj_dash")}catch(e){}dash();saveDash();break}
     case"tsort":S.tsortOpen=!S.tsortOpen;paintContent();break;
     case"attopen":S.attOpen=!S.attOpen;paintContent();break;
     case"dayview":{S.copen=S.copen||{};const st=S.copen.daily=S.copen.daily||{};st.v=!st.v;const pp=document.querySelector('.ctlp[data-vk="daily"]');if(pp)pp.classList.toggle("vopen",st.v);el.classList.toggle("on",st.v);el.setAttribute("aria-expanded",String(st.v));break}
@@ -3291,6 +3334,33 @@ function fitFind(){const t=today(),rows=[],sugs=S.maint.fitSugs||{},nm=addDays(t
     const n=carriedN(it)-(it.carryAck||0),dest=n>=6?"someday":nm;row(it,dest,"moved "+n+" times without getting done","Slipped")});
   return{rows}}
 async function bgFit(){const m=S.maint;if(!S.ready||!S.sample||(m.mine||"suggest")==="off"||m.lastFit===today())return;m.lastFit=today();await saveMaint();const n=await reviewFit(25);if(n)render()}
+/* ---------- keep the items made from a note carrying the note's information ---------- */
+function derivedFrom(note){return V().filter(i=>i.id!==note.id&&(i.kind==="event"||i.kind==="task")&&(i.parent===note.id||mLinked(i,note)))}
+function sourceNoteOf(i){if(i.parent){const n=S.items.find(x=>x.id===i.parent&&x.kind==="note");if(n)return n}return S.items.find(n=>n.kind==="note"&&n.journal&&mLinked(n,i))||null}
+async function noteToItemsAI(note,items){
+  const out=await S.sample.json(`A planner note and the events and tasks made from it. For each item, write what to ADD to its description from the note: every relevant fact the note gives about that item (what happened, who was there, where, what was said or decided, names and numbers), copied or tightly condensed, as short paragraphs or bullets. Leave out what the description already says. Also list the full names of people the note ties to the item. Return JSON {"items":[{"id":"item id","add":"Markdown to add, or empty","people":["Full Name"]}]}.
+NOTE (${note.date}):
+${(cleanTitle(note).t+"\n"+(note.detail||"")).slice(0,12000)}
+ITEMS:
+${JSON.stringify(items.map(i=>({id:i.id,kind:i.kind,title:cleanTitle(i).t,date:i.date,time:i.time||"",description:String(i.detail||"").slice(0,800),people:(i.people||[]).map(pfull)})))}`,{modelTier:"default"});
+  return(out&&out.items)||[]}
+async function applyNoteAdd(i,add,people){
+  const a=String(add||"").trim();if(a&&!String(i.detail||"").includes(a))i.detail=((i.detail||"").trim()?i.detail.trim()+"\n\n":"")+a;
+  for(const n of people||[]){const m=matchPerson(n);if(m)i.people=[...new Set([...(i.people||[]),m.id])]}
+  await saveItem(i)}
+async function resyncFromNote(noteId){
+  const note=S.items.find(i=>i.id===noteId);if(!note||!S.sample){toast("AI is not available here.");return}
+  const items=derivedFrom(note);if(!items.length){toast("Nothing is linked to this note yet.");return}
+  openModal(`<h3 style="margin-top:0">Update linked items from this note</h3><p class="mute" id="rs_s">Reading the note and ${items.length} linked item${items.length===1?"":"s"}…</p><div id="rs_b" style="max-height:56vh;overflow:auto"></div><div class="row" style="margin-top:var(--s2)"><span class="sp"></span><button id="rs_c">Close</button><button class="pri" id="rs_ok" disabled>Apply Selected</button></div>`,1);
+  g("rs_c").onclick=closeModal;let res=[];
+  try{res=await noteToItemsAI(note,items)}catch(e){g("rs_s").textContent="The AI couldn't read this right now. Try again in a moment.";return}
+  const rows=items.map(i=>({i,r:res.find(x=>x.id===i.id)||{}})).filter(x=>String(x.r.add||"").trim());
+  g("rs_s").textContent=rows.length?"Review what will be added to each item. Edit it if you like; untick anything you don't want.":"Every linked item already has what the note says about it.";
+  g("rs_b").innerHTML=rows.map(({i,r},n)=>`<div class="panel" style="margin:var(--s2) 0"><label class="row" style="gap:var(--s2)"><input type="checkbox" data-n="${n}" checked><b>${esc(cleanTitle(i).t)}</b><span class="mute dsm">${esc(({event:"Event",task:"Task"})[i.kind])} · ${esc(i.date?shortDate(i.date):"")}</span></label><textarea data-ta="${n}" style="width:100%;min-height:90px;margin-top:var(--s1)">${esc(String(r.add||"").trim())}</textarea>${(r.people||[]).length?`<div class="mute dsm">People: ${esc(r.people.join(", "))}</div>`:""}</div>`).join("");
+  g("rs_ok").disabled=!rows.length;
+  g("rs_ok").onclick=async()=>{g("rs_ok").disabled=true;let n=0;for(const cb of g("rs_b").querySelectorAll("input[data-n]:checked")){const k=+cb.dataset.n,row=rows[k];await applyNoteAdd(row.i,g("rs_b").querySelector('[data-ta="'+k+'"]').value,row.r.people);n++}closeModal();render();toast("Updated "+n+" item"+(n===1?"":"s")+" from the note.")}}
+function rsFind(){const rows=V().filter(i=>(i.kind==="event"||i.kind==="task")&&!String(i.detail||"").trim()&&!mIgn("rs|"+i.id)).map(i=>({i,n:sourceNoteOf(i)})).filter(x=>x.n).slice(0,500).map(({i,n})=>({key:"rs|"+i.id,go:"item:"+i.id,dl:"Leave it",title:"“"+shortOf(i).slice(0,70)+"”",sub:({event:"Event",task:"Task"})[i.kind]+" · "+shortDate(i.date)+" · made from “"+shortOf(n).slice(0,50)+"”, but has no description",acts:[{id:"fill",label:"Pull Details from the Note",cls:"pri",run:async()=>{const r=(await noteToItemsAI(n,[i])).find(x=>x.id===i.id);if(!r||!String(r.add||"").trim())throw new Error("none");await applyNoteAdd(i,r.add,r.people)}}]}));
+  return{rows}}
 /* background enrichment: once a day, a few people at a time (setting: off / suggest / automatic) */
 async function bgEnrich(){
   const m=S.maint;if(!S.ready||!S.mcp)return;const mode=m.enrich||"suggest";if(mode==="off"||m.lastEnrich===today())return;
@@ -3699,12 +3769,12 @@ const engKeyLabel=k=>{const[a,b]=String(k).split(":");return(ENG_OUT[b]||b)+" fr
 const ENG_KEYS=["journal:task","journal:event","journal:note","meeting:task","meeting:waiting","meeting:event","import:task","import:event","import:note","evernote:task","evernote:event","evernote:note","quick:task","quick:waiting","quick:event","quick:note","email:task","email:waiting","email:event","email:note"];
 const okDate=s=>/^\d{4}-\d\d-\d\d$/.test(s||"");
 const ENG_GUIDE={
-  journal:`This is a spoken or typed journal entry. It is already saved whole, so do not retell it. Pull out: events (things that happened or will happen that belong in a calendar log: meetings, outings, trips, appointments, calls, visits, including past ones the writer attended; set "match" when it is one of the existing events listed), tasks (things the writer says they need, plan or promised to do; waiting = someone else owes the writer something), and stand-alone notes only for a distinct topic worth its own note (an idea, a plan, a spec, a reflection), copied verbatim with Markdown structure. At most 12 events, 12 tasks and 5 notes.`,
+  journal:`This is a spoken or typed journal entry. It is already saved whole, so do not make a note that retells it. Pull out: events (things that happened or will happen that belong in a calendar log: meetings, outings, trips, appointments, calls, visits, including past ones the writer attended; set "match" when it is one of the existing events listed), tasks (things the writer says they need, plan or promised to do; waiting = someone else owes the writer something), and stand-alone notes only for a distinct topic worth its own note (an idea, a plan, a spec, a reflection), copied verbatim with Markdown structure. At most 12 events, 12 tasks and 5 notes. For every event and task, \"detail\" must carry ALL the relevant information the entry gives about it (what happened, who was there, where, what was said or decided, names and numbers), copied or tightly condensed, in short paragraphs or bullets. The same information appears in the note and in the item on purpose; never leave detail empty when the entry says more about the item.`,
   meeting:`This is a meeting transcript or meeting notes. Tasks: only real commitments that matter to the user: the user committed to it or was asked or assigned to do it (list "next"), or someone else committed to something the user relies on (list "waiting", text "Name to …", "who" = that name as spoken). Skip ideas, hypotheticals ("might", "could", "we should think about"), open discussion, things already done, and other people's tasks that don't involve the user. Speaker labels may be wrong; decide the owner from what was said and set "uncertain" true when unclear. Usually 3 to 10 tasks, at most 25. Events: only follow-up meetings or deadlines explicitly scheduled. No notes (the meeting gets its own summary).`,
   import:`This is imported journal text or notes. Split text that covers several days, topics or to-dos into separate outputs; every meaningful passage becomes exactly one output (a note unless it is clearly a task or an event). "text" = its first line or sentence VERBATIM; "detail" = the rest of that passage VERBATIM. Omit nothing meaningful. Infer each output's day from the text (dates, weekdays, "last week" relative to context); use null when it can't be determined.`};
 ENG_GUIDE.evernote=ENG_GUIDE.import;
 ENG_GUIDE.email="This is one email the owner received. Be strict. Create a task only when the owner must do something or reply (list \"next\"), or when someone owes the owner something (list \"waiting\", text \"Name to ...\", \"who\" = that name). Create an event only for a meeting, appointment or deadline with a stated date. Skip newsletters, receipts, notifications, marketing, automated messages and anything that needs no action: return an empty outputs list. Never create a note. At most 3 outputs.";
-ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. A task is something to DO, even when it mentions an event: \"Edit photos from the holiday pops show\" is a task about an event, never the event itself. An event is something that happens at a time. If a task or note refers to a specific event, put that event's id from the existing events list in \"events\"; if it names a specific event that is not in the list, set \"mentionsEvent\" to the event's name. Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. Put in \"detail\" nothing that repeats \"text\".";
+ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. A task is something to DO, even when it mentions an event: \"Edit photos from the holiday pops show\" is a task about an event, never the event itself. An event is something that happens at a time. If a task or note refers to a specific event, put that event's id from the existing events list in \"events\"; if it names a specific event that is not in the list, set \"mentionsEvent\" to the event's name. Put everything relevant that the text says about an output into its \"detail\" (repetition is fine). Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. Put in \"detail\" nothing that repeats \"text\".";
 async function engineRun(o){
   if(!S.sample)return null;
   const type=ENG_GUIDE[o.type]?o.type:"import",day=o.day||null,me=selfName();
@@ -3723,7 +3793,7 @@ Existing events near that date (id|date|time|title):
 ${evl||"(none)"}
 Existing collections: ${JSON.stringify(colls)}
 ${ENG_GUIDE[type]}${fixEx?"\nHow the owner corrected earlier readings of similar entries (learn from these):\n"+fixEx:""}
-Rules for every output: when the writer is vague about when something happened (a year, a season, a month, \"around 2011\"), set \"date\" to YYYY or YYYY-MM and add \"datePrec\":\"year|month|season\", \"dateText\":\"their words\" and \"dateApprox\":true when they say around; copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted.
+Rules for every output: link an existing event (\"match\" or \"events\") only when the text is clearly about that same occasion; never link because of a shared topic, word or person alone; when unsure, leave it unlinked. When the writer is vague about when something happened (a year, a season, a month, \"around 2011\"), set \"date\" to YYYY or YYYY-MM and add \"datePrec\":\"year|month|season\", \"dateText\":\"their words\" and \"dateApprox\":true when they say around; copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted.
 Return JSON {"title":"short descriptive title for the whole text, max 8 words","sphere":"best sphere or null","people":["people mentioned, full name if known"],"outputs":[{"kind":"task|event|note","list":"next|waiting|someday or empty","text":"title line","detail":"Markdown, verbatim where it comes from the text, or empty","date":"YYYY-MM-DD or null","due":"YYYY-MM-DD or null","dueGuess":true,"time":"e.g. 7:00 AM-12:00 PM, or empty","sphere":"one of the spheres or null","people":["names"],"who":"for waiting tasks the owner's name as spoken, else empty","uncertain":false,"match":"id of an existing event when this output IS that event, else empty","events":["ids of existing events it relates to"],"collections":["existing or sensible new collection names"],"quote":"…","confidence":0.8}]}. If there is nothing, return an empty outputs list.\n\nTEXT:\n${chunks[ci]}`);
     if(!out)continue;
     if(ci===0){res.title=String(out.title||"").trim();res.sphere=SPHERES.includes(out.sphere)?out.sphere:null}
@@ -3760,6 +3830,7 @@ async function engineFile(outs,o){
     const evs=[...(o.linkEv?[o.linkEv]:[]),...(Array.isArray(x.events)?x.events:[]).filter(id=>o.evIds&&o.evIds.has(id))];if(evs.length)item.events=[...new Set(evs)];
     if(o.parent)item.parent=o.parent;
     const quote=String(x.quote||"").trim().slice(0,240);
+    if(!String(item.detail||"").trim()&&quote&&kind!=="note")item.detail=quote;
     const why=engDup(item,quote,o.src,o.parent);if(why){r.dup++;continue}
     const key=engKey(o.type,kind,item.list),conf=Math.max(0,Math.min(1,Number(x.confidence)||0.5));
     const newPeople=people.filter(n=>!engKnown(n));
@@ -3995,6 +4066,97 @@ async function snapshot(){
     await S.mcp.callTool(sv,"create_note",input);toast("Snapshot note created in Evernote");
   }catch(e){toast("Snapshot failed: "+(e.code||e.message))}
 }
+/* ---------- format and light edit: used by the ✨ menu and by every capture ---------- */
+const FMT_AGGR="Be aggressive about structure: break long paragraphs into short ones of one to three sentences, one topic each; start a new paragraph whenever the topic changes; turn runs of items, steps, names, options or decisions into bullet or numbered lists; when there are three or more topics, give each a short heading; leave prose as prose only when it is one short thought.";
+const FMT_EDIT="Format and lightly edit this text. "+FMT_AGGR+" Then edit lightly: fix grammar, spelling, punctuation and capitalization, and remove filler words and false starts if it sounds dictated. Keep the writer's own words, voice, first person and meaning; never add facts or change names, dates, times or numbers. Keep Markdown markers, @mentions, #tags, URLs and [img:...] tokens exactly as written.";
+const capFmtOn=()=>S.maint&&S.maint.capFmt!==false;
+async function formatLight(text){if(!S.sample||!String(text||"").trim())return text;
+  try{const r=await S.sample(`You edit text typed or dictated into a personal planner and journal. Reply with the edited text only, no commentary.\n\nTask: ${FMT_EDIT}\n\n<<<\n${text}\n>>>`,{modelTier:"default",cache:false});const o=(r.text||"").trim().replace(/^<<<\s*/,"").replace(/\s*>>>$/,"");return o||text}catch(e){return text}}
+/* ---------- mentions: @ links in text, a hover card for any linked thing, and an @ picker ---------- */
+const RECENT_KEY="bj_recent";
+const getRecent=()=>{try{return JSON.parse(localStorage.getItem(RECENT_KEY)||"[]")}catch(e){return[]}};
+function noteRecent(){const h=(location.hash||"").slice(1),i=h.indexOf(":");if(i<0)return;let k=h.slice(0,i);const id=h.slice(i+1);if(k==="obj")k="item";if(!["person","event","coll","item"].includes(k)||!id)return;
+  const L=getRecent().filter(x=>!(x.k===k&&x.id===id));L.unshift({k,id,t:Date.now()});try{localStorage.setItem(RECENT_KEY,JSON.stringify(L.slice(0,40)))}catch(e){}}
+addEventListener("hashchange",noteRecent);
+const assocField=k=>k==="person"?"people":k==="coll"?"colls":k==="event"?"events":"related";
+function mnEntity(k,id){
+  if(k==="person"){const p=S.people.find(x=>x.id===id);return p?{k,id,title:dispName(p),meta:[p.rel,p.company].filter(Boolean).join(" · "),obj:p}:null}
+  if(k==="coll"){const c=S.colls.find(x=>x.id===id);return c?{k,id,title:c.name,meta:(c.ctype||"Collection")+" · "+cntFor("coll",id)+" items",obj:c}:null}
+  const i=S.items.find(x=>x.id===id);if(!i)return null;
+  return{k:i.kind==="event"?"event":"item",id,title:shortOf(i),meta:({event:"Event",task:"Task",note:"Note"})[i.kind]+" · "+(i.date?dateLabel(i)||shortDate(i.date):""),obj:i}}
+function mnCard(e){const o=e.obj;let h=`<b>${esc(e.title)}</b>`;
+  if(e.k==="person"){const cur=orgsOf(o).filter(x=>!x.end)[0],n=cntFor("person",o.id),last=V().filter(i=>(i.people||[]).includes(o.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];
+    h+=`<div class="mute">${esc([o.rel,cur?[cur.role||cur.rel,cur.name].filter(Boolean).join(" at "):"",o.place?"Lives in "+o.place:""].filter(Boolean).join(" · ")||"Person")}</div>${o.context?`<div>${esc(String(o.context).slice(0,110))}</div>`:""}<div class="mute dsm">${n} item${n===1?"":"s"}${last?" · last "+esc(shortDate(last.date)):""}</div>`}
+  else if(e.k==="coll"){const last=V().filter(i=>(i.colls||[]).includes(o.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];h+=`<div class="mute">${esc(e.meta)}</div>${last?`<div class="mute dsm">Latest: ${esc(shortOf(last).slice(0,60))} · ${esc(shortDate(last.date))}</div>`:""}`}
+  else{const sn=String(o.detail||"").replace(/\s+/g," ").trim().slice(0,130),pp=(o.people||[]).slice(0,3).map(pname).join(", ");
+    h+=`<div class="mute">${esc(e.meta)}${o.time?" · "+esc(o.time):""}${o.kind==="task"?" · "+esc(({open:"Open",done:"Done",dropped:"Dropped"})[o.status||"open"]):""}</div>${sn?`<div>${esc(sn)}${String(o.detail).length>130?"…":""}</div>`:""}${pp?`<div class="mute dsm">${esc(pp)}</div>`:""}`}
+  return h}
+function mnCtx(a){const x=a.closest("[data-xid]")||a.closest("[data-id]");const id=x&&(x.dataset.xid||x.dataset.id);return id?S.items.find(i=>i.id===id)||null:null}
+async function mnAssoc(it,k,id){if(!it||(k==="item"||k==="event")&&id===it.id)return;const f=assocField(k);it[f]=[...new Set([...(it[f]||[]),id])];
+  if(k==="item"||k==="event"){const o=S.items.find(i=>i.id===id);if(o){o.related=[...new Set([...(o.related||[]),it.id])];if(k==="item")await saveItem(o)}}await saveItem(it)}
+async function mnUnassoc(it,k,id){const f=assocField(k);it[f]=(it[f]||[]).filter(x=>x!==id);if(k==="item"||k==="event"){it.related=(it.related||[]).filter(x=>x!==id);const o=S.items.find(i=>i.id===id);if(o){o.related=(o.related||[]).filter(x=>x!==it.id);o.events=(o.events||[]).filter(x=>x!==it.id);await saveItem(o)}}}
+const mnRx=(k,id)=>new RegExp("@\\[([^\\]]+)\\]\\("+k+":"+reEsc(id)+"\\)","g");
+/* candidates: what you opened lately and what fits this item first; the search covers everything */
+function mnRows(q,ctx){
+  const pool=[];
+  S.people.filter(p=>!p.ignored&&p.kind!=="group").forEach(p=>pool.push({k:"person",id:p.id,title:dispName(p),alt:[p.name,...(p.akas||[]),...nicksOf(p)].join(" ").toLowerCase(),meta:[p.rel,p.company].filter(Boolean).join(" · ")}));
+  V().filter(i=>!i.sensitive&&!i.archivedAt&&(!ctx||i.id!==ctx.id)).forEach(i=>pool.push({k:i.kind==="event"?"event":"item",id:i.id,title:shortOf(i),alt:cleanTitle(i).t.toLowerCase(),meta:({event:"Event",task:"Task",note:"Note"})[i.kind]+" · "+(i.date?shortDate(i.date):"")}));
+  S.colls.forEach(c=>pool.push({k:"coll",id:c.id,title:c.name,alt:c.name.toLowerCase(),meta:c.ctype||"Collection"}));
+  const rec=getRecent(),rk=x=>{const r=rec.findIndex(y=>y.id===x.id&&((y.k==="item"&&(x.k==="item"||x.k==="event"))||y.k===x.k));return r<0?0:3-Math.min(2,r/10)};
+  const have=new Set(ctx?[...(ctx.people||[]),...(ctx.events||[]),...(ctx.related||[]),...(ctx.colls||[])]:[]);
+  if(!q){const near=ctx&&ctx.date?pool.filter(x=>x.k==="event"&&(S.items.find(i=>i.id===x.id)||{}).date&&Math.abs((pd(S.items.find(i=>i.id===x.id).date)-pd(ctx.date))/864e5)<=3).slice(0,3):[];
+    const seen=new Set(),out=[];[...rec.map(r=>pool.find(x=>x.id===r.id)).filter(Boolean).slice(0,6),...near,...pool.filter(x=>x.k==="person"&&have.has(x.id)).slice(0,3)].forEach(x=>{if(!seen.has(x.id)&&out.length<10){seen.add(x.id);out.push(x)}});return out}
+  const ql=q.toLowerCase();
+  return pool.map(x=>{const t=x.title.toLowerCase();const sc=t.startsWith(ql)?5:t.split(/\s+/).some(w=>w.startsWith(ql))?4:x.alt.includes(ql)?2:t.includes(ql)?1:0;return{x,s:sc?sc+rk(x)+(have.has(x.id)?1:0):0}}).filter(r=>r.s).sort((a,b)=>b.s-a.s).slice(0,12).map(r=>r.x)}
+let amEl=null,amS=null;
+function amClose(){if(amEl){amEl.remove();amEl=null}amS=null}
+function amPaint(){if(!amEl)return;const L=amS.rows;amEl.querySelector(".arl").innerHTML=L.length?L.map((r,n)=>`<div class="ar${n===amS.i?" hl":""}" data-n="${n}"><span class="ak">${ic(r.k==="person"?"people":r.k==="coll"?"colls":r.k==="event"?"events":"notes")}</span><span class="at">${esc(r.title)}</span><span class="am mute">${esc(r.meta||"")}</span></div>`).join(""):`<div class="mute" style="padding:var(--s2) var(--s3)">Nothing matches.</div>`}
+function amOpen(o){amClose();amEl=document.createElement("div");amEl.className="atmenu";amEl.innerHTML=`${o.input?`<input class="ati" placeholder="Search everything…" autocomplete="off">`:""}<div class="arl"></div>`;document.body.appendChild(amEl);
+  amS={rows:mnRows(o.q||"",o.ctx),i:0,o};const r=amEl.getBoundingClientRect();amEl.style.left=Math.max(8,Math.min(o.x,innerWidth-r.width-8))+"px";amEl.style.top=Math.max(8,Math.min(o.y,innerHeight-Math.min(r.height,300)-8))+"px";amPaint();
+  const inp=amEl.querySelector(".ati");if(inp){inp.focus();inp.oninput=()=>{amS.rows=mnRows(inp.value.trim(),o.ctx);amS.i=0;amPaint()};inp.onkeydown=ev=>amKey(ev)}
+  amEl.addEventListener("mousedown",ev=>{ev.preventDefault();const row=ev.target.closest(".ar");if(row)amPick(+row.dataset.n)})}
+function amKey(e){if(!amS)return false;const L=amS.rows;
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();e.stopPropagation();if(L.length){amS.i=(amS.i+(e.key==="ArrowDown"?1:-1)+L.length)%L.length;amPaint()}return true}
+  if(e.key==="Enter"||e.key==="Tab"){if(L.length){e.preventDefault();e.stopPropagation();amPick(amS.i);return true}}
+  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();amClose();return true}return false}
+function amPick(n){const r=amS&&amS.rows[n];if(!r)return;const o=amS.o;amClose();o.pick(r)}
+function caretXY(ta){const d=document.createElement("div"),cs=getComputedStyle(ta);["fontFamily","fontSize","fontWeight","lineHeight","letterSpacing","paddingTop","paddingRight","paddingBottom","paddingLeft","borderTopWidth","borderLeftWidth","boxSizing","width","textTransform"].forEach(k=>d.style[k]=cs[k]);
+  d.style.position="absolute";d.style.visibility="hidden";d.style.top="0";d.style.left="-9999px";d.style.whiteSpace="pre-wrap";d.style.wordWrap="break-word";d.textContent=ta.value.slice(0,ta.selectionStart);const sp=document.createElement("span");sp.textContent="x";d.appendChild(sp);document.body.appendChild(d);
+  const r=ta.getBoundingClientRect(),lh=parseFloat(cs.lineHeight)||20,x=r.left+sp.offsetLeft-ta.scrollLeft,y=r.top+sp.offsetTop-ta.scrollTop+lh;document.body.removeChild(d);return{x,y}}
+const atEligible=t=>t&&t.tagName==="TEXTAREA"&&(t.closest(".nedit")||t.dataset.f==="detail"||t.dataset.f==="summary");
+document.addEventListener("input",e=>{const t=e.target;if(!atEligible(t))return;
+  const m=t.value.slice(0,t.selectionStart).match(/(^|[\s(])@([^\n@\[\]()]{0,30})$/);
+  if(!m){if(amS&&amS.o.ta===t)amClose();return}
+  const q=m[2],ctx=(()=>{const x=t.closest("[data-xid]");return x?S.items.find(i=>i.id===x.dataset.xid)||null:null})();
+  if(amS&&amS.o.ta===t){amS.o.q=q;amS.rows=mnRows(q,ctx);amS.i=0;amPaint();return}
+  const{x,y}=caretXY(t);amOpen({x,y,q,ctx,ta:t,pick:async r=>{const start=t.selectionStart-q.length-1,ins="@["+r.title.replace(/[\[\]]/g,"")+"]("+r.k+":"+r.id+") ";
+    t.value=t.value.slice(0,start)+ins+t.value.slice(t.selectionStart);const pos=start+ins.length;t.focus();t.setSelectionRange(pos,pos);t.dispatchEvent(new Event("input",{bubbles:true}));t.dispatchEvent(new Event("change",{bubbles:true}));
+    setTimeout(async()=>{const it=ctx&&S.items.find(i=>i.id===ctx.id);if(it)await mnAssoc(it,r.k,r.id)},60)}})},true);
+document.addEventListener("keydown",e=>{if(amS&&amS.o.ta&&e.target===amS.o.ta)amKey(e)},true);
+document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&&!e.target.closest(".mncard"))amClose()},true);
+/* hover card */
+(function(){let showT=null,hideT=null,card=null,cur=null;
+  const kill=()=>{clearTimeout(showT);clearTimeout(hideT);if(card){card.remove();card=null}cur=null};
+  const later=()=>{clearTimeout(hideT);hideT=setTimeout(kill,220)};
+  function show(a){const go=a.dataset.mn||a.dataset.go||"",i=go.indexOf(":"),k0=go.slice(0,i),id=go.slice(i+1),k=k0==="obj"?"item":k0;if(!["person","event","coll","item"].includes(k))return;
+    const e=mnEntity(k,id);if(!e)return;kill();cur=a;a.removeAttribute("title");const ctx=mnCtx(a),mine=a.classList.contains("mn")||a.classList.contains("tl");
+    card=document.createElement("div");card.className="mncard";
+    card.innerHTML=`${mnCard(e)}<div class="mna"><button class="lnk" data-m="open">Open</button><span class="sp"></span>${ctx?`<button class="tbi" data-m="change" title="Change what this points to" aria-label="Change">${ic("swap")}</button><button class="tbi" data-m="remove" title="Remove this link" aria-label="Remove link">${ic("unlink")}</button>`:""}</div>`;
+    document.body.appendChild(card);const r=a.getBoundingClientRect(),w=card.offsetWidth,h=card.offsetHeight;card.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+"px";card.style.top=(r.bottom+6+h>innerHeight?Math.max(8,r.top-h-6):r.bottom+6)+"px";
+    card.addEventListener("mouseenter",()=>clearTimeout(hideT));card.addEventListener("mouseleave",later);
+    card.addEventListener("click",async ev=>{const b=ev.target.closest("button[data-m]");if(!b)return;const m=b.dataset.m;
+      if(m==="open"){kill();location.hash="#"+(k==="item"?"item":k)+":"+id;return}
+      if(!ctx)return;
+      if(m==="remove"){if(!await ask("Remove the link to “"+e.title.slice(0,50)+"”? Both stay; only the link is removed.","Remove Link"))return;
+        if(a.classList.contains("mn")){const rx=mnRx(k,id);for(const f of["detail","text"])if(ctx[f])ctx[f]=ctx[f].replace(rx,"$1")}
+        await mnUnassoc(ctx,k,id);await saveItem(ctx);kill();render();toast("Link removed.");return}
+      if(m==="change"){const rc=card.getBoundingClientRect();kill();amOpen({x:rc.left,y:rc.top,q:"",ctx,input:true,pick:async r=>{
+        if(a.classList.contains("mn")){const rx=mnRx(k,id),ins="@["+r.title.replace(/[\[\]]/g,"")+"]("+r.k+":"+r.id+")";for(const f of["detail","text"])if(ctx[f])ctx[f]=ctx[f].replace(rx,ins)}
+        await mnUnassoc(ctx,k,id);await mnAssoc(ctx,r.k,r.id);await saveItem(ctx);render();toast("Link changed.")}})}});}
+  document.addEventListener("mouseover",e=>{const a=e.target.closest&&e.target.closest("a.mn,a.tl[data-go]");if(!a||a===cur)return;clearTimeout(hideT);clearTimeout(showT);showT=setTimeout(()=>show(a),200)});
+  document.addEventListener("mouseout",e=>{const a=e.target.closest&&e.target.closest("a.mn,a.tl[data-go]");if(a){clearTimeout(showT);later()}});
+  document.addEventListener("scroll",kill,true);
+})();
 /* ---------- AI quick-edit icon on text fields ---------- */
 (function(){
   const css=document.createElement("style");
@@ -4013,7 +4175,8 @@ async function snapshot(){
   document.body.appendChild(btn);document.body.appendChild(menu);
 
   const ACTS={
-    format:["Formatting review","Review the structure of this text and apply Markdown, changing ONLY structure and markers, never the words. For each passage decide whether it is a heading (use #, ## or ###), a bulleted list (\"- \"), a numbered list (\"1. \"), a multi-level list (indent child items by two spaces under their parent, mixing bullets and numbers where natural), a to-do list (\"- [ ] \" open, \"- [x] \" done), a short quote (\"> \"), or a phrase that deserves **bold**. Convert existing symbols and cues (•, –, ○, 1), a., (a), indentation, ALL-CAPS lines, bold or underlined lines used as headings) into proper Markdown. Put a blank line between paragraphs and leave plain prose as paragraphs. Do not summarize, reword, reorder or drop anything.",true],
+    fmtedit:["Format and light edit",FMT_EDIT,true],
+    format:["Formatting review","Review the structure of this text and apply Markdown, changing ONLY structure and markers, never the words. For each passage decide whether it is a heading (use #, ## or ###), a bulleted list (\"- \"), a numbered list (\"1. \"), a multi-level list (indent child items by two spaces under their parent, mixing bullets and numbers where natural), a to-do list (\"- [ ] \" open, \"- [x] \" done), a short quote (\"> \"), or a phrase that deserves **bold**. Convert existing symbols and cues (•, –, ○, 1), a., (a), indentation, ALL-CAPS lines, bold or underlined lines used as headings) into proper Markdown. Put a blank line between paragraphs and leave plain prose as paragraphs. Be aggressive about structure: break long paragraphs into short ones of one to three sentences, one topic each, turn runs of items, steps or options into bullet or numbered lists, and give distinct topics short headings. Do not summarize, reword, reorder or drop anything.",true],
     dict:["Tidy dictation","Clean up speech-to-text: remove filler words and false starts, fix punctuation, capitalization and obvious mis-hearings, and break it into short paragraphs. Keep the speaker's own wording, meaning and first person.",false],
     tidy:["Light edit (grammar)","Fix grammar, spelling, punctuation and capitalization only. Do not change wording, tone, structure or length otherwise.",false],
     clear:["Rewrite for clarity","Rewrite for clarity: simpler, more direct sentences, same meaning, same voice, roughly the same length.",false],
@@ -4056,6 +4219,7 @@ async function snapshot(){
   function openMenu(){
     const m=multi(cur);
     let h="";
+    h+='<button data-k="fmtedit"><b>'+ACTS.fmtedit[0]+'</b></button><hr>';
     if(m){h+='<div class="h">Structure</div><button data-k="format">'+ACTS.format[0]+'</button><hr>'}
     h+='<div class="h">Edit</div>'+["tidy","dict","clear","short","long"].map(k=>`<button data-k="${k}">${ACTS[k][0]}</button>`).join("");
     if(window.getSelection&&cur.selectionStart!==cur.selectionEnd)h+='<div class="h" style="text-transform:none">Applies to selected text</div>';
@@ -4073,7 +4237,7 @@ async function snapshot(){
     if(!src.trim()){toast("Nothing to edit yet");return}
     busy=true;btn.classList.add("busy");btn.textContent="…";
     try{
-      const r=await S.sample(`${SYS}\n\nTask: ${ACTS[k][1]}\n\nText to edit (between the markers):\n<<<\n${src}\n>>>\n\nReply with the edited text only.`,{modelTier:(k==="format"||k==="dict")?"default":"quick",cache:false});
+      const r=await S.sample(`${SYS}\n\nTask: ${ACTS[k][1]}\n\nText to edit (between the markers):\n<<<\n${src}\n>>>\n\nReply with the edited text only.`,{modelTier:(k==="format"||k==="dict"||k==="fmtedit")?"default":"quick",cache:false});
       let out=(r.text||"").trim().replace(/^<<<\s*/,"").replace(/\s*>>>$/,"");
       if(!out){toast("No change returned");return}
       if(!document.contains(el)){toast("The field changed while the AI was working. Try again.");return}
@@ -4105,8 +4269,10 @@ async function snapshot(){
   new MutationObserver(()=>{if(cur&&!document.contains(cur)){hide()}}).observe(document.body,{childList:true,subtree:true});
 })();
 /* ---------- markdown (all long text is Markdown; legacy • bullets still render as lists) ---------- */
+const MN_RX=/(@\[[^\]]+\]\((?:person|event|coll|item):[^)\s]+\))/;
+const mnHtml=m=>{const x=m.match(/^@\[([^\]]+)\]\((person|event|coll|item):([^)\s]+)\)$/);return x?`<a class="tl mn" data-mn="${esc(x[2]+":"+x[3])}" data-go="${esc(x[2]+":"+x[3])}">${esc(x[1])}</a>`:esc(m)};
 function mdInline(it,s){
-  const h=it?linkTerms(it,s):esc(s);
+  const h=String(s).split(MN_RX).map((seg,i)=>i%2?mnHtml(seg):(it?linkTerms(it,seg):esc(seg))).join("");
   return h.split(/(<[^>]+>)/).map((p,i)=>i%2?p:p
     .replace(/`([^`]+)`/g,"<code>$1</code>")
     .replace(/\*\*([^*]+?)\*\*/g,"<b>$1</b>")
@@ -4120,7 +4286,7 @@ function mdInline(it,s){
 try{S.mdMode=localStorage.getItem("tabula_mdmode")||"formatted"}catch(e){S.mdMode="formatted"}
 function mdStart(id,val,store){if(store&&id&&store[id]!==undefined)return!!store[id];return S.mdMode!=="markdown"&&!!String(val||"").trim()}
 function mdTitle(it,raw){return S.mdMode==="markdown"?linkTerms(it,raw):mdInline(it,raw)}
-const mdStrip=s=>String(s||"").replace(/\[([^\]]+)\]\((https:[^)\s]+)\)/g,"$1").replace(/\*\*|~~|`/g,"").replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g,"$1$2");
+const mdStrip=s=>String(s||"").replace(/@\[([^\]]+)\]\([^)\s]*\)/g,"@$1").replace(/\[([^\]]+)\]\((https:[^)\s]+)\)/g,"$1").replace(/\*\*|~~|`/g,"").replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g,"$1$2");
 function mdBar(on){return`<div class="mdbar"><button type="button" class="mdtog" data-act="mdtog" title="Switch between the Markdown text and the formatted view">${on?"Markdown":"Formatted"}</button></div>`}
 function mdRender(it,src){
   const L=String(src||"").replace(/\r/g,"").split("\n"),out=[],st=[];let para=[],quote=[];
@@ -4149,7 +4315,7 @@ function mdRender(it,src){
     if(st.length&&/^\s+\S/.test(l)){out.push("<br>"+mdInline(it,l.trim()));continue}
     fq();cl(0);para.push(l)}
   fp();fq();cl(0);return out.join("")}
-const mdPlain=s=>String(s||"").replace(/^\s*(#{1,4}\s+|[-*+•]\s+|\d+[.)]\s+|>\s?)/gm,"").replace(/\*\*|~~|`/g,"");
+const mdPlain=s=>String(s||"").replace(/@\[([^\]]+)\]\([^)\s]*\)/g,"@$1").replace(/^\s*(#{1,4}\s+|[-*+•]\s+|\d+[.)]\s+|>\s?)/gm,"").replace(/\*\*|~~|`/g,"");
 function mdField(id,val,minh){const on=mdStart(null,val);return`<div class="mdwrap">${mdBar(on)}<textarea id="${id}" style="min-height:${minh||56}px" ${on?"hidden":""}>${esc(val||"")}</textarea><div class="mdp mkd" ${on?"":"hidden"}>${on?inlineImgs(mdRender(null,val),1):""}</div></div>`}
 function mdToggle(el){
   const w=el.closest(".mdwrap");if(!w)return;
@@ -4184,11 +4350,13 @@ function openNew(kind,day){
   <div class="cap-pills" id="cap_p">${P.map(([v,l])=>`<button type="button" data-p="${v}" class="${pill===v?"on":""}">${l}</button>`).join("")}</div>
   <textarea id="cap_t" placeholder="${esc(PH[pill])}" autocomplete="off"></textarea>
   <div class="cap-live" id="cap_l"></div>
+  <label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)"><input type="checkbox" id="cap_fmt" ${capFmtOn()?"checked":""}> Format and light edit</label>
   <div class="row cap-files" id="cap_f" style="gap:var(--s2);flex-wrap:wrap;margin:4px 0"></div>
   <div class="cap-bar">${S.dict?`<button type="button" id="cap_m" class="cap-mic">🎙 Dictate</button>`:""}<span class="cap-hint" id="cap_h"></span><span class="sp"></span><span class="cap-hint" id="cap_n"></span></div>
   <div class="row cap-go"><button class="pri" id="cap_ok">Add</button><button type="button" id="cap_raw" title="Save the text exactly as a note, without sorting it">Save only, no sorting</button><span class="sp"></span><button type="button" id="cap_c">Cancel</button></div>
   <div class="cap-opts"><label>Day</label><input type="date" id="n_d" value="${d0}"><label>Sphere</label><select id="n_s" onchange="this.dataset.set=1"><option value="">Pick automatically</option>${SPHERES.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div>`,1);
   g("mbox").classList.add("capbox");
+  g("cap_fmt").onchange=()=>{S.maint.capFmt=g("cap_fmt").checked;saveMaint()};
   const ta=g("cap_t"),ui=S.capUi={rec:false,dictated:false,ta,files:[]};
   const paintFiles=()=>{const box=g("cap_f");box.innerHTML=ui.files.map(f=>`<span class="chip">${esc(f.name)} <button type="button" class="lnk" data-i="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">×</button></span>`).join("")+(attachMode()==="app"?`<button type="button" class="lnk" id="cap_att">Attach File</button><input type="file" id="cap_fi" multiple hidden>`:"")+`<button type="button" class="lnk" id="cap_lk">Add Link</button>`;
     box.onclick=async e=>{const x=e.target.closest("button");if(!x)return;if(x.dataset.i){ui.files=ui.files.filter(f=>f.id!==x.dataset.i);paintFiles();return}
@@ -4222,10 +4390,11 @@ function openNew(kind,day){
   ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);
 }
 async function captureJournal(text,o){
+  const raw=text;if(capFmtOn()&&S.sample){toast("Formatting and saving…",4000);text=await formatLight(text)}
   const day=o.day||today(),first=text.split("\n")[0].replace(/^#+\s*/,"").trim();
   const sent=(first.match(/^(.{12,90}?[.!?])(\s|$)/)||[])[1];
   const title=sent||(first.slice(0,70)+(first.length>70?"…":""))||"Journal entry";
-  const it={id:uid("i"),kind:"note",text:title,detail:text,date:day,sphere:o.sphere||DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),history:[],journal:true,src:{name:"Journal entry",loc:o.dictated?"dictated":"typed"}};if(o.files&&o.files.length)it.files=o.files;
+  const it={id:uid("i"),kind:"note",text:title,detail:text,date:day,sphere:o.sphere||DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),history:[],journal:true,...(text!==raw?{original:raw}:{}),src:{name:"Journal entry",loc:o.dictated?"dictated":"typed"}};if(o.files&&o.files.length)it.files=o.files;
   if(day===today())it.loggedAt=localIso();
   await saveItem(it);await autoTag(it);
   if(!o.ai){toast("Journal entry saved");return}
