@@ -2898,7 +2898,7 @@ document.addEventListener("click",async e=>{
     case"togwhose":if(it){setWhose(it,whoseOf(it)==="other"?"mine":"other");await saveItem(it)}else if(id&&id.startsWith("p:")){const pr=S.props.find(x=>x.id===id.slice(2));if(pr&&pr.item){setWhose(pr.item,whoseOf({...pr.item,id})==="other"?"mine":"other");await save("props",pr);render()}}break;
     case"evfset":setEvf(el.dataset.k,el.dataset.v);break;
     case"duebtn":if(it){const v=el.dataset.v,t=today();it.due=v==="today"?t:v==="tomorrow"?addDays(t,1):v==="nextmon"?nextMon():v==="week"?addDays(weekStart(t),6):v==="next"?addDays(weekStart(t),13):v==="month"?ymd(new Date(pd(t).getFullYear(),pd(t).getMonth()+1,0)):null;await saveItem(it)}break;
-    case"capset":{openModal(`<h3 style="margin-top:0">Capture</h3><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_f" ${capFmtOn()?"checked":""}> Format and light edit everything I capture</label><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_e" ${capEnterOn()?"checked":""}> Enter saves a capture</label><p class="mute dsm">Every quick add and journal entry gets short paragraphs, bullets and lists, plus light fixes to grammar and spelling. Your exact words are always kept (the capture record and a copy on the note). With Enter off, Enter adds a new line and ⌘↩ or Ctrl+↩ saves.</p><div class="row"><span class="sp"></span><button class="pri" id="cs_ok">Done</button></div>`);g("cs_f").onchange=()=>{S.maint.capFmt=g("cs_f").checked;saveMaint()};g("cs_e").onchange=()=>{S.maint.capEnter=g("cs_e").checked;saveMaint()};g("cs_ok").onclick=closeModal;break}
+    case"capset":{openModal(`<h3 style="margin-top:0">Capture</h3><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_f" ${capFmtOn()?"checked":""}> Format and light edit everything I capture</label><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_e" ${capEnterOn()?"checked":""}> Enter saves a capture</label><p class="mute dsm">Every quick add and journal entry gets short paragraphs, bullets and lists, plus light fixes to grammar and spelling. Your exact words are always kept (the capture record and a copy on the note). With Enter off, Enter adds a new line and ⌘↩ or Ctrl+↩ saves.</p>${(()=>{const n=journalLoose().length;return n?`<p class="row" style="gap:var(--s2)"><span class="mute dsm" style="flex:1">${n} older journal ${n===1?"entry is":"entries are"} not in the Journal collection yet.</span><button id="cs_j">Add ${n===1?"It":"Them"}</button></p>`:""})()}<div class="row"><span class="sp"></span><button class="pri" id="cs_ok">Done</button></div>`);g("cs_f").onchange=()=>{S.maint.capFmt=g("cs_f").checked;saveMaint()};g("cs_e").onchange=()=>{S.maint.capEnter=g("cs_e").checked;saveMaint()};if(g("cs_j"))g("cs_j").onclick=async()=>{const L=journalLoose(),jc=await ensureEntity("colls","Journal");for(const it of L){it.colls=[...(it.colls||[]),jc];await saveItem(it)}closeModal();toastUndo("Added "+L.length+" to Journal.",async()=>{for(const it of L){it.colls=(it.colls||[]).filter(x=>x!==jc);await saveItem(it)}})};g("cs_ok").onclick=closeModal;break}
     case"resync":resyncFromNote(el.dataset.id||id);break;
     case"unlink2":{const cur=S.items.find(i=>i.id===S.arg);if(cur&&it&&it.id!==cur.id&&await ask("Unlink “"+shortOf(it).slice(0,50)+"” from “"+shortOf(cur).slice(0,50)+"”? Both stay; only the link is removed.","Unlink")){for(const[a,b]of[[cur,it],[it,cur]]){a.events=(a.events||[]).filter(y=>y!==b.id);a.related=(a.related||[]).filter(y=>y!==b.id);await saveItem(a)}toast("Unlinked.")}break}
     case"rment":if(it){const e=el.dataset.ent,x=el.dataset.eid;if(e==="link")it.links=(it.links||[]).filter((_,n)=>n!==+x);else{const f=e==="person"?"people":e==="event"?"events":e==="rel"?"related":"colls";it[f]=(it[f]||[]).filter(y=>y!==x)}await saveItem(it)}break;
@@ -4133,6 +4133,7 @@ const FMT_AGGR="Be aggressive about structure: break long paragraphs into short 
 const FMT_EDIT="Format and lightly edit this text. "+FMT_AGGR+" Then edit lightly: fix grammar, spelling, punctuation and capitalization, and remove filler words and false starts if it sounds dictated. Keep the writer's own words, voice, first person and meaning; never add facts or change names, dates, times or numbers. Keep Markdown markers, @mentions, #tags, URLs and [img:...] tokens exactly as written.";
 const capFmtOn=()=>S.maint&&S.maint.capFmt!==false;
 const capEnterOn=()=>!!(S.maint&&S.maint.capEnter);
+const journalLoose=()=>{const jc=(S.colls.find(c=>String(c.name).toLowerCase()==="journal")||{}).id;return S.items.filter(i=>i.journal&&!i.archivedAt&&!(jc&&(i.colls||[]).includes(jc)))};
 async function formatLight(text){if(!S.sample||!String(text||"").trim())return text;
   try{const r=await S.sample(`You edit text typed or dictated into a personal planner and journal. Reply with the edited text only, no commentary.\n\nTask: ${FMT_EDIT}\n\n<<<\n${text}\n>>>`,{modelTier:"default",cache:false});const o=(r.text||"").trim().replace(/^<<<\s*/,"").replace(/\s*>>>$/,"");return o||text}catch(e){return text}}
 /* ---------- mentions: @ links in text, a hover card for any linked thing, and an @ picker ---------- */
@@ -4461,9 +4462,10 @@ function openNew(kind,day,draftId){
   const d0=day||(S.view==="daily"?S.date:today());
   const D=(draftId&&draftsAll().find(x=>x.id===draftId))||{id:uid("d"),created:Date.now(),text:"",pill:["task","event","note","journal"].includes(kind)?kind:"auto",day:d0};
   if(D.status==="waiting")delete D.status;
-  let pill=D.pill||"auto";
-  const P=[["auto","Auto"],["task","Task"],["event","Event"],["note","Note"],["journal","Journal entry"]];
-  const PH={auto:"Type or dictate anything.\n\nA short line (“Starbucks 7–12 with Jen”) becomes a task, event or note. A longer ramble is saved whole as a journal entry, then processed into events, tasks and notes.",task:"A task, due date, people…",event:"Event, date and time, people…",note:"A note or idea. Markdown works: - bullets, 1. numbers, ## headings.",journal:"Talk or type as long as you like. I'll save it whole, tag the people in it, then pull out events, tasks and notes for your Inbox."};
+  let pill=D.pill==="journal"?"auto":(D.pill||"auto");
+  /* no "Journal entry" type: a long entry is a note, filed in the built-in Journal collection (decision 2026-12-01) */
+  const P=[["auto","Auto"],["task","Task"],["event","Event"],["note","Note"]];
+  const PH={auto:"Type or dictate anything.\n\nA short line (“Starbucks 7–12 with Jen”) becomes a task, event or note. A longer entry is saved whole as a note in your Journal collection, then processed into events, tasks and notes.",task:"A task, due date, people…",event:"Event, date and time, people…",note:"A note or idea. Markdown works: - bullets, 1. numbers, ## headings.",journal:"Talk or type as long as you like. I'll save it whole, tag the people in it, then pull out events, tasks and notes for your Inbox."};
   openModal(`<div class="row" style="margin-bottom:6px;gap:var(--s3)"><div class="seg capask"><button type="button" class="on" aria-pressed="true">Capture</button><button type="button" data-act="toask">Ask</button></div><span class="sp"></span>${draftBtn(D.id)}<button type="button" id="cap_x" class="lnk" aria-label="Close and keep as a draft">${ic("close")}</button></div>
   <div class="cap-pills" id="cap_p">${P.map(([v,l])=>`<button type="button" data-p="${v}" class="${pill===v?"on":""}">${l}</button>`).join("")}</div>
   <textarea id="cap_t" placeholder="${esc(PH[pill])}" autocomplete="off"></textarea>
@@ -4495,7 +4497,7 @@ function openNew(kind,day,draftId){
     ta.placeholder=PH[pill];const sk=matchMedia("(pointer:coarse)").matches?"":capEnterOn()?"Enter saves":/Mac|iPhone|iPad/.test(navigator.platform||"")?"⌘↩ saves":"Ctrl+↩ saves";
     g("cap_n").textContent=[w?w+" word"+(w===1?"":"s"):"",t.trim()&&saved?"Draft saved":"",sk].filter(Boolean).join(" · ");
     g("cap_ok").textContent=S.sample?"Save and Process":jr?"Save entry":"Add";
-    g("cap_h").textContent=!t.trim()?"You can also tap the microphone key on your keyboard to dictate.":jr?(S.sample?"Saved whole as a journal entry. Events, tasks and notes in it go to your Inbox.":"Saved whole as a journal entry."):pill==="auto"?"Quick add: I'll work out whether it's a task, event or note.":"";
+    g("cap_h").textContent=!t.trim()?"You can also tap the microphone key on your keyboard to dictate.":jr?(S.sample?"Saved whole in your Journal. Events, tasks and notes in it go to your Inbox.":"Saved whole in your Journal."):pill==="auto"?"Quick add: I'll work out whether it's a task, event or note.":"";
     g("cap_raw").style.display=(t.trim()&&jr&&S.sample)?"":"none"};
   if(D.text){ta.value=D.text;saved=true}
   refresh();
@@ -4525,8 +4527,9 @@ async function captureJournal(text,o){
   const title=sent||(first.slice(0,70)+(first.length>70?"…":""))||"Journal entry";
   const it={id:uid("i"),kind:"note",text:title,detail:text,date:day,sphere:o.sphere||DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),history:[],journal:true,...(text!==raw?{original:raw}:{}),src:{name:"Journal entry",loc:o.dictated?"dictated":"typed"}};if(o.files&&o.files.length)it.files=o.files;
   if(day===today())it.loggedAt=localIso();
+  try{const jc=await ensureEntity("colls","Journal");if(!it.colls.includes(jc))it.colls.push(jc)}catch(_){}
   await saveItem(it);await autoTag(it);
-  if(!o.ai){toast("Journal entry saved");return}
+  if(!o.ai){toast("Saved in your Journal");return}
   toast("Saved. Processing it into events, tasks and notes…",30000);
   const lo=addDays(day,-10),hi=addDays(day,45);
   const evs=V().filter(i=>i.kind==="event"&&i.date>=lo&&i.date<=hi).slice(0,120);
