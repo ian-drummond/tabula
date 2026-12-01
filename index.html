@@ -956,6 +956,28 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
  .ctlr.cshow .seg{flex-wrap:nowrap;overflow-x:auto;max-width:100%}
  .ctlr.cshow .seg>*{flex:none}
 }
+/* the assistant's Ask sheet: a right-hand panel on a desktop, a tall sheet on a phone */
+#modal:has(.askbox){justify-content:flex-end;align-items:stretch;padding:0}
+#modal .box.askbox{max-width:440px;width:100%;border-radius:0;border:0;display:flex;flex-direction:column;height:100vh;height:100dvh;max-height:none;padding:var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom))}
+.askhead{display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s2)}
+.capask{flex:none}
+.asklog{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:var(--s3);padding:var(--s2) 0;min-height:0}
+.asklog .au{align-self:flex-end;max-width:85%;background:var(--fill);border-radius:var(--r4) var(--r4) var(--r1) var(--r4);padding:var(--s2) var(--s3);white-space:pre-wrap;overflow-wrap:anywhere}
+.asklog .ab p{margin:0 0 var(--s2)}.asklog .ab p:last-child{margin-bottom:0}
+.asklog .aerr{color:var(--red)}
+.asklog .arow .it{border-bottom:1px solid var(--sep)}
+.asklog .acard{border:1px solid var(--sep);border-radius:var(--r3);padding:var(--s3)}
+.asklog .acard .ak{font-size:var(--t-small);color:var(--ink2)}
+.asklog .acard .av{font-weight:600;margin:var(--s1) 0}
+.asklog .acard ul{margin:var(--s1) 0 var(--s2);padding-left:var(--s4)}
+.asklog .adone{display:flex;align-items:center;gap:var(--s2);color:var(--ink2);font-size:var(--t-small)}
+.asklog .adone .ic{color:var(--green)}
+.askin{display:flex;align-items:flex-end;gap:var(--s2);border-top:1px solid var(--sep);padding-top:var(--s3)}
+.askin textarea{flex:1;resize:none;min-height:var(--tap);max-height:160px;border-radius:var(--r4);padding:10px 14px}
+@media (max-width:700px){
+ #modal:has(.askbox){align-items:flex-end}
+ #modal .box.askbox{max-width:none;height:88vh;height:88dvh;border-radius:var(--r4) var(--r4) 0 0}
+}
 /* quiet counts: set-aside things as one line at the end of a list (docs/DESIGN.md) */
 .quiet{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);margin:var(--s4) 0;color:var(--ink2);font-size:var(--t-small)}
 .quiet .lnk{color:var(--ink2);font-weight:400;font-size:var(--t-small)}

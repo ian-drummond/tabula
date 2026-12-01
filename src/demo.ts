@@ -80,7 +80,32 @@ export function installDemo() {
     async restore(c: string, id: string) { const i = gone.findIndex((g) => g.coll === c && g.id === id); if (i < 0) return null; const [g] = gone.splice(i, 1); coll(c).set(id, g.data); emit(c); return clone(g.data); },
     async purgeOlder() {},
   };
-  const caps: Record<string, unknown> = { db, trash, sample: null, assets: null, downloads: null, dictation: null, mcp: null };
+  /* a scripted stand-in for the assistant, so the Ask sheet can be tried without the AI: it knows three requests */
+  // deno-lint-ignore no-explicit-any
+  const assistant = { async turn(body: { messages: any[] }) {
+    await new Promise((r) => setTimeout(r, 300));
+    const M = body.messages, last = M[M.length - 1];
+    const firstUser = [...M].reverse().find((m) => m.role === "user" && m.content.some((b: { type: string }) => b.type === "text"));
+    const q = String(firstUser?.content.find((b: { type: string }) => b.type === "text")?.text || "").replace(/^<context>[\s\S]*?<\/context>\s*/, "").toLowerCase();
+    const result = last.content.find((b: { type: string }) => b.type === "tool_result");
+    const call = (name: string, input: unknown) => ({ content: [{ type: "tool_use", id: "tu" + Date.now(), name, input }], stop_reason: "tool_use" });
+    const say = (text: string) => ({ content: [{ type: "text", text }], stop_reason: "end_turn" });
+    if (q.includes("overdue")) {
+      if (!result) return call("search_items", { status: "overdue" });
+      const d = JSON.parse(result.content).data; return say(`${d.total} tasks are overdue:\n` + d.items.map((i: { id: string }) => `[[item:${i.id}]]`).join("\n"));
+    }
+    if (q.includes("inbox")) {
+      if (!result) return call("list_inbox", {});
+      if (result.content.includes("proposals")) { const d = JSON.parse(result.content).data; return call("apply_changes", { summary: "Process the Inbox: confirm " + d.total, changes: d.proposals.map((p: { id: string }) => ({ command: "confirm_proposal", args: { id: p.id } })) }); }
+      return say("Done. " + JSON.parse(result.content.startsWith("{") ? result.content : '{"summary":""}').summary);
+    }
+    if (q.includes("someday")) {
+      if (!result) return call("set_task_list", { id: "t2", list: "someday" });
+      return say("Moved it to Someday.");
+    }
+    return say("This is demo mode, so there is no AI. Try “What's overdue?”, “Process my inbox” or “Put the plumber task on someday”.");
+  } };
+  const caps: Record<string, unknown> = { db, trash, assistant, sample: null, assets: null, downloads: null, dictation: null, mcp: null };
   const w = window as unknown as Record<string, unknown>;
   w.claude = { use: async (n: string) => caps[n] ?? null };
   w.tabulaDemo = true;

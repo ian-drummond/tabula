@@ -6,6 +6,11 @@ import { showGate, isResetLink } from "./auth";
 import { logoMarkSvg } from "./components/logo";
 import { APP_NAME, APP_SLUG, TAGLINE } from "./brand";
 import { installDemo } from "./demo";
+import * as commands from "./commands";
+import { Conversation } from "./assistant";
+
+// the assistant layer, for the legacy app (public/legacy/app.js) to use
+(window as unknown as { tabulaAssistant: unknown }).tabulaAssistant = { ...commands, Conversation };
 
 // development only: /?demo opens the app on made-up sample data, with no sign-in (see src/demo.ts)
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");

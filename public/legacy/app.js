@@ -37,6 +37,7 @@ const ICON={
  viewopts:'<rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M2 6h12M6 6v7.5"/>',
  expand:'<path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/>',
  fwd:'<path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5"/>',
+ ask:'<path d="M3 3h10a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5H8.5l-3 2.5V11.5H3A1.5 1.5 0 0 1 1.5 10V4.5A1.5 1.5 0 0 1 3 3z"/>',
  chevd:'<path d="m4 6 4 4 4-4"/>',
  mic:'<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.6a4.5 4.5 0 0 0 9 0M8 12.1v2.1"/>'
 };
@@ -2490,7 +2491,7 @@ function gh(key,label,extra){const c=S.collapsed[key];return`<div class="gh${c?"
 function paintSide(){
   /* Four fixed sections (docs/DESIGN.md): Today, Lists, Library, Spheres. Utilities sit in the Settings menu. */
   const el=document.getElementById("side");if(document.activeElement&&document.activeElement.id==="sq")return;
-  el.innerHTML=`<div class="brand">${window.tabulaBrand?window.tabulaBrand.mark(24):""}<button class="sbtn" data-act="burger" title="Hide sidebar" aria-label="Hide sidebar">${ic("sidebar")}</button></div><input id="sq" type="search" placeholder="Search" aria-label="Search everything" value="${esc(S.q)}">`+navHtml(false);
+  el.innerHTML=`<div class="brand">${window.tabulaBrand?window.tabulaBrand.mark(24):""}<button class="sbtn" data-act="burger" title="Hide sidebar" aria-label="Hide sidebar">${ic("sidebar")}</button></div><input id="sq" type="search" placeholder="Search or ask" aria-label="Search everything, or press Enter to ask" value="${esc(S.q)}">`+navHtml(false);
 }
 /* The sidebar's sections. page=true draws them for the phone's More page: plain rows, Settings items as rows. */
 function navHtml(page){
@@ -2523,11 +2524,12 @@ function navHtml(page){
     h+=SPHERES.map(sp=>lk("#list:tasks",`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>`,esc(sphName(sp)),open.filter(i=>i.kind==="task"&&(i.sphere||DEFAULT_SPHERE)===sp).length,S.view==="list"&&S.arg==="tasks"&&sphF===sp?"on":"",` data-act="sphere" data-sp="${esc(sp)}"`)).join("");
   }
   if(page){const nb=(act,l)=>`<button class="navb" data-act="${act}">${l}</button>`;
-    return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+(window.tabulaAccount?nb("account","Account…"):"")
+    return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
       +lk("#data","","Data &amp; export")+lk("#archived","","Archived",archCount())+lk("#report","","Task report")+`</div>`}
   h+=`</div><div class="sfoot"><button class="sfb" data-act="smenu" aria-haspopup="menu">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu${S.smenuOpen?" open":""}" role="menu">
     <button data-act="theme" role="menuitem">Appearance…</button>
     <button data-act="capset" role="menuitem">Capture…</button>
+    <button data-act="asstset" role="menuitem">Assistant…</button>
     ${window.tabulaAccount?`<button data-act="account" role="menuitem">Account…</button>`:""}
     <a href="#data" role="menuitem">Data &amp; export</a>
     <a href="#archived" role="menuitem">Archived${archCount()?` <span class="n">${archCount()}</span>`:""}</a>
@@ -2536,7 +2538,7 @@ function navHtml(page){
 }
 function pageMore(){return`<div class="morepage">${searchBox()}${navHtml(true)}</div>`}
 /* the phone's search box (the sidebar has its own); typing opens Search and keeps the box */
-function searchBox(){return`<input id="msq" class="mobq" type="search" placeholder="Search" aria-label="Search everything" value="${esc(S.q)}">`}
+function searchBox(){return`<input id="msq" class="mobq" type="search" placeholder="Search or ask" aria-label="Search everything, or press Enter to ask" value="${esc(S.q)}">`}
 /* row density is remembered per list (src/appearance.ts) */
 function densKey(){return S.view==="list"||S.view==="view"?"list:"+S.arg:S.view}
 function dens(){const A=window.tabulaAppearance;return A?A.density(densKey()):"comfy"}
@@ -2628,7 +2630,7 @@ function paintTop0(){
   /* Toolbar order (docs/DESIGN.md): back/forward, title, calendar range, More, New. Density lives in More. */
   {const c=document.getElementById("content");if(c){c.dataset.w=S.pw||"m";c.dataset.density=dens();c.dataset.dash=dash().small?"small":""}}
   const pw=S.pw||"m",dc=dens()==="compact";
-  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span><h1>${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button><button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button><div id="mmenu" class="menu" role="menu">`
+  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span><h1>${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button><button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button><div id="mmenu" class="menu" role="menu">`
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
@@ -2994,6 +2996,11 @@ document.addEventListener("click",async e=>{
     case"capacc":acceptCapture(el.closest("[data-cap]").dataset.cap);break;
     case"addin":S.addIn=S.addIn===el.dataset.k?null:el.dataset.k;paintContent();break;
     case"newitem":newSpec().go();break;
+    case"ask":openAsk();break;
+    case"toask":{if(S.capLeave&&S.capDraft)S.capLeave();openAsk();break}
+    case"tocap":{const t=g("ask_in");openNew();if(t&&t.value.trim()){const c=g("cap_t");if(c){c.value=t.value;c.dispatchEvent(new Event("input",{bubbles:true}))}}break}
+    case"askundo":{const A=window.tabulaAssistant;if(!A)break;const l=await A.undo(window.tabulaBridge);toast(l?"Undone: "+l:"Nothing to undo.");el.remove();break}
+    case"asstset":openAsstSettings();break;
     case"trashrestore":{if(!S.trash)break;try{const d=await S.trash.restore(el.dataset.c,el.dataset.id);if(d&&Array.isArray(S[el.dataset.c])){upsertLocal(el.dataset.c,{id:el.dataset.id,...d});if(el.dataset.c==="items")S._m=null}toast("Restored.");paintContent()}catch(e){toast("Couldn't restore it.")}break}
     case"daysheet":openDaySheet();break;
     case"swipes":{try{localStorage.setItem("bj_swipe",swipesOn()?"off":"on")}catch(_){}toast(swipesOn()?"Swipe actions are on.":"Swipe actions are off on this device.");paintTop();break}
@@ -4457,7 +4464,7 @@ function openNew(kind,day,draftId){
   let pill=D.pill||"auto";
   const P=[["auto","Auto"],["task","Task"],["event","Event"],["note","Note"],["journal","Journal entry"]];
   const PH={auto:"Type or dictate anything.\n\nA short line (“Starbucks 7–12 with Jen”) becomes a task, event or note. A longer ramble is saved whole as a journal entry, then processed into events, tasks and notes.",task:"A task, due date, people…",event:"Event, date and time, people…",note:"A note or idea. Markdown works: - bullets, 1. numbers, ## headings.",journal:"Talk or type as long as you like. I'll save it whole, tag the people in it, then pull out events, tasks and notes for your Inbox."};
-  openModal(`<div class="row" style="margin-bottom:6px;gap:var(--s3)"><h3 style="margin:0;flex:1">Capture</h3>${draftBtn(D.id)}<button type="button" id="cap_x" class="lnk" aria-label="Close and keep as a draft">${ic("close")}</button></div>
+  openModal(`<div class="row" style="margin-bottom:6px;gap:var(--s3)"><div class="seg capask"><button type="button" class="on" aria-pressed="true">Capture</button><button type="button" data-act="toask">Ask</button></div><span class="sp"></span>${draftBtn(D.id)}<button type="button" id="cap_x" class="lnk" aria-label="Close and keep as a draft">${ic("close")}</button></div>
   <div class="cap-pills" id="cap_p">${P.map(([v,l])=>`<button type="button" data-p="${v}" class="${pill===v?"on":""}">${l}</button>`).join("")}</div>
   <textarea id="cap_t" placeholder="${esc(PH[pill])}" autocomplete="off"></textarea>
   <div class="cap-live" id="cap_l"></div>
@@ -4568,6 +4575,69 @@ document.addEventListener("click",e=>{
   const open=[...document.querySelectorAll(".menu.open")];if(!open.length||e.target.closest(".menu"))return;
   if(e.target.closest("[data-act=mmore],[data-act=smenu],[data-act=imenu]"))return;
   e.preventDefault();e.stopImmediatePropagation();open.forEach(m=>m.classList.remove("open"));S.smenuOpen=false},true);
+/* ---------- the assistant: Ask (docs/product/plan-mobile-and-assistant.md, Part 3) ----------
+   One conversation per visit (kept while the app is open; Save as Note keeps it for good). Commands come from
+   src/commands.ts through window.tabulaAssistant; the app's functions go to them as window.tabulaBridge. */
+function askCtx(){const it=(S.sel&&itemById(S.sel))||((S.view==="obj"||S.view==="event")&&itemById(S.arg));
+  return["Today is "+WDL[pd(today()).getDay()]+", "+today()+".","On screen: "+(pageTitle()||S.view)+(S.view==="daily"?" ("+S.date+")":""),it?"Selected item: "+it.id+" ("+it.kind+") “"+String(it.text||"").slice(0,80)+"”":""].filter(Boolean).join("\n")}
+function askLog(html){const A=S.ask;A.log.push(html);const L=g("ask_log");if(L){const h=L.querySelector(".askhint");if(h)h.remove();L.insertAdjacentHTML("beforeend",html);L.scrollTop=L.scrollHeight}}
+function askMd(text){const out=[];let buf=[];const flush=()=>{if(buf.length){out.push(mdRender({},buf.join("\n")));buf=[]}};
+  String(text).split("\n").forEach(l=>{const m=l.match(/^\s*[-*]?\s*\[\[item:([^\]\s]+)\]\]\s*$/);const it=m&&itemById(m[1]);if(it){flush();out.push(`<div class="arow">${itemRow(it,{showDate:1})}</div>`)}else buf.push(l.replace(/\[\[item:([^\]\s]+)\]\]/g,(_,id)=>{const x=itemById(id);return x?"“"+String(x.text||"").slice(0,80)+"”":""}))});
+  flush();return out.join("")}
+function askState(){if(S.ask)return S.ask;const A=window.tabulaAssistant;if(!A)return null;
+  const send=S.asst?b=>S.asst.turn(b):async()=>({error:"The assistant isn't available here."});
+  S.ask={log:[],pending:{},busy:false};
+  const ui={text:m=>askLog(`<div class="ab">${askMd(m)}</div>`),error:m=>askLog(`<div class="ab aerr">${esc(m)}</div>`),
+    busy:(on,w)=>{S.ask.busy=on;const b=g("ask_busy");if(b){b.hidden=!on;b.textContent=w?"Looking up "+w.toLowerCase()+"…":"Thinking…"}const go=g("ask_go");if(go)go.disabled=on},
+    confirm:c=>new Promise(res=>{const id=uid("k");S.ask.pending[id]=res;askLog(`<div class="acard" data-k="${id}"><div class="ak">${c.veracross?"Touches the Veracross sphere. ":""}Nothing changes until you confirm</div><div class="av">${esc(c.summary||c.title)}</div>${c.lines.length?`<ul>${c.lines.slice(0,40).map(l=>`<li>${esc(l)}</li>`).join("")}</ul>`:""}<div class="row acbtn"><button class="pri" data-ok="${id}">Confirm</button><button data-no="${id}">Not Now</button></div></div>`)}),
+    done:(t,u)=>{askLog(`<div class="adone">${ic("check")}<span>${esc(t)}</span>${u?`<button class="lnk" data-act="askundo">Undo</button>`:""}</div>`);render()}};
+  S.ask.conv=new A.Conversation(window.tabulaBridge,send,ui);return S.ask}
+function openAsk(text,listen){
+  const A=askState();if(!A){toast("The assistant didn't load. Reload the page.");return}
+  if(S.capLeave&&S.capDraft)S.capLeave();
+  openModal(`<div class="askhead"><div class="seg capask"><button type="button" data-act="tocap">Capture</button><button type="button" class="on" aria-pressed="true">Ask</button></div><span class="sp"></span>${A.log.length?`<button type="button" class="lnk" id="ask_save">Save as Note</button><button type="button" class="lnk" id="ask_new">New Chat</button>`:""}<button type="button" class="lnk" id="ask_x" aria-label="Close">${ic("close")}</button></div>
+  <div class="asklog" id="ask_log">${A.log.join("")||`<p class="mute askhint">Ask about your tasks, events, notes and people, or say what to do. For example: “What's overdue?”, “Move the plumber task to Saturday”, “Process my inbox”.</p>`}</div>
+  <p class="mute dsm" id="ask_busy" ${A.busy?"":"hidden"}>Thinking…</p><div class="cap-live" id="cap_l"></div>
+  <div class="askin"><textarea id="ask_in" rows="1" placeholder="Ask, or say what to do" aria-label="Ask, or say what to do"></textarea>${S.dict?`<button type="button" id="cap_m" class="cap-mic" aria-label="Talk">${ic("mic")}</button>`:""}<button class="pri" id="ask_go" ${A.busy?"disabled":""}>Send</button></div>`);
+  g("mbox").classList.add("askbox");
+  const inp=g("ask_in"),L=g("ask_log");L.scrollTop=L.scrollHeight;
+  const ui=S.capUi={rec:false,dictated:false,ta:inp,files:[],askHold:!!listen};
+  wireDict();
+  const send=()=>{if(ui.rec&&S.dict)S.dict.stop();const t=inp.value.trim();if(!t||A.busy)return;inp.value="";inp.style.height="";askLog(`<div class="au">${esc(t)}</div>`);A.conv.ask(t,askCtx())};
+  g("ask_go").onclick=send;
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
+  inp.addEventListener("input",()=>{inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,160)+"px"});
+  g("ask_x").onclick=closeModal;
+  if(g("ask_new"))g("ask_new").onclick=()=>{S.ask=null;openAsk()};
+  if(g("ask_save"))g("ask_save").onclick=async()=>{const M=A.conv.messages,txt=[];M.forEach(m=>(m.content||[]).forEach(b=>{if(b.type==="text"&&b.text){const t=m.role==="user"?b.text.replace(/^<context>[\s\S]*?<\/context>\s*/,""):b.text;txt.push((m.role==="user"?"**You:** ":"")+t)}}));
+    const first=(txt[0]||"Conversation").replace(/^\*\*You:\*\* /,"").slice(0,70);const it={id:uid("i"),kind:"note",text:"Conversation: "+first,detail:txt.join("\n\n"),date:today(),sphere:DEFAULT_SPHERE,people:[],events:[],colls:[],related:[],created:Date.now(),history:[],src:{name:"Assistant",loc:"conversation"}};
+    await saveItem(it);toast("Saved as a note.")};
+  L.onclick=e=>{const ok=e.target.closest("[data-ok]"),no=e.target.closest("[data-no]");
+    if(ok||no){const id=(ok||no).dataset[ok?"ok":"no"],f=A.pending[id];if(f){delete A.pending[id];f(!!ok)}const row=(ok||no).closest(".acbtn");if(row)row.outerHTML=`<div class="mute dsm">${ok?"Confirmed.":"Not now."}</div>`;A.log=A.log.map(h=>h.includes('data-k="'+id+'"')?h.replace(/<div class="row acbtn">[\s\S]*?<\/div><\/div>$/,`<div class="mute dsm">${ok?"Confirmed.":"Not now."}</div></div>`):h);return}
+    if(e.target.closest("[data-act=edit],[data-go],a"))closeModal()};
+  const mic=g("cap_m");
+  if(mic)mic.onclick=()=>{if(ui.rec){S.dict.stop();if(ui.askHold){ui.askHold=false;setTimeout(send,50)}return}inp.focus();S.dict.start().catch(()=>toast("Couldn't start dictation."))};
+  if(text){inp.value=text;if(!listen)send()}
+  if(listen&&S.dict&&mic)setTimeout(()=>mic.click(),150);else inp.focus();
+}
+function openAsstSettings(){const m=(S.maint&&S.maint.asstMode)||"bulk";
+  openModal(`<h3 style="margin-top:0">Assistant</h3><p class="mute dsm">The assistant looks things up and opens pages at once. Changes you ask for by name run at once and can be undone.</p>
+  <label class="row" style="gap:var(--s2)"><input type="radio" name="am" value="bulk" ${m!=="always"?"checked":""}> Ask before changes to several items, or ones that are hard to undo (recommended)</label>
+  <label class="row" style="gap:var(--s2)"><input type="radio" name="am" value="always" ${m==="always"?"checked":""}> Ask before every change</label>
+  <p class="mute dsm">Anything in the Veracross sphere always asks first. Open it with the speech-bubble button, ⌘K or Ctrl+K, by pressing Enter in Search, or by holding the + button on a phone.</p>
+  <div class="row"><span class="sp"></span><button class="pri" id="as_ok">Done</button></div>`);
+  g("mbox").querySelectorAll("input[name=am]").forEach(r=>r.onchange=()=>{S.maint.asstMode=r.value;saveMaint()});g("as_ok").onclick=closeModal}
+/* ⌘K or Ctrl+K opens Ask anywhere; Enter in a search box asks the question */
+document.addEventListener("keydown",e=>{
+  if((e.metaKey||e.ctrlKey)&&!e.altKey&&e.key.toLowerCase()==="k"){e.preventDefault();openAsk();return}
+  const t=e.target;if(e.key==="Enter"&&!e.isComposing&&t&&(t.id==="sq"||t.id==="msq")&&t.value.trim()){e.preventDefault();const q=t.value.trim();openAsk(q)}});
+/* hold the + in the tab bar to talk to the assistant; a tap still opens Capture */
+(function(){let tm=null;
+  document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest("#bnav .capb");if(!b)return;clearTimeout(tm);S.capHeld=false;tm=setTimeout(()=>{S.capHeld=true;if(navigator.vibrate)navigator.vibrate(10);openAsk(undefined,true)},500)});
+  ["pointerup","pointercancel","pointerleave"].forEach(n=>document.addEventListener(n,()=>clearTimeout(tm)));
+  document.addEventListener("click",e=>{if(S.capHeld&&e.target.closest&&e.target.closest("#bnav .capb")){S.capHeld=false;e.preventDefault();e.stopImmediatePropagation()}},true);
+  document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#bnav .capb"))e.preventDefault()});
+})();
 /* ---------- touch gestures on rows (docs/DESIGN.md, Phone): each has a visible twin in the row or its … menu ----------
    Task rows: swipe right completes, swipe left moves it on (the row's migrate button), hold opens it.
    Inbox rows: swipe right confirms, swipe left dismisses, hold opens the … menu, a tap shows the quick fields.
@@ -4645,12 +4715,17 @@ document.addEventListener("click",e=>{
     const p=b.closest(".ctlp"),vk=p.dataset.vk||"x",st=S.copen[vk]=S.copen[vk]||{},k=b.dataset.act==="ctlf"?"f":"v";st[k]=!st[k];
     p.classList.toggle(k==="f"?"fopen":"vopen",st[k]);b.classList.toggle("on",st[k]);b.setAttribute("aria-expanded",String(st[k]))},true);
 })();
+/* the app's functions, for the assistant's commands (src/commands.ts) */
+window.tabulaBridge={S,V:()=>V(),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
+  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,
+  get SPHERES(){return SPHERES},DEFAULT_SPHERE,
+  openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};
 async function boot(){
   route();
   const use=async n=>{try{return await window.claude.use(n)}catch(e){return null}};
   S.db=await use("db");
   if(!S.db){S.loadErr="Database unavailable in this view — open the journal in Claude to use it.";render();return}
-  [S.sample,S.mcp,S.dl,S.dict,S.assets,S.trash]=await Promise.all([use("sample"),use("mcp"),use("downloads"),use("dictation"),use("assets"),use("trash")]);
+  [S.sample,S.mcp,S.dl,S.dict,S.assets,S.trash,S.asst]=await Promise.all([use("sample"),use("mcp"),use("downloads"),use("dictation"),use("assets"),use("trash"),use("assistant")]);
   if(S.trash)setTimeout(()=>S.trash.purgeOlder(30).catch(()=>{}),20000);
   subscribe();subscribeDrafts();
 }

@@ -123,6 +123,19 @@ const trash = {
   },
 };
 
+/* ---------- assistant: one conversation turn through the `assistant` Edge Function ---------- */
+const assistant = {
+  async turn(body: { messages: unknown[]; tools: unknown[] }) {
+    const { data, error } = await supabase.functions.invoke("assistant", { body });
+    if (error) {
+      let msg = "The assistant isn't reachable. Check the connection, or that the assistant function is deployed.", code = "error";
+      try { const j = await (error as unknown as { context: Response }).context.json(); if (j?.error) { msg = j.error; code = j.code || code; } } catch { /* keep the generic message */ }
+      return { error: msg, code };
+    }
+    return data;
+  },
+};
+
 /* ---------- AI (Edge Function "ai" holds the Anthropic key) ---------- */
 async function blobToB64(b: Blob): Promise<{ media_type: string; data: string }> {
   const buf = new Uint8Array(await b.arrayBuffer());
@@ -333,7 +346,7 @@ export async function installPlatform() {
   const { data } = await supabase.auth.getUser();
   uid = data.user?.id || "";
   const caps: Record<string, unknown> = {
-    db, sample, assets, downloads, trash,
+    db, sample, assets, downloads, trash, assistant,
     dictation: makeDictation(),
     mcp: googleMcp, // Google Calendar and Gmail through the `google` Edge Function; Evernote not connected yet
   };
