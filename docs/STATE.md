@@ -20,7 +20,7 @@ The one living status file. Rewrite at the end of every session that changes cod
   was said at Stop and shows errors (6 tests, `npm test`); A2 sheets sit above the drawer and tab bar and opening one closes the
   drawer; A3 Enter makes a new line, ⌘↩ or Ctrl+↩ saves, "Enter to Submit" checkbox; A4 "Save and Process" / "Save Only" and "process"
   instead of "sort"; A5 one New on a phone, "Overdue · Nov 30" (red) and "Moved 2×". None of it has been run on a phone or in a browser.
-  Phone mockups: https://claude.ai/artifact/5bisi9344BAVk4xPbrneWj (the More screen is written but its publish was denied, so it is empty).
+  Phone mockups: https://claude.ai/artifact/5bisi9344BAVk4xPbrneWj (all seven screens).
 - Waiting for the owner to test PR 14's features on the live app. Nothing has been run in a browser by Claude.
 
 ## Waiting on the owner (manual)

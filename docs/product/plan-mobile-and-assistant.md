@@ -4,7 +4,7 @@ Status: **approved 2026-12-01: the owner said to go with the recommendations for
 iPhone screenshots, the tasks the owner dictated that morning, and a read of the whole app
 (`public/legacy/app.js`, `index.html`, `src/platform.ts`, `supabase/functions/ai`).
 
-Mockups of the phone screens: https://claude.ai/artifact/5bisi9344BAVk4xPbrneWj (private to the owner; the More screen is written but not yet published).
+Mockups of the phone screens: https://claude.ai/artifact/5bisi9344BAVk4xPbrneWj (private to the owner).
 
 ## The short version
 
