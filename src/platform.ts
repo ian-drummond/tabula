@@ -198,7 +198,7 @@ const downloads = {
    final results, lost everything said before Stop. Here every event is read from the start of the session, results the browser
    finished are handed on as they arrive, and whatever is still unfinished is handed on when you stop (or when the browser ends
    the session). Errors are reported, not swallowed. */
-function makeDictation() {
+export function makeDictation() {
   const W = window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
   const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition;
   if (!Ctor) return null;
