@@ -209,6 +209,9 @@ Surface, Default density.
 Plain words from the user's side: "Overdue · Nov 24", not "overdue · was due Nov 24"; "Moved 5×", not "↪5".
 Buttons say exactly what happens. Errors say what went wrong and how to fix it.
 
+**Process** is the word for the AI reading something you captured and proposing tasks, events and notes ("Save and Process",
+"process my Inbox"). **Sort** only ever means putting a list in order. Never say "sort" for the AI step.
+
 ## Checklist for any UI change
 
 Before adding or changing interface, answer these. If an answer is "no", change the design or update this guide

@@ -724,7 +724,7 @@ function attentionItems(){
   const dyn=S.colls.filter(c=>c.dynamic&&(!c.lastRun||Date.now()-c.lastRun>30*864e5)).length;
   const chase=open.filter(i=>listOf(i)==='waiting'&&tday(i)<=td).sort((x,y)=>tday(x).localeCompare(tday(y)));
   const dc=dupCount(),cu=cuQueue().length,pl=p=>p.item?p.item.text:(p.kind==='merge'?'Merge duplicates':propLabel(p));
-  if(pn.length)a.push({em:'📥',n:pn.length,chip:pn.length+' in Inbox',title:'Inbox to sort',sub:pl(pn[0]),hot:1,go:'review',daily:1});
+  if(pn.length)a.push({em:'📥',n:pn.length,chip:pn.length+' in Inbox',title:'Inbox to process',sub:pl(pn[0]),hot:1,go:'review',daily:1});
   if(!V().some(i=>i.date===td))a.push({em:'📓',chip:"Today isn't set up",title:"Today isn't set up",sub:'Pull in calendar items and review the day.',hot:1,act:'setup',d:td,daily:S.date===td});
   if(dc)a.push({em:'🧹',n:dc,chip:dc+' duplicate'+(dc>1?'s':'')+' to merge',title:'Duplicates to merge',sub:'Same item logged more than once.',hot:1,act:'dupes',daily:1});
   if(od.length)a.push({em:'⏳',n:od.length,chip:od.length+' overdue',title:'Overdue',sub:od[0].text,act:'triage',k:'overdue',daily:1});
@@ -4353,7 +4353,7 @@ function openNew(kind,day){
   let pill=["task","event","note","journal"].includes(kind)?kind:"auto";
   let draft="";try{draft=localStorage.getItem(CAPKEY)||""}catch(_){}
   const P=[["auto","Auto"],["task","Task"],["event","Event"],["note","Note"],["journal","Journal entry"]];
-  const PH={auto:"Type or dictate anything.\n\nA short line (“Starbucks 7–12 with Jen”) becomes a task, event or note. A longer ramble is saved whole as a journal entry, then sorted into events, tasks and notes.",task:"A task, due date, people…",event:"Event, date and time, people…",note:"A note or idea. Markdown works: - bullets, 1. numbers, ## headings.",journal:"Talk or type as long as you like. I'll save it whole, tag the people in it, then pull out events, tasks and notes for your Inbox."};
+  const PH={auto:"Type or dictate anything.\n\nA short line (“Starbucks 7–12 with Jen”) becomes a task, event or note. A longer ramble is saved whole as a journal entry, then processed into events, tasks and notes.",task:"A task, due date, people…",event:"Event, date and time, people…",note:"A note or idea. Markdown works: - bullets, 1. numbers, ## headings.",journal:"Talk or type as long as you like. I'll save it whole, tag the people in it, then pull out events, tasks and notes for your Inbox."};
   openModal(`<div class="row" style="margin-bottom:6px"><h3 style="margin:0;flex:1">Capture</h3><button type="button" id="cap_x" class="lnk" aria-label="Close">${ic("close")}</button></div>
   <div class="cap-pills" id="cap_p">${P.map(([v,l])=>`<button type="button" data-p="${v}" class="${pill===v?"on":""}">${l}</button>`).join("")}</div>
   <textarea id="cap_t" placeholder="${esc(PH[pill])}" autocomplete="off"></textarea>
@@ -4361,7 +4361,7 @@ function openNew(kind,day){
   <div class="row" style="gap:var(--s3);flex-wrap:wrap"><label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)"><input type="checkbox" id="cap_fmt" ${capFmtOn()?"checked":""}> Format and light edit</label><label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)" title="Off: Enter adds a new line, and ⌘↩ or Ctrl+↩ saves. On: Enter saves, and Shift+Enter adds a new line."><input type="checkbox" id="cap_ent" ${capEnterOn()?"checked":""}> Enter to Submit</label></div>
   <div class="row cap-files" id="cap_f" style="gap:var(--s2);flex-wrap:wrap;margin:4px 0"></div>
   <div class="cap-bar">${S.dict?`<button type="button" id="cap_m" class="cap-mic">${ic("mic")} Dictate</button>`:""}<span class="cap-hint" id="cap_h"></span><span class="sp"></span><span class="cap-hint" id="cap_n"></span></div>
-  <div class="row cap-go"><button class="pri" id="cap_ok">Add</button><button type="button" id="cap_raw" title="Save the text exactly as a note, without sorting it">Save only, no sorting</button><span class="sp"></span><button type="button" id="cap_c">Cancel</button></div>
+  <div class="row cap-go"><button class="pri" id="cap_ok">Add</button><button type="button" id="cap_raw" title="Save the text exactly as a note, without processing it">Save Only</button><span class="sp"></span><button type="button" id="cap_c">Cancel</button></div>
   <div class="cap-opts"><label>Day</label><input type="date" id="n_d" value="${d0}"><label>Sphere</label><select id="n_s" onchange="this.dataset.set=1"><option value="">Pick automatically</option>${SPHERES.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div>`,1);
   g("mbox").classList.add("capbox");
   g("cap_fmt").onchange=()=>{S.maint.capFmt=g("cap_fmt").checked;saveMaint()};
@@ -4377,7 +4377,7 @@ function openNew(kind,day){
   const refresh=()=>{const t=ta.value,w=wordsOf(t),jr=pill==="journal"||(pill==="auto"&&journalish(t));
     ta.placeholder=PH[pill];const sk=matchMedia("(pointer:coarse)").matches?"":capEnterOn()?"Enter saves":/Mac|iPhone|iPad/.test(navigator.platform||"")?"⌘↩ saves":"Ctrl+↩ saves";
     g("cap_n").textContent=[w?w+" word"+(w===1?"":"s"):"",sk].filter(Boolean).join(" · ");
-    g("cap_ok").textContent=jr?(S.sample?"Save entry & sort":"Save entry"):"Add";
+    g("cap_ok").textContent=S.sample?"Save and Process":jr?"Save entry":"Add";
     g("cap_h").textContent=!t.trim()?"You can also tap the microphone key on your keyboard to dictate.":jr?(S.sample?"Saved whole as a journal entry. Events, tasks and notes in it go to your Inbox.":"Saved whole as a journal entry."):pill==="auto"?"Quick add: I'll work out whether it's a task, event or note.":"";
     g("cap_raw").style.display=(t.trim()&&jr&&S.sample)?"":"none"};
   if(draft){ta.value=draft}
@@ -4409,12 +4409,12 @@ async function captureJournal(text,o){
   if(day===today())it.loggedAt=localIso();
   await saveItem(it);await autoTag(it);
   if(!o.ai){toast("Journal entry saved");return}
-  toast("Saved. Sorting out events, tasks and notes…",30000);
+  toast("Saved. Processing it into events, tasks and notes…",30000);
   const lo=addDays(day,-10),hi=addDays(day,45);
   const evs=V().filter(i=>i.kind==="event"&&i.date>=lo&&i.date<=hi).slice(0,120);
   let res=null;
   try{res=await engineRun({type:"journal",text,day,events:evs,what:"a spoken or typed journal entry"})}
-  catch(e){toast("Saved. Sorting didn't work ("+((e&&e.code)||"error")+"), but the entry is safe.",6000);return}
+  catch(e){toast("Saved. Processing didn't work ("+((e&&e.code)||"error")+"), but the entry is safe.",6000);return}
   res=res||{outputs:[]};
   if(res.title)it.text=res.title.slice(0,100);
   if(!o.sphere&&SPHERES.includes(res.sphere))it.sphere=res.sphere;

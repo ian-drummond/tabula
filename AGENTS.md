@@ -41,3 +41,4 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 
 - One small change per pull request, so each is easy to check and to undo.
 - Nothing touches existing user data without a backup first.
+- Words: "process" is the AI reading a capture and proposing items ("Save and Process"); "sort" is only for ordering a list. See `docs/DESIGN.md` Copy.
