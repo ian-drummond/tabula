@@ -62,6 +62,18 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   opens it. On an Inbox row, swipe right confirms, swipe left dismisses, hold opens the … menu, and a tap shows the quick fields
   (type, day, time, sphere), which are hidden otherwise. More (…) › Swipe Actions on Rows turns swipes off on that device.
 
+## Assistant (Ask)
+
+- One assistant, reached the same way everywhere: the speech-bubble button in the top bar, ⌘K or Ctrl+K, Enter in Search
+  ("Search or ask"), or holding the + in the phone's tab bar (which starts listening). Capture and Ask share one sheet with a
+  Capture | Ask switch at the top.
+- A right-hand panel on a desktop (where the Inspector sits); a tall sheet on a phone. Your words in a grey bubble on the right,
+  answers as plain text, items as normal tappable rows.
+- Buttons stay. Every button's action is a command (`src/commands.ts`); the assistant calls the same commands.
+- Changes: one you asked for by name runs and shows a line with Undo; several items, hard-to-undo changes and anything in the
+  Veracross sphere show a preview card (a plain panel, never tinted) with Confirm (primary) and Not Now. Settings › Assistant… can
+  make every change ask first.
+
 ## Quiet counts
 
 Anything set aside (done, dropped, dismissed, snoozed, confirmed, filed for you, ignored, archived) never gets a tab, a section or
