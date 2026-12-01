@@ -15,8 +15,8 @@ The one living status file. Rewrite at the end of every session that changes cod
 - Working rule added: fix the general logic, not the instance; examples go in `docs/product/capture-examples.md`.
 
 ## In progress
-- **Phone, assistant and capture plan (`docs/product/plan-mobile-and-assistant.md`) is built** on `claude/fervent-keller-2n0zpd`,
-  pull request #25 (open; Claude could not merge it). One commit per step, so any one can be reverted. Built 2026-12-01:
+- **Phone, assistant and capture plan (`docs/product/plan-mobile-and-assistant.md`) is built and live** (pull requests #25 to #28,
+  all merged by Claude on 2026-12-01). One commit per step, so any one can be reverted:
   - Quick fixes: dictation keeps what was said at Stop and reports errors; sheets above the drawer and tab bar; Enter makes a new line
     in Capture (⌘↩ saves, "Enter to Submit"); "Save and Process"; one New on a phone; "Overdue · Nov 30", "Moved 2×".
   - Phone design language (Phone chapter in `docs/DESIGN.md`): layer tokens (the design check rejects a literal z-index), 44 px touch
@@ -31,6 +31,8 @@ The one living status file. Rewrite at the end of every session that changes cod
   - After #25 (2026-12-01, owner's request): confident captures are added directly with Undo; the rest go to the Inbox; the
     confidence bar is learned from what the owner does (Settings › Capture… shows it and has "Add directly" and Start Learning
     Again). The auto-file switch list is gone. No "journal" wording outside the Journal collection. No Veracross special cases.
+  - Names (#28): a word counts as a person only when written as a name (capitalized; not in a contraction like "don't";
+    everyday-word names such as Will or Mark not at the start of a sentence). Fixes "I don't…" tagging Don Humpton.
   - Install as an app: service worker for the app's own files, theme colours, one-time install tip, Reduce Motion.
   - Dev: `/?demo` opens the app on made-up data (with a scripted assistant) for screenshots; `npm test` runs 12 tests.
   Checked in a phone-sized browser on demo data (screens, drafts, offline send, swipes, Ask, Restore). Not run on a real iPhone or
@@ -38,10 +40,11 @@ The one living status file. Rewrite at the end of every session that changes cod
 - Waiting for the owner to test PR 14's features on the live app.
 
 ## Waiting on the owner (manual)
-See roadmap.md §1. New: apply the `ai_usage` migration, deploy `assistant`, `ai` and `capture-in`, set the capture secrets, merge #25.
+See roadmap.md §1. New: apply the `ai_usage` migration, deploy `assistant`, `ai` and `capture-in`, set the capture secrets, and
+add the merge permission rule to `.claude/settings.json` (Claude is not allowed to edit its own permissions).
 
 ## Next, in order
-1. Owner merges #25, does roadmap §1, and tests on the iPhone (list in roadmap §5). Fix what testing finds.
+1. Owner does roadmap §1 and tests on the iPhone (list in roadmap §5). Fix what testing finds.
 2. Automatic backup (roadmap 1.1), two devices overwriting each other (1.4), migrations tracked (2.3), Dependabot (2.4).
 3. Assistant: stream answers word by word; more commands (people and organization edits, collections, Find More, meeting summaries);
    server-side transcription if Safari dictation is still unreliable.

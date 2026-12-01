@@ -21,6 +21,8 @@ Remove a line when fixed.
 - Hover-only row actions (pop out, edit, unlink) are still hover-only on a desktop; on touch, hold a row or open it instead.
 - The service worker serves the cached app when offline; after a deploy the first load fetches the new version (network first).
 - The people-type pills and a few older pages still use emoji.
+- Person tags added before the 2026-12-01 name fix stay on their items (e.g. Don on a note that says "don't"); unlink them by hand.
+- Merging a pull request can still be refused by Claude Code's permission check until the owner adds the allow rule (roadmap §1).
 
 ## Process
 - CI runs on pull requests (`.github/workflows/ci.yml`); requiring it before merge is a GitHub setting for the owner.

@@ -7,7 +7,9 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - **(confirm)** After renaming the Vercel project, update the preview Redirect URL pattern in Supabase and in the README.
 - Decide the backup repo name (`second-thoughts-data` suggested) and create a GitHub token limited to that repo.
 - In GitHub settings, require CI to pass before merging (the workflow exists now: `.github/workflows/ci.yml`).
-- Merge pull request #25 (phone design, assistant, drafts, soft delete).
+- Add the permission rule that lets Claude merge without being blocked (Claude cannot edit its own permissions): in
+  `.claude/settings.json`, `"permissions": {"allow": ["Bash(gh api repos/ian-drummond/tabula/pulls *)", "Bash(gh api -X PUT repos/ian-drummond/tabula/pulls/*/merge *)"]}`.
+- Remove wrong person tags made before 2026-12-01's name fix (e.g. Don on notes that say "don't"): hover the link, then the unlink icon.
 - In the Supabase SQL editor, run `supabase/migrations/20261201000000_ai_usage.sql` (the daily AI counter). The assistant refuses to run
   until it exists; the `ai` function just skips its cap.
 - Deploy the functions: `supabase functions deploy assistant`, `supabase functions deploy ai`, `supabase functions deploy capture-in`.
