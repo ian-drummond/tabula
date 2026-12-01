@@ -4440,9 +4440,11 @@ async function sendCapture(D){const text=String(D.text||"").trim();if(!text)retu
   await captureToInbox(text,day,sph,dictated,pill==="auto"?undefined:pill,files)}
 let SENDING=false;
 async function sendWaiting(){if(SENDING||navigator.onLine===false||!S.ready)return;
-  const mine=new Set(draftsLocal().map(d=>d.id)),w=draftsAll().filter(d=>d.status==="waiting"&&mine.has(d.id));if(!w.length)return;
+  /* waiting: made here with no connection. incoming: sent from outside the app (capture-in) asking to be processed;
+     claimed first (status "sending") so a second open device leaves it alone */
+  const mine=new Set(draftsLocal().map(d=>d.id)),w=draftsAll().filter(d=>(d.status==="waiting"&&mine.has(d.id))||d.status==="incoming");if(!w.length)return;
   SENDING=true;let n=0;
-  try{for(const d of w){try{await sendCapture(d);await draftDrop(d.id);n++}catch(_){}}}finally{SENDING=false}
+  try{for(const d of w){try{if(d.status==="incoming"){d.status="sending";await draftSave(d)}await sendCapture(d);await draftDrop(d.id);n++}catch(_){}}}finally{SENDING=false}
   if(n)toast(n===1?"Sent the capture that was waiting for a connection.":"Sent "+n+" captures that were waiting for a connection.",5000)}
 window.addEventListener("online",()=>sendWaiting());
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&S.capDraft&&String(S.capDraft.text||"").trim())draftSave(S.capDraft)});

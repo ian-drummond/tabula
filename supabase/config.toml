@@ -4,3 +4,7 @@ project_id = "tkhujafyhjfjuotyrzrz"
 # Google redirects the browser here, so it carries no Supabase login. It checks its own signed state instead.
 [functions.google-callback]
 verify_jwt = false
+
+# An iPhone Shortcut cannot sign in; it carries a personal token (CAPTURE_TOKEN) instead.
+[functions.capture-in]
+verify_jwt = false
