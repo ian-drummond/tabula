@@ -37,6 +37,7 @@ const ICON={
  viewopts:'<rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M2 6h12M6 6v7.5"/>',
  expand:'<path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/>',
  fwd:'<path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5"/>',
+ chevd:'<path d="m4 6 4 4 4-4"/>',
  mic:'<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.6a4.5 4.5 0 0 0 9 0M8 12.1v2.1"/>'
 };
 Object.assign(ICON,{swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2.5 4h7M2.5 8h5M2.5 12h3"/><path d="M12 3v9.5M12 12.5l-2-2.2M12 12.5l2-2.2"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
@@ -445,7 +446,7 @@ function pageList(k){
   const sub=typeof L.sub==="function"?L.sub():L.sub;
   const tq=k==="notes"?"":[["today","Due today"],["week","This week"],["next","Next week"],["prio","Priorities"],["overdue","Overdue"],["lnext","Next actions"],["lwait","Waiting for"],["lsome","Someday"],["tasks","All tasks"]].map(([v,l])=>{const n=V().filter(LISTS[v].base).filter(i=>v==="tasks"?isOpen(i):true).length;return`<a href="#list:${v}" class="${k===v?"on":""}">${l} <span class="mute">${n}</span></a>`}).join("");
   if(tq)opts.pre=`<div class="seg">${tq}</div>`;
-  return`<p class="mute" style="margin:0 0 4px">${esc(sub)} · ${items.length} item${items.length===1?"":"s"}</p>`+quickBar()+itemsView(items,key,L.group||"",opts)+tail;
+  return`<p class="mute lsub" style="margin:0 0 4px">${esc(sub)} · ${items.length} item${items.length===1?"":"s"}</p>`+quickBar()+itemsView(items,key,L.group||"",opts)+tail;
 }
 /* ---------- quick add ---------- */
 function quickBar(){return"";
@@ -751,7 +752,7 @@ function attStripV1(){
 function attStripChips(){const a=attentionItems().filter(x=>x.daily);return a.length?`<div class='strip'>${a.map(x=>`<span class='sg${x.hot?' hot':''}' ${x.go?`data-go='${esc(x.go)}'`:`data-act='${x.act}'${x.d?` data-d='${x.d}'`:''}${x.k?` data-k='${x.k}'`:''}`}>${x.em} ${esc(x.chip)}</span>`).join('')}</div>`:''}
 function agoDays(s){return s?Math.max(0,Math.round((pd(today())-pd(String(s).slice(0,10)))/86400000)):0}
 const wkDue=()=>!S.lastWeekly||agoDays(ymd(new Date(S.lastWeekly.at)))>=7;
-const lbadge=i=>i.kind==='task'&&i.list==='waiting'?`<span class='cb' title='Waiting for'>⏳ waiting</span>`:i.kind==='task'&&i.list==='someday'?`<span class='cb'>💭 someday</span>`:'';
+const lbadge=i=>i.kind==='task'&&i.list==='waiting'?`<span class='cb' title='Waiting for'>Waiting</span>`:i.kind==='task'&&i.list==='someday'?`<span class='cb'>💭 someday</span>`:'';
 function setList(it,v){
   const was=listOf(it);
   if(v==='next')delete it.list;else it.list=v;
@@ -2615,7 +2616,7 @@ function paintTop0(){
   /* Toolbar order (docs/DESIGN.md): back/forward, title, calendar range, More, New. Density lives in More. */
   {const c=document.getElementById("content");if(c){c.dataset.w=S.pw||"m";c.dataset.density=dens();c.dataset.dash=dash().small?"small":""}}
   const pw=S.pw||"m",dc=dens()==="compact";
-  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span><h1>${esc(pageTitle())}</h1>${calSeg()}<button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button><button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button><div id="mmenu" class="menu" role="menu">`
+  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span><h1>${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button><button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button><div id="mmenu" class="menu" role="menu">`
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
@@ -2981,6 +2982,7 @@ document.addEventListener("click",async e=>{
     case"capacc":acceptCapture(el.closest("[data-cap]").dataset.cap);break;
     case"addin":S.addIn=S.addIn===el.dataset.k?null:el.dataset.k;paintContent();break;
     case"newitem":newSpec().go();break;
+    case"daysheet":openDaySheet();break;
     case"swipes":{try{localStorage.setItem("bj_swipe",swipesOn()?"off":"on")}catch(_){}toast(swipesOn()?"Swipe actions are on.":"Swipe actions are off on this device.");paintTop();break}
     case"drafts":{if(S.capDraft&&S.capLeave)S.capLeave();openDrafts();break}
     case"theme":{const A=window.tabulaAppearance;if(A)A.open();break}
@@ -3005,7 +3007,7 @@ document.addEventListener("click",async e=>{
 });
 /* ---------- modal ---------- */
 function closeDrawer(){const sd=document.getElementById("side");if(sd)sd.classList.remove("open");const sm=document.getElementById("smenu");if(sm)sm.classList.remove("open");S.smenuOpen=false}
-function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.classList.remove("capbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
+function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.onclick=null;b.onchange=null;b.classList.remove("capbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
 function closeModal(){if(!document.getElementById("modal").classList.contains("on")&&S.panel){closePanel();return}if(S.capUi&&S.capUi.rec&&S.dict){try{S.dict.stop()}catch(_){}}if(S.capDraft){const d=S.capDraft;S.capDraft=null;const t=g("cap_t");if(t)d.text=t.value;if(String(d.text||"").trim())draftSave(d)}document.getElementById("modal").classList.remove("on");if(S.pvCancel){const f=S.pvCancel;S.pvCancel=null;f()}}
 document.getElementById("modal").addEventListener("mousedown",e=>{if(e.target.id==="modal")closeModal()});
 function sphereOpts(sel){return SPHERES.map(s=>`<option ${s===sel?"selected":""}>${esc(s)}</option>`).join("")}
@@ -3020,6 +3022,19 @@ function newSpec(){const v=S.view,a=S.arg;
   if(v==="images")return{label:"+ Add images",go:()=>{const i=document.createElement("input");i.type="file";i.accept="image/*";i.multiple=true;i.onchange=async()=>{for(const f of i.files)await addImage(f,"",{});paintContent()};i.click()}};
   if(v==="month"){const ym=a||monthOf(today());return{label:"+ New",go:()=>openNew(undefined,ym===monthOf(today())?today():ym+"-01")}}
   return{label:"+ New",go:()=>openNew()}}
+/* the phone's day sheet: what the Show row and the Day/Week/Month/Year control do on a desktop */
+function openDaySheet(){
+  const d=S.view==="daily"?S.date:today();
+  openModal(`<h3 style="margin:0 0 var(--s3)">Go to</h3>
+  <div class="dsheet">${calSeg()}
+  ${S.view==="daily"?`<div class="seg"><button data-act="showrange" data-v="day" class="${S.range==="day"?"on":""}">Today</button><button data-act="showrange" data-v="week" class="${S.range==="week"?"on":""}">This Week</button><button data-act="showrange" data-v="next" class="${S.range==="next"?"on":""}">Next Week</button></div>
+  <div class="row"><span class="seg"><button data-act="day" data-n="-1" aria-label="Previous day">${ic("back")}</button><button data-act="day" data-n="1" aria-label="Next day">${ic("fwd")}</button></span><input type="date" value="${esc(d)}" data-act="pickday" aria-label="Go to a date"></div>
+  <p class="mute dsm">Week ${weekNo(d)} · <a href="#month:${esc(d.slice(0,7))}">${esc(MONTHS_L[pd(d).getMonth()])} log</a></p>`:""}</div>
+  <div class="row" style="margin-top:var(--s3)"><span class="sp"></span><button class="pri" id="ds_ok">Done</button></div>`);
+  g("ds_ok").onclick=closeModal;
+  const box=g("mbox");box.onclick=e=>{if(e.target.closest("[data-act=cal],[data-act=showrange],a"))setTimeout(closeModal,0)};
+  box.onchange=e=>{if(e.target.closest("[data-act=pickday]"))setTimeout(closeModal,0)};
+}
 function openFields(){
   openModal(`<h3 style="margin-top:0">Fields</h3><div class="f"><label>Links &amp; tags</label><label><input type="checkbox" id="fl_c" ${S.fields.chips?"checked":""}> show</label><label>Detail</label><label><input type="checkbox" id="fl_d" ${S.fields.detail?"checked":""}> show</label><label>Due pill</label><label><input type="checkbox" id="fl_u" ${S.fields.due?"checked":""}> show</label></div><button class="pri" id="fl_ok">Done</button>`);
   g("fl_ok").onclick=()=>{S.fields={chips:g("fl_c").checked,detail:g("fl_d").checked,due:g("fl_u").checked};closeModal();paintContent()};

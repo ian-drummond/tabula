@@ -933,6 +933,27 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
  #content .it.prow.qopen .pact>button{display:inline-flex}
  body[data-view=review] #content .panel{border:0;box-shadow:none;padding:0;background:none}
 }
+/* Today and the calendar pages on a phone: one row of chips under the title; Day/Week/Month/Year and the date live in the
+   day sheet (the chevron by the title); blocks are plain sections with no dragging, resizing or minimizing */
+.dsheet{display:flex;flex-direction:column;gap:var(--s3)}.dsheet .seg{width:100%}.dsheet .seg button{flex:1}
+@media (max-width:700px){
+ #top .calseg{display:none}
+ #top h1+.tbi{margin-left:calc(-1 * var(--s2))}
+ body[data-view=daily] #content .pbar{display:flex;gap:var(--s2);align-items:center;overflow-x:auto;border:0;box-shadow:none;padding:0 0 var(--s1);margin:0 0 var(--s2);background:none;flex-wrap:nowrap}
+ body[data-view=daily] #content .pbr,body[data-view=daily] #content .pbx{display:contents}
+ body[data-view=daily] #content .pbl,body[data-view=daily] #content .pbc{display:none}
+ body[data-view=daily] #content .pbx>*{flex:none}
+ body[data-view=daily] #content .ctlp[data-vk=daily]:not(.vopen){display:none}
+ body[data-view=daily] .daysecs .grip,body[data-view=daily] .daysecs [data-act=blksize],body[data-view=daily] .daysecs [data-act=blkmin]{display:none}
+ body[data-view=daily] .daysecs .panel{border:0;box-shadow:none;padding:0;background:none}
+ body[data-view=daily] .daysecs .evf{display:none}
+ /* lists: the Show views scroll sideways in one row; the explainer line is for wide screens */
+ .lsub{display:none}
+ #content .ctlp{border:0;box-shadow:none;padding:0;background:none;margin:0 0 var(--s2)}
+ .ctlr.cshow .ctll{display:none}
+ .ctlr.cshow .seg{flex-wrap:nowrap;overflow-x:auto;max-width:100%}
+ .ctlr.cshow .seg>*{flex:none}
+}
 /* quiet counts: set-aside things as one line at the end of a list (docs/DESIGN.md) */
 .quiet{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);margin:var(--s4) 0;color:var(--ink2);font-size:var(--t-small)}
 .quiet .lnk{color:var(--ink2);font-weight:400;font-size:var(--t-small)}
