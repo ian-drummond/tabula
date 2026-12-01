@@ -37,7 +37,8 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   - the content: Events, Tasks, Notes
   Never add panels above the content; new kinds of attention become chips in the banner.
 - **Phone**: tab bar with Today, Tasks, New, Inbox and More (More opens the sidebar). Same components, no
-  separate design.
+  separate design. The toolbar's generic New (New, New task, New note, New event) is hidden on a phone because the tab bar's New does
+  the same; page-specific ones (New person, New collection, Add images) stay.
 
 ## Object pages, sweeps and suggestions
 
