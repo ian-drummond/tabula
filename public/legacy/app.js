@@ -60,9 +60,15 @@ function uid(p){return p+Date.now().toString(36)+Math.random().toString(36).slic
 function slug(s){return String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||"x"}
 function weekStart(s){const d=pd(s);d.setDate(d.getDate()-d.getDay());return ymd(d)}
 function weekNo(s){const d=pd(s),j=new Date(d.getFullYear(),0,1);const st=new Date(j);st.setDate(j.getDate()-j.getDay());return Math.floor((d-st)/604800000)+1}
-function dlabel(s){return s+" ("+WDN[pd(s).getDay()]+")"}
-function longDate(s){const d=pd(s);return WDL[d.getDay()]+", "+MON[d.getMonth()]+" "+d.getDate()}
-function shortDate(s){const d=pd(s);return MON[d.getMonth()]+" "+d.getDate()}
+/* Dates read naturally everywhere, always with the day of the week; the year only when it isn't this year (docs/DESIGN.md, Copy).
+   shortDate "Mon, Nov 9" · longDate "Monday, Nov 9" · dlabel "Today · Tuesday, Dec 1" · groupLabel for group headings. */
+const yrSfx=d=>d.getFullYear()!==new Date().getFullYear()?", "+d.getFullYear():"";
+function dlabel(s){return natDay(s)}
+function longDate(s){const d=pd(s);return WDL[d.getDay()]+", "+MON[d.getMonth()]+" "+d.getDate()+yrSfx(d)}
+function groupLabel(k){k=String(k==null?"":k);if(/^\d{4}-\d\d-\d\d$/.test(k))return natDay(k);
+  if(/^\d{4}-\d\d$/.test(k)){const[y,m]=k.split("-");return["January","February","March","April","May","June","July","August","September","October","November","December"][+m-1]+" "+y}
+  return k}
+function shortDate(s){if(!/^\d{4}-\d\d-\d\d/.test(String(s||"")))return String(s||"");const d=pd(String(s).slice(0,10));return WDN[d.getDay()]+", "+MON[d.getMonth()]+" "+d.getDate()+yrSfx(d)}
 function rel(s){if(!s)return"";const t=today(),n=Math.round((pd(s)-pd(t))/86400000);
   if(n===0)return"Today";if(n===1)return"Tomorrow";if(n===-1)return"Yesterday";if(n>1&&n<7)return WDN[pd(s).getDay()];return shortDate(s)}
 function toast(m,ms){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display="none",ms||2800)}
@@ -417,11 +423,11 @@ function itemsBody(list,mode,group,key){
   if(mode==="timeline"){const a=list.slice().sort((x,y)=>(x.date||"").localeCompare(y.date||"")),yrs=[...new Set(a.map(i=>(i.date||"").slice(0,4)))];
     return`<div class="tlv">${yrs.map(y=>`<h3 class="t-body">${esc(y||"No date")}</h3>`+a.filter(i=>(i.date||"").slice(0,4)===y).map(i=>`<div class="tle"><span class="tld"></span><div class="mute dsm">${esc(isFuzzy(i)?dateLabel(i):(i.date?shortDate(i.date):""))}</div>${itemRow(i)}</div>`).join("")).join("")}</div>`}
   if(mode==="board"){const g=group?gs:groupOf(list,"status",key);
-    return`<div class="board">${g.map(([k,a])=>`<div class="col"><h3>${esc(k)} <span class="mute">${a.length}</span></h3>${a.map(i=>itemRow(i,{showDate:1})).join("")}</div>`).join("")}</div>`}
+    return`<div class="board">${g.map(([k,a])=>`<div class="col"><h3>${esc(groupLabel(k))} <span class="mute">${a.length}</span></h3>${a.map(i=>itemRow(i,{showDate:1})).join("")}</div>`).join("")}</div>`}
   if(mode==="table"){
-    const rows=a=>a.map(i=>`<tr data-id="${esc(i.id)}"><td>${esc(tday(i))}</td><td>${esc(i.kind||"task")}</td><td>${i.kind==="task"?esc(fieldVals(i,"status")[0]):""}</td><td>${keyThumb(i,"tb")}${i.star?"★ ":""}<span data-act="edit" style="cursor:pointer">${esc(i.text)}</span></td><td>${esc(i.sphere||"")}</td><td>${esc(i.due||"")}</td><td>${carriedN(i)||""}</td><td>${chips(i)}</td></tr>`).join("");
-    return`<div class="tw"><table><thead><tr><th>Due / day</th><th>Type</th><th>Status</th><th>Title</th><th>Sphere</th><th>Due</th><th>Migrated</th><th>Links</th></tr></thead><tbody>${gs.map(([k,a])=>(group?`<tr><td class="bg2" colspan="8" ><b>${esc(k)}</b> <span class="mute">${a.length}</span></td></tr>`:"")+rows(sortItems(a,key))).join("")}</tbody></table></div>`}
-  return gs.map(([k,a])=>`${group?`<div class="gt">${esc(k)} <span class="c">${a.length}</span></div>`:""}<div>${a.map(i=>itemRow(i,{showDate:!group||group!=="date",sphere:1})).join("")}</div>`).join("");
+    const rows=a=>a.map(i=>`<tr data-id="${esc(i.id)}"><td>${esc(tday(i)?shortDate(tday(i)):"")}</td><td>${esc(i.kind||"task")}</td><td>${i.kind==="task"?esc(fieldVals(i,"status")[0]):""}</td><td>${keyThumb(i,"tb")}${i.star?"★ ":""}<span data-act="edit" style="cursor:pointer">${esc(i.text)}</span></td><td>${esc(i.sphere||"")}</td><td>${esc(i.due?shortDate(i.due):"")}</td><td>${carriedN(i)||""}</td><td>${chips(i)}</td></tr>`).join("");
+    return`<div class="tw"><table><thead><tr><th>Due / day</th><th>Type</th><th>Status</th><th>Title</th><th>Sphere</th><th>Due</th><th>Migrated</th><th>Links</th></tr></thead><tbody>${gs.map(([k,a])=>(group?`<tr><td class="bg2" colspan="8" ><b>${esc(groupLabel(k))}</b> <span class="mute">${a.length}</span></td></tr>`:"")+rows(sortItems(a,key))).join("")}</tbody></table></div>`}
+  return gs.map(([k,a])=>`${group?`<div class="gt">${esc(groupLabel(k))} <span class="c">${a.length}</span></div>`:""}<div>${a.map(i=>itemRow(i,{showDate:!group||group!=="date",sphere:1})).join("")}</div>`).join("");
 }
 /* ---------- lists (task pages) ---------- */
 const LISTS={
@@ -902,7 +908,7 @@ function pageDaily(){
   const lb=blank?`<p class="empty">${esc(BR().tagline)}</p><div class="panel blank">${[["Events","event"],["Tasks","task"],["Notes &amp; ideas","note"]].map(([l,k])=>`<h2>${l} <span class="c">0</span><span class="sp"></span><button class="lnk" data-act="addin" data-k="${k}">Add</button></h2>`).join("")}</div>`:layoutBody({evs,evsAll,tasks,done,notes,days});
   h+=`<div class="ctlp" data-vk="daily"><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><span class="mute">Layout</span><div class="seg">${[["cols","Columns"],["sphere","By Sphere"],["flow","Timeline"]].map(([k,l])=>`<button data-act="layout" data-v="${k}" class="${(S.layout||"cols")===k?"on":""}">${l}</button>`).join("")}</div>${S.layout==="sphere"?S._ctl:""}</div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc dashopts"><span class="mute">Blocks</span>${dash().blocks.map(b=>`<label class="dopt"><input type="checkbox" data-act="dashon" data-id="${b.id}" ${b.on?"checked":""}> ${esc(DASH_BLOCKS[b.id])}</label>`).join("")}<span class="sp"></span><label class="dopt"><input type="checkbox" data-act="dashsmall" ${dash().small?"checked":""}> Smaller text</label><label class="dopt"><input type="checkbox" data-act="dashmore" ${dash().more?"checked":""}> More detail</label><button class="lnk" data-act="dashreset">Reset Layout</button></div></div></div>`;
   h+=lb;
-  if(trail.length)h+=`<label class="mute"><input type="checkbox" data-act="trail" ${S.trail?"checked":""}> Show ${trail.length} task${trail.length>1?"s":""} migrated away from this day (history only) (not counted)</label>`+(S.trail?`<div class="panel">${trail.map(i=>`<div class="it"><span class="gl">↪</span><div class="mid"><div class="ttl ink2" >${esc(i.text)}</div><div class="dt">now on <a href="#day:${esc(i.date)}">${esc(i.date)}</a></div></div></div>`).join("")}</div>`:"");
+  if(trail.length)h+=`<label class="mute"><input type="checkbox" data-act="trail" ${S.trail?"checked":""}> Show ${trail.length} task${trail.length>1?"s":""} migrated away from this day (history only) (not counted)</label>`+(S.trail?`<div class="panel">${trail.map(i=>`<div class="it"><span class="gl">↪</span><div class="mid"><div class="ttl ink2" >${esc(i.text)}</div><div class="dt">now on <a href="#day:${esc(i.date)}">${esc(shortDate(i.date))}</a></div></div></div>`).join("")}</div>`:"");
   return h;
 }
 function pageMonthOld(){
@@ -1633,7 +1639,7 @@ function reschedule(it,d){
   }
   it.date=d;it.due=d;return true;
 }
-function fmtDT(s){if(!s)return"";const d=new Date(s);return d.toLocaleDateString("en-US",{month:"short",day:"numeric"})+(s.length>10?", "+d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}):"")}
+function fmtDT(s){if(!s)return"";const d=new Date(s);return d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})})+(s.length>10?", "+d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}):"")}
 function mergeTasks(keep,others){
   const all=[keep,...others];
   keep.logged=all.map(loggedOf).filter(Boolean).sort()[0];
@@ -2050,8 +2056,18 @@ function pageImages(){const F=S.imf=S.imf||{q:"",sort:"new",group:"",person:"",s
   return`<div class="ctlp"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="imf" data-k="q" placeholder="Search description, people, source, attached items…" value="${esc(F.q)}" style="width:300px">${sel("flt",[["","Show: all"],["untagged","Untagged"],["nodesc","No description"],["unattached","Not attached"],["profile","Profile photos"]])}${sel("person",[["","Anyone"],...ppl.map(id=>[id,fname(id)])])}${sel("src",[["","Any source"],...srcs.map(x=>[x,x])])}</div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><span class="mute">Group</span>${sel("group",[["","None"],["person","Person"],["src","Source"],["month","Month added"],["attached","Attached or not"]])}<span class="mute">Sort</span>${sel("sort",[["new","Newest"],["old","Oldest"],["desc","Description"],["src","Source"]])}<button data-act="imdir">${F.rev?"↓":"↑"}</button><span class="mute">Size</span>${sel("size",[["s","Small"],["m","Medium"],["l","Large"]])}<span class="sp"></span><span class="mute">${ms.length} of ${S.imgs.length}</span><button class="pri" data-act="imgpick" data-id="">+ Add images</button><input type="file" accept="image/*" multiple hidden data-act="imgfile" data-id="">${SRCDL}</div></div></div>${body}`}
 const SRCDL=`<datalist id="srcl">${SRCOPTS.map(x=>`<option value="${x}"></option>`).join("")}</datalist>`;
 function imagesRowOld(it){const ms=imgsOf(it.id);return`<label>Images</label><div>${ms.map(m=>imgCard(m)+(it.kind==="event"&&ms.length>1?`<div style="margin:-2px 0 8px 120px"><button class="lnk" data-act="setthumb" data-id="${esc(it.id)}" data-iid="${esc(m.id)}">${(it.thumb||ms[0].id)===m.id?"★ Event thumbnail":"Use as event thumbnail"}</button></div>`:"")).join("")}<button data-act="imgpick" data-id="${esc(it.id)}">+ Add image</button><input type="file" accept="image/*" multiple hidden data-act="imgfile" data-id="${esc(it.id)}">${SRCDL}<span class="mute dsm"> Shrunk to a small size automatically.</span></div>`}
+/* Photos on a person's page: one quiet line when there are none; otherwise a panel that folds away and has small and large
+   sizes (remembered on this device, localStorage bj_photos). */
+function phPref(){try{return{open:true,size:"s",...JSON.parse(localStorage.getItem("bj_photos")||"{}")}}catch(_){return{open:true,size:"s"}}}
+function phSet(p){try{localStorage.setItem("bj_photos",JSON.stringify(p))}catch(_){}}
 function personPhotos(x){const ms=S.imgs.filter(m=>(m.people||[]).includes(x.id));
-  return`<div class="panel"><h2>Photos <span class="c">${ms.length}</span><span class="sp"></span><button class="lnk" data-act="imgpick" data-id="${esc(x.id)}" data-person="1">+ Add photo</button><input type="file" accept="image/*" multiple hidden data-act="imgfile" data-id="${esc(x.id)}" data-person="1">${SRCDL}</h2>${ms.length?`<div class="imgrid">${ms.map(m=>`<div class="imt"><a data-act="imgview" data-iid="${esc(m.id)}" style="cursor:zoom-in"><img src="${esc(imgSrc(m))}" alt="${esc(m.desc||"")}" title="${esc(m.desc||"")}"></a><div class="mute dsm">${esc(m.src||"")}</div>${x.photoImg===m.id?`<span class="mute dsm">★ Profile photo</span>`:`<button class="lnk" data-act="imgprofile" data-iid="${esc(m.id)}" data-eid="${esc(x.id)}">Use as profile photo</button>`}</div>`).join("")}</div>`:`<p class="mute">No photos yet. Add one here, or tag them in a photo on any note or event.</p>`}</div>`}
+  const add=`<button class="lnk" data-act="imgpick" data-id="${esc(x.id)}" data-person="1">Add Photo</button><input type="file" accept="image/*" multiple hidden data-act="imgfile" data-id="${esc(x.id)}" data-person="1">${SRCDL}`;
+  if(!ms.length)return`<div class="phline"><span class="mute dsm">No photos</span><span aria-hidden="true" class="mute dsm">·</span>${add}</div>`;
+  const P=phPref();
+  return`<details class="panel phpanel" data-ph="1"${P.open?" open":""}><summary><span class="phh">Photos <span class="c">${ms.length}</span></span><span class="sp"></span><button class="tbi" data-act="phsize" title="${P.size==="l"?"Smaller photos":"Larger photos"}" aria-label="${P.size==="l"?"Smaller photos":"Larger photos"}">${ic("expand")}</button>${add}</summary>${ms.length?`<div class="imgrid ph-${P.size==="l"?"l":"s"}">${ms.map(m=>`<div class="imt"><a data-act="imgview" data-iid="${esc(m.id)}" style="cursor:zoom-in"><img src="${esc(imgSrc(m))}" alt="${esc(m.desc||"")}" title="${esc(m.desc||"")}"></a><div class="mute dsm">${esc(m.src||"")}</div>${x.photoImg===m.id?`<span class="mute dsm">★ Profile photo</span>`:`<button class="lnk" data-act="imgprofile" data-iid="${esc(m.id)}" data-eid="${esc(x.id)}">Use as profile photo</button>`}</div>`).join("")}</div>`:""}</details>`}
+document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.ph){const P=phPref();P.open=d.open;phSet(P)}},true);
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("details.phpanel>summary button");if(b)e.preventDefault();
+  if(b&&b.dataset.act==="phsize"){const P=phPref();P.size=P.size==="l"?"s":"l";phSet(P);paintContent()}},true);
 function inlineImgs(html,full){return html.replace(/\[img:([\w-]+)\]/g,(m,id)=>{const g=S.imgs.find(x=>x.id===id);if(!g)return"";return full?`<a data-act="imgview" data-iid="${esc(g.id)}" style="cursor:zoom-in"><img class="inl" src="${esc(imgSrc(g))}" alt="${esc(g.desc||"")}" title="${esc(g.desc||"")}"></a>`:"🖼"})}
 /* ---------- ask which person ---------- */
 function askWhich(tok,ids){return new Promise(res=>{let b=document.getElementById("ask");if(b)b.remove();b=document.createElement("div");b.id="ask";b.className="askbar";

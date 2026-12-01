@@ -259,6 +259,10 @@ Surface, Default density.
 Plain words from the user's side: "Overdue · Nov 24", not "overdue · was due Nov 24"; "Moved 5×", not "↪5".
 Buttons say exactly what happens. Errors say what went wrong and how to fix it.
 
+**Dates** read naturally and always carry the day of the week: "Mon, Nov 9" (`shortDate`), "Monday, Nov 9" (`longDate`),
+"Today · Tuesday, Dec 1" for day headings (`natDay`), "November 2026" for month headings (`groupLabel`). The year appears only when it
+isn't this year. Never show a raw 2026-11-09 or 2026-11 in the interface (the date picker excepted).
+
 **Process** is the word for the AI reading something you captured and proposing tasks, events and notes ("Save and Process",
 "process my Inbox"). **Sort** only ever means putting a list in order. Never say "sort" for the AI step.
 
