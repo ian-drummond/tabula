@@ -109,8 +109,10 @@ One set of paddings everywhere. Added after a review found closed dropdowns cram
   Text stays on primary actions and on the few buttons that carry a count (Review).
 - **Priority on a task is an exclamation-mark icon**, never a star and never the word "Priority". Stars mean main events.
 - Sorting and grouping tasks belong to the Tasks panel (its sort icon), not to the View panel.
-- Today's sections (Events, Tasks, Notes) can be rearranged: drag the grip in the section title, or focus it and press an arrow
-  key. The order is remembered on the device.
+- Today is a set of **blocks** (Events, Tasks, Notes, plus optional Needs review, Day summary and Collections). Drag the grip in a
+  block's title (or focus it and press an arrow key) to move it; the resize icon switches half and full width; the minimize icon
+  sends it to a tray of pills at the bottom, and a click on a pill brings it back. The View panel turns blocks on and off, sets
+  smaller text and more detail, and resets the layout. Everything is remembered on the device.
 
 ## Writing
 
