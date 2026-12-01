@@ -2133,7 +2133,7 @@ async function createFromPick(inp,t){
 /* ---------- multi-select relationship ---------- */
 const relList=p=>(Array.isArray(p&&p.rels)?p.rels:String(p&&p.rel||"").split(/[;,]/).map(x=>x.trim()).filter(Boolean));
 const allRels=()=>[...new Set([...RELS,...S.people.flatMap(relList)])];
-function relMulti(id,vals){return`<div class="mchips" id="${id}" data-vals="${esc(vals.join("|"))}">${relChips(vals)}<span class="pw"><input class="add" data-pick="1" data-ent="relopt" autocomplete="off" placeholder="+ Relationship…" style="width:170px"></span></div>`}
+function relMulti(id,vals){return`<div class="mchips" id="${id}" data-vals="${esc(vals.join("|"))}">${relChips(vals)}<span class="pw"><input class="add" data-pick="1" data-ent="relopt" autocomplete="off" placeholder="Add relationship…"></span></div>`}
 const relChips=vals=>vals.map(v=>`<span class="ch">${esc(v)}<b data-act="relrm" data-v="${esc(v)}">×</b></span>`).join("");
 function relVals(id){const e=document.getElementById(id);return e?e.dataset.vals.split("|").filter(Boolean):[]}
 function relSet(box,vals){box.dataset.vals=vals.join("|");const pw=box.querySelector(".pw");box.querySelectorAll(".ch").forEach(c=>c.remove());pw.insertAdjacentHTML("beforebegin",relChips(vals))}
@@ -2349,7 +2349,7 @@ function personList(){
 }
 function personHead(x){
   const fl=[["How I know them",x.context],["Type",ptList(x).join(", ")],["Relationship",relList(x).join(", ")],["Organizations",orgHist(x)],["Lives in",x.place],["Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:""],["Phone",x.phone]];
-  return`<div class="row" style="align-items:center"><span data-act="cropphoto" data-id="${esc(x.id)}" title="Click to crop or zoom" style="cursor:pointer">${pav(x,1)}</span><div style="flex:1"><b class="t-head" >${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div></div><button data-act="editent">Edit</button><button data-act="mergeinto">Merge into…</button></div>
+  return`<div class="row" style="align-items:center"><span data-act="cropphoto" data-id="${esc(x.id)}" title="Click to crop or zoom" style="cursor:pointer">${pav(x,1)}</span><div style="flex:1"><b class="t-head" >${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div></div><button data-act="editent">Edit</button></div>
   <div class="panel"><div class="pf">${fl.filter(f=>f[1]).map(([l,v])=>`<span class="mute">${l}</span><span>${l==="Email"||l==="Organizations"?v:esc(v)}</span>`).join("")}${(x.links||[]).length?`<span class="mute">Links</span><span>${x.links.map(l=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(linkLabel(l))}</a>`).join(" · ")}</span>`:""}${(x.akas||[]).length?`<span class="mute">Also appears as</span><span>${esc(x.akas.join(", "))}</span>`:""}</div></div>`;
 }
 function pageEntity(kind){
@@ -2678,7 +2678,7 @@ function paintTop0(){
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
     +(S.view==="daily"?`<hr>`+mi("setup","Review Today",null,` data-d="${S.date}"`):"")
-    +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+mi("exportmd","Export…")+`</div>`;
+    +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+mi("exportmd","Export…")+`</div>`;
   paintBnav();
 }
 function route(){
@@ -2930,7 +2930,7 @@ document.addEventListener("click",async e=>{
     case"cuback":{const b=(S.cuStack||[]).pop();if(b){S.cuSkip=(S.cuSkip||[]).filter(x=>x!==b);S.cuCur=b}paintContent();break}
     case"curesetskip":S.cuSkip=[];S.cuTotal=0;paintContent();break;
     case"mergeinto2":openMergeInto(el.dataset.id);break;
-    case"cuarch":{const p=S.people.find(x=>x.id===el.dataset.id);if(p&&await ask("Archive "+p.name+"? "+ARCH_MSG,"🗄 Archive"))await archiveEnt("people",p);break}
+    case"cuarch":{const p=S.people.find(x=>x.id===el.dataset.id);if(p&&await ask("Archive "+p.name+"? "+ARCH_MSG,"Archive"))await archiveEnt("people",p);break}
     case"collapse":if(S.sel===id)closeInsp();else{S.expanded[id]=false;paintContent()}break;
     case"moretxt":S.moreOpen[id]=!S.moreOpen[id];paintContent();break;
     case"delitem":if(it)await archiveItem(it);break;
@@ -3136,7 +3136,7 @@ function openEditor(it){
   <label>Location</label><input id="e_srcl" placeholder="page, place, timestamp" value="${esc((it.src||{}).loc||"")}">
   <label>Link</label><input id="e_srcu" placeholder="https:// or evernote://" value="${esc((it.src||{}).link||"")}"></div>
   ${carriedN(it)?`<p class="mute">Migrated from: ${esc(it.history.join(" → "))}</p>`:""}
-  <div class="row"><button class="pri" id="e_save">Save</button><button id="e_cancel">Cancel</button><span class="sp"></span><button class="warn" id="e_del">🗄 Archive</button></div>`);
+  <div class="row"><button class="pri" id="e_save">Save</button><button id="e_cancel">Cancel</button><span class="sp"></span><button class="warn" id="e_del">Archive</button></div>`);
   const msel=id=>[...g(id).selectedOptions].map(o=>o.value);
   g("e_cancel").onclick=closeModal;
   g("e_save").onclick=async()=>{
@@ -3193,9 +3193,9 @@ function openEntity(kind,id){
   ${kind==="event"?`<label>Start</label><input type="date" id="n_start" value="${esc(x.start||"")}"><label>End</label><input type="date" id="n_end" value="${esc(x.end||"")}">`:""}
   ${kind==="coll"?`<label>Dynamic</label><label><input type="checkbox" id="n_dyn" ${x.dynamic?"checked":""}> defined in plain language</label><label>Definition</label><textarea id="n_def" style="min-height:60px" placeholder="e.g. memories at home — moments with family at Asbury Grove">${esc(x.definition||"")}</textarea>`:""}
   <label>Notes</label>${mdField("n_note",x.note,70)}</div>
-  <div class="row"><button class="pri" id="n_s">Save</button><button id="n_c">Cancel</button>${id&&kind!=="event"?`<span class="sp"></span><button class="warn" id="n_arch">🗄 Archive</button>`:""}</div>`);
+  <div class="row"><button class="pri" id="n_s">Save</button><button id="n_c">Cancel</button>${id&&kind!=="event"?`<span class="sp"></span><button class="warn" id="n_arch">Archive</button>`:""}</div>`);
   let orgEd=null;if(kind==="person")orgEd=orgEditor(g("n_orgs"),orgsOf(x).map(e=>({...e})));
-  g("n_c").onclick=closeModal;if(g("n_arch"))g("n_arch").onclick=async()=>{closeModal();if(await ask("Archive "+x.name+"? "+ARCH_MSG,"🗄 Archive")){await archiveEnt(c,x);location.hash=kind==="person"?"#people":"#colls"}};
+  g("n_c").onclick=closeModal;if(g("n_arch"))g("n_arch").onclick=async()=>{closeModal();if(await ask("Archive "+x.name+"? "+ARCH_MSG,"Archive")){await archiveEnt(c,x);location.hash=kind==="person"?"#people":"#colls"}};
   g("n_s").onclick=async()=>{const name=kind==="person"?[g("n_first").value.trim(),g("n_last").value.trim()].filter(Boolean).join(" "):g("n_name").value.trim();if(!name)return;
     const o={...x,id:x.id||slug(name)+"-"+Math.random().toString(36).slice(2,5),name,note:g("n_note").value,created:x.created||Date.now()};
     if(kind==="person"){o.first=g("n_first").value.trim();o.last=g("n_last").value.trim();o.preferred=g("n_pref").value.trim();o.nick=g("n_nick").value.trim();o.rels=relVals("n_rel");o.rel=o.rels.join(", ");o.ptype=ptVals("n_type");o.ptypeAuto=false;o.isSelf=g("n_self").checked;o.email=g("n_email").value;o.phone=g("n_phone").value;o.context=g("n_ctx").value.trim();o.place=g("n_place").value.trim();o.links=g("n_links").value.split(",").map(z=>z.trim()).filter(Boolean);o.edited=true}if(kind==="event"){o.start=g("n_start").value;o.end=g("n_end").value}
