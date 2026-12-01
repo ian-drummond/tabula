@@ -2979,7 +2979,8 @@ document.addEventListener("click",async e=>{
   }
 });
 /* ---------- modal ---------- */
-function openModal(html,wide){const b=document.getElementById("mbox");b.classList.remove("capbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
+function closeDrawer(){const sd=document.getElementById("side");if(sd)sd.classList.remove("open");const sm=document.getElementById("smenu");if(sm)sm.classList.remove("open");S.smenuOpen=false}
+function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.classList.remove("capbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
 function closeModal(){if(!document.getElementById("modal").classList.contains("on")&&S.panel){closePanel();return}if(S.capUi&&S.capUi.rec&&S.dict){try{S.dict.stop()}catch(_){}}document.getElementById("modal").classList.remove("on");if(S.pvCancel){const f=S.pvCancel;S.pvCancel=null;f()}}
 document.getElementById("modal").addEventListener("mousedown",e=>{if(e.target.id==="modal")closeModal()});
 function sphereOpts(sel){return SPHERES.map(s=>`<option ${s===sel?"selected":""}>${esc(s)}</option>`).join("")}
@@ -4460,6 +4461,7 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("[data-act=mmore],[data-act=mctl],[data-mside]");
   if(t&&t.dataset.act==="mmore"){e.preventDefault();e.stopPropagation();if(m&&m.classList.contains("open"))m.classList.remove("open");else{paintTop0();const m2=document.getElementById("mmenu");if(m2)m2.classList.add("open")}return}
   {const sm=document.getElementById("smenu");if(sm&&sm.classList.contains("open")&&!e.target.closest("[data-act=smenu]")){S.smenuOpen=false;setTimeout(()=>sm.classList.remove("open"),0)}}
+  if(e.target.closest("#smenu"))setTimeout(closeDrawer,0);
   if(!e.target.closest("[data-act=imenu]"))document.querySelectorAll(".imenu.open").forEach(x=>setTimeout(()=>x.classList.remove("open"),0));
   if(m&&m.classList.contains("open")&&!e.target.closest("[data-act=mmore]"))setTimeout(()=>m.classList.remove("open"),0);
   if(t&&t.dataset.act==="mctl"){e.preventDefault();e.stopPropagation();S.mctl=!S.mctl;paintContent();return}
