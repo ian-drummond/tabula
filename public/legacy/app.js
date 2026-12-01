@@ -1939,9 +1939,9 @@ function syncCurrentOrg(p){const cur=(p.orgs||[]).filter(e=>!e.end).sort((a,b)=>
 function reconcileCurrent(p){const L=p.orgs=p.orgs||[];let cur=L.find(o=>!o.end);
   if(p.company){if(!cur){cur={id:uid("po"),start:"",end:"",notes:""};L.push(cur)}cur.org=p.org||null;cur.name=p.company;cur.role=p.role||""}
   else if(cur&&!cur.start&&!cur.notes)L.splice(L.indexOf(cur),1)}
-const fmtOD=v=>/^\d{4}$/.test(v||"")?v:/^\d{4}-\d\d-\d\d$/.test(v||"")?new Date(v+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"";
+const fmtOD=v=>/^\d{4}$/.test(v||"")?v:/^\d{4}-\d\d$/.test(v||"")?new Date(v+"-15T12:00:00").toLocaleDateString("en-US",{month:"short",year:"numeric"}):/^\d{4}-\d\d-\d\d$/.test(v||"")?new Date(v+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"";
 const orgRange=e=>{const a=fmtOD(e.start),b=fmtOD(e.end);return a||b?(a||"?")+" – "+(b||"present"):""};
-const validOD=v=>/^\d{4}(-\d\d-\d\d)?$/.test(v||"")?v:"";
+const validOD=v=>/^\d{4}(-\d\d(-\d\d)?)?$/.test(v||"")?v:"";
 function orgHist(x){return orgsOf(x).slice().sort((a,b)=>String(b.start||"9999").localeCompare(String(a.start||"9999"))).map(e=>{const nm=e.org&&S.orgs.some(o=>o.id===e.org)?`<a class="tl" data-go="org:${esc(e.org)}">${esc(e.name)}</a>`:esc(e.name);const r=orgRange(e);
   return`<div>${nm}${e.rel?" · "+esc(e.rel):""}${e.role?" · "+esc(e.role):""}${r?` <span class="mute dsm">${esc(r)}</span>`:""}${e.notes?`<div class="mute dsm">${esc(e.notes)}</div>`:""}</div>`}).join("")}
 function orgEditor(box,list){
@@ -2133,7 +2133,7 @@ async function createFromPick(inp,t){
 /* ---------- multi-select relationship ---------- */
 const relList=p=>(Array.isArray(p&&p.rels)?p.rels:String(p&&p.rel||"").split(/[;,]/).map(x=>x.trim()).filter(Boolean));
 const allRels=()=>[...new Set([...RELS,...S.people.flatMap(relList)])];
-function relMulti(id,vals){return`<div class="mchips" id="${id}" data-vals="${esc(vals.join("|"))}">${relChips(vals)}<span class="pw"><input class="add" data-pick="1" data-ent="relopt" autocomplete="off" placeholder="+ Relationship…" style="width:170px"></span></div>`}
+function relMulti(id,vals){return`<div class="mchips" id="${id}" data-vals="${esc(vals.join("|"))}">${relChips(vals)}<span class="pw"><input class="add" data-pick="1" data-ent="relopt" autocomplete="off" placeholder="Add relationship…"></span></div>`}
 const relChips=vals=>vals.map(v=>`<span class="ch">${esc(v)}<b data-act="relrm" data-v="${esc(v)}">×</b></span>`).join("");
 function relVals(id){const e=document.getElementById(id);return e?e.dataset.vals.split("|").filter(Boolean):[]}
 function relSet(box,vals){box.dataset.vals=vals.join("|");const pw=box.querySelector(".pw");box.querySelectorAll(".ch").forEach(c=>c.remove());pw.insertAdjacentHTML("beforebegin",relChips(vals))}
@@ -2349,7 +2349,7 @@ function personList(){
 }
 function personHead(x){
   const fl=[["How I know them",x.context],["Type",ptList(x).join(", ")],["Relationship",relList(x).join(", ")],["Organizations",orgHist(x)],["Lives in",x.place],["Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:""],["Phone",x.phone]];
-  return`<div class="row" style="align-items:center"><span data-act="cropphoto" data-id="${esc(x.id)}" title="Click to crop or zoom" style="cursor:pointer">${pav(x,1)}</span><div style="flex:1"><b class="t-head" >${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div></div><button data-act="editent">Edit</button><button data-act="mergeinto">Merge into…</button></div>
+  return`<div class="row" style="align-items:center"><span data-act="cropphoto" data-id="${esc(x.id)}" title="Click to crop or zoom" style="cursor:pointer">${pav(x,1)}</span><div style="flex:1"><b class="t-head" >${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div></div><button data-act="editent">Edit</button></div>
   <div class="panel"><div class="pf">${fl.filter(f=>f[1]).map(([l,v])=>`<span class="mute">${l}</span><span>${l==="Email"||l==="Organizations"?v:esc(v)}</span>`).join("")}${(x.links||[]).length?`<span class="mute">Links</span><span>${x.links.map(l=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(linkLabel(l))}</a>`).join(" · ")}</span>`:""}${(x.akas||[]).length?`<span class="mute">Also appears as</span><span>${esc(x.akas.join(", "))}</span>`:""}</div></div>`;
 }
 function pageEntity(kind){
@@ -2357,6 +2357,7 @@ function pageEntity(kind){
   const arr=kind==="person"?S.people:kind==="event"?S.events:S.colls;const x=arr.find(a=>a.id===S.arg);
   if(!x)return`<p>Not found. <a href="#${kind==="person"?"people":kind==="event"?"events":"colls"}">Back</a></p>`;
   const f=kind==="person"?"people":kind==="event"?"events":"colls";const items=V().filter(i=>(i[f]||[]).includes(x.id));
+  if(edOn())return edForm(x)+`<div class="row edrel"><span class="mute">${items.length} items</span></div>`+itemsView(items,kind+x.id,"month");
   let h=kind==="person"?personHead(x)+personPhotos(x)+`<div class="row"><span class="mute">${items.length} items</span></div>`:`<div class="row"><button data-act="editent">Edit</button>${kind==="coll"&&x.dynamic?`<button class="pri" data-act="sweep">✨ Refresh with AI</button>`:""}<span class="mute">${items.length} items</span><span class="sp"></span></div>`;
   if(kind==="coll")h+=ctypePanel(x);
   if(x.definition)h+=`<p class="mute">Definition: ${esc(x.definition)}${x.lastRun?" · last refreshed "+new Date(x.lastRun).toLocaleDateString():""}</p>`;
@@ -2670,7 +2671,7 @@ function paintTop0(){
   /* Toolbar order (docs/DESIGN.md): back/forward, title, calendar range, More, New. Density lives in More. */
   {const c=document.getElementById("content");if(c){c.dataset.w=S.pw||"m";c.dataset.density=dens();c.dataset.dash=dash().small?"small":""}}
   const pw=S.pw||"m",dc=dens()==="compact";
-  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("back")}</button>`}<h1>${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button><button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button><div id="mmenu" class="menu" role="menu">`
+  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("back")}</button>`}<h1>${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edOn()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edOn()?`<button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Done</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
@@ -2678,7 +2679,7 @@ function paintTop0(){
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
     +(S.view==="daily"?`<hr>`+mi("setup","Review Today",null,` data-d="${S.date}"`):"")
-    +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+mi("exportmd","Export…")+`</div>`;
+    +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
   paintBnav();
 }
 function route(){
@@ -2700,6 +2701,7 @@ function render(){
 }
 function paintContent(){
   const c=document.getElementById("content");document.body.dataset.view=S.view;
+  if(S.ed&&!edOn())S.ed=null;
   let body="";
   if(!S.ready&&!S.loadErr)body=`<p class="mute">Loading…</p>`;
   else{
@@ -2797,7 +2799,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="filepick"){const files=[...t.files],cap=t.dataset.cap,iid=t.closest("[data-id]")&&t.closest("[data-id]").dataset.id;t.value="";(async()=>{const out=[];for(const f of files){const r=await fileFromUpload(f);if(r)out.push(r)}if(!out.length)return;
       if(cap){const cp=(S.caps||[]).find(k=>k.id===cap);if(cp){cp.files=[...(cp.files||[]),...out];await save("caps",cp);render()}}
       else{const it2=S.items.find(i=>i.id===iid);if(it2){it2.files=[...(it2.files||[]),...out];await saveItem(it2)}}})();return}
-  if(t.dataset.act==="imgfile"){const files=[...t.files],pid=t.dataset.id,isP=!!t.dataset.person;t.value="";(async()=>{for(const f of files){const m=await addImage(f,pid,isP?{people:[pid]}:{people:[]});if(m&&isP){const p=S.people.find(x=>x.id===pid);if(p&&!p.photoImg){p.photoImg=m.id;upsertLocal("people",p);await save("people",p)}}}paintContent()})();return}
+  if(t.dataset.act==="imgfile"){const files=[...t.files],pid=t.dataset.id,isP=!!t.dataset.person;t.value="";(async()=>{for(const f of files){const m=await addImage(f,pid,isP?{people:[pid]}:{people:[]});if(m&&isP){const p=S.people.find(x=>x.id===pid);if(p&&(!p.photoImg||t.dataset.set)){p.photoImg=m.id;upsertLocal("people",p);await save("people",p)}}}paintContent()})();return}
   if(t.dataset.act==="edimgfile"){const f=t.files[0],box=t.closest(".nedit"),ta=box.querySelector("textarea"),xp=t.closest(".exp");t.value="";if(f&&xp){(async()=>{const m=await addImage(f,xp.dataset.xid,{});if(m){ta.setRangeText("[img:"+m.id+"]\n",ta.selectionStart,ta.selectionEnd,"end");ta.dispatchEvent(new Event("change",{bubbles:true}))}})()}return}
   if(t.dataset.imgf){const c=t.closest(".imc"),m=c&&S.imgs.find(x=>x.id===c.dataset.iid);if(m){m[t.dataset.imgf]=t.value;upsertLocal("imgs",m);save("imgs",m)}return}
   if(t.dataset.act==="tint"){setTint(t.dataset.k,t.value);return}
@@ -2930,7 +2932,7 @@ document.addEventListener("click",async e=>{
     case"cuback":{const b=(S.cuStack||[]).pop();if(b){S.cuSkip=(S.cuSkip||[]).filter(x=>x!==b);S.cuCur=b}paintContent();break}
     case"curesetskip":S.cuSkip=[];S.cuTotal=0;paintContent();break;
     case"mergeinto2":openMergeInto(el.dataset.id);break;
-    case"cuarch":{const p=S.people.find(x=>x.id===el.dataset.id);if(p&&await ask("Archive "+p.name+"? "+ARCH_MSG,"🗄 Archive"))await archiveEnt("people",p);break}
+    case"cuarch":{const p=S.people.find(x=>x.id===el.dataset.id);if(p&&await ask("Archive "+p.name+"? "+ARCH_MSG,"Archive"))await archiveEnt("people",p);break}
     case"collapse":if(S.sel===id)closeInsp();else{S.expanded[id]=false;paintContent()}break;
     case"moretxt":S.moreOpen[id]=!S.moreOpen[id];paintContent();break;
     case"delitem":if(it)await archiveItem(it);break;
@@ -2971,7 +2973,14 @@ document.addEventListener("click",async e=>{
     case"findmore":findMore(S.view,S.arg);break;
     case"backfill":openBackfill(S.date);break;
     case"newent":e.stopPropagation();if(el.dataset.k==="event")openNew("event");else openEntity(el.dataset.k);break;
-    case"editent":openEntity(S.view,S.arg);break;
+    case"editent":if(S.view==="person"||S.view==="coll")startEdit(S.view,S.arg);else openEntity(S.view,S.arg);break;
+    case"edcancel":edCancel();break;
+    case"eddone":await edDone();break;
+    case"edshow":edSync();S.ed.open[el.dataset.k]=1;paintContent();{const k=el.dataset.k,f=g("ed_"+k)||document.querySelector('#edform [data-of="notes"]');if(f)f.focus()}break;
+    case"edorgadd":edSync();S.ed.d.orgs.push({id:uid("po"),name:"",rel:"",role:"",start:"",end:"",notes:"",sp:"year",ep:"year"});paintContent();{const r=[...document.querySelectorAll("#edform .edorg")].pop();if(r)r.querySelector("input").focus()}break;
+    case"edorgrm":edSync();S.ed.d.orgs.splice(+el.dataset.i,1);paintContent();break;
+    case"entarch":await edArchive();break;
+    case"selfme":{const p=S.people.find(x=>x.id===S.arg);if(p){p.isSelf=!p.isSelf;upsertLocal("people",p);await save("people",p);toast(p.isSelf?"Marked as you: skipped in review and never tagged automatically.":"No longer marked as you.");render()}break}
     case"sweep":sweepCollection(S.arg);break;
     case"itab":S.inboxTab=el.dataset.v;S.inboxSel={};S.snzFor=null;paintContent();break;
     case"psnz":{const pid=el.closest("[data-pid]").dataset.pid;S.snzFor=S.snzFor===pid?null:pid;paintContent();break}
@@ -3136,7 +3145,7 @@ function openEditor(it){
   <label>Location</label><input id="e_srcl" placeholder="page, place, timestamp" value="${esc((it.src||{}).loc||"")}">
   <label>Link</label><input id="e_srcu" placeholder="https:// or evernote://" value="${esc((it.src||{}).link||"")}"></div>
   ${carriedN(it)?`<p class="mute">Migrated from: ${esc(it.history.join(" → "))}</p>`:""}
-  <div class="row"><button class="pri" id="e_save">Save</button><button id="e_cancel">Cancel</button><span class="sp"></span><button class="warn" id="e_del">🗄 Archive</button></div>`);
+  <div class="row"><button class="pri" id="e_save">Save</button><button id="e_cancel">Cancel</button><span class="sp"></span><button class="warn" id="e_del">Archive</button></div>`);
   const msel=id=>[...g(id).selectedOptions].map(o=>o.value);
   g("e_cancel").onclick=closeModal;
   g("e_save").onclick=async()=>{
@@ -3193,9 +3202,9 @@ function openEntity(kind,id){
   ${kind==="event"?`<label>Start</label><input type="date" id="n_start" value="${esc(x.start||"")}"><label>End</label><input type="date" id="n_end" value="${esc(x.end||"")}">`:""}
   ${kind==="coll"?`<label>Dynamic</label><label><input type="checkbox" id="n_dyn" ${x.dynamic?"checked":""}> defined in plain language</label><label>Definition</label><textarea id="n_def" style="min-height:60px" placeholder="e.g. memories at home — moments with family at Asbury Grove">${esc(x.definition||"")}</textarea>`:""}
   <label>Notes</label>${mdField("n_note",x.note,70)}</div>
-  <div class="row"><button class="pri" id="n_s">Save</button><button id="n_c">Cancel</button>${id&&kind!=="event"?`<span class="sp"></span><button class="warn" id="n_arch">🗄 Archive</button>`:""}</div>`);
+  <div class="row"><button class="pri" id="n_s">Save</button><button id="n_c">Cancel</button>${id&&kind!=="event"?`<span class="sp"></span><button class="warn" id="n_arch">Archive</button>`:""}</div>`);
   let orgEd=null;if(kind==="person")orgEd=orgEditor(g("n_orgs"),orgsOf(x).map(e=>({...e})));
-  g("n_c").onclick=closeModal;if(g("n_arch"))g("n_arch").onclick=async()=>{closeModal();if(await ask("Archive "+x.name+"? "+ARCH_MSG,"🗄 Archive")){await archiveEnt(c,x);location.hash=kind==="person"?"#people":"#colls"}};
+  g("n_c").onclick=closeModal;if(g("n_arch"))g("n_arch").onclick=async()=>{closeModal();if(await ask("Archive "+x.name+"? "+ARCH_MSG,"Archive")){await archiveEnt(c,x);location.hash=kind==="person"?"#people":"#colls"}};
   g("n_s").onclick=async()=>{const name=kind==="person"?[g("n_first").value.trim(),g("n_last").value.trim()].filter(Boolean).join(" "):g("n_name").value.trim();if(!name)return;
     const o={...x,id:x.id||slug(name)+"-"+Math.random().toString(36).slice(2,5),name,note:g("n_note").value,created:x.created||Date.now()};
     if(kind==="person"){o.first=g("n_first").value.trim();o.last=g("n_last").value.trim();o.preferred=g("n_pref").value.trim();o.nick=g("n_nick").value.trim();o.rels=relVals("n_rel");o.rel=o.rels.join(", ");o.ptype=ptVals("n_type");o.ptypeAuto=false;o.isSelf=g("n_self").checked;o.email=g("n_email").value;o.phone=g("n_phone").value;o.context=g("n_ctx").value.trim();o.place=g("n_place").value.trim();o.links=g("n_links").value.split(",").map(z=>z.trim()).filter(Boolean);o.edited=true}if(kind==="event"){o.start=g("n_start").value;o.end=g("n_end").value}
@@ -3203,6 +3212,71 @@ function openEntity(kind,id){
     if(kind==="person"){const ents=orgEd.get();for(const e of ents){const oid=await ensureOrg(e.name);e.org=oid||null;if(oid)e.name=S.orgs.find(z=>z.id===oid).name;if(!e.id)e.id=uid("po")}o.orgs=ents;syncCurrentOrg(o)}
     closeModal();upsertLocal(c,o);await save(c,o);render();if(!id)location.hash="#"+kind+":"+o.id};
 }
+/* ---------- edit mode: a person or collection is edited on its own page (docs/DESIGN.md › Editing objects) ----------
+   S.ed = {kind, id, d: draft values, open: optional fields the owner revealed}. The draft is read back from the form before
+   every repaint (edSync), so background redraws never lose what was typed. Done saves; Cancel or Esc discards. */
+const edOn=()=>!!(S.ed&&S.view===S.ed.kind&&S.arg===S.ed.id);
+const odPrec=v=>/^\d{4}-\d\d-\d\d$/.test(v||"")?"day":/^\d{4}-\d\d$/.test(v||"")?"month":"year";
+const odVal=(v,p)=>{v=String(v||"").trim();return(p==="day"?/^\d{4}-\d\d-\d\d$/:p==="month"?/^\d{4}-\d\d$/:/^\d{4}$/).test(v)?v:""};
+function startEdit(kind,id){const c=kind==="person"?"people":"colls",x=S[c].find(a=>a.id===id);if(!x)return;S.panel=null;
+  const sp=splitName(x.name);
+  const d=kind==="person"?{first:x.first!==undefined?x.first:sp.first,last:x.last!==undefined?x.last:sp.last,preferred:x.preferred||"",nick:x.nick||"",ptype:ptList(x).length?ptList(x):guessPtype(x),rels:relList(x),context:x.context||"",place:x.place||"",email:x.email||"",phone:x.phone||"",links:(x.links||[]).join(", "),orgs:orgsOf(x).map(e=>({...e,sp:odPrec(e.start),ep:odPrec(e.end)})),note:x.note||""}
+    :{name:x.name||"",dynamic:!!x.dynamic,definition:x.definition||"",note:x.note||""};
+  S.ed={kind,id,d,open:{}};paintContent();const f=document.querySelector("#edform input");if(f)f.focus()}
+function edSync(){const f=g("edform");if(!f||!S.ed)return;const d=S.ed.d;
+  f.querySelectorAll("[data-ef]").forEach(e=>{d[e.dataset.ef]=e.type==="checkbox"?e.checked:e.value});
+  const nt=g("ed_note");if(nt)d.note=nt.value;if(g("ed_type"))d.ptype=ptVals("ed_type");if(g("ed_rel"))d.rels=relVals("ed_rel");
+  f.querySelectorAll(".edorg").forEach(r=>{const e=(d.orgs||[])[+r.dataset.i];if(!e)return;r.querySelectorAll("[data-of]").forEach(z=>{e[z.dataset.of]=z.value})})}
+function odInput(w,v,p){v=String(v||"");const lab=w==="start"?"Start":"End";
+  if(p==="day")return`<input type="date" data-of="${w}" aria-label="${lab}" value="${/^\d{4}-\d\d-\d\d$/.test(v)?v:""}">`;
+  if(p==="month")return`<input type="month" data-of="${w}" aria-label="${lab}" value="${/^\d{4}-\d\d/.test(v)?v.slice(0,7):""}">`;
+  return`<input type="number" class="edyr" data-of="${w}" aria-label="${lab}" min="1900" max="2100" placeholder="${w==="end"?"Now":"Year"}" value="${/^\d{4}/.test(v)?v.slice(0,4):""}">`}
+const odSel=(w,p)=>`<select data-of="${w}" data-edrep="1" title="How exact" aria-label="How exact">${[["day","Day"],["month","Month"],["year","Year"]].map(([k,l])=>`<option value="${k}" ${p===k?"selected":""}>${l}</option>`).join("")}</select>`;
+function edOrgRow(e,i){const nk="on"+(e.id||i),nOpen=e.notes||S.ed.open[nk];
+  return`<div class="edorg" data-i="${i}"><div class="edo1"><input data-of="name" list="orglist" placeholder="Organization" aria-label="Organization" value="${esc(e.name||"")}"><input data-of="rel" list="orgrels" placeholder="Relationship" aria-label="Relationship to the organization" value="${esc(e.rel||"")}"><input data-of="role" placeholder="Title" aria-label="Title" value="${esc(e.role||"")}"></div>
+  <div class="edo2"><span class="edod">${odInput("start",e.start,e.sp)}${odSel("sp",e.sp)}</span><span class="edod"><span class="mute">to</span>${odInput("end",e.end,e.ep)}${odSel("ep",e.ep)}</span>${nOpen?"":`<button type="button" class="lnk" data-act="edshow" data-k="${esc(nk)}">+ Note</button>`}</div>
+  ${nOpen?`<textarea data-of="notes" placeholder="Notes about this role" aria-label="Notes about this role">${esc(e.notes||"")}</textarea>`:""}
+  <button type="button" class="tbi edx" data-act="edorgrm" data-i="${i}" title="Remove" aria-label="Remove this organization">${ic("close")}</button></div>`}
+function edForm(x){edSync();const{kind,d,open}=S.ed;
+  const inp=(k,v,ph,type)=>`<input id="ed_${k}" data-ef="${k}"${type?` type="${type}"`:""} value="${esc(v||"")}" placeholder="${esc(ph||"")}">`;
+  const fld=(k,label,v,ph,type,hint)=>`<div class="edf"><label for="ed_${k}">${label}</label>${inp(k,v,ph,type)}${hint?`<div class="edhint">${hint}</div>`:""}</div>`;
+  const shown=k=>!!(d[k]||open[k]);
+  const adds=(...a)=>{const h=a.filter(([k])=>!shown(k)).map(([k,l])=>`<button type="button" class="lnk" data-act="edshow" data-k="${k}">+ ${l}</button>`).join("");return h?`<div class="edadd">${h}</div>`:""};
+  const sec=(t,b)=>`<section class="eds"><h4>${t}</h4>${b}</section>`;
+  let h="";
+  if(kind==="person"){
+    h+=`<div class="edhead"><span class="edav">${pav(x,1)}<button type="button" class="lnk" data-act="imgpick">${x.photoImg?"Change Photo":"Add Photo"}</button><input type="file" accept="image/*" hidden data-act="imgfile" data-id="${esc(x.id)}" data-person="1" data-set="1"></span><b class="t-title">${esc(dispName(x))}</b></div>`;
+    h+=sec("Name",`<div class="ed2">${fld("first","First name",d.first)}${fld("last","Last name",d.last)}</div>`
+      +(shown("preferred")?fld("preferred","Preferred name",d.preferred,"Shown instead of the first name"):"")
+      +(shown("nick")?fld("nick","Other names",d.nick,"Nicknames, separated by commas","","Only helps the AI recognise this person in your writing."):"")
+      +adds(["preferred","Preferred Name"],["nick","Other Names"]));
+    h+=sec("About",`<div class="edf"><label>Type</label><div>${ptypeMulti("ed_type",d.ptype)}</div></div><div class="edf"><label>Relationship</label>${relMulti("ed_rel",d.rels)}</div>`
+      +`<div class="edf"><label for="ed_context">How I know them</label><textarea id="ed_context" data-ef="context" placeholder="Where you met, or what you share">${esc(d.context)}</textarea></div>`
+      +(shown("place")?fld("place","Lives in",d.place,"City or area"):"")+adds(["place","Lives In"]));
+    h+=sec("Organizations",`<div class="edhint">Leave the end empty while it's current.</div>${(d.orgs||[]).map(edOrgRow).join("")}<div class="edadd"><button type="button" class="lnk" data-act="edorgadd">+ Add Organization</button></div><datalist id="orglist">${S.orgs.map(o=>`<option value="${esc(o.name)}"></option>`).join("")}</datalist><datalist id="orgrels">${ORG_RELS.map(r=>`<option value="${r}"></option>`).join("")}</datalist>`);
+    h+=sec("Contact",`<div class="ed2">${fld("email","Email",d.email,"","email")}${fld("phone","Phone",d.phone,"","tel")}</div>`
+      +(shown("links")?fld("links","Links",d.links,"LinkedIn, a website… separated by commas"):"")+adds(["links","Links"]));
+  }else{
+    h+=sec("Name",`<div class="edf">${inp("name",d.name,"Collection name")}</div>`);
+    h+=sec("Definition",`<label class="edchk"><input type="checkbox" data-ef="dynamic" ${d.dynamic?"checked":""}> Fill this collection from a plain-language definition</label><div class="edf"><textarea id="ed_definition" data-ef="definition" aria-label="Definition" placeholder="e.g. moments with family at Asbury Grove">${esc(d.definition)}</textarea></div>`);
+  }
+  h+=sec("Notes",mdField("ed_note",d.note,90));
+  return`<div id="edform" class="edpg">${h}</div>`}
+function edCancel(){S.ed=null;paintContent()}
+async function edDone(){if(!S.ed)return;edSync();const{kind,id,d}=S.ed,c=kind==="person"?"people":"colls",x=S[c].find(a=>a.id===id);if(!x){S.ed=null;render();return}
+  const o={...x,note:d.note};
+  if(kind==="person"){const first=String(d.first||"").trim(),last=String(d.last||"").trim(),name=[first,last].filter(Boolean).join(" ");
+    if(!first){toast("A person needs a first name.");const f=g("ed_first");if(f)f.focus();return}
+    Object.assign(o,{name,first,last,preferred:d.preferred.trim(),nick:d.nick.trim(),rels:d.rels,rel:d.rels.join(", "),ptype:d.ptype,ptypeAuto:false,email:d.email.trim(),phone:d.phone.trim(),context:d.context.trim(),place:d.place.trim(),links:d.links.split(",").map(z=>z.trim()).filter(Boolean),edited:true});
+    const ents=[];for(const e of d.orgs||[]){const{sp,ep,...r}=e;const en={...r,name:String(r.name||"").trim(),rel:String(r.rel||"").trim(),role:String(r.role||"").trim(),notes:String(r.notes||"").trim(),start:odVal(r.start,sp),end:odVal(r.end,ep)};if(!en.name)continue;if(!en.id)en.id=uid("po");
+      const oid=await ensureOrg(en.name);en.org=oid||null;if(oid)en.name=S.orgs.find(z=>z.id===oid).name;ents.push(en)}
+    o.orgs=ents;syncCurrentOrg(o)}
+  else{const name=String(d.name||"").trim();if(!name){toast("A collection needs a name.");return}Object.assign(o,{name,dynamic:!!d.dynamic,definition:d.definition})}
+  S.ed=null;upsertLocal(c,o);await save(c,o);render();toast("Saved.")}
+async function edArchive(){const kind=S.view,c=kind==="person"?"people":"colls",x=S[c].find(a=>a.id===S.arg);if(!x)return;
+  if(await ask("Archive "+x.name+"? "+ARCH_MSG,"Archive")){S.ed=null;await archiveEnt(c,x);location.hash=kind==="person"?"#people":"#colls"}}
+document.addEventListener("change",e=>{const t=e.target;if(t&&t.dataset&&t.dataset.edrep&&t.closest("#edform"))paintContent()});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape"||!edOn()||document.getElementById("modal").classList.contains("on")||document.querySelector(".pickmenu,.menu.on,.menu.open"))return;e.preventDefault();e.stopPropagation();edCancel()},true);
 /* ---------- proposals ---------- */
 const wtok=x=>new Set(String(x||"").toLowerCase().match(/[a-z0-9]{3,}/g)||[]);
 function similarTo(item){if(!item||item.kind==="event")return[];const a=wtok(item.text);if(a.size<2)return[];
