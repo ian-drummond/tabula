@@ -83,7 +83,7 @@ function subscribe(){
       if(c==="people"||c==="colls"){S["arch_"+c]=S[c].filter(o=>o.archivedAt);S[c]=S[c].filter(o=>!o.archivedAt)}
       if(c==="people")S.people.filter(x=>x._fix).forEach(x=>{delete x._fix;save("people",x)});
       got.add(c);
-      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadCtypes()).then(()=>googleReturn()).then(()=>{render();fixSpheresOnce();bgEnrich();bgMine()}).catch(()=>{})}
+      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadCtypes()).then(()=>googleReturn()).then(()=>{render();fixSpheresOnce();bgEnrich();bgMine();bgFit()}).catch(()=>{})}
       render();
     },err=>{S.loadErr="Database error: "+(err.code||err.message);render()});
   });
@@ -1187,7 +1187,7 @@ function sphereModal(mode,sel){
   setTimeout(()=>{const f=q("#sphnn");if(f)f.focus()},30);
 }
 /* ---------- dashboard: Needs your attention vs Needs review (maintenance sweeps) ---------- */
-const MAINT_DEF=()=>({snz:{},ign:{},skip:{},cfg:{},custom:[],declined:{},pace:5,calSphere:{},domSphere:{},sphereFixV:0,rv:{last:false,rel:false,ctx:false,type:false},daily:{d:"",n:{},b:{}},enrich:"suggest",lastEnrich:"",gmailGuess:{},gmailTried:{},mine:"suggest",lastMine:"",mined:[],minedSeen:[]});
+const MAINT_DEF=()=>({snz:{},ign:{},skip:{},cfg:{},custom:[],declined:{},pace:5,calSphere:{},domSphere:{},fitSugs:{},lastFit:"",sphereFixV:0,rv:{last:false,rel:false,ctx:false,type:false},daily:{d:"",n:{},b:{}},enrich:"suggest",lastEnrich:"",gmailGuess:{},gmailTried:{},mine:"suggest",lastMine:"",mined:[],minedSeen:[]});
 S.maint=S.maint||MAINT_DEF();
 S.dpan={att:true,rev:false};try{const x=JSON.parse(localStorage.getItem("bj_dpan")||"null");if(x)S.dpan={...S.dpan,...x}}catch(e){}
 S.dpan.rev=false;/* the review list always starts closed */
@@ -1309,6 +1309,7 @@ const MAINT={
  np:{em:"🆕",title:"Names not in People yet",sub:"Names after “with” that appear on several items.",intro:"Adding creates a person and tags them on those items. You'll then need their full name and relationship.",run:npFind},
  mn:{em:"",title:"Found in your data: people, organizations and links",sub:"Names, organizations over time, new people, links and collections the AI noticed.",intro:"The AI reads a few of your tasks, notes, events, people, organizations and collections each day. Nothing is added until you press Add this; it never guesses.",run:mnFind,bulk:false,scan:true},
  ty:{em:"",title:"Organizations without a type",sub:"School, business, nonprofit, church…",intro:"The type helps group organizations and read their history. The AI can guess; you confirm each one.",run:tyFind,bulk:true,guessTypes:true},
+ sf:{em:"",title:"Tasks that fit now, or have slipped",sub:"Parked tasks that match this week or a month, and tasks that keep getting moved.",intro:"The AI looks at your Someday and later tasks against what is coming up in the next two weeks. It also offers to move tasks you have pushed three or more times to next month or Someday. You confirm each move; this week means the calendar week.",run:fitFind,fitReview:true},
  pg:{em:"",title:"People: details found in Google Contacts",sub:"Email, phone, organization or role is in your contacts but not on the person.",intro:"Only names that match exactly one contact are offered. Adding fills empty fields only and never overwrites. If the email address suggests work or personal, that is set as a guess you can confirm in people review.",run:gFind,bulk:true},
  pd:{em:"🪪",title:"People missing contact details",sub:"Full name and relationship are set; email, phone, company or role aren't.",intro:"Lower priority. These people already have a full name and relationship.",run:pdFind}
 };
@@ -1429,7 +1430,7 @@ function maintCats(){
   const add=k=>{const tot=(R[k]&&R[k].rows.length)||0;if(!tot||!sweepActive(k))return;const q=sweepQuota(k);if(q<=0)return;const n=Math.min(tot,q);L.push({id:k,em:MAINT[k].em,title:MAINT[k].title,sub:MAINT[k].sub+(n<tot?" · "+n+" today, "+tot+" waiting":""),n,...(k==="pc"?{go:"cleanup"}:{mrev:k})})};
   add("pm");add("tm");
   if(dc)L.push({id:"dupes",em:"🧹",title:"Duplicates to merge",sub:"Same item logged more than once.",n:dc,act:"dupes"});
-  add("lk");add("mg");add("np");add("mn");add("ty");add("pg");add("sx");add("im");add("ot");add("on");add("sd");add("pt");add("pd");Object.keys(MAINT).filter(k=>k.startsWith("x:")).forEach(add);const bad=Object.values(R).filter(x=>x.err);if(bad.length)L.push({id:"err",err:1,em:"⚠️",title:bad.length+" check"+(bad.length>1?"s":"")+" failed to run",sub:bad.map(x=>x.err).join(" | ").slice(0,200),n:bad.length});
+  add("lk");add("mg");add("np");add("mn");add("ty");add("sf");add("pg");add("sx");add("im");add("ot");add("on");add("sd");add("pt");add("pd");Object.keys(MAINT).filter(k=>k.startsWith("x:")).forEach(add);const bad=Object.values(R).filter(x=>x.err);if(bad.length)L.push({id:"err",err:1,em:"⚠️",title:bad.length+" check"+(bad.length>1?"s":"")+" failed to run",sub:bad.map(x=>x.err).join(" | ").slice(0,200),n:bad.length});
   if(stale)L.push({id:"stale",em:"🔁",title:"Migrated 3+ times",sub:"Do it, park it as Someday, or drop it.",n:stale,act:"triage",k:"stale"});
   if(dyn)L.push({id:"colls",em:"✨",title:"Collections to refresh",sub:"Dynamic collections not swept in 30+ days.",n:dyn,go:"colls"});
   L.sort((a,b)=>((MAINT[b.id]&&MAINT[b.id].tier==="time")?1:0)-((MAINT[a.id]&&MAINT[a.id].tier==="time")?1:0));
@@ -1460,7 +1461,7 @@ async function aiSuggestColls(id,res,box){const rows=res.rows.filter(r=>r.itemId
 function openMaint(id,full){
   const M=MAINT[id];if(!M)return;S._mm=null;const res=maintRun()[id]||{rows:[]};const quota=full?Infinity:sweepQuota(id),shownRows=res.rows.slice(0,Math.min(40,quota));sweepStat(id,"opened");S._mf={};res.rows.forEach(r=>S._mf[r.key]=r);
   const row=r=>`<div class="trr">${r.img?`<img src="${esc(r.img)}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;margin-right:10px;flex:none">`:""}<div class="trt"><b>${esc(r.title)}</b><div class="mute dsm">${esc(r.sub)}</div></div><div class="tra">${r.input?`<input data-mi placeholder="${esc(r.input)}" style="width:110px">`:""}${r.acts.map(a=>`<button data-mk="${esc(r.key)}" data-ma="${a.id}" class="${a.cls||""}">${esc(a.label)}</button>`).join("")}${r.compare?`<button class="lnk" data-mk="${esc(r.key)}" data-ma="compare">Compare</button>`:""}${r.go&&!r.compare?`<button class="lnk" data-mk="${esc(r.key)}" data-ma="open">Open</button>`:""}<button class="lnk" data-mk="${esc(r.key)}" data-ma="dismiss">${esc(r.dl||"Not an issue")}</button></div></div>`;
-  openModal(`<h3 style="margin-top:0">${esc(M.title)} <span class="mute" id="mcnt">${res.rows.length}</span></h3><p class="mute" style="margin:0 0 8px">${esc(M.intro)}</p><div id="mrl" style="max-height:58vh;overflow:auto">${shownRows.map(row).join("")||"<p>All clear. 🎉</p>"}${res.rows.length>shownRows.length?`<p class="mute dsm">Showing ${quota<40&&!full?"today's ":"the first "}${shownRows.length} of ${res.rows.length}. The rest come later. ${full?"":`<button class="lnk" id="mmore">Show 5 More Today</button>`}</p>`:""}</div>${res.extra||""}<div class="row" style="margin-top:10px">${M.scan&&S.sample?`<button id="mscan" title="Read more of your records now">Scan More Records</button>`:""}${shownRows.length>1?`<button id="mskip" title="Hide these for 30 days; they come back later">Skip These for 30 Days</button>`:""}${M.guessTypes&&S.sample?`<button id="mgt">Guess Types with AI</button>`:""}${M.bulk&&res.rows.filter(r=>r.acts[0]).length>1?`<button id="mbulk" title="Do the first action for every row">${esc(res.rows.find(r=>r.acts[0]).acts[0].label.replace(/: .*/,""))} for all ${res.rows.filter(r=>r.acts[0]).length}</button>`:""}${S.sample&&res.rows.some(r=>r.itemId)?`<button id="mai" title="Ask the AI to guess a collection for each item; you confirm each one">Suggest Collections</button>`:""}<span class="sp"></span><button class="pri" id="mclose">Close</button></div>`);
+  openModal(`<h3 style="margin-top:0">${esc(M.title)} <span class="mute" id="mcnt">${res.rows.length}</span></h3><p class="mute" style="margin:0 0 8px">${esc(M.intro)}</p><div id="mrl" style="max-height:58vh;overflow:auto">${shownRows.map(row).join("")||"<p>All clear. 🎉</p>"}${res.rows.length>shownRows.length?`<p class="mute dsm">Showing ${quota<40&&!full?"today's ":"the first "}${shownRows.length} of ${res.rows.length}. The rest come later. ${full?"":`<button class="lnk" id="mmore">Show 5 More Today</button>`}</p>`:""}</div>${res.extra||""}<div class="row" style="margin-top:10px">${M.scan&&S.sample?`<button id="mscan" title="Read more of your records now">Scan More Records</button>`:""}${shownRows.length>1?`<button id="mskip" title="Hide these for 30 days; they come back later">Skip These for 30 Days</button>`:""}${M.guessTypes&&S.sample?`<button id="mgt">Guess Types with AI</button>`:""}${M.fitReview&&S.sample?`<button id="mfit">Review with AI</button>`:""}${M.bulk&&res.rows.filter(r=>r.acts[0]).length>1?`<button id="mbulk" title="Do the first action for every row">${esc(res.rows.find(r=>r.acts[0]).acts[0].label.replace(/: .*/,""))} for all ${res.rows.filter(r=>r.acts[0]).length}</button>`:""}${S.sample&&res.rows.some(r=>r.itemId)?`<button id="mai" title="Ask the AI to guess a collection for each item; you confirm each one">Suggest Collections</button>`:""}<span class="sp"></span><button class="pri" id="mclose">Close</button></div>`);
   const box=document.getElementById("mbox");
   box.onclick=async e=>{
     if(e.target.id==="mclose"){sweepCfg(id).lastReviewed=Date.now();saveMaint();closeModal();render();return}
@@ -1468,6 +1469,7 @@ function openMaint(id,full){
     if(e.target.id==="mmore"){const d=dailyRec();d.b[id]=(d.b[id]||0)+5;saveMaint();openMaint(id,false);return}
     if(e.target.id==="mskip"){for(const r of shownRows)S.maint.skip[r.key]=Date.now()+30*864e5;sweepStat(id,"dismissed");S._mm=null;closeModal();render();toast("Skipped "+shownRows.length+". They come back in 30 days.");return}
     if(e.target.id==="mai"){aiSuggestColls(id,res,box);return}
+    if(e.target.id==="mfit"){e.target.disabled=true;e.target.textContent="Thinking…";let n=0;try{n=await reviewFit(25)}catch(x){}toast(n?"Found "+n+" suggestion"+(n===1?"":"s")+".":"Nothing needs to move.");openMaint(id,full);return}
     if(e.target.id==="mgt"){e.target.disabled=true;e.target.textContent="Thinking…";let n=0;try{n=await guessOrgTypes()}catch(x){}toast(n?"Guessed "+n+". Confirm the ones you agree with.":"No confident guesses.");openMaint(id,full);return}
     if(e.target.id==="mbulk"){const rows=res.rows.filter(r=>r.acts[0]);if(!await ask("Apply the suggestion to all "+rows.length+"? This can take a minute.","Do it all"))return;e.target.disabled=true;let n=0;for(const r of rows){try{await r.acts[0].run("");n++;e.target.textContent="Done "+n+" of "+rows.length+"…"}catch(x){}}sweepStat(id,"acted");S._mm=null;closeModal();render();toast(n+" done.");return}
     const b=e.target.closest&&e.target.closest("button[data-ma]");if(!b)return;if(b.dataset.ma==="open2"){closeModal();location.hash="#item:"+b.dataset.go;return}const r=S._mf[b.dataset.mk];if(!r)return;const ma=b.dataset.ma;
@@ -3255,6 +3257,40 @@ async function findMore(view,id){
   paint();
   g("fm_b").onclick=async e=>{const b=e.target.closest("button[data-fa]");if(!b)return;const sg=S.maint.mined.find(x=>x.id===b.dataset.id);if(!sg)return;b.disabled=true;
     if(b.dataset.fa==="add")await applyMined(sg);else{S.maint.mined=S.maint.mined.filter(x=>x.id!==sg.id);await saveMaint()}paint()}}
+/* ---------- tasks that fit now, or have slipped: suggested moves between Someday, a month, this week and today ---------- */
+const FIT_DEST_LABEL=d=>d==="today"?"Today":d==="week"?"This Week":d==="someday"?"Someday":/^\d{4}-\d\d$/.test(d)?"Month of "+MON[+d.slice(5)-1]+(d.slice(0,4)!==String(new Date().getFullYear())?" "+d.slice(0,4):""):d;
+async function applyFit(it,dest){
+  if(it.list==="someday"||it.list==="waiting")setList(it,"next");
+  if(dest==="today"){it.due=today();delete it.monthly}
+  else if(dest==="week"){it.due=addDays(weekStart(today()),6);delete it.monthly}
+  else if(dest==="someday"){setList(it,"someday");it.due=null;delete it.monthly}
+  else if(/^\d{4}-\d\d$/.test(dest)){it.monthly=true;it.due=dest+"-01"}
+  await saveItem(it)}
+function fitCandidates(max){const t=today(),end=addDays(weekStart(t),6),sugs=S.maint.fitSugs||{};
+  return V().filter(i=>i.kind==="task"&&isOpen(i)&&!i.sensitive&&!mIgn("sf|"+i.id)&&(!sugs[i.id]||Date.now()-sugs[i.id].at>14*864e5)&&(i.list==="someday"||i.monthly||(tday(i)&&tday(i)>end)||!tday(i))).sort((a,b)=>(b.created||0)-(a.created||0)).slice(0,max||25)}
+async function reviewFit(max){
+  const m=S.maint;if(!S.sample)return 0;const cand=fitCandidates(max);if(!cand.length)return 0;
+  const t=today(),ws=weekStart(t),we=addDays(ws,6),evs=V().filter(e=>e.kind==="event"&&!e.archivedAt&&e.date>=t&&e.date<=addDays(t,14)).slice(0,60).map(e=>e.date+" "+(cleanTitle(e).time||e.time||"")+" "+cleanTitle(e).t.slice(0,70)+((e.people||[]).length?" ("+(e.people||[]).slice(0,3).map(pname).join(", ")+")":"")).join("\n");
+  const tasks=cand.map(i=>({id:i.id,text:cleanTitle(i).t.slice(0,120),detail:String(i.detail||"").slice(0,100),where:i.list==="someday"?"Someday":i.monthly?"Month of "+monthOf(i.due):i.due?"due "+i.due:"no date",people:(i.people||[]).slice(0,3).map(pname),added:i.created?ymd(new Date(i.created)):""}));
+  let out=null;try{out=await S.sample.json(`You help a planner decide when parked tasks belong. Today is ${t}. The calendar week runs ${ws} to ${we}. The current month is ${monthOf(t)}.
+Upcoming events (next 14 days):\n${evs||"(none)"}
+For each task decide: "today" (clearly needed today), "week" (relates to something happening this calendar week or is naturally timed for it), a month as "YYYY-MM" (belongs to that month for a concrete reason such as the season, a deadline in its text, or an event then), or "keep" (no change). Suggest a move only with a concrete reason; most tasks should stay. Return JSON {"suggestions":[{"id":"task id","dest":"today|week|YYYY-MM|keep","reason":"one short sentence naming the reason"}]} with at most 12 non-keep.\nTasks:\n${JSON.stringify(tasks)}`,{modelTier:"default"})}catch(e){return 0}
+  let n=0;m.fitSugs=m.fitSugs||{};
+  for(const x of(out&&out.suggestions)||[]){const it=cand.find(c=>c.id===x.id);if(!it)continue;const d=String(x.dest||"");m.fitSugs[it.id]={at:Date.now(),dest:/^(today|week|keep)$/.test(d)||/^\d{4}-\d\d$/.test(d)?d:"keep",reason:String(x.reason||"").slice(0,160)};if(m.fitSugs[it.id].dest!=="keep")n++}
+  cand.forEach(i=>{if(!m.fitSugs[i.id])m.fitSugs[i.id]={at:Date.now(),dest:"keep",reason:""}});
+  await saveMaint();S._mm=null;return n}
+function fitFind(){const t=today(),rows=[],sugs=S.maint.fitSugs||{},nm=addDays(t.slice(0,8)+"01",32).slice(0,7);
+  const row=(it,dest,why,kind)=>{const key="sf|"+it.id+"|"+dest;if(mIgn("sf|"+it.id)||mIgn(key))return;
+    const here=it.list==="someday"?"Someday":it.monthly?"Month of "+monthOf(it.due):it.due?"Due "+shortDate(it.due):"No date";
+    rows.push({key,itemId:it.id,go:"item:"+it.id,dl:"Keep as is",title:"“"+shortOf(it).slice(0,80)+"”",sub:here+" · "+kind+": "+FIT_DEST_LABEL(dest)+(why?" · "+why:""),acts:[{id:"move",label:"Move to "+FIT_DEST_LABEL(dest),cls:"pri",run:()=>applyFit(it,dest)}]})};
+  Object.entries(sugs).forEach(([id,sg])=>{const it=S.items.find(i=>i.id===id);if(!it||!isOpen(it)||it.kind!=="task"||sg.dest==="keep")return;
+    if(sg.dest==="today"&&tday(it)===t)return;if(sg.dest==="week"&&tday(it)&&tday(it)<=addDays(weekStart(t),6)&&tday(it)>=t&&!it.monthly&&it.list!=="someday")return;if(/^\d{4}-\d\d$/.test(sg.dest)&&it.monthly&&monthOf(it.due)===sg.dest)return;
+    row(it,sg.dest,sg.reason,"Fits")});
+  const end=addDays(weekStart(t),6);
+  V().filter(i=>i.kind==="task"&&isOpen(i)&&(carriedN(i)-(i.carryAck||0))>=3&&i.list!=="someday"&&!(i.monthly&&monthOf(i.due)>monthOf(t))).forEach(it=>{
+    const n=carriedN(it)-(it.carryAck||0),dest=n>=6?"someday":nm;row(it,dest,"moved "+n+" times without getting done","Slipped")});
+  return{rows}}
+async function bgFit(){const m=S.maint;if(!S.ready||!S.sample||(m.mine||"suggest")==="off"||m.lastFit===today())return;m.lastFit=today();await saveMaint();const n=await reviewFit(25);if(n)render()}
 /* background enrichment: once a day, a few people at a time (setting: off / suggest / automatic) */
 async function bgEnrich(){
   const m=S.maint;if(!S.ready||!S.mcp)return;const mode=m.enrich||"suggest";if(mode==="off"||m.lastEnrich===today())return;

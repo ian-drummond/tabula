@@ -10,7 +10,7 @@ The one living status file. Rewrite at the end of every session that changes cod
   preferred names with "Other names"; organizations over time (relationship, title, start and end as a date or year) and
   organization types; approximate dates; a daily scan that suggests names, organizations, new people, links and collections;
   Find More About This; one related-items view (List, Cards, Board, Timeline). Details of each are in `docs/decisions.md`.
-- Inbox redesign (2026-11-30): proposals show as Today-style rows with quick fields, Mine or Others (also guessed for calendars named for a person), Confirm and Dismiss, and a … menu; sticky bulk bar. Open pull request: #23 (Today sections can be rearranged, task sort and group in the Tasks panel, a due-date grouping, week-only dates, priority as an exclamation icon, one set of dropdown paddings; the style guide documents them), keeps the sidebar Settings menu open across redraws (background tasks redraw the sidebar).
+- Inbox redesign (2026-11-30): proposals show as Today-style rows with quick fields, Mine or Others (also guessed for calendars named for a person), Confirm and Dismiss, and a … menu; sticky bulk bar. Open pull request: #24 (sweep "Tasks that fit now, or have slipped"), keeps the sidebar Settings menu open across redraws (background tasks redraw the sidebar).
 - Style guide: `docs/DESIGN.md` now covers object pages, the Sweeps page and suggestion panels. New work follows it (AGENTS.md).
 - Working rule added: fix the general logic, not the instance; examples go in `docs/product/capture-examples.md`.
 
@@ -39,3 +39,4 @@ most of the 2026-11-30 work is untested in a browser; other pop-ups may close on
 - Never touch any Veracross accounts or material.
 - Interface changes follow `docs/DESIGN.md` (see AGENTS.md).
 - Wants maximum flexibility: settings for pace, automation level and what counts as "reviewed"; the AI suggests, never applies silently.
+- Fit and slip sweep (2026-12-01): `sf` in the Sweeps page. Once a day (and via Review with AI) the AI checks up to 25 Someday, month-parked, later-dated or undated tasks against the next 14 days of events and suggests Today, This Week (calendar week, Sunday to Saturday as in the rest of the app) or a month; tasks moved 3+ times are offered next month, or Someday after 6. Nothing moves without a click. Suggestions are in `meta/maint` (`fitSugs`).
