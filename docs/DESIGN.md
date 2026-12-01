@@ -70,9 +70,16 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 - A right-hand panel on a desktop (where the Inspector sits); a tall sheet on a phone. Your words in a grey bubble on the right,
   answers as plain text, items as normal tappable rows.
 - Buttons stay. Every button's action is a command (`src/commands.ts`); the assistant calls the same commands.
-- Changes: one you asked for by name runs and shows a line with Undo; several items, hard-to-undo changes and anything in the
-  Veracross sphere show a preview card (a plain panel, never tinted) with Confirm (primary) and Not Now. Settings › Assistant… can
-  make every change ask first.
+- Changes: one you asked for by name runs and shows a line with Undo; several items and hard-to-undo changes show a preview card
+  (a plain panel, never tinted) with Confirm (primary) and Not Now. Settings › Assistant… can make every change ask first.
+
+## Captures: added directly or to the Inbox
+
+- A capture the AI is sure about is added at once, with a toast "Added a task to Today: …" and Undo and Edit. Anything it has to
+  work out, or is less sure of, goes to the Inbox ("2 in your Inbox for review" with Review). There is no list of per-source
+  switches. How sure is "sure" is learned per kind of thing and source (confirm unchanged lowers the bar; edit, dismiss or Undo
+  raises it), shown and reset in Settings › Capture…, where "Add directly" can also be turned off.
+- "Journal" exists only as a collection. Never call a capture, entry, note or source a journal in the interface.
 
 ## Quiet counts
 
