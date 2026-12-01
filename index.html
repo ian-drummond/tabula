@@ -981,6 +981,17 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
 }
 /* motion: respect the system's Reduce Motion setting everywhere */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+/* phone-only controls in the top bar (back arrow, day sheet chevron) never show on a wide screen */
+@media (min-width:701px){#top .mob{display:none!important}}
+/* photos on a person's page: a quiet line when empty; a foldable panel with small or large thumbnails otherwise */
+.phline{display:flex;align-items:center;gap:var(--s2);margin:var(--s2) 0 var(--s3)}
+.phpanel>summary{display:flex;align-items:center;gap:var(--s2);cursor:pointer;list-style:none}
+.phpanel>summary::-webkit-details-marker{display:none}
+.phpanel .phh{font-size:var(--t-head);font-weight:600}
+.phpanel[open]>summary{margin-bottom:var(--s3)}
+.imgrid.ph-s{grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:var(--s2)}
+.imgrid.ph-s .imt img{height:64px}
+.imgrid.ph-s .imt>:not(a){display:none}
 /* quiet counts: set-aside things as one line at the end of a list (docs/DESIGN.md) */
 .quiet{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);margin:var(--s4) 0;color:var(--ink2);font-size:var(--t-small)}
 .quiet .lnk{color:var(--ink2);font-weight:400;font-size:var(--t-small)}

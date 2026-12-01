@@ -33,6 +33,8 @@ The one living status file. Rewrite at the end of every session that changes cod
     Again). The auto-file switch list is gone. No "journal" wording outside the Journal collection. No Veracross special cases.
   - Names (#28): a word counts as a person only when written as a name (capitalized; not in a contraction like "don't";
     everyday-word names such as Will or Mark not at the start of a sentence). Fixes "I don't…" tagging Don Humpton.
+  - Dates read naturally with the weekday everywhere ("Mon, Nov 9", "Today · Tuesday, Dec 1", "November 2026"; year only when
+    not this year). A person's Photos are one quiet line when empty, else a foldable panel with small or large thumbnails.
   - Install as an app: service worker for the app's own files, theme colours, one-time install tip, Reduce Motion.
   - Dev: `/?demo` opens the app on made-up data (with a scripted assistant) for screenshots; `npm test` runs 12 tests.
   Checked in a phone-sized browser on demo data (screens, drafts, offline send, swipes, Ask, Restore). Not run on a real iPhone or
