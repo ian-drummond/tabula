@@ -2438,7 +2438,8 @@ function pageReviewOld(){
     <div class="row" style="margin-top:var(--s2)"><button class="pri" data-act="pacc">Accept</button>${p.item&&p.kind==="add"?`<button data-act="pedit">Edit</button>`:""}<button class="warn" data-act="prej">Reject</button><button data-act="pdismiss">Dismiss</button></div></div>`}).join("")});
   return h;
 }
-function pageSearch(){return`<p class="mute">Results for “${esc(S.q)}”</p>`+itemsView(V().filter(i=>matches(i,{},S.q)),"search","month")}
+function pageSearch(){return searchBox()+`<div id="sres">${searchResults()}</div>`}
+function searchResults(){return`<p class="mute">Results for “${esc(S.q)}”</p>`+itemsView(V().filter(i=>matches(i,{},S.q)),"search","month")}
 async function loadGoogle(){const G=window.tabulaGoogle;if(!G){S.gs={off:true};return}try{S.gs=await G.status()}catch(e){S.gs={err:true}}if(S.view==="data")paintContent()}
 function googleReturn(){try{const u=new URL(location.href),r=u.searchParams.get("google");if(!r)return;u.searchParams.delete("google");history.replaceState(null,"",u.pathname+u.search+u.hash);
   toast(({connected:"Google is connected.",denied:"Google sign-in was cancelled.",expired:"That sign-in took too long. Try Connect again.",failed:"Google sign-in didn't finish. Try again."})[r]||"",5000);location.hash="#data"}catch(e){}}
@@ -2459,7 +2460,7 @@ function pageData(){
   <div class="panel"><h2>Status</h2><p class="mute">${S.items.length} items · ${S.people.length} people · ${S.events.length} events · ${S.colls.length} collections · AI ${S.sample?"on":"off"} · connectors ${S.mcp?"on":"off"} · dictation ${S.dict?"on":"off"}</p></div>`;
 }
 /* ---------- shell: sidebar, header, router ---------- */
-const TITLES={img:"Image",images:"Images",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",review:"Inbox",weekly:"Weekly review",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
+const TITLES={more:"More",img:"Image",images:"Images",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",review:"Inbox",weekly:"Weekly review",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
 function pageTitle(){
   if(S.view==="list")return(LISTS[S.arg]||{}).title||"Tasks";
   if(S.view==="person")return pname(S.arg);if(S.view==="event"||S.view==="obj"){const x=itemById(S.arg);return x?kindName(x):"Item"}if(S.view==="coll")return cname(S.arg);
@@ -2469,13 +2470,17 @@ function gh(key,label,extra){const c=S.collapsed[key];return`<div class="gh${c?"
 function paintSide(){
   /* Four fixed sections (docs/DESIGN.md): Today, Lists, Library, Spheres. Utilities sit in the Settings menu. */
   const el=document.getElementById("side");if(document.activeElement&&document.activeElement.id==="sq")return;
+  el.innerHTML=`<div class="brand">${window.tabulaBrand?window.tabulaBrand.mark(24):""}<button class="sbtn" data-act="burger" title="Hide sidebar" aria-label="Hide sidebar">${ic("sidebar")}</button></div><input id="sq" type="search" placeholder="Search" aria-label="Search everything" value="${esc(S.q)}">`+navHtml(false);
+}
+/* The sidebar's sections. page=true draws them for the phone's More page: plain rows, Settings items as rows. */
+function navHtml(page){
   const T=V(),open=T.filter(isOpen),td=today(),pend=inboxNew().length;
   const on=(v,a)=>S.view===v&&(a==null||S.arg===a)?"on":"";
   const sphF=(S.filt["list-tasks"]||{}).sphere||"";
   const lk=(h,icon,l,n,cls,attrs)=>`<a href="${h}" class="${cls}"${attrs||""}>${icon}<span class="lbl">${l}</span>${n!=null&&n!==0?`<span class="n">${n}</span>`:""}</a>`;
-  let h=`<div class="brand">${window.tabulaBrand?window.tabulaBrand.mark(24):""}<button class="sbtn" data-act="burger" title="Hide sidebar" aria-label="Hide sidebar">${ic("sidebar")}</button></div><input id="sq" type="search" placeholder="Search" aria-label="Search everything" value="${esc(S.q)}"><div class="nav">`;
-  h+=lk("#day:"+td,ic("today"),"Today",open.filter(i=>tday(i)===td).length,["daily","month","year"].includes(S.view)?"on":"")
-    +lk("#review",ic("inbox"),"Inbox",pend,on("review"))
+  let h=`<div class="nav">`;
+  h+=(page?"":lk("#day:"+td,ic("today"),"Today",open.filter(i=>tday(i)===td).length,["daily","month","year"].includes(S.view)?"on":"")
+    +lk("#review",ic("inbox"),"Inbox",pend,on("review")))
     +lk("#weekly",ic("review"),"Review",wkDue()?"due":null,on("weekly"));
   h+=gh("lists","Lists",`<span class="pl" data-act="saveview" title="Save the current view as a list" aria-label="Save the current view as a list">${ic("plus")}</span>`);
   if(!S.collapsed.lists){
@@ -2497,6 +2502,9 @@ function paintSide(){
   if(!S.collapsed.spheres){
     h+=SPHERES.map(sp=>lk("#list:tasks",`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>`,esc(sphName(sp)),open.filter(i=>i.kind==="task"&&(i.sphere||DEFAULT_SPHERE)===sp).length,S.view==="list"&&S.arg==="tasks"&&sphF===sp?"on":"",` data-act="sphere" data-sp="${esc(sp)}"`)).join("");
   }
+  if(page){const nb=(act,l)=>`<button class="navb" data-act="${act}">${l}</button>`;
+    return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+(window.tabulaAccount?nb("account","Account…"):"")
+      +lk("#data","","Data &amp; export")+lk("#archived","","Archived",archCount())+lk("#report","","Task report")+`</div>`}
   h+=`</div><div class="sfoot"><button class="sfb" data-act="smenu" aria-haspopup="menu">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu${S.smenuOpen?" open":""}" role="menu">
     <button data-act="theme" role="menuitem">Appearance…</button>
     <button data-act="capset" role="menuitem">Capture…</button>
@@ -2504,8 +2512,11 @@ function paintSide(){
     <a href="#data" role="menuitem">Data &amp; export</a>
     <a href="#archived" role="menuitem">Archived${archCount()?` <span class="n">${archCount()}</span>`:""}</a>
     <a href="#report" role="menuitem">Task report</a></div></div>`;
-  el.innerHTML=h;
+  return h;
 }
+function pageMore(){return`<div class="morepage">${searchBox()}${navHtml(true)}</div>`}
+/* the phone's search box (the sidebar has its own); typing opens Search and keeps the box */
+function searchBox(){return`<input id="msq" class="mobq" type="search" placeholder="Search" aria-label="Search everything" value="${esc(S.q)}">`}
 /* row density is remembered per list (src/appearance.ts) */
 function densKey(){return S.view==="list"||S.view==="view"?"list:"+S.arg:S.view}
 function dens(){const A=window.tabulaAppearance;return A?A.density(densKey()):"comfy"}
@@ -2631,7 +2642,7 @@ function paintContent(){
   else{
     switch(S.view){case"daily":body=pageDaily();break;case"month":body=pageMonth();break;case"year":body=pageYear();break;
       case"list":body=pageList(S.arg);break;case"people":body=entityList("person");break;case"events":body=entityList("event");break;case"colls":body=entityList("coll");break;
-      case"person":case"event":case"coll":body=pageEntity(S.view);break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;default:body=pageDaily()}
+      case"person":case"event":case"coll":body=pageEntity(S.view);break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;default:body=pageDaily()}
   }
   const st=window.scrollY;
   {const tb=document.getElementById("tabbar");if(tb)tb.innerHTML=tabBar()}
@@ -2669,6 +2680,10 @@ document.addEventListener("mousedown",e=>{if(!e.target.closest(".pw"))closePick(
 document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.pick)pickMenu(e.target);
   const t=e.target;
   if(t.id==="sq"){clearTimeout(S.qt);S.qt=setTimeout(()=>{S.q=t.value.trim();if(S.q){if(S.view!=="search")S.prev=location.hash;if(location.hash!=="#search")location.hash="#search";else paintContent()}else{if(S.view==="search")location.hash=S.prev||"#dash"}},300)}
+  if(t.id==="msq"){clearTimeout(S.qt);S.qt=setTimeout(()=>{S.q=t.value.trim();
+    if(S.view==="search"){const r=g("sres");if(r)r.innerHTML=searchResults();return}
+    if(!S.q)return;S.prev=location.hash;location.hash="#search";
+    setTimeout(()=>{const n=g("msq");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},60)},300)}
   if(t.dataset.act==="pq"){S.pf=S.pf||{};S.pf.q=t.value;clearTimeout(S.pqt);S.pqt=setTimeout(()=>{const pos=t.selectionStart;paintContent();const n=document.querySelector("[data-act=pq]");if(n){n.focus();n.setSelectionRange(pos,pos)}},200);return}
   if(t.dataset.act==="evq"){S.ev=S.ev||{};S.ev.q=t.value;paintContent();const n=document.querySelector('[data-act="evq"]');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}return}
   if(t.dataset.act==="fq"){const key=t.closest("[data-vk]").dataset.vk;S.fq[key]=t.value;refreshBody(key)}
@@ -2860,7 +2875,7 @@ document.addEventListener("click",async e=>{
     case"togwhose":if(it){setWhose(it,whoseOf(it)==="other"?"mine":"other");await saveItem(it)}else if(id&&id.startsWith("p:")){const pr=S.props.find(x=>x.id===id.slice(2));if(pr&&pr.item){setWhose(pr.item,whoseOf({...pr.item,id})==="other"?"mine":"other");await save("props",pr);render()}}break;
     case"evfset":setEvf(el.dataset.k,el.dataset.v);break;
     case"duebtn":if(it){const v=el.dataset.v,t=today();it.due=v==="today"?t:v==="tomorrow"?addDays(t,1):v==="nextmon"?nextMon():v==="week"?addDays(weekStart(t),6):v==="next"?addDays(weekStart(t),13):v==="month"?ymd(new Date(pd(t).getFullYear(),pd(t).getMonth()+1,0)):null;await saveItem(it)}break;
-    case"capset":{openModal(`<h3 style="margin-top:0">Capture</h3><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_f" ${capFmtOn()?"checked":""}> Format and light edit everything I capture</label><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_e" ${capEnterOn()?"checked":""}> Enter submits a capture (otherwise ⌘↩ or Ctrl+↩)</label><p class="mute dsm">Every quick add and journal entry gets short paragraphs, bullets and lists, plus light fixes to grammar and spelling. Your exact words are always kept (the capture record and a copy on the note).</p><div class="row"><span class="sp"></span><button class="pri" id="cs_ok">Done</button></div>`);g("cs_f").onchange=()=>{S.maint.capFmt=g("cs_f").checked;saveMaint()};g("cs_e").onchange=()=>{S.maint.capEnter=g("cs_e").checked;saveMaint()};g("cs_ok").onclick=closeModal;break}
+    case"capset":{openModal(`<h3 style="margin-top:0">Capture</h3><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_f" ${capFmtOn()?"checked":""}> Format and light edit everything I capture</label><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_e" ${capEnterOn()?"checked":""}> Enter saves a capture</label><p class="mute dsm">Every quick add and journal entry gets short paragraphs, bullets and lists, plus light fixes to grammar and spelling. Your exact words are always kept (the capture record and a copy on the note). With Enter off, Enter adds a new line and ⌘↩ or Ctrl+↩ saves.</p><div class="row"><span class="sp"></span><button class="pri" id="cs_ok">Done</button></div>`);g("cs_f").onchange=()=>{S.maint.capFmt=g("cs_f").checked;saveMaint()};g("cs_e").onchange=()=>{S.maint.capEnter=g("cs_e").checked;saveMaint()};g("cs_ok").onclick=closeModal;break}
     case"resync":resyncFromNote(el.dataset.id||id);break;
     case"unlink2":{const cur=S.items.find(i=>i.id===S.arg);if(cur&&it&&it.id!==cur.id&&await ask("Unlink “"+shortOf(it).slice(0,50)+"” from “"+shortOf(cur).slice(0,50)+"”? Both stay; only the link is removed.","Unlink")){for(const[a,b]of[[cur,it],[it,cur]]){a.events=(a.events||[]).filter(y=>y!==b.id);a.related=(a.related||[]).filter(y=>y!==b.id);await saveItem(a)}toast("Unlinked.")}break}
     case"rment":if(it){const e=el.dataset.ent,x=el.dataset.eid;if(e==="link")it.links=(it.links||[]).filter((_,n)=>n!==+x);else{const f=e==="person"?"people":e==="event"?"events":e==="rel"?"related":"colls";it[f]=(it[f]||[]).filter(y=>y!==x)}await saveItem(it)}break;
@@ -4164,10 +4179,10 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
 (function(){
   const css=document.createElement("style");
   css.textContent=`
-  #aiq-btn{position:fixed;z-index:25;width:24px;height:24px;padding:0;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--acc);font-size:13px;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center;box-shadow:var(--shadow)}
+  #aiq-btn{position:fixed;z-index:var(--z-card);width:24px;height:24px;padding:0;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--acc);font-size:13px;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center;box-shadow:var(--shadow)}
   #aiq-btn:hover,#aiq-btn.on{background:var(--accbg)}
   #aiq-btn.busy{opacity:.7;cursor:progress}
-  #aiq-menu{position:fixed;z-index:26;min-width:190px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:none}
+  #aiq-menu{position:fixed;z-index:var(--z-over);min-width:190px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:none}
   #aiq-menu .h{font-size:11px;color:var(--mute);padding:5px 8px 2px;text-transform:uppercase;letter-spacing:.04em}
   #aiq-menu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);padding:6px 8px;border-radius:6px;cursor:pointer;font:inherit}
   #aiq-menu button:hover{background:var(--soft)}
@@ -4452,13 +4467,18 @@ document.addEventListener("toggle",e=>{if(e.target&&e.target.classList&&e.target
 })();
 
 /* ---------- phone helpers ---------- */
+document.addEventListener("click",e=>{
+  if(!window.matchMedia("(max-width:700px)").matches)return;
+  const open=[...document.querySelectorAll(".menu.open")];if(!open.length||e.target.closest(".menu"))return;
+  if(e.target.closest("[data-act=mmore],[data-act=smenu],[data-act=imenu]"))return;
+  e.preventDefault();e.stopImmediatePropagation();open.forEach(m=>m.classList.remove("open"));S.smenuOpen=false},true);
 function paintBnav(){
   /* Phone tab bar (docs/DESIGN.md): Today, Tasks, New, Inbox, More. */
   const n=document.getElementById("bnav");if(!n)return;
   const pend=(S.props||[]).filter(p=>p.status==="pending").length;
   const v=S.view;
   const tabs=[["day:"+today(),"today","Today",["daily","month","year"].includes(v)],["list:tasks","tasks","Tasks",v==="list"&&S.arg==="tasks"],["cap","plus","New",false],["review","inbox","Inbox",v==="review",pend]];
-  n.innerHTML=tabs.map(([h,i,l,a,c])=>h==="cap"?`<a href="#" class="capb" data-act="capture"><span class="i">${ic(i)}</span>${l}</a>`:`<a href="#${h}" class="${a?"on":""}"><span class="i">${ic(i)}</span>${c?`<span class="n">${c>99?"99+":c}</span>`:""}${l}</a>`).join("")+`<a href="#" data-mside="1"><span class="i">${ic("menu")}</span>More</a>`;
+  n.innerHTML=tabs.map(([h,i,l,a,c])=>h==="cap"?`<a href="#" class="capb" data-act="capture"><span class="i">${ic(i)}</span>${l}</a>`:`<a href="#${h}" class="${a?"on":""}"><span class="i">${ic(i)}</span>${c?`<span class="n">${c>99?"99+":c}</span>`:""}${l}</a>`).join("")+`<a href="#more" class="${v==="more"?"on":""}"><span class="i">${ic("menu")}</span>More</a>`;
 }
 document.addEventListener("click",e=>{
   const m=document.getElementById("mmenu");

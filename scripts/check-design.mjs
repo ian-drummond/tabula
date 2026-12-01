@@ -2,7 +2,8 @@
 //   1. In the stylesheet, a literal colour (#hex, rgb(), hsl()) may only appear as the value of a token (--name).
 //   2. Font sizes use the type scale: var(--t-*), var(--write-*), calc(), 1em or inherit.
 //      The one exception is 16px!important on phone form fields, which stops iOS zooming in.
-//   3. Inline styles in the code may not hard-code colours or font sizes; values built from data (${...}) are fine.
+//   3. Layers (z-index) use the var(--z-*) tokens.
+//   4. Inline styles in the code may not hard-code colours or font sizes; values built from data (${...}) are fine.
 // Run: npm run check:design
 import { readFileSync } from "node:fs";
 import { readdirSync } from "node:fs";
@@ -24,6 +25,8 @@ for (const m of css.matchAll(/([^{};]+)\{([^{}]*)\}/g)) {
     if (!prop.startsWith("--") && COLOR.test(val)) problems.push(`index.html:${line} ${sel} { ${prop}: ${val} } uses a literal colour; use a token`);
     if (prop === "font-size" && !/^(var\(--(t|write)-|calc\(|1em$|inherit$)/.test(val) && val !== "16px!important")
       problems.push(`index.html:${line} ${sel} { font-size: ${val} } is off the type scale; use var(--t-…)`);
+    if (prop === "z-index" && !/^var\(--z-[a-z]+\)(!important)?$/.test(val))
+      problems.push(`index.html:${line} ${sel} { z-index: ${val} } is a literal layer; use var(--z-…)`);
     if (prop === "font" && /\b\d+(\.\d+)?(px|rem|em)\b/.test(val.split("/")[0]))
       problems.push(`index.html:${line} ${sel} { font: ${val} } is off the type scale; use var(--t-…)`);
   }

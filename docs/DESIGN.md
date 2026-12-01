@@ -36,9 +36,28 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   - a View button for layout, grouping and sorting
   - the content: Events, Tasks, Notes
   Never add panels above the content; new kinds of attention become chips in the banner.
-- **Phone**: tab bar with Today, Tasks, New, Inbox and More (More opens the sidebar). Same components, no
-  separate design. The toolbar's generic New (New, New task, New note, New event) is hidden on a phone because the tab bar's New does
-  the same; page-specific ones (New person, New collection, Add images) stay.
+- **Phone**: see the Phone chapter below.
+
+## Phone
+
+The phone gets its own layout rules, not its own design: same data, components and tokens. Written so a native app
+later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobile-and-assistant.md`.
+
+- **One thumb.** What you do often sits in the bottom half. **One question per screen.** **One pop-up: the sheet.**
+  **Every gesture has a visible twin** (a swipe or long-press also exists in the … menu). **Set aside means out of sight**
+  (Quiet counts, below).
+- **Sizes.** Every control is at least `--tap` (44) tall on a touch screen; small checkboxes get an invisible 44 hit area.
+  Rows are at least `--row` (52). The tab bar is `--tabbar` plus the safe area. One phone breakpoint: 700 px.
+- **Layers** come from tokens, bottom to top: `--z-in --z-bulk --z-sticky --z-pop --z-float --z-bar --z-drawer --z-scrim
+  --z-panel --z-sheet --z-toast --z-card --z-over --z-top`. A literal `z-index` is a bug (`npm run check:design` fails).
+  Sheets and menus are always above the tab bar and the side panel; opening one closes the side panel.
+- **Tab bar:** Today, Tasks, New (centre), Inbox, More. **More opens a page** listing what the sidebar lists (search, Review,
+  Lists, Library, Spheres, Settings) as full-width rows. There is no side drawer on a phone.
+- **Top bar:** title, then … (and Ask, once built). The generic New is hidden: the tab bar's New does the same. Page-specific
+  ones (New person, New collection, Add images) stay.
+- **The sheet:** every dialog rises from the bottom with a grab handle; Capture fills the screen. Menus (…, item menus) are
+  sheets too: full width at the bottom over a scrim, rows at least 44 tall; a tap outside only closes them.
+- Use `100dvh`, not `100vh`, so sheets fit while Safari's bars show.
 
 ## Object pages, sweeps and suggestions
 
@@ -76,7 +95,7 @@ left (Show, Sweeps, Filter, View), controls follow it, and extras sit at the far
 
 ## Where things open
 
-| Container | Used for | Nothing else |
+| Container (on a phone, every one is a sheet) | Used for | Nothing else |
 |---|---|---|
 | Full page | Notes, people, events, meetings. ⌘I shows every property beside the page. Esc goes back. | |
 | Inspector (right panel; sheet on phone) | Tasks, so the list stays in view. ⌘↩ opens a task full page. Also: the Details beside a full page, and editing a person or collection. | |
