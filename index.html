@@ -921,6 +921,14 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
  .morepage .ic{color:var(--accent)}
 }
 .mobq{display:none}
+/* capture drafts list */
+.drows{display:flex;flex-direction:column}
+.drow{display:flex;align-items:center;gap:var(--s3);border-bottom:1px solid var(--sep)}
+.drow .drop-open{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:none;box-shadow:none;padding:var(--s3) 0;text-align:left;border-radius:0}
+.drow .dt{font-size:var(--t-body);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.drow .dm{font-size:var(--t-small);color:var(--ink2)}
+.od{color:var(--red)}
+#cap_dr .n{margin-left:2px;color:var(--ink2);font-weight:400}
 @media (max-width:700px){.mobq{display:block;width:100%;margin:0 0 var(--s3)}}
 
 /* dropdowns, menus and pickers share one set of paddings (docs/DESIGN.md, Dropdowns) */

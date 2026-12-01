@@ -133,6 +133,8 @@ Sensitive and Archive.
   role and where they are, an event's date, time and first lines, a collection's size and latest item), never bigger than a few
   lines. It has Open, Change (search and swap) and Remove link icons with tooltips.
 - Text boxes for notes and descriptions stay big: they grow with the text and never shrink.
+- **Capture autosaves.** Closing it (Close, ×, Escape or a tap outside) keeps the text as a draft; Drafts in Capture's header lists
+  them. Enter adds a new line; ⌘↩ or Ctrl+↩ saves (an "Enter to Submit" checkbox switches this). Buttons: Save and Process, Save Only.
 - The ✨ menu starts with **Format and light edit**; the Settings menu has **Capture…**, where formatting every capture is on by default.
 
 ## Dropdowns, menus and pickers

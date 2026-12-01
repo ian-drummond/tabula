@@ -2973,6 +2973,7 @@ document.addEventListener("click",async e=>{
     case"capacc":acceptCapture(el.closest("[data-cap]").dataset.cap);break;
     case"addin":S.addIn=S.addIn===el.dataset.k?null:el.dataset.k;paintContent();break;
     case"newitem":newSpec().go();break;
+    case"drafts":{if(S.capDraft&&S.capLeave)S.capLeave();openDrafts();break}
     case"theme":{const A=window.tabulaAppearance;if(A)A.open();break}
     case"cal":{const v=el.dataset.v,td=today(),base=S.view==="daily"?S.date:S.view==="month"?(S.arg||monthOf(td))+"-01":S.view==="year"?(S.arg||td.slice(0,4))+"-01-01":td;
       if(v==="day"||v==="week"){S.range=v;if(S.view==="daily"){paintContent();paintTop()}else location.hash="#day:"+(base.slice(0,S.view==="month"?7:4)===td.slice(0,S.view==="month"?7:4)?td:base)}
@@ -2996,7 +2997,7 @@ document.addEventListener("click",async e=>{
 /* ---------- modal ---------- */
 function closeDrawer(){const sd=document.getElementById("side");if(sd)sd.classList.remove("open");const sm=document.getElementById("smenu");if(sm)sm.classList.remove("open");S.smenuOpen=false}
 function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.classList.remove("capbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
-function closeModal(){if(!document.getElementById("modal").classList.contains("on")&&S.panel){closePanel();return}if(S.capUi&&S.capUi.rec&&S.dict){try{S.dict.stop()}catch(_){}}document.getElementById("modal").classList.remove("on");if(S.pvCancel){const f=S.pvCancel;S.pvCancel=null;f()}}
+function closeModal(){if(!document.getElementById("modal").classList.contains("on")&&S.panel){closePanel();return}if(S.capUi&&S.capUi.rec&&S.dict){try{S.dict.stop()}catch(_){}}if(S.capDraft){const d=S.capDraft;S.capDraft=null;const t=g("cap_t");if(t)d.text=t.value;if(String(d.text||"").trim())draftSave(d)}document.getElementById("modal").classList.remove("on");if(S.pvCancel){const f=S.pvCancel;S.pvCancel=null;f()}}
 document.getElementById("modal").addEventListener("mousedown",e=>{if(e.target.id==="modal")closeModal()});
 function sphereOpts(sel){return SPHERES.map(s=>`<option ${s===sel?"selected":""}>${esc(s)}</option>`).join("")}
 function multiSel(arr,sel,id){return`<select multiple id="${id}" size="4" style="min-width:200px">${arr.map(x=>`<option value="${esc(x.id)}" ${(sel||[]).includes(x.id)?"selected":""}>${esc(x.name)}</option>`).join("")}</select>`}
@@ -4363,52 +4364,110 @@ function wireDict(){
     :"Dictation stopped ("+code+"). Your words so far are kept.";toast(m,8000)});
   S.dict.onState(({state})=>{const u=S.capUi;if(!u)return;u.rec=state==="listening";const m=g("cap_m");if(m){m.classList.toggle("live",u.rec);m.innerHTML=u.rec?"Stop":ic("mic")+" Dictate"}if(!u.rec){const l=g("cap_l");if(l)l.textContent=""}});
 }
-function openNew(kind,day){
+/* ---------- capture drafts: every capture autosaves; several can wait; they follow you between devices ----------
+   Stored as records in the "drafts" collection, with a copy on the device (bj_drafts) for when there is no signal.
+   A draft is removed only after its capture has been handed to the Inbox. Made offline, it waits and goes when the
+   connection returns. */
+const DRK="bj_drafts";
+function draftsLocal(){try{return JSON.parse(localStorage.getItem(DRK)||"[]")}catch(_){return[]}}
+function draftsSetLocal(a){try{localStorage.setItem(DRK,JSON.stringify(a.slice(-40)))}catch(_){}}
+function draftPutLocal(d){draftsSetLocal(draftsLocal().filter(x=>x.id!==d.id).concat([d]))}
+function draftsAll(){
+  try{const old=localStorage.getItem(CAPKEY);if(old&&old.trim()){draftPutLocal({id:uid("d"),text:old,pill:"auto",created:Date.now(),updated:Date.now()});localStorage.removeItem(CAPKEY)}}catch(_){}
+  const m=new Map();[...(S.drafts||[]),...draftsLocal()].forEach(d=>{const o=m.get(d.id);if(!o||(d.updated||0)>(o.updated||0))m.set(d.id,d)});
+  return[...m.values()].filter(d=>String(d.text||"").trim()).sort((a,b)=>(b.updated||0)-(a.updated||0))}
+async function draftSave(d){d.updated=Date.now();draftPutLocal(d);S.drafts=(S.drafts||[]).filter(x=>x.id!==d.id).concat([d]);
+  if(!S.db||navigator.onLine===false)return;
+  try{const{synced:_s,...rec}=d;await S.db.doc("drafts/"+d.id).set(rec);d.synced=true;draftPutLocal(d)}catch(_){}}
+async function draftDrop(id){draftsSetLocal(draftsLocal().filter(x=>x.id!==id));S.drafts=(S.drafts||[]).filter(x=>x.id!==id);
+  if(S.db){try{await S.db.doc("drafts/"+id).delete()}catch(_){}}}
+function subscribeDrafts(){if(!S.db)return;
+  S.db.collection("drafts").onSnapshot(snap=>{S.drafts=snap.docs.map(d=>({id:d.id,...d.data()}));
+    const ids=new Set(S.drafts.map(d=>d.id));draftsSetLocal(draftsLocal().filter(x=>ids.has(x.id)||!x.synced));
+    const b=g("cap_dr");if(b&&S.capDraft)b.outerHTML=draftBtn(S.capDraft.id);
+    sendWaiting()},()=>{})}
+function draftBtn(cur){const n=draftsAll().filter(d=>d.id!==cur).length;return n?`<button type="button" id="cap_dr" class="lnk" data-act="drafts">Drafts <span class="n">${n}</span></button>`:`<span id="cap_dr"></span>`}
+/* hand a capture to the Inbox: exactly what Save and Process (raw: Save Only) did before drafts existed */
+async function sendCapture(D){const text=String(D.text||"").trim();if(!text)return;
+  const day=D.day||today(),sph=D.sphereSet?(D.sphere||undefined):undefined,pill=D.pill||"auto",files=D.files||[],dictated=!!D.dictated;
+  const jr=pill==="journal"||(pill==="auto"&&journalish(text));
+  if(jr||(pill==="note"&&journalish(text))){await captureJournal(text,{day,sphere:sph,dictated,files,ai:!!(jr&&!D.raw&&S.sample)});return}
+  await captureToInbox(text,day,sph,dictated,pill==="auto"?undefined:pill,files)}
+let SENDING=false;
+async function sendWaiting(){if(SENDING||navigator.onLine===false||!S.ready)return;
+  const mine=new Set(draftsLocal().map(d=>d.id)),w=draftsAll().filter(d=>d.status==="waiting"&&mine.has(d.id));if(!w.length)return;
+  SENDING=true;let n=0;
+  try{for(const d of w){try{await sendCapture(d);await draftDrop(d.id);n++}catch(_){}}}finally{SENDING=false}
+  if(n)toast(n===1?"Sent the capture that was waiting for a connection.":"Sent "+n+" captures that were waiting for a connection.",5000)}
+window.addEventListener("online",()=>sendWaiting());
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&S.capDraft&&String(S.capDraft.text||"").trim())draftSave(S.capDraft)});
+window.addEventListener("pagehide",()=>{if(S.capDraft&&String(S.capDraft.text||"").trim())draftPutLocal({...S.capDraft,updated:Date.now()})});
+function openDrafts(){
+  const L=draftsAll();
+  const row=d=>{const t=String(d.text).trim(),first=t.split("\n")[0].slice(0,90),w=wordsOf(t);
+    return`<div class="drow"><button type="button" class="drop-open" data-did="${esc(d.id)}"><span class="dt">${esc(first)}</span><span class="dm">${esc(rel(ymd(new Date(d.updated||d.created||Date.now()))))} · ${w} word${w===1?"":"s"}${d.status==="waiting"?' · <span class="od">Waiting to send</span>':""}</span></button><button type="button" class="lnk" data-del="${esc(d.id)}" aria-label="Delete draft">Delete</button></div>`};
+  openModal(`<div class="row" style="margin-bottom:var(--s2)"><h3 style="margin:0;flex:1">Drafts</h3><button type="button" class="lnk" id="dr_x" aria-label="Close">${ic("close")}</button></div>
+  ${L.length?`<div class="drows">${L.map(row).join("")}</div>`:`<p class="mute">No drafts. Anything you start in Capture is kept here until you save it.</p>`}
+  <div class="row" style="margin-top:var(--s3)"><span class="sp"></span><button class="pri" id="dr_new">New Capture</button></div>`);
+  g("dr_x").onclick=closeModal;g("dr_new").onclick=()=>openNew();
+  g("mbox").querySelectorAll("[data-did]").forEach(b=>b.onclick=()=>openNew(undefined,undefined,b.dataset.did));
+  g("mbox").querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{const d=draftsAll().find(x=>x.id===b.dataset.del);if(!d)return;await draftDrop(d.id);openDrafts();toastUndo("Draft deleted.",async()=>{delete d.synced;await draftSave(d);if(g("dr_new"))openDrafts()})});
+}
+function openNew(kind,day,draftId){
   const d0=day||(S.view==="daily"?S.date:today());
-  let pill=["task","event","note","journal"].includes(kind)?kind:"auto";
-  let draft="";try{draft=localStorage.getItem(CAPKEY)||""}catch(_){}
+  const D=(draftId&&draftsAll().find(x=>x.id===draftId))||{id:uid("d"),created:Date.now(),text:"",pill:["task","event","note","journal"].includes(kind)?kind:"auto",day:d0};
+  if(D.status==="waiting")delete D.status;
+  let pill=D.pill||"auto";
   const P=[["auto","Auto"],["task","Task"],["event","Event"],["note","Note"],["journal","Journal entry"]];
   const PH={auto:"Type or dictate anything.\n\nA short line (“Starbucks 7–12 with Jen”) becomes a task, event or note. A longer ramble is saved whole as a journal entry, then processed into events, tasks and notes.",task:"A task, due date, people…",event:"Event, date and time, people…",note:"A note or idea. Markdown works: - bullets, 1. numbers, ## headings.",journal:"Talk or type as long as you like. I'll save it whole, tag the people in it, then pull out events, tasks and notes for your Inbox."};
-  openModal(`<div class="row" style="margin-bottom:6px"><h3 style="margin:0;flex:1">Capture</h3><button type="button" id="cap_x" class="lnk" aria-label="Close">${ic("close")}</button></div>
+  openModal(`<div class="row" style="margin-bottom:6px;gap:var(--s3)"><h3 style="margin:0;flex:1">Capture</h3>${draftBtn(D.id)}<button type="button" id="cap_x" class="lnk" aria-label="Close and keep as a draft">${ic("close")}</button></div>
   <div class="cap-pills" id="cap_p">${P.map(([v,l])=>`<button type="button" data-p="${v}" class="${pill===v?"on":""}">${l}</button>`).join("")}</div>
   <textarea id="cap_t" placeholder="${esc(PH[pill])}" autocomplete="off"></textarea>
   <div class="cap-live" id="cap_l"></div>
   <div class="row" style="gap:var(--s3);flex-wrap:wrap"><label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)"><input type="checkbox" id="cap_fmt" ${capFmtOn()?"checked":""}> Format and light edit</label><label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)" title="Off: Enter adds a new line, and ⌘↩ or Ctrl+↩ saves. On: Enter saves, and Shift+Enter adds a new line."><input type="checkbox" id="cap_ent" ${capEnterOn()?"checked":""}> Enter to Submit</label></div>
   <div class="row cap-files" id="cap_f" style="gap:var(--s2);flex-wrap:wrap;margin:4px 0"></div>
   <div class="cap-bar">${S.dict?`<button type="button" id="cap_m" class="cap-mic">${ic("mic")} Dictate</button>`:""}<span class="cap-hint" id="cap_h"></span><span class="sp"></span><span class="cap-hint" id="cap_n"></span></div>
-  <div class="row cap-go"><button class="pri" id="cap_ok">Add</button><button type="button" id="cap_raw" title="Save the text exactly as a note, without processing it">Save Only</button><span class="sp"></span><button type="button" id="cap_c">Cancel</button></div>
-  <div class="cap-opts"><label>Day</label><input type="date" id="n_d" value="${d0}"><label>Sphere</label><select id="n_s" onchange="this.dataset.set=1"><option value="">Pick automatically</option>${SPHERES.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div>`,1);
+  <div class="row cap-go"><button class="pri" id="cap_ok">Add</button><button type="button" id="cap_raw" title="Save the text exactly as a note, without processing it">Save Only</button><span class="sp"></span><button type="button" id="cap_c">Close</button></div>
+  <div class="cap-opts"><label>Day</label><input type="date" id="n_d" value="${esc(D.day||d0)}"><label>Sphere</label><select id="n_s"><option value="">Pick automatically</option>${SPHERES.map(x=>`<option ${D.sphereSet&&D.sphere===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div>`,1);
   g("mbox").classList.add("capbox");
+  S.capDraft=D;
   g("cap_fmt").onchange=()=>{S.maint.capFmt=g("cap_fmt").checked;saveMaint()};
   g("cap_ent").onchange=()=>{S.maint.capEnter=g("cap_ent").checked;saveMaint();refresh();ta.focus()};
-  const ta=g("cap_t"),ui=S.capUi={rec:false,dictated:false,ta,files:[]};
+  const ta=g("cap_t"),ui=S.capUi={rec:false,dictated:!!D.dictated,ta,files:(D.files||[]).slice()};
+  /* autosave: the device copy right away, the account copy after a short pause */
+  let tl=null,tr=null,saved=false;
+  const sync=()=>{D.text=ta.value;D.pill=pill;D.day=g("n_d").value||d0;D.sphere=g("n_s").value;D.sphereSet=!!g("n_s").dataset.set||!!D.sphereSet;D.dictated=ui.dictated;D.files=ui.files.slice()};
+  const autosave=()=>{sync();clearTimeout(tl);clearTimeout(tr);if(!D.text.trim())return;
+    tl=setTimeout(()=>{D.updated=Date.now();draftPutLocal(D);if(!saved){saved=true;refresh()}},250);
+    tr=setTimeout(()=>draftSave(D),1500)};
   const paintFiles=()=>{const box=g("cap_f");box.innerHTML=ui.files.map(f=>`<span class="chip">${esc(f.name)} <button type="button" class="lnk" data-i="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">×</button></span>`).join("")+(attachMode()==="app"?`<button type="button" class="lnk" id="cap_att">Attach File</button><input type="file" id="cap_fi" multiple hidden>`:"")+`<button type="button" class="lnk" id="cap_lk">Add Link</button>`;
-    box.onclick=async e=>{const x=e.target.closest("button");if(!x)return;if(x.dataset.i){ui.files=ui.files.filter(f=>f.id!==x.dataset.i);paintFiles();return}
+    box.onclick=async e=>{const x=e.target.closest("button");if(!x)return;if(x.dataset.i){ui.files=ui.files.filter(f=>f.id!==x.dataset.i);paintFiles();autosave();return}
       if(x.id==="cap_att"){g("cap_fi").click();return}
-      if(x.id==="cap_lk"){const u=await askText("Link to the file (Google Drive, Evernote, or any web address):","https://");const f=u&&fileFromLink(u);if(u&&!f)toast("That doesn't look like a web address.");else if(f){ui.files.push(f);paintFiles()}}};
-    const fi=g("cap_fi");if(fi)fi.onchange=async()=>{const fs=[...fi.files];fi.value="";for(const f of fs){const r=await fileFromUpload(f);if(r)ui.files.push(r)}paintFiles()}};
+      if(x.id==="cap_lk"){const u=await askText("Link to the file (Google Drive, Evernote, or any web address):","https://");const f=u&&fileFromLink(u);if(u&&!f)toast("That doesn't look like a web address.");else if(f){ui.files.push(f);paintFiles();autosave()}}};
+    const fi=g("cap_fi");if(fi)fi.onchange=async()=>{const fs=[...fi.files];fi.value="";for(const f of fs){const r=await fileFromUpload(f);if(r)ui.files.push(r)}paintFiles();autosave()}};
   paintFiles();
   wireDict();
   const refresh=()=>{const t=ta.value,w=wordsOf(t),jr=pill==="journal"||(pill==="auto"&&journalish(t));
     ta.placeholder=PH[pill];const sk=matchMedia("(pointer:coarse)").matches?"":capEnterOn()?"Enter saves":/Mac|iPhone|iPad/.test(navigator.platform||"")?"⌘↩ saves":"Ctrl+↩ saves";
-    g("cap_n").textContent=[w?w+" word"+(w===1?"":"s"):"",sk].filter(Boolean).join(" · ");
+    g("cap_n").textContent=[w?w+" word"+(w===1?"":"s"):"",t.trim()&&saved?"Draft saved":"",sk].filter(Boolean).join(" · ");
     g("cap_ok").textContent=S.sample?"Save and Process":jr?"Save entry":"Add";
     g("cap_h").textContent=!t.trim()?"You can also tap the microphone key on your keyboard to dictate.":jr?(S.sample?"Saved whole as a journal entry. Events, tasks and notes in it go to your Inbox.":"Saved whole as a journal entry."):pill==="auto"?"Quick add: I'll work out whether it's a task, event or note.":"";
     g("cap_raw").style.display=(t.trim()&&jr&&S.sample)?"":"none"};
-  if(draft){ta.value=draft}
-  refresh();if(draft)g("cap_h").textContent="Restored your unsent draft.";
-  let tm=null;ta.addEventListener("input",()=>{refresh();clearTimeout(tm);tm=setTimeout(()=>{try{ta.value.trim()?localStorage.setItem(CAPKEY,ta.value):localStorage.removeItem(CAPKEY)}catch(_){}},250)});
-  g("cap_p").onclick=e=>{const b=e.target.closest("button[data-p]");if(!b)return;pill=b.dataset.p;[...g("cap_p").children].forEach(x=>x.classList.toggle("on",x===b));refresh();ta.focus()};
-  const submit=async raw=>{if(ui.rec&&S.dict)S.dict.stop();const text=ta.value.trim();if(!text)return;clearTimeout(tm);
-    const day=g("n_d").value||d0,sph=g("n_s").dataset.set?(g("n_s").value||undefined):undefined;
-    const jr=pill==="journal"||(pill==="auto"&&journalish(text));
-    try{localStorage.removeItem(CAPKEY)}catch(_){}
-    const dictated=ui.dictated,files=ui.files.slice();closeModal();
-    if(jr||(pill==="note"&&journalish(text))){await captureJournal(text,{day,sphere:sph,dictated,files,ai:!!(jr&&!raw&&S.sample)});return}
-    if(pill==="auto"){await captureToInbox(text,day,sph,dictated,undefined,files);return}
-    await captureToInbox(text,day,sph,dictated,pill,files)};
+  if(D.text){ta.value=D.text;saved=true}
+  refresh();
+  ta.addEventListener("input",()=>{refresh();autosave()});
+  g("n_d").onchange=autosave;g("n_s").onchange=()=>{g("n_s").dataset.set=1;autosave()};
+  g("cap_p").onclick=e=>{const b=e.target.closest("button[data-p]");if(!b)return;pill=b.dataset.p;[...g("cap_p").children].forEach(x=>x.classList.toggle("on",x===b));refresh();autosave();ta.focus()};
+  const submit=async raw=>{if(ui.rec&&S.dict)S.dict.stop();sync();if(!D.text.trim())return;clearTimeout(tl);clearTimeout(tr);
+    D.raw=raw;S.capDraft=null;closeModal();
+    if(navigator.onLine===false){D.status="waiting";await draftSave(D);toast("No connection. It's kept in Drafts and will be processed when you're back online.",6000);return}
+    draftPutLocal({...D,updated:Date.now()});
+    try{await sendCapture(D);await draftDrop(D.id)}
+    catch(e){D.status="waiting";await draftSave(D);toast("Couldn't process it. It's kept in Drafts and will be tried again.",6000)}};
   g("cap_ok").onclick=()=>submit(false);g("cap_raw").onclick=()=>submit(true);
-  g("cap_c").onclick=g("cap_x").onclick=()=>{if(ui.rec&&S.dict)S.dict.stop();clearTimeout(tm);const keep=ta.value.trim();try{keep?localStorage.setItem(CAPKEY,ta.value):localStorage.removeItem(CAPKEY)}catch(_){}closeModal();if(keep)toast("Draft kept. It will be here when you tap + again.",3500)};
+  g("cap_c").onclick=g("cap_x").onclick=()=>{if(ui.rec&&S.dict)S.dict.stop();sync();clearTimeout(tl);clearTimeout(tr);S.capDraft=null;closeModal();
+    if(D.text.trim()){draftSave(D);toast("Kept in Drafts.",3000)}else if(draftId)draftDrop(D.id)};
+  S.capLeave=()=>{if(ui.rec&&S.dict)S.dict.stop();sync();clearTimeout(tl);clearTimeout(tr);if(D.text.trim())draftSave(D);S.capDraft=null};
   /* Enter adds a new line, so a long entry is never saved by accident; ⌘↩ or Ctrl+↩ saves. "Enter to Submit" restores the old habit (Shift+Enter then adds the new line). */
   ta.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.isComposing)return;if(e.metaKey||e.ctrlKey||(capEnterOn()&&!e.shiftKey)){e.preventDefault();submit(false)}});
   const mic=g("cap_m");
@@ -4527,7 +4586,7 @@ async function boot(){
   S.db=await use("db");
   if(!S.db){S.loadErr="Database unavailable in this view — open the journal in Claude to use it.";render();return}
   [S.sample,S.mcp,S.dl,S.dict,S.assets]=await Promise.all([use("sample"),use("mcp"),use("downloads"),use("dictation"),use("assets")]);
-  subscribe();
+  subscribe();subscribeDrafts();
 }
 boot();
 document.addEventListener("keydown",e=>{const t=e.target;if(e.key!=="Enter"||e.isComposing||!t||!t.classList||!t.classList.contains("capfix"))return;e.preventDefault();const b=t.closest("[data-cap]");if(!b)return;const v=t.value;t.value="";reviseCapture(b.dataset.cap,v)});
