@@ -36,7 +36,8 @@ const ICON={
  filter:'<path d="M2 4h12M4 8h8M6 12h4"/>',
  viewopts:'<rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M2 6h12M6 6v7.5"/>',
  expand:'<path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/>',
- fwd:'<path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5"/>'
+ fwd:'<path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5"/>',
+ mic:'<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.6a4.5 4.5 0 0 0 9 0M8 12.1v2.1"/>'
 };
 Object.assign(ICON,{swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2.5 4h7M2.5 8h5M2.5 12h3"/><path d="M12 3v9.5M12 12.5l-2-2.2M12 12.5l2-2.2"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
 function ic(n,c){return`<svg class="ic${c?" "+c:""}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]||""}</svg>`}
@@ -4338,7 +4339,12 @@ function wireDict(){
   S.dict.onFinal(({text})=>{const u=S.capUi;if(!u||!u.ta||!document.contains(u.ta))return;const t=u.ta,s=String(text||"").trim();if(!s)return;
     t.value=(t.value&&!/\s$/.test(t.value)?t.value+" ":t.value)+s;u.dictated=true;const l=g("cap_l");if(l)l.textContent="";
     t.dispatchEvent(new Event("input",{bubbles:true}));t.scrollTop=t.scrollHeight});
-  S.dict.onState(({state})=>{const u=S.capUi;if(!u)return;u.rec=state==="listening";const m=g("cap_m");if(m){m.classList.toggle("live",u.rec);m.textContent=u.rec?"Stop":"🎙 Dictate"}if(!u.rec){const l=g("cap_l");if(l)l.textContent=""}});
+  if(S.dict.onError)S.dict.onError(({code})=>{const m=code==="not-allowed"||code==="service-not-allowed"?"Dictation is blocked. Allow the microphone and speech recognition for this site. On iPhone, also turn on Settings › General › Keyboard › Enable Dictation."
+    :code==="audio-capture"?"No microphone was found."
+    :code==="network"?"Dictation needs a connection. Your words so far are kept."
+    :code==="language-not-supported"?"Dictation doesn't support this language."
+    :"Dictation stopped ("+code+"). Your words so far are kept.";toast(m,8000)});
+  S.dict.onState(({state})=>{const u=S.capUi;if(!u)return;u.rec=state==="listening";const m=g("cap_m");if(m){m.classList.toggle("live",u.rec);m.innerHTML=u.rec?"Stop":ic("mic")+" Dictate"}if(!u.rec){const l=g("cap_l");if(l)l.textContent=""}});
 }
 function openNew(kind,day){
   const d0=day||(S.view==="daily"?S.date:today());
@@ -4346,13 +4352,13 @@ function openNew(kind,day){
   let draft="";try{draft=localStorage.getItem(CAPKEY)||""}catch(_){}
   const P=[["auto","Auto"],["task","Task"],["event","Event"],["note","Note"],["journal","Journal entry"]];
   const PH={auto:"Type or dictate anything.\n\nA short line (“Starbucks 7–12 with Jen”) becomes a task, event or note. A longer ramble is saved whole as a journal entry, then sorted into events, tasks and notes.",task:"A task, due date, people…",event:"Event, date and time, people…",note:"A note or idea. Markdown works: - bullets, 1. numbers, ## headings.",journal:"Talk or type as long as you like. I'll save it whole, tag the people in it, then pull out events, tasks and notes for your Inbox."};
-  openModal(`<div class="row" style="margin-bottom:6px"><h3 style="margin:0;flex:1">Capture</h3><button type="button" id="cap_x" class="lnk" aria-label="Close">✕</button></div>
+  openModal(`<div class="row" style="margin-bottom:6px"><h3 style="margin:0;flex:1">Capture</h3><button type="button" id="cap_x" class="lnk" aria-label="Close">${ic("close")}</button></div>
   <div class="cap-pills" id="cap_p">${P.map(([v,l])=>`<button type="button" data-p="${v}" class="${pill===v?"on":""}">${l}</button>`).join("")}</div>
   <textarea id="cap_t" placeholder="${esc(PH[pill])}" autocomplete="off"></textarea>
   <div class="cap-live" id="cap_l"></div>
   <label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)"><input type="checkbox" id="cap_fmt" ${capFmtOn()?"checked":""}> Format and light edit</label>
   <div class="row cap-files" id="cap_f" style="gap:var(--s2);flex-wrap:wrap;margin:4px 0"></div>
-  <div class="cap-bar">${S.dict?`<button type="button" id="cap_m" class="cap-mic">🎙 Dictate</button>`:""}<span class="cap-hint" id="cap_h"></span><span class="sp"></span><span class="cap-hint" id="cap_n"></span></div>
+  <div class="cap-bar">${S.dict?`<button type="button" id="cap_m" class="cap-mic">${ic("mic")} Dictate</button>`:""}<span class="cap-hint" id="cap_h"></span><span class="sp"></span><span class="cap-hint" id="cap_n"></span></div>
   <div class="row cap-go"><button class="pri" id="cap_ok">Add</button><button type="button" id="cap_raw" title="Save the text exactly as a note, without sorting it">Save only, no sorting</button><span class="sp"></span><button type="button" id="cap_c">Cancel</button></div>
   <div class="cap-opts"><label>Day</label><input type="date" id="n_d" value="${d0}"><label>Sphere</label><select id="n_s" onchange="this.dataset.set=1"><option value="">Pick automatically</option>${SPHERES.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div>`,1);
   g("mbox").classList.add("capbox");
@@ -4368,13 +4374,13 @@ function openNew(kind,day){
   const refresh=()=>{const t=ta.value,w=wordsOf(t),jr=pill==="journal"||(pill==="auto"&&journalish(t));
     ta.placeholder=PH[pill];g("cap_n").textContent=w?w+" word"+(w===1?"":"s"):"";
     g("cap_ok").textContent=jr?(S.sample?"Save entry & sort":"Save entry"):"Add";
-    g("cap_h").textContent=!t.trim()?(S.dict?"":"Tip: tap the 🎙 key on your keyboard to dictate."):jr?(S.sample?"Saved whole as a journal entry. Events, tasks and notes in it go to your Inbox.":"Saved whole as a journal entry."):pill==="auto"?"Quick add: I'll work out whether it's a task, event or note.":"";
+    g("cap_h").textContent=!t.trim()?"You can also tap the microphone key on your keyboard to dictate.":jr?(S.sample?"Saved whole as a journal entry. Events, tasks and notes in it go to your Inbox.":"Saved whole as a journal entry."):pill==="auto"?"Quick add: I'll work out whether it's a task, event or note.":"";
     g("cap_raw").style.display=(t.trim()&&jr&&S.sample)?"":"none"};
   if(draft){ta.value=draft}
   refresh();if(draft)g("cap_h").textContent="Restored your unsent draft.";
   let tm=null;ta.addEventListener("input",()=>{refresh();clearTimeout(tm);tm=setTimeout(()=>{try{ta.value.trim()?localStorage.setItem(CAPKEY,ta.value):localStorage.removeItem(CAPKEY)}catch(_){}},250)});
   g("cap_p").onclick=e=>{const b=e.target.closest("button[data-p]");if(!b)return;pill=b.dataset.p;[...g("cap_p").children].forEach(x=>x.classList.toggle("on",x===b));refresh();ta.focus()};
-  const submit=async raw=>{const text=ta.value.trim();if(!text)return;clearTimeout(tm);
+  const submit=async raw=>{if(ui.rec&&S.dict)S.dict.stop();const text=ta.value.trim();if(!text)return;clearTimeout(tm);
     const day=g("n_d").value||d0,sph=g("n_s").dataset.set?(g("n_s").value||undefined):undefined;
     const jr=pill==="journal"||(pill==="auto"&&journalish(text));
     try{localStorage.removeItem(CAPKEY)}catch(_){}
@@ -4383,7 +4389,7 @@ function openNew(kind,day){
     if(pill==="auto"){await captureToInbox(text,day,sph,dictated,undefined,files);return}
     await captureToInbox(text,day,sph,dictated,pill,files)};
   g("cap_ok").onclick=()=>submit(false);g("cap_raw").onclick=()=>submit(true);
-  g("cap_c").onclick=g("cap_x").onclick=()=>{clearTimeout(tm);const keep=ta.value.trim();try{keep?localStorage.setItem(CAPKEY,ta.value):localStorage.removeItem(CAPKEY)}catch(_){}closeModal();if(keep)toast("Draft kept. It will be here when you tap + again.",3500)};
+  g("cap_c").onclick=g("cap_x").onclick=()=>{if(ui.rec&&S.dict)S.dict.stop();clearTimeout(tm);const keep=ta.value.trim();try{keep?localStorage.setItem(CAPKEY,ta.value):localStorage.removeItem(CAPKEY)}catch(_){}closeModal();if(keep)toast("Draft kept. It will be here when you tap + again.",3500)};
   ta.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){const t=ta.value;if(e.metaKey||e.ctrlKey||(!e.shiftKey&&pill!=="journal"&&!/\n/.test(t)&&!journalish(t))){e.preventDefault();submit(false)}}});
   const mic=g("cap_m");
   if(mic)mic.onclick=()=>{if(ui.rec){S.dict.stop();return}ta.focus();S.dict.start().catch(err=>{const c=err&&err.code;if(c==="not_granted")toast("Microphone access was declined.");else if(c!=="dismissed")toast("Couldn't start dictation.")})};

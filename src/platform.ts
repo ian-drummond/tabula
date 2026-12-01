@@ -193,7 +193,11 @@ const downloads = {
   },
 };
 
-/* ---------- dictation (browser speech recognition) ---------- */
+/* ---------- dictation (browser speech recognition) ----------
+   iPhone Safari rarely marks a result "final" and often repeats earlier results in each event, so the old code, which kept only
+   final results, lost everything said before Stop. Here every event is read from the start of the session, results the browser
+   finished are handed on as they arrive, and whatever is still unfinished is handed on when you stop (or when the browser ends
+   the session). Errors are reported, not swallowed. */
 function makeDictation() {
   const W = window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
   const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition;
@@ -201,32 +205,57 @@ function makeDictation() {
   type Res = { isFinal: boolean; 0: { transcript: string } };
   type SpeechRec = { continuous: boolean; interimResults: boolean; lang: string; start(): void; stop(): void;
     onresult: ((e: { resultIndex: number; results: ArrayLike<Res> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null };
-  let rec: SpeechRec | null = null, want = false;
-  const cbs = { partial: [] as ((x: { text: string }) => void)[], final: [] as ((x: { text: string }) => void)[], state: [] as ((x: { state: string }) => void)[] };
+  let rec: SpeechRec | null = null, want = false, stopped = false, done = 0, pending = "", flushed = "";
+  const cbs = { partial: [] as ((x: { text: string }) => void)[], final: [] as ((x: { text: string }) => void)[], state: [] as ((x: { state: string }) => void)[], error: [] as ((x: { code: string }) => void)[] };
   const setState = (state: string) => cbs.state.forEach((f) => f({ state }));
+  const fail = (code: string) => cbs.error.forEach((f) => f({ code }));
+  const commit = (text: string) => { const t = text.trim(); if (t) cbs.final.forEach((f) => f({ text: t })); };
+  // hand on what is still unfinished, so Stop never throws words away
+  const flush = () => { const t = pending; pending = ""; cbs.partial.forEach((f) => f({ text: "" })); commit(t); return t.trim(); };
+  // after Stop the browser may still deliver the words we already handed on; skip those and keep only what is new
+  const commitResult = (text: string) => {
+    const t = text.trim();
+    if (stopped && flushed) {
+      if (t === flushed) { flushed = ""; return; }
+      if (t.startsWith(flushed)) { const rest = t.slice(flushed.length); flushed = ""; commit(rest); return; }
+    }
+    commit(t);
+  };
   return {
     onPartial(f: (x: { text: string }) => void) { cbs.partial.push(f); return () => {}; },
     onFinal(f: (x: { text: string }) => void) { cbs.final.push(f); return () => {}; },
     onState(f: (x: { state: string }) => void) { cbs.state.push(f); return () => {}; },
+    onError(f: (x: { code: string }) => void) { cbs.error.push(f); return () => {}; },
     async start() {
-      want = true;
+      want = true; stopped = false; flushed = ""; done = 0; pending = "";
       rec = new Ctor();
       rec.continuous = true; rec.interimResults = true; rec.lang = navigator.language || "en-US";
       rec.onresult = (e) => {
         let interim = "";
-        for (let i = e.resultIndex; i < e.results.length; i++) {
+        for (let i = 0; i < e.results.length; i++) {
           const r = e.results[i];
-          if (r.isFinal) cbs.final.forEach((f) => f({ text: r[0].transcript.trim() }));
-          else interim += r[0].transcript;
+          if (i < done) continue;
+          if (r.isFinal && i === done) { commitResult(r[0].transcript); done = i + 1; }
+          else if (!r.isFinal) interim += r[0].transcript;
         }
-        if (interim) cbs.partial.forEach((f) => f({ text: interim }));
+        if (stopped) return;
+        pending = interim;
+        cbs.partial.forEach((f) => f({ text: interim }));
       };
-      rec.onerror = (e) => { if (e.error === "not-allowed") { want = false; setState("idle"); } };
-      rec.onend = () => { if (want && rec) { try { rec.start(); } catch { setState("idle"); } } else setState("idle"); };
+      rec.onerror = (e) => {
+        // "no-speech" and "aborted" are normal pauses; everything else the person should hear about
+        if (e.error === "no-speech" || e.error === "aborted") return;
+        want = false; stopped = true; flush(); setState("idle"); fail(e.error);
+      };
+      rec.onend = () => {
+        if (!stopped) flush();
+        done = 0;
+        if (want && rec) { try { rec.start(); } catch { want = false; setState("idle"); } } else setState("idle");
+      };
       rec.start();
       setState("listening");
     },
-    async stop() { want = false; try { rec?.stop(); } catch { /* ignore */ } setState("idle"); },
+    async stop() { want = false; stopped = true; flushed = flush(); try { rec?.stop(); } catch { /* ignore */ } setState("idle"); },
   };
 }
 
