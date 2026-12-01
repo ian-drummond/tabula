@@ -12,6 +12,18 @@ Remove a line when fixed.
 - A failed save leaves the on-screen copy changed until reload; two devices can silently overwrite each other.
 - No offline support: nothing loads without a connection.
 
+## Phone (found 2026-12-01; fixes are steps A and C of `docs/product/plan-mobile-and-assistant.md`)
+- Dictation on iPhone: the Dictate button records but no text appears on Stop. Likely cause: `makeDictation` in `src/platform.ts`
+  keeps only "final" results, and iPhone Safari often sends only interim ones; every error except a declined microphone is hidden.
+- Settings, Capture… opens behind the side panel on a phone (`#modal` is layer 20, the drawer 50, and the drawer stays open).
+  The tab bar (layer 40) also covers the bottom of ordinary sheets.
+- More in the tab bar opens the drawer from the left. New appears twice on a phone (top bar and tab bar).
+- Tap targets are under 44 px (the only floor is 36; checkboxes 19, chips 21). Row actions that appear on hover cannot be reached
+  by touch. `#modal` sheets sit at the top of the screen on a phone, unlike the other two kinds of sheet.
+- Capture keeps one draft, on that device only; a second capture overwrites it. Enter submits a short one-line capture.
+- The Dictate and close buttons in Capture use emoji, against the design guide. Task rows say "overdue · was due Nov 30" and
+  "↪2", against the guide's Copy rule.
+
 ## Process
 - No CI: build, lint and `check:design` run only when someone runs them.
 - The database schema is applied by hand in the Supabase SQL editor; there is no `supabase/config.toml`.

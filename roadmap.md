@@ -9,6 +9,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - In GitHub settings, require CI to pass before merging (after 2.1 exists).
 
 ## 2. Next product work (in order)
+0. **Phone design, assistant and capture drafts:** proposal in `docs/product/plan-mobile-and-assistant.md`, waiting for the owner's
+   answers to its questions. Its steps A to F then slot in here; its safety steps (B) are items 2 to 5 and 8 below.
 1. Phase 0: remove leftover old-name mentions (README `tabula-data`, preview URL).
 2. 2.1 CI on every pull request (`.github/workflows/ci.yml`).
 3. 2.2 `npm test`, then tests for `firstJson`, `importZip.ts`, the `db` adapter, the backup format.
@@ -18,7 +20,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 7. 1.4 Stop two devices overwriting each other; 2.3 migrations tracked with `supabase/config.toml`; 2.4 Dependabot.
 8. Phase 3: harden the `ai` edge function (daily cap, input validation, CORS, `deep` tier, quieter errors).
 9. Phase 4: offline (service worker, local copy, queued edits, reconnect). Not before 1.3, 1.4 and 2.2.
-10. Phone app: Option A (PWA polish) first.
+10. Phone app: Option A (PWA polish) first. Now step C10 of `docs/product/plan-mobile-and-assistant.md`.
 
 ## 3. Not built yet
 - Today blocks: more block types (people to see, meetings summary, priorities), three-column width, saving the block layout to the account instead of the device,.
@@ -34,6 +36,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - CHANGELOG.md.
 
 ## 4. Open questions for the owner
+0. The 12 questions at the end of `docs/product/plan-mobile-and-assistant.md` (More as a page, the centre button, assistant model and
+   daily cap, speech-to-text fallback, the Veracross sphere, how much the assistant does without asking, Journal, and others).
 1. Backup repo name.
 2. Daily AI call limit.
 3. What to do with the `deep` model tier.
@@ -42,5 +46,5 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 
 ## 5. Verification backlog (things Claude cannot check itself)
 - Restore test of a backup into a fresh Supabase project (after 1.1).
-- Dictation behaviour on iOS Safari (Option A).
+- Dictation behaviour on iOS Safari (Option A). Reported broken on iPhone 2026-12-01; fix is step A1 of the plan, then the owner tests.
 - Sign-in links on a Vercel preview build.

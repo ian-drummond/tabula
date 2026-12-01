@@ -1,5 +1,5 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-11-30.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-01.
 
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`.
@@ -15,19 +15,27 @@ The one living status file. Rewrite at the end of every session that changes cod
 - Working rule added: fix the general logic, not the instance; examples go in `docs/product/capture-examples.md`.
 
 ## In progress
+- **Plan waiting for the owner's review (2026-12-01):** `docs/product/plan-mobile-and-assistant.md`. A phone design language,
+  one assistant (type or talk; buttons stay; both call the same named commands), capture drafts and autosave, quiet counts for
+  set-aside items, and the order of work (steps A to F). Nothing in it is built. It ends with 12 questions for the owner.
+  Phone mockups: https://claude.ai/artifact/5bisi9344BAVk4xPbrneWj (Today, Tasks, Filter, Inbox, Capture, Ask; the More screen
+  is written but was not published, so that board shows empty).
 - Waiting for the owner to test PR 14's features on the live app. Nothing has been run in a browser by Claude.
 
 ## Waiting on the owner (manual)
 See roadmap.md §1 (Google contacts steps, Supabase function redeploy, reconnect).
 
 ## Next, in order
+0. Owner answers the questions in the plan; then step A (five quick fixes: iPhone dictation, sheets above the drawer and tab
+   bar, Enter in Capture, "Save and Process", the second New button and overdue wording), one pull request each.
 1. Fix what testing finds.
 2. Phase 0 housekeeping, CI (2.1), tests (2.2), failed saves (1.3), soft delete (1.2), automatic backup (1.1): see roadmap §2.
 3. People as a story (roadmap §3), LinkedIn export import, Drive upload.
 
 ## Known issues
 See docs/known-issues.md. Most important: no soft delete or backup yet; failed saves are not undone; no CI or tests;
-most of the 2026-11-30 work is untested in a browser; other pop-ups may close on a redraw.
+most of the 2026-11-30 work is untested in a browser; other pop-ups may close on a redraw. Phone: dictation loses text on
+iPhone, Capture settings open behind the side panel, tap targets are under 44 px (all in the plan above).
 
 ## Working preferences (from the owner)
 - Short replies; even terser in voice chats. Offer follow-up suggestions or clarifying questions where needed.
@@ -38,6 +46,7 @@ most of the 2026-11-30 work is untested in a browser; other pop-ups may close on
   or nuance-dependent work, recommend the split and wait for approval. Pass these preferences into every handoff.
 - Never touch any Veracross accounts or material.
 - Interface changes follow `docs/DESIGN.md` (see AGENTS.md).
+- Says "process" (not "sort") for the AI reading a capture. Things set aside (dismissed, ignored, done) show as a count to tap, not a list.
 - Wants maximum flexibility: settings for pace, automation level and what counts as "reviewed"; the AI suggests, never applies silently.
 - Fit and slip sweep (2026-12-01): `sf` in the Sweeps page. Once a day (and via Review with AI) the AI checks up to 25 Someday, month-parked, later-dated or undated tasks against the next 14 days of events and suggests Today, This Week (calendar week, Sunday to Saturday as in the rest of the app) or a month; tasks moved 3+ times are offered next month, or Someday after 6. Nothing moves without a click. Suggestions are in `meta/maint` (`fitSugs`).
 - Today blocks (2026-12-01): `dash()` holds the block list (events, tasks, notes, review, summary, collections) with on, width and minimized per block, plus smaller text and more detail; stored in localStorage `bj_dash`. Blocks drag, resize (half or full), minimize to a bottom tray, and are switched on and off in the View panel. Only the Columns layout uses blocks.
