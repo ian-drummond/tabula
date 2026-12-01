@@ -55,10 +55,9 @@ describe("commands", () => {
     expect(app.itemById("i1")).toBeFalsy();
   });
 
-  it("flags anything in the Veracross sphere for confirmation", () => {
-    expect(preview("complete_task", { id: "b" }, app).veracross).toBe(true);
-    expect(preview("complete_task", { id: "a" }, app).veracross).toBe(false);
-    expect(preview("apply_changes", { changes: [{ command: "move_task", args: { id: "b", date: "2026-12-05" } }] }, app).veracross).toBe(true);
+  it("lists what a change will touch, for the preview card", () => {
+    expect(preview("complete_task", { id: "b" }, app).lines).toEqual(["Budget review"]);
+    expect(preview("apply_changes", { changes: [{ command: "move_task", args: { id: "b", date: "2026-12-05" } }] }, app).lines[0]).toContain("Budget review");
   });
 
   it("applies several changes and lists them in the preview", async () => {

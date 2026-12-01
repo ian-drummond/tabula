@@ -661,14 +661,20 @@ async function captureToInbox(text,day,sphere,dictated,preset,files){
   if(p.fuzzy&&item.kind!=="task"){item.date=p.fuzzy.date;item.datePrec=p.fuzzy.prec;item.dateText=p.fuzzy.label;if(p.fuzzy.approx)item.dateApprox=true}
   Object.keys(item).forEach(k=>item[k]===undefined&&delete item[k]);
   const prop=await addProp({kind:"add",date:item.date,src:{name:"Quick add",loc:dictated?"dictated":"typed"},capture:c&&c.id,original:raw0,guessKind:p.kind,ruleKey:"quick:"+p.kind,item,tagPeople:[...p.people.map(pfull),...p.unknown.filter(n=>!isIgnored(n))],tagColls:p.colls.map(cname),...(p.kind!=="event"?(()=>{const r=eventRefFor(p.text);return r?(r.event?{linkEvents:[r.event.id]}:{eventOffer:{title:r.phrase}}):{}})():{}),reason:"I read this as "+(p.kind==="event"?"an event":"a "+p.kind)+" because "+p.why+"."});
-  const rule=trustRule("quick:"+p.kind);
-  if(rule&&rule.on&&!p.unknown.filter(n=>!isIgnored(n)).length){await acceptProp(prop.id,1,{auto:true});toast("Filed as "+(p.kind==="event"?"an event":"a "+p.kind)+" (auto-file is on). Undo it from the Inbox, Filed for you.",5000);render();return}
   S.inboxTab="New";S.inboxFocus=prop.id;
-  const worthAi=S.sample&&c&&!preset;
-  toastGo(worthAi?"Saved to your Inbox. Reading it more closely…":"Saved to your Inbox as "+(p.kind==="event"?"an event":"a "+p.kind)+".","Review it",()=>{S.inboxFocus=prop.id;location.hash="#review";setTimeout(()=>{const e=document.querySelector('[data-pid="'+prop.id+'"]');if(e)e.scrollIntoView({block:"center"})},150)},12000);
+  const worthAi=S.sample&&c&&!preset,newPpl=p.unknown.filter(n=>!isIgnored(n)).length;
+  /* you picked the type yourself: no reading needed, so it is added at once (with Undo) unless it names someone new */
+  if(!worthAi&&preset&&directOn()&&!newPpl){await acceptProp(prop.id,1,{auto:true});addedToast([prop.id]);render();return}
+  if(worthAi)toast("Reading it…",8000);
+  else toastGo("Saved to your Inbox for review.","Review",()=>{S.inboxFocus=prop.id;location.hash="#review"},12000);
   render();
   if(worthAi)await reviseCapture(c.id,"",{quiet:true});
 }
+/* "Added: Call the plumber" with Undo and Edit, after something went straight in */
+function addedToast(pids){const ps=pids.map(id=>S.props.find(x=>x.id===id)).filter(Boolean),its=ps.map(p=>itemById(p.createdId)).filter(Boolean);if(!its.length)return;
+  const one=its[0],where=one.kind==="task"?(tday(one)===today()?" to Today":" for "+shortDate(tday(one))):one.kind==="event"?" on "+shortDate(one.date):"";
+  const m=its.length===1?"Added "+(one.kind==="note"?"a note":"a"+(one.kind==="event"?"n event":" task"))+where+": "+String(one.text).slice(0,60):"Added "+its.length+" items";
+  toastUndo(m,async()=>{for(const p of ps)await undoAuto(p.id,1);toast("Undone.")},()=>openItem(one.id))}
 /* the AI reads a capture again (optionally with the owner's correction) and replaces its pending proposals */
 async function reviseCapture(capId,fix,o){
   o=o||{};const cap=(S.caps||[]).find(k=>k.id===capId);if(!cap||!S.sample){if(!o.quiet)toast("AI is not available here.");return}
@@ -683,10 +689,12 @@ async function reviseCapture(capId,fix,o){
   if(!res||!(res.outputs||[]).length){if(!o.quiet||fix)toast("I couldn't re-read that. Your first reading is still in the Inbox.",5000);render();return}
   const keepFocus=old.find(p=>p.id===S.inboxFocus);
   for(const p of old){S.props=S.props.filter(x=>x.id!==p.id);await del("props",p.id)}
-  const r=await engineFile(res.outputs,{type:"quick",day:cap.day,src:cap.src||{name:"Quick add"},capture:cap.id,sphere:null,reason:fix?"Revised with your correction":"Read by AI from your entry",origText:cap.text,evIds:new Set(evs.map(e=>e.id))});
+  const r=await engineFile(res.outputs,{type:"quick",day:cap.day,src:cap.src||{name:"Quick add"},capture:cap.id,sphere:null,reason:fix?"Revised with your correction":"Read by AI from your entry",origText:cap.text,evIds:new Set(evs.map(e=>e.id)),noDirect:!!fix});
   if(keepFocus){const np=S.props.find(p=>p.capture===capId&&p.status==="pending");if(np)S.inboxFocus=np.id}
-  if(!r.n&&!r.auto){toast("Everything in it is already in your journal.",5000)}
-  else toast(r.n>1?"Split into "+r.n+" pieces for your review.":fix?"Updated.":"Done reading. One piece to review.",4000);
+  if(!r.n&&!r.auto){toast("Everything in it is already there.",5000)}
+  else if(r.auto&&!r.n)addedToast(r.autoIds||[]);
+  else if(fix)toast("Updated.",4000);
+  else toastGo((r.auto?r.auto+" added · ":"")+(r.n===1?"1 item in your Inbox for review":r.n+" items in your Inbox for review"),"Review",()=>{S.inboxTab="New";location.hash="#review";render()},12000);
   render();
 }
 async function acceptCapture(capId){const ps=S.props.filter(p=>p.capture===capId&&isNew(p));for(const p of ps)await acceptProp(p.id,1);toast("Confirmed "+ps.length);render()}
@@ -2377,12 +2385,13 @@ function propRow(p,tab,sel){
   if(tab==="New")acts=`<button data-act="pacc">Confirm</button><button class="lnk red" data-act="prej">Dismiss</button><span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="pedit" role="menuitem">Edit…</button><button data-act="psnzgo" data-v="tom" role="menuitem">Snooze Until Tomorrow</button><button data-act="psnzgo" data-v="mon" role="menuitem">Snooze Until Next Mon</button><button data-act="psnzgo" data-v="wk" role="menuitem">Snooze for a Week</button><hr><button data-act="prejign" role="menuitem" class="red">Dismiss and Ignore</button></div></span>`;
   else if(tab==="Snoozed")acts=`<span class="mute dsm">Back ${esc(shortDate(p.snoozeUntil))}</span><button data-act="prest">Move to New Now</button><button class="lnk red" data-act="prej">Dismiss</button>`;
   else if(tab==="Dismissed")acts=`<button data-act="prest">Restore to New</button>`;
-  else if(tab==="Filed for you")acts=`<span class="mute dsm">Auto-filed ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute dsm">(removed)</span>`}`;
-  else acts=`<span class="mute dsm">Added to your journal</span>`;
+  else if(tab==="Added for you")acts=`<span class="mute dsm">Added directly: ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute dsm">(removed)</span>`}`;
+  else acts=`<span class="mute dsm">Added</span>`;
   return`<div class="it prow${S.pOpen===p.id?" qopen":""}${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}">${tab==="New"?`<input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select">`:""}<div class="mid">${propTitleLine(p)}${metaBits||srcLink?`<div class="mute dsm">${esc(metaBits)}${srcLink}</div>`:""}${propExtras(p)}</div>${tab==="New"?propQuick(p):""}<div class="pact">${acts}</div></div>`}
 function pageReview(){
-  const tab=S.inboxTab||"New",sel=S.inboxSel=S.inboxSel||{},td=today();
-  const sets={New:inboxNew(),Snoozed:S.props.filter(p=>p.status==="snoozed"&&(p.snoozeUntil||"")>td),Dismissed:S.props.filter(p=>p.status==="rejected"),Confirmed:S.props.filter(p=>p.status==="accepted"&&!p.auto),"Filed for you":S.props.filter(p=>p.status==="accepted"&&p.auto)};
+  let tab=S.inboxTab||"New";const sel=S.inboxSel=S.inboxSel||{},td=today();
+  const sets={New:inboxNew(),Snoozed:S.props.filter(p=>p.status==="snoozed"&&(p.snoozeUntil||"")>td),Dismissed:S.props.filter(p=>p.status==="rejected"),Confirmed:S.props.filter(p=>p.status==="accepted"&&!p.auto),"Added for you":S.props.filter(p=>p.status==="accepted"&&p.auto)};
+  if(!sets[tab])tab=S.inboxTab="New";
   const grouped=tab==="New"||tab==="Snoozed";
   const kord=x=>({event:0,task:1,note:2})[(x.item&&x.item.kind)||"note"]??3,tmv=x=>{const m=timeMin(x.item&&x.item.time);return m==null?9999:m};
   const ps=sets[tab].slice().sort(grouped?(a,b)=>(a.date||"").localeCompare(b.date||"")||kord(a)-kord(b)||tmv(a)-tmv(b):(a,b)=>(b.created||0)-(a.created||0)).slice(0,grouped?9999:60);
@@ -2391,17 +2400,17 @@ function pageReview(){
     ...(tab==="New"?[]:[{l:"Show",c:quietBack("Inbox","",`data-act="itab" data-v="New"`)+`<span class="mute">${esc(tab)} · ${sets[tab].length}</span>`}]),
     {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}])+`
 `+trustPanel();
-  const qline=tab==="New"?quietLine(["Snoozed","Dismissed","Confirmed","Filed for you"].map(t=>[t,sets[t].length,`data-act="itab" data-v="${t}"`])):"",fin=x=>x+qline;
+  const qline=tab==="New"?quietLine(["Snoozed","Dismissed","Confirmed","Added for you"].map(t=>[t,sets[t].length,`data-act="itab" data-v="${t}"`])):"",fin=x=>x+qline;
   if(tab==="New"&&ps.length){const n=ps.filter(p=>sel[p.id]).length;h+=`<div class="panel bulkbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="iall" ${n===ps.length?"checked":""}> Select all</label><span class="mute">${n?n+" selected":ps.length+" waiting"}</span><span class="sp"></span>${n?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n}</button><button data-act="ibulk" data-v="snooze">Snooze ${n}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n}</button>`:""}</div></div>`}
-  if(!ps.length)return fin(h+`<p class="mute">${tab==="New"?"Inbox is clear. Nothing the AI, calendars or imports propose is written to your journal until you confirm it, unless you turned on an auto-file rule. Dismiss remembers your no; Snooze brings it back later.":"Nothing here."}</p>`);
+  if(!ps.length)return fin(h+`<p class="mute">${tab==="New"?"Inbox is clear. Captures the AI is sure about are added directly, with Undo; everything else waits here until you confirm it. It learns from what you confirm, change and dismiss. Dismiss remembers your no; Snooze brings it back later.":"Nothing here."}</p>`);
   const card=p=>{
     if(p.kind==="add"&&p.item)return propRow(p,tab,sel);
     let btns="";
     if(tab==="New")btns=`<button class="pri" data-act="pacc">Confirm</button>${p.item&&p.kind==="add"?`<button data-act="pedit">Edit</button>`:""}<button data-act="psnz">Snooze</button><button class="warn" data-act="prej">Dismiss</button>${p.item&&p.kind==="add"?`<button class="lnk" data-act="prejign" title="Dismiss, and never suggest this again">Dismiss and Ignore</button>`:""}`+(S.snzFor===p.id?`<span class="row" style="gap:var(--s1)"><span class="mute">until</span><button data-act="psnzgo" data-v="tom">Tomorrow</button><button data-act="psnzgo" data-v="mon">Next Mon</button><button data-act="psnzgo" data-v="wk">In a week</button></span>`:"");
     else if(tab==="Snoozed")btns=`<span class="mute">Back ${esc(shortDate(p.snoozeUntil))}</span><button data-act="prest">Move to New now</button><button class="warn" data-act="prej">Dismiss</button>`;
     else if(tab==="Dismissed")btns=`<button data-act="prest">Restore to New</button>`;
-    else if(tab==="Filed for you")btns=`<span class="mute">Auto-filed ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute">(removed)</span>`}`;
-    else btns=`<span class="mute">Added to your journal</span>`;
+    else if(tab==="Added for you")btns=`<span class="mute">Added directly: ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute">(removed)</span>`}`;
+    else btns=`<span class="mute">Added</span>`;
     return`<div class="panel prop${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}"><div style="display:flex;gap:10px;align-items:flex-start">${tab==="New"?`<input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} style="margin-top:var(--s1)">`:""}<div style="flex:1;min-width:0">${propBody(p)}</div></div>${clar(p,tab)}<div class="row" style="margin-top:var(--s2)">${btns}</div></div>`};
   if(tab==="New"){const bund=new Map(),rest=[];ps.forEach(p=>{const cp=p.capture&&(S.caps||[]).find(k=>k.id===p.capture&&k.type==="quick");if(cp){if(!bund.has(cp.id))bund.set(cp.id,{cp,list:[]});bund.get(cp.id).list.push(p)}else rest.push(p)});
     if(bund.size){h+=`<div class="gt">From your entries <span class="c">${bund.size}</span></div>`;
@@ -2446,7 +2455,7 @@ async function inboxBulk(v){
 }
 function pageReviewOld(){
   const ps=S.props.filter(p=>p.status==="pending").sort((a,b)=>(a.date||"").localeCompare(b.date||""));
-  let h=`<div class="row"><span class="mute">Nothing the AI, calendars or imports propose is written to your journal until you accept it.</span><span class="sp"></span>${ps.length?`<button class="pri" data-act="acceptall">Accept all ${ps.length}</button><button data-act="rejectall">Reject all</button><button data-act="dismissall">Dismiss all</button>`:""}</div>
+  let h=`<div class="row"><span class="mute">What the AI isn't sure about, and everything from calendars and imports, waits here until you confirm it.</span><span class="sp"></span>${ps.length?`<button class="pri" data-act="acceptall">Accept all ${ps.length}</button><button data-act="rejectall">Reject all</button><button data-act="dismissall">Dismiss all</button>`:""}</div>
   <p class="mute" style="margin:4px 0">Accept writes it. Reject remembers your no, so it is not proposed again. Dismiss just clears it from the queue.</p>`;
   if(!ps.length)return h+`<p>Queue is empty.</p>`;
   const byd=new Map();ps.forEach(p=>{const k=p.date||"—";if(!byd.has(k))byd.set(k,[]);byd.get(k).push(p)});
@@ -2476,7 +2485,7 @@ function pageData(){
   return googlePanel()+ignPanel()+`<div class="panel"><h2>Export everything</h2><div class="row"><button class="pri" data-act="exportzip">⬇ Download all (Markdown files + images, .zip)</button><button data-act="exportzipt">Without images</button></div>
   <p class="mute">A folder you can open as an Obsidian vault or read in any editor: one Markdown file per day, task, event, note, person and collection, each with YAML frontmatter and [[links]], plus your images, the original text of every import, and a complete backup file for restoring. ${le?"Last full export: "+esc(fmtDT(new Date(le).toISOString()))+".":"No full export yet."}</p>
   <div class="row"><button data-act="exportmd">One Markdown file</button><button data-act="exportjson">Full backup (.json)</button></div></div>
-  <div class="panel"><h2>Evernote (manual, optional)</h2><p class="mute">The journal keeps its own data and never writes to Evernote on its own. Use these only when you want to.</p>
+  <div class="panel"><h2>Evernote (manual, optional)</h2><p class="mute">Second Thoughts keeps its own data and never writes to Evernote on its own. Use these only when you want to.</p>
   <div class="row"><input id="evq" placeholder="Search Evernote notes to pull in" style="flex:1;min-width:180px"><button data-act="evsearch">Search</button></div><div id="evres"></div>
   <div class="row" style="margin-top:10px"><b>Push a month:</b><input id="snapm" placeholder="YYYY-MM" value="${monthOf(today())}" style="width:100px"><button data-act="snap">Create one Evernote note for that month</button></div></div>
   <div class="panel"><h2>Import</h2><p class="mute">Restore a full backup: the “Download all” .zip (includes images) or a .json backup. Records with the same id are overwritten; nothing else is deleted.</p><input type="file" id="jsonf" accept=".json,.zip"></div>
@@ -2663,7 +2672,7 @@ function render(){
 function paintContent(){
   const c=document.getElementById("content");document.body.dataset.view=S.view;
   let body="";
-  if(!S.ready&&!S.loadErr)body=`<p class="mute">Loading journal…</p>`;
+  if(!S.ready&&!S.loadErr)body=`<p class="mute">Loading…</p>`;
   else{
     switch(S.view){case"daily":body=pageDaily();break;case"month":body=pageMonth();break;case"year":body=pageYear();break;
       case"list":body=pageList(S.arg);break;case"people":body=entityList("person");break;case"events":body=entityList("event");break;case"colls":body=entityList("coll");break;
@@ -2900,7 +2909,13 @@ document.addEventListener("click",async e=>{
     case"togwhose":if(it){setWhose(it,whoseOf(it)==="other"?"mine":"other");await saveItem(it)}else if(id&&id.startsWith("p:")){const pr=S.props.find(x=>x.id===id.slice(2));if(pr&&pr.item){setWhose(pr.item,whoseOf({...pr.item,id})==="other"?"mine":"other");await save("props",pr);render()}}break;
     case"evfset":setEvf(el.dataset.k,el.dataset.v);break;
     case"duebtn":if(it){const v=el.dataset.v,t=today();it.due=v==="today"?t:v==="tomorrow"?addDays(t,1):v==="nextmon"?nextMon():v==="week"?addDays(weekStart(t),6):v==="next"?addDays(weekStart(t),13):v==="month"?ymd(new Date(pd(t).getFullYear(),pd(t).getMonth()+1,0)):null;await saveItem(it)}break;
-    case"capset":{openModal(`<h3 style="margin-top:0">Capture</h3><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_f" ${capFmtOn()?"checked":""}> Format and light edit everything I capture</label><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_e" ${capEnterOn()?"checked":""}> Enter saves a capture</label><p class="mute dsm">Every quick add and journal entry gets short paragraphs, bullets and lists, plus light fixes to grammar and spelling. Your exact words are always kept (the capture record and a copy on the note). With Enter off, Enter adds a new line and ⌘↩ or Ctrl+↩ saves.</p>${(()=>{const n=journalLoose().length;return n?`<p class="row" style="gap:var(--s2)"><span class="mute dsm" style="flex:1">${n} older journal ${n===1?"entry is":"entries are"} not in the Journal collection yet.</span><button id="cs_j">Add ${n===1?"It":"Them"}</button></p>`:""})()}<div class="row"><span class="sp"></span><button class="pri" id="cs_ok">Done</button></div>`);g("cs_f").onchange=()=>{S.maint.capFmt=g("cs_f").checked;saveMaint()};g("cs_e").onchange=()=>{S.maint.capEnter=g("cs_e").checked;saveMaint()};if(g("cs_j"))g("cs_j").onclick=async()=>{const L=journalLoose(),jc=await ensureEntity("colls","Journal");for(const it of L){it.colls=[...(it.colls||[]),jc];await saveItem(it)}closeModal();toastUndo("Added "+L.length+" to Journal.",async()=>{for(const it of L){it.colls=(it.colls||[]).filter(x=>x!==jc);await saveItem(it)}})};g("cs_ok").onclick=closeModal;break}
+    case"capset":{openModal(`<h3 style="margin-top:0">Capture</h3><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_f" ${capFmtOn()?"checked":""}> Format and light edit everything I capture</label><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_e" ${capEnterOn()?"checked":""}> Enter saves a capture</label><p class="mute dsm">Every capture gets short paragraphs, bullets and lists, plus light fixes to grammar and spelling. Your exact words are always kept (the capture record and a copy on the note). With Enter off, Enter adds a new line and ⌘↩ or Ctrl+↩ saves.</p>
+      <label style="display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s3)"><b>Add directly</b><select id="cs_d"><option value="confident" ${directOn()?"selected":""}>When the AI is sure (learns from you)</option><option value="never" ${directOn()?"":"selected"}>Never: everything goes to the Inbox</option></select></label>
+      <p class="mute dsm">A capture the AI is sure about is added straight away, with Undo; anything it has to work out goes to the Inbox. Confirming things unchanged makes it bolder for that kind of thing; changing, dismissing or undoing makes it ask more. Email, meeting transcripts and imports always go to the Inbox until you have confirmed a few unchanged.</p>
+      ${(()=>{const L=Object.entries((S.trust&&S.trust.learn)||{}).filter(([,v])=>v.ok||v.edit||v.no||v.undo).sort((a,b)=>(b[1].ok+b[1].edit+b[1].no)-(a[1].ok+a[1].edit+a[1].no)).slice(0,6);
+        return L.length?`<p class="mute dsm" style="margin-bottom:var(--s1)">What it has learned:</p><ul class="mute dsm" style="margin-top:0">${L.map(([k,v])=>`<li>${esc(engKeyLabel(k))}: ${v.th>=1?"always asks":"added when at least "+Math.round(v.th*100)+"% sure"} (${v.ok} confirmed as is, ${v.edit+v.no+v.undo} changed, dismissed or undone)</li>`).join("")}</ul><p><button class="lnk" id="cs_r">Start Learning Again</button></p>`:""})()}
+      ${(()=>{const n=journalLoose().length;return n?`<p class="row" style="gap:var(--s2)"><span class="mute dsm" style="flex:1">${n} older long ${n===1?"capture is":"captures are"} not in the Journal collection yet.</span><button id="cs_j">Add ${n===1?"It":"Them"}</button></p>`:""})()}<div class="row"><span class="sp"></span><button class="pri" id="cs_ok">Done</button></div>`);g("cs_f").onchange=()=>{S.maint.capFmt=g("cs_f").checked;saveMaint()};g("cs_e").onchange=()=>{S.maint.capEnter=g("cs_e").checked;saveMaint()};
+      g("cs_d").onchange=()=>{S.maint.directAdd=g("cs_d").value;saveMaint()};if(g("cs_r"))g("cs_r").onclick=async()=>{S.trust.learn={};await saveTrust();closeModal();toast("It will start learning again from what you do.")};if(g("cs_j"))g("cs_j").onclick=async()=>{const L=journalLoose(),jc=await ensureEntity("colls","Journal");for(const it of L){it.colls=[...(it.colls||[]),jc];await saveItem(it)}closeModal();toastUndo("Added "+L.length+" to Journal.",async()=>{for(const it of L){it.colls=(it.colls||[]).filter(x=>x!==jc);await saveItem(it)}})};g("cs_ok").onclick=closeModal;break}
     case"resync":resyncFromNote(el.dataset.id||id);break;
     case"unlink2":{const cur=S.items.find(i=>i.id===S.arg);if(cur&&it&&it.id!==cur.id&&await ask("Unlink “"+shortOf(it).slice(0,50)+"” from “"+shortOf(cur).slice(0,50)+"”? Both stay; only the link is removed.","Unlink")){for(const[a,b]of[[cur,it],[it,cur]]){a.events=(a.events||[]).filter(y=>y!==b.id);a.related=(a.related||[]).filter(y=>y!==b.id);await saveItem(a)}toast("Unlinked.")}break}
     case"rment":if(it){const e=el.dataset.ent,x=el.dataset.eid;if(e==="link")it.links=(it.links||[]).filter((_,n)=>n!==+x);else{const f=e==="person"?"people":e==="event"?"events":e==="rel"?"related":"colls";it[f]=(it[f]||[]).filter(y=>y!==x)}await saveItem(it)}break;
@@ -2986,7 +3001,7 @@ document.addEventListener("click",async e=>{
     case"gundo":undoGAuto(el.dataset.id);break;
     case"glook":openGLook(el.dataset.id);break;
     case"gconnect":{try{await window.tabulaGoogle.connect()}catch(e){toast("Couldn't start Google sign-in.")}break}
-    case"gdisc":{if(await ask("Disconnect Google? Nothing in your journal changes.","Disconnect")){try{await window.tabulaGoogle.disconnect();S.gs={connected:false};render()}catch(e){toast("Couldn't disconnect.")}}break}
+    case"gdisc":{if(await ask("Disconnect Google? Nothing in Second Thoughts changes.","Disconnect")){try{await window.tabulaGoogle.disconnect();S.gs={connected:false};render()}catch(e){toast("Couldn't disconnect.")}}break}
     case"unign":{await unignorePerson(el.dataset.k);render();break}
     case"cuign":{const pp=S.people.find(x=>x.id===el.dataset.id);if(pp&&await ask("Stop tracking "+pp.name+"? They are hidden from review and from people lists. Their tags on items stay.","Don't track")){pp.ignored=true;pp.reviewed=true;await save("people",pp);await ignorePerson(pp.name);S.cuCur=null;render()}break}
     case"pevno":{const pr=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid);if(pr){delete pr.linkEvents;delete pr.eventOffer;await save("props",pr);render()}break}
@@ -3804,7 +3819,7 @@ function openBackfill(d){
   <input type="file" id="b_f" accept=".txt,.md,.csv,.json,.vtt,.srt"><textarea id="b_t" class="bigta" placeholder="Paste text or a meeting transcript here…" style="margin-top:var(--s2)"></textarea>
   <div class="f" style="margin-top:8px"><label>Transcript</label><div><label><input type="checkbox" id="b_tr"> This is a meeting transcript</label> <span id="b_trh" class="mute"></span><div id="b_trev" style="display:none;margin-top:var(--s2)">Attach to <select id="b_ev" style="max-width:100%"></select></div></div>
   <label>Day</label><div><label><input type="checkbox" id="b_inf" checked> Work it out from the text (may span many days)</label><br><input type="date" id="b_d" value="${d}" disabled style="margin-top:var(--s1)"> <span class="mute">used when the text has no dates</span></div>
-  <label>Where it's from</label><input id="b_sn" placeholder="e.g. 2019 paper journal, Family log doc (optional)"><label>Where in it</label><input id="b_sl" placeholder="page 12, photo IMG_1234, timestamp (optional)"><label>Link</label><input id="b_su" placeholder="URL to the original or recording (optional)"></div>
+  <label>Where it's from</label><input id="b_sn" placeholder="e.g. 2019 paper notebook, Family log doc (optional)"><label>Where in it</label><input id="b_sl" placeholder="page 12, photo IMG_1234, timestamp (optional)"><label>Link</label><input id="b_su" placeholder="URL to the original or recording (optional)"></div>
   <div class="row" style="margin-top:8px"><button class="pri" id="b_go">${S.sample?"Review and split with AI":"Add for review"}</button><button id="b_c">Cancel</button></div>`,1);
   let fileNm="",manual=false,tm=null;
   const fillEv=()=>{const m=matchEvents(g("b_t").value,fileNm),seen=new Set();
@@ -3826,7 +3841,7 @@ function openBackfill(d){
 /* ---------- engine: one way to read any text and propose records ----------
    Every source (Capture/journal entry, meeting transcript, imported or pasted text, Evernote pull)
    goes through engineRun() (AI reads the text) and engineFile() (dedupe, trust rules, Inbox). */
-const ENG_SRC={journal:"journal entries",meeting:"meeting transcripts",import:"imported text",evernote:"Evernote notes",quick:"quick adds",email:"emails"};
+const ENG_SRC={journal:"long captures",meeting:"meeting transcripts",import:"imported text",evernote:"Evernote notes",quick:"quick captures",email:"emails"};
 const ENG_OUT={task:"Tasks",waiting:"Waiting-for items",event:"Events",note:"Notes"};
 const engKey=(type,kind,list)=>(ENG_SRC[type]?type:"import")+":"+(kind==="task"&&list==="waiting"?"waiting":kind);
 const engKeyLabel=k=>{const[a,b]=String(k).split(":");return(ENG_OUT[b]||b)+" from "+(ENG_SRC[a]||a)};
@@ -3901,18 +3916,33 @@ async function engineFile(outs,o){
     const p=await addProp({kind:"add",date,src:o.src,parent:o.parent||null,capture:o.capture||null,...(o.origText?{original:o.origText,guessKind:kind}:{}),srcType:o.type,ruleKey:key,quote,confidence:conf,dueGuess:kind==="task"&&!!item.due&&x.dueGuess!==false,
       reason:(o.reason||"From "+((o.src&&o.src.name)||"text"))+(kind==="task"&&x.list==="waiting"?" · waiting on "+(x.who||"someone"):"")+(x.uncertain?" · owner unclear, check":"")+(okDate(x.date)||kind!=="note"||o.day?"":" · day not found, check it"),
       ignoreGuess:(o.type==='meeting'||o.type==='evernote')?people.filter(n=>!engKnown(n)):[],...(kind!=="event"&&(item.events||[]).length?{linkEvents:item.events}:{}),...(kind!=="event"&&!(item.events||[]).length&&x.mentionsEvent?{eventOffer:{title:String(x.mentionsEvent).slice(0,100)}}:{}),tagPeople:people,tagEvents:[],tagColls:(Array.isArray(x.collections)?x.collections:[]).map(String).filter(Boolean).slice(0,4),item});
-    const rule=trustRule(key);
-    if(rule&&rule.on&&conf>=0.6&&!newPeople.length&&!/veracross/i.test(sphere)&&!x.uncertain){await acceptProp(p.id,1,{auto:true});r.auto++}else r.n++}
+    /* added directly when the AI is sure enough for this kind of thing; how sure is learned from what the owner does (learnFrom) */
+    if(directOn()&&!o.noDirect&&conf>=directTh(key)&&!newPeople.length&&!x.uncertain){await acceptProp(p.id,1,{auto:true});r.auto++;r.autoIds=(r.autoIds||[]).concat(p.id)}else r.n++}
   return r}
 async function saveCapture(text,o){if(!S.db)return null;const c={id:uid("k"),type:o.type,src:o.src||{},day:o.day||null,text:String(text).slice(0,900000),at:Date.now()};upsertLocal("caps",c);await save("caps",c);return c}
 async function finishCapture(c,r){c.result={n:r.n,auto:r.auto,dup:r.dup};await save("caps",c)}
 function engToast(r,lead,extra){
-  const bits=[];if(r.n)bits.push(r.n+" in your Inbox");if(r.auto)bits.push(r.auto+" filed for you");if(r.dup)bits.push(r.dup+" already there, skipped");if(extra)bits.push(extra);
+  const bits=[];if(r.auto)bits.push(r.auto+" added");if(r.n)bits.push(r.n+" in your Inbox for review");if(r.dup)bits.push(r.dup+" already there, skipped");if(extra)bits.push(extra);
   const m=(lead?lead+" · ":"")+(bits.join(" · ")||"nothing new to pull out");
-  if(r.n||r.auto)toastGo(m,r.n?"Review":"See filed",()=>{if(!r.n)S.inboxTab="Filed for you";location.hash="#review";render()},12000);else toast(m,5000)}
+  if(r.n)toastGo(m,"Review",()=>{S.inboxTab="New";location.hash="#review";render()},12000);
+  else if(r.auto)toastUndo(m,async()=>{for(const id of r.autoIds||[])await undoAuto(id,1);toast("Undone.")});
+  else toast(m,5000)}
+/* ---------- adding directly: learned from what the owner does ----------
+   Each kind of thing from each source ("a task from a quick capture") has a confidence bar. Something the AI is at least that
+   sure about is added at once, with Undo; anything less goes to the Inbox. Confirming a proposal unchanged lowers the bar a
+   little; editing it, dismissing it or undoing a direct add raises it. Quick and long captures start fairly trusting; email,
+   meeting transcripts and imports start at "always ask" and only loosen as you confirm them. Settings › Capture… turns it off. */
+const DIRECT_BASE={quick:.75,journal:.8};
+const directOn=()=>((S.maint&&S.maint.directAdd)||"confident")!=="never";
+function directTh(key){const L=((S.trust&&S.trust.learn)||{})[key];if(L&&typeof L.th==="number")return L.th;const b=DIRECT_BASE[String(key).split(":")[0]];return b==null?1:b}
+async function learnFrom(key,what){if(!key||!S.trust)return;S.trust.learn=S.trust.learn||{};
+  const L=S.trust.learn[key]=S.trust.learn[key]||{th:directTh(key),ok:0,edit:0,no:0,undo:0};
+  if(what==="ok"){L.ok++;L.th=Math.max(.6,L.th-.03)}else if(what==="edit"){L.edit++;L.th=Math.min(1,L.th+.05)}
+  else if(what==="no"){L.no++;L.th=Math.min(1,L.th+.05)}else if(what==="undo"){L.undo++;L.th=Math.min(1,L.th+.1)}
+  L.th=Math.round(L.th*100)/100;await saveTrust()}
 /* ---------- trust: review by default, auto-file only what Ian turns on ---------- */
-S.trust={rules:{},streak:{},declined:{},fixes:[]};
-async function loadTrust(){try{const d=await S.db.doc("meta/trust").get();if(d.exists){const x=d.data()||{};S.trust={rules:x.rules||{},streak:x.streak||{},declined:x.declined||{},fixes:x.fixes||[]}}}catch(e){}}
+S.trust={rules:{},streak:{},declined:{},fixes:[],learn:{}};
+async function loadTrust(){try{const d=await S.db.doc("meta/trust").get();if(d.exists){const x=d.data()||{};S.trust={rules:x.rules||{},streak:x.streak||{},declined:x.declined||{},fixes:x.fixes||[],learn:x.learn||{}}}}catch(e){}}
 /* ---------- ignored: tracked only so the app stops suggesting them ---------- */
 S.ign={people:{},items:{},orgs:{}};
 const ignKey=n=>String(n||"").trim().toLowerCase();
@@ -3944,27 +3974,19 @@ const trustRule=k=>S.trust.rules[k]||null;
 const TRUST_N=5;
 async function trustNote(p,what){
   const k=p&&p.ruleKey;if(!k)return;
-  if(what==="accept"&&!p.edited)S.trust.streak[k]=(S.trust.streak[k]||0)+1;else S.trust.streak[k]=0;
-  await saveTrust()}
+  await learnFrom(k,what==="accept"?(p.edited?"edit":"ok"):"no")}
 function trustSuggestion(){return Object.keys(S.trust.streak).find(k=>S.trust.streak[k]>=TRUST_N&&!(S.trust.rules[k]&&S.trust.rules[k].on)&&!S.trust.declined[k])||null}
 function trustWarning(){return Object.keys(S.trust.rules).find(k=>S.trust.rules[k].on&&(S.trust.rules[k].undos||0)>=3)||null}
 async function setRule(k,on){S.trust.rules[k]={...(S.trust.rules[k]||{}),on,at:Date.now(),undos:0};if(on)delete S.trust.declined[k];S.trust.streak[k]=0;await saveTrust();render()}
-async function undoAuto(pid){
+async function undoAuto(pid,quiet){
   const p=S.props.find(x=>x.id===pid);if(!p)return;
   const it=p.createdId&&S.items.find(i=>i.id===p.createdId);
   if(it){S.items=S.items.filter(i=>i.id!==it.id);S._m=null;await del("items",it.id)}
   p.status="rejected";p.undone=true;await save("props",p);
-  const r=p.ruleKey&&S.trust.rules[p.ruleKey];if(r){r.undos=(r.undos||0)+1;await saveTrust()}
-  toast("Undone. It won't be proposed again.");render()}
-function trustPanel(){
-  const sug=trustSuggestion(),warn=trustWarning();let h="";
-  if(sug)h+=`<div class="panel tsug"><b>Auto-file ${esc(engKeyLabel(sug).toLowerCase())}?</b> <span class="mute">You confirmed the last ${S.trust.streak[sug]} without changes.</span><div class="row" style="margin-top:var(--s2)"><button class="pri" data-act="trust" data-k="${esc(sug)}" data-v="on">Auto-file these from now on</button><button data-act="trust" data-k="${esc(sug)}" data-v="later">Not yet</button><button data-act="trust" data-k="${esc(sug)}" data-v="never">Don't ask again</button></div></div>`;
-  if(warn)h+=`<div class="panel tsug"><b>Turn off auto-filing for ${esc(engKeyLabel(warn).toLowerCase())}?</b> <span class="mute">You undid ${S.trust.rules[warn].undos} of them.</span><div class="row" style="margin-top:var(--s2)"><button class="pri" data-act="trust" data-k="${esc(warn)}" data-v="off">Turn off</button><button data-act="trust" data-k="${esc(warn)}" data-v="keep">Keep it on</button></div></div>`;
-  const on=ENG_KEYS.filter(k=>S.trust.rules[k]&&S.trust.rules[k].on).length;
-  h+=`<details class="sec trules"${S.trustOpen?" open":""}><summary>Auto-file rules <span class="mute">${on?on+" on":"all off: everything comes here for review"}</span></summary><div class="panel" style="padding:8px 14px">
-   <p class="mute dsm" style="margin:4px 0 8px">Off means it waits here for you. On means it is filed straight away and listed under “Filed for you” with Undo. Never auto-filed, whatever the rule: new people, the Veracross sphere, unclear owners, and anything the AI is unsure of.</p>
-   ${ENG_KEYS.map(k=>{const r=S.trust.rules[k]||{},st=S.trust.streak[k]||0;return`<label class="trow"><input type="checkbox" data-act="trustset" data-k="${esc(k)}" ${r.on?"checked":""}> <span>${esc(engKeyLabel(k))}</span><span class="mute dsm">${r.on?(r.undos?r.undos+" undone":""):st?st+" confirmed in a row":""}</span></label>`}).join("")}</div></details>`;
-  return h}
+  await learnFrom(p.ruleKey,"undo");
+  if(!quiet)toast("Undone. It won't be proposed again.");render()}
+/* the old per-source switch list is gone: learning (learnFrom) replaced it */
+function trustPanel(){return""}
 
 async function parseText(text,def,src){
   const fallback=def||today();const label=src.name||"Imported text";const type=/^Evernote/i.test(label)?"evernote":"import";
@@ -4469,7 +4491,7 @@ function openNew(kind,day,draftId){
   let pill=D.pill==="journal"?"auto":(D.pill||"auto");
   /* no "Journal entry" type: a long entry is a note, filed in the built-in Journal collection (decision 2026-12-01) */
   const P=[["auto","Auto"],["task","Task"],["event","Event"],["note","Note"]];
-  const PH={auto:"Type or dictate anything.\n\nA short line (“Starbucks 7–12 with Jen”) becomes a task, event or note. A longer entry is saved whole as a note in your Journal collection, then processed into events, tasks and notes.",task:"A task, due date, people…",event:"Event, date and time, people…",note:"A note or idea. Markdown works: - bullets, 1. numbers, ## headings.",journal:"Talk or type as long as you like. I'll save it whole, tag the people in it, then pull out events, tasks and notes for your Inbox."};
+  const PH={auto:"Type or dictate anything.\n\nA short line (“Starbucks 7–12 with Jen”) becomes a task, event or note. A longer entry is saved whole as a note in your Journal collection, then processed into events, tasks and notes.",task:"A task, due date, people…",event:"Event, date and time, people…",note:"A note or idea. Markdown works: - bullets, 1. numbers, ## headings."};
   openModal(`<div class="row" style="margin-bottom:6px;gap:var(--s3)"><div class="seg capask"><button type="button" class="on" aria-pressed="true">Capture</button><button type="button" data-act="toask">Ask</button></div><span class="sp"></span>${draftBtn(D.id)}<button type="button" id="cap_x" class="lnk" aria-label="Close and keep as a draft">${ic("close")}</button></div>
   <div class="cap-pills" id="cap_p">${P.map(([v,l])=>`<button type="button" data-p="${v}" class="${pill===v?"on":""}">${l}</button>`).join("")}</div>
   <textarea id="cap_t" placeholder="${esc(PH[pill])}" autocomplete="off"></textarea>
@@ -4501,7 +4523,7 @@ function openNew(kind,day,draftId){
     ta.placeholder=PH[pill];const sk=matchMedia("(pointer:coarse)").matches?"":capEnterOn()?"Enter saves":/Mac|iPhone|iPad/.test(navigator.platform||"")?"⌘↩ saves":"Ctrl+↩ saves";
     g("cap_n").textContent=[w?w+" word"+(w===1?"":"s"):"",t.trim()&&saved?"Draft saved":"",sk].filter(Boolean).join(" · ");
     g("cap_ok").textContent=S.sample?"Save and Process":jr?"Save entry":"Add";
-    g("cap_h").textContent=!t.trim()?"You can also tap the microphone key on your keyboard to dictate.":jr?(S.sample?"Saved whole in your Journal. Events, tasks and notes in it go to your Inbox.":"Saved whole in your Journal."):pill==="auto"?"Quick add: I'll work out whether it's a task, event or note.":"";
+    g("cap_h").textContent=!t.trim()?"You can also tap the microphone key on your keyboard to dictate.":jr?(S.sample?"Saved whole as a note (in the Journal collection), then processed: what I'm sure of is added, the rest goes to your Inbox.":"Saved whole as a note (in the Journal collection)."):pill==="auto"?"I'll work out whether it's a task, event or note. If I'm sure, it's added straight away, with Undo.":"";
     g("cap_raw").style.display=(t.trim()&&jr&&S.sample)?"":"none"};
   if(D.text){ta.value=D.text;saved=true}
   refresh();
@@ -4528,27 +4550,27 @@ async function captureJournal(text,o){
   const raw=text;if(capFmtOn()&&S.sample){toast("Formatting and saving…",4000);text=await formatLight(text)}
   const day=o.day||today(),first=text.split("\n")[0].replace(/^#+\s*/,"").trim();
   const sent=(first.match(/^(.{12,90}?[.!?])(\s|$)/)||[])[1];
-  const title=sent||(first.slice(0,70)+(first.length>70?"…":""))||"Journal entry";
-  const it={id:uid("i"),kind:"note",text:title,detail:text,date:day,sphere:o.sphere||DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),history:[],journal:true,...(text!==raw?{original:raw}:{}),src:{name:"Journal entry",loc:o.dictated?"dictated":"typed"}};if(o.files&&o.files.length)it.files=o.files;
+  const title=sent||(first.slice(0,70)+(first.length>70?"…":""))||"Capture";
+  const it={id:uid("i"),kind:"note",text:title,detail:text,date:day,sphere:o.sphere||DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),history:[],journal:true,...(text!==raw?{original:raw}:{}),src:{name:"Capture",loc:o.dictated?"dictated":"typed"}};if(o.files&&o.files.length)it.files=o.files;
   if(day===today())it.loggedAt=localIso();
   try{const jc=await ensureEntity("colls","Journal");if(!it.colls.includes(jc))it.colls.push(jc)}catch(_){}
   await saveItem(it);await autoTag(it);
-  if(!o.ai){toast("Saved in your Journal");return}
+  if(!o.ai){toast("Saved as a note in your Journal collection.");return}
   toast("Saved. Processing it into events, tasks and notes…",30000);
   const lo=addDays(day,-10),hi=addDays(day,45);
   const evs=V().filter(i=>i.kind==="event"&&i.date>=lo&&i.date<=hi).slice(0,120);
   let res=null;
   try{res=await engineRun({type:"journal",text,day,events:evs,what:"a spoken or typed journal entry"})}
-  catch(e){toast("Saved. Processing didn't work ("+((e&&e.code)||"error")+"), but the entry is safe.",6000);return}
+  catch(e){toast("Saved. Processing didn't work ("+((e&&e.code)||"error")+"), but the note is safe.",6000);return}
   res=res||{outputs:[]};
   if(res.title)it.text=res.title.slice(0,100);
   if(!o.sphere&&SPHERES.includes(res.sphere))it.sphere=res.sphere;
   const known=new Set(it.people||[]);(res.people||[]).forEach(n=>{const l=String(n).toLowerCase();const p=S.people.find(x=>x.name.toLowerCase()===l);if(p)known.add(p.id)});it.people=[...known];
-  const r=await engineFile(res.outputs,{type:"journal",day,taskOnDue:true,src:{name:"Journal entry",loc:it.text},parent:it.id,sphere:it.sphere,evIds:new Set(evs.map(e=>e.id)),reason:"From your journal entry “"+it.text+"”"});
+  const r=await engineFile(res.outputs,{type:"journal",day,taskOnDue:true,src:{name:"Capture",loc:it.text},parent:it.id,sphere:it.sphere,evIds:new Set(evs.map(e=>e.id)),reason:"From your capture “"+it.text+"”"});
   it.events=[...new Set([...(it.events||[]),...r.matched])];
   await saveItem(it);
   const m=new Set(r.matched).size;
-  engToast(r,"Entry saved",m?"linked to "+m+" existing event"+(m===1?"":"s"):"");
+  engToast(r,"Saved as a note",m?"linked to "+m+" existing event"+(m===1?"":"s"):"");
 }
 document.addEventListener("mousedown",e=>{if(e.target.closest&&e.target.closest(".nedit .tb button,.mdbar button"))e.preventDefault()});
 document.addEventListener("keydown",e=>{
@@ -4596,7 +4618,7 @@ function askState(){if(S.ask)return S.ask;const A=window.tabulaAssistant;if(!A)r
   S.ask={log:[],pending:{},busy:false};
   const ui={text:m=>askLog(`<div class="ab">${askMd(m)}</div>`),error:m=>askLog(`<div class="ab aerr">${esc(m)}</div>`),
     busy:(on,w)=>{S.ask.busy=on;const b=g("ask_busy");if(b){b.hidden=!on;b.textContent=w?"Looking up "+w.toLowerCase()+"…":"Thinking…"}const go=g("ask_go");if(go)go.disabled=on},
-    confirm:c=>new Promise(res=>{const id=uid("k");S.ask.pending[id]=res;askLog(`<div class="acard" data-k="${id}"><div class="ak">${c.veracross?"Touches the Veracross sphere. ":""}Nothing changes until you confirm</div><div class="av">${esc(c.summary||c.title)}</div>${c.lines.length?`<ul>${c.lines.slice(0,40).map(l=>`<li>${esc(l)}</li>`).join("")}</ul>`:""}<div class="row acbtn"><button class="pri" data-ok="${id}">Confirm</button><button data-no="${id}">Not Now</button></div></div>`)}),
+    confirm:c=>new Promise(res=>{const id=uid("k");S.ask.pending[id]=res;askLog(`<div class="acard" data-k="${id}"><div class="ak">Nothing changes until you confirm</div><div class="av">${esc(c.summary||c.title)}</div>${c.lines.length?`<ul>${c.lines.slice(0,40).map(l=>`<li>${esc(l)}</li>`).join("")}</ul>`:""}<div class="row acbtn"><button class="pri" data-ok="${id}">Confirm</button><button data-no="${id}">Not Now</button></div></div>`)}),
     done:(t,u)=>{askLog(`<div class="adone">${ic("check")}<span>${esc(t)}</span>${u?`<button class="lnk" data-act="askundo">Undo</button>`:""}</div>`);render()}};
   S.ask.conv=new A.Conversation(window.tabulaBridge,send,ui);return S.ask}
 function openAsk(text,listen){
@@ -4631,7 +4653,7 @@ function openAsstSettings(){const m=(S.maint&&S.maint.asstMode)||"bulk";
   openModal(`<h3 style="margin-top:0">Assistant</h3><p class="mute dsm">The assistant looks things up and opens pages at once. Changes you ask for by name run at once and can be undone.</p>
   <label class="row" style="gap:var(--s2)"><input type="radio" name="am" value="bulk" ${m!=="always"?"checked":""}> Ask before changes to several items, or ones that are hard to undo (recommended)</label>
   <label class="row" style="gap:var(--s2)"><input type="radio" name="am" value="always" ${m==="always"?"checked":""}> Ask before every change</label>
-  <p class="mute dsm">Anything in the Veracross sphere always asks first. Open it with the speech-bubble button, ⌘K or Ctrl+K, by pressing Enter in Search, or by holding the + button on a phone.</p>
+  <p class="mute dsm">Open it with the speech-bubble button, ⌘K or Ctrl+K, by pressing Enter in Search, or by holding the + button on a phone.</p>
   <div class="row"><span class="sp"></span><button class="pri" id="as_ok">Done</button></div>`);
   g("mbox").querySelectorAll("input[name=am]").forEach(r=>r.onchange=()=>{S.maint.asstMode=r.value;saveMaint()});g("as_ok").onclick=closeModal}
 /* ⌘K or Ctrl+K opens Ask anywhere; Enter in a search box asks the question */
@@ -4735,7 +4757,7 @@ async function boot(){
   route();
   const use=async n=>{try{return await window.claude.use(n)}catch(e){return null}};
   S.db=await use("db");
-  if(!S.db){S.loadErr="Database unavailable in this view — open the journal in Claude to use it.";render();return}
+  if(!S.db){S.loadErr="The database isn't available here. Reload, or sign in again.";render();return}
   [S.sample,S.mcp,S.dl,S.dict,S.assets,S.trash,S.asst]=await Promise.all([use("sample"),use("mcp"),use("downloads"),use("dictation"),use("assets"),use("trash"),use("assistant")]);
   if(S.trash)setTimeout(()=>S.trash.purgeOlder(30).catch(()=>{}),20000);
   subscribe();subscribeDrafts();
