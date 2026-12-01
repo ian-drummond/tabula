@@ -46,5 +46,10 @@ async function start() {
   });
 })();
 
+// installed to the home screen: the service worker keeps the app's own files on the device (public/sw.js)
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}
+
 // sign-out for the app's Data page
 (window as unknown as { tabulaSignOut: () => Promise<void> }).tabulaSignOut = async () => { await supabase.auth.signOut(); location.reload(); };

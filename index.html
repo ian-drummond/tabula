@@ -7,7 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Second Thoughts">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
 <title>Second Thoughts</title>
 <script>(function(){try{var a=JSON.parse(localStorage.getItem("tabula-appearance")||"{}"),r=document.documentElement,D={classic:["system","soft"],codex:["newyork","paper"],dusk:["newsreader","soft"]},p=D[a.palette]?a.palette:"classic";r.setAttribute("data-palette",p);if(a.mode==="light"||a.mode==="dark")r.setAttribute("data-theme",a.mode);var ac=a.accent||"rubric";if(ac!=="theme")r.setAttribute("data-accent",ac);var f=a.font&&a.font!=="theme"?a.font:D[p][0];if(f!=="system")r.setAttribute("data-font",f);r.setAttribute("data-surface",a.surface&&a.surface!=="theme"?a.surface:D[p][1]);if(a.size&&a.size!=="m")r.setAttribute("data-size",a.size)}catch(e){}})()</script>
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
@@ -978,6 +979,8 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
  #modal:has(.askbox){align-items:flex-end}
  #modal .box.askbox{max-width:none;height:88vh;height:88dvh;border-radius:var(--r4) var(--r4) 0 0}
 }
+/* motion: respect the system's Reduce Motion setting everywhere */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 /* quiet counts: set-aside things as one line at the end of a list (docs/DESIGN.md) */
 .quiet{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);margin:var(--s4) 0;color:var(--ink2);font-size:var(--t-small)}
 .quiet .lnk{color:var(--ink2);font-weight:400;font-size:var(--t-small)}
