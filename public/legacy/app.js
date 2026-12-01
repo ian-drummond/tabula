@@ -38,7 +38,7 @@ const ICON={
  expand:'<path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/>',
  fwd:'<path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5"/>'
 };
-Object.assign(ICON,{resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2.5 4h7M2.5 8h5M2.5 12h3"/><path d="M12 3v9.5M12 12.5l-2-2.2M12 12.5l2-2.2"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
+Object.assign(ICON,{unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2.5 4h7M2.5 8h5M2.5 12h3"/><path d="M12 3v9.5M12 12.5l-2-2.2M12 12.5l2-2.2"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
 function ic(n,c){return`<svg class="ic${c?" "+c:""}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]||""}</svg>`}
 function sphLabel(sp){return`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>${esc(sphName(sp))}`}
 function sphName(sp){return String(sp).replace(/^[\p{Extended_Pictographic}️‍\s]+/u,"")||String(sp)}
@@ -371,7 +371,7 @@ function itemRow(it,o){
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
    ${keyThumb(it)}<div class="rt">${heldDone(it)?`<button class="lnk undo-i" data-act="undone" data-id="${esc(it.id)}">Undo</button>`:""}${S.fields.due?duePill(it):""}</div>
-   <span class="ac"><button class="lnk" data-act="star" title="Priority" aria-label="Priority">${ic("bang")}</button><button class="lnk" data-act="popout" title="Open full page">⧉</button>${isOpen(it)?`<button class="lnk" data-act="qmig" title="Migrate to ${tday(it)<today()?"today":"tomorrow"}">↪</button>`:""}<button class="lnk" data-act="edit" title="Open">✎</button></span></div>`;
+   <span class="ac">${S._unlinkFor?`<button class="lnk" data-act="unlink2" title="Unlink from this page" aria-label="Unlink from this page">${ic("unlink")}</button>`:""}<button class="lnk" data-act="star" title="Priority" aria-label="Priority">${ic("bang")}</button><button class="lnk" data-act="popout" title="Open full page">⧉</button>${isOpen(it)?`<button class="lnk" data-act="qmig" title="Migrate to ${tday(it)<today()?"today":"tomorrow"}">↪</button>`:""}<button class="lnk" data-act="edit" title="Open">✎</button></span></div>`;
 }
 /* ---------- list / table / board with filters ---------- */
 function itemsView(items,key,defGroup,opts){
@@ -706,7 +706,7 @@ function evRow(it,o){o=o||{};
   const open=S.expanded[it.id],has=it.detail&&it.detail.trim(),c=cleanTitle(it),dl=o.detail||"normal";
   const show=has&&!open&&!o.nonotes&&dl!=="compact"&&S.detailMode!=="none";
   const glyph=leadIcon(it);
-  const acs=`<span class="ac"><button class="lnk" data-act="popout" title="Open full page">⧉</button><button class="lnk" data-act="edit" title="Open">✎</button></span>`;
+  const acs=`<span class="ac">${S._unlinkFor?`<button class="lnk" data-act="unlink2" title="Unlink from this page" aria-label="Unlink from this page">${ic("unlink")}</button>`:""}<button class="lnk" data-act="popout" title="Open full page">⧉</button><button class="lnk" data-act="edit" title="Open">✎</button></span>`;
   if(it.sensitive&&!(open&&S.reveal[it.id]))return maskRow(it,glyph,acs);
   const ims=o.imgs?imgsOf(it.id):[],th=ims.length?(ims.find(m=>m.id===it.thumb)||ims[0]):null;
   const full=dl==="full"&&!open;
@@ -2569,7 +2569,7 @@ function docPage(x){
     ${k==="event"?expHtml(x,{meetOnly:1}):""}
    </div>
    <section class="doc-linked"><h2>${k==="event"?"Notes and items for this event":"Linked here"} <span class="c">${linked.length}</span>${k==="event"?`<button class="lnk" data-act="newnote" data-id="${id}">New Note</button>`:""}</h2>
-    ${linked.length?(k==="event"?itemsView(linked,"evl-"+x.id,""):linked.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")):`<p class="mute">Nothing linked yet. Add people, events or related items in Details.</p>`}</section>
+    ${(()=>{S._unlinkFor=x.id;try{return linked.length?(k==="event"?itemsView(linked,"evl-"+x.id,""):linked.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")):`<p class="mute">Nothing linked yet. Add people, events or related items in Details.</p>`}finally{S._unlinkFor=null}})()}</section>
   </article>`;
 }
 document.addEventListener("keydown",e=>{
@@ -2855,6 +2855,7 @@ document.addEventListener("click",async e=>{
     case"togwhose":if(it){setWhose(it,whoseOf(it)==="other"?"mine":"other");await saveItem(it)}else if(id&&id.startsWith("p:")){const pr=S.props.find(x=>x.id===id.slice(2));if(pr&&pr.item){setWhose(pr.item,whoseOf({...pr.item,id})==="other"?"mine":"other");await save("props",pr);render()}}break;
     case"evfset":setEvf(el.dataset.k,el.dataset.v);break;
     case"duebtn":if(it){const v=el.dataset.v,t=today();it.due=v==="today"?t:v==="tomorrow"?addDays(t,1):v==="nextmon"?nextMon():v==="week"?addDays(weekStart(t),6):v==="next"?addDays(weekStart(t),13):v==="month"?ymd(new Date(pd(t).getFullYear(),pd(t).getMonth()+1,0)):null;await saveItem(it)}break;
+    case"unlink2":{const cur=S.items.find(i=>i.id===S.arg);if(cur&&it&&it.id!==cur.id&&await ask("Unlink “"+shortOf(it).slice(0,50)+"” from “"+shortOf(cur).slice(0,50)+"”? Both stay; only the link is removed.","Unlink")){for(const[a,b]of[[cur,it],[it,cur]]){a.events=(a.events||[]).filter(y=>y!==b.id);a.related=(a.related||[]).filter(y=>y!==b.id);await saveItem(a)}toast("Unlinked.")}break}
     case"rment":if(it){const e=el.dataset.ent,x=el.dataset.eid;if(e==="link")it.links=(it.links||[]).filter((_,n)=>n!==+x);else{const f=e==="person"?"people":e==="event"?"events":e==="rel"?"related":"colls";it[f]=(it[f]||[]).filter(y=>y!==x)}await saveItem(it)}break;
     case"ptfilt":S.pf=S.pf||{};S.pf.ptype=el.dataset.v;paintContent();break;
     case"ptog":el.classList.toggle("on");break;
@@ -3759,7 +3760,7 @@ Existing events near that date (id|date|time|title):
 ${evl||"(none)"}
 Existing collections: ${JSON.stringify(colls)}
 ${ENG_GUIDE[type]}${fixEx?"\nHow the owner corrected earlier readings of similar entries (learn from these):\n"+fixEx:""}
-Rules for every output: when the writer is vague about when something happened (a year, a season, a month, \"around 2011\"), set \"date\" to YYYY or YYYY-MM and add \"datePrec\":\"year|month|season\", \"dateText\":\"their words\" and \"dateApprox\":true when they say around; copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted.
+Rules for every output: link an existing event (\"match\" or \"events\") only when the text is clearly about that same occasion; never link because of a shared topic, word or person alone; when unsure, leave it unlinked. When the writer is vague about when something happened (a year, a season, a month, \"around 2011\"), set \"date\" to YYYY or YYYY-MM and add \"datePrec\":\"year|month|season\", \"dateText\":\"their words\" and \"dateApprox\":true when they say around; copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted.
 Return JSON {"title":"short descriptive title for the whole text, max 8 words","sphere":"best sphere or null","people":["people mentioned, full name if known"],"outputs":[{"kind":"task|event|note","list":"next|waiting|someday or empty","text":"title line","detail":"Markdown, verbatim where it comes from the text, or empty","date":"YYYY-MM-DD or null","due":"YYYY-MM-DD or null","dueGuess":true,"time":"e.g. 7:00 AM-12:00 PM, or empty","sphere":"one of the spheres or null","people":["names"],"who":"for waiting tasks the owner's name as spoken, else empty","uncertain":false,"match":"id of an existing event when this output IS that event, else empty","events":["ids of existing events it relates to"],"collections":["existing or sensible new collection names"],"quote":"…","confidence":0.8}]}. If there is nothing, return an empty outputs list.\n\nTEXT:\n${chunks[ci]}`);
     if(!out)continue;
     if(ci===0){res.title=String(out.title||"").trim();res.sphere=SPHERES.includes(out.sphere)?out.sphere:null}
