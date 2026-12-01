@@ -49,5 +49,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   rule changed. Never fix one record or one phrase and stop.
 
 - One small change per pull request, so each is easy to check and to undo.
+- **Claude merges its own pull requests.** For every change, Claude opens a pull request itself (no need to be asked), waits
+  for the CI check to pass, and merges it (`gh api -X PUT repos/ian-drummond/tabula/pulls/<n>/merge`). Never ask the owner to
+  merge or to go to GitHub. If CI fails, fix it first; if a merge is refused, say so once and what is needed.
+  (`.claude/settings.json` allows these commands.)
 - Nothing touches existing user data without a backup first.
 - Words: "process" is the AI reading a capture and proposing items ("Save and Process"); "sort" is only for ordering a list. See `docs/DESIGN.md` Copy.

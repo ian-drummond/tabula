@@ -480,13 +480,24 @@ function nameClash(t,idx,len,p){
   const bad=w=>w&&!toks.includes(w.toLowerCase())&&!NAMESKIP.test(w);
   return !!((before&&bad(before[1]))||(after&&bad(after[1])));
 }
+/* Is this match really a name? (docs/product/capture-examples.md) A one-word name must be written as a proper noun (capital
+   first letter), must not be part of a contraction ("I don't" is not Don), and a name that is also an everyday word
+   (Will, Mark, May, Grant…) does not count at the start of a sentence ("Will you…", "Mark the date"). Full names
+   ("don humpton") still match in any case. t is plain text or escaped HTML; st/len locate the match. */
+const NAMEWORDS=new Set("will mark may june april august rose joy hope faith grace bill art pat sue don jack frank rich chase drew gene guy ray sky summer autumn dawn amber ruby pearl iris lily daisy holly ivy mercy sunny dale glen reed wade cliff rob carol bob penny sandy dusty rusty buck hunter grant earl major king page lane bud wes ben".split(" "));
+function nameHit(t,st,len){const w=t.slice(st,st+len);if(/\s/.test(w))return true;
+  if(w[0]===w[0].toLowerCase())return false;
+  if((/^(['’]|&#39;)[a-z]/i.test(t.slice(st+len,st+len+6))&&!/^(['’]|&#39;)s(?![a-z])/i.test(t.slice(st+len,st+len+7)))||/(['’]|&#39;)$/.test(t.slice(Math.max(0,st-5),st)))return false;
+  if(NAMEWORDS.has(w.toLowerCase())&&!/^(['’]|&#39;)s(?![a-z])/i.test(t.slice(st+len,st+len+7))){const pre=t.slice(0,st).replace(/(["“(\s]|&quot;)+$/,"");if(pre===""||/[.!?:;\n]$/.test(pre))return false}
+  return true}
 function findPeople(t,ctx){const ids=[],hits=[];
   nameTerms().forEach(([n,id])=>{const re=new RegExp("(^|[^A-Za-z])("+reEsc(n)+")(?![A-Za-z])","ig");let m;
     while((m=re.exec(t))){const st=m.index+m[1].length,en=st+n.length;
+      if(!nameHit(t,st,n.length)){if(re.lastIndex<=m.index)re.lastIndex=m.index+1;continue}
       if(!/\s/.test(n)){const p=S.people.find(x=>x.id===id);if(p&&nameClash(t,st,n.length,p))continue}
       hits.push({st,en,id});if(re.lastIndex<=m.index)re.lastIndex=m.index+1}});
   hits.forEach(h=>{if(ids.includes(h.id))return;if(hits.some(o=>o.id!==h.id&&o.st<=h.st&&o.en>=h.en&&(o.en-o.st)>(h.en-h.st)))return;ids.push(h.id)});
-  const am=ambigTokens();Object.keys(am).forEach(tok=>{const re=new RegExp("(^|[^A-Za-z])("+reEsc(tok)+")(?![A-Za-z])","ig");let m,ok=false;while((m=re.exec(t))){const after=t.slice(m.index+m[0].length);if(!/^\s+[A-Z][a-z]{2,}/.test(after)||/^\s+(and|the|but|said|told|asked|wants|called|will|was|is)\b/i.test(after)){ok=true;break}}
+  const am=ambigTokens();Object.keys(am).forEach(tok=>{const re=new RegExp("(^|[^A-Za-z])("+reEsc(tok)+")(?![A-Za-z])","ig");let m,ok=false;while((m=re.exec(t))){if(!nameHit(t,m.index+m[1].length,tok.length))continue;const after=t.slice(m.index+m[0].length);if(!/^\s+[A-Z][a-z]{2,}/.test(after)||/^\s+(and|the|but|said|told|asked|wants|called|will|was|is)\b/i.test(after)){ok=true;break}}
     if(ok&&!am[tok].some(id=>ids.includes(id)||((ctx&&ctx.people)||[]).includes(id))){const id=pickPerson(tok,am[tok],t,ctx);if(id&&!ids.includes(id))ids.push(id);else if(!id&&ctx&&ctx.unresolved)ctx.unresolved.push({tok,ids:am[tok]})}});return ids}
 function linkTerms(it,raw){
   const terms=new Map();
@@ -495,7 +506,9 @@ function linkTerms(it,raw){
   [...(it.events||[]),...(it.related||[])].forEach(id=>{const o=S.items.find(x=>x.id===id);if(!o)return;const t=cleanTitle(o).t;[t,shortOf(o)].forEach(n=>{n=String(n||"").trim();if(n.length>=6&&!/[&<>"']/.test(n))terms.set(n.toLowerCase(),(o.kind==="event"?"event:":"item:")+id)})});
   const h=esc(raw);if(!terms.size)return h;
   const keys=[...terms.keys()].sort((a,b)=>b.length-a.length).map(reEsc);
-  return h.replace(new RegExp("(^|[^A-Za-z])("+keys.join("|")+")(?![A-Za-z])","gi"),(m,pre,t)=>pre+`<a class="tl" data-go="${esc(terms.get(t.toLowerCase()))}">${t}</a>`);
+  return h.replace(new RegExp("(^|[^A-Za-z])("+keys.join("|")+")(?![A-Za-z])","gi"),(m,pre,t,off,all)=>{const go=terms.get(t.toLowerCase());
+    if(/^person:/.test(go)&&!nameHit(all,off+pre.length,t.length))return m;
+    return pre+`<a class="tl" data-go="${esc(go)}">${t}</a>`});
 }
 const WDLOW=["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
 const MNL3=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
