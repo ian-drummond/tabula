@@ -3,6 +3,7 @@ One line per decision, newest first. Rules the code must follow go in AGENTS.md;
 
 | Date | Decision | Detail |
 |---|---|---|
+| 2026-12-01 | "This week" means the calendar week (the app's Sunday to Saturday week). A sweep suggests moving parked tasks toward a day, week or month that fits, and moving slipped tasks out (next month, then Someday). Suggestions only. | `fitFind` in `public/legacy/app.js` |
 | 2026-11-30 | The sphere of a calendar event or capture is guessed by several signals voting (calendar name and past confirmations, attendees, wording like past items, keywords), shown as the reason on the row, and learned from what the owner confirms. Existing Inbox proposals are re-checked once and on every sweep, except rows the owner set by hand. | `guessSphere` in `public/legacy/app.js` |
 | 2026-11-30 | No separate interview or timeline feature: a long dictation is a note that stays as written and is read by the AI, with everything derived linked to it. Timeline, cards, board, list and table are layouts of one standard related-items view for any object. "Find more about this" is a menu item (not a new button) that runs a focused sweep for one object. | `docs/product/smart-capture-and-sweeps.md` |
 | 2026-11-30 | Fixes from a single wrong example change the general logic (AI guide, rules, learning) and add a row to `docs/product/capture-examples.md`. Every auto capture now goes through the AI re-read, with the owner's past corrections as examples, and wide event search for linking. | `AGENTS.md` |

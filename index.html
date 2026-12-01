@@ -888,6 +888,20 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
  #modal .box{width:100%!important;max-width:100%!important;max-height:calc(100vh - 20px);overflow:auto;border-radius:14px 14px 0 0}
 }
 @media (max-width:700px) and (display-mode:standalone){#top{padding-top:calc(10px + env(safe-area-inset-top))}}
+
+/* dropdowns, menus and pickers share one set of paddings (docs/DESIGN.md, Dropdowns) */
+select{padding:var(--s2) var(--s3);border:1px solid var(--sep);border-radius:var(--r2);background-color:var(--surface);color:var(--ink);font:inherit;font-size:var(--t-small);line-height:1.3}
+.menu{padding:var(--s1)}
+.menu>button,.menu>a{padding:var(--s2) var(--s3);gap:var(--s2);border-radius:var(--r2)}
+.menu hr{margin:var(--s1) var(--s2)}
+.pickmenu{padding:var(--s1);border-radius:var(--r3);min-width:min(360px,calc(100vw - 32px));max-width:calc(100vw - 32px)}
+.pickmenu div{padding:var(--s2) var(--s3);border-radius:var(--r2);gap:var(--s3)}
+.pickmenu input{margin:var(--s1)}
+.selmenu .opt{padding:var(--s2) var(--s3);border-radius:var(--r2)}
+.daysecs>.sec{min-width:0}.daysecs>.sec.full{grid-column:1/-1}.sec.over{outline:2px dashed var(--accent);outline-offset:2px;border-radius:var(--r3)}
+.grip{cursor:grab;color:var(--ink3);display:inline-flex;align-items:center;margin-right:var(--s2);border-radius:var(--r1)}.grip:hover,.grip:focus-visible{color:var(--ink)}.grip .ic{width:14px;height:14px}
+.tsortbar{display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap;margin:var(--s2) 0;padding:var(--s2) var(--s3);border:1px solid var(--sep);border-radius:var(--r3)}
+.star.prio .ic{width:13px;height:13px;vertical-align:-2px;stroke-width:2.2}
 </style>
 </head>
 <body>

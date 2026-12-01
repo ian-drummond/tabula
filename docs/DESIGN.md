@@ -92,6 +92,26 @@ Sensitive and Archive.
 - **Every list row** is the same component: checkbox or type icon, title, one line of metadata, optional
   trailing date or thumbnail. Hover actions appear on hover only.
 
+## Dropdowns, menus and pickers
+
+One set of paddings everywhere. Added after a review found closed dropdowns cramped and menus inconsistent.
+
+- Controls and menu rows use `--s2` (8) above and below and `--s3` (12) at the sides. A menu has `--s1` (4) inside it. Rows round with
+  `--r2`, the menu with `--r3`. A native select gets the same padding and a hairline border.
+- A menu's footer actions are small plain links at the right ("New", "Edit"), never wide buttons, and never repeat the noun.
+- A picker (people, collections, related items) is never wider than the screen. It opens at least 360 wide and shifts left to fit.
+- Any new popup must reuse these classes; a one-off padding is a bug.
+
+## Icons over buttons
+
+- A control that is set once or used rarely (sort, group, done at the bottom, sweep, rearrange) is an icon button with a
+  tooltip and an `aria-label`, or sits in a small popover that an icon opens. It is never a wide labelled button on the page.
+  Text stays on primary actions and on the few buttons that carry a count (Review).
+- **Priority on a task is an exclamation-mark icon**, never a star and never the word "Priority". Stars mean main events.
+- Sorting and grouping tasks belong to the Tasks panel (its sort icon), not to the View panel.
+- Today's sections (Events, Tasks, Notes) can be rearranged: drag the grip in the section title, or focus it and press an arrow
+  key. The order is remembered on the device.
+
 ## Writing
 
 - One Markdown editor for all text: notes, descriptions, meeting summaries, About sections, event write-ups.
