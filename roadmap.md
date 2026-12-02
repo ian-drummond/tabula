@@ -19,14 +19,11 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - On the iPhone: Share › Add to Home Screen, so the app opens full screen.
 
 ## 2. Next product work (in order)
-0. Tags (`docs/product/plan-tags.md`, approved 2026-12-02): steps 1 to 4, organizations' tags and 5a done; all steps done (5b reshaped). Left: Needs a look in the tag manager, rules editing, filing items under groups.
-1. Phase 0: remove leftover old-name mentions (README `tabula-data`, preview URL).
-2. 2.2 more tests: `firstJson`, `importZip.ts`, the `db` adapter, the backup format (`npm test` exists; dictation and commands are covered).
-3. Backup of image and attachment files from Supabase Storage (records are backed up daily; files are not). Owner to decide.
-4. 1.4 Stop two devices overwriting each other; 2.3 migrations tracked with `supabase/config.toml`; 2.4 Dependabot.
+1. Phase 0: the README's preview URL still names the old Vercel project (`tabula-git-…`); rename the Vercel project, then the URL.
+4. 2.3 migrations tracked with `supabase/config.toml`; 2.4 Dependabot.
 5. Assistant: stream answers; commands for people, organizations, collections, Find More and meeting summaries; server-side
    transcription if Safari dictation stays unreliable (needs a speech service and key: owner's call).
-6. Phase 4: offline editing (local copy, queued edits, reconnect). The app shell and captures already work offline. Not before 1.4.
+6. Phase 4: offline editing (local copy, queued edits, reconnect). The app shell and captures already work offline. 1.4 (two devices) is done, so this can start.
 
 ## 3. Not built yet
 - Select mode in the Cards and Table layouts (checkboxes show in List and Board only). Drag a task, note or event onto a

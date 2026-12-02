@@ -69,3 +69,5 @@ Remove a line when fixed.
 - "The assistant isn't reachable": the app now says whether the `assistant` function is not deployed or failed before answering. Deploy with `supabase functions deploy assistant`, and run the `ai_usage` migration (roadmap §1).
 - The daily backup (`second-thoughts-data`) was tested only against a stand-in for Supabase; its first real run is when the owner adds the secrets. It doesn't back up image and attachment files in Storage. A scheduled GitHub job pauses after 60 days without repository activity; the daily commit (the manifest's date changes) keeps it active.
 - Converting a calendar event to a task or note keeps its title and day, so the next calendar pull still recognises it and doesn't re-propose it. A task converted from an event has no time (the time is kept aside in `was.event`).
+- Two devices: settings records (`meta/…`) are still last-write-wins, and a field both devices changed keeps the later save's value (the toast's Undo restores the other). The catch-up after waking fetches at most 10,000 changed records.
+- "Needs a look" Leave is stored per device (localStorage), so another device may show the same suggestion again.
