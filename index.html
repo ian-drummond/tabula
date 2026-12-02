@@ -805,6 +805,11 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
 .ctlh .tbtn{display:inline-flex;align-items:center;gap:6px}
 .ctlh .tbtn .ic{width:15px;height:15px}
 @media(max-width:700px){.ctlh .ctlq{flex:1;min-width:0}.ctlh .tbtn span{display:none}}
+/* the tag manager's tree (Library › Tags) */
+.tgrow>.mid{flex:1;min-width:0}
+.tgrow .tgchev{width:var(--s5);flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.tgrow .tgchev .ic{transition:transform .12s}.tgrow .tgchev.open .ic{transform:rotate(90deg)}
+.tgrow.tgbefore{box-shadow:inset 0 2px 0 var(--accent)}.tgrow.tgafter{box-shadow:inset 0 -2px 0 var(--accent)}
 .ctlp>.ctlr{border-top:0}
 .ctlp>.ctlr.fx,.ctlp>.ctlr.cv{display:none;margin-top:8px;padding:10px 12px;background:var(--surface2);border-radius:var(--r3)}
 .ctlp.fopen>.ctlr.fx,.ctlp.vopen>.ctlr.cv{display:flex}

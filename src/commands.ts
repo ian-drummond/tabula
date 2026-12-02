@@ -12,7 +12,7 @@
   The legacy app (public/legacy/app.js) hands its functions over as `window.tabulaBridge` once it has loaded.
 */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { tagsOf, pathOf, findTag, hasTag, type Catalog } from "./tags";
+import { tagsOf, pathOf, findTag, hasTag, moveProblem, type Catalog } from "./tags";
 export type Kind = "read" | "navigate" | "change" | "risky";
 export type Bridge = Record<string, any>;
 export type Snap = { coll: string; id: string; data: Record<string, unknown> | null };
@@ -271,6 +271,37 @@ export const COMMANDS: Command[] = [
       const p = app.mergeProposalItems(keep, drop);
       await app.mergeItemsInto(keep, drop, { title: a.title || p.title, detail: a.detail ?? p.detail, day: a.date || p.day, time: p.time, sphere: p.sphere }, { quiet: true });
       return { summary: "Merged " + label(drop) + " into " + label(keep) };
+    },
+  },
+  {
+    id: "move_tag", title: "Move a tag", kind: "change",
+    description: "Move a tag (a sphere, a collection or a group) inside another tag in the same branch, e.g. Gordon College into Work. Only organizes the tag tree; no item changes.",
+    input: { type: "object", properties: { tag: str("The tag to move, by name or path."), into: str("The tag to put it in, by name or path (e.g. Spheres for the top of the sphere branch).") }, required: ["tag", "into"] },
+    touches: (a, app) => { const cat = catOf(app), t = cat && findTag(a.tag, cat), p = cat && findTag(a.into, cat); return t && p ? (cat!.children.get(p.id) || []).concat(t.id).map((id) => ["tags", id] as [string, string]) : []; },
+    async run(a, app) {
+      const cat = catOf(app);
+      if (!cat || typeof app.tagMove !== "function") throw new Error("Tags aren't available here");
+      const t = findTag(a.tag, cat), p = findTag(a.into, cat);
+      if (!t) throw new Error("No tag named " + a.tag);
+      if (!p) throw new Error("No tag named " + a.into);
+      const why = moveProblem(t.id, p.id, cat);
+      if (why) throw new Error(why);
+      await app.tagMove([t.id], p.id);
+      return { summary: "Moved “" + t.name + "” into “" + p.name + "”" };
+    },
+  },
+  {
+    id: "create_tag", title: "Add a tag", kind: "change",
+    description: "Add a tag inside another: a collection (under Collections), a sphere (under Spheres), or a group that organizes the tags inside it (type group).",
+    input: { type: "object", properties: { name: str("The new tag's name."), into: str("Where it goes, by name or path; default Collections."), type: str("leaf (a collection or sphere items can be filed in) or group.", { enum: ["leaf", "group"] }) }, required: ["name"] },
+    async run(a, app) {
+      const cat = catOf(app);
+      if (!cat || typeof app.tagCreate !== "function") throw new Error("Tags aren't available here");
+      const p = a.into ? findTag(a.into, cat) : cat.byId.get("root:collections");
+      if (!p) throw new Error("No tag named " + a.into);
+      const id = await app.tagCreate(a.name, p.id, a.type === "group" ? "group" : "leaf");
+      if (!id) throw new Error("Couldn't add “" + a.name + "” (it may already exist)");
+      return { summary: "Added “" + a.name + "” in “" + p.name + "”" };
     },
   },
   {

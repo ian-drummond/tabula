@@ -19,7 +19,7 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
 ## Layout and navigation
 
 - **Sidebar** has four fixed sections that don't grow with your data: Today, Inbox and Review at the top;
-  Lists (Tasks, Next actions, Waiting for, Someday, saved lists); Library (Notes, People, Events, Collections,
+  Lists (Tasks, Next actions, Waiting for, Someday, saved lists); Library (Notes, People, Events, Tags,
   Images); Spheres (each opens Tasks filtered to that sphere). Individual people, events and collections belong
   on their Library pages, not in the sidebar. A Settings menu at the foot holds Appearance, Account, Data &
   export, Archived and Task report.
@@ -177,12 +177,33 @@ controls per organization). Applies to people and collections now, and to organi
   the event's details and archives the note. Merge or Link With… is in every task, note and event's … menu.
 - All of it is available as commands (`link_items`, `merge_tasks`, `merge_items`), so the assistant can do the same.
 
+## Tags (Library › Tags)
+
+Spheres, collections and group tags are one tree (`docs/product/plan-tags.md`). Library › Tags replaces Library › Collections in
+the sidebar; the Collections page is still there, one click away (the Collections branch, or a collection's own page).
+
+- **The header bar** as on every list: Search tags, Select, Filter, View (Tree or Table; Columns and Map come later).
+- **Tree:** the branches Spheres (one per item) and Collections (many per item) in bold, each with its rule as the row's second line;
+  tags indented under their parent, with an arrow to fold a tag that has tags inside it. Each row: the sphere's color dot, the
+  collections icon or the tag icon for a group, the name, its item count (including everything inside it), and its type. The …
+  menu (hover) holds Move To…, New Tag Inside…, Rename…, Merge With… (collections), and Delete Group… or Archive in red.
+- **Drag and drop:** drop on the middle of a tag to move inside it, on its top or bottom edge to reorder. Dropping a collection on
+  another collection asks first: Move Inside (primary) or Merge…. Every move ends with Undo. A tag stays in its own branch until
+  the tags migration; the toast says so.
+- **Select** gives the sticky bar: Move To… (primary), Merge… (two or more collections), Cancel.
+- **New Tag** (the top bar's New) asks for a name, where it goes, and its type: a sphere or collection (items can be filed in it)
+  or a group (organizes the tags inside it). Spheres are capped at 12; groups are not.
+- **Groups only organize for now.** Items can't be filed under a group until the migration (step 4); filters and counts already
+  include everything inside a group.
+- Opening a tag: a collection opens its page; a sphere opens Tasks filtered to it; a group or branch folds or unfolds.
+- Commands: `move_tag`, `create_tag`, `merge_collections`.
+
 ## Collections
 
 A collection is a tag: any task, note or event can be in several collections, and a collection can hold all three. Collections
 have no types (removed at the owner's request, 2026-12-02); the collections themselves are the grouping.
 
-- **The Collections page** is built like a task list: the header bar with Search collections, **Filter** (Holds tasks, notes or
+- **The Collections page** (reached from Tags › Collections) is built like a task list: the header bar with Search collections, **Filter** (Holds tasks, notes or
   events; Sphere; Dynamic or fixed) and **View** (List, Cards or Table; Group by what it holds, month of latest item, or dynamic or
   fixed; Sort by most items, name, latest item or newest). Rows are standard list rows: the collections icon, the name and count,
   one metadata line ("2 tasks, 1 note · latest Fri, Dec 4 · Dynamic"). No emoji, no second New button (the top bar has New

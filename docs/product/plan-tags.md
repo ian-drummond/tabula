@@ -219,10 +219,14 @@ built from the app's existing pieces: the header bar, standard rows, Select and 
 1. **Done 2026-12-02. Read layer, no data change.** Add `tagsOf(item)`, which builds tags from today's `sphere` and `colls`, and route
    `fieldVals`, filters, chips, grouping and the commands through it. Tests cover it. This is the large refactor, and it can't
    lose anything.
-2. **Tag store and the tag manager.** Add the `tags` records, rules, shortcuts, the picker and `#`, and Library › Tags (Tree
+2. **Done 2026-12-02 (first part). Tag store and the tag manager.** Built: `tags` records (placement and group tags), Library ›
+   Tags with Tree and Table, drag to move or reorder, Select › Move To… and Merge…, New Tag, Rename, Delete Group, a one-time
+   offer to arrange spheres into Work and Personal, commands `move_tag` and `create_tag`. Left for 2b: the picker, `#`, rules
+   editing and shortcuts. Original plan: Add the `tags` records, rules, shortcuts, the picker and `#`, and Library › Tags (Tree
    and Table first; Columns and Map next). Make spheres and collections editable there. It writes to the old fields through an
    adapter until step 4.
-2b. **Tag manager, the rest.** Columns and Map layouts, drag and drop with the drop sheet, the details panel, keyboard, Needs a look.
+2b. **Tag manager, the rest.** The tag picker and `#` in text, rules editing, shortcuts, Columns and Map layouts, the details panel,
+   keyboard, Needs a look.
 3. **AI on the catalog.** Prompts use the catalog; answers are checked against it; signals replace the keyword regexes, the
    calendar and domain maps, and the person areas.
 4. **Migration (backup first).** Export a full backup automatically, then:
@@ -248,4 +252,4 @@ Roughly: steps 1, 2b and 3 are the large ones; 2 is medium; 4 to 6 are small but
 6. **Library › Tags** is the page's name.
 7. **Status, list, priority and mine-or-others stay fields.**
 
-Step 1 (the read layer) is built: `src/tags.ts`. Next: step 2, the tag store and the tag manager.
+Step 1 (the read layer) and the first part of step 2 (tag store and tag manager) are built. Next: 2b.

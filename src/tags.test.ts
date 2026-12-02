@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   buildCatalog, tagsOf, hasTag, tagsUnder, withTag, findTag, toLegacy, pathOf, ancestors, descendants, rulesFor, catalogText,
-  sphereTagId, ROOT_SPHERES, ROOT_COLLS, type Catalog,
+  sphereTagId, ROOT_SPHERES, ROOT_COLLS, counts, moveProblem, placeRecords, type Catalog, type TagRec,
 } from "./tags";
 
 const SPH = ["💼 Veracross", "🎓 Gordon College", "🏕️ Asbury Grove", "📚 Core Homeschool Learning", "🏠 Personal"];
@@ -75,5 +75,56 @@ describe("tags read layer", () => {
     expect(txt).toContain("- Spheres [pick at most one]");
     expect(txt).toContain("  - Reading: books to read");
     expect(txt).not.toContain("Old stuff");
+  });
+});
+
+describe("tags: stored placement (step 2)", () => {
+  const recs: TagRec[] = [
+    { id: "t-work", group: true, name: "Work", branch: ROOT_SPHERES, order: 0 },
+    { id: sphereTagId("💼 Veracross"), parent: "t-work" },
+    { id: sphereTagId("🎓 Gordon College"), parent: "t-work", order: 1 },
+    { id: sphereTagId("🏕️ Asbury Grove"), parent: sphereTagId("🏠 Personal") },
+    { id: "c2", parent: sphereTagId("🏠 Personal") }, // across branches: ignored
+    { id: "t-gone", group: true, name: "Gone", branch: ROOT_COLLS, deletedAt: 1 },
+  ];
+  const c2 = () => buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [{ id: "c-shows", name: "Shows" }, { id: "c2", name: "Reading" }], records: recs });
+
+  it("places spheres under group tags and other spheres, within their branch only", () => {
+    const c = c2();
+    expect(pathOf(sphereTagId("🎓 Gordon College"), c)).toBe("Spheres › Work › Gordon College");
+    expect(pathOf(sphereTagId("🏕️ Asbury Grove"), c)).toBe("Spheres › Personal › Asbury Grove");
+    expect(pathOf("c2", c)).toBe("Collections › Reading");
+    expect(c.byId.has("t-gone")).toBe(false);
+    expect(c.children.get(ROOT_SPHERES)?.[0]).toBe("t-work");
+  });
+
+  it("filters and counts include everything below a group", () => {
+    const c = c2(), items = [{ sphere: "💼 Veracross" }, { sphere: "🎓 Gordon College", colls: ["c2"] }, { sphere: "🏕️ Asbury Grove" }];
+    expect(hasTag(items[0], "t-work", c)).toBe(true);
+    expect(hasTag(items[2], "t-work", c)).toBe(false);
+    const n = counts(items, c);
+    expect(n.get("t-work")).toBe(2);
+    expect(n.get(sphereTagId("🏠 Personal"))).toBe(1);
+    expect(n.get(ROOT_SPHERES)).toBe(3);
+    expect(n.get("c2")).toBe(1);
+  });
+
+  it("refuses moves into itself, across branches or of a branch", () => {
+    const c = c2();
+    expect(moveProblem("t-work", sphereTagId("💼 Veracross"), c)).toMatch("inside itself");
+    expect(moveProblem("c2", "t-work", c)).toMatch("own branch");
+    expect(moveProblem(ROOT_SPHERES, "t-work", c)).toMatch("stay at the top");
+    expect(moveProblem("c-shows", "c2", c)).toBeNull();
+  });
+
+  it("works out new places and orders for a drop", () => {
+    const c = c2(), v = sphereTagId("💼 Veracross"), g = sphereTagId("🎓 Gordon College");
+    expect(placeRecords(g, v, "before", c)).toEqual([{ id: g, parent: "t-work", order: 0 }, { id: v, parent: "t-work", order: 1 }]);
+    const inside = placeRecords("c-shows", "c2", "inside", c);
+    expect(inside).toEqual([{ id: "c-shows", parent: "c2", order: 0 }]);
+    expect(placeRecords("c2", "t-work", "inside", c)).toMatch("own branch");
+    // a record that would make a loop is ignored
+    const loop = buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [], records: [...recs, { id: "t-work", group: true, name: "Work", branch: ROOT_SPHERES, parent: sphereTagId("💼 Veracross") }] });
+    expect(ancestors(sphereTagId("💼 Veracross"), loop).length).toBeLessThan(4);
   });
 });
