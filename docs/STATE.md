@@ -17,7 +17,8 @@ The one living status file. Rewrite at the end of every session that changes cod
 ## In progress
 - **Tags proposal (2026-12-02, owner's request):** `docs/product/plan-tags.md` merges spheres and collections into one tag object
   (kinds as top-level tags, nesting, many-to-many, AI reads one catalog). Based on an inventory of every use in the code and a
-  survey of 12 apps. Waiting on the owner's seven decisions; no code yet.
+  survey of 12 apps. Revised: any depth, rules on any tag, one home plus shortcuts, a full tag manager (Tree, Columns, Map,
+  Table; drag and drop; multi-select). Decision 1 settled; six left. No code yet.
 - **Collections, select anything, start dates (2026-12-02, owner's request from two screenshots).** One pull request, one commit per
   change so each can be reverted (Claude could not merge #37 itself: the permission check refused; see roadmap §1):
   1. Group-and-sort icon is three sliders (the arrow read as a sort-direction button).
