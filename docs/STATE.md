@@ -16,7 +16,7 @@ The one living status file. Rewrite at the end of every session that changes cod
 
 ## In progress
 - **Tags proposal (2026-12-02, owner's request):** `docs/product/plan-tags.md` merges spheres and collections into one tag object
-  (kinds as top-level tags, nesting, many-to-many, AI reads one catalog). Based on an inventory of every use in the code and a
+  (nesting, many-to-many, AI reads one catalog). Based on an inventory of every use in the code and a
   survey of 12 apps. Revised: any depth, rules on any tag, one home plus shortcuts, a full tag manager (Tree, Columns, Map,
   Table; drag and drop; multi-select). All seven decisions settled (owner chose the recommendations). Step 1 built: `src/tags.ts` (catalog, tagsOf, branches,
   one-per-item, find by name or path, catalog text for prompts) with tests; the app's filters, grouping and collection chips and
