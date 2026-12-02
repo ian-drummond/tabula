@@ -20,6 +20,9 @@ The one living status file. Rewrite at the end of every session that changes cod
     No Due Date; the Waiting or someday chip opens Next Action, Waiting For, Someday; Undo on each (`chipPop`, `dueMenu`,
     `listMenu` in `app.js`). The hover bar carries a copy of the due pill, since it covers the original.
   - Fixed: the empty thin bar under Today's header (the closed View panel).
+  - **Weekly review rows redone** (owner: "gross… big buttons with no differentiation"; "Got it" read as "I understand"): one
+    tinted main action, one quiet one, a … menu with an inline date picker, Undo on each (`wrApply`, `wrMore`). "Got it" is now
+    Complete; "Back to Next" is Do It Myself; the typed YYYY-MM-DD prompt is gone. Done steps show a check icon, not an emoji.
   - Built by three subagents in parallel worktrees and merged here; checked in demo mode (desktop; phone for parts). 121 tests.
 - **Earlier the same day (all merged):** Inbox cards grouped by source (#58); tags redesign (spheres are a field with their own
   page `#tags:spheres`, tags have no fixed top level, every tag has a full page `#tag:<id>` with views and settings, icons and
@@ -32,8 +35,8 @@ The one living status file. Rewrite at the end of every session that changes cod
   `docs/decisions.md`.
 
 ## Waiting on the owner (manual)
-See roadmap.md §1. The one that matters most: add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to the backup repo's secrets,
-then run Actions › Daily backup once.
+See roadmap.md §1. The daily backup's two secrets are parked: the owner said not to worry about backups for now (2026-12-02),
+so don't bring it up again unless they ask.
 
 ## Next, in order
 1. Owner tries today's work on the live app and the iPhone (roadmap §5). Fix what testing finds.
@@ -43,7 +46,7 @@ then run Actions › Daily backup once.
 5. Offered, not asked for yet: have the AI learn from the owner's Dismiss reasons in the Inbox.
 
 ## Known issues
-See docs/known-issues.md. Most important: the daily backup isn't running until the owner adds its two secrets; nothing built on
+See docs/known-issues.md. Most important: the daily backup isn't running (parked by the owner); nothing built on
 2026-12-01 or 12-02 has been tried on a real phone or against the live data.
 
 ## Working preferences (from the owner)

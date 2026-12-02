@@ -337,6 +337,10 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   dropdowns on the page.
 - **Review sheet** rows show the title, a line of metadata, then Done, Today and a … menu for the rest
   (Tomorrow, a date, priority, open, drop).
+- **Weekly review rows** use the Inbox card's action row: one main action (tinted), one quiet one, and a … menu with the rest and
+  an inline date picker; Undo on each. Loose ends: Do Today, Complete. Waiting for: Complete (they did it), Chased (check back in
+  a week); the menu has Check Back Tomorrow, Check Back Next Week, Check Back On (a date), Do It Myself, Drop. Someday: Make Next
+  Action. Never a row of big gray buttons, and never vague labels like "Got it": say what happens ("Complete").
 - **Every list row** is the same component: checkbox or type icon, title, one line of metadata, optional
   trailing date or thumbnail. Hover actions appear on hover only.
 - **Chips on a row edit their own field.** Clicking a task's due chip (the pill, "Overdue · …", "This week") opens a small
