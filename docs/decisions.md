@@ -3,6 +3,7 @@ One line per decision, newest first. Rules the code must follow go in AGENTS.md;
 
 | Date | Decision | Detail |
 |---|---|---|
+| 2026-12-02 | The item editor's Sphere select and Collections row become one Tags row with the shared picker. Fixed: the picker's search field cancelled every keystroke (its key handler returned false). | `docs/DESIGN.md` › Mentions |
 | 2026-12-02 | `#` in text links a tag by id (`#[Name](tag:id)`) and files the item; links show the current name. Auto-tagging no longer redraws the page while you type (it used to steal focus when a collection's name was typed). The `@` and `#` pickers replace the text back to the trigger character, not a length remembered from when the picker opened. | `docs/DESIGN.md` › Mentions |
 | 2026-12-02 | Tag manager details open in the right panel (the Inspector, until now tasks only), so the tree stays in view. Rules stay read-only until the migration. Map is three levels deep and only sphere dots are colored. | `docs/DESIGN.md` › Tags |
 | 2026-12-02 | Tags step 2 (first part): Library › Tags replaces Collections in the sidebar. Placement and group tags are stored in a new `tags` collection as an overlay on spheres and collections; items are untouched. Tags stay in their branch until the migration. Dropping a collection on a collection asks Move Inside or Merge. | `docs/DESIGN.md` › Tags |
