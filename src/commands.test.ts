@@ -68,4 +68,20 @@ describe("commands", () => {
     expect((r.data as { failed: string[] }).failed.length).toBe(1);
     expect(byId("apply_changes")?.kind).toBe("risky");
   });
+
+  it("links two items, and merges one task into another with the proposed title unless told otherwise", async () => {
+    const linked: string[][] = [], merged: unknown[][] = [];
+    app.linkItems = async (x: { id: string }, y: { id: string }) => { linked.push([x.id, y.id]); };
+    app.mergeProposal = () => ({ title: "Budget review (plumber)", detail: "", day: "2026-11-28", sphere: "💼 Veracross", star: false });
+    app.mergeTasksInto = async (...a: unknown[]) => { merged.push(a); };
+    await exec("link_items", { a: "a", b: "b" }, app);
+    expect(linked).toEqual([["a", "b"]]);
+    expect(byId("merge_tasks")?.kind).toBe("risky");
+    expect(preview("merge_tasks", { keep_id: "b", drop_id: "a" }, app).lines).toEqual(["Budget review", "Call the plumber"]);
+    await exec("merge_tasks", { keep_id: "b", drop_id: "a", date: "2026-12-03" }, app);
+    const [keep, drop, v, o] = merged[0] as [{ id: string }, { id: string }, { title: string; day: string }, { quiet: boolean }];
+    expect([keep.id, drop.id, v.title, v.day, o.quiet]).toEqual(["b", "a", "Budget review (plumber)", "2026-12-03", true]);
+    await expect(exec("merge_tasks", { keep_id: "b", drop_id: "b" }, app)).rejects.toThrow();
+    await expect(exec("merge_tasks", { keep_id: "b", drop_id: "c" }, app)).rejects.toThrow(/not a task/);
+  });
 });

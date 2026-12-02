@@ -3,6 +3,7 @@ One line per decision, newest first. Rules the code must follow go in AGENTS.md;
 
 | Date | Decision | Detail |
 |---|---|---|
+| 2026-12-02 | Tasks merge or link by dragging one onto another (desktop) or Merge or Link With… in the … menu (the twin, and the only way on a phone). The sheet offers Link or Merge; Merge shows an editable proposal first; the dropped-on task is kept, the other archived, Undo restores both. In the Timeline only the middle half of a row is a target, so reordering still works. | `docs/DESIGN.md` › Merging and linking |
 | 2026-12-02 | Phone Inbox rows show Confirm, Edit and Dismiss as buttons (swipes stay as twins); the row's explanation is one line and never lists why a sphere was guessed; forms in a sheet stack to one column. | `docs/DESIGN.md` › Phone |
 | 2026-12-01 | Editing a person or collection moves from the side panel to an edit mode on its own page: one column, labels above fields, quiet sections, empty optional fields behind "+" links, two-line organization entries with a How exact select, Done and Cancel (owner chose explicit saving, and email and phone always showing). Rare actions (Merge Into…, This Is Me, Archive) live in the … menu. | `docs/DESIGN.md` › Editing objects |
 | 2026-12-01 | Dates always show the day of the week and read naturally; no raw ISO dates or months in the interface. Empty sections on object pages (Photos first) shrink to one quiet line. | `docs/DESIGN.md` Copy; `shortDate`, `groupLabel`, `personPhotos` |

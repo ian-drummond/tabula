@@ -160,6 +160,18 @@ controls per organization). Applies to people and collections now, and to organi
 - **Rare and destructive actions stay in the More (…) menu**, never in the form: Merge Into…, This Is Me, Archive… (red).
 - The photo is changed from the avatar at the top of the form (Add Photo or Change Photo under it).
 
+## Merging and linking tasks
+
+- **Drag a task onto another** (a mouse or trackpad; the whole row is the target) and a sheet asks: **Link Them** (both stay, each
+  shows on the other's page) or **Merge…**. In the Timeline layout only the middle half of a row is a target; the top and bottom
+  quarters still reorder. The target row gets an accent outline while you hover.
+- **The twin** is **Merge or Link With…** in a task's … menu (a search sheet, with the most similar open tasks first). That is the
+  only way on a phone, where rows swipe and hold instead of dragging.
+- **Merge shows the result first**: a plain form with the proposed title, details (both, kept apart), day (the soonest of the open
+  ones), sphere and priority. Confirm with **Merge Tasks** (the one primary button). The task dropped on is kept; the other is
+  archived, so Undo brings both back. People, events, collections, links and history from both are kept.
+- Both are commands (`link_items`, `merge_tasks`), so the assistant can do the same.
+
 ## Controls
 
 - **Buttons:** Primary (filled accent, at most one per screen), Secondary (gray fill, no border),
