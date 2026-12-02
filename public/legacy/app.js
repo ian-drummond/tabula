@@ -198,7 +198,10 @@ async function applyMerge(p){
   await saveItem(keep);
 }
 function toastUndo(m,fn,editFn){const t=document.getElementById("toast");t.innerHTML=esc(m)+' <button id="tundo" style="margin-left:8px">Undo</button>'+(editFn?' <button id="tedit">Edit</button>':"");t.style.display="block";clearTimeout(toast.t);
-  document.getElementById("tundo").onclick=async()=>{t.style.display="none";await fn()};if(editFn)document.getElementById("tedit").onclick=()=>{t.style.display="none";editFn()};toast.t=setTimeout(()=>t.style.display="none",8000)}
+  document.getElementById("tundo").onclick=async()=>{t.style.display="none";await fn()};if(editFn)document.getElementById("tedit").onclick=()=>{t.style.display="none";editFn()};toast.t=setTimeout(()=>t.style.display="none",5000);
+  /* owner, 2026-12-02: it stayed too long. It closes after 5 seconds, or at the next click anywhere else. */
+  toastUndo.at=Date.now()}
+document.addEventListener("pointerdown",e=>{const t=document.getElementById("toast");if(!t||t.style.display==="none"||!t.querySelector("#tundo")||t.contains(e.target)||Date.now()-(toastUndo.at||0)<400)return;t.style.display="none"},true);
 function lastName(p){const n=String(p.name).trim().split(/\s+/);return(n.length>1?n[n.length-1]:n[0]).toLowerCase()}
 function firstName(p){return String(p.name).trim().split(/\s+/)[0].toLowerCase()}
 function personStats(p){
@@ -277,11 +280,14 @@ const aiSphere=v=>TG.resolveSphere(v,tagCat());
 /* what the AI is told about the spheres: the exact values to return and what each means, from the tags */
 function aiSphereText(){return TG.sphereChoices(tagCat()).map(x=>JSON.stringify(x.value)+(x.path!==x.name?" (under "+x.path.split(" › ").slice(0,-1).join(" › ")+")":"")+(x.definition?" = "+x.definition:"")).join("; ")}
 /* tags in the owner's own branches that the AI may suggest (Behavior › AI suggests tags from here) */
-function aiTagText(){const c=tagCat();
-  return c.tags.filter(t=>!t.parent&&!TG.isBuiltInRoot(t.id)&&t.rules&&t.rules.ai==="suggest-many").map(r=>{
-    const names=[...TG.descendants(r.id,c)].map(id=>c.byId.get(id)).filter(t=>t&&!t.archived).map(t=>t.name);
-    return names.length?r.name+(r.rules.perItem==="one"?" (one per item)":"")+": "+names.join(", "):""}).filter(Boolean).join("; ")}
-function aiCollText(){const c=tagCat();if((c.byId.get(TG.ROOT_COLLS).rules||{}).ai==="off")return"";return c.tags.filter(t=>t.legacy&&t.legacy.coll&&!t.archived).map(t=>t.name+(t.definition?" ("+t.definition.slice(0,80)+")":"")).join("; ")}
+/* the tags the AI may suggest: every tag it can file items under, except those set to "The AI may suggest it: off" (and the
+   tags inside them). Tags under a "one per item" rule say so. Kept short: name, where it sits, and its definition. */
+function aiTagNames(){const c=tagCat();if((c.byId.get(TG.ROOT_COLLS).rules||{}).ai==="off")return[];
+  const off=t=>[t.id,...TG.ancestors(t.id,c)].some(a=>{const r=c.byId.get(a);return r&&r.rules&&r.rules.ai==="off"});
+  return TG.treeOrder(c,TG.ROOT_COLLS).map(id=>c.byId.get(id)).filter(t=>t&&!t.archived&&TG.fileable(t.id,c)&&!off(t)).map(t=>{const own=TG.ruleOwner(t.id,c),par=t.parent&&t.parent!==TG.ROOT_COLLS?c.byId.get(t.parent).name:"";
+    return t.name+(par?" (in "+par+(own&&own!==t.id&&TG.rulesFor(t.id,c).perItem==="one"?", one per item":"")+")":"")+(t.definition?" ("+t.definition.slice(0,80)+")":"")})}
+function aiTagText(){return""}
+function aiCollText(){return aiTagNames().join("; ")}
 /* learning: confirming an item filed under a sphere records its calendar or email domain on that sphere's tag (and on no other) */
 async function tgLearnSignal(kind,value,sphere){const c=tagCat(),v=String(value||"").trim(),id=c.bySphere.get(sphere);if(!v||!id||!c.byId.has(id))return;
   if(TG.signalTag(kind,v,c)===id)return;const recs=[];
@@ -425,9 +431,6 @@ async function reopenTask(it){
   it.status="open";it.doneAt=null;await saveItem(it);
   const sp=S.spawned[it.id];if(sp){delete S.spawned[it.id];S.items=S.items.filter(i=>i.id!==sp);S._m=null;try{await del("items",sp)}catch(e){}paintContent()}
 }
-/* small labels on a row for each branch set to Show on rows (its Behavior): the item's tags in that branch */
-function rowTags(it){const c=tagCat(),roots=(c.children.get(null)||[]).filter(id=>{const r=c.byId.get(id).rules;return r&&r.show&&r.show.rows});if(!roots.length)return"";
-  return roots.map(r=>TG.tagsUnder(it,r,c).map(id=>{const t=c.byId.get(id);return t&&t.parent?`<span class="cb tgb" title="${esc(TG.pathOf(id,c))}">${t.color?`<i class="dot" style="background:${esc(t.color)}"></i>`:""}${esc(t.legacy&&t.legacy.sphere?sphName(t.legacy.sphere):t.name)}</span>`:""}).join("")).join("")}
 function itemRow(it,o){
   o=o||{};const k=it.kind||"task",st=it.status||"open",open=S.expanded[it.id];
   const lead=leadIcon(it);
@@ -441,7 +444,7 @@ function itemRow(it,o){
   if(it.sensitive&&!(open&&S.reveal[it.id]))return maskRow(it,lead,acs0);
   const sr=tselOn()&&tselRowOk(it);
   return`<div class="it ${k==="task"?st:""}${S.sel===it.id?" sel":""}${sr?" selrow"+(S.tsel.ids[it.id]?" picked":""):""}" data-id="${esc(it.id)}"${DRAGOK&&!it.sensitive&&!o.noDrag&&!sr?' draggable="true"':""}>${sr?`<input type="checkbox" class="tsb" data-act="tsel" ${S.tsel.ids[it.id]?"checked":""} aria-label="Select this ${k==="task"?"task":k==="event"?"event":"note"}">`:lead}
-   <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">🔒 </span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${left}${car}${lbadge(it)}${onEv}${rowTags(it)}</div>
+   <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">🔒 </span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${left}${car}${lbadge(it)}${onEv}</div>
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
    ${keyThumb(it)}<div class="rt">${heldDone(it)?`<button class="lnk undo-i" data-act="undone" data-id="${esc(it.id)}">Undo</button>`:""}${S.fields.due?duePill(it):""}</div>
@@ -1959,18 +1962,21 @@ function openCollMergePick(id){const me=S.colls.find(c=>c.id===id);if(!me)return
    One tree for spheres, collections and group tags (Work, Personal…). Drag a tag onto the middle of another to move it inside,
    onto its top or bottom edge to reorder; Select for Move To… and Merge…. Where a tag sits is stored in `tags` records; items
    are not touched until the migration (step 4), so a group only organizes for now. */
-/* Behavior: a branch's settings, in the details panel (docs/DESIGN.md › Tags). Spheres stay one per item: an item stores one sphere. */
-function tgBehavior(t,c){const id=esc(t.id),R=t.rules||{},sh=R.show||{},sph=t.id===TG.ROOT_SPHERES;
+/* a tag's settings (details panel, and the tag's own page): one per item for the tags inside it, the sidebar, the AI.
+   Spheres have none of these: every item has exactly one sphere, like a field (owner, 2026-12-02). */
+function tgSettings(t,c){const id=esc(t.id),R=t.rules||{},sh=R.show||{},kids=(c.children.get(t.id)||[]).length;
   const box=(k,on,label,hint)=>`<div style="margin-bottom:var(--s2)"><label class="row" style="gap:var(--s2);align-items:flex-start;flex-wrap:nowrap;cursor:pointer"><input type="checkbox" data-act="tgf" data-k="${k}" data-id="${id}" ${on?"checked":""}><span style="flex:1;min-width:0">${label}${hint?`<span class="mute dsm" style="display:block">${hint}</span>`:""}</span></label></div>`;
-  return`<div class="edf"><label>Behavior</label>
-   ${sph?`<div class="mute dsm" style="margin-bottom:var(--s2)">Each item has exactly one sphere.</div>`:`<div class="row" style="gap:var(--s2);margin-bottom:var(--s2)"><span>Items can have</span><select data-act="tgf" data-k="rperItem" data-id="${id}" aria-label="Items can have"><option value="many" ${R.perItem!=="one"?"selected":""}>any number of these tags</option><option value="one" ${R.perItem==="one"?"selected":""}>one of these tags</option></select></div>`}
-   ${box("rsidebar",!!sh.sidebar,"Show in the sidebar","Its tags appear under its own heading, two levels deep.")}
-   ${box("rrows",!!sh.rows,"Show on rows","A small label on each task and note row.")}
-   ${sph?"":box("rai",R.ai==="suggest-many","The AI suggests tags from here","When it reads a capture, it may file the item under one of these tags.")}
+  return`<div class="edf"><label>Settings</label>
+   ${box("rsidebar",!!sh.sidebar,"Show in the sidebar","Under Tags, with the tags inside it.")}
+   ${box("rai",R.ai!=="off","The AI may suggest it","When it reads a capture, it may add this tag (and the tags inside it) to what it files.")}
+   ${kids||R.perItem?`<div class="row" style="gap:var(--s2);flex-wrap:nowrap"><span style="white-space:nowrap">Tags inside it</span><select data-act="tgf" data-k="rule" data-id="${id}" aria-label="Tags inside it"><option value="" ${!R.perItem?"selected":""}>As above (${TG.rulesFor(t.parent,c).perItem==="one"?"one per item":"any number"})</option><option value="one" ${R.perItem==="one"?"selected":""}>One per item</option><option value="many" ${R.perItem==="many"?"selected":""}>Any number per item</option></select></div><div class="edhint">One per item: filing an item under one of them takes it out of the others (e.g. To Read, Reading, Read).</div>`:""}
   </div>`}
-const tgKind=t=>t.legacy&&t.legacy.sphere?"Sphere":t.legacy&&t.legacy.coll?"Collection":!t.parent?"Branch":TG.isBuiltInRoot(TG.rootOf(t.id,tagCat()))?"Group":"Tag";
+const tgKind=t=>t.legacy&&t.legacy.sphere?"Sphere":!t.parent?"Branch":TG.rootOf(t.id,tagCat())===TG.ROOT_SPHERES?"Group":"Tag";
 const tgselOn=()=>!!(S.tgsel&&S.tgsel.on&&S.view==="tags");
-function tgLead(t){if(t.legacy&&t.legacy.sphere)return`<span class="gl"><i class="dot" style="background:${tintFor("sphere:"+t.legacy.sphere)}"></i></span>`;return`<span class="gl">${ic(t.legacy&&t.legacy.coll?"colls":"tag")}</span>`}
+/* a tag's mark: its emoji if it has one, else its color as a dot, else the tag icon; a sphere shows its color */
+function tgIcon(t){if(t.legacy&&t.legacy.sphere)return`<i class="dot" style="background:${tintFor("sphere:"+t.legacy.sphere)}"></i>`;
+  if(t.icon)return`<span class="tgemo" aria-hidden="true">${esc(t.icon)}</span>`;if(t.color)return`<i class="dot" style="background:${esc(t.color)}"></i>`;return ic("tag")}
+function tgLead(t){return`<span class="gl">${tgIcon(t)}</span>`}
 function tgMenu(t){const b=(a,l,x)=>`<button data-act="${a}" data-id="${esc(t.id)}" role="menuitem"${x||""}>${l}</button>`;
   return`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(t.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">${b("tgmove","Move To…")}${b("tgnew","New Tag Inside…")}${b("tgrename","Rename…")}${t.legacy&&t.legacy.coll?b("cmergewith","Merge With…"):""}${t.group||(t.legacy&&t.legacy.coll)?`<hr>`+b(t.group?"tgdel":"carch",t.group?"Delete Group…":"Archive",' class="red"'):""}</div></span>`}
 /* Needs a look (Library › Tags): tags worth tidying. Collections with nothing in them (a week old or more), collections whose
@@ -1984,47 +1990,51 @@ function tgLook(c,n){const ok=tgLookOk(),out=[],week=Date.now()-7*864e5;
   by.forEach(L=>{if(L.length<2)return;const ids=L.map(t=>t.id).sort();out.push({key:"alike|"+ids.join(","),title:L.map(t=>t.name).join(" · "),why:"Names look alike",acts:`<button class="lnk" data-act="tglookmerge" data-ids="${esc(ids.join(","))}">Merge…</button>`})});
   c.tags.filter(t=>t.group&&!t.archived&&!(c.children.get(t.id)||[]).length&&!(n.get(t.id)||0)).forEach(t=>out.push({key:"grp|"+t.id,title:t.name,why:"Group with nothing inside",acts:`<button class="lnk red" data-act="tgdel" data-id="${esc(t.id)}">Delete Group…</button>`}));
   return out.filter(x=>!ok.has(x.key))}
+/* Library › Tags shows the tags (no fixed branches: what used to be Collections and the owner's branches are ordinary tags at the
+   top level). Spheres are a field, not tags (owner, 2026-12-02): they have their own page, #tags:spheres, with the same tools. */
 function pageTags(){
+  const sph=S.arg==="spheres",base=sph?TG.ROOT_SPHERES:TG.ROOT_COLLS;
   const c=tagCat(),n=TG.counts(V(),c),F=S.tgf=S.tgf||{mode:"tree"},q=(F.q||"").toLowerCase().trim(),sel=tgselOn()?S.tgsel.ids:null;
+  if(S.tgCur&&c.byId.has(S.tgCur)&&TG.rootOf(S.tgCur,c)!==base){S.tgCur=null;setTimeout(()=>paintInsp(true),0)}
   S.tgOpen=S.tgOpen||{};
   const match=id=>{const t=c.byId.get(id);return!!t&&!t.archived&&(!q||TG.pathOf(id,c).toLowerCase().includes(q))};
   const shown=id=>match(id)||[...TG.descendants(id,c)].some(match),isOpen_=id=>!!q||S.tgOpen[id]!==false;
   const rows=[];
   const walk=(id,d)=>{const t=c.byId.get(id);if(!t||t.archived||!shown(id))return;rows.push([t,d]);if(F.mode==="table"||isOpen_(id)){(c.children.get(id)||[]).forEach(k=>walk(k,d+1));
     if(F.mode!=="table")(c.shortcutsIn.get(id)||[]).forEach(k=>{const x=c.byId.get(k);if(x&&!x.archived&&match(k))rows.push([x,d+1,id])})}};
-  (c.children.get(null)||[]).forEach(r=>walk(r,0));
+  (c.children.get(base)||[]).forEach(r=>walk(r,0));
   S.tgshown=[...new Set(rows.filter(r=>!r[2]).map(([t])=>t.id).filter(id=>c.byId.get(id).parent))];
-  const total=c.tags.filter(t=>t.parent&&!t.archived).length;
-  let h=(sel?tgselBar():"")+`<div class="row"><span class="mute lsub">${total} tags in ${(c.children.get(null)||[]).length} branches${localStorage.getItem("bj_tghelp_no")?` · <button class="lnk" data-act="tghelp">How tags work</button>`:""}</span></div>
+  const total=[...TG.descendants(base,c)].filter(id=>!c.byId.get(id).archived).length;
+  let h=(sel?tgselBar():"")+`<div class="row"><span class="mute lsub">${sph?`${SPHERES.length} spheres: every item has exactly one. <a class="tl" href="#tags">Tags</a>`:`${total} tags · <a class="tl" href="#tags:spheres">Spheres</a>`}${!sph&&localStorage.getItem("bj_tghelp_no")?` · <button class="lnk" data-act="tghelp">How tags work</button>`:""}</span></div>
   <div class="ctlp" data-vk="tags"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="tgq" data-q placeholder="Search tags" value="${esc(F.q||"")}" style="width:190px"></div></div>
   <div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg" role="radiogroup" aria-label="Layout">${[["tree","Tree"],["cols","Columns"],["map","Map"],["table","Table"]].map(([v,l])=>`<button data-act="tgmode" data-v="${v}" role="radio" aria-checked="${F.mode===v}" class="${F.mode===v?"on":""}">${l}</button>`).join("")}</div><span class="sp"></span><span class="mute">${S.tgshown.length} of ${total}</span></div></div></div>`;
-  if(!localStorage.getItem("bj_tghelp_no"))h+=`<div class="panel" style="padding:var(--s3);margin:var(--s2) 0 var(--s3)"><div class="row" style="align-items:flex-start;gap:var(--s3)"><div style="flex:1;min-width:0">
+  if(!sph&&!localStorage.getItem("bj_tghelp_no"))h+=`<div class="panel" style="padding:var(--s3);margin:var(--s2) 0 var(--s3)"><div class="row" style="align-items:flex-start;gap:var(--s3)"><div style="flex:1;min-width:0">
     <b>How tags work</b>
-    <p style="margin:var(--s1) 0">Every tag sits in a <b>branch</b> at the top of the tree. Choose a branch to see its <b>Behavior</b> on the right: whether an item can have one of its tags or any number, whether it shows in the sidebar and on rows, and whether the AI suggests its tags.</p>
-    <p class="mute dsm" style="margin:0"><b>Spheres:</b> every item has exactly one. <b>Collections:</b> any number, each with its own page. <b>Your own branches</b> (New Tag › Top level), such as Context with @home and @computer, work the same way. Inside any branch, drag tags to arrange them; a tag can also be set to "one per item" for the tags inside it.</p>
+    <p style="margin:var(--s1) 0">An item can have any number of tags, and a tag can hold tags inside it (drag to arrange). Choose a tag to see its settings on the right: its icon, whether it shows in the sidebar, whether the AI may suggest it, and whether an item can have only one of the tags inside it (e.g. To Read, Reading, Read).</p>
+    <p class="mute dsm" style="margin:0"><b>Spheres</b> are different: every item has exactly one, like a field. They have their own page (<a class="tl" href="#tags:spheres">Spheres</a>) and their own section in the sidebar.</p>
    </div><button class="lnk" data-act="tghelpno">Got It</button></div></div>`;
-  {const look=tgLook(c,n);if(look.length)h+=`<div class="row" style="margin:var(--s2) 0"><button class="lnk" data-act="tglook" aria-expanded="${!!S.tgLook}">Needs a look <span class="c">${look.length}</span> ${S.tgLook?"▴":"▾"}</button></div>`
+  if(!sph){const look=tgLook(c,n);if(look.length)h+=`<div class="row" style="margin:var(--s2) 0"><button class="lnk" data-act="tglook" aria-expanded="${!!S.tgLook}">Needs a look <span class="c">${look.length}</span> ${S.tgLook?"▴":"▾"}</button></div>`
     +(S.tgLook?`<div class="panel" style="padding:var(--s2) var(--s3);margin-bottom:var(--s3)">${look.map(x=>`<div class="row" style="align-items:center;gap:var(--s3);padding:var(--s1) 0"><div style="min-width:0;flex:1"><b>${esc(x.title)}</b> <span class="mute dsm">${esc(x.why)}</span></div>${x.acts}<button class="lnk" data-act="tglookok" data-k="${esc(x.key)}">Leave</button></div>`).join("")}</div>`:"")}
-  const meta=t=>[t.rules?(t.rules.perItem==="one"?"One per item":"Many per item"):tgKind(t),t.definition?"AI definition":""].filter(Boolean).join(" · ");
+  const meta=t=>[tgKind(t),t.rules&&t.rules.perItem==="one"?"One per item inside":"",t.rules&&t.rules.show&&t.rules.show.sidebar?"In the sidebar":"",t.rules&&t.rules.ai==="off"?"AI leaves it alone":"",t.definition?"AI definition":""].filter(Boolean).join(" · ");
   const chk=t=>`<input type="checkbox" class="tsb" data-act="tgsel" ${sel[t.id]?"checked":""} aria-label="Select ${esc(t.name)}">`;
   const tail=quietLine([["Archived collections",(S.arch_colls||[]).length,`data-go="archived"`]]);
   if(!rows.length)return h+`<p class="mute">No tags match.</p>`+tail;
   const plan=tgTreePlan();
   const pp=peopleTagPlan();
-  if(pp&&!q&&!sel)h+=`<div class="panel"><b>Tag people from their area?</b><p class="mute dsm" style="margin:var(--s1) 0 var(--s2)">${pp.people.length} people: ${esc(Object.entries(pp.by).map(([a,n])=>a+" "+n).join(", "))}. Family, Friends and Church become groups under Personal. A person's tags then decide which sphere their captures go to. A backup of all your data downloads first; their old area stays as it is.</p><div class="row"><button data-act="pmigrate">Back Up and Tag People</button><button class="lnk" data-act="pmigrateno">Not Now</button></div></div>`;
-  if(plan&&!q&&!sel)h+=`<div class="panel"><b>Arrange your spheres?</b><p class="mute dsm" style="margin:var(--s1) 0 var(--s2)">The tree you chose: ${esc(plan.text)}. Nothing about your items changes.</p><div class="row"><button data-act="tgplan">Arrange Them</button><button class="lnk" data-act="tgplanno">Not Now</button></div></div>`;
+  if(pp&&!q&&!sel&&!sph)h+=`<div class="panel"><b>Tag people from their area?</b><p class="mute dsm" style="margin:var(--s1) 0 var(--s2)">${pp.people.length} people: ${esc(Object.entries(pp.by).map(([a,n])=>a+" "+n).join(", "))}. Family, Friends and Church become tags; the others get their sphere. A person's tags then help decide which sphere their captures go to. A backup of all your data downloads first; their old area stays as it is.</p><div class="row"><button data-act="pmigrate">Back Up and Tag People</button><button class="lnk" data-act="pmigrateno">Not Now</button></div></div>`;
+  if(plan&&!q&&!sel&&sph)h+=`<div class="panel"><b>Arrange your spheres?</b><p class="mute dsm" style="margin:var(--s1) 0 var(--s2)">The tree you chose: ${esc(plan.text)}. Nothing about your items changes.</p><div class="row"><button data-act="tgplan">Arrange Them</button><button class="lnk" data-act="tgplanno">Not Now</button></div></div>`;
   if(F.mode==="table"){
     const tr=([t])=>`<tr class="tgrow${sel&&t.parent?" selrow"+(sel[t.id]?" picked":""):""}" data-tid="${esc(t.id)}" style="cursor:pointer">${sel?`<td>${t.parent?chk(t):""}</td>`:""}<td data-act="tgopen" data-id="${esc(t.id)}">${t.parent?esc(t.name):`<b>${esc(t.name)}</b>`}</td><td class="mute">${esc(t.parent?TG.pathOf(t.parent,c):"")}</td><td>${esc(tgKind(t))}</td><td>${n.get(t.id)||0}</td><td class="mute">${esc(t.rules?(t.rules.perItem==="one"?"One per item":"Many per item"):"")}</td></tr>`;
     return h+`<div class="tw"><table><thead><tr>${sel?"<th></th>":""}<th>Name</th><th>Inside</th><th>Type</th><th>Items</th><th>Rule</th></tr></thead><tbody>${rows.map(tr).join("")}</tbody></table></div>`+tail}
   /* Columns: Finder-style, one column per level of the chosen path */
-  if(F.mode==="cols"){const path=(F.cpath||[]).filter(id=>c.byId.has(id)),cols=[null,...path].filter(p=>p===null||(c.children.get(p)||[]).length);
+  if(F.mode==="cols"){const path=(F.cpath||[]).filter(id=>c.byId.has(id)&&id!==base),cols=[base,...path].filter(p=>p===base||(c.children.get(p)||[]).length);
     const cell=(id,lvl)=>{const t=c.byId.get(id);if(!t||t.archived||!shown(id))return"";const kids=(c.children.get(id)||[]).length,on=path[lvl]===id;
       return`<div class="tgcell${on?" on":""}${S.tgCur===id?" cur":""}" data-act="tgcol" data-id="${esc(id)}" data-l="${lvl}" tabindex="0">${tgLead(t)}<span class="nm">${t.parent?esc(t.name):`<b>${esc(t.name)}</b>`}</span><span class="mute">${n.get(id)||0}</span>${kids?ic("chev"):""}</div>`};
     return h+`<div class="tgcols">${cols.map((p,lvl)=>`<div class="tgcol">${(c.children.get(p)||[]).map(id=>cell(id,lvl)).join("")}</div>`).join("")}</div>`+tail}
   /* Map: nested tiles sized by how many items each tag holds */
   if(F.mode==="map"){const tile=(id,d)=>{const t=c.byId.get(id);if(!t||t.archived||!shown(id))return"";const k=(c.children.get(id)||[]).filter(x=>!c.byId.get(x).archived),cnt=n.get(id)||0;
       return`<div class="tgtile${S.tgCur===id?" cur":""}" data-act="tgpick" data-id="${esc(id)}" style="flex-grow:${Math.max(1,cnt)}" tabindex="0"><div class="tgth">${t.legacy&&t.legacy.sphere?`<i class="dot" style="background:${tintFor("sphere:"+t.legacy.sphere)}"></i>`:""}<span class="nm">${esc(t.name)}</span><span class="mute">${cnt}</span></div>${k.length&&d<3?`<div class="tgtiles">${k.map(x=>tile(x,d+1)).join("")}</div>`:""}</div>`};
-    return h+(c.children.get(null)||[]).map(r=>{const t=c.byId.get(r);return`<div class="tgmap"><div class="gt">${esc(t.name)} <span class="c">${n.get(r)||0}</span></div><div class="tgtiles">${(c.children.get(r)||[]).map(x=>tile(x,1)).join("")}</div></div>`}).join("")+tail}
+    return h+`<div class="tgmap"><div class="tgtiles">${(c.children.get(base)||[]).map(x=>tile(x,1)).join("")}</div></div>`+tail}
   const row=([t,d,via])=>{const root=!t.parent,kids=via?0:(c.children.get(t.id)||[]).filter(k=>!c.byId.get(k).archived).length,op=isOpen_(t.id);
     if(via)return`<div class="it tgrow tgshort${S.tgCur===t.id?" cur":""}" data-tid="${esc(t.id)}" data-via="${esc(via)}" tabindex="0" style="padding-left:calc(var(--s5) * ${d})"><span class="tgchev"></span><span class="gl" title="Shortcut">${ic("next")}</span><div class="mid" data-act="tgpick" data-id="${esc(t.id)}" style="cursor:pointer"><div class="ttl">${esc(t.name)} <span class="mute">${n.get(t.id)||0}</span></div><div class="mute dsm">Shortcut · lives in ${esc(TG.pathOf(t.parent,c))}</div></div>${sel?"":`<span class="ac"><span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for this shortcut" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="tgpick" data-id="${esc(t.id)}" role="menuitem">Show the Tag</button><button data-act="tgunshort" data-id="${esc(t.id)}" data-via="${esc(via)}" role="menuitem" class="red">Remove Shortcut</button></div></span></span>`}</div>`;
     return`<div class="it tgrow${sel&&!root?" selrow"+(sel[t.id]?" picked":""):""}${S.tgCur===t.id?" cur":""}" data-tid="${esc(t.id)}" tabindex="0"${DRAGOK&&!sel&&!root?' draggable="true"':""} style="padding-left:calc(var(--s5) * ${d})">${kids?`<button class="lnk tgchev${op?" open":""}" data-act="tgtog" data-id="${esc(t.id)}" aria-label="${op?"Collapse":"Expand"} ${esc(t.name)}" aria-expanded="${op}">${ic("chev")}</button>`:`<span class="tgchev"></span>`}${sel&&!root?chk(t):tgLead(t)}<div class="mid" data-act="tgopen" data-id="${esc(t.id)}" style="cursor:pointer"><div class="ttl">${root?`<b>${esc(t.name)}</b>`:esc(t.name)} <span class="mute">${n.get(t.id)||0}</span></div><div class="mute dsm">${esc(meta(t))}</div></div>${sel||root?"":`<span class="ac">${tgMenu(t)}</span>`}</div>`};
@@ -2039,11 +2049,10 @@ function tgDetails(t,c){const its=V().filter(i=>TG.hasTag(i,t.id,c)),k={task:0,n
   return`<div class="insp-h"><span class="insp-k">${ic("tag")}${esc(tgKind(t))}</span><span class="sp"></span>${t.parent||t.id===TG.ROOT_COLLS?`<button class="tbi" data-act="tgdo" data-id="${id}" title="Open" aria-label="Open">${ic("expand")}</button>`:""}<button class="tbi" data-act="tgclose" title="Close (Esc)" aria-label="Close">${ic("close")}</button></div>
   <div class="insp-b tgdet">
    ${f("Name",sph?`<div class="row"><b>${esc(t.name)}</b><span class="sp"></span><button class="lnk" data-act="tgrename" data-id="${id}">Rename…</button></div>`:t.parent?`<input data-act="tgf" data-k="name" data-id="${id}" value="${esc(t.name)}" aria-label="Name">`:`<b>${esc(t.name)}</b>`)}
-   ${t.parent?f("Inside",`<div class="row"><span>${esc(TG.pathOf(t.parent,c))}</span><span class="sp"></span><button class="lnk" data-act="tgmove" data-id="${id}">Move To…</button></div>`):""}
+   ${t.parent?f("Inside",`<div class="row"><span>${esc(TG.isBuiltInRoot(t.parent)?"Top level":TG.pathOf(t.parent,c,false))}</span><span class="sp"></span><button class="lnk" data-act="tgmove" data-id="${id}">Move To…</button></div>`):""}
    ${t.parent?f("Also shown in",`<div class="row">${(t.shortcuts||[]).map(p=>`<span class="chip">${esc(TG.pathOf(p,c,false))}<button class="lnk" data-act="tgunshort" data-id="${id}" data-via="${esc(p)}" title="Remove this shortcut" aria-label="Remove this shortcut">×</button></span>`).join("")}<button class="lnk" data-act="tgaddshort" data-id="${id}">+ Shortcut</button></div>`,"A shortcut shows this tag in another place. It brings no rules and isn't counted twice."):""}
-   ${sph?f("Color",`<input type="color" data-act="tint" data-k="sphere:${esc(sph)}" value="${esc(tintFor("sphere:"+sph))}" aria-label="Color">`):t.group?f("Color",`<input type="color" data-act="tgf" data-k="color" data-id="${id}" value="${esc(t.color||"#8e8e93")}" aria-label="Color">`):""}
-   ${!t.parent?tgBehavior(t,c):t.parent&&TG.rootOf(t.id,c)!==TG.ROOT_SPHERES?f("Rule",`<select data-act="tgf" data-k="rule" data-id="${id}" aria-label="Rule"><option value="" ${!t.rules?"selected":""}>Same as the tag above (${TG.rulesFor(t.parent,c).perItem==="one"?"one per item":"any number"})</option><option value="one" ${t.rules&&t.rules.perItem==="one"?"selected":""}>One per item inside this tag</option><option value="many" ${t.rules&&t.rules.perItem==="many"?"selected":""}>Any number inside this tag</option></select>`,"One per item: filing an item under one tag inside this one takes it out of the others (e.g. To Read, Reading, Read).")
-     :f("Rule",`<span>${rule}</span>`,TG.rootOf(t.id,c)===TG.ROOT_SPHERES?"Spheres are always one per item.":"")}
+   ${sph?f("Color",`<input type="color" data-act="tint" data-k="sphere:${esc(sph)}" value="${esc(tintFor("sphere:"+sph))}" aria-label="Color">`):t.parent?f("Icon and color",`<div class="row" style="gap:var(--s2)"><input data-act="tgf" data-k="icon" data-id="${id}" value="${esc(t.icon||"")}" placeholder="Emoji, e.g. 📚" aria-label="Icon" style="width:9em"><input type="color" data-act="tgf" data-k="color" data-id="${id}" value="${esc(t.color||"#8e8e93")}" aria-label="Color"></div>`,"Shown beside the tag in the sidebar, the tree and pickers."):""}
+   ${t.parent&&TG.rootOf(t.id,c)!==TG.ROOT_SPHERES?tgSettings(t,c):f("Rule",`<span>${TG.rootOf(t.id,c)===TG.ROOT_SPHERES?"Every item has exactly one sphere, like a field.":esc(rule)}</span>`)}
    ${co?f("AI definition",`<textarea data-act="tgf" data-k="definition" data-id="${id}" style="min-height:70px" placeholder="e.g. things to watch, and what I thought of them">${esc(co.definition||"")}</textarea>`,"In plain words. With a definition, Refresh with AI on the collection's page suggests items for it."):""}
    ${sph?f("What it means",`<textarea data-act="tgf" data-k="sdef" data-id="${id}" style="min-height:60px" placeholder="e.g. Where I teach Latin">${esc(t.definition||"")}</textarea>`,"In your own words. The AI reads this when it decides which sphere a capture belongs to."):""}
    ${sph||co?f("Signals",`<div class="edf"><label class="mute dsm">Words</label><input data-act="tgf" data-k="sig:keywords" data-id="${id}" value="${esc(((t.signals||{}).keywords||[]).join(", "))}" placeholder="e.g. latin, syllabus, task force"></div>${sph?`<div class="edf"><label class="mute dsm">Calendars</label><input data-act="tgf" data-k="sig:calendars" data-id="${id}" value="${esc(((t.signals||{}).calendars||[]).join(", "))}" placeholder="calendar names"></div><div class="edf"><label class="mute dsm">Email domains</label><input data-act="tgf" data-k="sig:domains" data-id="${id}" value="${esc(((t.signals||{}).domains||[]).join(", "))}" placeholder="e.g. gordon.edu"></div>`:""}`,sph?"A capture with one of these words, from one of these calendars, or with people at these domains is filed here. Learned from what you confirm; separate with commas.":"A capture with one of these words is added here. Separate with commas."):""}
@@ -2081,7 +2090,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.view==="tags"&&S.
 const personTagText=p=>{const c=tagCat();return(p.tags||[]).map(id=>c.byId.get(id)).filter(Boolean).map(t=>t.name).join(", ")};
 function personTagRows(q){const c=tagCat(),ql=String(q||"").toLowerCase().trim();
   return c.tags.filter(t=>t.parent&&!t.archived&&(!ql||t.name.toLowerCase().includes(ql))).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,14)
-    .map(t=>({k:"tag",id:t.id,title:t.name,meta:TG.pathOf(t.parent,c,false)||c.byId.get(TG.rootOf(t.id,c)).name,sphere:!!(t.legacy&&t.legacy.sphere)}))}
+    .map(t=>({k:"tag",id:t.id,title:t.name,meta:TG.pathOf(t.parent,c,false)||(TG.rootOf(t.id,c)===TG.ROOT_SPHERES?"Sphere":"Tag"),sphere:!!(t.legacy&&t.legacy.sphere)}))}
 /* people and organizations both carry tags; `cl` is "people" or "orgs" */
 async function personSetTags(p,tags,label,cl="people"){const was=(p.tags||[]).slice();p.tags=tags;upsertLocal(cl,p);await save(cl,p);render();
   if(label)toastUndo(label,async()=>{p.tags=was;upsertLocal(cl,p);await save(cl,p);render()})}
@@ -2137,39 +2146,31 @@ function openTagMove(ids){const c=tagCat(),bad=new Set(ids.flatMap(id=>[id,...TG
   const opts=c.tags.filter(t=>!t.archived&&!bad.has(t.id)&&ids.every(id=>!TG.moveProblem(id,t.id,c)));
   openModal(`<h3 style="margin-top:0">Move ${ids.length>1?ids.length+" tags":"“"+esc((c.byId.get(ids[0])||{}).name||"")+"”"} into…</h3><input id="tgm_q" placeholder="Search tags" autocomplete="off" style="width:100%"><div id="tgm_l" class="mpk"></div><div class="row"><button id="tgm_c">Cancel</button></div>`);
   const paint=()=>{const q=g("tgm_q").value.trim().toLowerCase(),l=opts.filter(t=>!q||TG.pathOf(t.id,c).toLowerCase().includes(q)).slice(0,20);
-    g("tgm_l").innerHTML=l.length?l.map(t=>`<button data-id="${esc(t.id)}"><span>${esc(t.name)}</span> <span class="mute dsm">${esc(t.parent?TG.pathOf(t.parent,c):"Top level")}</span></button>`).join(""):`<p class="mute">Nowhere else in this branch to put ${ids.length>1?"them":"it"}.</p>`};
+    g("tgm_l").innerHTML=l.length?l.map(t=>`<button data-id="${esc(t.id)}"><span>${esc(TG.isBuiltInRoot(t.id)?"Top level":t.name)}</span> <span class="mute dsm">${esc(t.parent?TG.pathOf(t.parent,c,false)||"Top level":"")}</span></button>`).join(""):`<p class="mute">Nowhere else in this branch to put ${ids.length>1?"them":"it"}.</p>`};
   g("tgm_q").oninput=paint;paint();g("tgm_c").onclick=closeModal;
   g("tgm_l").onclick=async e=>{const b=e.target.closest("button[data-id]");if(!b)return;closeModal();if(await tagMove(ids,b.dataset.id)&&S.tgsel)S.tgsel.ids={}};g("tgm_q").focus()}
-/* New tag: a collection, a sphere, or a group that organizes either */
+/* New tag: on the Tags page, a tag (stored as a collection, so it has its own page), at the top level or inside another tag;
+   on the Spheres page, a sphere, or a group that gathers spheres (Work) */
 async function tagCreate(name,parent,type){name=String(name||"").trim();
   if(!name){toast("A tag needs a name.");return null}
-  if(parent==="__root"){const c0=tagCat();if(c0.tags.some(t=>!t.parent&&t.name.toLowerCase()===name.toLowerCase())){toast("There is already a branch called “"+name+"”.");return null}
-    const id=uid("b");await tgSave([{id,root:true,name,order:Date.now(),rules:{perItem:"many",show:{sidebar:true,rows:true},ai:"off"}}],"Added the branch “"+name+"”. Set its Behavior in its details.");S.tgCur=id;return id}
   const c=tagCat(),p=c.byId.get(parent)||c.byId.get(TG.ROOT_COLLS),branch=TG.rootOf(p.id,c);
-  // in a branch of the owner's own, every tag can hold items: stored like a group, filed like a collection
-  if(!TG.isBuiltInRoot(branch)){if(c.tags.some(t=>!t.archived&&t.parent&&t.name.toLowerCase()===name.toLowerCase()&&TG.rootOf(t.id,c)===branch)){toast("There is already a tag called “"+name+"” in "+c.byId.get(branch).name+".");return null}
-    const id=uid("t");await tgSave([{id,group:true,name,branch,parent:p.id,order:Date.now()}],"Added “"+name+"” to "+c.byId.get(branch).name+".");return id}
-  if(c.tags.some(t=>!t.archived&&t.parent&&t.name.toLowerCase()===name.toLowerCase()&&TG.rootOf(t.id,c)===branch)){toast("There is already a tag called “"+name+"” in "+c.byId.get(branch).name+".");return null}
+  if(c.tags.some(t=>!t.archived&&t.parent&&t.name.toLowerCase()===name.toLowerCase()&&TG.rootOf(t.id,c)===branch)){toast("There is already "+(branch===TG.ROOT_SPHERES?"a sphere or group":"a tag")+" called “"+name+"”.");return null}
   let id;
-  if(type==="group"){id=uid("t");await tgSave([{id,group:true,name,branch,parent:p.id,order:Date.now()}],"Added the group “"+name+"”.");return id}
+  if(branch===TG.ROOT_SPHERES&&type==="group"){id=uid("t");await tgSave([{id,group:true,name,branch,parent:p.id,order:Date.now()}],"Added the group “"+name+"”.");return id}
   if(branch===TG.ROOT_SPHERES){if(SPHERES.length>=SPH_MAX){toast("You can have up to "+SPH_MAX+" spheres. Use a group to organize them, or a collection.");return null}
     const sp="🔹 "+name;SPHERES.push(sp);await saveSpheres();id=TG.sphereTagId(sp)}
   else id=await ensureEntity("colls",name);
   S._tc=null;if(p.parent)await tgSave([{id,parent:p.id,order:Date.now()}]);else render();
   toast("Added “"+name+"”.");return id}
-function openNewTag(parent){const c=tagCat(),opts=c.tags.filter(t=>!t.archived&&(!t.parent||t.group||(t.legacy&&(t.legacy.sphere||t.legacy.coll))));
-  const where=parent||TG.ROOT_COLLS;
-  openModal(`<h3 style="margin-top:0">New tag</h3><div class="f"><label for="nt_n">Name</label><input id="nt_n" autocomplete="off">
-  <label for="nt_p">Inside</label><select id="nt_p">${opts.map(t=>`<option value="${esc(t.id)}" ${t.id===where?"selected":""}>${esc(TG.pathOf(t.id,c))}</option>`).join("")}<option value="__root" ${where==="__root"?"selected":""}>Top level: a new branch</option></select>
-  <label>Type</label><div id="nt_t"></div></div><p class="mute dsm" id="nt_h"></p>
-  <div class="row"><button class="pri" id="nt_ok">Add Tag</button><button id="nt_c">Cancel</button></div>`);
-  const types=()=>{const pv=g("nt_p").value;
-    if(pv==="__root"){g("nt_t").innerHTML=`<span class="mute">Branch</span>`;g("nt_h").textContent="A branch is a new kind of tag, such as Context (@home, @computer) or Energy. Its Behavior (one or any number per item, sidebar, rows, AI) is set in its details.";return}
-    if(!TG.isBuiltInRoot(TG.rootOf(pv,c))){g("nt_t").innerHTML=`<span class="mute">Tag</span><input type="radio" name="nt_ty" value="leaf" checked hidden>`;g("nt_h").textContent="Items can be filed under it, following the branch's Behavior.";return}
-    const sph=TG.rootOf(pv,c)===TG.ROOT_SPHERES,cur=(document.querySelector('input[name="nt_ty"]:checked')||{}).value||"leaf";
-    g("nt_t").innerHTML=`<div><label><input type="radio" name="nt_ty" value="leaf" ${cur!=="group"?"checked":""}> ${sph?"Sphere (items can be filed in it)":"Collection (items can be filed in it)"}</label></div><div><label><input type="radio" name="nt_ty" value="group" ${cur==="group"?"checked":""}> Group (organizes the tags inside it)</label></div>`;
-    g("nt_h").textContent=sph?"Each item has one sphere. A group, such as Work, gathers spheres so you can see and filter them together.":"An item can be in any number of collections."};
-  types();g("nt_p").onchange=types;g("nt_c").onclick=closeModal;g("nt_n").focus();
+function openNewTag(parent){const c=tagCat(),sph=S.view==="tags"&&S.arg==="spheres",base=sph?TG.ROOT_SPHERES:TG.ROOT_COLLS;
+  const opts=[...TG.descendants(base,c)].map(id=>c.byId.get(id)).filter(t=>t&&!t.archived).sort((a,b)=>TG.pathOf(a.id,c,false).localeCompare(TG.pathOf(b.id,c,false)));
+  const where=parent&&c.byId.has(parent)&&TG.rootOf(parent,c)===base?parent:base;
+  openModal(`<h3 style="margin-top:0">${sph?"New sphere":"New tag"}</h3><div class="f"><label for="nt_n">Name</label><input id="nt_n" autocomplete="off">
+  <label for="nt_p">Inside</label><select id="nt_p"><option value="${esc(base)}" ${where===base?"selected":""}>Top level</option>${opts.map(t=>`<option value="${esc(t.id)}" ${t.id===where?"selected":""}>${esc(TG.pathOf(t.id,c,false))}</option>`).join("")}</select>
+  ${sph?`<label>Type</label><div id="nt_t"><div><label><input type="radio" name="nt_ty" value="leaf" checked> Sphere (items have exactly one)</label></div><div><label><input type="radio" name="nt_ty" value="group"> Group (gathers spheres, such as Work)</label></div></div>`:""}</div>
+  <p class="mute dsm">${sph?"Every item has one sphere. A group gathers spheres so you can see them together.":"A tag holds items, and can hold other tags. Its page shows everything in it; its settings are there too."}</p>
+  <div class="row"><button class="pri" id="nt_ok">${sph?"Add":"Add Tag"}</button><button id="nt_c">Cancel</button></div>`);
+  g("nt_c").onclick=closeModal;g("nt_n").focus();
   const go=async()=>{const ty=(document.querySelector('input[name="nt_ty"]:checked')||{}).value;const id=await tagCreate(g("nt_n").value,g("nt_p").value,ty==="group"?"group":"leaf");if(id){closeModal();S.tgOpen=S.tgOpen||{};S.tgOpen[g("nt_p")?g("nt_p").value:""]=true}};
   g("nt_ok").onclick=go;g("nt_n").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}}}
 async function tagRename(id){const c=tagCat(),t=c.byId.get(id);if(!t)return;
@@ -2190,7 +2191,7 @@ function tgOpenTag(id){const c=tagCat(),t=c.byId.get(id);if(!t)return;
   if(t.id===TG.ROOT_COLLS){location.hash="#colls";return}
   if(t.legacy&&t.legacy.sphere){const k="list-tasks";S.filt[k]={...(S.filt[k]||{}),sphere:t.legacy.sphere};S.tabs[k]=S.tabs[k]||"Open";if(location.hash==="#list:tasks")route();else location.hash="#list:tasks";return}
   // a tag in a branch of the owner's own: Tasks filtered to it (and the tags inside it)
-  if(t.parent&&!TG.isBuiltInRoot(TG.rootOf(id,c))){tgFilterTasks(id);return}
+  if(t.parent&&!t.legacy&&TG.rootOf(id,c)!==TG.ROOT_SPHERES){tgFilterTasks(id);return}
   S.tgOpen=S.tgOpen||{};S.tgOpen[id]=S.tgOpen[id]===false;paintContent()}
 /* drag a tag: the middle of another moves it inside (two collections can also merge); the top or bottom edge reorders */
 (function(){let src=null;const rowOf=n=>n&&n.closest?n.closest("#content .tgrow[data-tid]"):null;
@@ -3137,6 +3138,7 @@ const TITLES={more:"More",img:"Image",images:"Images",daily:"Daily log",month:"M
 function pageTitle(){
   if(S.view==="list")return(LISTS[S.arg]||{}).title||"Tasks";
   if(S.view==="person")return pname(S.arg);if(S.view==="event"||S.view==="obj"){const x=itemById(S.arg);return x?kindName(x):"Item"}if(S.view==="coll")return cname(S.arg);
+  if(S.view==="tags"&&S.arg==="spheres")return"Spheres";
   if(S.view==="daily")return longDate(S.date);if(S.view==="weekly")return"Read it again.";return TITLES[S.view]||"";
 }
 function gh(key,label,extra){const c=S.collapsed[key];return`<div class="gh${c?" shut":""}" data-act="coll" data-k="${key}" role="button" aria-expanded="${!c}"><span class="ghl">${label}</span>${ic("chev","ghc")}${extra||""}</div>`}
@@ -3172,7 +3174,7 @@ function navHtml(page){
       +lk("#images",ic("images"),"Images",S.imgs.length||null,on("images"));
   }
   const sbc=tagCat(),sbOn=id=>{const r=sbc.byId.get(id);return!!(r&&r.rules&&r.rules.show&&r.rules.show.sidebar)};
-  if(sbOn(TG.ROOT_SPHERES))h+=gh("spheres",esc(sbc.byId.get(TG.ROOT_SPHERES).name));
+  if(sbOn(TG.ROOT_SPHERES))h+=gh("spheres","Spheres",`<span class="pl" data-act="sbsph" title="Sphere settings" aria-label="Sphere settings">${ic("more")}</span>`);
   if(sbOn(TG.ROOT_SPHERES)&&!S.collapsed.spheres){
     /* the Spheres branch as arranged in Library › Tags: groups (Work, Personal) as quiet rows that open the tag manager, the
        spheres inside them indented. Deeper tags stay in the tag manager, so the sidebar doesn't grow with your data. */
@@ -3185,14 +3187,13 @@ function navHtml(page){
     /* a sphere the tree didn't reach (shouldn't happen) still gets its row */
     h+=SPHERES.filter(sp=>!tree.includes(`data-sp="${esc(sp)}"`)).map(sp=>lk("#list:tasks",`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>`,esc(sphName(sp)),n(sp),S.view==="list"&&S.arg==="tasks"&&sphF===sp?"on":"",` data-act="sphere" data-sp="${esc(sp)}"`)).join("");
   }
-  /* every other branch set to Show in the sidebar (its Behavior), in tree order, two levels deep: a collection opens its page,
-     a tag of the owner's own filters Tasks to it */
+  /* Tags: every tag set to Show in the sidebar (its settings), in tree order, with the tags inside it one step in */
   {const tagF=(S.filt["list-tasks"]||{}).tag||"",ind=d=>d?` style="padding-left:calc(9px + ${d} * var(--s4))"`:"";
     const cnt=id=>open.filter(i=>i.kind==="task"&&TG.hasTag(i,id,sbc)).length;
-    const row=(t,d)=>t.legacy&&t.legacy.coll?lk("#coll:"+t.id,ic("colls"),esc(t.name),cnt(t.id),S.view==="coll"&&S.arg===t.id?"on":"",ind(d))
-      :lk("#list:tasks",t.color?`<i class="dot" style="background:${esc(t.color)}"></i>`:ic("tag"),esc(t.name),cnt(t.id),S.view==="list"&&S.arg==="tasks"&&tagF===TG.pathOf(t.id,sbc,false)?"on":"",` data-act="sbtag" data-id="${esc(t.id)}"`+ind(d));
-    const walk=(id,d)=>(sbc.children.get(id)||[]).map(k=>{const t=sbc.byId.get(k);return t&&!t.archived?row(t,d)+(d<1?walk(k,d+1):""):""}).join("");
-    (sbc.children.get(null)||[]).filter(id=>id!==TG.ROOT_SPHERES&&sbOn(id)).forEach(id=>{const key="br:"+id;h+=gh(key,esc(sbc.byId.get(id).name));if(!S.collapsed[key])h+=walk(id,0)})}
+    const row=(t,d)=>t.legacy&&t.legacy.coll?lk("#coll:"+t.id,tgIcon(t),esc(t.name),cnt(t.id),S.view==="coll"&&S.arg===t.id?"on":"",ind(d))
+      :lk("#list:tasks",tgIcon(t),esc(t.name),cnt(t.id),S.view==="list"&&S.arg==="tasks"&&tagF===TG.pathOf(t.id,sbc,false)?"on":"",` data-act="sbtag" data-id="${esc(t.id)}"`+ind(d));
+    const picked=TG.treeOrder(sbc,TG.ROOT_COLLS).filter(id=>{const t=sbc.byId.get(id);return t&&!t.archived&&sbOn(id)});
+    if(picked.length){h+=gh("sbtags","Tags");if(!S.collapsed.sbtags)h+=picked.map(id=>row(sbc.byId.get(id),0)+(sbc.children.get(id)||[]).map(k=>{const t=sbc.byId.get(k);return t&&!t.archived&&!picked.includes(k)?row(t,1):""}).join("")).join("")}}
   if(page){const nb=(act,l)=>`<button class="navb" data-act="${act}">${l}</button>`;
     return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
       +lk("#data","","Data &amp; export")+lk("#archived","","Archived",archCount())+lk("#report","","Task report")+`</div>`}
@@ -3446,13 +3447,14 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="pfsel"){S.pf=S.pf||{};S.pf[t.dataset.k]=t.value;paintContent();return}
   if(t.dataset.act==="cf"){S.cf=S.cf||{};S.cf[t.dataset.k]=t.value;paintContent();return}
   if(t.dataset.act==="tgf"){const id=t.dataset.id,k=t.dataset.k,v=t.type==="checkbox"?t.checked:t.value;(async()=>{const c=tagCat(),x=c.byId.get(id);if(!x)return;
-      /* a branch's Behavior: stored on its record, read back through src/tags.ts (which ignores what a branch can't change) */
-      if(/^r(perItem|sidebar|rows|ai)$/.test(k)&&!x.parent){const rec=(S.tags||[]).find(y=>y.id===id)||{},R={...(rec.rules||{})},sh={...(R.show||{})};
-        if(k==="rperItem")R.perItem=v;else if(k==="rsidebar")sh.sidebar=!!v;else if(k==="rrows")sh.rows=!!v;else if(k==="rai")R.ai=v?"suggest-many":"off";R.show=sh;
-        await tgSave([{id,rules:R}],({rperItem:v==="one"?"“"+x.name+"”: one tag per item.":"“"+x.name+"”: any number per item.",rsidebar:v?"“"+x.name+"” shows in the sidebar.":"“"+x.name+"” is off the sidebar.",rrows:v?"“"+x.name+"” shows on rows.":"“"+x.name+"” is off rows.",rai:v?"The AI may suggest tags from “"+x.name+"”.":"The AI won't suggest tags from “"+x.name+"”."})[k]);return}
+      /* a tag's settings: stored as `rules` on its record, merged with what's there, read back through src/tags.ts (cleanRules) */
+      if(/^(rsidebar|rai|rule)$/.test(k)&&TG.rootOf(id,c)!==TG.ROOT_SPHERES){const rec=(S.tags||[]).find(y=>y.id===id)||{},R={...(rec.rules||{})},sh={...(R.show||{})};
+        if(k==="rsidebar")sh.sidebar=!!v;else if(k==="rai"){if(v)delete R.ai;else R.ai="off"}else if(k==="rule"){if(v)R.perItem=v;else delete R.perItem}
+        if(Object.keys(sh).length)R.show=sh;else delete R.show;
+        await tgSave([{id,rules:Object.keys(R).length?R:null}],({rsidebar:v?"“"+x.name+"” shows in the sidebar.":"“"+x.name+"” is off the sidebar.",rai:v?"The AI may suggest “"+x.name+"”.":"The AI won't suggest “"+x.name+"”.",rule:v==="one"?"One per item inside “"+x.name+"”.":v==="many"?"Any number per item inside “"+x.name+"”.":"“"+x.name+"” follows the rule above it."})[k]);return}
+      if(k==="icon"){await tgSave([{id,icon:String(v).trim().slice(0,8)}]);return}
       if(k==="name"){const nm=v.trim();if(!nm||nm===x.name){paintInsp(true);return}if(x.group)await tgSave([{id,name:nm}],"Renamed to “"+nm+"”.");else{const co=S.colls.find(y=>y.id===id);if(co){const was=co.name;co.name=nm;upsertLocal("colls",co);await save("colls",co);render();toastUndo("Renamed to “"+nm+"”.",async()=>{co.name=was;upsertLocal("colls",co);await save("colls",co);render()})}}}
-      else if(k==="color"&&x.group)await tgSave([{id,color:v}]);
-      else if(k==="rule"){await tgSave([{id,rules:v?{perItem:v}:null}],v==="one"?"Now one per item: an item can be in only one tag inside “"+x.name+"”.":v==="many"?"Now any number per item.":"Follows the rule above it again.")}
+      else if(k==="color"&&!(x.legacy&&x.legacy.sphere))await tgSave([{id,color:v}]);
       else if(k==="sdef")await tgSave([{id,definition:v.trim()}],"Saved what “"+x.name+"” means.");
       else if(k.startsWith("sig:")){const kind=k.slice(4),list=[...new Set(v.split(",").map(s=>s.trim()).filter(Boolean))];await tgSave([{id,signals:{...(x.signals||{}),[kind]:list}}],"Signals saved for “"+x.name+"”.")}
       else if(k==="definition"){const co=S.colls.find(y=>y.id===id);if(co){co.definition=v.trim();co.dynamic=!!co.definition;upsertLocal("colls",co);await save("colls",co);render();toast("Definition saved.")}}})();return}
@@ -3754,6 +3756,7 @@ document.addEventListener("click",async e=>{
       if(v==="day"||v==="week"){S.range=v;if(S.view==="daily"){paintContent();paintTop()}else location.hash="#day:"+(base.slice(0,S.view==="month"?7:4)===td.slice(0,S.view==="month"?7:4)?td:base)}
       else if(v==="month")location.hash="#month:"+monthOf(base);else location.hash="#year:"+base.slice(0,4);break}
     case"sbtag":{e.preventDefault();tgFilterTasks(el.dataset.id);break}
+    case"sbsph":{e.preventDefault();e.stopPropagation();location.hash="#tags:spheres";break}
     case"sbgrp":{e.preventDefault();S.tgCur=el.dataset.id;if(location.hash==="#tags")render();else location.hash="#tags";break}
     case"sphere":{e.preventDefault();const k="list-tasks",cur=(S.filt[k]||{}).sphere,sp=el.dataset.sp;S.filt[k]={...(S.filt[k]||{}),sphere:cur===sp&&S.view==="list"&&S.arg==="tasks"?"":sp};S.tabs[k]=S.tabs[k]||"Open";if(location.hash==="#list:tasks")route();else location.hash="#list:tasks";break}
     case"imenu":{const m=el.parentNode.querySelector(".imenu");if(m){const was=m.classList.contains("open");document.querySelectorAll(".imenu.open").forEach(x=>x.classList.remove("open"));if(!was){m.classList.add("open");
@@ -3984,7 +3987,7 @@ async function acceptProp(id,quiet,opts){
     for(const n of p.tagPeople||[])it.people.push(await ensureEntity("people",n));
     for(const n of p.tagColls||[]){/* a name from one of the owner's own branches files the item there; anything else is a collection */
       const c=tagCat(),t=TG.findTag(String(n).replace(/\s*\([^)]*\)\s*$/,""),c);
-      if(t&&!t.legacy&&TG.fileable(t.id,c)&&TG.rootOf(t.id,c)!==TG.ROOT_COLLS){tagApply(it,TG.fileTag(it,t.id,c));continue}
+      if(t&&!t.legacy&&TG.fileable(t.id,c)){tagApply(it,TG.fileTag(it,t.id,c));continue}
       it.colls.push(await ensureEntity("colls",n))}
     if(it.kind==="task"){if(it.list==="someday")it.due=null;else if(it.list==="waiting"&&!it.due)it.due=addDays(it.date>today()?it.date:today(),7);if(it.list==="next")delete it.list}
     it.people=[...new Set(it.people)];it.events=[...new Set(it.events)];it.colls=[...new Set(it.colls)];
@@ -4678,7 +4681,7 @@ Spheres (one per output; return the exact string; each in ${me}'s own words, "I"
 Known people (when someone is the same person, use this exact full name): ${ppl||"(none)"}${o.attendees&&o.attendees.length?`\nKnown attendees: ${o.attendees.join(", ")}`:""}
 Existing events near that date (id|date|time|title):
 ${evl||"(none)"}
-Existing collections (name, with what belongs in it where known): ${colls||"(none)"}${aiTagText()?`
+Existing tags (return a tag's exact name in "collections"; where it sits and what belongs in it where known): ${colls||"(none)"}${aiTagText()?`
 Other tags you may add the same way, by name in "collections", only when one clearly fits (at most one from a branch marked one per item): ${aiTagText()}`:""}
 ${ENG_GUIDE[type]}${fixEx?"\nHow the owner corrected earlier readings of similar entries (learn from these):\n"+fixEx:""}
 Rules for every output: link an existing event (\"match\" or \"events\") only when the text is clearly about that same occasion; never link because of a shared topic, word or person alone; when unsure, leave it unlinked. When the writer is vague about when something happened (a year, a season, a month, \"around 2011\"), set \"date\" to YYYY or YYYY-MM and add \"datePrec\":\"year|month|season\", \"dateText\":\"their words\" and \"dateApprox\":true when they say around; copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted.
@@ -5026,7 +5029,7 @@ document.addEventListener("input",e=>{const t=e.target;if(!atEligible(t))return;
    files the item there, honoring the rules: a sphere, or a group inside one, replaces the item's sphere; a tag under a "one per
    item" rule replaces its siblings; anything else is added. */
 function tagRows(q){const c=tagCat(),ql=String(q||"").toLowerCase().trim();
-  const pool=c.tags.filter(t=>TG.fileable(t.id,c)).map(t=>({k:"tag",id:t.id,title:t.name,meta:TG.pathOf(t.parent,c,false)||c.byId.get(TG.rootOf(t.id,c)).name,sphere:TG.rootOf(t.id,c)===TG.ROOT_SPHERES}));
+  const pool=c.tags.filter(t=>TG.fileable(t.id,c)).map(t=>({k:"tag",id:t.id,title:t.name,meta:TG.pathOf(t.parent,c,false)||(TG.rootOf(t.id,c)===TG.ROOT_SPHERES?"Sphere":"Tag"),sphere:TG.rootOf(t.id,c)===TG.ROOT_SPHERES}));
   const rows=ql?pool.map(x=>{const n=x.title.toLowerCase(),s=n.startsWith(ql)?3:n.split(/\s+/).some(w=>w.startsWith(ql))?2:n.includes(ql)?1:0;return{x,s}}).filter(r=>r.s).sort((a,b)=>b.s-a.s||a.x.title.localeCompare(b.x.title)).map(r=>r.x):pool.slice().sort((a,b)=>(b.sphere?1:0)-(a.sphere?1:0)||a.title.localeCompare(b.title));
   const out=rows.slice(0,12);if(ql&&!pool.some(x=>x.title.toLowerCase()===ql))out.push({k:"tag",id:"",title:q.trim(),meta:"New collection",isNew:true});return out}
 /* file an item under a tag, or take it off (src/tags.ts › fileTag, unfileTag); true if anything changed */
