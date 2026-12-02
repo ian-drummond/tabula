@@ -11,6 +11,8 @@ const SORTS=[["date","Due / day"],["logged","Logged"],["text","Title"],["star","
 const ATN=window.tabulaAttention;
 /* the daily priority cap is a setting (bj_prio_cap, kept on the device); 3 by default */
 let CAP=ATN.priorityCap(localStorage.getItem("bj_prio_cap"));
+/* due periods, durations and capacity (src/dates.ts): a task due within a week or a month, `minutes` on a task */
+const DT=window.tabulaDates;
 /* ---------- interface icons: one 16-pt line set (docs/DESIGN.md: no emoji in the interface) ---------- */
 const ICON={
  today:'<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3"/><circle cx="8" cy="10.2" r="1.3" fill="currentColor" stroke="none"/>',
@@ -67,7 +69,7 @@ function weekNo(s){const d=pd(s),j=new Date(d.getFullYear(),0,1);const st=new Da
 const yrSfx=d=>d.getFullYear()!==new Date().getFullYear()?", "+d.getFullYear():"";
 function dlabel(s){return natDay(s)}
 function longDate(s){const d=pd(s);return WDL[d.getDay()]+", "+MON[d.getMonth()]+" "+d.getDate()+yrSfx(d)}
-function groupLabel(k){k=String(k==null?"":k);if(/^\d{4}-\d\d-\d\d$/.test(k))return natDay(k);
+function groupLabel(k){k=String(k==null?"":k);if(/^\d{4}-\d\d-\d\d$/.test(k))return natDay(k);{const p=DT.groupKeyLabel(k,today());if(p)return p}
   if(/^\d{4}-\d\d$/.test(k)){const[y,m]=k.split("-");return["January","February","March","April","May","June","July","August","September","October","November","December"][+m-1]+" "+y}
   return k}
 function shortDate(s){if(!/^\d{4}-\d\d-\d\d/.test(String(s||"")))return String(s||"");const d=pd(String(s).slice(0,10));return WDN[d.getDay()]+", "+MON[d.getMonth()]+" "+d.getDate()+yrSfx(d)}
@@ -307,7 +309,7 @@ function fieldVals(it,f){
   switch(f){
     case"kind":return[it.kind||"task"];case"list":return[it.kind==="task"?(LISTNAMES[listOf(it)]||"Next actions"):"—"];case"status":return[it.kind==="task"?(heldDone(it)?"Open":(({open:"Open",done:"Done",dropped:"Dropped"})[it.status||"open"]||"Open")):"—"];
     case"sphere":return[sphereOfIt(it)];case"tag":return tagPathsOfIt(it);case"date":return[(it.history&&it.history[0])||it.date||"—"];case"month":return[monthOf(it.date)||"—"];
-    case"due":return[tday(it)||"—"];case"dueband":{const d=tday(it),t=today();return[!d?"No date":d<t?"Overdue":d===t?"Today":d<=addDays(t,7)?"Next 7 days":"Later"]}case"star":return[it.star?"⭐ High":"Normal"];
+    case"due":return[it.kind==="task"?DT.dueGroupKey(it):(tday(it)||"—")];case"dueband":{const d=tday(it),t=today();return[!d?"No date":d<t?"Overdue":d===t?"Today":d<=addDays(t,7)?"Next 7 days":"Later"]}case"star":return[it.star?"⭐ High":"Normal"];
     case"carried":{const n=carriedN(it);return[n===0?"Never":n>=3?"3+ times":n+"×"]}
     case"person":return(it.people&&it.people.length)?it.people.map(pname):["—"];
     case"event":return(it.events&&it.events.length)?it.events.map(ename):["—"];
@@ -355,7 +357,9 @@ function chips(it){
 function duePill(it){
   if(it.kind!=="task"||!isOpen(it)||!it.due)return"";const d=it.due,late=d<today();
   if(isFuzzy(it))return`<span class="pill" data-go="month:${esc(monthOf(d))}" title="Approximate date">${esc(dateLabel(it))}</span>`;
-  return`<span class="pill ${late?"late":""}" data-go="day:${esc(d)}">${it.monthly?"Month of "+MON[pd(d).getMonth()]:esc(rel(d))}</span>`;
+  /* due within a week or a month: "This week", "December"; late only once it has ended */
+  const pr=DT.duePeriod(it);if(pr&&pr.kind!=="day")return`<span class="pill ${pr.end<today()?"late":""}" data-go="${pr.kind==="month"?"month:"+esc(pr.start.slice(0,7)):"day:"+esc(pr.start>today()?pr.start:pr.end<today()?pr.start:today())}" title="Due any time ${pr.kind==="week"?"in the week of "+esc(shortDate(pr.start)):"in "+esc(groupLabel(pr.start.slice(0,7)))}">${esc(DT.dueLabel(it,today()))}</span>`;
+  return`<span class="pill ${late?"late":""}" data-go="day:${esc(d)}">${esc(rel(d))}</span>`;
 }
 function nextMon(){const d=pd(today());let n=(8-d.getDay())%7;if(n===0)n=7;return addDays(today(),n)}
 function expHtml(it,o){
@@ -367,7 +371,12 @@ function expHtml(it,o){
   const dlv=(ent,vals)=>`<datalist id="dl-${ent}-${id}">${vals.map(x=>`<option value="${esc(x)}"></option>`).join("")}</datalist>`;
   const add=(ent,ph,arr)=>ent==="event"||ent==="rel"||ent==="person"||ent==="coll"?`<span class="pw"><input class="add" data-pick="1" autocomplete="off" data-ent="${ent}" placeholder="${ph}" style="width:${ent==="rel"?260:200}px"></span>`:`<input class="add" list="dl-${ent}-${id}" data-ent="${ent}" placeholder="${ph}">${ent==="event"?dlv(ent,dedupeShow(V().filter(i=>i.kind==="event"&&i.id!==it.id)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,300).map(evLabel)):ent==="rel"?dlv(ent,V().filter(i=>i.id!==it.id).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,400).map(itemLabel)):dl(ent,arr)}`;
   const back=V().filter(i=>i.id!==it.id&&((i.events||[]).includes(it.id)||(i.related||[]).includes(it.id)));
-  const dueQ=[["today","Today"],["tomorrow","Tomorrow"],["nextmon","Next Mon"],["week","This week"],["next","Next week"],["month","Month end"],["clear","Clear"]];
+  /* Due: a day, or within a week or a month (src/dates.ts); the quick picks follow the choice */
+  const dk=DT.dueKindOf(it),dpr=DT.duePeriod(it);
+  const dueQ=dk==="week"?[["week","This Week"],["next","Next Week"],["clear","Clear"]]:dk==="month"?[["month","This Month"],["nextm","Next Month"],["clear","Clear"]]:[["today","Today"],["tomorrow","Tomorrow"],["nextmon","Next Mon"],["clear","Clear"]];
+  const dueIn=dk==="month"?`<input type="month" data-f="due" aria-label="Due month" value="${esc(dpr?dpr.start.slice(0,7):"")}">`:`<input type="date" data-f="due" aria-label="${dk==="week"?"Any day in the week it's due":"Due date"}" value="${esc(dpr?dpr.start:(it.due||""))}">`;
+  const dueKindSeg=`<span class="seg dkseg" role="radiogroup" aria-label="Due on a day, or within a week or a month">${[["day","Day"],["week","Week"],["month","Month"]].map(([v,l])=>`<button type="button" data-act="duekind" data-id="${id}" data-v="${v}" role="radio" aria-checked="${dk===v}" class="${dk===v?"on":""}">${l}</button>`).join("")}</span>`;
+  const durV=+it.minutes||0;
   const lk=[];if(it.src&&(it.src.name||it.src.link)){const sc=srcChip(it);if(sc)lk.push(sc)}
   (it.links||[]).forEach((l,n)=>lk.push(`<span class="ch"><a href="${esc(l.url)}" target="_blank" rel="noopener">⎘ ${esc(l.label||linkLabel(l.url))}</a><b data-act="rment" data-id="${id}" data-ent="link" data-eid="${n}">×</b></span>`));
   const canMig=isOpen(it);
@@ -385,7 +394,8 @@ function expHtml(it,o){
    <div class="xs"><div class="xt">When</div><div class="xg">
     ${k==="task"?"":row(isEv?"Date":"Day",`<input type="date" data-f="date" value="${esc(it.date||"")}"> ${isEv?`<input data-f="time" placeholder="time, e.g. 10:00 AM" value="${esc(it.time||"")}" style="width:140px"> <span class="mute">through</span> <input type="date" data-f="end" value="${esc(it.end||"")}">`:""} <select data-f="datePrec" aria-label="How exact is this date"><option value="day" ${!isFuzzy(it)?"selected":""}>Exact day</option><option value="week" ${it.datePrec==="week"?"selected":""}>Week only</option><option value="month" ${it.datePrec==="month"?"selected":""}>Month only</option><option value="season" ${it.datePrec==="season"?"selected":""}>Season only</option><option value="year" ${it.datePrec==="year"?"selected":""}>Year only</option></select>${isFuzzy(it)?` <label class="mute"><input type="checkbox" data-f="dateApprox" ${it.dateApprox?"checked":""}> around</label> <b>${esc(dateLabel(it))}</b>`:` <span class="mute">${esc(rel(it.date))}</span>`}`)}
     ${k==="task"&&(it.start||S.openStart===id)?row("Starts",`<input type="date" data-f="start" value="${esc(it.start||"")}" aria-label="Start date"> <span class="mute dsm">Shows on every day from here to the due day.</span>`):""}
-    ${k==="task"?row("Due",`<div class="qb"><input type="date" data-f="due" value="${esc(it.due||"")}"> ${dueQ.map(([v,l])=>`<button data-act="duebtn" data-id="${id}" data-v="${v}">${l}</button>`).join("")}${it.start||S.openStart===id?"":` <button class="lnk" data-act="showstart" data-id="${id}">+ Start Date</button>`}</div>`):""}
+    ${k==="task"?row("Due",`${dueKindSeg}<div class="qb">${dueIn}${dk!=="day"&&dpr?`<span class="mute dsm">${esc(DT.dueLabel(it,today()))}</span> `:""}${dueQ.map(([v,l])=>`<button data-act="duebtn" data-id="${id}" data-v="${v}">${l}</button>`).join("")}${it.start||S.openStart===id?"":` <button class="lnk" data-act="showstart" data-id="${id}">+ Start Date</button>`}</div>${dk!=="day"?`<div class="mute dsm">Shows every day of the ${dk} and is overdue only once it ends.</div>`:""}`):""}
+    ${k==="task"?row("Duration",`<div class="qb">${[15,30,60,90].map(n=>`<button data-act="setdur" data-id="${id}" data-v="${n}" class="${durV===n?"on":""}">${n} min</button>`).join("")}<input data-f="minutes" class="durin" placeholder="e.g. 45 or 1h30" aria-label="Duration" value="${durV&&![15,30,60,90].includes(durV)?esc(DT.fmtMinutes(durV)):""}">${durV?` <button class="lnk" data-act="setdur" data-id="${id}" data-v="">Clear</button>`:""}</div>`):""}
     ${k==="task"?row("Repeats",`<select data-f="recur">${["","daily","weekly","monthly","yearly"].map(r=>`<option value="${r}" ${(it.recur||"")===r?"selected":""}>${r||"Doesn't repeat"}</option>`).join("")}</select>`):""}
    </div></div>
    <div class="xs"><div class="xt">Details</div><div class="xg">
@@ -400,7 +410,7 @@ function expHtml(it,o){
     ${row("Related",`${chs(it.events,ename,"event")}${chs(it.related,x=>{const o=itemById(x);return o?itemLabel(o):x},"rel")}${add("rel","+ Add related…")}${isEv?` <button data-act="newnote" data-id="${id}" class="xsens">+ New note</button>`:""}${back.length?`<div class="mute dsm" style="margin-top:3px">${isEv?"Notes and items linked here":"Linked from"}: ${back.slice(0,16).map(b=>`<span class="ch" data-go="${b.kind==="event"?"event":"item"}:${esc(b.id)}" style="cursor:pointer">${esc(itemLabel(b))}</span>`).join("")}</div>`:""}`)}
     ${row("Links",`${lk.join("")}<input class="add" data-ent="link" placeholder="Paste a link, press Enter" style="width:210px">`)}
    </div></div>
-   <div class="xmeta">${k==="task"?`Logged <input type="datetime-local" data-f="loggedAt" value="${esc((it.loggedAt||"").slice(0,16))}" style="width:180px"> <button data-act="lognow" data-id="${id}">Now</button> · <span title="The daily page this task sits on. It moves forward when the task is migrated.">Logged on day <input type="date" data-f="date" value="${esc(it.date||"")}" style="width:128px"></span> · ${it.status==="done"&&it.doneAt?"Completed "+esc(fmtDT(it.doneAt)):"Due "+esc(shortDate(tday(it)))} · Migrated ${nmig(it)}×${(it.migs||[]).length?" ("+(it.migs||[]).map(m=>esc(shortDate(m.from)+"→"+shortDate(m.to))).join(", ")+")":""}`:`Logged <input type="datetime-local" data-f="loggedAt" value="${esc((it.loggedAt||"").slice(0,16))}" style="width:180px"> <button data-act="lognow" data-id="${id}">Now</button>`}</div>
+   <div class="xmeta">${k==="task"?`Logged <input type="datetime-local" data-f="loggedAt" value="${esc((it.loggedAt||"").slice(0,16))}" style="width:180px"> <button data-act="lognow" data-id="${id}">Now</button> · <span title="The daily page this task sits on. It moves forward when the task is migrated.">Logged on day <input type="date" data-f="date" value="${esc(it.date||"")}" style="width:128px"></span> · ${it.status==="done"&&it.doneAt?"Completed "+esc(fmtDT(it.doneAt)):"Due "+esc(dueText(it))} · Migrated ${nmig(it)}×${(it.migs||[]).length?" ("+(it.migs||[]).map(m=>esc(shortDate(m.from)+"→"+shortDate(m.to))).join(", ")+")":""}`:`Logged <input type="datetime-local" data-f="loggedAt" value="${esc((it.loggedAt||"").slice(0,16))}" style="width:180px"> <button data-act="lognow" data-id="${id}">Now</button>`}</div>
    <div class="ft"><span>Originally logged ${esc(shortDate(carriedN(it)?it.history[0]:it.date))}${carriedN(it)?" · moved "+carriedN(it)+"× · now on "+esc(shortDate(it.date)):""}</span><span class="sp"></span>
     ${o.insp||o.panel?"":`${canMig?`<button data-act="mig" data-id="${id}">Migrate to…</button><button data-act="drop" data-id="${id}">Drop</button>`:""}<button class="warn" data-act="delitem" data-id="${id}">Archive</button><button data-act="collapse" data-id="${id}">Close</button>`}</div></div>`;
 }
@@ -437,11 +447,30 @@ async function reopenTask(it){
   it.status="open";it.doneAt=null;await saveItem(it);
   const sp=S.spawned[it.id];if(sp){delete S.spawned[it.id];S.items=S.items.filter(i=>i.id!==sp);S._m=null;try{await del("items",sp)}catch(e){}paintContent()}
 }
+/* how long a task takes: a small quiet pill after the title ("30m", "1h30"); on an open task without one, "+ time" shows only
+   while the row is hovered. Either opens the duration picker. */
+function durPill(it){if((it.kind||"task")!=="task")return"";const m=+it.minutes||0;
+  if(m>0)return`<button type="button" class="dur" data-act="durpick" title="Takes about ${esc(DT.fmtMinutes(m))}. Click to change" aria-label="Duration ${esc(DT.fmtMinutes(m))}. Change">${esc(DT.fmtMinutes(m))}</button>`;
+  return isOpen(it)&&!it.sensitive?`<button type="button" class="dur ghost" data-act="durpick" title="How long will it take?" aria-label="Add a duration">+ time</button>`:""}
+const DUR_PICKS=[15,30,45,60,90,120];
+function durMenu(it,el){closeDurMenu();const m=document.createElement("div");m.id="durm";m.className="selmenu";m.setAttribute("role","menu");
+  const cur=+it.minutes||0;
+  m.innerHTML=`<div class="opts">${DUR_PICKS.map(n=>`<div class="opt${cur===n?" cur":""}" role="menuitem" data-dm="${n}">${DT.fmtMinutes(n)}</div>`).join("")}${cur?`<div class="opt ink2" role="menuitem" data-dm="0">No Duration</div>`:""}</div>`;
+  document.body.appendChild(m);const r=el.getBoundingClientRect(),w=m.getBoundingClientRect();
+  m.style.left=Math.max(4,Math.min(r.left,innerWidth-w.width-6))+"px";m.style.top=(r.bottom+2+w.height>innerHeight?Math.max(4,r.top-w.height-2):r.bottom+2)+"px";
+  m.addEventListener("mousedown",e=>e.preventDefault());
+  m.addEventListener("click",async e=>{const o=e.target.closest("[data-dm]");if(!o)return;closeDurMenu();const n=+o.dataset.dm,was=it.minutes;
+    if(n>0)it.minutes=n;else delete it.minutes;await saveItem(it);
+    toastUndo(n>0?"Takes "+DT.fmtMinutes(n)+": "+String(it.text||"").slice(0,40):"No duration on "+String(it.text||"").slice(0,40),async()=>{if(was)it.minutes=was;else delete it.minutes;await saveItem(it)})})}
+function closeDurMenu(){const m=document.getElementById("durm");if(m)m.remove()}
+document.addEventListener("mousedown",e=>{if(!(e.target.closest&&e.target.closest("#durm,[data-act=durpick]")))closeDurMenu()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDurMenu()});
+window.addEventListener("scroll",e=>{if(!(e.target&&e.target.closest&&e.target.closest("#durm")))closeDurMenu()},true);
 function itemRow(it,o){
   o=o||{};const k=it.kind||"task",st=it.status||"open",open=S.expanded[it.id];
   const lead=leadIcon(it);
   const car=carriedN(it)?`<span class="cb" title="Originally logged ${esc(it.history[0])}; moved ${carriedN(it)}×">Moved ${carriedN(it)}×</span>`:"";
-  const left=o.showDate&&k==="task"&&isOpen(it)&&tday(it)<today()?`<span class="cb od" title="Due ${esc(tday(it))}; logged ${esc((it.history&&it.history[0])||it.date)}">Overdue · ${esc(shortDate(tday(it)))}</span>`:k==="task"&&isOpen(it)&&tstart(it)!==tday(it)?spanLabel(it):(o.showDate&&it.date&&tday(it)!==S.date&&!(k==="task"&&isOpen(it))?`<span class="cb">${esc(shortDate(tday(it)))}</span>`:"");
+  const left=o.showDate&&k==="task"&&isOpen(it)&&tday(it)<today()?`<span class="cb od" title="Due ${esc(tday(it))}; logged ${esc((it.history&&it.history[0])||it.date)}">Overdue · ${esc(dueText(it))}</span>`:k==="task"&&isOpen(it)&&tstart(it)!==tday(it)?spanLabel(it):(o.showDate&&it.date&&tday(it)!==S.date&&!(k==="task"&&isOpen(it))?`<span class="cb">${esc(shortDate(tday(it)))}</span>`:"");
   const c=k==="event"?cleanTitle(it):{t:it.text,time:it.time};
   const lt=k==="note"&&it.loggedAt&&it.loggedAt.length>10?`<span class="tm" title="Logged ${esc(fmtDT(it.loggedAt))}">${esc(normTime(it.loggedAt.slice(11,16)))}</span>`:"";
   const onEv=k==="note"&&(it.events||[]).length?`<span class="cb" data-go="event:${esc(it.events[0])}" style="cursor:pointer" title="Attached to this event">↳ ${esc(evLabel(itemById(it.events[0])||{text:"event",date:""}))}</span>`:"";
@@ -450,11 +479,11 @@ function itemRow(it,o){
   if(it.sensitive&&!(open&&S.reveal[it.id]))return maskRow(it,lead,acs0);
   const sr=tselOn()&&tselRowOk(it);
   return`<div class="it ${k==="task"?st:""}${S.sel===it.id?" sel":""}${sr?" selrow"+(S.tsel.ids[it.id]?" picked":""):""}" data-id="${esc(it.id)}"${DRAGOK&&!it.sensitive&&!o.noDrag&&!sr?' draggable="true"':""}>${sr?`<input type="checkbox" class="tsb" data-act="tsel" ${S.tsel.ids[it.id]?"checked":""} aria-label="Select this ${k==="task"?"task":k==="event"?"event":"note"}">`:lead}
-   <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">🔒 </span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${left}${car}${lbadge(it)}${onEv}</div>
+   <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">🔒 </span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${durPill(it)}${left}${car}${lbadge(it)}${onEv}</div>
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
    ${keyThumb(it)}<div class="rt">${heldDone(it)?`<button class="lnk undo-i" data-act="undone" data-id="${esc(it.id)}">Undo</button>`:""}${S.fields.due?duePill(it):""}</div>
-   <span class="ac">${S._unlinkFor?`<button class="lnk" data-act="unlink2" title="Unlink from this page" aria-label="Unlink from this page">${ic("unlink")}</button>`:""}<button class="lnk" data-act="star" title="Priority" aria-label="Priority">${ic("bang")}</button><button class="lnk" data-act="popout" title="Open full page">⧉</button>${isOpen(it)?`<button class="lnk" data-act="qmig" title="Migrate to ${tday(it)<today()?"today":"tomorrow"}">↪</button>`:""}<button class="lnk" data-act="edit" title="Open">✎</button></span></div>`;
+   <span class="ac">${S._unlinkFor?`<button class="lnk" data-act="unlink2" title="Unlink from this page" aria-label="Unlink from this page">${ic("unlink")}</button>`:""}<button class="lnk" data-act="star" title="Priority" aria-label="Priority">${ic("bang")}</button><button class="lnk" data-act="popout" title="Open full page">⧉</button>${isOpen(it)?`<button class="lnk" data-act="qmig" title="${DT.isPeriod(it)?"Move to "+(tday(it)<today()?"this ":"the next ")+DT.dueKindOf(it):"Migrate to "+(tday(it)<today()?"today":"tomorrow")}">↪</button>`:""}<button class="lnk" data-act="edit" title="Open">✎</button></span></div>`;
 }
 /* ---------- list / table / board with filters ---------- */
 function itemsView(items,key,defGroup,opts){
@@ -500,7 +529,7 @@ function itemsBody(list,mode,group,key){
 /* ---------- lists (task pages) ---------- */
 const LISTS={
  tasks:{title:"All tasks",sub:"Every task. A migrated task lives only on its latest day.",base:i=>i.kind==="task",tabs:1,group:""},
- today:{title:"Due today",sub:"Open tasks sitting on or due today.",base:i=>isOpen(i)&&tday(i)===today()},
+ today:{title:"Due today",sub:"Open tasks sitting on or due today, and those due within this week or month.",base:i=>isOpen(i)&&dueOn(i,today())},
  week:{title:"This week",sub:()=>shortDate(weekStart(today()))+" to "+shortDate(addDays(weekStart(today()),6)),base:i=>isOpen(i)&&inRange(i,weekStart(today()),addDays(weekStart(today()),6)),group:"date"},
  next:{title:"Next week",sub:()=>shortDate(addDays(weekStart(today()),7))+" to "+shortDate(addDays(weekStart(today()),13)),base:i=>isOpen(i)&&inRange(i,addDays(weekStart(today()),7),addDays(weekStart(today()),13)),group:"date"},
  prio:{title:"Priorities",sub:"Open tasks marked high priority (cap "+CAP+" per day).",base:i=>isOpen(i)&&i.star},
@@ -515,10 +544,11 @@ const LISTS={
 function quietLine(parts,attrs){const p=parts.filter(x=>x[1]);return p.length?`<p class="quiet"${attrs||""}>${p.map(([l,n,a])=>`<button class="lnk" ${a}>${esc(l)} ${n}</button>`).join(`<span aria-hidden="true">·</span>`)}</p>`:""}
 function quietBack(label,attrs,what){return`<div class="quiethead"${attrs||""}><button class="lnk" ${what}>${ic("back")}<span>${esc(label)}</span></button></div>`}
 /* an open task with a start date shows on every day from its start to its due day (docs/DESIGN.md › Start and due) */
-const tstart=i=>{const e=tday(i);return i.kind==="task"&&i.start&&e&&i.start<e&&isOpen(i)?i.start:e};
+/* a task due within a week or month shows on every day of it, the same way (src/dates.ts) */
+const tstart=i=>{const e=tday(i);if(i.kind!=="task"||!e||!isOpen(i))return e;let s=DT.dueFrom(i)||e;if(i.start&&i.start<s)s=i.start;return s<e?s:e};
 function inRange(i,a,b){return tday(i)>=a&&tstart(i)<=b}
 /* on a task that spans days: "Due today", or "Due Fri, Dec 11" on the days before it, so the due day stands out */
-function spanLabel(it){if(tstart(it)===tday(it))return"";const d=tday(it),ref=S.view==="daily"&&S.range==="day"?S.date:today();
+function spanLabel(it){if(tstart(it)===tday(it)||DT.isPeriod(it))return"";const d=tday(it),ref=S.view==="daily"&&S.range==="day"?S.date:today();
   if(d<today())return"";return d===ref?`<span class="cb due" title="Started ${esc(shortDate(it.start))}">Due ${d===today()?"today":esc(shortDate(d))}</span>`:ref<d?`<span class="cb" title="Started ${esc(shortDate(it.start))}">Due ${esc(shortDate(d))}</span>`:""}
 function overdue(i){return isOpen(i)&&tday(i)<today()}
 function pageList(k){
@@ -544,7 +574,12 @@ async function ensureEntity(c,name){
   const o={id:slug(name)+"-"+Math.random().toString(36).slice(2,5),name,created:Date.now()};upsertLocal(c,o);await save(c,o);return o.id;
 }
 /* ---------- effective day, lookups, smart add ---------- */
-function tday(i){return i.kind==="task"?(i.due||i.date||""):(i.date||"")}
+/* the day an item is due or on. A task due within a week or a month is due on the last day of it (src/dates.ts). */
+function tday(i){return DT.effDay(i)}
+/* due on day d, or within a week or month that includes d */
+const dueOn=(i,d)=>tday(i)===d||(i.kind==="task"&&DT.isPeriod(i)&&DT.dueCovers(i,d));
+/* "This week", "December" for a period; the day otherwise */
+const dueText=(i,long)=>DT.dueLabel(i,today())||(long?longDate:shortDate)(tday(i));
 function itemById(id){if(!S._m){S._m=new Map();S.items.forEach(i=>S._m.set(i.id,i))}return S._m.get(id)}
 function evLabel(it){return safeTitle(it)+" · "+shortDate(it.date)}
 function itemLabel(it){return(it.kind==="event"?"◯ ":it.kind==="task"?"• ":"– ")+safeTitle(it).slice(0,60)+" · "+shortDate(it.date)}
@@ -645,8 +680,13 @@ function parseWhen(t,loose){
   clean=clean.replace(/\s+\b(?:at|on|from|by|for|this|next|until|till)\s*$/i,"").trim();
   return{date,time,clean:clean||String(t||"").trim()};
 }
-function smartParse(txt,preset){
+/* hint: a one-tap date chip under a quick-add box ("today", "tomorrow", "week", "next", "someday"); it wins over the words */
+function smartParse(txt,preset,hint){
   let t=txt.trim().replace(/^[-–•o]\s+/,m=>m),star=false;
+  /* how long it takes ("30m", "1h30", "half an hour") and a week or month to do it in ("this week", "eom"), read first and taken
+     out of the title, so they can't be mistaken for a time of day (src/dates.ts) */
+  const dur=DT.parseDuration(t);if(dur&&dur.clean)t=dur.clean;
+  let period=DT.parsePeriod(t,today());
   if(/(^|\s)!(\s|$)/.test(t)){star=true;t=t.replace(/(^|\s)!(\s|$)/g," ").trim()}
   if(/\b(urgent|asap|high priority|top priority|important)\b/i.test(t))star=true;
   const people=findPeople(t);
@@ -654,7 +694,8 @@ function smartParse(txt,preset){
   const evWord=/\b(lunch|dinner|breakfast|coffee|meeting|mtg|appointment|party|game|concert|flight|trip|visit|dentist|doctor|reunion|luncheon|wedding|service|class|practice|rehearsal|show|movie|brunch|date night|interview|call w|call with)\b/i.test(t);
   const noteWord=/^(idea|note|thought|reflection|i (think|realized|noticed|wonder|learned)|remember when|quote)\b|\?\s*$/i.test(t)||(t.length>140&&!taskVerb);
   const when=parseWhen(t,preset==="event"||(evWord&&!taskVerb));
-  const actCue=taskVerb||star||when.date||wordsOf(t)<6||/\b(need|needs|must|todo|to do|by (mon|tue|wed|thu|fri|sat|sun)\w*|due)\b/i.test(t);
+  if(period&&when.date)period=null;/* an exact day ("Friday this week") wins */
+  const actCue=taskVerb||star||when.date||period||wordsOf(t)<6||/\b(need|needs|must|todo|to do|by (mon|tue|wed|thu|fri|sat|sun)\w*|due)\b/i.test(t);
   let kind,why;
   if(preset){kind=preset;why="you chose "+preset}
   else if(noteWord){kind="note";why=/\?\s*$/.test(t)?"it ends in a question":t.length>140&&!taskVerb?"it is long and has no action in it":"it opens like a thought or idea"}
@@ -671,16 +712,27 @@ function smartParse(txt,preset){
   if(!sphere)sphere=kwSphere(t);
   const list=/^\s*(waiting\s+(on|for)\b|wf\s*:)/i.test(t)?"waiting":/^\s*(someday\b|maybe\s*:)/i.test(t)?"someday":"";if(list&&!preset)kind="task";
   const fuzzy=(!when.date&&kind!=="task")?parseFuzzy(t):null;
-  return{kind,why,fuzzy,star,when,people,colls,unknown,sphere,text:(kind==="event"&&(when.date||when.time)&&when.clean)?when.clean:t,list};
+  /* a period and a length belong to tasks; anything else keeps its words */
+  let text=(kind==="event"&&(when.date||when.time)&&when.clean)?when.clean:t,minutes=null,dueKind=null,list2=list;
+  if(kind==="task"){if(period){text=period.clean||text;dueKind={kind:period.kind,due:period.due}}if(dur)minutes=dur.minutes}
+  else if(dur&&dur.clean)text=(kind==="event"&&(when.date||when.time)&&when.clean)?when.clean:txt.trim();
+  /* the one-tap chip */
+  const wh={...when};
+  /* an event with a start time and a length gets its end ("at 10 for 90 min" → 10:00 AM – 11:30 AM) */
+  if(kind==="event"&&dur&&wh.time&&!/–/.test(wh.time)){const st=timeMin(wh.time);if(st!=null&&st>=0)wh.time=wh.time+" – "+fmtMin(st+dur.minutes)}
+  if(hint&&kind==="task"){dueKind=null;if(hint==="today")wh.date=today();else if(hint==="tomorrow")wh.date=addDays(today(),1);else if(hint==="week"||hint==="next")dueKind={kind:"week",due:DT.periodFrom("week",today(),hint==="next"?1:0)};else if(hint==="someday")list2="someday";if(hint==="week"||hint==="next"||hint==="someday")wh.date=null}
+  return{kind,why,fuzzy,star,when:wh,people,colls,unknown,sphere,text,list:list2,minutes,period:dueKind};
 }
-async function addQuick(txt,date,sphereOverride,preset){
-  if(!txt||!txt.trim())return;const p=smartParse(txt,preset);
+/* a parsed task's due: {due, dueKind} for the record (no dueKind for a day) */
+function parsedDue(p,base){if(p.list==="someday")return{due:null};if(p.period)return{due:p.period.due,dueKind:p.period.kind};return{due:p.when.date||base}}
+async function addQuick(txt,date,sphereOverride,preset,hint){
+  if(!txt||!txt.trim())return;const p=smartParse(txt,preset,hint);
   const people=[...p.people];
   for(const n of p.unknown){const e={id:slug(n)+"-"+Math.random().toString(36).slice(2,5),name:n,area:"Unsorted",areaGuess:true,created:Date.now()};upsertLocal("people",e);await save("people",e);people.push(e.id)}
   const base=date||(S.view==="daily"?S.date:today());
   const it={id:uid("i"),kind:p.kind,text:p.text,date:base,sphere:sphereOverride||p.sphere||DEFAULT_SPHERE,star:p.star,people,events:[],related:[],colls:p.colls,created:Date.now(),src:{name:"Quick add"},history:[]};
-  if(p.kind==="task"){it.status="open";it.due=p.when.date||base;it.logged=base}
-  if(it.kind==="task"&&p.list){it.list=p.list;if(p.list==="someday")it.due=null;else if(p.list==="waiting"&&!p.when.date)it.due=addDays(base>today()?base:today(),7)}
+  if(p.kind==="task"){it.status="open";Object.assign(it,parsedDue(p,base));if(it.dueKind==="month")it.monthly=true;if(p.minutes)it.minutes=p.minutes;it.logged=base}
+  if(it.kind==="task"&&p.list){it.list=p.list;if(p.list==="someday")it.due=null;else if(p.list==="waiting"&&!p.when.date&&!p.period)it.due=addDays(base>today()?base:today(),7)}
   if(it.kind==="event"){it.etype=guessEtype(it);it.etypeAuto=true}
   if(base===today())it.loggedAt=localIso();
   if(p.kind==="event"){it.date=p.when.date||base;if(p.when.time)it.time=p.when.time}
@@ -688,10 +740,48 @@ async function addQuick(txt,date,sphereOverride,preset){
   await saveItem(it);
   if(it.kind==="note")await autoTag(it);else{const c2={sphere:it.sphere,people:it.people,unresolved:[]};findPeople((it.text||"")+"\n"+(it.detail||""),c2);if(c2.unresolved.length)setTimeout(()=>resolveAmbig(it,c2.unresolved),400)}
   const stars=V().filter(i=>isOpen(i)&&i.star&&tday(i)===tday(it)).length;
-  const bits=[({task:"Task",event:"Event",note:"Note"})[it.kind],it.sphere.replace(/^\S+\s/,""),shortDate(tday(it))];if(it.kind==="event"&&it.time)bits.push(it.time);
+  const bits=[({task:"Task",event:"Event",note:"Note"})[it.kind],it.sphere.replace(/^\S+\s/,""),dueText(it)];if(it.minutes)bits.push(DT.fmtMinutes(it.minutes));if(it.kind==="event"&&it.time)bits.push(it.time);
   if(people.length)bits.push(people.map(pname).join(", "));if(p.colls.length)bits.push(p.colls.map(cname).join(", "));if(p.star)bits.push("★"+(stars>CAP?" (over cap)":""));
   toastUndo("Added: "+bits.join(" · "),async()=>{S.items=S.items.filter(i=>i.id!==it.id);S._m=null;await del("items",it.id);render()},()=>openItem(it.id));
 }
+/* ---------- quick add preview ----------
+   Under a quick-add box, as you type: one quiet line of chips showing what will be created, read by the same parser the add
+   uses (smartParse): kind, title, day or period, time, length, sphere, #tags, @people. A task with no date gets one-tap date
+   chips (Today, Tomorrow, This Week, Next Week, Someday); the one picked is sent with the add as a hint. */
+const QA_WHEN=[["today","Today"],["tomorrow","Tomorrow"],["week","This Week"],["next","Next Week"],["someday","Someday"]];
+function qaPreviewHtml(text,preset,sphere,hint,base){
+  const t=String(text||"").trim();if(!t)return"";
+  let p,raw;try{p=smartParse(t,preset,hint);raw=hint?smartParse(t,preset):p}catch{return""}
+  const ch=(l,cls,tip)=>`<span class="chip${cls?" "+cls:""}"${tip?` title="${esc(tip)}"`:""}>${l}</span>`;
+  const b=base||today(),title=String(p.text||"");
+  const out=[ch(esc(({task:"Task",event:"Event",note:"Note"})[p.kind]||"Note"),"pvk"),ch(esc(title.slice(0,60)+(title.length>60?"…":"")),"pvt",title)];
+  const taps=raw.kind==="task"&&!raw.when.date&&!raw.period&&!raw.list;
+  if(p.kind==="task"){if(!taps){if(p.list==="someday")out.push(ch("Someday"));else if(p.period)out.push(ch(esc(DT.periodLabel(p.period.kind,p.period.due,today()))));else out.push(ch(esc(rel(p.when.date||b))))}
+    else if(!hint&&b!==today()&&b!==addDays(today(),1))out.push(ch(esc(rel(b))));
+    if(p.list==="waiting")out.push(ch("Waiting for"))}
+  else if(p.kind==="event"){out.push(ch(esc(rel(p.when.date||b))));if(p.when.time)out.push(ch(esc(p.when.time)))}
+  else if(p.fuzzy)out.push(ch(esc(p.fuzzy.label)));else if(p.when.date)out.push(ch(esc(rel(p.when.date))));
+  if(p.kind==="task"&&p.minutes)out.push(ch(esc(DT.fmtMinutes(p.minutes)),"",`Takes about ${DT.fmtMinutes(p.minutes)}`));
+  const sp=sphere||p.sphere||(guessSphere({title:t})||{}).sphere||DEFAULT_SPHERE;if(sp)out.push(ch(`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>${esc(sphName(sp))}`));
+  (p.colls||[]).forEach(c=>out.push(ch("#"+esc(cname(c)))));
+  (p.people||[]).forEach(id=>out.push(ch("@"+esc(pname(id)))));
+  (p.unknown||[]).forEach(n=>out.push(ch("@"+esc(n),"","New person")));
+  if(p.star)out.push(ch(ic("bang")+"Priority"));
+  /* no hint yet: the day it would land on shows as picked */
+  const dflt=!hint?(b===today()?"today":b===addDays(today(),1)?"tomorrow":""):hint;
+  return out.join("")+(taps?`<span class="pvtaps" role="group" aria-label="When">${QA_WHEN.map(([v,l])=>`<button type="button" class="chip${dflt===v?" chip-acc":""}" data-qaw="${v}" aria-pressed="${hint===v}">${l}</button>`).join("")}</span>`:"");
+}
+/* the preview line under a .qa box: made on first input, kept as the box's next sibling */
+function qaPaint(inp){const q=inp.closest(".quick");if(!q||!document.contains(inp))return;let pv=q.nextElementSibling;
+  if(!pv||!pv.classList.contains("qapv")){pv=document.createElement("div");pv.className="qapv";pv.setAttribute("aria-live","polite");q.insertAdjacentElement("afterend",pv)}
+  pv._toggle=v=>{if(inp.dataset.when===v)delete inp.dataset.when;else inp.dataset.when=v;qaPaint(inp);inp.focus()};
+  pv.innerHTML=qaPreviewHtml(inp.value,inp.dataset.kind||undefined,inp.dataset.sphere||undefined,inp.dataset.when||undefined,S.view==="daily"?S.date:today())}
+/* the hint goes with the add, and the line clears */
+function qaTakeHint(inp){const h=inp.dataset.when||undefined;delete inp.dataset.when;const q=inp.closest(".quick"),pv=q&&q.nextElementSibling;if(pv&&pv.classList.contains("qapv"))pv.innerHTML="";return h}
+{let qaT=null;
+  document.addEventListener("input",e=>{const t=e.target;if(!t.classList||!t.classList.contains("qa"))return;if(!t.value.trim())delete t.dataset.when;clearTimeout(qaT);qaT=setTimeout(()=>qaPaint(t),120)});
+  document.addEventListener("mousedown",e=>{if(e.target.closest&&e.target.closest("[data-qaw]"))e.preventDefault()});
+  document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-qaw]");if(!b)return;const pv=b.closest(".qapv");if(pv&&pv._toggle)pv._toggle(b.dataset.qaw)})}
 
 /* ---------- smart capture, step 1: the raw entry is kept, a proposal waits in the Inbox ---------- */
 const attachMode=()=>{const A=window.tabulaAppearance;return A&&A.get&&A.get().attach==="link"?"link":"app"};
@@ -743,12 +833,12 @@ function eventRefFor(text){
   V().filter(e=>e.kind==="event"&&!e.archivedAt&&Math.abs((pd(e.date)-td)/864e5)<=400).forEach(e=>{const et=new Set(tok(cleanTitle(e).t+" "+(e.detail||"").slice(0,120)));const n=pt.filter(w=>et.has(w)).length;
     if(n>=2||(pt.length===1&&n===1&&pt[0].length>=5)){const d=Math.abs((pd(e.date)-td)/864e5);if(!best||n>best.n||(n===best.n&&d<best.d))best={e,n,d}}});
   return best?{event:best.e}:{phrase:phrase.replace(/\s+(on|at|next|this|last)\s+.*$/i,"").trim()||phrase}}
-async function captureToInbox(text,day,sphere,dictated,preset,files){
+async function captureToInbox(text,day,sphere,dictated,preset,files,hint){
   const raw0=text;if(capFmtOn()&&S.sample){toast("Formatting and saving…",4000);text=await formatLight(text)}
   const c=await saveCapture(raw0,{type:"quick",src:{name:"Quick add",loc:dictated?"dictated":"typed"},day});if(c&&(files&&files.length||text!==raw0)){if(files&&files.length)c.files=files;if(text!==raw0)c.formatted=text;await save("caps",c)}
-  const p=smartParse(text,preset),base=day||today();
+  const p=smartParse(text,preset,hint),base=day||today();
   const item={kind:p.kind,text:p.text,sphere:sphere||p.sphere||(guessSphere({title:text})||{}).sphere||DEFAULT_SPHERE,star:p.star||undefined,date:base,created:Date.now(),history:[],src:{name:"Quick add"}};
-  if(p.kind==="task"){item.due=p.when.date||base;item.logged=base;if(p.list)item.list=p.list;if(p.list==="someday")item.due=null}
+  if(p.kind==="task"){Object.assign(item,parsedDue(p,base));if(item.dueKind==="month")item.monthly=true;if(p.minutes)item.minutes=p.minutes;item.logged=base;if(p.list)item.list=p.list;if(p.list==="someday")item.due=null}
   else if(p.kind==="event"){item.date=p.when.date||base;if(p.when.time)item.time=p.when.time;item.etype=guessEtype(item);item.etypeAuto=true}
   else if(p.when.date)item.date=p.when.date;
   if(p.fuzzy&&item.kind!=="task"){item.date=p.fuzzy.date;item.datePrec=p.fuzzy.prec;item.dateText=p.fuzzy.label;if(p.fuzzy.approx)item.dateApprox=true}
@@ -949,7 +1039,7 @@ function taskGroups(tasks,days,range,doneList){
   if(!tasks.length)return`<p class="mute">Nothing open.</p>`+tail;
   const grp=S.dgroup!=null?S.dgroup:(range==="day"?"sphere":"due");
   S.sorts.daily=S.sorts.daily||{f:"star",d:1};
-  const lab=k=>/^\d{4}-\d\d-\d\d$/.test(k)?longDate(k):k,nw=k=>k===today()?" now":"";
+  const lab=k=>/^\d{4}-\d\d-\d\d$/.test(k)?longDate(k):(DT.groupKeyLabel(k,today())||k),nw=k=>k===today()?" now":"";
   if(!grp)return sortItems(tasks.slice(),"daily").map(i=>itemRow(i,{showDate:1})).join("")+tail;
   return groupOf(tasks,grp,"daily").map(([k,a])=>`<div class="sub${nw(k)}">${grp==="sphere"?sphLabel(k):esc(lab(k))} · ${a.length}</div>`+a.map(i=>itemRow(i,{showDate:grp!=="due"})).join("")).join("")+tail;
 }
@@ -2312,16 +2402,23 @@ function pav(p,big){const sz=big?64:32;return photoUrl(p)?`<span class="avatar" 
 function localIso(){const d=new Date(Date.now()-new Date().getTimezoneOffset()*60000);return d.toISOString().slice(0,19)}
 function loggedOf(i){return(i.loggedAt&&i.loggedAt.slice(0,10))||i.logged||(i.history&&i.history[0])||i.date||""}
 function nmig(i){return Math.max((i.migs||[]).length,(i.history||[]).length)}
+/* set a task's due: a day, or a week or month (stored as its Monday or 1st with dueKind; a month also keeps the older
+   `monthly` flag so an older copy of the app reads it right). Never touches anything else. */
+function setDue(it,kind,d){
+  if(!d){it.due=null;delete it.dueKind;delete it.monthly;return}
+  kind=kind==="week"||kind==="month"?kind:"day";it.due=DT.normDue(kind,d);
+  if(kind==="day")delete it.dueKind;else it.dueKind=kind;
+  if(kind==="month")it.monthly=true;else delete it.monthly}
 function reschedule(it,d){
-  if(!d){it.due=null;return false}
-  if(d===tday(it))return false;
+  if(!d){setDue(it,"day",null);return false}
+  if(d===tday(it)&&!DT.isPeriod(it))return false;
   if(it.kind==="task"&&isOpen(it)){
     if(!it.loggedAt&&!it.logged)it.logged=loggedOf(it);
     it.migs=[...(it.migs||[]),{from:tday(it),to:d,at:localIso()}];
     it.history=[...new Set([...(it.history||[]),it.date])];
     delete it.ord;
   }
-  it.date=d;it.due=d;return true;
+  it.date=d;setDue(it,"day",d);return true;
 }
 function fmtDT(s){if(!s)return"";const d=new Date(s);return d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",...(d.getFullYear()!==new Date().getFullYear()?{year:"numeric"}:{})})+(s.length>10?", "+d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}):"")}
 function mergeTasks(keep,others){
@@ -2932,6 +3029,18 @@ function layoutBody(c){
   const wideEv=evs.some(e=>S.expanded[e.id]),wideTk=[...tasks,...done].some(e=>S.expanded[e.id]);
   return layoutBlocks({evs,evsAll,tasks,done,notes,days,evHtml,wideEv,wideTk,addBtn,addRow,ctl});
 }
+/* one quiet line above the day's tasks, only when some have a duration: the free time between the day's timed events inside
+   working hours (Settings › Planning…), against the minutes of the day's open tasks (src/dates.ts › capacity). Someone
+   else's events don't take your time. Orange when more is planned than there is room for. */
+function workHours(){const m=S.maint||{};return{start:m.workStart||DT.DEFAULT_WORK.start,end:m.workEnd||DT.DEFAULT_WORK.end}}
+function capNote(evs,tasks){if(!tasks.some(i=>+i.minutes>0))return"";
+  const c=DT.capacity(evs.filter(e=>whoseOf(e)!=="other").map(e=>cleanTitle(e).time||e.time),tasks.map(i=>+i.minutes||0),workHours());
+  return c.line?`<p class="capnote${c.over?" over":""}" title="Working hours ${esc(fmtMin(DT.parseClock(workHours().start)??540))} to ${esc(fmtMin(DT.parseClock(workHours().end)??1020))} (Settings › Planning…)">${ic("clock")}<span>${esc(c.line)}</span></p>`:""}
+function openPlanSettings(){const w=workHours();
+  openModal(`<h3 style="margin-top:0">Planning</h3><div class="f"><label for="pl_s">Working day starts</label><input type="time" id="pl_s" value="${esc(w.start)}"><label for="pl_e">Working day ends</label><input type="time" id="pl_e" value="${esc(w.end)}"></div>
+    <p class="mute dsm">Today compares the free time between your events inside these hours with the time your tasks need, once tasks have durations.</p><div class="row"><span class="sp"></span><button class="pri" id="pl_ok">Done</button></div>`);
+  const put=()=>{const s=g("pl_s").value,e=g("pl_e").value;if(!s||!e||e<=s){toast("The working day must end after it starts.");return false}S.maint.workStart=s;S.maint.workEnd=e;saveMaint();return true};
+  g("pl_s").onchange=g("pl_e").onchange=put;g("pl_ok").onclick=()=>{if(put()){closeModal();paintContent()}}}
 const DASH_BLOCKS={attention:"Needs your attention",events:"Events",tasks:"Tasks",notes:"Notes & ideas",review:"Needs review",summary:"Day summary",collections:"Collections"};
 const DASH_DEF=[{id:"attention",on:true,w:2},{id:"events",on:true,w:1},{id:"tasks",on:true,w:1},{id:"notes",on:true,w:2},{id:"review",on:false,w:1},{id:"summary",on:false,w:1},{id:"collections",on:false,w:1}];
 function dash(){if(S._dash)return S._dash;let d=null;try{d=JSON.parse(localStorage.getItem("bj_dash")||"null")}catch(e){}
@@ -2958,7 +3067,7 @@ function layoutBlocks(c){
   const panel={
    attention:()=>`<div class="panel">${head("attention","Needs your attention",atnT.length)}<div class="atns">${atnT.map(x=>`<button class="atn${x.tone?" "+x.tone:""}" data-go="${esc(x.go)}"><span class="atn-n">${x.count!=null?x.count:"·"}</span><span class="atn-t"><b>${esc(x.title)}</b><span class="mute">${esc(x.detail)}</span></span></button>`).join("")}</div></div>`,
    events:()=>`<div class="panel">${head("events","Events",evs.length+(evs.length!==evsAll.length?" of "+evsAll.length:""),addBtn("event"))}${evfBar(evsAll)}${addRow("event","e.g. Lunch with Chris tomorrow at noon")}${evHtml}</div>`,
-   tasks:()=>`<div class="panel">${head("tasks","Tasks",tasks.length+(done.length?" · "+done.length+" done":""),`${S.range==="day"?prioChip(S.date):""}<button class="tbi${S.tsortOpen?" on":""}" data-act="tsort" title="Group and sort tasks" aria-label="Group and sort tasks" aria-expanded="${!!S.tsortOpen}">${ic("sort")}</button>${addBtn("task")}<button class="lnk" data-go="list:tasks">All Tasks</button>`)}${S.tsortOpen?`<div class="tsortbar">${ctl}</div>`:""}${addRow("task","e.g. Send the Hackett follow-up by Friday")}${taskGroups(S.doneBottom?tasks:[...tasks,...done],days,S.range,S.doneBottom?done:[])}</div>`,
+   tasks:()=>`<div class="panel">${head("tasks","Tasks",tasks.length+(done.length?" · "+done.length+" done":""),`${S.range==="day"?prioChip(S.date):""}<button class="tbi${S.tsortOpen?" on":""}" data-act="tsort" title="Group and sort tasks" aria-label="Group and sort tasks" aria-expanded="${!!S.tsortOpen}">${ic("sort")}</button>${addBtn("task")}<button class="lnk" data-go="list:tasks">All Tasks</button>`)}${S.tsortOpen?`<div class="tsortbar">${ctl}</div>`:""}${addRow("task","e.g. Send the Hackett follow-up by Friday")}${S.range==="day"?capNote(evsAll,tasks):""}${taskGroups(S.doneBottom?tasks:[...tasks,...done],days,S.range,S.doneBottom?done:[])}</div>`,
    notes:()=>`<div class="panel">${head("notes","Notes &amp; ideas",notes.length,addBtn("note"))}${addRow("note","A thought, idea or reflection")}${nh||`<p class="mute">No notes or ideas for this ${S.range==="day"?"day":"range"} yet.</p>`}</div>`,
    summary:()=>{const od=V().filter(overdue).length,pr=V().filter(i=>isOpen(i)&&i.star&&i.date===S.date).length,nx=evs.filter(e=>S.date!==t||(timeMin(cleanTitle(e).time||e.time)??-1)>=new Date().getHours()*60+new Date().getMinutes())[0];
      return`<div class="panel">${head("summary","Day summary","")}<div class="msum">${box(evs.length,"events")}${box(tasks.length,"open tasks")}${box(done.length,"done")}${box(pr+" of "+CAP,"priorities")}${box(od,"overdue")}${box(inboxNew().length,"in Inbox")}</div>${nx?`<p class="mute dsm" style="margin:var(--s2) 0 0">Next: ${esc(cleanTitle(nx).time||nx.time||"")} ${esc(cleanTitle(nx).t)}</p>`:""}</div>`},
@@ -3168,9 +3277,9 @@ function propGroup(p){if(p.kind!=="add"||!p.item)return"Suggested changes";if(p.
 function propCard(p,sel,inCard){const it=p.item,k=it.kind||"note",open=S.pOpen===p.id,td=today();
   const c=k==="event"?cleanTitle(it):{t:it.text},conf=p.confidence==null?"":p.confidence>=.8?"High":p.confidence>=.55?"Medium":"Low";
   const cp=p.capture&&(S.caps||[]).find(x=>x.id===p.capture),files=(cp&&cp.files)||[];
-  const people=p.tagPeople||[],dayV=k==="task"?it.due:(it.date||p.date),late=k==="task"&&it.due&&it.due<td;
+  const people=p.tagPeople||[],dayV=k==="task"?it.due:(it.date||p.date),late=k==="task"&&it.due&&DT.isOverdue({...it,kind:"task"},td);
   const rel=d=>d===td?"today":d===addDays(td,1)?"tomorrow":d===addDays(td,-1)?"yesterday":"";
-  const dayTxt=dayV?shortDate(dayV)+(rel(dayV)?" ("+rel(dayV)+")":""):(k==="task"?"Needs a date":"No day");
+  const dayTxt=k==="task"&&dayV&&DT.dueLabel({...it,kind:"task"},td)?DT.dueLabel({...it,kind:"task"},td)+(it.minutes?" · "+DT.fmtMinutes(it.minutes):""):dayV?shortDate(dayV)+(rel(dayV)?" ("+rel(dayV)+")":"")+(k==="task"&&it.minutes?" · "+DT.fmtMinutes(it.minutes):""):(k==="task"?"Needs a date":"No day");
   const L=(lab,v,cls)=>`<span class="sum-item${cls?" "+cls:""}"><span class="sum-lab">${lab}:</span> ${v}</span>`;
   const sum=`<button type="button" class="pc-sum" data-act="pdet" aria-expanded="${open}">${L(k==="task"?"Due":"Day",esc(dayTxt)+(k==="task"&&p.dueGuess&&it.due?` <span class="mute">(guess)</span>`:""),late?"late":!dayV&&k==="task"?"need":"")}${k==="event"&&it.time?L("Time",esc(it.time)):""}${k==="task"?L("List",esc(({next:"Next action",waiting:"Waiting for",someday:"Someday"})[it.list||"next"])):""}${L("Sphere",esc(sphName(it.sphere||DEFAULT_SPHERE)))}${people.length?L("People",esc(people.slice(0,3).join(", "))+(people.length>3?" +"+(people.length-3):"")):""}${(p.tagColls||[]).length?L("Tags",esc(p.tagColls.join(", "))):""}${files.length?L("Attached",files.length+" file"+(files.length>1?"s":"")):""}<span class="sp"></span><span class="pc-tog">${open?"Hide details":"Edit details"} ${ic("chevd")}</span></button>`;
   const det=open?`<div class="pc-grid">
@@ -3345,7 +3454,7 @@ function navHtml(page){
   const sphF=(S.filt["list-tasks"]||{}).sphere||"";
   const lk=(h,icon,l,n,cls,attrs)=>`<a href="${h}" class="${cls}"${attrs||""}>${icon}<span class="lbl">${l}</span>${n!=null&&n!==0?`<span class="n">${n}</span>`:""}</a>`;
   let h=`<div class="nav">`;
-  h+=(page?"":lk("#day:"+td,ic("today"),"Today",open.filter(i=>tday(i)===td).length,["daily","month","year"].includes(S.view)?"on":"")
+  h+=(page?"":lk("#day:"+td,ic("today"),"Today",open.filter(i=>dueOn(i,td)).length,["daily","month","year"].includes(S.view)?"on":"")
     +lk("#review",ic("inbox"),"Inbox",pend,on("review")))
     +lk("#weekly",ic("review"),"Review",wkDue()?"due":null,on("weekly"));
   h+=gh("lists","Lists",`<span class="pl" data-act="saveview" title="Save the current view as a list" aria-label="Save the current view as a list">${ic("plus")}</span>`);
@@ -3386,11 +3495,12 @@ function navHtml(page){
     const picked=TG.treeOrder(sbc,TG.ROOT_COLLS).filter(id=>{const t=sbc.byId.get(id);return t&&!t.archived&&sbOn(id)});
     if(picked.length){h+=gh("sbtags","Tags");if(!S.collapsed.sbtags)h+=picked.map(id=>row(sbc.byId.get(id),0)+(sbc.children.get(id)||[]).map(k=>{const t=sbc.byId.get(k);return t&&!t.archived&&!picked.includes(k)?row(t,1):""}).join("")).join("")}}
   if(page){const nb=(act,l)=>`<button class="navb" data-act="${act}">${l}</button>`;
-    return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
+    return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("planset","Planning…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
       +lk("#data","","Data &amp; export")+lk("#archived","","Archived",archCount())+lk("#report","","Task report")+`</div>`}
   h+=`</div><div class="sfoot"><button class="sfb" data-act="smenu" aria-haspopup="menu">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu${S.smenuOpen?" open":""}" role="menu">
     <button data-act="theme" role="menuitem">Appearance…</button>
     <button data-act="capset" role="menuitem">Capture…</button>
+    <button data-act="planset" role="menuitem">Planning…</button>
     <button data-act="asstset" role="menuitem">Assistant…</button>
     ${window.tabulaAccount?`<button data-act="account" role="menuitem">Account…</button>`:""}
     <a href="#data" role="menuitem">Data &amp; export</a>
@@ -3447,7 +3557,7 @@ function paintInsp(force){
 function growTitles(root){(root||document).querySelectorAll("textarea.xtitle").forEach(t=>{t.style.height="auto";t.style.height=t.scrollHeight+"px"})}
 function docTokens(x){
   const k=x.kind||"task",t=[],ct=k==="event"?cleanTitle(x):null;
-  const when=k==="event"?longDate(x.date)+(x.end?" – "+longDate(x.end):"")+(ct&&ct.time?" · "+ct.time:""):k==="task"?(x.due?"Due "+longDate(x.due):"No due date"):longDate(x.date);
+  const when=k==="event"?longDate(x.date)+(x.end?" – "+longDate(x.end):"")+(ct&&ct.time?" · "+ct.time:""):k==="task"?(x.due?"Due "+dueText(x,true)+(x.minutes?" · "+DT.fmtMinutes(x.minutes):""):"No due date"):longDate(x.date);
   t.push(`<button class="tok" data-act="pp">${esc(when)}</button>`);
   t.push(`<a class="tok" href="#list:tasks" data-act="sphere" data-sp="${esc(x.sphere||DEFAULT_SPHERE)}"><i class="dot" style="background:${tintFor("sphere:"+(x.sphere||DEFAULT_SPHERE))}"></i>${esc(sphName(x.sphere||DEFAULT_SPHERE))}</a>`);
   (x.people||[]).forEach(pid=>t.push(`<a class="tok" href="#person:${esc(pid)}">${avatarP(pid)}${esc(pname(pid))}</a>`));
@@ -3590,7 +3700,7 @@ function refreshBody(key){
   el.innerHTML=itemsBody(applyFilters(S.base[key]||[],key),mode,group,key);
 }
 document.addEventListener("keydown",e=>{
-  if(e.key==="Enter"&&e.target.classList&&e.target.classList.contains("qa")){const v=e.target.value,k=e.target.dataset.kind;e.target.value="";if(k){S.addIn=null;e.target.blur()}addQuick(v,undefined,e.target.dataset.sphere||undefined,k||undefined)}
+  if(e.key==="Enter"&&e.target.classList&&e.target.classList.contains("qa")){const v=e.target.value,k=e.target.dataset.kind,hint=qaTakeHint(e.target);e.target.value="";if(k){S.addIn=null;e.target.blur()}addQuick(v,undefined,e.target.dataset.sphere||undefined,k||undefined,hint)}
   const ti=e.target;
   if(e.key==="Enter"&&ti.classList&&ti.classList.contains("add")){e.preventDefault();addToItem(ti)}
   if(e.key==="Enter"&&ti.tagName==="TEXTAREA"&&ti.closest&&ti.closest(".nedit")&&!e.shiftKey&&!e.isComposing){const v=ti.value,p=ti.selectionStart,ls=v.lastIndexOf("\n",p-1)+1,line=v.slice(ls,p),m=line.match(/^(\s*)([•\-*]) /),nm=line.match(/^(\s*)(\d+)([.)]) /);if(m){e.preventDefault();if(line.trim()===m[2]){ti.setRangeText("",ls,p,"end")}else{ti.setRangeText("\n"+m[1]+m[2]+" ",p,p,"end")}growTa(ti)}else if(nm){e.preventDefault();if(line.trim()===nm[2]+nm[3]){ti.setRangeText("",ls,p,"end")}else{ti.setRangeText("\n"+nm[1]+(+nm[2]+1)+nm[3]+" ",p,p,"end")}growTa(ti)}}
@@ -3604,7 +3714,10 @@ document.addEventListener("change",e=>{
   const xp=t.closest&&t.closest(".exp");
   if(t.classList&&t.classList.contains("add")&&t.dataset.ent!=="link"&&t.value.trim().length>2){addToItem(t);return}
   if(xp&&t.dataset.f){const it=S.items.find(i=>i.id===xp.dataset.xid);if(it){const f=t.dataset.f,v=t.value;
+    /* a week or month due takes any day in it (or a month) and keeps its kind; a day due moves the task as before */
+    if(f==="due"&&it.kind==="task"&&v&&DT.isPeriod(it)){setDue(it,DT.dueKindOf(it),v);saveItem(it);return}
     if(f==="due"&&it.kind==="task"&&v&&isOpen(it)&&v!==tday(it)){reschedule(it,v);saveItem(it);return}
+    if(f==="minutes"){const m=DT.parseDurationInput(v);if(m)it.minutes=m;else if(!v.trim())delete it.minutes;else{toast("Write a duration like 45, 30m or 1h30.");return}saveItem(it);return}
     if(f==="date"&&!v)return;if(f==="end"&&!v){delete it.end;saveItem(it);return}
     if(f==="start"){if(v)it.start=v;else delete it.start;delete S.openStart;saveItem(it);return}
     if(f==="time"){it.time=normRange(v)||null;saveItem(it);return}
@@ -3658,7 +3771,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="psort"){S.pf=S.pf||{};S.pf.sort=t.value;paintContent();return}
   if(!a)return;
   const vk=t.closest("[data-vk]"),key=vk&&vk.dataset.vk;
-  if(a==='pfield'){const pid=t.closest('[data-pid]').dataset.pid,p=S.props.find(x=>x.id===pid);if(p&&p.item){const f=t.dataset.f;p.item[f]=t.value;p.edited=true;if(f==='date')p.date=t.value||p.date;if(f==='kind'&&t.value==='task'&&!p.item.status)p.item.status='open';if(f==='kind')noteCorrection(p,t.value);if(f==='sphere')p.item.sphereSet=true;save('props',p);paintContent()}return}
+  if(a==='pfield'){const pid=t.closest('[data-pid]').dataset.pid,p=S.props.find(x=>x.id===pid);if(p&&p.item){const f=t.dataset.f;p.item[f]=t.value;p.edited=true;if(f==='due'){delete p.item.dueKind;delete p.item.monthly}if(f==='date')p.date=t.value||p.date;if(f==='kind'&&t.value==='task'&&!p.item.status)p.item.status='open';if(f==='kind')noteCorrection(p,t.value);if(f==='sphere')p.item.sphereSet=true;save('props',p);paintContent()}return}
   if(a==="isel"){const pid=t.closest("[data-pid]").dataset.pid;(S.inboxSel=S.inboxSel||{})[pid]=t.checked;paintContent();return}
   if(a==="tsall"){const sh=tselShown();sh.forEach(i=>{if(t.checked)S.tsel.ids[i.id]=true;else delete S.tsel.ids[i.id]});paintContent();return}
   if(a==="iall"){S.inboxSel={};if(t.checked)inboxNew().forEach(p=>S.inboxSel[p.id]=true);paintContent();return}
@@ -3680,6 +3793,14 @@ document.addEventListener("click",async e=>{
   const it=id&&S.items.find(i=>i.id===id);
   if(id&&String(id).startsWith("p:")&&act==="edit"){editProp(String(id).slice(2));return}
   switch(act){
+    case"durpick":e.stopPropagation();if(it){if(document.getElementById("durm"))closeDurMenu();else durMenu(it,el)}break;
+    case"setdur":if(it){const v=el.dataset.v;if(+v>0)it.minutes=+v;else delete it.minutes;await saveItem(it)}break;
+    case"duekind":if(it){const k=el.dataset.v,pr=DT.duePeriod(it),t=today();
+      /* switching keeps the date: a day moves into its week or month; a period becomes a day inside it (today if it covers today) */
+      if(k==="day"){setDue(it,"day",pr?(pr.kind==="day"?pr.start:(pr.start<=t&&t<=pr.end?t:pr.start)):null)}
+      else setDue(it,k,pr?(pr.start<=t&&t<=pr.end?t:pr.start):t);
+      await saveItem(it)}break;
+    case"planset":openPlanSettings();break;
     case"mdtog":mdToggle(el);break;
     case"capture":e.preventDefault();openNew(undefined,S.view==="daily"?S.date:today());break;
     case"day":{const n=+el.dataset.n;location.hash="#day:"+(n===0?today():addDays(S.date,n));break}
@@ -3691,8 +3812,15 @@ document.addEventListener("click",async e=>{
     case"cycle":if(it&&it.kind==="task"){if(it.status==="done")await reopenTask(it);else await completeTask(it)}break;
     case"undone":if(it)await reopenTask(it);break;
     case"star":if(it){it.star=!it.star;await saveItem(it);prioNudge(it)}break;
-    case"chased":if(it){it.due=addDays(today(),7);it.chased=(it.chased||0)+1;await saveItem(it);toast("Check back "+shortDate(it.due))}break;    case"edit":if(it)openItem(it.id);break;
-    case"qmig":if(it){const prev={date:it.date,history:[...(it.history||[])],due:it.due,status:it.status,migs:[...(it.migs||[])],ord:it.ord,logged:it.logged},to=tday(it)<today()?today():addDays(tday(it),1);await migrate(it,to,true);toastUndo("Migrated to "+shortDate(to),async()=>{Object.assign(it,prev);await saveItem(it)})}break;
+    /* Chased: check back in a week; a week or month due period becomes a plain day so the follow-up has a date */
+    case"chased":if(it){it.due=addDays(today(),7);delete it.dueKind;delete it.monthly;it.chased=(it.chased||0)+1;await saveItem(it);toast("Check back "+shortDate(it.due))}break;
+    case"edit":if(it)openItem(it.id);break;
+    case"qmig":if(it){const prev={date:it.date,history:[...(it.history||[])],due:it.due,status:it.status,migs:[...(it.migs||[])],ord:it.ord,logged:it.logged,dueKind:it.dueKind,monthly:it.monthly};
+      /* a task due within a week or month moves on to this one if it ended, else the next one */
+      const pk=DT.dueKindOf(it);if(it.kind==="task"&&pk!=="day"){const pr=DT.duePeriod(it),nd=pr.end<today()?DT.periodFrom(pk,today(),0):DT.periodFrom(pk,pr.start,1);
+        it.migs=[...(it.migs||[]),{from:tday(it),to:nd,at:localIso()}];setDue(it,pk,nd);await saveItem(it);
+        toastUndo("Moved to "+DT.periodLabel(pk,nd,today()).replace(/^(This|Next|Last|Week) /,m=>m.toLowerCase()),async()=>{Object.assign(it,prev);if(!prev.dueKind)delete it.dueKind;if(!prev.monthly)delete it.monthly;await saveItem(it)});break}
+      const to=tday(it)<today()?today():addDays(tday(it),1);await migrate(it,to,true);toastUndo("Migrated to "+shortDate(to),async()=>{Object.assign(it,prev);if(!prev.dueKind)delete it.dueKind;if(!prev.monthly)delete it.monthly;await saveItem(it)})}break;
     case"layout":S.layout=el.dataset.v;paintContent();break;
     case"evset":S.ev=S.ev||{};S.ev[el.dataset.k]=el.dataset.v;paintContent();break;
     case"evdir":S.ev=S.ev||{};S.ev.dir=-(S.ev.dir||1);paintContent();break;
@@ -3826,7 +3954,12 @@ document.addEventListener("click",async e=>{
     case"setf":if(it){const f=el.dataset.f,v=el.dataset.v;if(f==="star"){it.star=v==="1";prioNudge(it)}else if(f==="kind"){await convertItems([it],v);break}else if(f==="list"){setList(it,v)}else if(f==="status"){it.status=v;it.doneAt=v==="done"?localIso():null}else if(f==="sub")it.sub=v||"event";else if(f==="etype"){it.etype=v;it.etypeAuto=false;delete it.etypeAI}else if(f==="main"){it.main=v==="1";it.mainGuess=false;if(it.main)delete it.mainNo}else if(f==="whose"){setWhose(it,v)}await saveItem(it)}break;
     case"togwhose":if(it){setWhose(it,whoseOf(it)==="other"?"mine":"other");await saveItem(it)}else if(id&&id.startsWith("p:")){const pr=S.props.find(x=>x.id===id.slice(2));if(pr&&pr.item){setWhose(pr.item,whoseOf({...pr.item,id})==="other"?"mine":"other");await save("props",pr);render()}}break;
     case"evfset":setEvf(el.dataset.k,el.dataset.v);break;
-    case"duebtn":if(it){const v=el.dataset.v,t=today();it.due=v==="today"?t:v==="tomorrow"?addDays(t,1):v==="nextmon"?nextMon():v==="week"?addDays(weekStart(t),6):v==="next"?addDays(weekStart(t),13):v==="month"?ymd(new Date(pd(t).getFullYear(),pd(t).getMonth()+1,0)):null;await saveItem(it)}break;
+    case"duebtn":if(it){const v=el.dataset.v,t=today();
+      /* a day, or within a week or month (src/dates.ts) */
+      if(v==="week"||v==="next")setDue(it,"week",DT.periodFrom("week",t,v==="next"?1:0));
+      else if(v==="month"||v==="nextm")setDue(it,"month",DT.periodFrom("month",t,v==="nextm"?1:0));
+      else setDue(it,"day",v==="today"?t:v==="tomorrow"?addDays(t,1):v==="nextmon"?nextMon():null);
+      await saveItem(it)}break;
     case"capset":{openModal(`<h3 style="margin-top:0">Capture</h3><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_f" ${capFmtOn()?"checked":""}> Format and light edit everything I capture</label><label class="row" style="gap:var(--s2)"><input type="checkbox" id="cs_e" ${capEnterOn()?"checked":""}> Enter saves a capture</label><p class="mute dsm">Every capture gets short paragraphs, bullets and lists, plus light fixes to grammar and spelling. Your exact words are always kept (the capture record and a copy on the note). With Enter off, Enter adds a new line and ⌘↩ or Ctrl+↩ saves.</p>
       <label style="display:flex;flex-direction:column;gap:var(--s1);margin-top:var(--s3)"><b>Add directly</b><select id="cs_d"><option value="confident" ${directOn()?"selected":""}>When the AI is sure (learns from you)</option><option value="never" ${directOn()?"":"selected"}>Never: everything goes to the Inbox</option></select></label>
       <p class="mute dsm">A capture the AI is sure about is added straight away, with Undo; anything it has to work out goes to the Inbox. Confirming things unchanged makes it bolder for that kind of thing; changing, dismissing or undoing makes it ask more. Email, meeting transcripts and imports always go to the Inbox until you have confirmed a few unchanged.</p>
@@ -3891,7 +4024,7 @@ document.addEventListener("click",async e=>{
     case"ibulk":inboxBulk(el.dataset.v);break;
     case"pacc":acceptProp(el.closest("[data-pid]").dataset.pid);break;
     case"pdet":{const pid=el.closest("[data-pid]").dataset.pid;S.pOpen=S.pOpen===pid?null:pid;paintContent();break}
-    case"pset":{const p=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid);if(p&&p.item){const f=el.dataset.f,v=el.dataset.v;if(v)p.item[f]=v;else delete p.item[f];if(f==="date"&&v)p.date=v;if(f==="due")delete p.dueGuess;p.edited=true;await save("props",p);paintContent()}break}
+    case"pset":{const p=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid);if(p&&p.item){const f=el.dataset.f,v=el.dataset.v;if(v)p.item[f]=v;else delete p.item[f];if(f==="date"&&v)p.date=v;if(f==="due"){delete p.dueGuess;delete p.item.dueKind;delete p.item.monthly}p.edited=true;await save("props",p);paintContent()}break}
     case"pdone":{const pid=el.closest("[data-pid]").dataset.pid;await acceptProp(pid,true);const p=S.props.find(x=>x.id===pid),x=p&&itemById(p.createdId);
       if(x&&x.kind==="task"){x.status="done";x.doneAt=localIso();await saveItem(x);toastUndo("Logged as done: “"+String(x.text).slice(0,40)+"”.",async()=>{x.status="open";delete x.doneAt;await saveItem(x);render()})}render();break}
     case"pmerge":{const p=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid);if(p&&p.item)openPropMerge(p);break}
@@ -3904,7 +4037,7 @@ document.addEventListener("click",async e=>{
     case"exportview":openExportView();break;case"exvmd":case"exvdl":case"exvcsv":await exportViewDo(act);break;
     case"exportmd":exportMd();break;case"exportzip":exportZip(true);break;case"exportzipt":exportZip(false);break;case"exportjson":exportJson();break;case"snap":snapshot();break;
     case"evsearch":evSearch();break;case"evpull":evPull(el.dataset.nid,el.dataset.t);break;
-    case"qadd":{const i=el.closest(".quick").querySelector(".qa");const v=i.value,k=i.dataset.kind;i.value="";if(k)S.addIn=null;if(v.trim()&&S.db)captureToInbox(v.trim(),S.view==="daily"?S.date:today(),i.dataset.sphere||undefined,false,k||undefined);else addQuick(v,undefined,undefined,k||undefined);break}
+    case"qadd":{const i=el.closest(".quick").querySelector(".qa");const v=i.value,k=i.dataset.kind,hint=qaTakeHint(i);i.value="";if(k)S.addIn=null;if(v.trim()&&S.db)captureToInbox(v.trim(),S.view==="daily"?S.date:today(),i.dataset.sphere||undefined,false,k||undefined,undefined,hint);else addQuick(v,undefined,undefined,k||undefined,hint);break}
     case"capfix":{const b=el.closest("[data-cap]"),i=b.querySelector(".capfix");const v=i.value;i.value="";S.capFixOpen=null;reviseCapture(b.dataset.cap,v||"");break}
     case"capfixopen":{const id=el.closest("[data-cap]").dataset.cap;S.capFixOpen=id;paintContent();setTimeout(()=>{const i=document.querySelector(`[data-cap="${CSS.escape(id)}"] .capfix`);if(i)i.focus()},0);break}
     case"capfixclose":S.capFixOpen=null;paintContent();break;
@@ -4090,7 +4223,7 @@ function openMigrate(it){
 }
 /* RULE: carrying a task MOVES the one record to the new day; history keeps the days it passed through. Never copies. */
 async function migrate(it,d,quiet){
-  if(!d||d===tday(it))return;
+  if(!d||(d===tday(it)&&!DT.isPeriod(it)))return;
   reschedule(it,d);it.status="open";
   await saveItem(it);if(!quiet)toast("Carried forward.");
 }
@@ -5544,7 +5677,7 @@ async function sendCapture(D){const text=String(D.text||"").trim();if(!text)retu
   const day=D.day||today(),sph=D.sphereSet?(D.sphere||undefined):undefined,pill=D.pill||"auto",files=D.files||[],dictated=!!D.dictated;
   const jr=pill==="journal"||(pill==="auto"&&journalish(text));
   if(jr||(pill==="note"&&journalish(text))){await captureJournal(text,{day,sphere:sph,dictated,files,ai:!!(jr&&!D.raw&&S.sample)});return}
-  await captureToInbox(text,day,sph,dictated,pill==="auto"?undefined:pill,files)}
+  await captureToInbox(text,day,sph,dictated,pill==="auto"?undefined:pill,files,D.when||undefined)}
 let SENDING=false;
 async function sendWaiting(){if(SENDING||navigator.onLine===false||!S.ready)return;
   /* waiting: made here with no connection. incoming: sent from outside the app (capture-in) asking to be processed;
@@ -5578,7 +5711,7 @@ function openNew(kind,day,draftId){
   openModal(`<div class="row" style="margin-bottom:6px;gap:var(--s3)"><div class="seg capask"><button type="button" class="on" aria-pressed="true">Capture</button><button type="button" data-act="toask">Ask</button></div><span class="sp"></span>${draftBtn(D.id)}<button type="button" id="cap_x" class="lnk" aria-label="Close and keep as a draft">${ic("close")}</button></div>
   <div class="cap-pills" id="cap_p">${P.map(([v,l])=>`<button type="button" data-p="${v}" class="${pill===v?"on":""}">${l}</button>`).join("")}</div>
   <textarea id="cap_t" placeholder="${esc(PH[pill])}" autocomplete="off"></textarea>
-  <div class="cap-live" id="cap_l"></div>
+  <div class="cap-live" id="cap_l"></div><div class="qapv" id="cap_pv" aria-live="polite"></div>
   <div class="row" style="gap:var(--s3);flex-wrap:wrap"><label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)"><input type="checkbox" id="cap_fmt" ${capFmtOn()?"checked":""}> Format and light edit</label><label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)" title="Off: Enter adds a new line, and ⌘↩ or Ctrl+↩ saves. On: Enter saves, and Shift+Enter adds a new line."><input type="checkbox" id="cap_ent" ${capEnterOn()?"checked":""}> Enter to Submit</label></div>
   <div class="row cap-files" id="cap_f" style="gap:var(--s2);flex-wrap:wrap;margin:4px 0"></div>
   <div class="cap-bar">${S.dict?`<button type="button" id="cap_m" class="cap-mic">${ic("mic")} Dictate</button>`:""}<span class="cap-hint" id="cap_h"></span><span class="sp"></span><span class="cap-hint" id="cap_n"></span></div>
@@ -5588,10 +5721,10 @@ function openNew(kind,day,draftId){
   S.capDraft=D;
   g("cap_fmt").onchange=()=>{S.maint.capFmt=g("cap_fmt").checked;saveMaint()};
   g("cap_ent").onchange=()=>{S.maint.capEnter=g("cap_ent").checked;saveMaint();refresh();ta.focus()};
-  const ta=g("cap_t"),ui=S.capUi={rec:false,dictated:!!D.dictated,ta,files:(D.files||[]).slice()};
+  const ta=g("cap_t"),ui=S.capUi={rec:false,dictated:!!D.dictated,ta,files:(D.files||[]).slice(),when:D.when||null};
   /* autosave: the device copy right away, the account copy after a short pause */
   let tl=null,tr=null,saved=false;
-  const sync=()=>{D.text=ta.value;D.pill=pill;D.day=g("n_d").value||d0;D.sphere=g("n_s").value;D.sphereSet=!!g("n_s").dataset.set||!!D.sphereSet;D.dictated=ui.dictated;D.files=ui.files.slice()};
+  const sync=()=>{D.text=ta.value;D.pill=pill;if(ui.when)D.when=ui.when;else delete D.when;D.day=g("n_d").value||d0;D.sphere=g("n_s").value;D.sphereSet=!!g("n_s").dataset.set||!!D.sphereSet;D.dictated=ui.dictated;D.files=ui.files.slice()};
   const autosave=()=>{sync();clearTimeout(tl);clearTimeout(tr);if(!D.text.trim())return;
     tl=setTimeout(()=>{D.updated=Date.now();draftPutLocal(D);if(!saved){saved=true;refresh()}},250);
     tr=setTimeout(()=>draftSave(D),1500)};
@@ -5607,11 +5740,15 @@ function openNew(kind,day,draftId){
     g("cap_n").textContent=[w?w+" word"+(w===1?"":"s"):"",t.trim()&&saved?"Draft saved":"",sk].filter(Boolean).join(" · ");
     g("cap_ok").textContent=S.sample?"Save and Process":jr?"Save entry":"Add";
     g("cap_h").textContent=!t.trim()?"You can also tap the microphone key on your keyboard to dictate.":jr?(S.sample?"Saved whole as a note (in the Journal collection), then processed: what I'm sure of is added, the rest goes to your Inbox.":"Saved whole as a note (in the Journal collection)."):pill==="auto"?"I'll work out whether it's a task, event or note. If I'm sure, it's added straight away, with Undo.":"";
-    g("cap_raw").style.display=(t.trim()&&jr&&S.sample)?"":"none"};
+    g("cap_raw").style.display=(t.trim()&&jr&&S.sample)?"":"none";
+    /* the quick-add preview, when the parser decides: a short entry, and no AI reading it (a type picked, or no AI here) */
+    clearTimeout(ui.pvT);ui.pvT=setTimeout(()=>{const pv=g("cap_pv");if(!pv)return;const on=t.trim()&&!jr&&!(S.sample&&pill==="auto");if(!t.trim())ui.when=null;
+      pv._toggle=v=>{ui.when=ui.when===v?null:v;refresh();autosave();ta.focus()};
+      pv.innerHTML=on?qaPreviewHtml(t,pill==="auto"?undefined:pill,g("n_s").value||undefined,ui.when||undefined,g("n_d").value||d0):""},120)};
   if(D.text){ta.value=D.text;saved=true}
   refresh();
   ta.addEventListener("input",()=>{refresh();autosave()});
-  g("n_d").onchange=autosave;g("n_s").onchange=()=>{g("n_s").dataset.set=1;autosave()};
+  g("n_d").onchange=()=>{autosave();refresh()};g("n_s").onchange=()=>{g("n_s").dataset.set=1;autosave();refresh()};
   g("cap_p").onclick=e=>{const b=e.target.closest("button[data-p]");if(!b)return;pill=b.dataset.p;[...g("cap_p").children].forEach(x=>x.classList.toggle("on",x===b));refresh();autosave();ta.focus()};
   const submit=async raw=>{if(ui.rec&&S.dict)S.dict.stop();sync();if(!D.text.trim())return;clearTimeout(tl);clearTimeout(tr);
     D.raw=raw;S.capDraft=null;closeModal();

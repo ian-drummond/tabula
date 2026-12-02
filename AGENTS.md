@@ -37,6 +37,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Anything a person can do with a button should also be a command in `src/commands.ts` (name, plain description, input
   schema, kind, and `touches` for Undo), so the assistant can do it too. The legacy app hands its functions over as
   `window.tabulaBridge`.
+- A task's due can be a day, a week or a month (`due` plus `dueKind`; the older `monthly` flag means month). Read it only through
+  `src/dates.ts` (`window.tabulaDates`): in `app.js`, `tday()` (the last day it covers), `tstart()`, `dueOn()`, `dueText()` and
+  `setDue()`, never by comparing `it.due` directly.
 - Deletes are soft (`deleted_at`); never erase a row directly except the 30-day clean-up of deleted rows.
 - The app never connects to Veracross systems or apps. Veracross as a sphere is ordinary data: no special rules for it.
 - Spheres and collections are read through the tags layer (`src/tags.ts`, handed to the legacy app as `window.tabulaTags`):

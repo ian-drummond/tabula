@@ -14,6 +14,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { tagsOf, pathOf, findTag, hasTag, moveProblem, descendants, type Catalog } from "./tags";
 import { convertItem, kindWord } from "./convert";
+import { normDue, periodLabel, fmtMinutes } from "./dates";
 export type Kind = "read" | "navigate" | "change" | "risky";
 export type Bridge = Record<string, any>;
 export type Snap = { coll: string; id: string; data: Record<string, unknown> | null };
@@ -254,6 +255,32 @@ export const COMMANDS: Command[] = [
     input: { type: "object", properties: { id: str("Task id."), date: str("Start date. " + DATE + " Omit to clear.") }, required: ["id"] },
     touches: (a) => [["items", a.id]],
     async run(a, app) { const it = needTask(app, a.id); if (a.date) it.start = a.date; else delete it.start; await app.saveItem(it); return { summary: a.date ? label(it) + " starts " + app.shortDate(a.date) : "No start date on " + label(it) }; },
+  },
+  {
+    id: "set_due_period", title: "Make a task due within a week or a month", kind: "change",
+    description: "Make a task due any time within a week or a month instead of on one day. It shows on every day of that period and is overdue only once the period ends. date is any day in the week or month. To put it back on one day, use move_task.",
+    input: { type: "object", properties: { id: str("Task id."), period: str("week or month.", { enum: ["week", "month"] }), date: str("Any day in the week or month. " + DATE) }, required: ["id", "period", "date"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) {
+      const it = needTask(app, a.id), k = a.period === "month" ? "month" : "week";
+      it.due = normDue(k, String(a.date)); it.dueKind = k;
+      if (k === "month") it.monthly = true; else delete it.monthly;
+      await app.saveItem(it);
+      const l = periodLabel(k, it.due, app.today());
+      return { summary: label(it) + " is due " + (/^(This|Next|Last) /.test(l) ? l.toLowerCase() : l.startsWith("Week of") ? "the w" + l.slice(1) : "in " + l) };
+    },
+  },
+  {
+    id: "set_duration", title: "Set how long a task takes", kind: "change",
+    description: "Say how many minutes a task should take (it shows as 30m or 1h30 on the row and counts toward the day's planned time). Leave minutes out to clear it.",
+    input: { type: "object", properties: { id: str("Task id."), minutes: { type: "number", description: "Minutes, 1 to 1440. Omit to clear." } }, required: ["id"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) {
+      const it = needTask(app, a.id), m = Math.round(Number(a.minutes));
+      if (m > 0 && m <= 1440) it.minutes = m; else delete it.minutes;
+      await app.saveItem(it);
+      return { summary: it.minutes ? label(it) + " takes " + fmtMinutes(it.minutes) : "No duration on " + label(it) };
+    },
   },
   {
     id: "set_task_list", title: "Put a task on a list", kind: "change", description: "Put a task on Next actions, Waiting for or Someday.",

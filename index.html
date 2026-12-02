@@ -609,6 +609,30 @@ input::placeholder,textarea::placeholder{color:var(--ink3)}
 .it .cb,.it .tm{color:var(--ink2);font:400 var(--t-label) var(--font-ui)}
 .it .tm{font-variant-numeric:tabular-nums}
 .star{color:var(--star)}
+/* durations, due periods, the quick-add preview and the day's capacity (src/dates.ts) */
+.it .ttl .dur{border:0;box-shadow:none;background:var(--fill2);color:var(--ink2);font:500 var(--t-label) var(--font-ui);border-radius:var(--r1);padding:0 var(--s1);margin:0 0 0 var(--s2);line-height:1.6;min-height:0;height:auto;vertical-align:baseline;cursor:pointer;font-variant-numeric:tabular-nums}
+.it .ttl .dur:hover{color:var(--ink)}
+.it .ttl .dur.ghost{background:none;visibility:hidden}
+.it:hover .ttl .dur.ghost,.it .ttl .dur.ghost:focus-visible{visibility:visible}
+@media (hover:none){.it .ttl .dur.ghost{display:none}}
+@media (pointer:coarse){.it .ttl button.dur{min-height:0;position:relative}.it .ttl button.dur::before{content:"";position:absolute;inset:-12px -4px}}
+.qapv{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1);margin:calc(-1 * var(--s1)) 0 var(--s3)}
+.qapv:empty{display:none}
+.qapv .chip{cursor:default;margin:0;color:var(--ink2)}
+.qapv .chip.pvk,.qapv .chip.pvt{color:var(--ink)}
+.qapv .chip.pvk{font-weight:600}
+.qapv .chip.pvt{max-width:22em;overflow:hidden;text-overflow:ellipsis}
+.qapv .chip .ic{width:12px;height:12px}
+.qapv .dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
+.qapv .pvtaps{display:inline-flex;flex-wrap:wrap;gap:var(--s1);margin-left:var(--s2)}
+.qapv .pvtaps .chip{cursor:pointer;color:var(--ink)}
+.qapv .pvtaps .chip.chip-acc{color:var(--accent)}
+#cap_pv{margin:var(--s1) 0 var(--s2)}
+.capnote{display:flex;align-items:center;gap:var(--s1);margin:0 0 var(--s2);color:var(--ink2);font-size:var(--t-small)}
+.capnote .ic{width:14px;height:14px;flex:none}
+.capnote.over{color:var(--orange)}
+.exp .dkseg{margin-bottom:var(--s1)}
+.exp .durin{width:9em}
 .ac{background:var(--surface);border:0;box-shadow:var(--sh2);border-radius:var(--r2)}
 .dh{border-left:0;border-bottom:1px solid var(--sep);padding:7px 2px;font-size:var(--t-body);font-weight:600}
 .dh.now{background:none;color:var(--accent);border-radius:0}

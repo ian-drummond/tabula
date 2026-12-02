@@ -35,6 +35,22 @@ describe("commands", () => {
     expect(tools().length).toBe(COMMANDS.length);
   });
 
+  it("makes a task due within a week or a month, and sets how long it takes, with Undo", async () => {
+    let r = await exec("set_due_period", { id: "b", period: "week", date: "2026-12-03" }, app);
+    const b = app.itemById("b");
+    expect(b).toMatchObject({ due: "2026-11-29", dueKind: "week" });
+    expect(r.summary).toContain("is due this week");
+    r = await exec("set_due_period", { id: "b", period: "month", date: "2027-01-20" }, app);
+    expect(b).toMatchObject({ due: "2027-01-01", dueKind: "month", monthly: true });
+    expect(r.summary).toContain("is due in January 2027");
+    r = await exec("set_duration", { id: "b", minutes: 90 }, app);
+    expect(b.minutes).toBe(90);
+    expect(r.summary).toContain("takes 1h30");
+    expect(r.undoable).toBe(true);
+    await undo(app);
+    expect(app.itemById("b").minutes).toBeUndefined();
+  });
+
   it("finds overdue tasks", async () => {
     const r = await exec("search_items", { status: "overdue" }, app);
     expect((r.data as { items: { id: string }[] }).items.map((i) => i.id)).toEqual(["a"]);
