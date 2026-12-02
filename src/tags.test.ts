@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   buildCatalog, tagsOf, hasTag, tagsUnder, withTag, findTag, toLegacy, pathOf, ancestors, descendants, rulesFor, catalogText,
-  sphereTagId, ROOT_SPHERES, ROOT_COLLS, counts, moveProblem, placeRecords, keywordTags, signalTag, sphereChoices, resolveSphere, type Catalog, type TagRec,
+  sphereTagId, ROOT_SPHERES, ROOT_COLLS, counts, moveProblem, placeRecords, keywordTags, signalTag, sphereChoices, resolveSphere, sphereOfTags, type Catalog, type TagRec,
 } from "./tags";
 
 const SPH = ["💼 Veracross", "🎓 Gordon College", "🏕️ Asbury Grove", "📚 Core Homeschool Learning", "🏠 Personal"];
@@ -28,7 +28,8 @@ describe("tags read layer", () => {
     const c = cat();
     expect(tagsOf({ sphere: "🎓 Gordon College", colls: ["c2"] }, c)).toEqual([sphereTagId("🎓 Gordon College"), "c2"]);
     expect(tagsOf({}, c)).toEqual([sphereTagId("🏠 Personal")]);
-    expect(tagsOf({ tags: ["c2"] }, c)).toEqual(["c2"]); // once migrated, tags win
+    // the sphere and colls fields always win; an item's own tags only add what they can't hold
+    expect(tagsOf({ sphere: "💼 Veracross", tags: ["c2", ROOT_COLLS, "nope"] }, c)).toEqual([sphereTagId("💼 Veracross")]);
   });
 
   it("filters include tags below a branch unless exact", () => {
@@ -173,5 +174,17 @@ describe("tags: AI on the catalog (step 3)", () => {
     expect(resolveSphere("Mars", c)).toBeNull();
     expect(resolveSphere(null, c)).toBeNull();
     expect(resolveSphere("Shows & Movies", c)).toBeNull(); // a collection is not a sphere
+  });
+});
+
+describe("tags: people (step 4)", () => {
+  it("finds the sphere a person's tags point to, through groups", () => {
+    const P = sphereTagId("🏠 Personal");
+    const c = buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [], records: [{ id: "t-fam", group: true, name: "Family", branch: ROOT_SPHERES, parent: P }] });
+    expect(sphereOfTags(["t-fam"], c)).toBe("🏠 Personal");
+    expect(sphereOfTags([sphereTagId("🎓 Gordon College"), "t-fam"], c)).toBe("🎓 Gordon College");
+    expect(sphereOfTags(["nope"], c)).toBeNull();
+    // an item can carry a group as an extra tag; its sphere field still decides the sphere
+    expect(tagsOf({ sphere: "🎓 Gordon College", tags: ["t-fam"] }, c)).toEqual([sphereTagId("🎓 Gordon College"), "t-fam"]);
   });
 });

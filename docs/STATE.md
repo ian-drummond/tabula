@@ -28,7 +28,10 @@ The one living status file. Rewrite at the end of every session that changes cod
   (sphere chip, collection chips, + Tag…). Step 3 built: the AI prompts read
   spheres and collections (with meanings and definitions) from the tags and answers are matched by name or path; keywords,
   calendars and email domains are editable tag signals, seeded from the old code rules (same results on test phrases) and learned
-  on confirm. Next: step 4, the migration (backup first); people's area and type become tags there.
+  on confirm. Step 4 (reshaped) built: people carry
+  tags (person page; one-time "tag people from their area" with a backup download first and Undo; Family, Friends, Church as
+  groups under Personal); a person's tags decide their sphere. Items keep sphere and colls as the record; their own `tags` only
+  adds groups. Next: organizations' tags; then one writer for item tags and cleanup (step 5).
 - **Collections, select anything, start dates (2026-12-02, owner's request from two screenshots).** One pull request, one commit per
   change so each can be reverted (Claude could not merge #37 itself: the permission check refused; see roadmap §1):
   1. Group-and-sort icon is three sliders (the arrow read as a sort-direction button).

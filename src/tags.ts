@@ -119,13 +119,22 @@ export function buildCatalog(o: { spheres: string[]; colls: Coll[]; archColls?: 
   return tmp;
 }
 
-/* an item's tags: from `tags` once migrated, else from today's sphere and colls */
+/* an item's tags. Its sphere and colls fields stay the record for spheres and collections (dozens of places still write them),
+   so they always win; an item's own `tags` adds only what those fields can't hold (a group, another branch). A copy can't go stale. */
 export function tagsOf(it: Item, cat: Catalog): string[] {
-  if (Array.isArray(it.tags)) return it.tags.slice();
   const sp = it.sphere || cat.defaultSphere;
   const out = [cat.bySphere.get(sp) || sphereTagId(sp)];
   for (const c of it.colls || []) if (!out.includes(c)) out.push(c);
+  for (const x of Array.isArray(it.tags) ? it.tags : []) {
+    const t = cat.byId.get(x);
+    if (t && !t.legacy && t.parent && !out.includes(x)) out.push(x);
+  }
   return out;
+}
+/* the sphere a set of tags points to: the first tag that is a sphere, or sits under one (people tagged Family → Personal) */
+export function sphereOfTags(ids: string[], cat: Catalog): string | null {
+  for (const id of ids || []) for (const x of [id, ...ancestors(id, cat)]) { const s = cat.byId.get(x)?.legacy?.sphere; if (s) return s; }
+  return null;
 }
 
 /* the chain from a tag up to its root, nearest first (cycle-safe) */
