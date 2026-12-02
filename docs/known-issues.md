@@ -72,4 +72,5 @@ Remove a line when fixed.
 - Two devices: settings records (`meta/…`) are still last-write-wins, and a field both devices changed keeps the later save's value (the toast's Undo restores the other). The catch-up after waking fetches at most 10,000 changed records.
 - "Needs a look" Leave is stored per device (localStorage), so another device may show the same suggestion again.
 - Streaming answers are untested against the live function (it needs redeploying). If streaming fails before any text arrives, the plain retry counts against the daily cap a second time.
-- Tag filters from the sidebar (a tag of the owner's own branch) filter Tasks, but the Filter control doesn't show which tag is on; the sidebar row stays highlighted, and choosing it again clears it. Deleting a tag leaves its id on items that had it (harmless; it no longer shows).
+- Deleting a tag leaves its id on items that had it (harmless; it no longer shows).
+- Tags redesign (2026-12-02): groups in Spheres that hold no sphere (Family, Friends, Church) show among the tags because the catalog moves them when it's built; their stored records still say Spheres until one is moved with Move To…. Spheres take no image (their emoji is part of the name). The backup's `files/` copy doesn't know which image belongs to a tag beyond the tag record's `img` id.

@@ -1504,7 +1504,7 @@ function openMergePick(it){
    More (…) › Select Tasks (task lists, Today) or Select Items (Notes, collection and person pages) turns each row's lead into a
    selection box; a sticky bar (like the Inbox's) acts on the selection. S.tsel = {on, ids, key}. Every action offers Undo.
    Task-only actions (Done, Move, priority, list, Drop) show only when every selected item is a task. */
-const tselOk=()=>["list","daily","coll","person"].includes(S.view);
+const tselOk=()=>["list","daily","coll","person","tag"].includes(S.view);
 const tselOn=()=>!!(S.tsel&&S.tsel.on&&tselOk());
 const tselTasksOnly=()=>S.view==="daily"||(S.view==="list"&&S.arg!=="notes");
 const tselWord=()=>tselTasksOnly()?"Tasks":S.view==="list"&&S.arg==="notes"?"Notes":"Items";
@@ -1515,10 +1515,10 @@ function tselToggle(id){const s=S.tsel.ids;if(s[id])delete s[id];else s[id]=true
 function tselBar(key){S.tsel.key=key;const L=tselItems(),n=L.length,sh=tselShown(),all=sh.length&&sh.every(i=>S.tsel.ids[i.id]),tasks=n&&L.every(i=>i.kind==="task");
   const mi2=(v,l,a,x)=>`<button data-act="tbulk" data-v="${v}"${a!=null?` data-a="${esc(a)}"`:""}${x||""} role="menuitem">${l}</button>`;
   const menu=(label,body)=>`<span class="mwrap"><button class="lnk" data-act="imenu" aria-haspopup="menu">${label} ▾</button><div class="menu imenu" role="menu">${body}</div></span>`;
-  const inColl=S.view==="coll"?S.arg:null,word=tasks?"Tasks":"Items";
+  const inColl=(S.view==="coll"||S.view==="tag")&&tagCat().byId.has(S.arg)&&!(tagCat().byId.get(S.arg).legacy||{}).sphere?S.arg:null,word=tasks?"Tasks":"Items";
   return`<div class="panel bulkbar tselbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="tsall" ${all?"checked":""}> Select all</label><span class="mute">${n?n+" selected":sh.length+" shown"}</span><span class="sp"></span>${n?menu("More",(tasks?mi2("done","Done")+`<hr>`+mi2("move","Move to Today",today())+mi2("move","Move to Tomorrow",addDays(today(),1))+mi2("move","Move to Next Week",addDays(weekStart(today()),7))+`<button data-act="tbulkday" role="menuitem">Move to a Day…</button><hr>`:"")
       +(tasks?mi2("star","Make Priority")+mi2("unstar","Remove Priority")+`<hr>`+mi2("list","Next Action","next")+mi2("list","Waiting For","waiting")+mi2("list","Someday","someday")+`<hr>`:"")
-      +mi2("addcoll","Add to Collection…")+(inColl?mi2("rmcoll","Remove from “"+esc(cname(inColl))+"”",inColl):"")+`<hr>`
+      +mi2("addcoll","Add to Collection…")+(inColl?mi2("rmcoll","Remove from “"+esc((tagCat().byId.get(inColl)||{}).name||cname(inColl))+"”",inColl):"")+`<hr>`
       +SPHERES.map(s=>mi2("sphere","Sphere: "+esc(sphName(s)),s)).join("")+`<hr>`+mi2("link","Link Selected")+mi2("merge","Merge Selected…")+`<hr>`
       +JOINABLE.filter(k=>!L.every(i=>i.kind===k)).map(k=>mi2("convert","Convert to "+kindWord(k),k)).join("")+`<hr>`
       +(tasks?mi2("drop","Drop",null,' class="red"'):"")+mi2("archive","Archive",null,' class="red"')+mi2("delete","Delete",null,' class="red"')):""}<button class="lnk" data-act="tselect">Cancel</button></div></div>`}
@@ -1582,7 +1582,7 @@ async function tselBulk(v,arg){
   else if(v==="drop"){L.forEach(i=>{i.status="dropped";i.droppedOn=today()});await tselPersist(L);msg=pl+" dropped"}
   else if(v==="archive"){L.forEach(i=>{i.archivedAt=Date.now();delete S.expanded[i.id];if(S.sel===i.id)S.sel=null});await tselPersist(L);msg=pl+" archived (kept 30 days)"}
   else if(v==="link"){L.forEach(a=>L.forEach(b=>{if(a!==b)a.related=[...new Set([...(a.related||[]),b.id])]}));await tselPersist(L);msg=pl+" linked to each other"}
-  else if(v==="rmcoll"){L.forEach(i=>{i.colls=(i.colls||[]).filter(x=>x!==arg)});await tselPersist(L);msg=pl+" removed from “"+cname(arg)+"”"}
+  else if(v==="rmcoll"){const c=tagCat();L.forEach(i=>tagApply(i,TG.unfileTag(i,arg,c)));await tselPersist(L);msg=pl+" removed from “"+((c.byId.get(arg)||{}).name||cname(arg))+"”"}
   else if(v==="delete"){const ids=new Set(L.map(i=>i.id));S.items=S.items.filter(i=>!ids.has(i.id));S._m=null;if(ids.has(S.sel))S.sel=null;for(const i of L)await del("items",i.id);render();msg=pl+" deleted"}
   else return;
   S.tsel.ids={};toastUndo(msg+".",undo);paintContent()}
@@ -1974,9 +1974,38 @@ function tgSettings(t,c){const id=esc(t.id),R=t.rules||{},sh=R.show||{},kids=(c.
 const tgKind=t=>t.legacy&&t.legacy.sphere?"Sphere":!t.parent?"Branch":TG.rootOf(t.id,tagCat())===TG.ROOT_SPHERES?"Group":"Tag";
 const tgselOn=()=>!!(S.tgsel&&S.tgsel.on&&S.view==="tags");
 /* a tag's mark: its emoji if it has one, else its color as a dot, else the tag icon; a sphere shows its color */
-function tgIcon(t){if(t.legacy&&t.legacy.sphere)return`<i class="dot" style="background:${tintFor("sphere:"+t.legacy.sphere)}"></i>`;
+function tgIcon(t,big){if(t.img){const m=S.imgs.find(x=>x.id===t.img);if(m)return`<img class="tgimg${big?" big":""}" src="${esc(imgSrc(m))}" alt="">`}
+  if(t.legacy&&t.legacy.sphere)return`<i class="dot" style="background:${tintFor("sphere:"+t.legacy.sphere)}"></i>`;
   if(t.icon)return`<span class="tgemo" aria-hidden="true">${esc(t.icon)}</span>`;if(t.color)return`<i class="dot" style="background:${esc(t.color)}"></i>`;return ic("tag")}
 function tgLead(t){return`<span class="gl">${tgIcon(t)}</span>`}
+/* a picture for a tag: cropped square to 256px, stored like any image (S.imgs), linked from the tag's record */
+function tgPickImage(id){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";
+  inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;try{
+    const url=URL.createObjectURL(f),im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=url});
+    const OUT=256,cv=document.createElement("canvas");cv.width=cv.height=OUT;const s=Math.min(im.naturalWidth,im.naturalHeight);
+    cv.getContext("2d").drawImage(im,(im.naturalWidth-s)/2,(im.naturalHeight-s)/2,s,s,0,0,OUT,OUT);URL.revokeObjectURL(url);
+    const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",.88));const up=blob&&await storeBlob(blob);if(!up)throw 0;
+    const t=tagCat().byId.get(id),m={id:"im-"+Math.random().toString(36).slice(2,9),aid:up.aid,data:up.data,src:"Tag image: "+(t?t.name:""),name:"",desc:"",people:[],w:OUT,h:OUT,at:localIso(),created:Date.now()};
+    upsertLocal("imgs",m);await save("imgs",m);await tgSave([{id,img:m.id}],"Image set for “"+(t?t.name:"")+"”.")}catch(e){toast("Couldn't use that image.")}};inp.click()}
+/* a tag's own page (owner, 2026-12-02): everything in it, organized like any list (View, Sort, Group, Filter, Select), the
+   people and organizations that carry it, the tags inside it, and its settings. Spheres have one too. */
+function pageTag(){const c=tagCat(),id=S.arg,t=c.byId.get(id);
+  if(!t||!t.parent)return`<p>Tag not found. <a href="#tags">Back to tags</a></p>`;
+  const sph=t.legacy&&t.legacy.sphere,co=t.legacy&&t.legacy.coll?S.colls.find(x=>x.id===id):null;
+  const items=V().filter(i=>TG.hasTag(i,id,c)),set=new Set([id,...TG.descendants(id,c)]),has=x=>(x.tags||[]).some(k=>set.has(k));
+  const ppl=S.people.filter(p=>!p.ignored&&has(p)),orgs=S.orgs.filter(has),kids=(c.children.get(id)||[]).map(k=>c.byId.get(k)).filter(k=>k&&!k.archived);
+  const n=TG.counts(V(),c),par=t.parent&&!TG.isBuiltInRoot(t.parent)?c.byId.get(t.parent):null,desc=sph?t.definition:(co&&(co.definition||co.note))||t.definition;
+  let h=`<div class="row tghead" style="gap:var(--s3);align-items:center;margin-bottom:var(--s2)"><span class="tgbig">${tgIcon(t,1)}</span><div style="min-width:0;flex:1">
+    <div class="mute dsm">${sph?"Sphere":"Tag"}${par?` · in <a class="tl" data-go="tag:${esc(par.id)}">${esc(par.name)}</a>`:""} · ${items.length} item${items.length===1?"":"s"}${ppl.length?` · ${ppl.length} ${ppl.length===1?"person":"people"}`:""}${orgs.length?` · ${orgs.length} organization${orgs.length===1?"":"s"}`:""}</div>
+    ${desc?`<div class="mute" style="margin-top:var(--s1)">${esc(String(desc).slice(0,300))}</div>`:""}</div>
+    <button class="lnk" data-act="tgsettings" aria-expanded="${!!S.tgSet}">${S.tgSet?"Hide Settings":"Settings"}</button>${co?`<button class="lnk" data-act="editent">Edit Notes</button>${co.dynamic?`<button class="lnk" data-act="sweep">Refresh with AI</button>`:""}`:""}</div>`;
+  if(S.tgSet)h+=`<div class="panel tgsetp" style="padding:var(--s3);margin-bottom:var(--s3)">${tgDetails(t,c,{bare:true})}</div>`;
+  if(kids.length)h+=`<div class="row" style="gap:var(--s1);flex-wrap:wrap;margin-bottom:var(--s2)"><span class="mute dsm">Inside:</span>${kids.map(k=>`<a class="chip" data-go="tag:${esc(k.id)}">${tgIcon(k)} ${esc(k.name)} <span class="mute">${n.get(k.id)||0}</span></a>`).join("")}</div>`;
+  if(ppl.length||orgs.length)h+=`<div class="row" style="gap:var(--s1);flex-wrap:wrap;margin-bottom:var(--s2)"><span class="mute dsm">People and organizations:</span>${ppl.slice(0,40).map(p=>`<a class="chip" data-go="person:${esc(p.id)}">${avatarP(p.id)}${esc(dispName(p))}</a>`).join("")}${orgs.slice(0,20).map(o=>`<a class="chip" data-go="org:${esc(o.id)}">${esc(o.name)}</a>`).join("")}</div>`;
+  if(co&&co.note&&!S.tgSet)h+=`<div class="panel mkd">${inlineImgs(mdRender(null,co.note),1)}</div>`;
+  if(S.busy)h+=`<p class="mute">⏳ ${esc(S.busy)}</p>`;
+  const key=S.view+id; // "coll…" keeps a collection's saved view settings; the header bar's Select matches on it
+  return h+(tselOn()?tselBar(key):"")+itemsView(items,key,"month")}
 function tgMenu(t){const b=(a,l,x)=>`<button data-act="${a}" data-id="${esc(t.id)}" role="menuitem"${x||""}>${l}</button>`;
   return`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(t.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">${b("tgmove","Move To…")}${b("tgnew","New Tag Inside…")}${b("tgrename","Rename…")}${t.legacy&&t.legacy.coll?b("cmergewith","Merge With…"):""}${t.group||(t.legacy&&t.legacy.coll)?`<hr>`+b(t.group?"tgdel":"carch",t.group?"Delete Group…":"Archive",' class="red"'):""}</div></span>`}
 /* Needs a look (Library › Tags): tags worth tidying. Collections with nothing in them (a week old or more), collections whose
@@ -2041,17 +2070,17 @@ function pageTags(){
   return h+`<div class="tgtree">${rows.map(row).join("")}</div>`+tail;
 }
 /* the details panel beside the tag manager: name, place, shortcuts, color, AI definition, what it holds */
-function tgDetails(t,c){const its=V().filter(i=>TG.hasTag(i,t.id,c)),k={task:0,note:0,event:0};its.forEach(i=>{k[i.kind]=(k[i.kind]||0)+1});
+function tgDetails(t,c,o){const its=V().filter(i=>TG.hasTag(i,t.id,c)),k={task:0,note:0,event:0};its.forEach(i=>{k[i.kind]=(k[i.kind]||0)+1});
   const sph=t.legacy&&t.legacy.sphere,co=t.legacy&&t.legacy.coll&&S.colls.find(x=>x.id===t.id),id=esc(t.id),own=TG.ruleOwner(t.id,c),R=TG.rulesFor(t.id,c);
   const f=(l,v,hint)=>`<div class="edf"><label>${l}</label>${v}${hint?`<div class="edhint">${hint}</div>`:""}</div>`;
   const rule=(R.perItem==="one"?"One per item: an item has one tag from ":"Many per item: an item can have any number of tags from ")+esc(own?c.byId.get(own).name:"this branch")+".";
   const what=["task","note","event"].filter(x=>k[x]).map(x=>k[x]+" "+x+(k[x]>1?"s":"")).join(", ")||"Nothing yet";
-  return`<div class="insp-h"><span class="insp-k">${ic("tag")}${esc(tgKind(t))}</span><span class="sp"></span>${t.parent||t.id===TG.ROOT_COLLS?`<button class="tbi" data-act="tgdo" data-id="${id}" title="Open" aria-label="Open">${ic("expand")}</button>`:""}<button class="tbi" data-act="tgclose" title="Close (Esc)" aria-label="Close">${ic("close")}</button></div>
+  return`${o&&o.bare?"":`<div class="insp-h"><span class="insp-k">${ic("tag")}${esc(tgKind(t))}</span><span class="sp"></span>${t.parent?`<button class="tbi" data-act="tgdo" data-id="${id}" title="Open its page" aria-label="Open its page">${ic("expand")}</button>`:""}<button class="tbi" data-act="tgclose" title="Close (Esc)" aria-label="Close">${ic("close")}</button></div>`}
   <div class="insp-b tgdet">
    ${f("Name",sph?`<div class="row"><b>${esc(t.name)}</b><span class="sp"></span><button class="lnk" data-act="tgrename" data-id="${id}">Rename…</button></div>`:t.parent?`<input data-act="tgf" data-k="name" data-id="${id}" value="${esc(t.name)}" aria-label="Name">`:`<b>${esc(t.name)}</b>`)}
    ${t.parent?f("Inside",`<div class="row"><span>${esc(TG.isBuiltInRoot(t.parent)?"Top level":TG.pathOf(t.parent,c,false))}</span><span class="sp"></span><button class="lnk" data-act="tgmove" data-id="${id}">Move To…</button></div>`):""}
    ${t.parent?f("Also shown in",`<div class="row">${(t.shortcuts||[]).map(p=>`<span class="chip">${esc(TG.pathOf(p,c,false))}<button class="lnk" data-act="tgunshort" data-id="${id}" data-via="${esc(p)}" title="Remove this shortcut" aria-label="Remove this shortcut">×</button></span>`).join("")}<button class="lnk" data-act="tgaddshort" data-id="${id}">+ Shortcut</button></div>`,"A shortcut shows this tag in another place. It brings no rules and isn't counted twice."):""}
-   ${sph?f("Color",`<input type="color" data-act="tint" data-k="sphere:${esc(sph)}" value="${esc(tintFor("sphere:"+sph))}" aria-label="Color">`):t.parent?f("Icon and color",`<div class="row" style="gap:var(--s2)"><input data-act="tgf" data-k="icon" data-id="${id}" value="${esc(t.icon||"")}" placeholder="Emoji, e.g. 📚" aria-label="Icon" style="width:9em"><input type="color" data-act="tgf" data-k="color" data-id="${id}" value="${esc(t.color||"#8e8e93")}" aria-label="Color"></div>`,"Shown beside the tag in the sidebar, the tree and pickers."):""}
+   ${sph?f("Color",`<input type="color" data-act="tint" data-k="sphere:${esc(sph)}" value="${esc(tintFor("sphere:"+sph))}" aria-label="Color">`):t.parent?f("Icon and color",`<div class="row" style="gap:var(--s2)"><input data-act="tgf" data-k="icon" data-id="${id}" value="${esc(t.icon||"")}" placeholder="Emoji, e.g. 📚" aria-label="Icon" style="width:9em"><input type="color" data-act="tgf" data-k="color" data-id="${id}" value="${esc(t.color||"#8e8e93")}" aria-label="Color">${t.img?`<span class="gl">${tgIcon(t)}</span><button class="lnk" data-act="tgimgrm" data-id="${id}">Remove Image</button>`:`<button class="lnk" data-act="tgimg" data-id="${id}">Image…</button>`}</div>`,"An image takes the place of the emoji. Shown beside the tag in the sidebar, the tree, pickers and its page."):""}
    ${t.parent&&TG.rootOf(t.id,c)!==TG.ROOT_SPHERES?tgSettings(t,c):f("Rule",`<span>${TG.rootOf(t.id,c)===TG.ROOT_SPHERES?"Every item has exactly one sphere, like a field.":esc(rule)}</span>`)}
    ${co?f("AI definition",`<textarea data-act="tgf" data-k="definition" data-id="${id}" style="min-height:70px" placeholder="e.g. things to watch, and what I thought of them">${esc(co.definition||"")}</textarea>`,"In plain words. With a definition, Refresh with AI on the collection's page suggests items for it."):""}
    ${sph?f("What it means",`<textarea data-act="tgf" data-k="sdef" data-id="${id}" style="min-height:60px" placeholder="e.g. Where I teach Latin">${esc(t.definition||"")}</textarea>`,"In your own words. The AI reads this when it decides which sphere a capture belongs to."):""}
@@ -2188,10 +2217,9 @@ function tgFilterTasks(id){const c=tagCat(),k="list-tasks",cur=(S.filt[k]||{}).t
   S.filt[k]={...(S.filt[k]||{}),tag:cur===v&&S.view==="list"&&S.arg==="tasks"?"":v};S.tabs[k]=S.tabs[k]||"Open";if(location.hash==="#list:tasks")route();else location.hash="#list:tasks"}
 function tgOpenTag(id){const c=tagCat(),t=c.byId.get(id);if(!t)return;
   if(t.legacy&&t.legacy.coll){location.hash="#coll:"+id;return}
-  if(t.id===TG.ROOT_COLLS){location.hash="#colls";return}
-  if(t.legacy&&t.legacy.sphere){const k="list-tasks";S.filt[k]={...(S.filt[k]||{}),sphere:t.legacy.sphere};S.tabs[k]=S.tabs[k]||"Open";if(location.hash==="#list:tasks")route();else location.hash="#list:tasks";return}
-  // a tag in a branch of the owner's own: Tasks filtered to it (and the tags inside it)
-  if(t.parent&&!t.legacy&&TG.rootOf(id,c)!==TG.ROOT_SPHERES){tgFilterTasks(id);return}
+  if(t.id===TG.ROOT_COLLS){location.hash="#tags";return}
+  // every tag and sphere has its own page; a group that only gathers spheres (Work) folds and unfolds
+  if(t.parent&&(t.legacy||TG.rootOf(id,c)!==TG.ROOT_SPHERES)){location.hash="#tag:"+id;return}
   S.tgOpen=S.tgOpen||{};S.tgOpen[id]=S.tgOpen[id]===false;paintContent()}
 /* drag a tag: the middle of another moves it inside (two collections can also merge); the top or bottom edge reorders */
 (function(){let src=null;const rowOf=n=>n&&n.closest?n.closest("#content .tgrow[data-tid]"):null;
@@ -3139,6 +3167,7 @@ function pageTitle(){
   if(S.view==="list")return(LISTS[S.arg]||{}).title||"Tasks";
   if(S.view==="person")return pname(S.arg);if(S.view==="event"||S.view==="obj"){const x=itemById(S.arg);return x?kindName(x):"Item"}if(S.view==="coll")return cname(S.arg);
   if(S.view==="tags"&&S.arg==="spheres")return"Spheres";
+  if(S.view==="tag"){const t=tagCat().byId.get(S.arg);return t?t.name:"Tag"}
   if(S.view==="daily")return longDate(S.date);if(S.view==="weekly")return"Read it again.";return TITLES[S.view]||"";
 }
 function gh(key,label,extra){const c=S.collapsed[key];return`<div class="gh${c?" shut":""}" data-act="coll" data-k="${key}" role="button" aria-expanded="${!c}"><span class="ghl">${label}</span>${ic("chev","ghc")}${extra||""}</div>`}
@@ -3170,7 +3199,7 @@ function navHtml(page){
     h+=lk("#list:notes",ic("notes"),"Notes",T.filter(i=>i.kind==="note").length,on("list","notes"))
       +lk("#people",ic("people"),"People",S.people.length,S.view==="people"||S.view==="person"?"on":"")
       +lk("#events",ic("events"),"Events",T.filter(i=>i.kind==="event").length,S.view==="events"||S.view==="event"?"on":"")
-      +lk("#tags",ic("tag"),"Tags",tagCat().tags.filter(t=>t.parent&&!t.archived).length,["tags","colls","coll"].includes(S.view)?"on":"")
+      +lk("#tags",ic("tag"),"Tags",tagCat().tags.filter(t=>t.parent&&!t.archived).length,["tags","colls","coll","tag"].includes(S.view)?"on":"")
       +lk("#images",ic("images"),"Images",S.imgs.length||null,on("images"));
   }
   const sbc=tagCat(),sbOn=id=>{const r=sbc.byId.get(id);return!!(r&&r.rules&&r.rules.show&&r.rules.show.sidebar)};
@@ -3191,7 +3220,7 @@ function navHtml(page){
   {const tagF=(S.filt["list-tasks"]||{}).tag||"",ind=d=>d?` style="padding-left:calc(9px + ${d} * var(--s4))"`:"";
     const cnt=id=>open.filter(i=>i.kind==="task"&&TG.hasTag(i,id,sbc)).length;
     const row=(t,d)=>t.legacy&&t.legacy.coll?lk("#coll:"+t.id,tgIcon(t),esc(t.name),cnt(t.id),S.view==="coll"&&S.arg===t.id?"on":"",ind(d))
-      :lk("#list:tasks",tgIcon(t),esc(t.name),cnt(t.id),S.view==="list"&&S.arg==="tasks"&&tagF===TG.pathOf(t.id,sbc,false)?"on":"",` data-act="sbtag" data-id="${esc(t.id)}"`+ind(d));
+      :lk("#tag:"+t.id,tgIcon(t),esc(t.name),cnt(t.id),S.view==="tag"&&S.arg===t.id?"on":"",ind(d));
     const picked=TG.treeOrder(sbc,TG.ROOT_COLLS).filter(id=>{const t=sbc.byId.get(id);return t&&!t.archived&&sbOn(id)});
     if(picked.length){h+=gh("sbtags","Tags");if(!S.collapsed.sbtags)h+=picked.map(id=>row(sbc.byId.get(id),0)+(sbc.children.get(id)||[]).map(k=>{const t=sbc.byId.get(k);return t&&!t.archived&&!picked.includes(k)?row(t,1):""}).join("")).join("")}}
   if(page){const nb=(act,l)=>`<button class="navb" data-act="${act}">${l}</button>`;
@@ -3342,7 +3371,7 @@ function paintContent(){
   else{
     switch(S.view){case"daily":body=pageDaily();break;case"month":body=pageMonth();break;case"year":body=pageYear();break;
       case"list":body=pageList(S.arg);break;case"people":body=entityList("person");break;case"events":body=entityList("event");break;case"colls":body=entityList("coll");break;case"tags":body=pageTags();break;
-      case"person":case"event":case"coll":body=pageEntity(S.view);break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;default:body=pageDaily()}
+      case"person":case"event":case"coll":body=edOn()?pageEntity(S.view):pageTag();break;case"tag":body=pageTag();break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;default:body=pageDaily()}
   }
   const st=window.scrollY;
   {const tb=document.getElementById("tabbar");if(tb)tb.innerHTML=tabBar()}
@@ -3575,6 +3604,9 @@ document.addEventListener("click",async e=>{
     case"tgrename":await tagRename(el.dataset.id);break;
     case"tgdel":await tagDeleteGroup(el.dataset.id);break;
     case"tglook":S.tgLook=!S.tgLook;paintContent();break;
+    case"tgsettings":S.tgSet=!S.tgSet;paintContent();break;
+    case"tgimg":tgPickImage(el.dataset.id);break;
+    case"tgimgrm":await tgSave([{id:el.dataset.id,img:""}],"Image removed.");break;
     case"tghelpno":localStorage.setItem("bj_tghelp_no","1");paintContent();break;
     case"tghelp":localStorage.removeItem("bj_tghelp_no");paintContent();break;
     case"tglookok":{const s=tgLookOk();s.add(el.dataset.k);localStorage.setItem("bj_tglook_ok",JSON.stringify([...s]));paintContent();break}

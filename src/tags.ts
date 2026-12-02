@@ -22,6 +22,7 @@ export type Tag = {
   rules?: Rules;
   shortcuts?: string[];
   icon?: string;
+  img?: string; // an image record id (S.imgs), shown in place of the icon
   color?: string;
   definition?: string;
   archived?: boolean;
@@ -33,7 +34,7 @@ export type Tag = {
 export type Signals = { keywords?: string[]; calendars?: string[]; domains?: string[] };
 /* stored in the `tags` collection: where a tag sits (parent, order) and anything the old data can't hold. For a sphere or a
    collection the record only places it; a group tag lives entirely here. */
-export type TagRec = { id: string; parent?: string | null; order?: number; name?: string; branch?: string; group?: boolean; root?: boolean; color?: string; icon?: string; shortcuts?: string[]; signals?: Signals; definition?: string; deletedAt?: number; rules?: Partial<Rules> | null };
+export type TagRec = { id: string; parent?: string | null; order?: number; name?: string; branch?: string; group?: boolean; root?: boolean; color?: string; icon?: string; img?: string; shortcuts?: string[]; signals?: Signals; definition?: string; deletedAt?: number; rules?: Partial<Rules> | null };
 export type Catalog = {
   tags: Tag[];
   byId: Map<string, Tag>;
@@ -118,6 +119,7 @@ export function buildCatalog(o: { spheres: string[]; colls: Coll[]; archColls?: 
     if (r.order !== undefined) t.order = r.order;
     if (r.color) t.color = r.color;
     if (r.icon !== undefined) t.icon = r.icon || undefined;
+    if (r.img !== undefined) t.img = r.img || undefined;
     if (r.signals) t.signals = r.signals;
     if (r.definition !== undefined) t.definition = r.definition || undefined;
     if (r.parent === undefined || r.parent === t.parent) continue;
