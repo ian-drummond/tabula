@@ -24,9 +24,10 @@ The one living status file. Rewrite at the end of every session that changes cod
   for the tags inside, emoji, color, image); every tag and sphere has a full page (`#tag:<id>`, collections at `#coll:<id>`)
   with the standard list views, the people and organizations that carry it, the tags inside it, and its settings. Row labels
   are gone. Undo toasts last 5 seconds and close on the next click. Not tried on the owner's real data yet.
-- **Inbox redesign (2026-12-02):** entry cards (words once, Revise… on demand, proposals inside), proposals as a title plus one
-  line of field labels with Confirm, Dismiss and … ; 📎 shows the attachments an item will carry. Checked in demo mode on a
-  desktop and phone width.
+- **Inbox cards (2026-12-02, modelled on the owner's other app):** sticky "Sorting the inbox" progress, groups by source,
+  cards with kind and sureness, Why it's here, source, quote, a read-only summary with Edit details, and one bottom row of
+  actions (Confirm, Already Done, Merge Into…, Snooze, Dismiss with reasons, Edit…). Entry cards keep the owner's words once
+  with Revise… on demand. Checked in demo mode on a desktop and phone width.
 - **Built 2026-12-02 (this session, after tags step 6):** convert any item to another kind (`src/convert.ts`; … menu,
   selection bar, editor's Type switch, `convert_item`); every selection bar holds its actions in one More menu (text link) that
   scrolls when long; two devices no longer overwrite each other (version-checked saves, field-by-field merge in

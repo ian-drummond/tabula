@@ -103,18 +103,29 @@ Added with the people, organization and sweep work. Same components, no new cont
 - **Sweeps** is a full page (not in the sidebar), reached from the attention banner's "sweep suggestions" chip, the To
   review chip's list and the weekly review. It holds the review settings (pace, background enrichment, what people review
   asks for) because they only matter to reviews. Settings that apply everywhere stay in Settings.
-- **Inbox rows** (New only; the rest are quiet counts; redesigned 2026-12-02 because the owner found the Inbox ugly and unclear):
-  a checkbox, the title (an event's time first), and under it **one quiet line of small labels**, each the field itself: Type,
-  List (tasks), Due day or Day, Time (events), Sphere, then "Someone else's" (events), 📎 and a count for attachments it will
-  carry, people it names (a new one shows "new" and Don't Track) and #tags. Clicking a label opens its menu or date picker;
-  each label is only as wide as its words. A quiet line under that gives the reason and Open Source when it isn't obvious. At the
-  right: **Confirm** (the one button), with **Dismiss** and **…** (Edit…, Snooze, Dismiss and Ignore) as text links under it; on a
-  phone they sit under the row. Rows are grouped by day, events first in time order. Checkboxes and the sticky bar at the top
-  approve, snooze or dismiss in bulk.
+- **Inbox cards** (New only; the rest are quiet counts; 2026-12-02, modelled on the owner's other app after they found the
+  Inbox ugly and its buttons oddly placed). A sticky **"Sorting the inbox · N left"** bar with a line that fills as they go,
+  then the bulk bar, then **groups by source** (Your entries, Calendar, Email, Sweeps and other, Suggested changes), each a
+  small uppercase heading with a count that folds and unfolds (remembered on the device). Each card, top to bottom:
+  1. A checkbox, the kind (Task, Event, Note), the title (bold, wraps; a click opens the details), and how sure the AI is (High
+     in green, Medium, Low in orange) at the right.
+  2. **Why it's here:** the reason in one sentence (left out inside an entry's card, where it would only say "read from your
+     entry").
+  3. **Source:** a chip ("Calendar: Gordon", "Email: Re: …", linking to it when there's a link) and "Found 2h ago".
+  4. The quote, in a tinted block.
+  5. A **read-only summary** on a tinted strip: Due (with "guess", red when late, "Needs a date" when a task has none) or Day,
+     Time, List, Sphere, People, Tags, Attached. **Edit details ▾** at its right opens the details under it: Title, Due or Day
+     (date, Today, Tomorrow, Next week, No due date), Time, Type, List, Sphere, People (chips with ×, add, Don't track), Tags,
+     Notes. Reading and editing are kept apart: nothing in the summary is a control.
+  6. **One row of actions along the bottom:** Confirm (the one tinted button, with a check), Already Done (tasks: confirms it
+     as done), Merge Into… (adds it to something you already have, with Undo), Snooze ▾ (Tomorrow, Next Monday, A week),
+     Dismiss ▾ (Dismiss, or with a reason: Not mine to do, Already handled, Not something to act on, Wrong details; Never
+     Suggest This Again), and Edit… (the full editor) at the far right. Quiet icon-and-word buttons, no emoji. On a phone the
+     title takes its own line and the actions wrap.
 - **From your entries:** one card per thing the owner wrote: "You wrote · typed · 6:41 PM", attachments as chips beside it, and
   **Revise…** (a text link that opens the correction box with Dictate, Revise, Cancel, Attach File and Add Link; Enter sends,
-  Esc closes). Their words appear once, plainly, and what the AI made of them is listed inside the same card (without repeating
-  the quote). Confirm All N sits at the bottom when there is more than one.
+  Esc closes). Their words appear once, plainly, and what the AI made of them is listed inside the same card as Inbox cards
+  (without the quote or the source). Confirm All N sits at the bottom when there is more than one.
 - **Suggestions** (similar item, mentioned event, found in your data, probable new person) are plain panels inside a
   card or sheet, never tinted. Their buttons are secondary; the card's Confirm stays the single primary action.
 - **Approximate dates** show as text ("Summer 2004", "c. 2011") wherever a date shows; the item editor has one "How exact"

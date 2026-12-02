@@ -384,6 +384,41 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 .prow.pnew .pact{flex-direction:column;align-items:flex-end;gap:var(--s1)}
 .prow.pnew .pact .psub{display:flex;gap:var(--s2);align-items:center}
 .pmeta .pm{white-space:nowrap}
+/* Inbox cards (2026-12-02, after the owner's other app): what it is and how sure, why it's here, the source, the quote, a
+   read-only summary that opens Edit details, then one row of actions along the bottom */
+.ibx-prog{position:sticky;top:0;z-index:var(--z-in);display:flex;align-items:center;gap:var(--s3);padding:var(--s2) var(--s3);margin-bottom:var(--s2);background:var(--surface);border-radius:var(--r3);box-shadow:var(--sh1),inset 3px 0 0 var(--accent)}
+.ibx-bar{flex:0 1 220px;height:4px;border-radius:2px;background:var(--fill)}.ibx-bar i{display:block;height:100%;border-radius:2px;background:var(--accent)}
+.ibx-gh{margin:var(--s4) 0 var(--s1)}.ibx-gh button{display:flex;align-items:center;gap:var(--s2);background:none;border:0;box-shadow:none;padding:0;font-size:var(--t-label);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2);cursor:pointer}
+.ibx-gh .c{font-weight:400;letter-spacing:0;color:var(--ink3)}.ibx-gh .ibx-car{transition:transform .15s}.ibx-gh button[aria-expanded=false] .ibx-car{transform:rotate(-90deg)}
+.ibcard{background:var(--surface);border-radius:var(--r3);box-shadow:var(--sh1),0 0 0 .5px var(--sep);padding:var(--s3);margin:var(--s2) 0;display:flex;flex-direction:column;align-items:stretch;gap:var(--s2)}
+.ibcard .pc-acts .lnk{font-size:var(--t-small)}
+.ibcard.picked{background:var(--accent-bg)}.ibcard.hl{box-shadow:0 0 0 2px var(--accent)}
+.capcard .ibcard{box-shadow:none;border-top:1px solid var(--sep);border-radius:0;margin:0;padding:var(--s3) 0 var(--s2)}
+.pc-top{display:flex;align-items:center;gap:var(--s2)}
+.pc-kind{flex:none;font-size:var(--t-label);color:var(--ink2);background:var(--fill2)}
+.pc-title{flex:1;min-width:0;font-size:var(--t-body);font-weight:600;cursor:pointer}
+.pc-conf{flex:none;font-size:var(--t-label);padding:1px var(--s2);border-radius:999px}
+.pc-conf.high{color:var(--green);background:color-mix(in srgb,var(--green) 12%,transparent)}.pc-conf.medium{color:var(--ink2);background:var(--fill2)}.pc-conf.low{color:var(--orange);background:color-mix(in srgb,var(--orange) 12%,transparent)}
+.pc-why{font-size:var(--t-small);color:var(--ink2)}.pc-why b{color:var(--ink);font-weight:600}
+.pc-src{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);font-size:var(--t-small)}
+.pc-src .srcc{display:inline-flex;align-items:center;gap:var(--s1)}.pc-src .srcc .ic{width:12px;height:12px}
+.sum-lab{color:var(--ink3);font-size:var(--t-label)}
+.pc-quote{margin:0;padding:var(--s1) var(--s3);border-left:3px solid var(--sep);background:var(--surface2);border-radius:0 var(--r1) var(--r1) 0;color:var(--ink2);font-size:var(--t-small)}
+.pc-sum{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s4);width:100%;text-align:left;background:var(--surface2);border:0;box-shadow:none;border-radius:var(--r2);padding:var(--s2) var(--s3);font-size:var(--t-small);color:var(--ink);cursor:pointer}
+.pc-sum:hover{background:var(--fill2)}
+.pc-sum .late{color:var(--red)}.pc-sum .need{color:var(--orange)}
+.pc-tog{color:var(--accent);display:inline-flex;align-items:center;gap:var(--s1);white-space:nowrap}.pc-tog .ic{transition:transform .15s}.ibcard.open .pc-tog .ic{transform:rotate(180deg)}
+.pc-grid{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:var(--s2) var(--s3);align-items:center;font-size:var(--t-small);padding:0 var(--s1)}
+.pc-grid>label{color:var(--ink2)}.pc-line{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2)}
+.pc-line .chip.on{background:var(--accent-bg);color:var(--accent)}
+.pc-grid textarea{width:100%;min-height:0;font-size:var(--t-small)}
+.pc-grid select,.pc-grid input[type=date]{width:auto;max-width:100%}
+.pc-acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1)}
+.pc-acts button:not(.lnk){display:inline-flex;align-items:center;gap:var(--s1);background:none;box-shadow:none;border:0;color:var(--ink2);padding:var(--s1) var(--s2);border-radius:var(--r1);font-size:var(--t-small)}
+.pc-acts button:not(.lnk):hover{background:var(--fill2);color:var(--ink)}
+.pc-acts button.pri{background:var(--accent-bg);color:var(--accent);font-weight:600}.pc-acts button.pri:hover{background:var(--accent-bg);color:var(--accent)}
+.pc-acts .ic{width:14px;height:14px}
+@media (max-width:700px){.pc-grid{grid-template-columns:minmax(0,1fr)}.pc-grid>label{margin-top:var(--s1)}.pc-acts button:not(.lnk){padding:var(--s2) var(--s2)}.pc-top{flex-wrap:wrap}.pc-top .pc-title{order:3;flex:1 1 100%}.pc-top .pc-conf{margin-left:auto}.ibx-prog{gap:var(--s2)}.ibx-prog b,.ibx-prog span{white-space:nowrap}.ibx-bar{flex:1 1 60px}}
 @media (max-width:700px){.prow.pnew{flex-wrap:wrap}.prow.pnew .mid{flex:1 1 calc(100% - 40px)}#content .it.prow.pnew .pact{flex:1 1 100%;flex-direction:row;justify-content:flex-end;align-items:center;margin-top:var(--s1)}#content .it.prow.pnew .pact>button[data-act=pacc]{flex:0 1 auto;padding:0 var(--s4)}.capcard .capk .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}}.bulkbar{position:sticky;top:0;z-index:var(--z-bulk)}
 .panel.prop.hl{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-bg)}
 .mgs{border-left:2px solid var(--line);padding-left:10px}.mgl{font-size:var(--t-label);font-weight:600;color:var(--mute);margin-bottom:2px}
