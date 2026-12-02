@@ -15,10 +15,14 @@ The one living status file. Rewrite at the end of every session that changes cod
 - Working rule added: fix the general logic, not the instance; examples go in `docs/product/capture-examples.md`.
 
 ## In progress
-- **Waiting on the owner (2026-12-02):** (1) the daily backup in the private repo `ian-drummond/second-thoughts-data`
-  (records as one JSON file each, plus Storage files; restore script; dry run unless `--apply`) runs once two secrets are
-  added there; (2) the assistant says "isn't reachable" because the `assistant` function isn't deployed: deploy it (now with
-  streaming) and run the `ai_usage` migration. Both are in roadmap §1.
+- **Waiting on the owner (2026-12-02):** the daily backup in the private repo `ian-drummond/second-thoughts-data` (records as
+  one JSON file each, plus Storage files; restore script; dry run unless `--apply`) runs once two secrets are added there
+  (roadmap §1). The `ai_usage` migration is run and all five Supabase functions deploy from GitHub Actions on merge (the
+  owner added `SUPABASE_ACCESS_TOKEN`, scoped to the second-thoughts project); first deploy succeeded 2026-12-02.
+- **Tag settings in the app (2026-12-02, owner: "I don't understand how tags are supposed to work"):** every branch has a
+  Behavior in its details (one or any number per item, Show in the sidebar, Show on rows, The AI suggests tags from here);
+  Spheres stay one per item. New Tag › Top level makes a branch of the owner's own (e.g. Context › @home); its tags can be filed,
+  filter Tasks from the sidebar, and are offered to the AI when allowed. A "How tags work" box opens Library › Tags.
 - **Built 2026-12-02 (this session, after tags step 6):** convert any item to another kind (`src/convert.ts`; … menu,
   selection bar, editor's Type switch, `convert_item`); every selection bar holds its actions in one More menu (text link) that
   scrolls when long; two devices no longer overwrite each other (version-checked saves, field-by-field merge in

@@ -260,3 +260,43 @@ describe("tags: filing items under groups and rules", () => {
     expect(unfileTag({ sphere: "🏠 Personal" }, P, c)).toBeNull();
   });
 });
+
+describe("tags: branch settings and the owner's own branches", () => {
+  const P = sphereTagId("🏠 Personal");
+  const recs: TagRec[] = [
+    { id: "b-ctx", root: true, name: "Context", order: 2, rules: { perItem: "one" } },
+    { id: "t-home", group: true, name: "@home", branch: "b-ctx", parent: "b-ctx" },
+    { id: "t-pc", group: true, name: "@computer", branch: "b-ctx", parent: "b-ctx" },
+    { id: ROOT_SPHERES, rules: { perItem: "many", show: { sidebar: false, rows: true } } },
+    { id: ROOT_COLLS, rules: { ai: "off", show: { sidebar: true } } },
+  ];
+  const cat = () => buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [{ id: "c2", name: "Reading" }], records: recs });
+  it("adds the owner's branch at the top level with its settings", () => {
+    const c = cat();
+    expect(c.children.get(null)).toEqual([ROOT_SPHERES, ROOT_COLLS, "b-ctx"]);
+    expect(c.byId.get("b-ctx")!.rules).toMatchObject({ perItem: "one", show: { sidebar: true, rows: true }, ai: "off" });
+    expect(c.children.get("b-ctx")).toEqual(["t-pc", "t-home"].sort((a, b) => c.byId.get(a)!.name.localeCompare(c.byId.get(b)!.name)));
+  });
+  it("Spheres stay one per item; their display can change", () => {
+    const r = cat().byId.get(ROOT_SPHERES)!.rules!;
+    expect(r.perItem).toBe("one");
+    expect(r.show).toMatchObject({ sidebar: false, rows: true });
+    expect(cat().byId.get(ROOT_COLLS)!.rules).toMatchObject({ perItem: "many", ai: "off", show: { sidebar: true } });
+  });
+  it("tags in the owner's branch can be filed, one per item", () => {
+    const c = cat();
+    expect(fileable("t-home", c)).toBe(true);
+    expect(fileable("b-ctx", c)).toBe(false);
+    const a = fileTag({ sphere: "🏠 Personal" }, "t-home", c)!;
+    expect(a.tags).toEqual(["t-home"]);
+    expect(fileTag({ sphere: "🏠 Personal", tags: a.tags }, "t-pc", c)!.tags).toEqual(["t-pc"]);
+    expect(tagsOf({ sphere: "🏠 Personal", tags: ["t-pc"], colls: ["c2"] }, c)).toEqual([P, "c2", "t-pc"]);
+  });
+  it("a tag whose branch is gone falls back to Collections; bad settings are ignored", () => {
+    const c = buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [], records: [{ id: "t-x", group: true, name: "Orphan", branch: "b-gone", parent: "b-gone" }, { id: "b-y", root: true, name: "Y", rules: { perItem: "lots" as never, show: { sidebar: "yes" as never } } }] });
+    expect(TG_root(c, "t-x")).toBe(ROOT_COLLS);
+    expect(c.byId.get("b-y")!.rules).toMatchObject({ perItem: "many", show: { sidebar: true } });
+  });
+});
+const TG_root = (c: Catalog, id: string) => { let x = c.byId.get(id); while (x && x.parent) x = c.byId.get(x.parent); return x?.id; };
+

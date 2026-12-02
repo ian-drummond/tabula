@@ -12,7 +12,7 @@ export type Rules = {
   perItem: "one" | "many";
   required?: boolean;
   default?: string;
-  show?: { sidebar?: boolean; rowDot?: boolean; chips?: boolean; todayGroup?: boolean };
+  show?: { sidebar?: boolean; rowDot?: boolean; chips?: boolean; todayGroup?: boolean; rows?: boolean }; // rows: a small label on task and note rows
   ai?: "pick-one" | "suggest-many" | "off";
 };
 export type Tag = {
@@ -33,7 +33,7 @@ export type Tag = {
 export type Signals = { keywords?: string[]; calendars?: string[]; domains?: string[] };
 /* stored in the `tags` collection: where a tag sits (parent, order) and anything the old data can't hold. For a sphere or a
    collection the record only places it; a group tag lives entirely here. */
-export type TagRec = { id: string; parent?: string | null; order?: number; name?: string; branch?: string; group?: boolean; color?: string; icon?: string; shortcuts?: string[]; signals?: Signals; definition?: string; deletedAt?: number; rules?: { perItem?: "one" | "many" } | null };
+export type TagRec = { id: string; parent?: string | null; order?: number; name?: string; branch?: string; group?: boolean; root?: boolean; color?: string; icon?: string; shortcuts?: string[]; signals?: Signals; definition?: string; deletedAt?: number; rules?: Partial<Rules> | null };
 export type Catalog = {
   tags: Tag[];
   byId: Map<string, Tag>;
@@ -47,6 +47,25 @@ type Coll = { id: string; name: string; definition?: string; dynamic?: boolean; 
 
 export const ROOT_SPHERES = "root:spheres";
 export const ROOT_COLLS = "root:collections";
+/* a branch's settings as the owner may set them (Library › Tags › a branch › Behavior). Spheres stay one per item, required,
+   and picked by the AI: every item stores exactly one sphere. */
+function cleanRules(r: Partial<Rules> | null | undefined): Partial<Rules> {
+  const out: Partial<Rules> = {};
+  if (!r || typeof r !== "object") return out;
+  if (r.perItem === "one" || r.perItem === "many") out.perItem = r.perItem;
+  if (r.ai === "suggest-many" || r.ai === "off") out.ai = r.ai;
+  if (r.show && typeof r.show === "object") {
+    const sh: NonNullable<Rules["show"]> = {};
+    for (const k of ["sidebar", "rows"] as const) if (typeof r.show[k] === "boolean") sh[k] = r.show[k];
+    if (Object.keys(sh).length) out.show = sh;
+  }
+  return out;
+}
+const withRules = (base: Rules, r: Partial<Rules>, fixed = false): Rules => ({
+  ...base, ...(fixed ? {} : { perItem: r.perItem || base.perItem, ai: r.ai || base.ai }), show: { ...(base.show || {}), ...(r.show || {}) },
+});
+export const isRoot = (t: Tag | undefined) => !!t && !t.parent;
+export const isBuiltInRoot = (id: string) => id === ROOT_SPHERES || id === ROOT_COLLS;
 
 const EMOJI = /^[\p{Extended_Pictographic}️‍\s]+/u;
 export const sphereName = (s: string) => String(s).replace(EMOJI, "") || String(s);
@@ -74,10 +93,22 @@ export function buildCatalog(o: { spheres: string[]; colls: Coll[]; archColls?: 
   };
   o.colls.forEach((c) => addColl(c, false));
   (o.archColls || []).forEach((c) => addColl(c, true));
+  // the owner's settings on the two built-in branches
+  const live = (o.records || []).filter((r) => r && r.id && !r.deletedAt);
+  for (const r of live) {
+    if (r.id === ROOT_SPHERES) tags[0].rules = withRules(tags[0].rules!, cleanRules(r.rules), true);
+    if (r.id === ROOT_COLLS) tags[1].rules = withRules(tags[1].rules!, cleanRules(r.rules));
+  }
+  // the owner's own branches (Context, Energy…): any number per item, shown in the sidebar and on rows, unless set otherwise
+  for (const r of live) if (r.root && !isBuiltInRoot(r.id) && !tags.some((t) => t.id === r.id)) {
+    tags.push({ id: r.id, name: r.name || "Untitled", parent: null, group: true, color: r.color, icon: r.icon, order: r.order ?? 2,
+      rules: withRules({ perItem: "many", show: { sidebar: true, rows: true }, ai: "off" }, cleanRules(r.rules)) });
+  }
+  const roots = new Set(tags.filter((t) => !t.parent).map((t) => t.id));
   // stored records: group tags first, then placements (parent and order) for every tag
-  const recs = (o.records || []).filter((r) => r && r.id && !r.deletedAt && r.id !== ROOT_SPHERES && r.id !== ROOT_COLLS);
+  const recs = live.filter((r) => !roots.has(r.id));
   for (const r of recs) if (r.group && !tags.some((t) => t.id === r.id)) {
-    const branch = r.branch === ROOT_SPHERES ? ROOT_SPHERES : ROOT_COLLS;
+    const branch = r.branch && roots.has(r.branch) ? r.branch : ROOT_COLLS;
     tags.push({ id: r.id, name: r.name || "Untitled", parent: branch, group: true, color: r.color, icon: r.icon, order: r.order });
   }
   const byId = new Map(tags.map((t) => [t.id, t]));
@@ -106,10 +137,10 @@ export function buildCatalog(o: { spheres: string[]; colls: Coll[]; archColls?: 
     if (!children.has(p)) children.set(p, []);
     children.get(p)!.push(t.id);
   }
-  // rules the owner set on a tag in Collections (Spheres stay one per item: an item stores a single sphere)
+  // "one per item" on a tag inside a branch (not in Spheres, which is always one per item: an item stores a single sphere)
   for (const r of recs) {
     const t = byId.get(r.id);
-    if (!t || r.rules === undefined || branchOf(t.id) !== ROOT_COLLS) continue;
+    if (!t || r.rules === undefined || branchOf(t.id) === ROOT_SPHERES) continue;
     if (r.rules && (r.rules.perItem === "one" || r.rules.perItem === "many")) t.rules = { perItem: r.rules.perItem }; else delete t.rules;
   }
   for (const ids of children.values()) ids.sort((a, b) => ((byId.get(a)!.order ?? 1e15) - (byId.get(b)!.order ?? 1e15)) || byId.get(a)!.name.localeCompare(byId.get(b)!.name));
@@ -141,12 +172,12 @@ export function tagsOf(it: Item, cat: Catalog): string[] {
   return out;
 }
 /* can an item be filed under this tag? spheres and collections, groups in Collections, and groups inside a sphere (Family under
-   Personal). A group that holds spheres (Work) can't: an item has one sphere, so it goes in one of them. */
+   Personal), and any tag in a branch of the owner's own (Context › @home). A group that holds spheres (Work) can't: an item has one sphere, so it goes in one of them. */
 export function fileable(id: string, cat: Catalog): boolean {
   const t = cat.byId.get(id);
   if (!t || !t.parent || t.archived) return false;
   if (t.legacy) return true;
-  return rootOf(id, cat) === ROOT_COLLS || !!sphereOfTags([id], cat);
+  return rootOf(id, cat) !== ROOT_SPHERES || !!sphereOfTags([id], cat);
 }
 /* file an item under a tag, honoring the rules: a sphere (or a group inside one) replaces the item's sphere; a tag under a
    "one per item" rule replaces its siblings. Returns the item's new sphere, collections and stored extra tags. */
