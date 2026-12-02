@@ -358,8 +358,8 @@ function duePill(it){
   if(it.kind!=="task"||!isOpen(it)||!it.due)return"";const d=it.due,late=d<today();
   if(isFuzzy(it))return`<span class="pill" data-go="month:${esc(monthOf(d))}" title="Approximate date">${esc(dateLabel(it))}</span>`;
   /* due within a week or a month: "This week", "December"; late only once it has ended */
-  const pr=DT.duePeriod(it);if(pr&&pr.kind!=="day")return`<span class="pill ${pr.end<today()?"late":""}" data-go="${pr.kind==="month"?"month:"+esc(pr.start.slice(0,7)):"day:"+esc(pr.start>today()?pr.start:pr.end<today()?pr.start:today())}" title="Due any time ${pr.kind==="week"?"in the week of "+esc(shortDate(pr.start)):"in "+esc(groupLabel(pr.start.slice(0,7)))}">${esc(DT.dueLabel(it,today()))}</span>`;
-  return`<span class="pill ${late?"late":""}" data-go="day:${esc(d)}">${esc(rel(d))}</span>`;
+  const pr=DT.duePeriod(it);if(pr&&pr.kind!=="day")return`<span class="pill ${pr.end<today()?"late":""}" role="button" tabindex="0" data-act="chipdue" title="Due any time ${pr.kind==="week"?"in the week of "+esc(shortDate(pr.start)):"in "+esc(groupLabel(pr.start.slice(0,7)))}. Click to change">${esc(DT.dueLabel(it,today()))}</span>`;
+  return`<span class="pill ${late?"late":""}" role="button" tabindex="0" data-act="chipdue" title="Due ${esc(shortDate(d))}. Click to change">${esc(rel(d))}</span>`;
 }
 function nextMon(){const d=pd(today());let n=(8-d.getDay())%7;if(n===0)n=7;return addDays(today(),n)}
 function expHtml(it,o){
@@ -463,14 +463,44 @@ function durMenu(it,el){closeDurMenu();const m=document.createElement("div");m.i
     if(n>0)it.minutes=n;else delete it.minutes;await saveItem(it);
     toastUndo(n>0?"Takes "+DT.fmtMinutes(n)+": "+String(it.text||"").slice(0,40):"No duration on "+String(it.text||"").slice(0,40),async()=>{if(was)it.minutes=was;else delete it.minutes;await saveItem(it)})})}
 function closeDurMenu(){const m=document.getElementById("durm");if(m)m.remove()}
-document.addEventListener("mousedown",e=>{if(!(e.target.closest&&e.target.closest("#durm,[data-act=durpick]")))closeDurMenu()});
+/* chip editing on rows: clicking a task's due chip or its list chip opens a small menu for just that field (the row itself
+   still opens the full editor). Shares the duration picker's popover, so the same close rules apply. */
+function chipPop(el,html,onPick){closeDurMenu();const m=document.createElement("div");m.id="durm";m.className="selmenu";m.setAttribute("role","menu");
+  m.innerHTML=`<div class="opts">${html}</div>`;document.body.appendChild(m);const r=el.getBoundingClientRect(),w=m.getBoundingClientRect();
+  m.style.left=Math.max(4,Math.min(r.left,innerWidth-w.width-6))+"px";m.style.top=(r.bottom+2+w.height>innerHeight?Math.max(4,r.top-w.height-2):r.bottom+2)+"px";
+  m.addEventListener("mousedown",e=>{if(!e.target.closest("input"))e.preventDefault()});
+  m.addEventListener("click",e=>{const o=e.target.closest("[data-cv]");if(!o)return;closeDurMenu();onPick(o.dataset.cv)});
+  const di=m.querySelector("input[type=date]");if(di)di.addEventListener("change",()=>{if(!di.value)return;closeDurMenu();onPick("d:"+di.value)})}
+const copt=(v,l,cur,cls)=>`<div class="opt${cur?" cur":""}${cls?" "+cls:""}" role="menuitem" data-cv="${esc(v)}">${l}</div>`;
+function dueMenu(it,el){const t=today(),pk=DT.dueKindOf(it),cd=it.due||"";
+  const wk0=DT.periodFrom("week",t,0),wk1=DT.periodFrom("week",t,1),mo0=DT.periodFrom("month",t,0);
+  const html=copt("d:"+t,"Today",pk==="day"&&cd===t)+copt("d:"+addDays(t,1),"Tomorrow",pk==="day"&&cd===addDays(t,1))
+    +copt("w:"+wk0,"This Week",pk==="week"&&cd===wk0)+copt("w:"+wk1,"Next Week",pk==="week"&&cd===wk1)+copt("m:"+mo0,"This Month",pk==="month"&&cd===mo0)
+    +`<label class="opt mdate">Pick a Date <input type="date" aria-label="Pick a due date" value="${esc(pk==="day"?cd:"")}"></label>`
+    +(cd?copt("go","Go to That Day",false,"ink2")+copt("none","No Due Date",false,"ink2"):"");
+  chipPop(el,html,async v=>{
+    if(v==="go"){const pr=DT.duePeriod(it);location.hash=pr&&pr.kind==="month"?"#month:"+pr.start.slice(0,7):"#day:"+(pr?pr.start:cd);return}
+    const prev={date:it.date,history:[...(it.history||[])],due:it.due,status:it.status,migs:[...(it.migs||[])],ord:it.ord,logged:it.logged,dueKind:it.dueKind,monthly:it.monthly};
+    const back=async()=>{Object.assign(it,prev);if(!prev.dueKind)delete it.dueKind;if(!prev.monthly)delete it.monthly;await saveItem(it)};
+    const nm=String(it.text||"").slice(0,40);
+    if(v==="none"){setDue(it,"day",null);await saveItem(it);toastUndo("No due date on "+nm,back);return}
+    const [k,d]=[v[0],v.slice(2)];
+    if(k==="d"){if(d===tday(it)&&!DT.isPeriod(it))return;await migrate(it,d,true);toastUndo("Due "+shortDate(d)+": "+nm,back);return}
+    const kind=k==="w"?"week":"month";if(pk===kind&&cd===d)return;
+    it.migs=[...(it.migs||[]),{from:tday(it),to:d,at:localIso()}];setDue(it,kind,d);await saveItem(it);
+    toastUndo("Due "+DT.periodLabel(kind,d,t).toLowerCase()+": "+nm,back)})}
+function listMenu(it,el){const cur=listOf(it);
+  chipPop(el,copt("next","Next Action",cur==="next")+copt("waiting","Waiting For",cur==="waiting")+copt("someday","Someday",cur==="someday"),async v=>{
+    if(v===cur)return;const prev={list:it.list,due:it.due,date:it.date,dueKind:it.dueKind,monthly:it.monthly};setList(it,v);if(!it.due){delete it.dueKind;delete it.monthly}await saveItem(it);
+    toastUndo((v==="next"?"Back to next actions":v==="waiting"?"Waiting for":"Someday")+": "+String(it.text||"").slice(0,40),async()=>{for(const f of ["list","due","date","dueKind","monthly"])if(prev[f]===undefined)delete it[f];else it[f]=prev[f];await saveItem(it)})})}
+document.addEventListener("mousedown",e=>{if(!(e.target.closest&&e.target.closest("#durm,[data-act=durpick],[data-act=chipdue],[data-act=chiplist]")))closeDurMenu()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDurMenu()});
 window.addEventListener("scroll",e=>{if(!(e.target&&e.target.closest&&e.target.closest("#durm")))closeDurMenu()},true);
 function itemRow(it,o){
   o=o||{};const k=it.kind||"task",st=it.status||"open",open=S.expanded[it.id];
   const lead=leadIcon(it);
   const car=carriedN(it)?`<span class="cb" title="Originally logged ${esc(it.history[0])}; moved ${carriedN(it)}×">Moved ${carriedN(it)}×</span>`:"";
-  const left=o.showDate&&k==="task"&&isOpen(it)&&tday(it)<today()?`<span class="cb od" title="Due ${esc(tday(it))}; logged ${esc((it.history&&it.history[0])||it.date)}">Overdue · ${esc(dueText(it))}</span>`:k==="task"&&isOpen(it)&&tstart(it)!==tday(it)?spanLabel(it):(o.showDate&&it.date&&tday(it)!==S.date&&!(k==="task"&&isOpen(it))?`<span class="cb">${esc(shortDate(tday(it)))}</span>`:"");
+  const left=o.showDate&&k==="task"&&isOpen(it)&&tday(it)<today()?`<span class="cb od" role="button" tabindex="0" data-act="chipdue" title="Click to change the due date. Due ${esc(tday(it))}; logged ${esc((it.history&&it.history[0])||it.date)}">Overdue · ${esc(dueText(it))}</span>`:k==="task"&&isOpen(it)&&tstart(it)!==tday(it)?spanLabel(it):(o.showDate&&it.date&&tday(it)!==S.date&&!(k==="task"&&isOpen(it))?`<span class="cb">${esc(shortDate(tday(it)))}</span>`:"");
   const c=k==="event"?cleanTitle(it):{t:it.text,time:it.time};
   const lt=k==="note"&&it.loggedAt&&it.loggedAt.length>10?`<span class="tm" title="Logged ${esc(fmtDT(it.loggedAt))}">${esc(normTime(it.loggedAt.slice(11,16)))}</span>`:"";
   const onEv=k==="note"&&(it.events||[]).length?`<span class="cb" data-go="event:${esc(it.events[0])}" style="cursor:pointer" title="Attached to this event">↳ ${esc(evLabel(itemById(it.events[0])||{text:"event",date:""}))}</span>`:"";
@@ -483,7 +513,7 @@ function itemRow(it,o){
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
    ${keyThumb(it)}<div class="rt">${heldDone(it)?`<button class="lnk undo-i" data-act="undone" data-id="${esc(it.id)}">Undo</button>`:""}${S.fields.due?duePill(it):""}</div>
-   <span class="ac">${S._unlinkFor?`<button class="lnk" data-act="unlink2" title="Unlink from this page" aria-label="Unlink from this page">${ic("unlink")}</button>`:""}<button class="lnk" data-act="star" title="Priority" aria-label="Priority">${ic("bang")}</button><button class="lnk" data-act="popout" title="Open full page">⧉</button>${isOpen(it)?`<button class="lnk" data-act="qmig" title="${DT.isPeriod(it)?"Move to "+(tday(it)<today()?"this ":"the next ")+DT.dueKindOf(it):"Migrate to "+(tday(it)<today()?"today":"tomorrow")}">↪</button>`:""}<button class="lnk" data-act="edit" title="Open">✎</button></span></div>`;
+   <span class="ac">${S.fields.due&&duePill(it)?`<span class="acdue">${duePill(it)}</span>`:""}${S._unlinkFor?`<button class="lnk" data-act="unlink2" title="Unlink from this page" aria-label="Unlink from this page">${ic("unlink")}</button>`:""}<button class="lnk" data-act="star" title="Priority" aria-label="Priority">${ic("bang")}</button><button class="lnk" data-act="popout" title="Open full page">⧉</button>${isOpen(it)?`<button class="lnk" data-act="qmig" title="${DT.isPeriod(it)?"Move to "+(tday(it)<today()?"this ":"the next ")+DT.dueKindOf(it):"Migrate to "+(tday(it)<today()?"today":"tomorrow")}">↪</button>`:""}<button class="lnk" data-act="edit" title="Open">✎</button></span></div>`;
 }
 /* ---------- list / table / board with filters ---------- */
 function itemsView(items,key,defGroup,opts){
@@ -951,7 +981,7 @@ function attStripV1(){
 function attStripChips(){const a=attentionItems().filter(x=>x.daily);return a.length?`<div class='strip'>${a.map(x=>`<span class='sg${x.hot?' hot':''}' ${x.go?`data-go='${esc(x.go)}'`:`data-act='${x.act}'${x.d?` data-d='${x.d}'`:''}${x.k?` data-k='${x.k}'`:''}`}>${x.em} ${esc(x.chip)}</span>`).join('')}</div>`:''}
 function agoDays(s){return s?Math.max(0,Math.round((pd(today())-pd(String(s).slice(0,10)))/86400000)):0}
 const wkDue=()=>!S.lastWeekly||agoDays(ymd(new Date(S.lastWeekly.at)))>=7;
-const lbadge=i=>i.kind==='task'&&i.list==='waiting'?`<span class='cb' title='Waiting for'>Waiting</span>`+(ATN.needsFollowUp(i,today(),Date.now())?`<span class='cb fu' title='The check-back day has come, or nothing has changed for 7 days'>Follow up</span><button class='lnk fuc' data-act='chased' title='Chased: check back in a week'>Chased</button>`:''):i.kind==='task'&&i.list==='someday'?`<span class='cb'>💭 someday</span>`:'';
+const lbadge=i=>i.kind==='task'&&i.list==='waiting'?`<span class='cb' role='button' tabindex='0' data-act='chiplist' title='Waiting for. Click to change the list'>Waiting</span>`+(ATN.needsFollowUp(i,today(),Date.now())?`<span class='cb fu' title='The check-back day has come, or nothing has changed for 7 days'>Follow up</span><button class='lnk fuc' data-act='chased' title='Chased: check back in a week'>Chased</button>`:''):i.kind==='task'&&i.list==='someday'?`<span class='cb' role='button' tabindex='0' data-act='chiplist' title='Someday. Click to change the list'>💭 someday</span>`:'';
 function setList(it,v){
   const was=listOf(it);
   if(v==='next')delete it.list;else it.list=v;
@@ -3793,6 +3823,7 @@ document.addEventListener("click",async e=>{
   const it=id&&S.items.find(i=>i.id===id);
   if(id&&String(id).startsWith("p:")&&act==="edit"){editProp(String(id).slice(2));return}
   switch(act){
+    case"chipdue":case"chiplist":e.stopPropagation();if(it&&it.kind==="task"){if(document.getElementById("durm"))closeDurMenu();else(act==="chipdue"?dueMenu:listMenu)(it,el)}break;
     case"durpick":e.stopPropagation();if(it){if(document.getElementById("durm"))closeDurMenu();else durMenu(it,el)}break;
     case"setdur":if(it){const v=el.dataset.v;if(+v>0)it.minutes=+v;else delete it.minutes;await saveItem(it)}break;
     case"duekind":if(it){const k=el.dataset.v,pr=DT.duePeriod(it),t=today();

@@ -34,7 +34,10 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   - one attention banner: counts you can click, plus a secondary Review Today button (New is the screen's
     primary button)
   - a View button for layout, grouping and sorting
-  - the content: Events, Tasks, Notes
+  - the content: first the **Needs your attention** block (tiles with a count: Overdue, Inbox to sort, Waiting to follow up,
+    Too many priorities, Sweep; a tile appears only when it has something; it is a block like the others, so it can be moved,
+    minimized or switched off), then Events, Tasks, Notes. The Tasks block's head shows the priorities meter ("0 of 3
+    priorities"; the cap is in Settings › Planning…).
   Never add panels above the content; new kinds of attention become chips in the banner.
 - **Phone**: see the Phone chapter below.
 
@@ -298,7 +301,7 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   (needs attention), and "Due today" when that day is today. After the due day it is Overdue, as any task.
 - Command: `set_start_date`.
 - **Due within a week or a month** (owner, 2026-12-02, after another app they use). The editor's Due row starts with a Day | Week |
-  Month segmented control; Week takes any day of the week (stored as its Monday), Month a month (stored as the 1st), and the quick
+  Month segmented control; Week takes any day of the week (stored as the Sunday it starts; weeks run Sunday to Saturday), Month a month (stored as the 1st), and the quick
   picks follow the choice (This Week, Next Week; This Month, Next Month). Such a task shows on every day of its period (Today, the
   week lists), the way a start date works, and is overdue only once the period ends. Its pill reads "This week", "Next week", "Last
   week", "Week of Dec 7", "This month", "December" (the year only when it isn't this year). ↪ moves it to the next week or month (or
@@ -336,6 +339,16 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   (Tomorrow, a date, priority, open, drop).
 - **Every list row** is the same component: checkbox or type icon, title, one line of metadata, optional
   trailing date or thumbnail. Hover actions appear on hover only.
+- **Chips on a row edit their own field.** Clicking a task's due chip (the pill, "Overdue · …", "This week") opens a small
+  popover: Today, Tomorrow, This Week, Next Week, This Month, Pick a Date, Go to That Day, No Due Date. Clicking the Waiting or
+  someday chip offers Next Action, Waiting For, Someday. The duration pill works the same way. Each change has Undo. Clicking the
+  title still opens the full editor. The hover bar covers the right-hand pill, so it carries a copy of it at its start.
+- **Right-click a row** (or the … menu) for the item menu: the same actions as the selection bar, applied to that one item (the
+  code reuses the bulk actions; see AGENTS.md).
+- **Search prefixes:** in the sidebar search, `/` focuses it; `@` lists people, `#` tags and spheres, `>` pages (the same
+  picker as `@` and `#` in notes). Plain text searches everything.
+- **Export This View** (More menu on a list): what is on screen, with its filters, grouping and sort, as Markdown or CSV.
+  Sensitive items are left out; a CSV cell starting with `=`, `+` or `@` is defused.
 
 ## Mentions and hover cards
 

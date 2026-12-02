@@ -40,6 +40,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - A task's due can be a day, a week or a month (`due` plus `dueKind`; the older `monthly` flag means month). Read it only through
   `src/dates.ts` (`window.tabulaDates`): in `app.js`, `tday()` (the last day it covers), `tstart()`, `dueOn()`, `dueText()` and
   `setDue()`, never by comparing `it.due` directly.
+- A new action on one item or many goes through the selection bar's bulk actions (`bulkOn` in `app.js`); the row's right-click
+  menu calls the same code. Never write a second copy for single items.
 - Deletes are soft (`deleted_at`); never erase a row directly except the 30-day clean-up of deleted rows.
 - The app never connects to Veracross systems or apps. Veracross as a sphere is ordinary data: no special rules for it.
 - Spheres and collections are read through the tags layer (`src/tags.ts`, handed to the legacy app as `window.tabulaTags`):

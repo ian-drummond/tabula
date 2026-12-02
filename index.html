@@ -363,7 +363,7 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 .mg.open{border:1px solid var(--line);border-radius:var(--r3);padding:10px;margin:6px 0;background:var(--soft)}
 .cardgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--s3);margin:var(--s2) 0}.cardgrid .card{margin:0}
 .tlv{border-left:2px solid var(--line);margin:var(--s2) 0 var(--s2) var(--s2);padding-left:var(--s4)}.tlv .tle{position:relative;margin:var(--s2) 0}.tlv .tld{position:absolute;left:calc(-1 * var(--s4) - 6px);top:8px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
-.prow{align-items:center;flex-wrap:wrap}.prow>input[type=checkbox]{flex:none}.prow .mid{flex:1 1 260px}.prow .pq{flex:0 1 auto}.prow .pact{display:flex;gap:var(--s1);align-items:center;flex:none}.prow .pedit-b{display:none}.prow .pq select,.prow .pq input{font-size:var(--t-small);border:0;background:transparent;box-shadow:none;color:var(--mute);padding:0 var(--s1);width:auto;min-width:0}.prow .pq input[type=date]{width:8.5em}.prow .pq input[data-f=time]{width:5.5em}.prow .pq select:hover,.prow .pq input:hover{color:var(--ink);text-decoration:underline}.sphsel{border:1px solid var(--sep);border-radius:999px;font-size:var(--t-label);padding:0 var(--s2);background:var(--surface2);max-width:100%;width:auto}.ctlp[data-vk=daily]{margin:0}.ctlp[data-vk=daily]>.ctlh{display:none}.prow.hl{background:var(--accent-bg);border-radius:var(--r3)}
+.prow{align-items:center;flex-wrap:wrap}.prow>input[type=checkbox]{flex:none}.prow .mid{flex:1 1 260px}.prow .pq{flex:0 1 auto}.prow .pact{display:flex;gap:var(--s1);align-items:center;flex:none}.prow .pedit-b{display:none}.prow .pq select,.prow .pq input{font-size:var(--t-small);border:0;background:transparent;box-shadow:none;color:var(--mute);padding:0 var(--s1);width:auto;min-width:0}.prow .pq input[type=date]{width:8.5em}.prow .pq input[data-f=time]{width:5.5em}.prow .pq select:hover,.prow .pq input:hover{color:var(--ink);text-decoration:underline}.sphsel{border:1px solid var(--sep);border-radius:999px;font-size:var(--t-label);padding:0 var(--s2);background:var(--surface2);max-width:100%;width:auto}.ctlp[data-vk=daily]{margin:0}.ctlp[data-vk=daily]>.ctlh{display:none}.ctlp[data-vk=daily]:not(.fopen):not(.vopen):not(.mopen){display:none}.prow.hl{background:var(--accent-bg);border-radius:var(--r3)}
 /* Inbox (2026-12-02): an entry's card holds the owner's words once and what the AI made of it; each proposal is a title, one
    quiet line of field labels (each opens its menu), and Confirm with Dismiss and … under it */
 .capcard{padding:var(--s3)}
@@ -612,6 +612,13 @@ input::placeholder,textarea::placeholder{color:var(--ink3)}
 /* durations, due periods, the quick-add preview and the day's capacity (src/dates.ts) */
 .it .ttl .dur{border:0;box-shadow:none;background:var(--fill2);color:var(--ink2);font:500 var(--t-label) var(--font-ui);border-radius:var(--r1);padding:0 var(--s1);margin:0 0 0 var(--s2);line-height:1.6;min-height:0;height:auto;vertical-align:baseline;cursor:pointer;font-variant-numeric:tabular-nums}
 .it .ttl .dur:hover{color:var(--ink)}
+/* chip editing: the due and list chips on a row open a small menu for that field */
+.it [data-act=chipdue],.it [data-act=chiplist]{cursor:pointer}
+.it [data-act=chipdue]:hover,.it [data-act=chiplist]:hover{color:var(--ink)}
+/* the hover bar covers the due pill on the right, so it carries its own copy to click */
+.it .ac .acdue{display:flex;align-items:center;margin-right:var(--s1)}
+#durm .mdate{flex-direction:row;align-items:center;gap:var(--s2);font-size:inherit;white-space:nowrap}
+#durm .mdate input{width:auto;min-height:0;padding:2px var(--s1);font-size:var(--t-small)}
 .it .ttl .dur.ghost{background:none;visibility:hidden}
 .it:hover .ttl .dur.ghost,.it .ttl .dur.ghost:focus-visible{visibility:visible}
 @media (hover:none){.it .ttl .dur.ghost{display:none}}
