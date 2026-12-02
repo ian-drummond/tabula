@@ -15,6 +15,13 @@ The one living status file. Rewrite at the end of every session that changes cod
 - Working rule added: fix the general logic, not the instance; examples go in `docs/product/capture-examples.md`.
 
 ## In progress
+- **Daily backup (2026-12-02):** private repo `ian-drummond/second-thoughts-data` holds a scheduled job that copies every
+  record to one JSON file each, one commit a day, plus a restore script (dry run unless `--apply`). Not live until the owner
+  adds two secrets there (roadmap §1). Image files are not backed up yet.
+- **Convert any item to another kind (2026-12-02):** … menu, selection bar, editor's Type switch and the `convert_item`
+  command, through `src/convert.ts`. Selection bars hold every action in one More menu (text link), which scrolls when long.
+- **Assistant "isn't reachable"** (owner, 2026-12-02): the `assistant` function is most likely not deployed; the message now
+  says which failure it is. Owner to run `supabase functions deploy assistant` and the `ai_usage` migration.
 - **Tags proposal (2026-12-02, owner's request):** `docs/product/plan-tags.md` merges spheres and collections into one tag object
   (nesting, many-to-many, AI reads one catalog). Based on an inventory of every use in the code and a
   survey of 12 apps. Revised: any depth, rules on any tag, one home plus shortcuts, a full tag manager (Tree, Columns, Map,

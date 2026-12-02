@@ -253,6 +253,9 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
 - **All tasks selected:** More holds Done; Move to Today, Tomorrow, Next Week, a Day…; Make or Remove Priority; Next Action,
   Waiting For, Someday; Add to Collection…; Remove from this collection, on a collection page; a sphere; Link Selected; Merge
   Selected…; and Drop, Archive and Delete in red.
+- **Convert to Task, Note or Event** is in the selection bar's More (the kinds not every selected item already is), in an
+  item's … menu, and is what the editor's Type switch does. Fields only the old kind uses are put aside and come back if it's
+  converted back; a task becomes a note or event on its due day; a past note or event becomes a task on today. One Undo.
 - **Notes, events or a mix selected:** More holds Add to Collection… (pick one, or type a name to start one), Remove from this
   collection, a sphere, Link Selected, Merge Selected… (one kind at a time: tasks, notes or events; the proposal sheet first),
   Archive and Delete.
