@@ -16,7 +16,7 @@
 export type ItemKind = "task" | "note" | "event";
 export const KINDS: ItemKind[] = ["task", "note", "event"];
 export const KIND_FIELDS: Record<ItemKind, string[]> = {
-  task: ["status", "list", "due", "start", "recur", "doneAt", "droppedOn", "history", "monthly", "waitingOn", "listAuto"],
+  task: ["status", "list", "due", "start", "recur", "doneAt", "droppedOn", "history", "monthly", "dueKind", "minutes", "waitingOn", "listAuto"],
   event: ["time", "end", "sub", "etype", "etypeAuto", "etypeAI", "main", "mainGuess", "mainNo", "shortTitle"],
   note: ["journal"],
 };

@@ -7,6 +7,8 @@ type Data = Record<string, unknown>;
 type Doc = { id: string; exists: boolean; data: () => Data };
 type Snap = { docs: Doc[] };
 
+import { periodFrom } from "./dates";
+
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const ymd = (d: Date) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
@@ -22,12 +24,15 @@ function seed(): Record<string, Data[]> {
       { id: "e3", kind: "event", text: "Choir rehearsal", date: t, time: "19:00", sphere: A, people: [], events: [], colls: ["c4"], created: now },
       task("t1", "Draft the reading list for spring", day(-1), { history: [day(-3), day(-2)], colls: ["c2"] }),
       task("t2", "Call the plumber about the kitchen sink", day(-1), { history: [day(-8), day(-6), day(-4), day(-3), day(-2), day(-1), day(-1)] }),
-      task("t3", "Send Sam the article about note-taking", t, { people: ["p1"] }),
-      task("t4", "Grade the first essay batch", t, { sphere: G }),
+      task("t3", "Send Sam the article about note-taking", t, { people: ["p1"], minutes: 30 }),
+      task("t4", "Grade the first essay batch", t, { sphere: G, minutes: 90 }),
       task("t5", "Book the campsite for June", day(2), { sphere: A, colls: ["c3", "c4"], start: day(-1) }),
       task("t6", "Renew library books", day(-7), { history: [day(-9)], colls: ["c2"] }),
       task("t7", "Ask Priya to review the budget", day(1), { list: "waiting", people: ["p2"] }),
       { id: "t8", kind: "task", text: "Clean out the garage", date: day(-5), status: "done", sphere: P, people: [], events: [], colls: [], created: now, history: [] },
+      // due within a week or a month (src/dates.ts)
+      task("t9", "Write the parish newsletter", day(-2), { due: periodFrom("week", t), dueKind: "week", minutes: 60 }),
+      task("t10", "Renew the passport", day(-10), { due: periodFrom("month", t), dueKind: "month", monthly: true }),
       { id: "n1", kind: "note", text: "Ideas for the garden", detail: "- Raised beds along the fence\n- Tomatoes and basil", date: t, sphere: P, people: [], events: [], colls: ["c1"], created: now },
       { id: "n2", kind: "note", text: "A quiet morning walk", detail: "Walked to the pond before anyone was up. I want more mornings like this.", date: day(-1), sphere: P, people: [], events: [], colls: [], created: now, journal: true },
     ],

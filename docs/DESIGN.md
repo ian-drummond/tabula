@@ -21,8 +21,8 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
 - **Sidebar** has four fixed sections that don't grow with your data: Today, Inbox and Review at the top;
   Lists (Tasks, Next actions, Waiting for, Someday, saved lists); Library (Notes, People, Events, Tags,
   Images); Spheres (each opens Tasks filtered to that sphere). Individual people, events and collections belong
-  on their Library pages, not in the sidebar. A Settings menu at the foot holds Appearance, Account, Data &
-  export, Archived and Task report.
+  on their Library pages, not in the sidebar. A Settings menu at the foot holds Appearance, Capture, Planning (working hours),
+  Assistant, Account, Data & export, Archived and Task report.
 - **Toolbar**, in this order: back/forward, page title, Day/Week/Month/Year control on calendar pages,
   View options (lists), More (…), one primary New button. Nothing else. The More menu holds
   view toggles (density, key images, details in every row, raw Markdown, page width) and Export.
@@ -297,6 +297,30 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
 - So the days don't look alike, the row says **"Due Fri, Dec 11"** on the days before; on the due day the same words are orange
   (needs attention), and "Due today" when that day is today. After the due day it is Overdue, as any task.
 - Command: `set_start_date`.
+- **Due within a week or a month** (owner, 2026-12-02, after another app they use). The editor's Due row starts with a Day | Week |
+  Month segmented control; Week takes any day of the week (stored as its Monday), Month a month (stored as the 1st), and the quick
+  picks follow the choice (This Week, Next Week; This Month, Next Month). Such a task shows on every day of its period (Today, the
+  week lists), the way a start date works, and is overdue only once the period ends. Its pill reads "This week", "Next week", "Last
+  week", "Week of Dec 7", "This month", "December" (the year only when it isn't this year). ↪ moves it to the next week or month (or
+  this one, once it has ended). Quick add reads "this week", "by end of week", "eow", "next week", "this month", "eom", "next month".
+  One helper decides all of it (`src/dates.ts`; in `app.js`, `tday()` is the period's last day and `tstart()` its first). The older
+  "parked on a month" flag (`monthly`) means the same as Month. Command: `set_due_period`.
+- **How long a task takes:** an optional duration. Rows show it as a small quiet pill after the title ("30m", "1h30"); an open task
+  without one shows "+ time" only while the row is hovered (never on a touch screen). Either opens a small menu of lengths (15m to
+  2h, No Duration), with Undo. The editor has a Duration row (15, 30, 60, 90 min, or type "45" or "1h30"). Quick add reads "30m",
+  "1h", "1h30", "half an hour", "90 min". Command: `set_duration`.
+- **The day's capacity** is one quiet line at the top of Today's Tasks block, only when the day's tasks have durations: "2h free
+  between events · 3h30 of tasks planned" (orange when more is planned than there is room for). Free time is the working day minus
+  the day's timed events (someone else's events don't count). Working hours (default 9:00 to 17:00) are in Settings › Planning….
+
+## Quick add preview
+
+- Under every quick-add box (a block's Add on Today, and Capture when a type is picked or no AI reads it), one quiet line of chips
+  shows what will be created, read by the same parser the add uses (`smartParse`), a moment after typing stops: the kind, the
+  title, the day or period, the time, the length, the sphere, #tags and @people (a new person marked as such).
+- A task with no date gets one-tap chips: Today, Tomorrow, This Week, Next Week, Someday. The day it would land on shows as
+  picked; tapping another sends it with the add, tapping it again clears it. The title keeps the words; the chip only sets the date.
+- Nothing in the line is a control except those chips; it is never a panel and never tinted.
 
 ## Controls
 
