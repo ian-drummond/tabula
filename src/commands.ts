@@ -13,6 +13,7 @@
 */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { tagsOf, pathOf, findTag, hasTag, moveProblem, type Catalog } from "./tags";
+import { convertItem, kindWord } from "./convert";
 export type Kind = "read" | "navigate" | "change" | "risky";
 export type Bridge = Record<string, any>;
 export type Snap = { coll: string; id: string; data: Record<string, unknown> | null };
@@ -168,6 +169,18 @@ export const COMMANDS: Command[] = [
     input: { type: "object", properties: { id: str("Task id."), list: str("next, waiting or someday.", { enum: ["next", "waiting", "someday"] }) }, required: ["id", "list"] },
     touches: (a) => [["items", a.id]],
     async run(a, app) { const it = needTask(app, a.id); app.setList(it, a.list); await app.saveItem(it); return { summary: label(it) + " is on " + ({ next: "Next actions", waiting: "Waiting for", someday: "Someday" } as Record<string, string>)[a.list] }; },
+  },
+  {
+    id: "convert_item", title: "Convert an item to another kind", kind: "change",
+    description: "Turn a task, note or event into another of those kinds. Fields only the old kind uses (a task's status and dates, an event's time) are put aside and come back if it is converted back; a task becomes a note or event on its due day; a past note or event becomes a task on today.",
+    input: { type: "object", properties: { id: str("Item id."), kind: str("task, note or event.", { enum: ["task", "note", "event"] }) }, required: ["id", "kind"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) {
+      const it = needItem(app, a.id), from = it.kind;
+      if (!convertItem(it, a.kind, app.today())) return { summary: label(it) + " is already a " + kindWord(a.kind) };
+      await app.saveItem(it);
+      return { summary: label(it) + " is now a" + (a.kind === "event" ? "n " : " ") + kindWord(a.kind) + " (was a " + kindWord(from) + ")" };
+    },
   },
   {
     id: "set_priority", title: "Set a task's priority", kind: "change", description: "Mark a task as a priority, or not.",
