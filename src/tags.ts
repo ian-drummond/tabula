@@ -131,6 +131,16 @@ export function tagsOf(it: Item, cat: Catalog): string[] {
   }
   return out;
 }
+/* what an item stores in `tags` when it's saved (tags step 5): everything tagsOf reads, sphere and collections included, so the
+   record can later drop the old fields without losing anything. Ids the catalog doesn't know yet (tags still loading) are kept,
+   except a sphere or branch id, which tagsOf has already written out. */
+export function storedTags(it: Item, cat: Catalog): string[] {
+  const out = tagsOf(it, cat);
+  for (const x of Array.isArray(it.tags) ? it.tags : []) {
+    if (typeof x === "string" && !cat.byId.has(x) && !x.startsWith("sph:") && !x.startsWith("root:") && !out.includes(x)) out.push(x);
+  }
+  return out;
+}
 /* the sphere a set of tags points to: the first tag that is a sphere, or sits under one (people tagged Family → Personal) */
 export function sphereOfTags(ids: string[], cat: Catalog): string | null {
   for (const id of ids || []) for (const x of [id, ...ancestors(id, cat)]) { const s = cat.byId.get(x)?.legacy?.sphere; if (s) return s; }

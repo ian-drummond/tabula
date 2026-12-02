@@ -79,8 +79,10 @@ function avatar(n,cls){return`<i class="av ${cls||""}" style="background:hsl(${h
 const COLS={caps:"caps",imgs:"imgs",orgs:"orgs",items:"items",people:"people",events:"events",colls:"colls",props:"props",views:"views",tags:"tags"};
 function ref(c,id){return S.db.doc(c+"/"+id)}
 /* A save is tried twice. If it still fails, the screen goes back to what is really stored and says so (roadmap 1.3). */
+/* an item is stored with its full tag list beside sphere and colls (tags step 5), so the old fields can go later; those two stay the record */
+function itemRec(it){const r={...it};try{r.tags=TG.storedTags(it,tagCat())}catch(e){}return r}
 async function save(c,obj){if(!S.db){toast("Database not available");return false}
-  for(let t=0;t<2;t++){try{await ref(c,obj.id).set({...obj});return true}catch(e){
+  for(let t=0;t<2;t++){try{await ref(c,obj.id).set(c==="items"?itemRec(obj):{...obj});return true}catch(e){
     if(t===0&&navigator.onLine!==false){await new Promise(r=>setTimeout(r,800));continue}
     toast("Not saved ("+(navigator.onLine===false?"no connection":(e.message||e.code||"error"))+"). Showing what is stored.",7000);
     try{const d=await ref(c,obj.id).get();const a=S[c];if(Array.isArray(a)){const i=a.findIndex(x=>x.id===obj.id);if(d.exists){const o={id:obj.id,...d.data()};if(i<0)a.push(o);else a[i]=o}else if(i>=0)a.splice(i,1);if(c==="items")S._m=null;render()}}catch(_){}
@@ -1987,6 +1989,9 @@ function tgDetails(t,c){const its=V().filter(i=>TG.hasTag(i,t.id,c)),k={task:0,n
    ${co?f("AI definition",`<textarea data-act="tgf" data-k="definition" data-id="${id}" style="min-height:70px" placeholder="e.g. things to watch, and what I thought of them">${esc(co.definition||"")}</textarea>`,"In plain words. With a definition, Refresh with AI on the collection's page suggests items for it."):""}
    ${sph?f("What it means",`<textarea data-act="tgf" data-k="sdef" data-id="${id}" style="min-height:60px" placeholder="e.g. Where I teach Latin">${esc(t.definition||"")}</textarea>`,"In your own words. The AI reads this when it decides which sphere a capture belongs to."):""}
    ${sph||co?f("Signals",`<div class="edf"><label class="mute dsm">Words</label><input data-act="tgf" data-k="sig:keywords" data-id="${id}" value="${esc(((t.signals||{}).keywords||[]).join(", "))}" placeholder="e.g. latin, syllabus, task force"></div>${sph?`<div class="edf"><label class="mute dsm">Calendars</label><input data-act="tgf" data-k="sig:calendars" data-id="${id}" value="${esc(((t.signals||{}).calendars||[]).join(", "))}" placeholder="calendar names"></div><div class="edf"><label class="mute dsm">Email domains</label><input data-act="tgf" data-k="sig:domains" data-id="${id}" value="${esc(((t.signals||{}).domains||[]).join(", "))}" placeholder="e.g. gordon.edu"></div>`:""}`,sph?"A capture with one of these words, from one of these calendars, or with people at these domains is filed here. Learned from what you confirm; separate with commas.":"A capture with one of these words is added here. Separate with commas."):""}
+   ${(()=>{const set=new Set([t.id,...TG.descendants(t.id,c)]),has=x=>(x.tags||[]).some(id=>set.has(id));
+      const L=[...S.people.filter(p=>!p.ignored&&has(p)).map(p=>`<a class="tl" data-go="person:${esc(p.id)}">${esc(dispName(p))}</a>`),...S.orgs.filter(has).map(o=>`<a class="tl" data-go="org:${esc(o.id)}">${esc(o.name)}</a>`)];
+      return t.parent&&L.length?f("People and organizations",`<div>${L.slice(0,30).join(", ")}${L.length>30?" and "+(L.length-30)+" more":""}</div>`):""})()}
    ${f("Holds",`<div class="row"><span>${esc(what)}${t.parent&&(c.children.get(t.id)||[]).length?" (with the tags inside)":""}</span><span class="sp"></span>${t.parent||t.id===TG.ROOT_COLLS?`<button class="lnk" data-act="tgdo" data-id="${id}">Open</button>`:""}</div>`)}
   </div>`}
 const tgPick=id=>{S.tgCur=id;paintContent();setTimeout(()=>{const r=document.querySelector(`#content [data-tid="${CSS.escape(id)}"]:not(.tgshort),#content .tgcell[data-id="${CSS.escape(id)}"]`);if(r&&document.activeElement&&!document.activeElement.closest("#insp"))r.focus({preventScroll:true})},0)};
@@ -2019,10 +2024,13 @@ const personTagText=p=>{const c=tagCat();return(p.tags||[]).map(id=>c.byId.get(i
 function personTagRows(q){const c=tagCat(),ql=String(q||"").toLowerCase().trim();
   return c.tags.filter(t=>t.parent&&!t.archived&&(!ql||t.name.toLowerCase().includes(ql))).sort((a,b)=>a.name.localeCompare(b.name)).slice(0,14)
     .map(t=>({k:"tag",id:t.id,title:t.name,meta:TG.pathOf(t.parent,c,false)||c.byId.get(TG.rootOf(t.id,c)).name,sphere:!!(t.legacy&&t.legacy.sphere)}))}
-async function personSetTags(p,tags,label){const was=(p.tags||[]).slice();p.tags=tags;upsertLocal("people",p);await save("people",p);render();
-  if(label)toastUndo(label,async()=>{p.tags=was;upsertLocal("people",p);await save("people",p);render()})}
-function personTagsRow(p){const c=tagCat();
-  return`<span class="ptags">${(p.tags||[]).map(id=>c.byId.get(id)).filter(Boolean).map(t=>`<span class="chip">${t.legacy&&t.legacy.sphere?`<i class="dot" style="background:${tintFor("sphere:"+t.legacy.sphere)}"></i>`:""}${esc(t.name)}<button class="lnk" data-act="ptgrm" data-id="${esc(p.id)}" data-t="${esc(t.id)}" title="Remove this tag" aria-label="Remove ${esc(t.name)}">×</button></span>`).join("")}<button class="lnk" data-act="ptgadd" data-id="${esc(p.id)}">+ Tag…</button></span>`}
+/* people and organizations both carry tags; `cl` is "people" or "orgs" */
+async function personSetTags(p,tags,label,cl="people"){const was=(p.tags||[]).slice();p.tags=tags;upsertLocal(cl,p);await save(cl,p);render();
+  if(label)toastUndo(label,async()=>{p.tags=was;upsertLocal(cl,p);await save(cl,p);render()})}
+function personTagsRow(p,cl="people"){const c=tagCat();
+  return`<span class="ptags">${(p.tags||[]).map(id=>c.byId.get(id)).filter(Boolean).map(t=>`<span class="chip">${t.legacy&&t.legacy.sphere?`<i class="dot" style="background:${tintFor("sphere:"+t.legacy.sphere)}"></i>`:""}${esc(t.name)}<button class="lnk" data-act="ptgrm" data-c="${cl}" data-id="${esc(p.id)}" data-t="${esc(t.id)}" title="Remove this tag" aria-label="Remove ${esc(t.name)}">×</button></span>`).join("")}<button class="lnk" data-act="ptgadd" data-c="${cl}" data-id="${esc(p.id)}">+ Tag…</button></span>`}
+/* an organization's tags decide the sphere of the people at it, when they have no tags of their own */
+const sphereOfOrg=o=>o&&Array.isArray(o.tags)&&o.tags.length?TG.sphereOfTags(o.tags,tagCat()):null;
 /* the one-time move from area to tags: a backup downloads first, and nothing changes if it doesn't */
 const AREA_SPH={"Veracross":0,"Gordon College":1,"Asbury Grove":2,"Core Homeschool":3},AREA_GROUP=["Family","Friends","Church"];
 function peopleTagPlan(){if(localStorage.getItem("bj_ptags_no"))return null;const L=S.people.filter(p=>!p.ignored&&!(p.tags&&p.tags.length)&&(p.area in AREA_SPH||AREA_GROUP.includes(p.area)));
@@ -2390,7 +2398,7 @@ const orgLink=p=>p.company?(p.org&&S.orgs.some(o=>o.id===p.org)?`<a class="tl" d
 function pageOrg(){
   const o=S.orgs.find(x=>x.id===S.arg);if(!o)return`<p>Organization not found. <a href="#people">Back to people</a></p>`;
   const ppl=S.people.filter(p=>p.org===o.id||(p.orgs||[]).some(e=>e.org===o.id)).sort((a,b)=>lastName(a).localeCompare(lastName(b)));const ent=p=>(p.orgs||[]).find(e=>e.org===o.id)||{};
-  return`<div class="row" style="align-items:center"><b class="t-head" >${esc(o.name)}</b><span class="sp"></span>${o.type?`<span class="chip">${esc(o.type)}</span>`:""}</div><p class="mute">${ppl.length} ${ppl.length===1?"person":"people"}</p>`+ppl.map(p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b><div class="mute">${esc([ent(p).rel,ent(p).role||p.role,orgRange(ent(p))||(p.org===o.id?"current":"")].filter(Boolean).join(" · "))}</div></div></div>`).join("")+(()=>{const ids=new Set(ppl.map(x=>x.id)),its=V().filter(i=>(i.people||[]).some(id=>ids.has(id)));return its.length?`<h2 class="t-body" style="margin-top:16px">Related items <span class="c">${its.length}</span></h2><p class="mute dsm">Items that tag anyone who has been here.</p>`+itemsView(its,"org"+o.id,""):""})()}
+  return`<div class="row" style="align-items:center"><b class="t-head" >${esc(o.name)}</b><span class="sp"></span>${o.type?`<span class="chip">${esc(o.type)}</span>`:""}</div><p class="mute">${ppl.length} ${ppl.length===1?"person":"people"}</p><div class="row" style="align-items:center;gap:var(--s2);margin-bottom:var(--s3)"><span class="mute">Tags</span>${personTagsRow(o,"orgs")}</div>`+ppl.map(p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b><div class="mute">${esc([ent(p).rel,ent(p).role||p.role,orgRange(ent(p))||(p.org===o.id?"current":"")].filter(Boolean).join(" · "))}</div></div></div>`).join("")+(()=>{const ids=new Set(ppl.map(x=>x.id)),its=V().filter(i=>(i.people||[]).some(id=>ids.has(id)));return its.length?`<h2 class="t-body" style="margin-top:16px">Related items <span class="c">${its.length}</span></h2><p class="mute dsm">Items that tag anyone who has been here.</p>`+itemsView(its,"org"+o.id,""):""})()}
 function ctxSuggest(p){const b=[];if(p.company&&(p.area==="Veracross"||/veracross/i.test(p.company)))b.push("Works with me at "+p.company+(p.role?" ("+p.role+")":""));else if(p.company)b.push("Connected through "+p.company+(p.role?" ("+p.role+")":""));
   else if(p.area==="Gordon College")b.push("Gordon College");else if(p.area==="Asbury Grove")b.push("Asbury Grove neighbor or community");else if(p.area==="Church")b.push("From church");return b[0]||""}
 async function sweepPeople(){
@@ -3449,9 +3457,9 @@ document.addEventListener("click",async e=>{
         pick:async x=>{let tid=x.id;if(x.isNew){tid=await ensureEntity("colls",x.title);S._tc=null}await tagFile(it2,tid)}});break}
     case"pmigrate":await tagPeopleFromArea();break;
     case"pmigrateno":localStorage.setItem("bj_ptags_no","1");paintContent();break;
-    case"ptgadd":{const p=S.people.find(x=>x.id===el.dataset.id);if(!p)break;const r=el.getBoundingClientRect();
-      amOpen({x:r.left,y:r.bottom+4,q:"",input:true,tag:true,rows:q=>personTagRows(q).filter(x=>!(p.tags||[]).includes(x.id)),pick:async x=>{await personSetTags(p,[...(p.tags||[]),x.id],"Tagged "+dispName(p)+" “"+x.title+"”.")}});break}
-    case"ptgrm":{const p=S.people.find(x=>x.id===el.dataset.id);if(p)await personSetTags(p,(p.tags||[]).filter(t=>t!==el.dataset.t),"Removed the tag.");break}
+    case"ptgadd":{const cl=el.dataset.c==="orgs"?"orgs":"people",p=S[cl].find(x=>x.id===el.dataset.id);if(!p)break;const r=el.getBoundingClientRect();
+      amOpen({x:r.left,y:r.bottom+4,q:"",input:true,tag:true,rows:q=>personTagRows(q).filter(x=>!(p.tags||[]).includes(x.id)),pick:async x=>{await personSetTags(p,[...(p.tags||[]),x.id],"Tagged "+(cl==="orgs"?p.name:dispName(p))+" “"+x.title+"”.",cl)}});break}
+    case"ptgrm":{const cl=el.dataset.c==="orgs"?"orgs":"people",p=S[cl].find(x=>x.id===el.dataset.id);if(p)await personSetTags(p,(p.tags||[]).filter(t=>t!==el.dataset.t),"Removed the tag.",cl);break}
     case"tgplan":{const p=tgTreePlan();if(p)await p.run();break}
     case"tgplanno":localStorage.setItem("bj_tgplan_no","1");paintContent();break;
     case"tgselect":S.tgsel=tgselOn()?null:{on:true,ids:{}};paintContent();break;
@@ -4187,6 +4195,7 @@ const kwSphere=t=>sphereOfTag(TG.keywordTags(t,tagCat(),TG.ROOT_SPHERES)[0]);
 /* a person's tags decide their sphere (a group such as Family counts as the sphere it sits under); the old area is the fallback
    until the person has tags */
 function sphereOfPerson(p){if(!p)return null;if(Array.isArray(p.tags)&&p.tags.length){const s=TG.sphereOfTags(p.tags,tagCat());if(s)return s}
+  {const s=sphereOfOrg(orgOfP(p));if(s)return s}
   const a=p.area;if(a==="Veracross")return SPHERES[0];if(a==="Gordon College")return SPHERES[1];if(a==="Asbury Grove")return SPHERES[2];if(a==="Core Homeschool")return SPHERES[3];
   if(/veracross/i.test(p.company||""))return SPHERES[0];if(/gordon/i.test(p.company||""))return SPHERES[1];return null}
 function guessSphere(ctx){

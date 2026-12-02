@@ -247,7 +247,10 @@ built from the app's existing pieces: the header bar, standard rows, Select and 
    - move `meta/colors` and `meta/maint` signals onto the tags.
 
    The old fields stay, kept in step for a week, so rollback is a switch. Add a database index on `data->'tags'`.
-5. **Cleanup.** Remove the old fields, `SPHERES`, the `records.sphere` column, the c-shows special case (it becomes a tag with
+5. **Split in two.** 5a, done 2026-12-02: organizations carry tags, and every item save stores the full tag list (`storedTags`)
+   beside `sphere` and `colls`. One writer happens at `save()`, not by rewriting the ~90 places that set those fields. 5b, about a
+   week later so every device runs the new code: at load, items with `tags` get `sphere` and `colls` from them; saves stop writing
+   the old fields; one backfill save of every item, with a backup first. Original plan: **Cleanup.** Remove the old fields, `SPHERES`, the `records.sphere` column, the c-shows special case (it becomes a tag with
    keywords), and the old `ctype`. Old backups still import through a shim.
 6. **Guide.** Update `docs/DESIGN.md` (the tag manager, the details panel for tags, picker, `#`, the tree in the sidebar) and the decisions log.
 
@@ -264,4 +267,4 @@ Roughly: steps 1, 2b and 3 are the large ones; 2 is medium; 4 to 6 are small but
 6. **Library › Tags** is the page's name.
 7. **Status, list, priority and mine-or-others stay fields.**
 
-Step 1 (the read layer) and the first part of step 2 (tag store and tag manager) are built. Next: organizations' tags, then step 5 (one writer for item tags, then cleanup).
+Steps 1 to 4 are built, plus organizations' tags and step 5a. Next: step 5b, then step 6.
