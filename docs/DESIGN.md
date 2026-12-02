@@ -177,67 +177,59 @@ controls per organization). Applies to people and collections now, and to organi
   the event's details and archives the note. Merge or Link With… is in every task, note and event's … menu.
 - All of it is available as commands (`link_items`, `merge_tasks`, `merge_items`), so the assistant can do the same.
 
-## Tags (Library › Tags)
+## Tags (Library › Tags) and Spheres
 
-Spheres, collections and group tags are one tree (`docs/product/plan-tags.md`). Library › Tags replaces Library › Collections in
-the sidebar; the Collections page is still there, one click away (the Collections branch, or a collection's own page).
+Owner, 2026-12-02: tags are just tags, and spheres are a field. An item can have any number of **tags**; a tag can hold tags inside
+it, to any depth, and nothing sits above them (what used to be the Collections branch and the owner's own branches are ordinary
+top-level tags). **Spheres** are not tags: every item has exactly one, like status. Both are managed with the same tools on two
+pages: Library › Tags (`#tags`) and Spheres (`#tags:spheres`, the … beside the sidebar's Spheres heading). Under the hood both are
+one catalog (`src/tags.ts`); collections are stored as tags.
 
-- **The header bar** as on every list: Search tags, Select, Filter, View (Tree, Columns, Map or Table).
-- **Columns** is Finder-style: one column per level of the chosen path. **Map** shows each branch as tiles sized by how many items a
-  tag holds (three levels deep), with the sphere dot; nothing else is colored. **Table** lists name, place, type, items and rule.
-- **Choosing a tag shows its details beside the tree** (the right panel): name (spheres are renamed in the sphere editor), where
-  it lives with Move To…, shortcuts (chips with ×, "+ Shortcut"), color (spheres and groups), the rule it follows (a choice on
-  tags in Collections: Same as the tag above, One per item inside this tag, Any number; Spheres are always one per item), the AI definition (collections), and what it holds with Open. Changes save as you go; Esc closes it. The panel's
-  open icon, or Open, goes to the tag's page (a collection's page, or Tasks filtered to a sphere).
-- **What it means and Signals** (details panel): a sphere has "What it means" in the owner's words, which the AI reads; spheres
-  and collections have Signals: words (and, for spheres, calendar names and email domains) that file a capture there. Built-in
-  spheres start with the rules the app used to have in code; confirming an Inbox item adds its calendar and email domain to the
-  sphere's signals (and takes them off any other sphere). Edits save as you go.
-- **Shortcuts:** a tag can also show in other places of its branch, like an alias in Finder: an arrow icon, "Shortcut · lives in
-  …", and a … menu with Show the Tag and Remove Shortcut. A shortcut brings no rules and is never counted twice.
-- **Keyboard** in the tree: ↑ ↓ move, → ← open and fold (← on a leaf goes to its parent), Enter shows details, Tab moves a tag into
-  the one above it, Shift-Tab moves it out one level, ⌘↑ ⌘↓ (Ctrl on Windows) reorder. Each move has Undo.
-- **Tree:** the branches Spheres (one per item) and Collections (many per item) in bold, each with its rule as the row's second line;
-  tags indented under their parent, with an arrow to fold a tag that has tags inside it. Each row: the sphere's color dot, the
-  collections icon or the tag icon for a group, the name, its item count (including everything inside it), and its type. The …
-  menu (hover) holds Move To…, New Tag Inside…, Rename…, Merge With… (collections), and Delete Group… or Archive in red.
+- **Every tag has its own page** (`#tag:<id>`, and `#coll:<id>` for one stored as a collection; spheres too): its image or icon
+  large, what it is and where it sits (a link to the tag above), counts, its description, then **Settings** (a text link that
+  opens the settings in a panel on the page), the tags inside it as chips, the people and organizations that carry it, and every
+  task, note and event in it (and in the tags inside it) in the standard list with Search, Select, Filter and View (List, Cards,
+  Board, Timeline; sort and group). Select › More includes Remove from this tag. A collection keeps Edit Notes and, with a
+  definition, Refresh with AI. Opening a tag anywhere (sidebar, tree, chips, `#` links, the details panel's open icon) goes here.
+- **A tag's settings** (on its page, and in the details panel beside the tree): name, where it sits (Move To…), shortcuts, **icon
+  and color** (an emoji, a color, or an **Image…** cropped square, which takes the place of the emoji; Remove Image), **Show in
+  the sidebar** (under Tags, with the tags inside it), **The AI may suggest it** (on by default; off keeps the AI from suggesting
+  it or the tags inside it), and **Tags inside it** (As above, One per item, Any number per item: one per item means filing an
+  item under one of them takes it out of the others, e.g. To Read, Reading, Read). A collection also has its AI definition and
+  signal words. Each change is a toast with Undo.
+- **A sphere's settings** (Spheres page or its page): name (Rename… opens the sphere editor), color, what it means (the AI reads
+  it), and signals (words, calendars, email domains, learned on confirm). A group of spheres such as Work gathers them; the
+  sidebar's Spheres section follows that arrangement, two levels deep.
+- **The header bar** on both pages: Search, Select, Filter, View (Tree, Columns, Map or Table). Columns is Finder-style; Map
+  shows tiles sized by how many items a tag holds; Table lists name, place, type, items and rule.
+- **Tree:** tags indented under their parent, with an arrow to fold one that holds tags. Each row: the tag's mark (image, emoji,
+  color dot or the tag icon; a sphere's color), the name, its item count (including everything inside it), and a second line
+  (Tag or Sphere, One per item inside, In the sidebar, AI leaves it alone, AI definition). The … menu (hover) holds Move To…, New
+  Tag Inside…, Rename…, Merge With… (tags stored as collections), and Delete or Archive in red. Choosing a row shows its details
+  beside the tree; Esc closes them.
+- **Shortcuts:** a tag can also show in another place, like an alias in Finder: an arrow icon, "Shortcut · lives in …", and a …
+  menu with Show the Tag and Remove Shortcut. A shortcut brings no rules and is never counted twice.
+- **Keyboard** in the tree: ↑ ↓ move, → ← open and fold, Enter shows details, Tab moves a tag into the one above it, Shift-Tab
+  moves it out one level, ⌘↑ ⌘↓ (Ctrl on Windows) reorder. Each move has Undo.
 - **Drag and drop:** drop on the middle of a tag to move inside it, on its top or bottom edge to reorder. Dropping a collection on
-  another collection asks first: Move Inside (primary) or Merge…. Every move ends with Undo. A tag stays in its own branch until
-  the tags migration; the toast says so.
-- **Select** gives the sticky bar; its More menu holds Move To… and Merge… (two or more collections).
-- **New Tag** (the top bar's New) asks for a name, where it goes, and its type: a sphere or collection (items can be filed in it)
-  or a group (organizes the tags inside it). Spheres are capped at 12; groups are not.
-- **Filing under a group:** an item can be filed under a group inside a sphere (Family under Personal: the item's sphere
-  becomes Personal) or a group in Collections; a group that holds spheres (Work) isn't offered, since an item has one sphere.
-  The picker, `#` and the editor's Tags row (group chips with ×) all go through one function (`src/tags.ts` › fileTag) that
-  honors the rules: a tag under a "one per item" rule replaces its siblings. Changing an item's sphere drops a group from
-  another sphere. Filters and counts include everything inside a group. People and organizations can carry any group.
-- **Needs a look** (a text link with a count under the header bar, shown only when there's something): collections empty for
-  a week or more (Archive), collections whose names differ only in case, spacing or a plural (Merge…), and groups with no
-  tags and no items (Delete Group…). Each row has Leave, which is remembered on this device.
-- **Branches and Behavior.** The tree's top level holds branches: Spheres, Collections, and any the owner adds (New Tag › Inside:
-  Top level: a new branch, e.g. Context with @home and @computer). Choosing a branch shows **Behavior** in the details panel:
-  Items can have (one of these tags, or any number; Spheres always one), Show in the sidebar (its own heading, two levels deep),
-  Show on rows (a small label after the title on task and note rows), and The AI suggests tags from here (not for Spheres, which
-  the AI always picks). Each change is a toast with Undo. Inside any branch but Spheres, a tag can be set to "one per item" for
-  the tags inside it. A new branch starts as any number, in the sidebar and on rows, AI off. An empty branch can be deleted.
-- **In a branch of the owner's own**, every tag can hold items (New Tag there offers only "Tag"). In the sidebar or the tree,
-  opening one filters Tasks to it; choosing it again in the sidebar clears the filter.
-- **"How tags work"** is a short box at the top of Library › Tags until Got It; the page subtitle then offers it again.
-- **The sidebar's Spheres section follows the tree:** a group that holds spheres (Work) is a quiet row with the tag icon that opens
-  Library › Tags with it chosen; the spheres inside it, and spheres inside another sphere, are indented one step. Two levels at
-  most, so the sidebar doesn't grow with your data; groups without spheres (Family) and anything deeper stay in the tag manager.
-- **People carry tags** (a Tags line on a person's page: chips with ×, "+ Tag…" with the shared picker; any tag, groups too). A
-  person's tags decide which sphere captures about them go to; a group counts as the sphere it sits under. Library › Tags offers
-  once to tag people from their old area, downloading a backup first. Organizations carry tags the same way (a Tags line under
-  the name on an organization's page); they set the sphere of their people who have no tags. A tag's details list the people and
-  organizations that carry it or a tag inside it.
-- Opening a tag: a collection opens its page; a sphere opens Tasks filtered to it; a group or branch folds or unfolds.
+  another asks first: Move Inside (primary) or Merge…. Every move ends with Undo. Tags and spheres don't mix.
+- **Select** gives the sticky bar; its More menu holds Move To… and Merge….
+- **New Tag** (the top bar's New) asks for a name and where it goes (Top level, or inside any tag). On the Spheres page it asks
+  for a sphere or a group of spheres; spheres are capped at 12.
+- **Filing:** the picker, `#` and the editor's Tags row go through one function (`src/tags.ts` › fileTag): a sphere replaces the
+  item's sphere; a tag under a "one per item" rule replaces its siblings; anything else is added. A group of spheres (Work) can't
+  be filed. Filters and counts include everything inside a tag. People and organizations carry tags the same way.
+- **Needs a look** (a text link with a count, only when there's something): tags stored as collections that are empty a week or
+  more (Archive), names that differ only in case, spacing or a plural (Merge…), and tags with nothing in or inside them (Delete…).
+  Leave is remembered on this device.
+- **"How tags work"** is a short box at the top of Library › Tags until Got It; the subtitle then offers it again.
+- **Sidebar:** Spheres (with the … to their page), then **Tags**: each tag set to Show in the sidebar, with the tags inside it one
+  step in. Lists don't show tag labels on rows (owner, 2026-12-02).
 - Commands: `move_tag`, `create_tag`, `merge_collections`.
 
 ## Collections
 
-A collection is a tag: any task, note or event can be in several collections, and a collection can hold all three. Collections
+A collection is a tag (shown as "Tag" since 2026-12-02; its page is the tag page above): any task, note or event can be in several collections, and a collection can hold all three. Collections
 have no types (removed at the owner's request, 2026-12-02); the collections themselves are the grouping.
 
 - **The Collections page** (reached from Tags › Collections) is built like a task list: the header bar with Search collections, **Filter** (Holds tasks, notes or

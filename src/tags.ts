@@ -22,6 +22,7 @@ export type Tag = {
   rules?: Rules;
   shortcuts?: string[];
   icon?: string;
+  img?: string; // an image record id (S.imgs), shown in place of the icon
   color?: string;
   definition?: string;
   archived?: boolean;
@@ -33,7 +34,7 @@ export type Tag = {
 export type Signals = { keywords?: string[]; calendars?: string[]; domains?: string[] };
 /* stored in the `tags` collection: where a tag sits (parent, order) and anything the old data can't hold. For a sphere or a
    collection the record only places it; a group tag lives entirely here. */
-export type TagRec = { id: string; parent?: string | null; order?: number; name?: string; branch?: string; group?: boolean; root?: boolean; color?: string; icon?: string; shortcuts?: string[]; signals?: Signals; definition?: string; deletedAt?: number; rules?: Partial<Rules> | null };
+export type TagRec = { id: string; parent?: string | null; order?: number; name?: string; branch?: string; group?: boolean; root?: boolean; color?: string; icon?: string; img?: string; shortcuts?: string[]; signals?: Signals; definition?: string; deletedAt?: number; rules?: Partial<Rules> | null };
 export type Catalog = {
   tags: Tag[];
   byId: Map<string, Tag>;
@@ -56,7 +57,7 @@ function cleanRules(r: Partial<Rules> | null | undefined): Partial<Rules> {
   if (r.ai === "suggest-many" || r.ai === "off") out.ai = r.ai;
   if (r.show && typeof r.show === "object") {
     const sh: NonNullable<Rules["show"]> = {};
-    for (const k of ["sidebar", "rows"] as const) if (typeof r.show[k] === "boolean") sh[k] = r.show[k];
+    if (typeof r.show.sidebar === "boolean") sh.sidebar = r.show.sidebar;
     if (Object.keys(sh).length) out.show = sh;
   }
   return out;
@@ -99,10 +100,9 @@ export function buildCatalog(o: { spheres: string[]; colls: Coll[]; archColls?: 
     if (r.id === ROOT_SPHERES) tags[0].rules = withRules(tags[0].rules!, cleanRules(r.rules), true);
     if (r.id === ROOT_COLLS) tags[1].rules = withRules(tags[1].rules!, cleanRules(r.rules));
   }
-  // the owner's own branches (Context, Energy…): any number per item, shown in the sidebar and on rows, unless set otherwise
+  // tags the owner made as branches (Context, Energy…, before 2026-12-02's redesign) are ordinary tags now, at the top level
   for (const r of live) if (r.root && !isBuiltInRoot(r.id) && !tags.some((t) => t.id === r.id)) {
-    tags.push({ id: r.id, name: r.name || "Untitled", parent: null, group: true, color: r.color, icon: r.icon, order: r.order ?? 2,
-      rules: withRules({ perItem: "many", show: { sidebar: true, rows: true }, ai: "off" }, cleanRules(r.rules)) });
+    tags.push({ id: r.id, name: r.name || "Untitled", parent: ROOT_COLLS, group: true, color: r.color, icon: r.icon, order: r.order ?? 2 });
   }
   const roots = new Set(tags.filter((t) => !t.parent).map((t) => t.id));
   // stored records: group tags first, then placements (parent and order) for every tag
@@ -118,7 +118,8 @@ export function buildCatalog(o: { spheres: string[]; colls: Coll[]; archColls?: 
     if (!t) continue;
     if (r.order !== undefined) t.order = r.order;
     if (r.color) t.color = r.color;
-    if (r.icon) t.icon = r.icon;
+    if (r.icon !== undefined) t.icon = r.icon || undefined;
+    if (r.img !== undefined) t.img = r.img || undefined;
     if (r.signals) t.signals = r.signals;
     if (r.definition !== undefined) t.definition = r.definition || undefined;
     if (r.parent === undefined || r.parent === t.parent) continue;
@@ -131,17 +132,24 @@ export function buildCatalog(o: { spheres: string[]; colls: Coll[]; archColls?: 
     let x: Tag | undefined = to;
     while (x && x.parent) { if (seen.has(x.parent)) { t.parent = old; break; } seen.add(x.id); x = byId.get(x.parent); }
   }
+  // spheres are a field, not tags (owner, 2026-12-02): a group in Spheres that holds no sphere (Family, Friends, Church) is an
+  // ordinary tag, shown at the top level of the tags. Groups that hold spheres (Work) stay with the spheres.
+  const holdsSphere = new Set<string>();
+  for (const t of tags) if (t.legacy?.sphere) { let x = t.parent ? byId.get(t.parent) : undefined; const seen = new Set<string>(); while (x && !seen.has(x.id)) { seen.add(x.id); holdsSphere.add(x.id); x = x.parent ? byId.get(x.parent) : undefined; } }
+  const loose = new Set(tags.filter((t) => t.parent && !t.legacy && !holdsSphere.has(t.id) && branchOf(t.id) === ROOT_SPHERES).map((t) => t.id));
+  for (const id of loose) { const t = byId.get(id)!; if (!loose.has(t.parent!)) t.parent = ROOT_COLLS; }
   const children = new Map<string | null, string[]>();
   for (const t of tags) {
     const p = t.parent && byId.has(t.parent) ? t.parent : null;
     if (!children.has(p)) children.set(p, []);
     children.get(p)!.push(t.id);
   }
-  // "one per item" on a tag inside a branch (not in Spheres, which is always one per item: an item stores a single sphere)
+  // a tag's own settings: one per item for the tags inside it, shown in the sidebar, kept from the AI (not for spheres)
   for (const r of recs) {
     const t = byId.get(r.id);
     if (!t || r.rules === undefined || branchOf(t.id) === ROOT_SPHERES) continue;
-    if (r.rules && (r.rules.perItem === "one" || r.rules.perItem === "many")) t.rules = { perItem: r.rules.perItem }; else delete t.rules;
+    const cr = cleanRules(r.rules);
+    if (Object.keys(cr).length) t.rules = cr as Rules; else delete t.rules;
   }
   for (const ids of children.values()) ids.sort((a, b) => ((byId.get(a)!.order ?? 1e15) - (byId.get(b)!.order ?? 1e15)) || byId.get(a)!.name.localeCompare(byId.get(b)!.name));
   // shortcuts: a tag also shown under other tags of its branch (never inside itself, never where it already lives)
@@ -253,7 +261,7 @@ export function pathOf(id: string, cat: Catalog, withRoot = true): string {
 }
 /* the tag whose rules apply here: itself or the nearest tag above with rules */
 export function ruleOwner(id: string, cat: Catalog): string | null {
-  for (const x of [id, ...ancestors(id, cat)]) if (cat.byId.get(x)?.rules) return x;
+  for (const x of [id, ...ancestors(id, cat)]) if (cat.byId.get(x)?.rules?.perItem) return x; // only a per-item rule makes an owner
   return null;
 }
 export const rulesFor = (id: string, cat: Catalog): Rules => { const o = ruleOwner(id, cat); return (o && cat.byId.get(o)!.rules) || { perItem: "many" }; };

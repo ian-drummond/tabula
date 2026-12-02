@@ -135,8 +135,8 @@ describe("commands", () => {
 
     it("finds people by name, tag or organization, most mentioned first, leaving out the untracked", async () => {
       expect(data(await exec("search_people", {}, app)).people.map((p: { id: string }) => p.id)).toEqual(["p1", "p2", "p4"]);
-      expect(data(await exec("search_people", { query: "sammy" }, app)).people[0]).toMatchObject({ id: "p1", mentions: 2, lastMentioned: "2026-11-25", tags: ["Personal › Family"] });
-      expect(data(await exec("search_people", { tag: "Personal" }, app)).people.map((p: { id: string }) => p.id)).toEqual(["p1"]); // Family is under Personal
+      expect(data(await exec("search_people", { query: "sammy" }, app)).people[0]).toMatchObject({ id: "p1", mentions: 2, lastMentioned: "2026-11-25", tags: ["Family"] });
+      expect(data(await exec("search_people", { tag: "Family" }, app)).people.map((p: { id: string }) => p.id)).toEqual(["p1"]); // Family is an ordinary tag (spheres are a field)
       expect(data(await exec("search_people", { organization: "acme" }, app)).people[0]).toMatchObject({ id: "p4", organizations: ["Acme Books"], role: "Owner" });
       expect(data(await exec("search_people", { query: "jordan" }, app)).total).toBe(0);
       await expect(exec("search_people", { tag: "Nope" }, app)).rejects.toThrow("No tag named Nope");

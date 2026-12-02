@@ -215,20 +215,20 @@ describe("tags: AI on the catalog (step 3)", () => {
   });
 });
 
-describe("tags: people (step 4)", () => {
-  it("finds the sphere a person's tags point to, through groups", () => {
+describe("tags: people (step 4), spheres as a field", () => {
+  it("finds the sphere a person's tags point to; Family is an ordinary tag now", () => {
     const P = sphereTagId("🏠 Personal");
     const c = buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [], records: [{ id: "t-fam", group: true, name: "Family", branch: ROOT_SPHERES, parent: P }] });
-    expect(sphereOfTags(["t-fam"], c)).toBe("🏠 Personal");
     expect(sphereOfTags([sphereTagId("🎓 Gordon College"), "t-fam"], c)).toBe("🎓 Gordon College");
+    expect(sphereOfTags(["t-fam"], c)).toBeNull();
     expect(sphereOfTags(["nope"], c)).toBeNull();
-    // a group in Spheres counts only while the item is in the sphere above it
-    expect(tagsOf({ sphere: "🏠 Personal", tags: ["t-fam"] }, c)).toEqual([P, "t-fam"]);
-    expect(tagsOf({ sphere: "🎓 Gordon College", tags: ["t-fam"] }, c)).toEqual([sphereTagId("🎓 Gordon College")]);
+    // a group in Spheres that holds no sphere moves to the tags (top level); it no longer depends on the item's sphere
+    expect(c.byId.get("t-fam")!.parent).toBe(ROOT_COLLS);
+    expect(tagsOf({ sphere: "🎓 Gordon College", tags: ["t-fam"] }, c)).toEqual([sphereTagId("🎓 Gordon College"), "t-fam"]);
   });
 });
 
-describe("tags: filing items under groups and rules", () => {
+describe("tags: filing items, rules and settings", () => {
   const P = sphereTagId("🏠 Personal");
   const recs: TagRec[] = [
     { id: "t-fam", group: true, name: "Family", branch: ROOT_SPHERES, parent: P },
@@ -236,23 +236,35 @@ describe("tags: filing items under groups and rules", () => {
     { id: sphereTagId("💼 Veracross"), parent: "t-work" },
     { id: "t-stat", group: true, name: "Reading status", branch: ROOT_COLLS, parent: ROOT_COLLS, rules: { perItem: "one" } },
     { id: "c-to", parent: "t-stat" }, { id: "c-done", parent: "t-stat" },
+    { id: "b-ctx", root: true, name: "Context", order: 2, rules: { perItem: "one", show: { sidebar: true }, ai: "off" } },
+    { id: "t-home", group: true, name: "@home", branch: "b-ctx", parent: "b-ctx" },
+    { id: "t-pc", group: true, name: "@computer", branch: "b-ctx", parent: "b-ctx" },
   ];
   const cat = () => buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [{ id: "c-to", name: "To read" }, { id: "c-done", name: "Read" }, { id: "c2", name: "Reading" }], records: recs });
-  it("a group inside a sphere sets the sphere; a group that holds spheres can't be filed", () => {
+  it("Family files without touching the sphere; Work, which holds spheres, can't be filed", () => {
     const c = cat();
-    expect(fileTag({ sphere: "🎓 Gordon College", colls: ["c2"] }, "t-fam", c)).toEqual({ sphere: "🏠 Personal", colls: ["c2"], tags: ["t-fam"] });
+    expect(fileTag({ sphere: "🎓 Gordon College", colls: ["c2"] }, "t-fam", c)).toEqual({ sphere: "🎓 Gordon College", colls: ["c2"], tags: ["t-fam"] });
     expect(fileable("t-work", c)).toBe(false);
-    expect(fileTag({ sphere: "🏠 Personal" }, "t-work", c)).toBeNull();
-    // picking another sphere drops Family
-    expect(fileTag({ sphere: "🏠 Personal", tags: ["t-fam"] }, sphereTagId("💼 Veracross"), c)).toEqual({ sphere: "💼 Veracross", colls: [], tags: [] });
+    expect(fileTag({ sphere: "🏠 Personal", tags: ["t-fam"] }, sphereTagId("💼 Veracross"), c)).toEqual({ sphere: "💼 Veracross", colls: [], tags: ["t-fam"] });
   });
-  it("a one-per-item rule in Collections replaces the sibling", () => {
+  it("a one-per-item rule replaces the sibling; a tag made as a branch is a top-level tag with its settings", () => {
     const c = cat();
-    expect(c.byId.get("t-stat")!.rules).toEqual({ perItem: "one" });
     expect(fileTag({ colls: ["c2", "c-to"] }, "c-done", c)!.colls).toEqual(["c2", "c-done"]);
-    // a rule can't be set on Spheres tags
-    const c3 = buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [], records: [{ id: P, rules: { perItem: "many" } }] });
-    expect(c3.byId.get(P)!.rules).toBeUndefined();
+    expect(c.byId.get("b-ctx")!.parent).toBe(ROOT_COLLS);
+    expect(c.byId.get("b-ctx")!.rules).toEqual({ perItem: "one", show: { sidebar: true }, ai: "off" });
+    expect(c.byId.get("t-home")!.parent).toBe("b-ctx");
+    const a = fileTag({ sphere: "🏠 Personal" }, "t-home", c)!;
+    expect(fileTag({ sphere: "🏠 Personal", tags: a.tags }, "t-pc", c)!.tags).toEqual(["t-pc"]);
+  });
+  it("a setting that isn't a per-item rule doesn't hide the rule above it", () => {
+    const c = buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [{ id: "c-to", name: "To read" }, { id: "c-done", name: "Read" }], records: [...recs, { id: "c-to", parent: "t-stat", rules: { show: { sidebar: true } } }] });
+    expect(fileTag({ colls: ["c-to"] }, "c-done", c)!.colls).toEqual(["c-done"]);
+  });
+  it("Spheres stay one per item; a rule can't be set on a sphere; bad settings are ignored", () => {
+    const c = buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [], records: [{ id: ROOT_SPHERES, rules: { perItem: "many", show: { sidebar: false } } }, { id: P, rules: { perItem: "many" } }, { id: "b-y", root: true, name: "Y", rules: { perItem: "lots" as never, show: { sidebar: "yes" as never } } }] });
+    expect(c.byId.get(ROOT_SPHERES)!.rules).toMatchObject({ perItem: "one", show: { sidebar: false } });
+    expect(c.byId.get(P)!.rules).toBeUndefined();
+    expect(c.byId.get("b-y")!.rules).toBeUndefined();
   });
   it("taking a tag off; a sphere can't be taken off", () => {
     const c = cat();
@@ -260,43 +272,3 @@ describe("tags: filing items under groups and rules", () => {
     expect(unfileTag({ sphere: "🏠 Personal" }, P, c)).toBeNull();
   });
 });
-
-describe("tags: branch settings and the owner's own branches", () => {
-  const P = sphereTagId("🏠 Personal");
-  const recs: TagRec[] = [
-    { id: "b-ctx", root: true, name: "Context", order: 2, rules: { perItem: "one" } },
-    { id: "t-home", group: true, name: "@home", branch: "b-ctx", parent: "b-ctx" },
-    { id: "t-pc", group: true, name: "@computer", branch: "b-ctx", parent: "b-ctx" },
-    { id: ROOT_SPHERES, rules: { perItem: "many", show: { sidebar: false, rows: true } } },
-    { id: ROOT_COLLS, rules: { ai: "off", show: { sidebar: true } } },
-  ];
-  const cat = () => buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [{ id: "c2", name: "Reading" }], records: recs });
-  it("adds the owner's branch at the top level with its settings", () => {
-    const c = cat();
-    expect(c.children.get(null)).toEqual([ROOT_SPHERES, ROOT_COLLS, "b-ctx"]);
-    expect(c.byId.get("b-ctx")!.rules).toMatchObject({ perItem: "one", show: { sidebar: true, rows: true }, ai: "off" });
-    expect(c.children.get("b-ctx")).toEqual(["t-pc", "t-home"].sort((a, b) => c.byId.get(a)!.name.localeCompare(c.byId.get(b)!.name)));
-  });
-  it("Spheres stay one per item; their display can change", () => {
-    const r = cat().byId.get(ROOT_SPHERES)!.rules!;
-    expect(r.perItem).toBe("one");
-    expect(r.show).toMatchObject({ sidebar: false, rows: true });
-    expect(cat().byId.get(ROOT_COLLS)!.rules).toMatchObject({ perItem: "many", ai: "off", show: { sidebar: true } });
-  });
-  it("tags in the owner's branch can be filed, one per item", () => {
-    const c = cat();
-    expect(fileable("t-home", c)).toBe(true);
-    expect(fileable("b-ctx", c)).toBe(false);
-    const a = fileTag({ sphere: "🏠 Personal" }, "t-home", c)!;
-    expect(a.tags).toEqual(["t-home"]);
-    expect(fileTag({ sphere: "🏠 Personal", tags: a.tags }, "t-pc", c)!.tags).toEqual(["t-pc"]);
-    expect(tagsOf({ sphere: "🏠 Personal", tags: ["t-pc"], colls: ["c2"] }, c)).toEqual([P, "c2", "t-pc"]);
-  });
-  it("a tag whose branch is gone falls back to Collections; bad settings are ignored", () => {
-    const c = buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [], records: [{ id: "t-x", group: true, name: "Orphan", branch: "b-gone", parent: "b-gone" }, { id: "b-y", root: true, name: "Y", rules: { perItem: "lots" as never, show: { sidebar: "yes" as never } } }] });
-    expect(TG_root(c, "t-x")).toBe(ROOT_COLLS);
-    expect(c.byId.get("b-y")!.rules).toMatchObject({ perItem: "many", show: { sidebar: true } });
-  });
-});
-const TG_root = (c: Catalog, id: string) => { let x = c.byId.get(id); while (x && x.parent) x = c.byId.get(x.parent); return x?.id; };
-
