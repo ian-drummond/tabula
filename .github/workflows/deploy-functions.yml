@@ -6,7 +6,7 @@ name: Deploy Supabase functions
 on:
   push:
     branches: [main]
-    paths: ["supabase/functions/**", "supabase/config.toml"]
+    paths: ["supabase/functions/**", "supabase/config.toml", ".github/workflows/deploy-functions.yml"]
   workflow_dispatch: {}
 concurrency:
   group: deploy-functions
@@ -36,4 +36,4 @@ jobs:
           version: latest
       - name: Deploy every function
         if: steps.token.outputs.ok == 'true'
-        run: supabase functions deploy --project-ref "$PROJECT_REF"
+        run: supabase functions deploy --remote="$PROJECT_REF" --yes # --yes: a GitHub job can't answer the confirmation prompt
