@@ -27,10 +27,12 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 6. Phase 4: offline editing (local copy, queued edits, reconnect). The app shell and captures already work offline. Not before 1.4.
 
 ## 3. Not built yet
-- Select mode for notes and events (today only tasks can be selected for batch actions).
+- Select mode in the Cards and Table layouts (checkboxes show in List and Board only). Drag a task, note or event onto a
+  collection row to file it there.
+- Start dates in the Month and Year calendars, the Due today list and filters (today they use the due day only).
 - Editing overhaul, the rest: organizations (fold Set Type… and Rename… into an Edit on the page), events as objects, and the people-review form using the same fields as the person edit mode. Warn before leaving a page with unsaved edits. Approximate "About" (circa) for organization dates.
 - Today blocks: more block types (people to see, meetings summary, priorities), three-column width, saving the block layout to the account instead of the device,.
-- Style review of the rest of the app against the new "Icons over buttons" rule (Collections, Images and the person page still have labelled buttons; some pages still use emoji such as the people-type pills).
+- Style review of the rest of the app against the new "Icons over buttons" rule (Images and the person page still have labelled buttons; Collections done 2026-12-02; some pages still use emoji such as the people-type pills).
 - Phone: the Inbox's quick fields as a proper half sheet; Notes and the note editor on a phone; spoken replies (owner said maybe later); reminders and notifications (needs the installed app).
 - Fuzzy dates in more places: daily log pages and filters still treat an approximate date as its middle day; sorting by exact time ignores them.
 - People as a story over time (see section 8 of `docs/product/smart-capture-and-sweeps.md`): the interview is just a journal note that is read and linked; make the person page lead with a timeline by default; show derived items on the original note's page; Find more for Gmail mentions.
@@ -51,6 +53,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 ## 5. Verification backlog (things Claude cannot check itself)
 - Restore test of a backup into a fresh Supabase project (after 1.1).
 - Sign-in links on a Vercel preview build.
+- Collections on the live data (2026-12-02): Select Collections, merge two (both ways), drag one onto another, Undo; Select
+  Items on a collection page, Add to Collection…; a task with a start date shows each day until due.
 - On the iPhone, after #25 is live: dictation (say a sentence, tap Stop; the words should appear, or a message says why); Settings ›
   Capture… opens on top; Enter makes a new line; Drafts (close Capture with text, reopen, find it under Drafts); airplane mode then
   Save and Process (it waits, then sends); swipes on a task and an Inbox row; hold + to talk to the assistant; More page; Go to sheet.

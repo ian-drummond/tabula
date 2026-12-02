@@ -317,7 +317,8 @@ function expHtml(it,o){
    ${o.panel?"":meetH}
    <div class="xs"><div class="xt">When</div><div class="xg">
     ${k==="task"?"":row(isEv?"Date":"Day",`<input type="date" data-f="date" value="${esc(it.date||"")}"> ${isEv?`<input data-f="time" placeholder="time, e.g. 10:00 AM" value="${esc(it.time||"")}" style="width:140px"> <span class="mute">through</span> <input type="date" data-f="end" value="${esc(it.end||"")}">`:""} <select data-f="datePrec" aria-label="How exact is this date"><option value="day" ${!isFuzzy(it)?"selected":""}>Exact day</option><option value="week" ${it.datePrec==="week"?"selected":""}>Week only</option><option value="month" ${it.datePrec==="month"?"selected":""}>Month only</option><option value="season" ${it.datePrec==="season"?"selected":""}>Season only</option><option value="year" ${it.datePrec==="year"?"selected":""}>Year only</option></select>${isFuzzy(it)?` <label class="mute"><input type="checkbox" data-f="dateApprox" ${it.dateApprox?"checked":""}> around</label> <b>${esc(dateLabel(it))}</b>`:` <span class="mute">${esc(rel(it.date))}</span>`}`)}
-    ${k==="task"?row("Due",`<div class="qb"><input type="date" data-f="due" value="${esc(it.due||"")}"> ${dueQ.map(([v,l])=>`<button data-act="duebtn" data-id="${id}" data-v="${v}">${l}</button>`).join("")}</div>`):""}
+    ${k==="task"&&(it.start||S.openStart===id)?row("Starts",`<input type="date" data-f="start" value="${esc(it.start||"")}" aria-label="Start date"> <span class="mute dsm">Shows on every day from here to the due day.</span>`):""}
+    ${k==="task"?row("Due",`<div class="qb"><input type="date" data-f="due" value="${esc(it.due||"")}"> ${dueQ.map(([v,l])=>`<button data-act="duebtn" data-id="${id}" data-v="${v}">${l}</button>`).join("")}${it.start||S.openStart===id?"":` <button class="lnk" data-act="showstart" data-id="${id}">+ Start Date</button>`}</div>`):""}
     ${k==="task"?row("Repeats",`<select data-f="recur">${["","daily","weekly","monthly","yearly"].map(r=>`<option value="${r}" ${(it.recur||"")===r?"selected":""}>${r||"Doesn't repeat"}</option>`).join("")}</select>`):""}
    </div></div>
    <div class="xs"><div class="xt">Details</div><div class="xg">
@@ -374,7 +375,7 @@ function itemRow(it,o){
   o=o||{};const k=it.kind||"task",st=it.status||"open",open=S.expanded[it.id];
   const lead=leadIcon(it);
   const car=carriedN(it)?`<span class="cb" title="Originally logged ${esc(it.history[0])}; moved ${carriedN(it)}×">Moved ${carriedN(it)}×</span>`:"";
-  const left=o.showDate&&k==="task"&&isOpen(it)&&tday(it)<today()?`<span class="cb od" title="Due ${esc(tday(it))}; logged ${esc((it.history&&it.history[0])||it.date)}">Overdue · ${esc(shortDate(tday(it)))}</span>`:(o.showDate&&it.date&&tday(it)!==S.date&&!(k==="task"&&isOpen(it))?`<span class="cb">${esc(shortDate(tday(it)))}</span>`:"");
+  const left=o.showDate&&k==="task"&&isOpen(it)&&tday(it)<today()?`<span class="cb od" title="Due ${esc(tday(it))}; logged ${esc((it.history&&it.history[0])||it.date)}">Overdue · ${esc(shortDate(tday(it)))}</span>`:k==="task"&&isOpen(it)&&tstart(it)!==tday(it)?spanLabel(it):(o.showDate&&it.date&&tday(it)!==S.date&&!(k==="task"&&isOpen(it))?`<span class="cb">${esc(shortDate(tday(it)))}</span>`:"");
   const c=k==="event"?cleanTitle(it):{t:it.text,time:it.time};
   const lt=k==="note"&&it.loggedAt&&it.loggedAt.length>10?`<span class="tm" title="Logged ${esc(fmtDT(it.loggedAt))}">${esc(normTime(it.loggedAt.slice(11,16)))}</span>`:"";
   const onEv=k==="note"&&(it.events||[]).length?`<span class="cb" data-go="event:${esc(it.events[0])}" style="cursor:pointer" title="Attached to this event">↳ ${esc(evLabel(itemById(it.events[0])||{text:"event",date:""}))}</span>`:"";
@@ -447,7 +448,12 @@ const LISTS={
    section, only one line of counts at the end of the list it came from. Zero counts are left out. parts: [label, n, attributes]. */
 function quietLine(parts,attrs){const p=parts.filter(x=>x[1]);return p.length?`<p class="quiet"${attrs||""}>${p.map(([l,n,a])=>`<button class="lnk" ${a}>${esc(l)} ${n}</button>`).join(`<span aria-hidden="true">·</span>`)}</p>`:""}
 function quietBack(label,attrs,what){return`<div class="quiethead"${attrs||""}><button class="lnk" ${what}>${ic("back")}<span>${esc(label)}</span></button></div>`}
-function inRange(i,a,b){const d=tday(i);return d>=a&&d<=b}
+/* an open task with a start date shows on every day from its start to its due day (docs/DESIGN.md › Start and due) */
+const tstart=i=>{const e=tday(i);return i.kind==="task"&&i.start&&e&&i.start<e&&isOpen(i)?i.start:e};
+function inRange(i,a,b){return tday(i)>=a&&tstart(i)<=b}
+/* on a task that spans days: "Due today", or "Due Fri, Dec 11" on the days before it, so the due day stands out */
+function spanLabel(it){if(tstart(it)===tday(it))return"";const d=tday(it),ref=S.view==="daily"&&S.range==="day"?S.date:today();
+  if(d<today())return"";return d===ref?`<span class="cb due" title="Started ${esc(shortDate(it.start))}">Due ${d===today()?"today":esc(shortDate(d))}</span>`:ref<d?`<span class="cb" title="Started ${esc(shortDate(it.start))}">Due ${esc(shortDate(d))}</span>`:""}
 function overdue(i){return isOpen(i)&&tday(i)<today()}
 function pageList(k){
   const L=LISTS[k];if(!L)return"<p>Unknown list.</p>";
@@ -885,7 +891,7 @@ function sweptAgo(){if(S.busy)return esc(S.busy);if(!S.lastSweep)return"Not swep
 const sweepBtn=()=>`<button class="tbi" data-act="isweep" ${S.busy?"disabled":""} title="Sweep now: check calendars, mail and duplicates for new proposals" aria-label="Sweep now">${ic("refresh")}</button>`;
 function pageDaily(){
   const d=S.date,days=dayList(S.range,d),a=days[0],b=days[days.length-1];
-  const inR=i=>i.date>=a&&i.date<=b,inT=i=>{const x=tday(i);return x>=a&&x<=b};
+  const inR=i=>i.date>=a&&i.date<=b,inT=i=>{const x=tday(i);return x>=a&&tstart(i)<=b};
   const evsAll=dedupeShow(V().filter(i=>i.kind==="event"&&inR(i))).sort((x,y)=>x.date.localeCompare(y.date)||((timeMin(cleanTitle(x).time||x.time)??9999)-(timeMin(cleanTitle(y).time||y.time)??9999))||x.text.localeCompare(y.text));
   const evs=evsAll.filter(evfPass);
   const tasks=V().filter(i=>isOpen(i)&&(inT(i)||(S.range==="day"&&d===today()&&overdue(i))));
@@ -3066,6 +3072,7 @@ document.addEventListener("change",e=>{
   if(xp&&t.dataset.f){const it=S.items.find(i=>i.id===xp.dataset.xid);if(it){const f=t.dataset.f,v=t.value;
     if(f==="due"&&it.kind==="task"&&v&&isOpen(it)&&v!==tday(it)){reschedule(it,v);saveItem(it);return}
     if(f==="date"&&!v)return;if(f==="end"&&!v){delete it.end;saveItem(it);return}
+    if(f==="start"){if(v)it.start=v;else delete it.start;delete S.openStart;saveItem(it);return}
     if(f==="time"){it.time=normRange(v)||null;saveItem(it);return}
     if(f==="datePrec"){it.datePrec=v==="day"?undefined:v;if(!it.datePrec)delete it.datePrec;else if(it.date)it.date=fuzzyNorm(v,it.date);delete it.dateText;saveItem(it);return}
     if(f==="dateApprox"){it.dateApprox=t.checked;if(!t.checked)delete it.dateApprox;delete it.dateText;saveItem(it);return}
@@ -3190,6 +3197,7 @@ document.addEventListener("click",async e=>{
     case"imgdl":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m)imgDownload(m);break}
     case"tselect":S.tsel=tselOn()?null:{on:true,ids:{},key:S.view==="daily"?"daily":S.view==="list"?"list-"+S.arg:S.view+S.arg};paintContent();break;
     case"tbulk":await tselBulk(el.dataset.v,el.dataset.a);break;
+    case"showstart":S.openStart=el.dataset.id;paintContent();if(S.sel)render();setTimeout(()=>{const n=document.querySelector('.exp[data-xid="'+el.dataset.id+'"] input[data-f="start"]');if(n)n.focus()},50);break;
     case"cselect":S.csel=cselOn()?null:{on:true,ids:{}};paintContent();break;
     case"cbulk":await cselBulk(el.dataset.v);break;
     case"cmode":S.cf=S.cf||{};S.cf.mode=el.dataset.v;paintContent();break;
@@ -3433,6 +3441,7 @@ function openEditor(it){
   <label>Status</label><select id="e_status">${["open","done","dropped"].map(k=>`<option ${(it.status||"open")===k?"selected":""}>${k}</option>`).join("")}</select>
   <label>Sphere</label><select id="e_sphere">${sphereOpts(it.sphere||DEFAULT_SPHERE)}</select>
   <label>Day</label><input type="date" id="e_date" value="${esc(it.date||"")}">
+  <label>Starts</label><input type="date" id="e_start" value="${esc(it.start||"")}">
   <label>Due</label><input type="date" id="e_due" value="${esc(it.due||"")}">
   <label>Reminder</label><input id="e_remind" placeholder="e.g. 2026-12-01 09:00" value="${esc(it.remind||"")}">
   <label>Repeats</label><select id="e_recur">${["","daily","weekly","monthly","yearly"].map(k=>`<option ${(it.recur||"")===k?"selected":""}>${k}</option>`).join("")}</select>
@@ -3450,7 +3459,7 @@ function openEditor(it){
   g("e_save").onclick=async()=>{
     const nd=g("e_date").value||it.date;
     if(it.kind==="task"&&nd>it.date){it.history=[...new Set([...(it.history||[]),it.date])]}
-    Object.assign(it,{text:g("e_text").value.trim()||it.text,detail:g("e_detail").value.trim(),kind:g("e_kind").value,status:g("e_status").value,sphere:g("e_sphere").value,date:nd,due:g("e_due").value||null,remind:g("e_remind").value||null,recur:g("e_recur").value||null,star:g("e_star").checked,people:msel("e_people"),events:msel("e_events"),colls:msel("e_colls"),src:{name:g("e_srcn").value,loc:g("e_srcl").value,link:g("e_srcu").value}});
+    Object.assign(it,{text:g("e_text").value.trim()||it.text,detail:g("e_detail").value.trim(),kind:g("e_kind").value,status:g("e_status").value,sphere:g("e_sphere").value,date:nd,due:g("e_due").value||null,start:g("e_start").value||undefined,remind:g("e_remind").value||null,recur:g("e_recur").value||null,star:g("e_star").checked,people:msel("e_people"),events:msel("e_events"),colls:msel("e_colls"),src:{name:g("e_srcn").value,loc:g("e_srcl").value,link:g("e_srcu").value}});
     S.lastSphere=it.sphere;closeModal();await saveItem(it);
     if(it.status==="done"&&it.recur)await spawnRecurring(it);
   };

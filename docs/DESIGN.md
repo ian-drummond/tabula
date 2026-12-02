@@ -212,6 +212,14 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
 - Task actions are already commands (`complete_task`, `move_task`, `set_priority`, `set_task_list`, `drop_task`, `archive_item`,
   `link_items`, `merge_tasks`, `merge_items`), so the assistant can do the same to many items through `apply_changes`.
 
+## Start and due
+
+- A task can have an optional **start date** (the task's When section: "+ Start Date" next to Due; empty, it stays hidden). An open
+  task with a start shows on every day from its start to its due day, on Today and in the week and list ranges.
+- So the days don't look alike, the row says **"Due Fri, Dec 11"** on the days before; on the due day the same words are orange
+  (needs attention), and "Due today" when that day is today. After the due day it is Overdue, as any task.
+- Command: `set_start_date`.
+
 ## Controls
 
 - **Buttons:** Primary (filled accent, at most one per screen), Secondary (gray fill, no border),

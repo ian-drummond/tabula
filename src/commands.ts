@@ -151,6 +151,13 @@ export const COMMANDS: Command[] = [
     async run(a, app) { const it = needTask(app, a.id); await app.migrate(it, a.date, true); return { summary: "Moved " + label(it) + " to " + app.shortDate(a.date) }; },
   },
   {
+    id: "set_start_date", title: "Set a task's start date", kind: "change",
+    description: "Give a task an optional start date: it then shows on every day from the start to its due day, marked \"Due …\" so the due day stands out. Leave date out to clear it.",
+    input: { type: "object", properties: { id: str("Task id."), date: str("Start date. " + DATE + " Omit to clear.") }, required: ["id"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) { const it = needTask(app, a.id); if (a.date) it.start = a.date; else delete it.start; await app.saveItem(it); return { summary: a.date ? label(it) + " starts " + app.shortDate(a.date) : "No start date on " + label(it) }; },
+  },
+  {
     id: "set_task_list", title: "Put a task on a list", kind: "change", description: "Put a task on Next actions, Waiting for or Someday.",
     input: { type: "object", properties: { id: str("Task id."), list: str("next, waiting or someday.", { enum: ["next", "waiting", "someday"] }) }, required: ["id", "list"] },
     touches: (a) => [["items", a.id]],

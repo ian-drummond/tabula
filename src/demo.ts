@@ -24,7 +24,7 @@ function seed(): Record<string, Data[]> {
       task("t2", "Call the plumber about the kitchen sink", day(-1), { history: [day(-8), day(-6), day(-4), day(-3), day(-2), day(-1), day(-1)] }),
       task("t3", "Send Sam the article about note-taking", t, { people: ["p1"] }),
       task("t4", "Grade the first essay batch", t, { sphere: G }),
-      task("t5", "Book the campsite for June", day(2), { sphere: A, colls: ["c3", "c4"] }),
+      task("t5", "Book the campsite for June", day(2), { sphere: A, colls: ["c3", "c4"], start: day(-1) }),
       task("t6", "Renew library books", day(-7), { history: [day(-9)], colls: ["c2"] }),
       task("t7", "Ask Priya to review the budget", day(1), { list: "waiting", people: ["p2"] }),
       { id: "t8", kind: "task", text: "Clean out the garage", date: day(-5), status: "done", sphere: P, people: [], events: [], colls: [], created: now, history: [] },
