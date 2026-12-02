@@ -1071,6 +1071,11 @@ select{padding:var(--s2) var(--s3);border:1px solid var(--sep);border-radius:var
 .atmenu .ar{display:flex;gap:var(--s2);align-items:center;padding:var(--s2) var(--s3);border-radius:var(--r2);cursor:pointer}
 .atmenu .ar.hl{background:var(--accent);color:var(--on-accent)}.atmenu .ar.hl .mute{color:inherit}
 .atmenu .at{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.atmenu .am{font-size:var(--t-label);white-space:nowrap}.atmenu .ak .ic{width:14px;height:14px}
+
+/* merge or link: a task dragged onto another, and the sheets that follow */
+.it.dragging{opacity:.5}.it.mdrop,.flowrow.mdrop{outline:2px solid var(--accent);outline-offset:-2px;border-radius:var(--r3);background:var(--accent-bg)}
+.mlr{padding:var(--s2) 0;border-bottom:1px solid var(--line)}
+.mpk{display:flex;flex-direction:column;margin:var(--s2) 0;max-height:40vh;overflow:auto}.mpk button{text-align:left;border:0;background:none;padding:var(--s2) var(--s3);border-radius:var(--r2);color:var(--ink)}.mpk button:hover{background:var(--fill2)}
 </style>
 </head>
 <body>

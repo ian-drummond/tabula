@@ -228,6 +228,25 @@ export const COMMANDS: Command[] = [
     async run(a, app) { const it = needItem(app, a.id); await app.archiveItem(it); return { summary: "Archived " + label(it) }; },
   },
   {
+    id: "link_items", title: "Link two items", kind: "change",
+    description: "Link two items (tasks, notes or events) so each shows on the other's page. Nothing is merged or removed.",
+    input: { type: "object", properties: { a: str("First item id."), b: str("Second item id.") }, required: ["a", "b"] },
+    touches: (a) => [["items", a.a], ["items", a.b]],
+    async run(a, app) { const x = needItem(app, a.a), y = needItem(app, a.b); await app.linkItems(x, y); return { summary: "Linked " + label(x) + " and " + label(y) }; },
+  },
+  {
+    id: "merge_tasks", title: "Merge two tasks", kind: "risky",
+    description: "Merge one task into another. keep_id stays; drop_id is archived. People, events, collections, links, details and history of both are kept, and it is a priority if either was. Title, details and day are proposed from the two tasks unless you give them.",
+    input: { type: "object", properties: { keep_id: str("The task that stays."), drop_id: str("The task folded into it."), title: str("The merged title."), detail: str("The merged details (Markdown)."), date: str("The day for the merged task. " + DATE) }, required: ["keep_id", "drop_id"] },
+    touches: (a, app) => [["items", a.keep_id], ["items", a.drop_id], ...app.V().filter((i: any) => (i.related || []).includes(a.drop_id)).map((i: any) => ["items", i.id] as [string, string])],
+    async run(a, app) {
+      if (a.keep_id === a.drop_id) throw new Error("Pick two different tasks");
+      const keep = needTask(app, a.keep_id), drop = needTask(app, a.drop_id), p = app.mergeProposal(keep, drop);
+      await app.mergeTasksInto(keep, drop, { title: a.title || p.title, detail: a.detail ?? p.detail, day: a.date || p.day, sphere: p.sphere, star: p.star }, { quiet: true });
+      return { summary: "Merged " + label(drop) + " into " + label(keep) };
+    },
+  },
+  {
     id: "apply_changes", title: "Several changes at once", kind: "risky",
     description: "Make several changes in one step (for example, processing the Inbox: confirm some proposals, dismiss others; or moving several tasks). The owner sees the whole list and confirms once. Each change names another command and its arguments.",
     input: { type: "object", properties: { summary: str("One line saying what this does."), changes: { type: "array", items: { type: "object", properties: { command: str("A change command's name."), args: { type: "object" } }, required: ["command", "args"] } } }, required: ["summary", "changes"] },
