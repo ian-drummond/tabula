@@ -22,8 +22,8 @@ The one living status file. Rewrite at the end of every session that changes cod
   one-per-item, find by name or path, catalog text for prompts) with tests; the app's filters, grouping and collection chips and
   the assistant's search (`tag`, children included) read through it. Checked on demo data: identical results for every item.
   Step 2 (first part) built: Library › Tags (Tree, Table, drag to move or reorder, Select › Move To…, New Tag, Rename, Delete
-  Group, one-click Work/Personal arrangement); `tags` records hold placement and group tags; items untouched. Next: 2b (picker,
-  `#`, rules, shortcuts, Columns, Map, details panel).
+  Group, one-click Work/Personal arrangement); `tags` records hold placement and group tags; items untouched. Step 2b built: details
+  panel beside the tree, shortcuts, Columns and Map, keyboard (Tab and Shift-Tab indent and outdent). Next: the tag picker and `#`.
 - **Collections, select anything, start dates (2026-12-02, owner's request from two screenshots).** One pull request, one commit per
   change so each can be reverted (Claude could not merge #37 itself: the permission check refused; see roadmap §1):
   1. Group-and-sort icon is three sliders (the arrow read as a sort-direction button).

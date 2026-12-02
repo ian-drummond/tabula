@@ -31,12 +31,13 @@ export type Tag = {
 };
 /* stored in the `tags` collection: where a tag sits (parent, order) and anything the old data can't hold. For a sphere or a
    collection the record only places it; a group tag lives entirely here. */
-export type TagRec = { id: string; parent?: string | null; order?: number; name?: string; branch?: string; group?: boolean; color?: string; icon?: string; deletedAt?: number };
+export type TagRec = { id: string; parent?: string | null; order?: number; name?: string; branch?: string; group?: boolean; color?: string; icon?: string; shortcuts?: string[]; deletedAt?: number };
 export type Catalog = {
   tags: Tag[];
   byId: Map<string, Tag>;
   children: Map<string | null, string[]>;
   bySphere: Map<string, string>; // legacy sphere string → tag id
+  shortcutsIn: Map<string, string[]>; // parent id → tags shown there as shortcuts (no rules, never counted)
   defaultSphere: string;
 };
 type Item = { sphere?: string; colls?: string[]; tags?: string[] };
@@ -102,7 +103,16 @@ export function buildCatalog(o: { spheres: string[]; colls: Coll[]; archColls?: 
     children.get(p)!.push(t.id);
   }
   for (const ids of children.values()) ids.sort((a, b) => ((byId.get(a)!.order ?? 1e15) - (byId.get(b)!.order ?? 1e15)) || byId.get(a)!.name.localeCompare(byId.get(b)!.name));
-  return { tags, byId, children, bySphere, defaultSphere: o.defaultSphere };
+  // shortcuts: a tag also shown under other tags of its branch (never inside itself, never where it already lives)
+  const tmp = { tags, byId, children, bySphere, defaultSphere: o.defaultSphere, shortcutsIn: new Map<string, string[]>() } as Catalog;
+  for (const r of recs) {
+    const t = byId.get(r.id);
+    if (!t || !Array.isArray(r.shortcuts)) continue;
+    const below = descendants(t.id, tmp), home = rootOf(t.id, tmp);
+    t.shortcuts = [...new Set(r.shortcuts)].filter((p) => byId.has(p) && p !== t.id && p !== t.parent && !below.has(p) && rootOf(p, tmp) === home);
+    for (const p of t.shortcuts) { if (!tmp.shortcutsIn.has(p)) tmp.shortcutsIn.set(p, []); tmp.shortcutsIn.get(p)!.push(t.id); }
+  }
+  return tmp;
 }
 
 /* an item's tags: from `tags` once migrated, else from today's sphere and colls */

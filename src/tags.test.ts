@@ -128,3 +128,15 @@ describe("tags: stored placement (step 2)", () => {
     expect(ancestors(sphereTagId("💼 Veracross"), loop).length).toBeLessThan(4);
   });
 });
+
+describe("tags: shortcuts (step 2b)", () => {
+  it("shows a tag in other places of its branch, never counted twice, never inside itself", () => {
+    const c = buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [{ id: "c1", name: "Latin" }, { id: "c2", name: "Homeschool" }, { id: "c3", name: "Gordon" }],
+      records: [{ id: "c1", parent: "c3", shortcuts: ["c2", "c3", "c1", "nope", sphereTagId("🏠 Personal")] }, { id: "c3", shortcuts: ["c1"] }] });
+    expect(c.byId.get("c1")?.shortcuts).toEqual(["c2"]); // not its home, not itself, not another branch, not a missing tag
+    expect(c.shortcutsIn.get("c2")).toEqual(["c1"]);
+    expect(c.byId.get("c3")?.shortcuts).toEqual([]); // c1 is inside c3: a shortcut there would loop
+    expect(counts([{ colls: ["c1"] }], c).get("c2")).toBeUndefined();
+    expect(hasTag({ colls: ["c1"] }, "c2", c)).toBe(false);
+  });
+});
