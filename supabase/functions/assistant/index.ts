@@ -1,9 +1,13 @@
 // Second Thoughts assistant: one turn of a conversation with tools. The browser holds the conversation and the tools
 // (src/commands.ts) and runs them, because the data and the screen are there; this function adds the API key, the
 // system prompt and the daily cap, and calls the Claude Messages API.
-// Request:  { messages: MessageParam[], tools: Tool[] }. The browser puts today's date and the current page at the start
-// of each new user turn, so the system prompt stays the same and is cached.
+// Request:  { messages: MessageParam[], tools: Tool[], stream?: true }. The browser puts today's date and the current page at
+// the start of each new user turn, so the system prompt stays the same and is cached.
 // Response: { content, stop_reason, usage } (content goes back unchanged on the next turn), or { error, code }.
+// With stream: true, and once sign-in, input and the daily cap have passed (their errors are the same JSON), the answer comes
+// as server-sent events: the Claude API's own events passed through unchanged, then `done` ({ used, cap }); a failure part-way
+// is an `error` event ({ type: "error", error: { type, message }, code }). The browser rebuilds the same message from them
+// (src/assistantStream.ts). A request without `stream` gets the JSON answer, so an older cached app keeps working.
 // Secrets: ANTHROPIC_API_KEY (required). Optional: ASSISTANT_MODEL (default claude-opus-5-5), ASSISTANT_EFFORT
 // (default low), ASSISTANT_DAILY_CAP (default 200). SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided.
 import Anthropic from "npm:@anthropic-ai/sdk";
@@ -64,15 +68,72 @@ Deno.serve(async (req) => {
       tool_choice: { type: "auto" },
       messages,
     };
+    if (body?.stream === true) return await streamed(client, params, n as number);
     // deno-lint-ignore no-explicit-any
     const r: any = await client.beta.messages.create(params as any);
     return json({ content: r.content, stop_reason: r.stop_reason, stop_details: r.stop_details || null, usage: r.usage, used: n, cap: CAP });
   } catch (e) {
-    const err = e as { status?: number; message?: string };
-    if (err?.status === 429) return json({ error: "The AI service is busy. Try again in a moment.", code: "rate" }, 429);
-    return json({ error: String(err?.message || e), code: "error" }, 500);
+    const f = failure(e);
+    return json({ error: f.message, code: f.code }, f.status);
   }
 });
+
+/* The stream's first event is awaited before answering, so a failure to start (busy, bad request) is still the JSON error
+   with its status; after that, events go out as they come and a failure becomes an `error` event. */
+async function streamed(client: Anthropic, params: Record<string, unknown>, used: number) {
+  // deno-lint-ignore no-explicit-any
+  const stream = client.beta.messages.stream(params as any);
+  let failed: unknown = null;
+  stream.on("error", (e) => { failed = e; }); // an error after events were queued ends the iterator quietly; remember it
+  const events = stream[Symbol.asyncIterator]();
+  const first = await events.next();
+  if (first.done && failed) throw failed;
+  const enc = new TextEncoder();
+  const sse = (event: string, data: unknown) => enc.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  let gone = false;
+  const body = new ReadableStream<Uint8Array>({
+    start(ctl) {
+      if (!first.done) ctl.enqueue(sse(first.value.type, first.value));
+    },
+    async pull(ctl) {
+      try {
+        const r = await events.next();
+        if (gone) return;
+        if (r.done) {
+          if (failed) throw failed;
+          ctl.enqueue(sse("done", { type: "done", used, cap: CAP }));
+          ctl.close();
+          return;
+        }
+        ctl.enqueue(sse(r.value.type, r.value));
+      } catch (e) {
+        if (gone) return;
+        const f = midStreamFailure(e);
+        ctl.enqueue(sse("error", { type: "error", error: { type: f.code, message: f.message }, code: f.code }));
+        ctl.close();
+      }
+    },
+    cancel() {
+      gone = true;
+      stream.abort(); // the browser went away: stop generating
+    },
+  });
+  return new Response(body, { headers: { ...cors, "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache" } });
+}
+
+function failure(e: unknown) {
+  const err = e as { status?: number; message?: string };
+  if (err?.status === 429) return { status: 429, code: "rate", message: "The AI service is busy. Try again in a moment." };
+  return { status: 500, code: "error", message: String(err?.message || e) };
+}
+
+/* a failure after the answer started arrives as the API's error event (no HTTP status): say it plainly */
+function midStreamFailure(e: unknown) {
+  const err = e as { status?: number; message?: string; error?: { type?: string; message?: string; error?: { type?: string; message?: string } } };
+  const api = err?.error?.error || err?.error;
+  if (err?.status === 429 || err?.status === 529 || api?.type === "overloaded_error" || api?.type === "rate_limit_error") return { code: "rate", message: "The AI service is busy. Try again in a moment." };
+  return { code: "error", message: "The answer stopped part-way: " + String(api?.message || err?.message || e) };
+}
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...cors, "content-type": "application/json" } });

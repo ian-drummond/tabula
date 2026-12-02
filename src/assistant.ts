@@ -2,15 +2,17 @@
   The assistant's conversation loop. The browser keeps the conversation and runs the tools (src/commands.ts); the
   `assistant` Edge Function adds the key and calls the Claude API. Each assistant turn's content goes back unchanged,
   so the conversation only ever grows (the API requires this for its thinking blocks).
-  The screen side (the Ask sheet) lives in public/legacy/app.js and is handed in as `ui`.
+  The screen side (the Ask sheet) lives in public/legacy/app.js and is handed in as `ui`. When the answer streams
+  (src/assistantStream.ts), `ui.partial` shows its text as it arrives; `ui.text` then shows each finished text block as before.
 */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { byId, exec, preview, tools, type Bridge } from "./commands";
 
 export type Turn = { content?: any[]; stop_reason?: string; error?: string; code?: string };
-export type Send = (body: { messages: any[]; tools: unknown[] }) => Promise<Turn>;
+export type Send = (body: { messages: any[]; tools: unknown[] }, onText?: (text: string) => void) => Promise<Turn>;
 export type UI = {
   text: (markdown: string) => void;
+  partial?: (markdown: string) => void; // the answer so far, while it streams; text() or error() then replaces it
   error: (message: string) => void;
   busy: (on: boolean, what?: string) => void;
   confirm: (card: { title: string; summary?: string; lines: string[] }) => Promise<boolean>;
@@ -29,7 +31,7 @@ export class Conversation {
     this.ui.busy(true);
     try {
       for (let step = 0; step < MAX_STEPS; step++) {
-        const r = await this.send({ messages: this.messages, tools: tools() });
+        const r = await this.send({ messages: this.messages, tools: tools() }, this.ui.partial);
         if (r.error || !r.content) {
           this.ui.error(r.error || "The assistant didn't answer.");
           // drop a question that never got an answer, so asking again starts clean
