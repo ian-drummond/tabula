@@ -1,15 +1,17 @@
 # Proposal: one tag object for spheres, collections and more
 
-Status: **proposal, waiting on the owner** (2026-12-02). Nothing here is built. Answers to the questions at the end decide the
+Status: **proposal, waiting on the owner** (2026-12-02; revised the same day: any depth, rules on any tag, shortcuts, the tag
+manager). Nothing here is built. Answers to the questions at the end decide the
 design; then it ships in the small steps under "Rollout".
 
 ## The idea in one paragraph
 
 Spheres and collections are both tags: a name that many tasks, notes and events point to. Today they are two different things
 in the code. Spheres are a list of strings with the emoji inside, one per item, with no id. Collections are records with ids,
-many per item. Make them one object, a **tag**. Tags can **nest** (Work › Gordon College). They group into **kinds** (Spheres,
-Collections, Projects, Reading lists…), and a kind holds the rules: one per item or many, shown in the sidebar or not, colored dot
-or chip. Items keep a single list of tag ids. Every AI step reads one tag catalog and answers with tag names, which the app checks
+many per item. Make them one object, a **tag**. Tags nest **as deep as you like** (Spheres › Work › Gordon College › Latin 101).
+There is no separate "kind": **any tag can carry rules** for the tags under it (one per item or many, shown in the sidebar or
+not, colored dot or chip), so "Spheres" and "Collections" are just tags with rules. Each tag has **one home** in the tree and can
+have **shortcuts** elsewhere. Items keep a single list of tag ids. Every AI step reads one tag catalog and answers with tag names, which the app checks
 against that catalog. Nothing else in the app needs to know what a "sphere" is.
 
 ## What other apps do (research, 2026-12-02)
@@ -31,7 +33,7 @@ against that catalog. Nothing else in the app needs to know what a "sphere" is.
 
 What they teach:
 - **Every task app splits "one per item" (area, project, category) from "many per item" (labels).** Users then hit the limits:
-  a task in one project only, and labels that can't nest. A single tag object with a **per-kind "one or many" rule** keeps the
+  a task in one project only, and labels that can't nest. A single tag object with a **"one or many" rule on any branch** keeps the
   one-sphere behavior and drops the second model.
 - **Filtering a parent should include its children by default** (Todoist `##`, Things areas). OmniFocus perspectives that ignore
   child tags are the warning.
@@ -72,7 +74,9 @@ claims above are the well-established ones.
 ### Tag (new collection `tags`)
 
 ```
-{ id, name, parent: tagId|null, kind: tagId,      // kind = the top-level tag this one sits under (see below)
+{ id, name, parent: tagId|null,                   // its one home in the tree; any depth
+  shortcuts?: [tagId],                              // other places it also appears (see below)
+  rules?: { … },                                    // optional; applies to this tag's branch (see below)
   icon?: "🎓", color?: "#…", note?, order?,
   definition?: "plain-language rule for the AI",   // was a collection's definition
   auto?: "suggest" | "off",                         // may the AI propose this tag (default suggest)
@@ -80,17 +84,35 @@ claims above are the well-established ones.
   aliases?: [], archivedAt?, created, system?: "journal" }
 ```
 
-### Kinds are just top-level tags
+### Any depth; rules on any tag (no separate "kinds")
 
-The owner's instinct is that everything is a tag. So the **kinds are the roots of the tree**: "Spheres", "Collections",
-and later anything you add, such as "Projects" or "Reading lists". A root carries the rules for everything under it:
+The owner's instinct is that everything is a tag, including the "kind". So there is no kind object. **Any tag may carry rules**,
+and they apply to every tag below it until a lower tag sets its own (the nearest tag above with rules wins). "Spheres",
+"Collections", "Projects" and "Reading lists" are simply tags with rules, at whatever level you put them.
 
 ```
-{ id, name:"Spheres", parent:null, isKind:true,
-  rules: { perItem:"one"|"many", required:false, default?: tagId,
-           show: { sidebar:true, rowDot:true, chips:false, todayGroup:true },
-           ai: "pick-one" | "suggest-many" | "off" } }
+rules: { perItem:"one"|"many", required:false, default?: tagId,
+         show: { sidebar:true, rowDot:true, chips:false, todayGroup:true },
+         ai: "pick-one" | "suggest-many" | "off" }
 ```
+
+"One per item" means one tag from that branch per item: picking Gordon College replaces Personal. There is no depth limit. The
+sidebar still shows only the first level or two of branches set to "sidebar", so it doesn't grow with your data; deeper levels
+open on the tag's page.
+
+### One home, plus shortcuts (not several parents)
+
+A tag has **one home** (`parent`), which gives its path and its rules. It may also have **shortcuts** in other branches, like an
+alias in Finder: Latin can live under Gordon College and show as a shortcut under Homeschool. A shortcut lists the tag and its
+items there, but it **brings no rules and is never counted twice** in rollups. True multiple parents were considered and
+rejected:
+- **Conflicting rules:** a tag under both a one-per-item branch and a many branch would follow two rules at once.
+- **Double counting:** the same items would be counted in both branches.
+- **Ambiguous paths:** the picker and the AI couldn't tell which "Latin" was meant.
+- **Loops:** a tag could end up inside itself.
+
+Research backs this up: almost every app uses a single tree, and Tana, which allows more, warns against overusing it. An item can
+already carry several tags, which covers most of what a second parent would add.
 
 Example tree from your data. The Work/Personal level is new and optional; you choose it.
 
@@ -116,39 +138,70 @@ work?" becomes "is it under Work?".
 
 ### Items, people and organizations
 
-- Items get one field, `tags: [tagId…]`. It replaces `sphere` and `colls`. The kind's "one per item" rule is enforced when a
+- Items get one field, `tags: [tagId…]`. It replaces `sphere` and `colls`. The branch's "one per item" rule is enforced when a
   tag is set: picking Gordon College removes Personal.
 - People and organizations can carry `tags` too. That replaces a person's `area` and their Work/Personal type, so "Priya →
   Gordon College" is a plain tag and sphere guessing reads it directly.
 - **Why a tag was added** is kept only when it wasn't you: `tagBy: { tagId: "ai" | "rule" | "calendar" }`. Rows can then say
   "added by AI", and Undo or a correction teaches the right rule. A tag can also keep `excluded: [itemId]` so a dynamic tag
   never re-adds an item you removed.
-- **What stays a field, not a tag:** status, list (Next/Waiting/Someday), priority, mine-or-others, kind, dates, people links,
+- **What stays a field, not a tag:** status, list (Next/Waiting/Someday), priority, mine-or-others, item type, dates, people links,
   linked events, related items. They change how things behave (completion, carrying forward, review), and the AI already
-  handles them. Making them tags would add choices without adding power. They can become "system kinds" later if you want.
+  handles them. Making them tags would add choices without adding power. They can become system tags later if you want.
 
 ### Filtering, grouping, rows
 
 - One **Tag** filter replaces the separate Sphere and Collection filters. Picking a parent includes its children; "exactly this
-  tag" is an option. Group by any kind ("Group: Spheres") or by tag.
-- Rows: the **colored dot comes from the first kind set to show a dot** (Spheres by default), as today. Other tags show as chips.
+  tag" is an option. Group by any branch ("Group: Spheres") or by tag.
+- Rows: the **colored dot comes from the first branch set to show a dot** (Spheres by default), as today. Other tags show as chips.
   Nothing new is added to rows.
-- The sidebar's **Spheres** section lists the roots set to "sidebar", with their first level indented. It still doesn't grow
+- The sidebar's **Spheres** section lists the branches set to "sidebar", with their first level indented. It still doesn't grow
   with your data: deeper levels open on the tag's page.
-- Library › **Tags** replaces Library › Collections. It uses the same page we just built, grouped by kind, with a tree in the
-  List layout. Every tag has its own page, like a collection page today (Edit, items, Merge With…, Archive).
-- **One tag picker** everywhere: type to search, with paths shown ("Work › Gordon College"). "+ New tag" asks for the kind. In
+- Library › **Tags** replaces Library › Collections. It is the tag manager below. Every tag also has its own page, like a
+  collection page today (Edit, items, Merge With…, Archive).
+- **One tag picker** everywhere: type to search, with paths shown ("Work › Gordon College"). "+ New tag" asks where it goes. In
   any text, **`#` opens the tag picker** the way `@` opens the people and item picker. It is stored as an id, so renames never
   break.
-- Merge, rename, move (change parent) and change kind work for every tag. Items always point at ids.
+- Merge, rename and move (change parent) work for every tag. Items always point at ids.
+
+### The tag manager (Library › Tags)
+
+A full page for shaping the tree, not just the sidebar. It is highly visual, works by drag and drop and multi-select, and is
+built from the app's existing pieces: the header bar, standard rows, Select and the sticky bar, the drop sheet and Undo.
+
+- **Header bar:** search tags, Select, Filter (has rules, AI-defined, empty, archived) and View. View offers four layouts:
+  - **Tree:** an outline with expand and collapse.
+  - **Columns:** Finder-style, one column per level, good for deep trees.
+  - **Map:** nested tiles sized by item count, each in its color, to see at a glance where your life's items sit.
+  - **Table:** name, path, items, rule, color, last used.
+- **Each row or tile:** color dot or icon, name, item count, a small rule badge ("one per item", "AI"), and a shortcut arrow on
+  shortcuts. Hover shows the … menu.
+- **Drag and drop:**
+  - Dropping on the **top or bottom edge** of a tag reorders.
+  - Dropping on its **middle** opens the drop sheet: **Move Inside** (the primary button), **Merge…** (the proposal sheet, as for
+    collections now) and **Add Shortcut Here**.
+  - Several selected tags drag together.
+  - Dragging **tasks, notes or events** onto a tag (here or in the sidebar) tags them.
+
+  Each drop ends with Undo. On a phone, the twins are Move To…, Merge With… and Add Shortcut… in the … menu and the select bar.
+- **Multi-select:** Select (or Shift-click and ⌘-click) shows the sticky bar: **Move To…** (the primary button), Merge…, Color,
+  Set Rules…, Archive and Delete.
+- **Details beside the tree:** choosing a tag opens its details in the right-hand panel: name, icon, color, home, shortcuts,
+  rules, AI definition, signals (calendars, email domains, keywords, people), and counts of tasks, notes and events with Open. Edits save
+  as you go, with Undo. This is a guide change: today the panel is for tasks only, so `docs/DESIGN.md` › Where things open gains
+  "tags (in the tag manager)".
+- **Keyboard:** arrow keys move through the tree; Tab and Shift-Tab indent and outdent (move under the tag above, or out one
+  level); Enter renames; ⌘↑ and ⌘↓ reorder; Delete archives, with Undo.
+- **Quick checks:** a "Needs a look" chip lists empty tags, near-duplicate names (with Merge suggested), tags the AI proposed and
+  you haven't confirmed, and tags not used in 6 months.
 
 ### AI workflows
 
 - **One catalog, built from the tags,** goes into every prompt (`engineRun`, `analyzeContext`, the daily scan, Suggest Collections,
-  dynamic refresh). It lists each kind with its rule, each tag's path, its definition and its signals. The descriptions typed into
+  dynamic refresh). It lists each branch with its rules, each tag's path and shortcuts, its definition and its signals. The descriptions typed into
   `analyzeContext` go away, because the catalog carries them, and a rename or a new sphere updates every prompt at once.
-- **The answer is a list of tag names or paths**, checked against the catalog. "One per item" is enforced; for one-per-item kinds,
-  a name the AI made up is dropped. A new name for a many-per-item kind becomes an Inbox proposal "New tag: …", never created
+- **The answer is a list of tag names or paths**, checked against the catalog. "One per item" is enforced; in one-per-item branches,
+  a name the AI made up is dropped. A new name in a many-per-item branch becomes an Inbox proposal "New tag: …", never created
   silently. This replaces `SPHERES.includes` and `tagColls`.
 - **Signals replace hard-coded rules:** the capture keywords, calendar names, email domains and people's areas become each tag's
   `signals`. They are editable on the tag page and learned from what you confirm (accepting a calendar event filed under Gordon
@@ -164,8 +217,10 @@ work?" becomes "is it under Work?".
 1. **Read layer, no data change.** Add `tagsOf(item)`, which builds tags from today's `sphere` and `colls`, and route
    `fieldVals`, filters, chips, grouping and the commands through it. Tests cover it. This is the large refactor, and it can't
    lose anything.
-2. **Tag store and pages.** Add the `tags` records and Library › Tags with the tree, kinds, the picker and `#`. Make spheres and
-   collections editable there. It writes to the old fields through an adapter until step 4.
+2. **Tag store and the tag manager.** Add the `tags` records, rules, shortcuts, the picker and `#`, and Library › Tags (Tree
+   and Table first; Columns and Map next). Make spheres and collections editable there. It writes to the old fields through an
+   adapter until step 4.
+2b. **Tag manager, the rest.** Columns and Map layouts, drag and drop with the drop sheet, the details panel, keyboard, Needs a look.
 3. **AI on the catalog.** Prompts use the catalog; answers are checked against it; signals replace the keyword regexes, the
    calendar and domain maps, and the person areas.
 4. **Migration (backup first).** Export a full backup automatically, then:
@@ -176,16 +231,16 @@ work?" becomes "is it under Work?".
    The old fields stay, kept in step for a week, so rollback is a switch. Add a database index on `data->'tags'`.
 5. **Cleanup.** Remove the old fields, `SPHERES`, the `records.sphere` column, the c-shows special case (it becomes a tag with
    keywords), and the old `ctype`. Old backups still import through a shim.
-6. **Guide.** Update `docs/DESIGN.md` (Tags page, picker, `#`, the tree in the sidebar) and the decisions log.
+6. **Guide.** Update `docs/DESIGN.md` (the tag manager, the details panel for tags, picker, `#`, the tree in the sidebar) and the decisions log.
 
-Roughly: steps 1 and 3 are the large ones; 2 is medium; 4 to 6 are small but need care.
+Roughly: steps 1, 2b and 3 are the large ones; 2 is medium; 4 to 6 are small but need care.
 
 ## Decisions for the owner
 
-1. **Kinds as top-level tags** (one tree, as above) or a separate short list of kinds? Recommended: top-level tags. It matches
-   "everything is a tag", and a kind gets a page too.
-2. **Spheres stay one per item?** Recommended: yes by default, changeable per kind. Most items belong to one part of life.
-   Many-per-item kinds cover the rest.
+1. ~~Kinds~~ **Decided 2026-12-02:** no kinds. Any depth; rules on any tag; one home per tag plus shortcuts (not several
+   parents); a full tag manager with drag and drop and multi-select.
+2. **Spheres stay one per item?** Recommended: yes by default, changeable on the Spheres tag. Most items belong to one part of life.
+   Many-per-item branches cover the rest.
 3. **The tree:** add Work and Personal as parents (as drawn above)? And where do Family, Friends and Church go? They are person
    areas today.
 4. **People and organizations get tags** (replacing area and Work/Personal type)? Recommended: yes.
