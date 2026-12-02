@@ -252,7 +252,7 @@ built from the app's existing pieces: the header bar, standard rows, Select and 
    week later so every device runs the new code: at load, items with `tags` get `sphere` and `colls` from them; saves stop writing
    the old fields; one backfill save of every item, with a backup first. Original plan: **Cleanup.** Remove the old fields, `SPHERES`, the `records.sphere` column, the c-shows special case (it becomes a tag with
    keywords), and the old `ctype`. Old backups still import through a shim.
-6. **Guide.** Update `docs/DESIGN.md` (the tag manager, the details panel for tags, picker, `#`, the tree in the sidebar) and the decisions log.
+6. **Done 2026-12-02. Guide.** Also built: the sidebar's Spheres section follows the tree. Original plan: Update `docs/DESIGN.md` (the tag manager, the details panel for tags, picker, `#`, the tree in the sidebar) and the decisions log.
 
 Roughly: steps 1, 2b and 3 are the large ones; 2 is medium; 4 to 6 are small but need care.
 
@@ -267,4 +267,4 @@ Roughly: steps 1, 2b and 3 are the large ones; 2 is medium; 4 to 6 are small but
 6. **Library › Tags** is the page's name.
 7. **Status, list, priority and mine-or-others stay fields.**
 
-Steps 1 to 4 are built, plus organizations' tags and step 5a. Next: step 5b, then step 6.
+Steps 1 to 4 and 6 are built, plus organizations' tags and step 5a. Next: step 5b (about 2026-12-09; ask the owner first).
