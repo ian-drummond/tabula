@@ -41,7 +41,7 @@ const ICON={
  chevd:'<path d="m4 6 4 4 4-4"/>',
  mic:'<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.6a4.5 4.5 0 0 0 9 0M8 12.1v2.1"/>'
 };
-Object.assign(ICON,{tag:'<path d="M2.5 3.2v4.1l6.2 6.2a1 1 0 0 0 1.4 0l3.4-3.4a1 1 0 0 0 0-1.4L7.3 2.5H3.2a.7.7 0 0 0-.7.7z"/><circle cx="5.4" cy="5.4" r="1"/>',selbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/>',swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2 4h3.5M8.5 4H14M2 8h7.5M12.5 8H14M2 12h1.5M6.5 12H14"/><circle cx="7" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
+Object.assign(ICON,{clock:'<circle cx="8" cy="8.5" r="5.3"/><path d="M8 5.8v2.9l1.9 1.2"/>',tag:'<path d="M2.5 3.2v4.1l6.2 6.2a1 1 0 0 0 1.4 0l3.4-3.4a1 1 0 0 0 0-1.4L7.3 2.5H3.2a.7.7 0 0 0-.7.7z"/><circle cx="5.4" cy="5.4" r="1"/>',selbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/>',swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2 4h3.5M8.5 4H14M2 8h7.5M12.5 8H14M2 12h1.5M6.5 12H14"/><circle cx="7" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
 function ic(n,c){return`<svg class="ic${c?" "+c:""}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]||""}</svg>`}
 function sphLabel(sp){return`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>${esc(sphName(sp))}`}
 function sphName(sp){return String(sp).replace(/^[\p{Extended_Pictographic}️‍\s]+/u,"")||String(sp)}
@@ -3069,15 +3069,59 @@ function propMeta(p,inCard){const it=p.item,k=it.kind||"note",pend=p.status==="p
   (p.tagPeople||[]).forEach(n=>bits.push(`<span class="pm pmx${engKnown(n)?"":" newp"}">${esc(n)}${engKnown(n)?"":` <span class="mute">new</span>`}${pend&&!engKnown(n)?` <button class="lnk" data-act="pign" data-n="${esc(n)}" title="Don't create a record for ${esc(n)}, and stop suggesting them">Don't Track</button>`:""}</span>`));
   (p.tagColls||[]).forEach(n=>bits.push(`<span class="pm pmx">#${esc(n)}</span>`));
   return`<div class="pmeta">${bits.join("")}</div>`}
+const ibxShut=()=>{try{return new Set(JSON.parse(localStorage.getItem("bj_ibx_shut")||"[]"))}catch(e){return new Set()}};
+/* Merge Into…: pick something you already have; the proposal's title and notes go into its notes, its people are added, and the
+   proposal counts as confirmed. One Undo. */
+function openPropMerge(p){const it=p.item;
+  openModal(`<h3 style="margin-top:0">Merge into…</h3><p class="mute">Pick what “${esc(String(it.text).slice(0,60))}” should be added to.</p><input id="pm_q" placeholder="Search tasks, notes and events" autocomplete="off" style="width:100%"><div id="pm_l" class="mpk"></div><div class="row"><button id="pm_c">Cancel</button></div>`);
+  const mine=wtok(it.text),sc=x=>[...wtok(x.text)].filter(w=>mine.has(w)).length+(x.kind===it.kind?1:0);
+  const paint=()=>{const q=g("pm_q").value.trim().toLowerCase();const l=V().filter(i=>JOINABLE.includes(i.kind)&&!i.sensitive&&(i.kind!=="task"||isOpen(i))&&(!q||String(i.text).toLowerCase().includes(q))).sort((a,b)=>sc(b)-sc(a)||String(idate(b)).localeCompare(String(idate(a)))).slice(0,12);
+    g("pm_l").innerHTML=l.length?l.map(i=>`<button data-id="${esc(i.id)}"><span>${esc(i.kind==="event"?cleanTitle(i).t:i.text)}</span> <span class="mute dsm">${kindWord(i.kind)} · ${esc(shortDate(idate(i)))}</span></button>`).join(""):`<p class="mute">Nothing matches.</p>`};
+  g("pm_q").oninput=paint;paint();g("pm_c").onclick=closeModal;g("pm_q").focus();
+  g("pm_l").onclick=async e=>{const b=e.target.closest("button[data-id]"),x=b&&itemById(b.dataset.id);if(!x)return;closeModal();
+    const snap=JSON.parse(JSON.stringify(x)),add=[it.text,it.detail].filter(Boolean).join("\n");
+    x.detail=(x.detail?x.detail+"\n\n":"")+add;for(const n of p.tagPeople||[]){const id=await ensureEntity("people",n);if(id&&!(x.people||[]).includes(id))x.people=[...(x.people||[]),id]}
+    await saveItem(x);p.status="accepted";p.mergedInto=x.id;await save("props",p);render();
+    toastUndo("Merged into “"+String(x.text).slice(0,40)+"”.",async()=>{upsertLocal("items",snap);await save("items",snap);p.status="pending";delete p.mergedInto;await save("props",p);render()})}}
+/* ---------- Inbox cards (owner, 2026-12-02, after their other app's inbox): what it is, why it's here, where it came from, a
+   read-only summary with Edit details, and one row of actions along the bottom ---------- */
+const PDISMISS=[["notmine","Not mine to do"],["handled","Already handled"],["notaction","Not something to act on"],["wrong","Wrong details"]];
+function propSrc(p){const cp=p.capture&&(S.caps||[]).find(x=>x.id===p.capture),s=p.src||{},link=/^(https:|evernote:)/.test(s.link||"")?s.link:"";
+  const lab=cp?"Your entry"+(cp.src&&cp.src.loc?" ("+cp.src.loc+")":""):p.calName?"Calendar: "+p.calName:/gmail|mail/i.test(s.name||p.srcType||"")?"Email"+((p.reason||"").match(/“([^”]+)”/)?": "+(p.reason.match(/“([^”]+)”/)[1]).slice(0,60):""):(s.name||"Sweep");
+  return link?`<a class="chip srcc" href="${esc(link)}" target="_blank" rel="noopener" title="Open the source">${esc(lab)} ${ic("fwd")}</a>`:`<span class="chip srcc">${esc(lab)}</span>`}
+function propGroup(p){if(p.kind!=="add"||!p.item)return"Suggested changes";if(p.capture&&(S.caps||[]).some(k=>k.id===p.capture&&k.type==="quick"))return"Your entries";
+  if(p.calName||/calendar/i.test((p.src&&p.src.name)||p.srcType||""))return"Calendar";if(/gmail|mail/i.test((p.src&&p.src.name)||p.srcType||""))return"Email";return"Sweeps and other"}
+function propCard(p,sel,inCard){const it=p.item,k=it.kind||"note",open=S.pOpen===p.id,td=today();
+  const c=k==="event"?cleanTitle(it):{t:it.text},conf=p.confidence==null?"":p.confidence>=.8?"High":p.confidence>=.55?"Medium":"Low";
+  const cp=p.capture&&(S.caps||[]).find(x=>x.id===p.capture),files=(cp&&cp.files)||[];
+  const people=p.tagPeople||[],dayV=k==="task"?it.due:(it.date||p.date),late=k==="task"&&it.due&&it.due<td;
+  const rel=d=>d===td?"today":d===addDays(td,1)?"tomorrow":d===addDays(td,-1)?"yesterday":"";
+  const dayTxt=dayV?shortDate(dayV)+(rel(dayV)?" ("+rel(dayV)+")":""):(k==="task"?"Needs a date":"No day");
+  const L=(lab,v,cls)=>`<span class="sum-item${cls?" "+cls:""}"><span class="sum-lab">${lab}:</span> ${v}</span>`;
+  const sum=`<button type="button" class="pc-sum" data-act="pdet" aria-expanded="${open}">${L(k==="task"?"Due":"Day",esc(dayTxt)+(k==="task"&&p.dueGuess&&it.due?` <span class="mute">(guess)</span>`:""),late?"late":!dayV&&k==="task"?"need":"")}${k==="event"&&it.time?L("Time",esc(it.time)):""}${k==="task"?L("List",esc(({next:"Next action",waiting:"Waiting for",someday:"Someday"})[it.list||"next"])):""}${L("Sphere",esc(sphName(it.sphere||DEFAULT_SPHERE)))}${people.length?L("People",esc(people.slice(0,3).join(", "))+(people.length>3?" +"+(people.length-3):"")):""}${(p.tagColls||[]).length?L("Tags",esc(p.tagColls.join(", "))):""}${files.length?L("Attached",files.length+" file"+(files.length>1?"s":"")):""}<span class="sp"></span><span class="pc-tog">${open?"Hide details":"Edit details"} ${ic("chevd")}</span></button>`;
+  const det=open?`<div class="pc-grid">
+    <label>Title</label><textarea data-act="pfield" data-f="text" rows="${Math.min(3,Math.max(1,Math.ceil(String(it.text||"").length/80)))}" aria-label="Title">${esc(it.text||"")}</textarea>
+    <label>${k==="task"?"Due":"Day"}</label><div class="pc-line"><input type="date" data-act="pfield" data-f="${k==="task"?"due":"date"}" value="${esc(dayV||"")}" aria-label="${k==="task"?"Due":"Day"}">${[["Today",td],["Tomorrow",addDays(td,1)],["Next week",addDays(weekStart(td),7)]].map(([l,d])=>`<button type="button" class="chip${dayV===d?" on":""}" data-act="pset" data-f="${k==="task"?"due":"date"}" data-v="${d}">${l}</button>`).join("")}${k==="task"&&it.due?`<button type="button" class="lnk" data-act="pset" data-f="due" data-v="">No due date</button>`:""}</div>
+    ${k==="event"?`<label>Time</label><div class="pc-line"><input data-act="pfield" data-f="time" value="${esc(it.time||"")}" placeholder="e.g. 2:30 PM" aria-label="Time" style="width:9em"></div>`:""}
+    <label>Type</label><div class="pc-line"><select data-act="pfield" data-f="kind" aria-label="Type">${[["task","Task"],["event","Event"],["note","Note"]].map(([v,l])=>`<option value="${v}" ${k===v?"selected":""}>${l}</option>`).join("")}</select>${k==="task"?`<span class="mute">List</span><select data-act="pfield" data-f="list" aria-label="List">${[["next","Next action"],["waiting","Waiting for"],["someday","Someday"]].map(([v,l])=>`<option value="${v}" ${(it.list||"next")===v?"selected":""}>${l}</option>`).join("")}</select>`:""}<span class="mute">Sphere</span><select data-act="pfield" data-f="sphere" aria-label="Sphere">${sphereOpts(it.sphere||DEFAULT_SPHERE)}</select></div>
+    <label>People</label><div class="pc-line">${ppChips(people,true)}${ppAddBox()}${people.filter(n=>!engKnown(n)).map(n=>`<button class="lnk" data-act="pign" data-n="${esc(n)}" title="Don't create a record for ${esc(n)}, and stop suggesting them">Don't track ${esc(n)}</button>`).join("")}</div>
+    <label>Tags</label><div class="pc-line">${ppChips(p.tagColls,true,"colls")}${ppAddBox("colls")}</div>
+    <label>Notes</label><textarea data-act="pfield" data-f="detail" rows="${Math.min(6,Math.max(2,Math.ceil(String(it.detail||"").length/90)))}" placeholder="Details to carry into the ${k}" aria-label="Notes">${esc(it.detail||"")}</textarea>
+   </div>`:"";
+  const acts=`<div class="pc-acts"><button class="pri" data-act="pacc" title="Add it">${ic("check")}<span>Confirm</span></button>${k==="task"?`<button data-act="pdone" title="Log it as a task you already did">${ic("selbox")}<span>Already Done</span></button>`:""}<button data-act="pmerge" title="Add this to something you already have">${ic("swap")}<span>Merge Into…</span></button><span class="mwrap"><button data-act="imenu" aria-haspopup="menu" title="Hide it until later">${ic("clock")}<span>Snooze</span> ${ic("chevd")}</button><div class="menu imenu" role="menu"><button data-act="psnzgo" data-v="tom" role="menuitem">Until Tomorrow</button><button data-act="psnzgo" data-v="mon" role="menuitem">Until Next Monday</button><button data-act="psnzgo" data-v="wk" role="menuitem">For a Week</button></div></span><span class="mwrap"><button data-act="imenu" aria-haspopup="menu" title="Dismiss, with a reason that teaches the next sweep">${ic("close")}<span>Dismiss</span> ${ic("chevd")}</button><div class="menu imenu" role="menu"><button data-act="prej" role="menuitem">Dismiss</button><hr>${PDISMISS.map(([v,l])=>`<button data-act="prejr" data-v="${v}" role="menuitem">${l}</button>`).join("")}<hr><button data-act="prejign" role="menuitem" class="red">Never Suggest This Again</button></div></span><span class="sp"></span><button class="lnk" data-act="pedit" title="Open the full editor">Edit…</button></div>`;
+  return`<article class="ibcard${sel[p.id]?" picked":""}${open?" open":""}${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}" data-g="${esc(propGroup(p))}">
+   <div class="pc-top"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><span class="chip pc-kind">${esc(({task:"Task",event:"Event",note:"Note"})[k])}</span><span class="pc-title" data-act="pdet" title="Edit details">${esc(k==="event"&&it.time?c.t:it.text)}</span>${conf?`<span class="pc-conf ${conf.toLowerCase()}" title="How sure the AI is">${conf}</span>`:""}</div>
+   ${p.reason&&!(inCard&&/^Read by AI|^From your capture/i.test(p.reason))?`<div class="pc-why"><b>Why it's here:</b> ${esc(p.reason)}${/[.!?”"]$/.test(p.reason)?"":"."}${p.sphereWhy&&p.sphereWhy.length?` <span class="mute">Sphere from ${esc(p.sphereWhy.join(", "))}.</span>`:""}</div>`:""}
+   ${inCard?"":`<div class="pc-src"><span class="sum-lab">Source:</span>${propSrc(p)}${p.created?`<span class="mute dsm">Found ${esc(agoText(p.created))}</span>`:""}</div>`}
+   ${p.quote&&!inCard?`<blockquote class="pc-quote">${esc(p.quote)}</blockquote>`:""}
+   ${propExtras(p,true)}${sum}${det}${acts}</article>`}
+const agoText=t=>{if(!t)return"";const m=Math.round((Date.now()-t)/6e4);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+"h ago":shortDate(new Date(t).toISOString().slice(0,10))};
 function propRow(p,tab,sel,inCard){
   const srcLink=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` · <a href="${esc(p.src.link)}" target="_blank" rel="noopener">Open Source</a>`:"";
   const metaBits=inCard?"":[p.reason,(p.src&&p.src.name&&!/^Quick add$/.test(p.src.name)&&!/^From /.test(p.reason||""))?"Source: "+p.src.name:""].filter(Boolean).join(" · ");
   let acts="";
   if(tab==="New")acts=`<button class="pri" data-act="pacc">Confirm</button><span class="psub"><button class="lnk" data-act="prej">Dismiss</button><span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="pedit" role="menuitem">Edit…</button><button data-act="psnzgo" data-v="tom" role="menuitem">Snooze Until Tomorrow</button><button data-act="psnzgo" data-v="mon" role="menuitem">Snooze Until Next Mon</button><button data-act="psnzgo" data-v="wk" role="menuitem">Snooze for a Week</button><hr><button data-act="prejign" role="menuitem" class="red">Dismiss and Ignore</button></div></span></span>`;
-  if(tab==="New"){const it=p.item,c=it.kind==="event"?cleanTitle(it):{t:it.text};
-    return`<div class="it prow pnew${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><div class="mid">
-      <div class="ttl">${it.kind==="event"&&it.time?`<span class="tm">${esc(it.time)}</span>`:""}<span data-act="edit">${esc(c.t||it.text)}</span>${it.star?` <span class="star prio" title="Priority">${ic("bang")}</span>`:""}</div>
-      ${propMeta(p,inCard)}${metaBits||srcLink?`<div class="mute dsm">${esc(metaBits)}${srcLink}</div>`:""}${propExtras(p,inCard)}</div><div class="pact">${acts}</div></div>`}
+  if(tab==="New")return propCard(p,sel,inCard);
   else if(tab==="Snoozed")acts=`<span class="mute dsm">Back ${esc(shortDate(p.snoozeUntil))}</span><button data-act="prest">Move to New Now</button><button class="lnk red" data-act="prej">Dismiss</button>`;
   else if(tab==="Dismissed")acts=`<button data-act="prest">Restore to New</button>`;
   else if(tab==="Added for you")acts=`<span class="mute dsm">Added directly: ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute dsm">(removed)</span>`}`;
@@ -3096,6 +3140,10 @@ function pageReview(){
     {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}])+`
 `+trustPanel();
   const qline=tab==="New"?quietLine(["Snoozed","Dismissed","Confirmed","Added for you"].map(t=>[t,sets[t].length,`data-act="itab" data-v="${t}"`])):"",fin=x=>x+qline;
+  /* a sticky "Sorting the inbox · N left" bar while there's anything to sort; the line fills as the count falls (since this visit) */
+  if(tab==="New"&&ps.length){S.ibxStart=Math.max(S.ibxStart||0,ps.length);const done=S.ibxStart-ps.length;
+    h=`<div class="ibx-prog"><b>Sorting the inbox</b><span class="mute">${ps.length} left</span><span class="ibx-bar"><i style="width:${Math.round(100*done/S.ibxStart)}%"></i></span><span class="sp"></span>${done?`<span class="mute dsm">${done} done</span>`:""}</div>`+h}
+  else if(tab==="New")S.ibxStart=0;
   if(tab==="New"&&ps.length){const n=ps.filter(p=>sel[p.id]).length;h+=`<div class="panel bulkbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="iall" ${n===ps.length?"checked":""}> Select all</label><span class="mute">${n?n+" selected":ps.length+" waiting"}</span><span class="sp"></span>${n?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n}</button><button data-act="ibulk" data-v="snooze">Snooze ${n}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n}</button>`:""}</div></div>`}
   if(!ps.length)return fin(h+`<p class="mute">${tab==="New"?"Inbox is clear. Captures the AI is sure about are added directly, with Undo; everything else waits here until you confirm it. It learns from what you confirm, change and dismiss. Dismiss remembers your no; Snooze brings it back later.":"Nothing here."}</p>`);
   const card=p=>{
@@ -3107,8 +3155,12 @@ function pageReview(){
     else if(tab==="Added for you")btns=`<span class="mute">Added directly: ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute">(removed)</span>`}`;
     else btns=`<span class="mute">Added</span>`;
     return`<div class="panel prop${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}"><div style="display:flex;gap:10px;align-items:flex-start">${tab==="New"?`<input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} style="margin-top:var(--s1)">`:""}<div style="flex:1;min-width:0">${propBody(p)}</div></div>${clar(p,tab)}<div class="row" style="margin-top:var(--s2)">${btns}</div></div>`};
-  if(tab==="New"){const bund=new Map(),rest=[];ps.forEach(p=>{const cp=p.capture&&(S.caps||[]).find(k=>k.id===p.capture&&k.type==="quick");if(cp){if(!bund.has(cp.id))bund.set(cp.id,{cp,list:[]});bund.get(cp.id).list.push(p)}else rest.push(p)});
-    if(bund.size){h+=`<div class="gt">From your entries <span class="c">${bund.size}</span></div>`;
+  /* New: grouped by where things came from (owner's choice, 2026-12-02), each group collapsible; Your entries keep one card per
+     thing written, holding what the AI made of it */
+  if(tab==="New"){const shut=ibxShut(),gHead=(g,n)=>`<h3 class="ibx-gh"><button type="button" data-act="ibxg" data-g="${esc(g)}" aria-expanded="${!shut.has(g)}">${ic("chevd","ibx-car")}<span>${esc(g)}</span><span class="c">${n}</span></button></h3>`;
+    const bund=new Map(),rest=[];ps.forEach(p=>{const cp=p.capture&&(S.caps||[]).find(k=>k.id===p.capture&&k.type==="quick");if(cp){if(!bund.has(cp.id))bund.set(cp.id,{cp,list:[]});bund.get(cp.id).list.push(p)}else rest.push(p)});
+    const nIn=[...bund.values()].reduce((a,b)=>a+b.list.length,0);
+    if(bund.size){h+=gHead("Your entries",nIn);if(!shut.has("Your entries"))
       /* one card per thing the owner wrote: their words once, attachments beside them, Revise… on demand, and what the AI made
          of it inside the card (owner, 2026-12-02) */
       [...bund.values()].sort((a,b)=>b.cp.at-a.cp.at).forEach(({cp,list})=>{const busy=S.capBusy===cp.id,open=busy||S.capFixOpen===cp.id;
@@ -3119,7 +3171,9 @@ function pageReview(){
          ${open&&S.sample?`<div class="row capfixrow"><input class="capfix" placeholder="${busy?"Reading it again…":"Tell me what to change, e.g. make that two tasks, the second due Friday"}" ${busy?"disabled":""}>${S.dict?`<button class="lnk" data-act="capmic" title="Dictate a correction">Dictate</button>`:""}<button data-act="capfix" ${busy?"disabled":""}>${list.length&&!busy?"Revise":"Read"}</button>${busy?"":`<button class="lnk" data-act="capfixclose">Cancel</button>`}</div><div class="row" style="gap:var(--s2);flex-wrap:wrap">${fileAddBtns(cp.id)}</div>`:""}
          <div class="caprows">${list.map(p=>propRow(p,tab,sel,true)).join("")}</div>
          ${list.length>1?`<div class="row"><span class="sp"></span><button class="lnk" data-act="capacc">Confirm All ${list.length}</button></div>`:""}</div>`})}
-    ps.length=0;rest.forEach(x=>ps.push(x));if(!rest.length&&bund.size)return fin(h)}
+    const groups=new Map();["Calendar","Email","Sweeps and other","Suggested changes"].forEach(g=>groups.set(g,[]));rest.forEach(p=>groups.get(propGroup(p)).push(p));
+    groups.forEach((a,g)=>{if(!a.length)return;h+=gHead(g,a.length);if(!shut.has(g))h+=a.map(card).join("")});
+    return fin(h)}
   if(grouped){const byd=new Map();ps.forEach(p=>{const k=p.date||"—";if(!byd.has(k))byd.set(k,[]);byd.get(k).push(p)});const dayCards=a=>{let o="";const used=new Set();[["Events","event"],["Tasks","task"],["Notes","note"]].forEach(([l,k])=>{const arr=a.filter(q=>q.kind==="add"&&q.item&&(q.item.kind||"note")===k);if(!arr.length)return;arr.forEach(q=>used.add(q.id));o+=`<div class="panel"><h2>${l} <span class="c">${arr.length}</span></h2>${arr.map(card).join("")}</div>`});return o+a.filter(q=>!used.has(q.id)).map(card).join("")};
     byd.forEach((a,d)=>{h+=`<div class="gt">${esc(d==="—"?d:dlabel(d))} <span class="c">${a.length}</span></div>`+dayCards(a)})}
   else h+=ps.map(card).join("");
@@ -3757,6 +3811,13 @@ document.addEventListener("click",async e=>{
     case'wrahead':S.range='next';location.hash='#day:'+today();break;
     case"ibulk":inboxBulk(el.dataset.v);break;
     case"pacc":acceptProp(el.closest("[data-pid]").dataset.pid);break;
+    case"pdet":{const pid=el.closest("[data-pid]").dataset.pid;S.pOpen=S.pOpen===pid?null:pid;paintContent();break}
+    case"pset":{const p=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid);if(p&&p.item){const f=el.dataset.f,v=el.dataset.v;if(v)p.item[f]=v;else delete p.item[f];if(f==="date"&&v)p.date=v;if(f==="due")delete p.dueGuess;p.edited=true;await save("props",p);paintContent()}break}
+    case"pdone":{const pid=el.closest("[data-pid]").dataset.pid;await acceptProp(pid,true);const p=S.props.find(x=>x.id===pid),x=p&&itemById(p.createdId);
+      if(x&&x.kind==="task"){x.status="done";x.doneAt=localIso();await saveItem(x);toastUndo("Logged as done: “"+String(x.text).slice(0,40)+"”.",async()=>{x.status="open";delete x.doneAt;await saveItem(x);render()})}render();break}
+    case"pmerge":{const p=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid);if(p&&p.item)openPropMerge(p);break}
+    case"prejr":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){p.dismissReason=el.dataset.v;await rejectProp(pid);toast("Dismissed: "+((PDISMISS.find(r=>r[0]===el.dataset.v)||[])[1]||"").toLowerCase()+". The next sweep learns from it.")}break}
+    case"ibxg":{const s=ibxShut(),gname=el.dataset.g;if(s.has(gname))s.delete(gname);else s.add(gname);localStorage.setItem("bj_ibx_shut",JSON.stringify([...s]));paintContent();break}
     case"prej":rejectProp(el.closest("[data-pid]").dataset.pid);break;
     case"pedit":editProp(el.closest("[data-pid]").dataset.pid);break;
     case"acceptall":acceptAll();break;
