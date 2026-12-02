@@ -10,6 +10,8 @@ import * as commands from "./commands";
 import * as tags from "./tags";
 import * as convert from "./convert";
 import * as attention from "./attention";
+import * as search from "./search";
+import * as exportView from "./exportView";
 import { Conversation } from "./assistant";
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
@@ -20,6 +22,9 @@ import { Conversation } from "./assistant";
 (window as unknown as { tabulaConvert: unknown }).tabulaConvert = convert;
 // attention tiles, priority cap and the Waiting for follow-up rule (src/attention.ts)
 (window as unknown as { tabulaAttention: unknown }).tabulaAttention = attention;
+// prefix search (@ # >) and Export This View (src/search.ts, src/exportView.ts)
+(window as unknown as { tabulaSearch: unknown }).tabulaSearch = search;
+(window as unknown as { tabulaExport: unknown }).tabulaExport = exportView;
 
 // development only: /?demo opens the app on made-up sample data, with no sign-in (see src/demo.ts)
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");

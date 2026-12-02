@@ -529,6 +529,7 @@ function pageList(k){
   if(L.tabs){const c={Open:0,Done:0,Dropped:0};all.forEach(i=>c[({open:"Open",done:"Done",dropped:"Dropped"})[i.status||"open"]]++);
     const tab=S.tabs[key]||"Open";items=all.filter(i=>fieldVals(i,"status")[0]===tab);opts={tabs:1,counts:c};
     if(tab==="Open")tail=quietLine([["Done",c.Done,`data-act="tab" data-v="Done"`],["Dropped",c.Dropped,`data-act="tab" data-v="Dropped"`]],` data-vk="${key}"`)}
+  S.exView={key};
   const sub=typeof L.sub==="function"?L.sub():L.sub;
   const tq=k==="notes"?"":[["today","Due today"],["week","This week"],["next","Next week"],["prio","Priorities"],["overdue","Overdue"],["lnext","Next actions"],["lwait","Waiting for"],["lsome","Someday"],["tasks","All tasks"]].map(([v,l])=>{const n=V().filter(LISTS[v].base).filter(i=>v==="tasks"?isOpen(i):true).length;return`<a href="#list:${v}" class="${k===v?"on":""}">${l} <span class="mute">${n}</span></a>`}).join("");
   if(tq)opts.pre=`<div class="seg">${tq}</div>`;
@@ -1182,6 +1183,55 @@ document.addEventListener("contextmenu",e=>{const c=e.target.closest&&e.target.c
 document.addEventListener("mousedown",e=>{if(!(e.target.closest&&e.target.closest("#ctxm")))closeCtx()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeCtx()});
 window.addEventListener("scroll",closeCtx,true);window.addEventListener("resize",closeCtx);
+/* Right-click on a task, note or event row (or Shift+F10 / the Menu key, on a focused or hovered row): the row's actions at the
+   pointer. Nothing new underneath: the selection bar's actions (tselBulk, run through bulkOn), convertItems and the tag picker.
+   When Select is on and the row is ticked, the menu acts on everything ticked. Touch keeps its long press. */
+function closeRowCtx(){const m=document.getElementById("rowctx");if(m)m.remove()}
+function openRowMenu(id,x,y){
+  closeRowCtx();closeCtx();const it=itemById(id);if(!it||it.sensitive)return;
+  const L=tselOn()&&S.tsel.ids[id]?tselItems():[it],tasks=L.every(i=>i.kind==="task"),open=L.every(isOpen),one=L.length===1;
+  const b=(a,l,cls,v)=>`<button data-rm="${a}"${v!=null?` data-v="${esc(v)}"`:""}${cls?` class="${cls}"`:""} role="menuitem">${l}</button>`;
+  let h="";
+  if(tasks&&open)h+=b("move","Move to Today",0,today())+b("move","Move to Tomorrow",0,addDays(today(),1))+b("move","Move to Next Week",0,addDays(weekStart(today()),7))+b("day","Pick a Day…")+`<hr>`
+    +b(it.star?"unstar":"star",it.star?"Remove Priority":"Make Priority")+`<hr>`+b("list","Next Action",0,"next")+b("list","Waiting For",0,"waiting")+b("list","Someday",0,"someday")+`<hr>`;
+  h+=b("tag","Add Tag…");
+  const ks=JOINABLE.filter(k=>!L.every(i=>i.kind===k));
+  if(ks.length)h+=`<hr>`+ks.map(k=>b("conv","Convert to "+kindWord(k),0,k)).join("");
+  if(tasks)h+=`<hr>`+(open?b("done","Done"):b("reopen","Mark Open"));
+  h+=`<hr>`+(tasks&&open?b("drop","Drop","red"):"")+b("archive","Archive","red");
+  const m=document.createElement("div");m.id="rowctx";m.className="menu open";m.setAttribute("role","menu");m.innerHTML=h;document.body.appendChild(m);
+  const r=m.getBoundingClientRect();m.style.left=Math.max(4,Math.min(x,innerWidth-r.width-6))+"px";m.style.top=Math.max(4,Math.min(y,innerHeight-r.height-6))+"px";
+  const btns=()=>[...m.querySelectorAll("button")],first=btns()[0];if(first)first.focus({preventScroll:true});
+  m.addEventListener("keydown",e=>{const B=btns(),i=B.indexOf(document.activeElement);
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();e.stopPropagation();B[(i+(e.key==="ArrowDown"?1:-1)+B.length)%B.length].focus()}
+    else if(e.key==="Escape"||e.key==="Tab"){e.preventDefault();e.stopPropagation();closeRowCtx()}});
+  m.addEventListener("click",async e=>{const o=e.target.closest("[data-rm]");if(!o)return;closeRowCtx();const k=o.dataset.rm,v=o.dataset.v;
+    if(k==="move"||k==="star"||k==="unstar"||k==="list"||k==="done"||k==="drop"||k==="archive")await bulkOn(L,k,v);
+    else if(k==="conv")await bulkOn(L,"convert",v);
+    else if(k==="day")openBulkDay(L);
+    else if(k==="reopen"){for(const i of L)await reopenTask(i);paintContent()}
+    else if(k==="tag"){if(one)openTagPick(it,x,y);else await bulkOn(L,"addcoll")}})}
+document.addEventListener("contextmenu",e=>{const t=e.target;if(!t||!t.closest)return;
+  if(t.closest(".mev"))return;
+  const r=t.closest(".it[data-id]");if(!r){closeRowCtx();return}
+  if(e.pointerType==="touch"||(e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents))return;
+  if(t.closest("input:not([type=checkbox]),textarea,select,a[href],[contenteditable=true],.menu"))return;
+  const it=itemById(r.dataset.id);if(!it||it.sensitive)return;
+  e.preventDefault();
+  if(e.button===0&&!e.clientX&&!e.clientY){const q=r.getBoundingClientRect();openRowMenu(it.id,q.left+24,q.bottom);return}
+  openRowMenu(it.id,e.clientX,e.clientY)});
+document.addEventListener("pointerover",e=>{if(e.pointerType!=="mouse")return;const r=e.target.closest&&e.target.closest("#content .it[data-id]");if(r)S.lastRow=r.dataset.id});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape"&&document.getElementById("rowctx")){e.preventDefault();e.stopPropagation();closeRowCtx();return}
+  if(!(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")))return;
+  const t=e.target;if(t&&(t.tagName==="TEXTAREA"||(t.tagName==="INPUT"&&t.type!=="checkbox")||t.isContentEditable))return;
+  if(document.getElementById("modal").classList.contains("on"))return;
+  const q=id=>id?document.querySelector('#content .it[data-id="'+CSS.escape(id)+'"]'):null;
+  const r=(t&&t.closest&&t.closest(".it[data-id]"))||q(S.lastRow)||document.querySelector("#content .it.sel[data-id]");
+  if(!r||r.dataset.id.startsWith("p:")||!itemById(r.dataset.id))return;
+  e.preventDefault();const b=r.getBoundingClientRect();openRowMenu(r.dataset.id,b.left+24,b.bottom)},true);
+document.addEventListener("mousedown",e=>{if(!(e.target.closest&&e.target.closest("#rowctx")))closeRowCtx()});
+window.addEventListener("scroll",closeRowCtx,true);window.addEventListener("resize",closeRowCtx);
 /* header: back/forward enabled only when there is somewhere to go */
 function updHist(){try{const n=window.navigation;if(!n)return;const b=document.querySelector('#top [data-act="back"]'),f=document.querySelector('#top [data-act="fwd"]');if(b)b.disabled=!n.canGoBack;if(f)f.disabled=!n.canGoForward}catch(e){}}
 function paintTop(){paintTop0();updHist()}
@@ -1557,9 +1607,12 @@ function openMergeItemsMany(L){
     for(const o of others)await mergeItemsInto(keep,o,v,{quiet:true});if(S.tsel)S.tsel.ids={};
     toastUndo("Merged "+others.length+" into “"+shortOf(keep).slice(0,40)+"”.",async()=>{for(const s of snap){upsertLocal("items",s);await save("items",s)}render()})}}
 async function tselPersist(L){const t=Date.now();L.forEach(i=>{i.updated=t;upsertLocal("items",i)});await saveItemsBatch(L);render()}
-function openBulkDay(){const n=tselItems().length;if(!n)return;
+function openBulkDay(L0){const n=(L0||tselItems()).length;if(!n)return;
   openModal(`<h3 style="margin-top:0">Move ${n} task${n>1?"s":""}</h3><div class="f"><label for="bm_d">To day</label><input type="date" id="bm_d" value="${addDays(today(),1)}"></div><div class="row"><button class="pri" id="bm_go">Move</button><button id="bm_c">Cancel</button></div>`);
-  g("bm_c").onclick=closeModal;g("bm_go").onclick=()=>{const d=g("bm_d").value;if(!d)return;closeModal();tselBulk("move",d)}}
+  g("bm_c").onclick=closeModal;g("bm_go").onclick=()=>{const d=g("bm_d").value;if(!d)return;closeModal();if(L0)bulkOn(L0,"move",d);else tselBulk("move",d)}}
+/* run a selection action on given items (the row menu), without touching the selection the person made */
+async function bulkOn(L,v,arg){const prev=S.tsel;S.tsel={on:false,ids:Object.fromEntries(L.map(i=>[i.id,true])),key:prev&&prev.key};
+  try{await tselBulk(v,arg)}finally{if(prev&&prev.on){S.tsel=prev;paintContent()}}}
 /* convert items to another kind (src/convert.ts): fields only the old kind uses are put aside, and come back if the item is
    converted back; a task becomes a note or event on its due day, and a past note or event becomes a task on today. One Undo. */
 async function convertItems(L,to){L=L.filter(i=>i&&JOINABLE.includes(i.kind)&&i.kind!==to);if(!L.length)return;
@@ -2012,6 +2065,7 @@ function pageTag(){const c=tagCat(),id=S.arg,t=c.byId.get(id);
   if(co&&co.note&&!S.tgSet)h+=`<div class="panel mkd">${inlineImgs(mdRender(null,co.note),1)}</div>`;
   if(S.busy)h+=`<p class="mute">⏳ ${esc(S.busy)}</p>`;
   const key=S.view+id; // "coll…" keeps a collection's saved view settings; the header bar's Select matches on it
+  S.exView={key};
   return h+(tselOn()?tselBar(key):"")+itemsView(items,key,"month")}
 function tgMenu(t){const b=(a,l,x)=>`<button data-act="${a}" data-id="${esc(t.id)}" role="menuitem"${x||""}>${l}</button>`;
   return`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(t.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">${b("tgmove","Move To…")}${b("tgnew","New Tag Inside…")}${b("tgrename","Rename…")}${t.legacy&&t.legacy.coll?b("cmergewith","Merge With…"):""}${t.group||(t.legacy&&t.legacy.coll)?`<hr>`+b(t.group?"tgdel":"carch",t.group?"Delete Group…":"Archive",' class="red"'):""}</div></span>`}
@@ -2784,6 +2838,7 @@ function eventsPage(){
   const pid=E.person?(S.people.find(p=>p.name.toLowerCase()===E.person.toLowerCase())||{}).id:null;
   let list=all.filter(i=>(E.range==="all"||(E.range==="upcoming"?i.date>=t:i.date<t))&&(!E.q||(i.text+" "+(i.detail||"")).toLowerCase().includes(E.q.toLowerCase()))&&(!E.person||(pid&&(i.people||[]).includes(pid)))&&(!E.coll||(i.colls||[]).some(c=>cname(c).toLowerCase()===E.coll.toLowerCase()))&&(!E.sphere||i.sphere===E.sphere)&&(!E.type||(E.type==="_guess"?i.etypeAuto:(i.etype||"")===E.type))&&(!E.main||i.main)&&(!E.whose||whoseOf(i)===E.whose));
   const dir=E.range==="past"?-E.dir:E.dir;
+  S.exView={items:list};
   list.sort((a,b)=>dir*(a.date.localeCompare(b.date)||((timeMin(cleanTitle(a).time)??9999)-(timeMin(cleanTitle(b).time)??9999))));
   const gk={day:i=>i.date,week:i=>weekStart(i.date),month:i=>monthOf(i.date),sphere:i=>i.sphere||DEFAULT_SPHERE,type:i=>i.etype||"",person:null};
   const lab={day:k=>natDay(k),week:k=>weekLabel(k),month:k=>{const[y,m]=k.split("-");return MON[+m-1]+" "+y},sphere:k=>k,type:k=>k?etE(k)+" "+etL(k):"Untyped"};
@@ -3021,6 +3076,7 @@ function pageEntity(kind){
   if(x.start)h+=`<p class="mute">${esc(x.start)}${x.end?" → "+esc(x.end):""}</p>`;
   if(x.note)h+=`<div class="panel mkd">${inlineImgs(mdRender(null,x.note),1)}</div>`;
   if(S.busy)h+=`<p class="mute">⏳ ${esc(S.busy)}</p>`;
+  S.exView={key:kind+x.id};
   if(kind==="person"){
     /* On your list / Waiting on them: open tasks on the Waiting for list that name this person are theirs to deliver */
     const sp=ATN.splitPersonTasks(V().filter(i=>i.kind==="task"),x.id),wid=new Set(sp.waitingOnThem.map(i=>i.id)),rest=items.filter(i=>!wid.has(i.id));
@@ -3447,7 +3503,7 @@ function paintTop0(){
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
     +(S.view==="daily"?`<hr>`+mi("setup","Review Today",null,` data-d="${S.date}"`):"")
-    +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(S.view==="coll"?mi("cmergewith","Merge With…"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
+    +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(S.view==="coll"?mi("cmergewith","Merge With…"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+(["list","tag","coll","person","events"].includes(S.view)&&!edOn()?mi("exportview","Export This View…"):"")+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
   paintBnav();
 }
 function route(){
@@ -3470,7 +3526,7 @@ function render(){
 }
 function paintContent(){
   S._tc=null;
-  const c=document.getElementById("content");document.body.dataset.view=S.view;
+  const c=document.getElementById("content");document.body.dataset.view=S.view;S.exView=null;
   if(S.ed&&!edOn())S.ed=null;
   let body="";
   if(!S.ready&&!S.loadErr)body=`<p class="mute">Loading…</p>`;
@@ -3514,6 +3570,9 @@ document.addEventListener("focusin",e=>{if(e.target.dataset&&e.target.dataset.pi
 document.addEventListener("mousedown",e=>{if(!e.target.closest(".pw"))closePick()});
 document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.pick)pickMenu(e.target);
   const t=e.target;
+  if(t.id==="sq"||t.id==="msq"){const P=window.tabulaSearch.parseSearch(t.value);
+    if(P.mode!=="all"){clearTimeout(S.qt);prefixSearch(t,P);return}
+    if(amS&&amS.o.prefix)amClose()}
   if(t.id==="sq"){clearTimeout(S.qt);S.qt=setTimeout(()=>{S.q=t.value.trim();if(S.q){if(S.view!=="search")S.prev=location.hash;if(location.hash!=="#search")location.hash="#search";else paintContent()}else{if(S.view==="search")location.hash=S.prev||"#dash"}},300)}
   if(t.id==="msq"){clearTimeout(S.qt);S.qt=setTimeout(()=>{S.q=t.value.trim();
     if(S.view==="search"){const r=g("sres");if(r)r.innerHTML=searchResults();return}
@@ -3687,9 +3746,7 @@ document.addEventListener("click",async e=>{
     case"tselect":S.tsel=tselOn()?null:{on:true,ids:{},key:S.view==="daily"?"daily":S.view==="list"?"list-"+S.arg:S.view+S.arg};paintContent();break;
     case"tbulk":await tselBulk(el.dataset.v,el.dataset.a);break;
     case"showstart":S.openStart=el.dataset.id;paintContent();if(S.sel)render();setTimeout(()=>{const n=document.querySelector('.exp[data-xid="'+el.dataset.id+'"] input[data-f="start"]');if(n)n.focus()},50);break;
-    case"tgadd":case"tgsph":{const it2=S.items.find(i=>i.id===el.dataset.id);if(!it2)break;const r=el.getBoundingClientRect(),only=act==="tgsph";
-      amOpen({x:r.left,y:r.bottom+4,q:"",input:true,tag:true,rows:q=>{const L=tagRows(q);return only?L.filter(x=>x.sphere):L},
-        pick:async x=>{let tid=x.id;if(x.isNew){tid=await ensureEntity("colls",x.title);S._tc=null}await tagFile(it2,tid)}});break}
+    case"tgadd":case"tgsph":{const it2=S.items.find(i=>i.id===el.dataset.id);if(!it2)break;const r=el.getBoundingClientRect();openTagPick(it2,r.left,r.bottom+4,act==="tgsph");break}
     case"pmigrate":await tagPeopleFromArea();break;
     case"pmigrateno":localStorage.setItem("bj_ptags_no","1");paintContent();break;
     case"ptgadd":{const cl=el.dataset.c==="orgs"?"orgs":"people",p=S[cl].find(x=>x.id===el.dataset.id);if(!p)break;const r=el.getBoundingClientRect();
@@ -3844,6 +3901,7 @@ document.addEventListener("click",async e=>{
     case"pedit":editProp(el.closest("[data-pid]").dataset.pid);break;
     case"acceptall":acceptAll();break;
     case"rejectall":for(const p of S.props.filter(p=>p.status==="pending"))await rejectProp(p.id,1);toast("Rejected");render();break;
+    case"exportview":openExportView();break;case"exvmd":case"exvdl":case"exvcsv":await exportViewDo(act);break;
     case"exportmd":exportMd();break;case"exportzip":exportZip(true);break;case"exportzipt":exportZip(false);break;case"exportjson":exportJson();break;case"snap":snapshot();break;
     case"evsearch":evSearch();break;case"evpull":evPull(el.dataset.nid,el.dataset.t);break;
     case"qadd":{const i=el.closest(".quick").querySelector(".qa");const v=i.value,k=i.dataset.kind;i.value="";if(k)S.addIn=null;if(v.trim()&&S.db)captureToInbox(v.trim(),S.view==="daily"?S.date:today(),i.dataset.sphere||undefined,false,k||undefined);else addQuick(v,undefined,undefined,k||undefined);break}
@@ -4975,6 +5033,34 @@ Pick items that belong. Each line is index|date|text. Return JSON {"matches":[{"
   }catch(e){toast("Sweep failed: "+(e.message||e.code))}
   S.busy="";render();
 }
+/* ---------- prefix search in "Search or ask" (src/search.ts): @ people, # tags and spheres, > pages; the same picker as @ and # in
+   notes. Without a prefix the box works as before. "/" focuses the box. ---------- */
+const PAGE_ICONS={today:"today",inbox:"inbox",review:"review",tasks:"tasks",next:"next",waiting:"waiting",someday:"someday",notes:"notes",people:"people",events:"events",tags:"tag",spheres:"tag",images:"images",settings:"gear",capture:"gear",assistant:"gear"};
+function prefixRows(P){const T=window.tabulaSearch,c=tagCat(),byT=(a,b)=>a.title.localeCompare(b.title);let rows;
+  if(P.mode==="people"){
+    rows=[...S.people.filter(p=>!p.ignored&&p.kind!=="group").map(p=>({k:"person",id:p.id,title:dispName(p),alt:[p.name,...(p.akas||[]),...nicksOf(p)].join(" "),meta:[p.rel,p.company].filter(Boolean).join(" · "),go:"#person:"+p.id})),
+      ...(S.orgs||[]).filter(o=>!o.ignored).map(o=>({k:"person",id:o.id,title:o.name,alt:"",meta:"Organization",go:"#org:"+o.id}))];
+    rows=P.term?T.rankByName(rows,P.term,r=>r.title,r=>r.alt):rows.sort(byT)}
+  else if(P.mode==="tags"){
+    rows=c.tags.filter(t=>t.parent&&!t.archived).map(t=>{const sp=TG.rootOf(t.id,c)===TG.ROOT_SPHERES;return{k:"tag",id:t.id,title:t.name,sphere:sp,meta:TG.pathOf(t.parent,c,false)||(sp?"Sphere":"Tag"),go:(t.legacy&&t.legacy.coll?"#coll:":"#tag:")+t.id}});
+    rows=P.term?T.rankByName(rows,P.term,r=>r.title):rows.sort((a,b)=>(b.sphere?1:0)-(a.sphere?1:0)||byT(a,b))}
+  else rows=T.matchPages(P.term).map(p=>({k:"page",id:p.id,title:p.label,meta:p.act?"Settings":"Page",ic:PAGE_ICONS[p.id]||"view",page:p}));
+  return rows.slice(0,12)}
+function prefixGo(r){const sq=document.getElementById("sq"),mq=document.getElementById("msq");[sq,mq].forEach(n=>{if(n){n.value="";n.blur()}});S.q="";
+  if(r.k!=="page"){location.hash=r.go;return}
+  const p=r.page;if(p.act){const b=document.createElement("button");b.dataset.act=p.act;b.hidden=true;document.body.appendChild(b);b.click();b.remove();return}
+  location.hash=window.tabulaSearch.pageHash(p,today());if(p.id==="spheres")setTimeout(()=>{S.tgCur=TG.ROOT_SPHERES;paintContent()},0)}
+function prefixSearch(inp,P){S.pfx=P;
+  if(amS&&amS.o.prefix&&amS.o.ta===inp){amS.o.q=P.term;amS.rows=prefixRows(P);amS.i=0;amPaint();return}
+  const r=inp.getBoundingClientRect();amOpen({x:r.left,y:r.bottom+4,q:P.term,ta:inp,prefix:true,rows:()=>prefixRows(S.pfx),pick:prefixGo})}
+document.addEventListener("keydown",e=>{if(e.key!=="/"||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
+  const t=e.target;if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable))return;
+  if(document.querySelector("dialog[open]")||document.getElementById("modal").classList.contains("on"))return;
+  const find=()=>["sq","msq"].map(id=>document.getElementById(id)).find(n=>n&&n.offsetParent);
+  let n=find();e.preventDefault();
+  if(n){n.focus();n.select();return}
+  const burger=document.getElementById("sbx");if(burger&&burger.offsetParent)burger.click();
+  setTimeout(()=>{n=find();if(n){n.focus();n.select()}},60)});
 /* ---------- export ---------- */
 function mdAll(){
   const L=["# "+BR().name+" export","Exported "+new Date().toISOString(),""];
@@ -4989,6 +5075,23 @@ function mdAll(){
   return L.join("\n");
 }
 async function saveFile(name,data){if(!S.dl){toast("Downloads not available here");return}try{await S.dl.save({filename:name,data});toast("Saved")}catch(e){if(e.code!=="declined")toast("Download failed: "+e.code)}}
+/* Export This View… (More menu of a list page): exactly the items the page shows with its filters, as Markdown or CSV
+   (src/exportView.ts). The page records what it shows in S.exView when it paints. */
+function exportViewRows(){const v=S.exView;if(!v)return null;
+  const L0=v.items||sortItems(applyFilters(S.base[v.key]||[],v.key).slice(),v.key),L=L0.filter(i=>!i.sensitive&&!i.archivedAt),c=tagCat();
+  return{skip:L0.length-L.length,rows:L.map(i=>{const t=(i.kind||"task")==="task";return{title:(i.kind==="event"?cleanTitle(i).t:i.text)||"",kind:({task:"Task",note:"Note",event:"Event"})[i.kind||"task"],day:i.date||"",due:t?(i.due||""):"",
+    list:t?(LISTNAMES[listOf(i)]||""):"",status:t?fieldVals(i,"status")[0]:"",sphere:sphName(sphereOfIt(i)),
+    tags:tagsOfIt(i).filter(id=>c.byId.has(id)&&TG.rootOf(id,c)!==TG.ROOT_SPHERES).map(id=>TG.pathOf(id,c,false)).filter(Boolean),people:(i.people||[]).map(pname)}})}}
+function openExportView(){const x=exportViewRows();if(!x){toast("Nothing to export on this page.");return}
+  openModal(`<h3 style="margin-top:0">Export This View</h3><p class="mute dsm">${x.rows.length} item${x.rows.length===1?"":"s"} as shown, with the current filters.${x.skip?" "+x.skip+" sensitive left out.":""}</p>
+  <div class="row"><button data-act="exvmd">Copy as Markdown</button><button data-act="exvdl">Download Markdown (.md)</button><button data-act="exvcsv">Download CSV (.csv)</button></div><div class="row"><span class="sp"></span><button id="exv_c">Cancel</button></div>`);
+  g("exv_c").onclick=closeModal}
+async function exportViewDo(act){const x=exportViewRows();closeModal();if(!x)return;const X=window.tabulaExport,title=pageTitle();
+  if(!x.rows.length){toast("Nothing to export: no items match.");return}
+  if(act==="exvmd"){const md=X.buildMarkdown(title,x.rows);try{await navigator.clipboard.writeText(md)}catch(e){const ta=document.createElement("textarea");ta.value=md;document.body.appendChild(ta);ta.select();try{document.execCommand("copy")}catch(e2){}ta.remove()}toast("Copied "+x.rows.length+" item"+(x.rows.length===1?"":"s")+" as Markdown");return}
+  const csv=act==="exvcsv",name=X.exportFilename(title,today(),csv?"csv":"md"),data=csv?X.buildCsv(x.rows):X.buildMarkdown(title,x.rows);
+  if(S.dl){await saveFile(name,data);return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:csv?"text/csv":"text/markdown"}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast("Saved")}
 function exportMd(){saveFile(BR().slug+"-"+today()+".md",mdAll())}
 function exportJson(){saveFile(BR().slug+"-backup-"+today()+".json",JSON.stringify(backupBundle(),null,1))}
 /* ---------- export: a folder of Markdown files (Obsidian-friendly) + images + full JSON backup, as one .zip ---------- */
@@ -5150,7 +5253,7 @@ function mnRows(q,ctx){
   return pool.map(x=>{const t=x.title.toLowerCase();const sc=t.startsWith(ql)?5:t.split(/\s+/).some(w=>w.startsWith(ql))?4:x.alt.includes(ql)?2:t.includes(ql)?1:0;return{x,s:sc?sc+rk(x)+(have.has(x.id)?1:0):0}}).filter(r=>r.s).sort((a,b)=>b.s-a.s).slice(0,12).map(r=>r.x)}
 let amEl=null,amS=null;
 function amClose(){if(amEl){amEl.remove();amEl=null}amS=null}
-function amPaint(){if(!amEl)return;const L=amS.rows;amEl.querySelector(".arl").innerHTML=L.length?L.map((r,n)=>`<div class="ar${n===amS.i?" hl":""}" data-n="${n}"><span class="ak">${ic(r.k==="tag"?(r.isNew?"plus":r.sphere?"tag":"colls"):r.k==="person"?"people":r.k==="coll"?"colls":r.k==="event"?"events":"notes")}</span><span class="at">${esc(r.title)}</span><span class="am mute">${esc(r.meta||"")}</span></div>`).join(""):`<div class="mute" style="padding:var(--s2) var(--s3)">Nothing matches.</div>`}
+function amPaint(){if(!amEl)return;const L=amS.rows;amEl.querySelector(".arl").innerHTML=L.length?L.map((r,n)=>`<div class="ar${n===amS.i?" hl":""}" data-n="${n}"><span class="ak">${ic(r.ic||(r.k==="tag"?(r.isNew?"plus":r.sphere?"tag":"colls"):r.k==="person"?"people":r.k==="coll"?"colls":r.k==="event"?"events":"notes"))}</span><span class="at">${esc(r.title)}</span><span class="am mute">${esc(r.meta||"")}</span></div>`).join(""):`<div class="mute" style="padding:var(--s2) var(--s3)">Nothing matches.</div>`}
 function amOpen(o){amClose();amEl=document.createElement("div");amEl.className="atmenu";amEl.innerHTML=`${o.input?`<input class="ati" placeholder="Search everything…" autocomplete="off">`:""}<div class="arl"></div>`;document.body.appendChild(amEl);
   amS={rows:(o.rows||mnRows)(o.q||"",o.ctx),i:0,o};const r=amEl.getBoundingClientRect();amEl.style.left=Math.max(8,Math.min(o.x,innerWidth-r.width-8))+"px";amEl.style.top=Math.max(8,Math.min(o.y,innerHeight-Math.min(r.height,300)-8))+"px";amPaint();
   const inp=amEl.querySelector(".ati");if(inp){inp.focus();inp.oninput=()=>{amS.rows=(o.rows||mnRows)(inp.value.trim(),o.ctx);amS.i=0;amPaint()};inp.onkeydown=ev=>{amKey(ev)}} /* braces: an on-handler returning false would cancel every keystroke */
@@ -5184,6 +5287,9 @@ function tagRows(q){const c=tagCat(),ql=String(q||"").toLowerCase().trim();
 function tagApply(it,r){if(!it||!r)return false;const same=(it.sphere||DEFAULT_SPHERE)===r.sphere&&JSON.stringify(it.colls||[])===JSON.stringify(r.colls)&&JSON.stringify(TG.tagsOf(it,tagCat()))===JSON.stringify(TG.tagsOf({...it,...r},tagCat()));
   if(same)return false;it.sphere=r.sphere;it.colls=r.colls;it.tags=r.tags;return true}
 async function tagFile(it,tagId){const c=tagCat();if(!it||!c.byId.get(tagId))return;if(tagApply(it,TG.fileTag(it,tagId,c)))await saveItem(it)}
+/* the "+ Tag…" picker (also the row menu's Add Tag…): search, pick, filed through tagFile */
+function openTagPick(it,x,y,only){amOpen({x,y,q:"",input:true,tag:true,rows:q=>{const L=tagRows(q);return only?L.filter(r=>r.sphere):L},
+  pick:async r=>{let tid=r.id;if(r.isNew){tid=await ensureEntity("colls",r.title);S._tc=null}await tagFile(it,tid)}})}
 async function tagUnfile(it,tagId){const c=tagCat();if(!it)return;if(tagApply(it,TG.unfileTag(it,tagId,c)))await saveItem(it)}
 document.addEventListener("input",e=>{const t=e.target;if(!atEligible(t))return;
   const m=t.value.slice(0,t.selectionStart).match(/(^|[\s(])#(?![\s#])([^\n#@\[\]()]{0,30})$/);
