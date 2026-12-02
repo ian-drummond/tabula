@@ -15,13 +15,13 @@ The one living status file. Rewrite at the end of every session that changes cod
 - Working rule added: fix the general logic, not the instance; examples go in `docs/product/capture-examples.md`.
 
 ## In progress
-- **Editing overhaul (2026-12-01, PR #31, open).** Owner approved a mockup: people and collections are now edited on their own page
+- **Inbox on a phone (2026-12-02, owner's request from a screenshot).** Rows are compact: title with time and Mine/Others icon on one line, one line saying where it came from, then always-visible Confirm, Edit and Dismiss (and …). The "Sphere: calendar name, wording like your other items" text is gone. The Edit sheet and other sheet forms stack to one column (they ran off the right edge). Demo data has an event and an email task like the owner's. Editing overhaul PR #31 is merged; next there is organizations, events and the people-review form (roadmap §3).
+- **Editing overhaul (2026-12-01, PR #31, merged).** Owner approved a mockup: people and collections are now edited on their own page
   (Edit → form in place, Cancel and Done in the top bar, Esc cancels), one column with labels above fields, sections Name, About,
   Organizations, Contact, Notes; optional fields behind "+" links (email and phone always show); organizations as two-line entries with
   a Day/Month/Year "How exact" select (organization dates may now be `YYYY-MM`). Merge Into…, This Is Me and Archive… moved to the …
   menu; no emoji on Archive; relationship chips sit inside one field box. Guide updated (`docs/DESIGN.md` › Editing objects). Checked on
-  `/?demo` at desktop and phone width. Merging was blocked in this session (permission rule in roadmap §1 not yet added), so the
-  owner merges #31. Next: organizations, events and the people-review form on the same pattern (roadmap §3).
+  `/?demo` at desktop and phone width. The owner merged it. Next: organizations, events and the people-review form on the same pattern (roadmap §3).
 - **Phone, assistant and capture plan (`docs/product/plan-mobile-and-assistant.md`) is built and live** (pull requests #25 to #28,
   all merged by Claude on 2026-12-01). One commit per step, so any one can be reverted:
   - Quick fixes: dictation keeps what was said at Stop and reports errors; sheets above the drawer and tab bar; Enter makes a new line

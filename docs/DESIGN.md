@@ -60,7 +60,9 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 - Use `100dvh`, not `100vh`, so sheets fit while Safari's bars show.
 - **Gestures** (each has a visible twin): on a task row, swipe right completes, swipe left moves it on (the migrate button), hold
   opens it. On an Inbox row, swipe right confirms, swipe left dismisses, hold opens the … menu, and a tap shows the quick fields
-  (type, day, time, sphere), which are hidden otherwise. More (…) › Swipe Actions on Rows turns swipes off on that device.
+  (type, day, time, sphere) and the quote, which are hidden otherwise. Confirm, Edit and Dismiss are always visible buttons under
+  the row (the swipes are their twins); Snooze and Dismiss and Ignore are in the … menu. A row explains itself in one short line
+  (where it came from); the guesswork behind a sphere is never printed. More (…) › Swipe Actions on Rows turns swipes off on that device.
 
 ## Assistant (Ask)
 
