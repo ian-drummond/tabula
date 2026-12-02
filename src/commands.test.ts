@@ -84,4 +84,19 @@ describe("commands", () => {
     await expect(exec("merge_tasks", { keep_id: "b", drop_id: "b" }, app)).rejects.toThrow();
     await expect(exec("merge_tasks", { keep_id: "b", drop_id: "c" }, app)).rejects.toThrow(/not a task/);
   });
+
+  it("merges two notes or two events, but not a task and not mixed kinds", async () => {
+    const S = app.S as { items: Record<string, unknown>[] };
+    S.items.push({ id: "n1", kind: "note", text: "Garden ideas", date: T, people: [], colls: [] }, { id: "n2", kind: "note", text: "Garden ideas for spring", date: T, people: [], colls: [] });
+    const merged: unknown[][] = [];
+    app.mergeProposalItems = () => ({ title: "Garden ideas for spring", detail: "x", day: T, time: "", sphere: "🏠 Personal" });
+    app.mergeItemsInto = async (...a: unknown[]) => { merged.push(a); };
+    expect(byId("merge_items")?.kind).toBe("risky");
+    expect(preview("merge_items", { keep_id: "n1", drop_id: "n2" }, app).lines).toEqual(["Garden ideas", "Garden ideas for spring"]);
+    await exec("merge_items", { keep_id: "n1", drop_id: "n2" }, app);
+    const [keep, drop, v, o] = merged[0] as [{ id: string }, { id: string }, { title: string }, { quiet: boolean }];
+    expect([keep.id, drop.id, v.title, o.quiet]).toEqual(["n1", "n2", "Garden ideas for spring", true]);
+    await expect(exec("merge_items", { keep_id: "n1", drop_id: "c" }, app)).rejects.toThrow(/two notes or two events/);
+    await expect(exec("merge_items", { keep_id: "a", drop_id: "b" }, app)).rejects.toThrow(/merge_tasks/);
+  });
 });

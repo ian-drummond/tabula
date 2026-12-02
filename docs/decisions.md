@@ -3,6 +3,7 @@ One line per decision, newest first. Rules the code must follow go in AGENTS.md;
 
 | Date | Decision | Detail |
 |---|---|---|
+| 2026-12-02 | Drag-to-link works between any two tasks, notes and events; two notes or two events can also be merged (proposal form first, dropped-on one kept, Undo); a note dropped on an event offers Move Note into Event. Select mode also on Today. | `docs/DESIGN.md` › Merging and linking |
 | 2026-12-02 | Task lists get a Select mode (More menu › Select Tasks) with the Inbox's sticky bar: Done, Move, More (priority, list, sphere, link, merge, drop, archive). Every action has Undo; Merge Selected reuses the drag-to-merge proposal sheet, now for any number of tasks. | `docs/DESIGN.md` › Selecting tasks |
 | 2026-12-02 | Tasks merge or link by dragging one onto another (desktop) or Merge or Link With… in the … menu (the twin, and the only way on a phone). The sheet offers Link or Merge; Merge shows an editable proposal first; the dropped-on task is kept, the other archived, Undo restores both. In the Timeline only the middle half of a row is a target, so reordering still works. | `docs/DESIGN.md` › Merging and linking |
 | 2026-12-02 | Phone Inbox rows show Confirm, Edit and Dismiss as buttons (swipes stay as twins); the row's explanation is one line and never lists why a sphere was guessed; forms in a sheet stack to one column. | `docs/DESIGN.md` › Phone |

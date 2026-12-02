@@ -160,7 +160,7 @@ controls per organization). Applies to people and collections now, and to organi
 - **Rare and destructive actions stay in the More (…) menu**, never in the form: Merge Into…, This Is Me, Archive… (red).
 - The photo is changed from the avatar at the top of the form (Add Photo or Change Photo under it).
 
-## Merging and linking tasks
+## Merging and linking
 
 - **Drag a task onto another** (a mouse or trackpad; the whole row is the target) and a sheet asks: **Link Them** (both stay, each
   shows on the other's page) or **Merge…**. In the Timeline layout only the middle half of a row is a target; the top and bottom
@@ -170,7 +170,11 @@ controls per organization). Applies to people and collections now, and to organi
 - **Merge shows the result first**: a plain form with the proposed title, details (both, kept apart), day (the soonest of the open
   ones), sphere and priority. Confirm with **Merge Tasks** (the one primary button). The task dropped on is kept; the other is
   archived, so Undo brings both back. People, events, collections, links and history from both are kept.
-- Both are commands (`link_items`, `merge_tasks`), so the assistant can do the same.
+- **Notes and events work the same way.** Any two tasks, notes or events can be linked (a task dropped on an event just links; the
+  sheet then offers Link Them only). Two notes, or two events, can also be merged, with the same proposal form (title, time for
+  events, details from both, day, sphere). A note dropped on an event offers **Move Note into Event**, which adds the note's text to
+  the event's details and archives the note. Merge or Link With… is in every task, note and event's … menu.
+- All of it is available as commands (`link_items`, `merge_tasks`, `merge_items`), so the assistant can do the same.
 
 ## Selecting tasks
 

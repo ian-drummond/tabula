@@ -247,6 +247,20 @@ export const COMMANDS: Command[] = [
     },
   },
   {
+    id: "merge_items", title: "Merge two notes or two events", kind: "risky",
+    description: "Merge one note into another note, or one event into another event (for tasks use merge_tasks). keep_id stays; drop_id is archived. People, collections and links of both are kept. Title, details, day and time are proposed from the two unless you give them.",
+    input: { type: "object", properties: { keep_id: str("The note or event that stays."), drop_id: str("The one folded into it."), title: str("The merged title."), detail: str("The merged details (Markdown)."), date: str("The day. " + DATE) }, required: ["keep_id", "drop_id"] },
+    touches: (a, app) => [["items", a.keep_id], ["items", a.drop_id], ...app.V().filter((i: any) => (i.related || []).includes(a.drop_id) || (i.events || []).includes(a.drop_id)).map((i: any) => ["items", i.id] as [string, string])],
+    async run(a, app) {
+      if (a.keep_id === a.drop_id) throw new Error("Pick two different items");
+      const keep = needItem(app, a.keep_id), drop = needItem(app, a.drop_id);
+      if (keep.kind !== drop.kind || keep.kind === "task") throw new Error("Pick two notes or two events (merge_tasks is for tasks)");
+      const p = app.mergeProposalItems(keep, drop);
+      await app.mergeItemsInto(keep, drop, { title: a.title || p.title, detail: a.detail ?? p.detail, day: a.date || p.day, time: p.time, sphere: p.sphere }, { quiet: true });
+      return { summary: "Merged " + label(drop) + " into " + label(keep) };
+    },
+  },
+  {
     id: "apply_changes", title: "Several changes at once", kind: "risky",
     description: "Make several changes in one step (for example, processing the Inbox: confirm some proposals, dismiss others; or moving several tasks). The owner sees the whole list and confirms once. Each change names another command and its arguments.",
     input: { type: "object", properties: { summary: str("One line saying what this does."), changes: { type: "array", items: { type: "object", properties: { command: str("A change command's name."), args: { type: "object" } }, required: ["command", "args"] } } }, required: ["summary", "changes"] },
