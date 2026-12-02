@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   buildCatalog, tagsOf, hasTag, tagsUnder, withTag, findTag, toLegacy, pathOf, ancestors, descendants, rulesFor, catalogText,
-  sphereTagId, ROOT_SPHERES, ROOT_COLLS, counts, moveProblem, placeRecords, keywordTags, signalTag, sphereChoices, resolveSphere, sphereOfTags, storedTags, type Catalog, type TagRec,
+  sphereTagId, ROOT_SPHERES, ROOT_COLLS, counts, moveProblem, placeRecords, keywordTags, signalTag, sphereChoices, resolveSphere, sphereOfTags, storedTags, hydrate, itemRecord, type Catalog, type TagRec,
 } from "./tags";
 
 const SPH = ["💼 Veracross", "🎓 Gordon College", "🏕️ Asbury Grove", "📚 Core Homeschool Learning", "🏠 Personal"];
@@ -40,6 +40,34 @@ describe("tags read layer", () => {
     const it0 = { sphere: "💼 Veracross", colls: [] as string[], tags: storedTags({ sphere: "🎓 Gordon College", colls: ["c2"] }, c) };
     expect(tagsOf(it0, c)).toEqual([sphereTagId("💼 Veracross")]);
     expect(toLegacy(storedTags({ sphere: "🏕️ Asbury Grove", colls: ["c-shows", "c-gone"] }, c), c)).toEqual({ sphere: "🏕️ Asbury Grove", colls: ["c-shows", "c-gone"] });
+  });
+
+  it("stores items without colls and reads them back losslessly (step 5b)", () => {
+    const c = cat();
+    const it0 = { id: "i1", sphere: "🎓 Gordon College", colls: ["c2", "c-gone"], text: "x" };
+    const rec = itemRecord(it0, c);
+    expect("colls" in rec).toBe(false);
+    expect(rec.sphere).toBe("🎓 Gordon College");
+    const back: Record<string, unknown> = { ...rec };
+    expect(hydrate(back, c)).toBe(true);
+    expect(back.colls).toEqual(["c2", "c-gone"]);
+    expect(tagsOf(back, c)).toEqual(tagsOf(it0, c));
+    // an item never read back is still saved with its collections
+    expect(itemRecord({ sphere: "🏠 Personal", tags: [sphereTagId("🏠 Personal"), "c2"] }, c).tags).toEqual([sphereTagId("🏠 Personal"), "c2"]);
+    // an old record with colls is left alone
+    const old = { sphere: "🏠 Personal", colls: ["c-shows"], tags: ["c2"] };
+    expect(hydrate(old, c)).toBe(false);
+    expect(old.colls).toEqual(["c-shows"]);
+  });
+
+  it("a group read before the tag list loads is sorted out on the second read", () => {
+    const early = cat(), it1: { tags: string[]; colls?: string[] } = { tags: [sphereTagId("🏠 Personal"), "c2", "t-fam"] };
+    hydrate(it1, early);
+    expect(it1.colls).toEqual(["c2", "t-fam"]); // unknown yet: kept, not dropped
+    const late = buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [{ id: "c2", name: "Reading" }],
+      records: [{ id: "t-fam", group: true, name: "Family", branch: ROOT_SPHERES, parent: sphereTagId("🏠 Personal") }] });
+    expect(toLegacy(it1.tags, late).colls).toEqual(["c2"]);
+    expect(itemRecord({ ...it1, colls: ["c2"] }, late).tags).toEqual([sphereTagId("🏠 Personal"), "c2", "t-fam"]);
   });
 
   it("filters include tags below a branch unless exact", () => {

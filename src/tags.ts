@@ -141,6 +141,24 @@ export function storedTags(it: Item, cat: Catalog): string[] {
   }
   return out;
 }
+/* tags step 5b: an item is stored with its collections only in `tags` (no `colls`). On load it gets `colls` back for the code
+   that still reads it; ids the catalog doesn't know yet count as collections, so nothing is dropped while tags are loading (a
+   group is sorted out when the tags arrive: call again). `sphere` is still stored; it's filled from the tags only if missing. */
+export function hydrate(it: Item, cat: Catalog): boolean {
+  if (!Array.isArray(it.tags)) return false;
+  const l = toLegacy(it.tags.filter((x) => typeof x === "string"), cat);
+  let did = false;
+  if (it.colls === undefined) { it.colls = l.colls; did = true; }
+  if (it.sphere === undefined && it.tags.some((x) => typeof x === "string" && cat.byId.get(x)?.legacy?.sphere)) { it.sphere = l.sphere; did = true; }
+  return did;
+}
+/* what an item is stored as: everything but `colls`, with the full tag list */
+export function itemRecord<T extends Item>(it: T, cat: Catalog): Omit<T, "colls"> & { tags: string[] } {
+  const src: T = it.colls === undefined && Array.isArray(it.tags) ? { ...it } : it;
+  if (src !== it) hydrate(src, cat); // never saved without its collections having been read back first
+  const { colls: _c, ...rest } = it;
+  return { ...rest, tags: storedTags(src, cat) };
+}
 /* the sphere a set of tags points to: the first tag that is a sphere, or sits under one (people tagged Family → Personal) */
 export function sphereOfTags(ids: string[], cat: Catalog): string | null {
   for (const id of ids || []) for (const x of [id, ...ancestors(id, cat)]) { const s = cat.byId.get(x)?.legacy?.sphere; if (s) return s; }

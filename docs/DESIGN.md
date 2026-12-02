@@ -204,7 +204,7 @@ the sidebar; the Collections page is still there, one click away (the Collection
 - **Drag and drop:** drop on the middle of a tag to move inside it, on its top or bottom edge to reorder. Dropping a collection on
   another collection asks first: Move Inside (primary) or Merge…. Every move ends with Undo. A tag stays in its own branch until
   the tags migration; the toast says so.
-- **Select** gives the sticky bar: Move To… (primary), Merge… (two or more collections), Cancel.
+- **Select** gives the sticky bar; its More menu holds Move To… and Merge… (two or more collections).
 - **New Tag** (the top bar's New) asks for a name, where it goes, and its type: a sphere or collection (items can be filed in it)
   or a group (organizes the tags inside it). Spheres are capped at 12; groups are not.
 - **Groups only organize for now.** Items can't be filed under a group until tags step 5b; filters and counts already include
@@ -231,7 +231,7 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   one metadata line ("2 tasks, 1 note · latest Fri, Dec 4 · Dynamic"). No emoji, no second New button (the top bar has New
   Collection). Archived collections are a quiet count at the end.
 - **More (…) › Select Collections** works like Select Tasks: a tap toggles a row; the sticky bar holds Select all, a count,
-  **Merge…** (the primary button, once two are picked), More (Archive and Delete, in red) and Cancel. Each ends with Undo.
+  More (Merge…, once two are picked; Archive and Delete, in red) and Cancel. Each ends with Undo.
 - **Drag a collection onto another** (mouse or trackpad) to merge them; the one dropped on keeps its name by default. The twin is
   **Merge With…** in a row's … menu and in a collection page's More menu.
 - **Merging shows the choice first:** the collections, a Name field (any of their names, or a new one) and How: **One
@@ -247,14 +247,15 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
 - **More (…) › Select Tasks** on a task list or on Today (Select all takes the day's open tasks), and **Select Items** on Notes
   ("Select Notes"), collection pages and person pages, turns each row's lead into a checkbox; a tap anywhere on the row toggles it.
   Nothing is added to the page until you ask for it. Collections have their own Select Collections (see Collections).
-- A **sticky bar** (the Inbox's bulk bar, same component) holds Select all and a count, then the actions, then Cancel. The action
-  buttons appear once something is selected.
-- **All tasks selected:** **Done** (the one primary button), **Move** (Today, Tomorrow, Next Week, Pick a Day…) and **More**
-  (Make or Remove Priority; Next Action, Waiting For, Someday; Add to Collection…; Remove from this collection, on a collection
-  page; a sphere; Link Selected; Merge Selected…; and Drop, Archive and Delete in red).
-- **Notes, events or a mix selected:** **Add to Collection…** is the primary button (pick one, or type a name to start one);
-  More holds Remove from this collection, a sphere, Link Selected, Merge Selected… (one kind at a time: tasks, notes or events;
-  the proposal sheet first), Archive and Delete.
+- A **sticky bar** (the Inbox's bulk bar, same component) holds Select all and a count, then **More ▾** and **Cancel**, both as
+  text links, not buttons. Every action is in the More menu, which appears once something is selected (owner, 2026-12-02: a few
+  action buttons beside a More menu looked random). This holds on every selection bar: tasks, items, collections and tags.
+- **All tasks selected:** More holds Done; Move to Today, Tomorrow, Next Week, a Day…; Make or Remove Priority; Next Action,
+  Waiting For, Someday; Add to Collection…; Remove from this collection, on a collection page; a sphere; Link Selected; Merge
+  Selected…; and Drop, Archive and Delete in red.
+- **Notes, events or a mix selected:** More holds Add to Collection… (pick one, or type a name to start one), Remove from this
+  collection, a sphere, Link Selected, Merge Selected… (one kind at a time: tasks, notes or events; the proposal sheet first),
+  Archive and Delete.
 - Every action ends with a toast and **Undo**. Delete is soft: Archived › Deleted restores for 30 days.
 - Task actions are already commands (`complete_task`, `move_task`, `set_priority`, `set_task_list`, `drop_task`, `archive_item`,
   `link_items`, `merge_tasks`, `merge_items`), so the assistant can do the same to many items through `apply_changes`.

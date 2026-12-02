@@ -18,7 +18,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - On the iPhone: Share › Add to Home Screen, so the app opens full screen.
 
 ## 2. Next product work (in order)
-0. Tags (`docs/product/plan-tags.md`, approved 2026-12-02): steps 1 to 4, organizations' tags and 5a done; guide (step 6) done; left: 5b around 2026-12-09 (a reminder is set; read tags first, stop writing `sphere`/`colls`, backup first; ask the owner), Needs a look in the tag manager, rules editing, filing items under groups.
+0. Tags (`docs/product/plan-tags.md`, approved 2026-12-02): steps 1 to 4, organizations' tags and 5a done; all steps done (5b reshaped). Left: Needs a look in the tag manager, rules editing, filing items under groups.
 1. Phase 0: remove leftover old-name mentions (README `tabula-data`, preview URL).
 2. 2.2 more tests: `firstJson`, `importZip.ts`, the `db` adapter, the backup format (`npm test` exists; dictation and commands are covered).
 3. 1.1 Automatic backup to a private GitHub repo, with a tested restore.

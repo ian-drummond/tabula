@@ -248,9 +248,10 @@ built from the app's existing pieces: the header bar, standard rows, Select and 
 
    The old fields stay, kept in step for a week, so rollback is a switch. Add a database index on `data->'tags'`.
 5. **Split in two.** 5a, done 2026-12-02: organizations carry tags, and every item save stores the full tag list (`storedTags`)
-   beside `sphere` and `colls`. One writer happens at `save()`, not by rewriting the ~90 places that set those fields. 5b, about a
-   week later so every device runs the new code: at load, items with `tags` get `sphere` and `colls` from them; saves stop writing
-   the old fields; one backfill save of every item, with a backup first. Original plan: **Cleanup.** Remove the old fields, `SPHERES`, the `records.sphere` column, the c-shows special case (it becomes a tag with
+   beside `sphere` and `colls`. One writer happens at `save()`, not by rewriting the ~90 places that set those fields. 5b, done the same day
+   (owner: one user, no wait): saves stop writing `colls`; on load, items get `colls` back from `tags`. `sphere` stays stored (the
+   sphere tag id comes from its name, so the name keeps renames lossless) and there is no backfill: each item converts when saved.
+   Planned then: Original plan: **Cleanup.** Remove the old fields, `SPHERES`, the `records.sphere` column, the c-shows special case (it becomes a tag with
    keywords), and the old `ctype`. Old backups still import through a shim.
 6. **Done 2026-12-02. Guide.** Also built: the sidebar's Spheres section follows the tree. Original plan: Update `docs/DESIGN.md` (the tag manager, the details panel for tags, picker, `#`, the tree in the sidebar) and the decisions log.
 
@@ -267,4 +268,4 @@ Roughly: steps 1, 2b and 3 are the large ones; 2 is medium; 4 to 6 are small but
 6. **Library › Tags** is the page's name.
 7. **Status, list, priority and mine-or-others stay fields.**
 
-Steps 1 to 4 and 6 are built, plus organizations' tags and step 5a. Next: step 5b (about 2026-12-09; ask the owner first).
+All steps are built (5b reshaped: `sphere` stays stored, `colls` is gone from storage). Left: Needs a look, rules editing, filing items under groups.
