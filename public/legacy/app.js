@@ -2199,7 +2199,7 @@ async function autoTag(it){
   }
   if(it.sensitive===undefined&&!it.sensSet&&it.kind==="note"){const w=sensWhy(it);if(w){it.sensitive=true;it.sensWhy="the text mentions "+w+" (flagged automatically)";added.push("🔒 sensitive")}}
   if(pctx.unresolved.length)setTimeout(()=>resolveAmbig(it,pctx.unresolved),400);
-  if(added.length){await saveItem(it);toast("Tagged: "+added.slice(0,4).join(", ")+(added.length>4?" +"+(added.length-4):""),4000);paintContent()}
+  if(added.length){await saveItem(it);toast("Tagged: "+added.slice(0,4).join(", ")+(added.length>4?" +"+(added.length-4):""),4000);render()} /* render waits while you type */
 }
 /* ---------- archive, confirm, tabs, tint, sensitivity, picker, people review ---------- */
 const MONTHS_L=["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -4804,10 +4804,10 @@ function mnRows(q,ctx){
   return pool.map(x=>{const t=x.title.toLowerCase();const sc=t.startsWith(ql)?5:t.split(/\s+/).some(w=>w.startsWith(ql))?4:x.alt.includes(ql)?2:t.includes(ql)?1:0;return{x,s:sc?sc+rk(x)+(have.has(x.id)?1:0):0}}).filter(r=>r.s).sort((a,b)=>b.s-a.s).slice(0,12).map(r=>r.x)}
 let amEl=null,amS=null;
 function amClose(){if(amEl){amEl.remove();amEl=null}amS=null}
-function amPaint(){if(!amEl)return;const L=amS.rows;amEl.querySelector(".arl").innerHTML=L.length?L.map((r,n)=>`<div class="ar${n===amS.i?" hl":""}" data-n="${n}"><span class="ak">${ic(r.k==="person"?"people":r.k==="coll"?"colls":r.k==="event"?"events":"notes")}</span><span class="at">${esc(r.title)}</span><span class="am mute">${esc(r.meta||"")}</span></div>`).join(""):`<div class="mute" style="padding:var(--s2) var(--s3)">Nothing matches.</div>`}
+function amPaint(){if(!amEl)return;const L=amS.rows;amEl.querySelector(".arl").innerHTML=L.length?L.map((r,n)=>`<div class="ar${n===amS.i?" hl":""}" data-n="${n}"><span class="ak">${ic(r.k==="tag"?(r.isNew?"plus":r.sphere?"tag":"colls"):r.k==="person"?"people":r.k==="coll"?"colls":r.k==="event"?"events":"notes")}</span><span class="at">${esc(r.title)}</span><span class="am mute">${esc(r.meta||"")}</span></div>`).join(""):`<div class="mute" style="padding:var(--s2) var(--s3)">Nothing matches.</div>`}
 function amOpen(o){amClose();amEl=document.createElement("div");amEl.className="atmenu";amEl.innerHTML=`${o.input?`<input class="ati" placeholder="Search everything…" autocomplete="off">`:""}<div class="arl"></div>`;document.body.appendChild(amEl);
-  amS={rows:mnRows(o.q||"",o.ctx),i:0,o};const r=amEl.getBoundingClientRect();amEl.style.left=Math.max(8,Math.min(o.x,innerWidth-r.width-8))+"px";amEl.style.top=Math.max(8,Math.min(o.y,innerHeight-Math.min(r.height,300)-8))+"px";amPaint();
-  const inp=amEl.querySelector(".ati");if(inp){inp.focus();inp.oninput=()=>{amS.rows=mnRows(inp.value.trim(),o.ctx);amS.i=0;amPaint()};inp.onkeydown=ev=>amKey(ev)}
+  amS={rows:(o.rows||mnRows)(o.q||"",o.ctx),i:0,o};const r=amEl.getBoundingClientRect();amEl.style.left=Math.max(8,Math.min(o.x,innerWidth-r.width-8))+"px";amEl.style.top=Math.max(8,Math.min(o.y,innerHeight-Math.min(r.height,300)-8))+"px";amPaint();
+  const inp=amEl.querySelector(".ati");if(inp){inp.focus();inp.oninput=()=>{amS.rows=(o.rows||mnRows)(inp.value.trim(),o.ctx);amS.i=0;amPaint()};inp.onkeydown=ev=>amKey(ev)}
   amEl.addEventListener("mousedown",ev=>{ev.preventDefault();const row=ev.target.closest(".ar");if(row)amPick(+row.dataset.n)})}
 function amKey(e){if(!amS)return false;const L=amS.rows;
   if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();e.stopPropagation();if(L.length){amS.i=(amS.i+(e.key==="ArrowDown"?1:-1)+L.length)%L.length;amPaint()}return true}
@@ -4820,12 +4820,31 @@ function caretXY(ta){const d=document.createElement("div"),cs=getComputedStyle(t
 const atEligible=t=>t&&t.tagName==="TEXTAREA"&&(t.closest(".nedit")||t.dataset.f==="detail"||t.dataset.f==="summary");
 document.addEventListener("input",e=>{const t=e.target;if(!atEligible(t))return;
   const m=t.value.slice(0,t.selectionStart).match(/(^|[\s(])@([^\n@\[\]()]{0,30})$/);
-  if(!m){if(amS&&amS.o.ta===t)amClose();return}
+  if(!m){if(amS&&amS.o.ta===t&&!amS.o.tag)amClose();return}
   const q=m[2],ctx=(()=>{const x=t.closest("[data-xid]");return x?S.items.find(i=>i.id===x.dataset.xid)||null:null})();
-  if(amS&&amS.o.ta===t){amS.o.q=q;amS.rows=mnRows(q,ctx);amS.i=0;amPaint();return}
-  const{x,y}=caretXY(t);amOpen({x,y,q,ctx,ta:t,pick:async r=>{const start=t.selectionStart-q.length-1,ins="@["+r.title.replace(/[\[\]]/g,"")+"]("+r.k+":"+r.id+") ";
+  if(amS&&amS.o.ta===t&&!amS.o.tag){amS.o.q=q;amS.rows=mnRows(q,ctx);amS.i=0;amPaint();return}
+  const{x,y}=caretXY(t);amOpen({x,y,q,ctx,ta:t,pick:async r=>{const start=t.value.lastIndexOf("@",t.selectionStart-1),ins="@["+r.title.replace(/[\[\]]/g,"")+"]("+r.k+":"+r.id+") ";
     t.value=t.value.slice(0,start)+ins+t.value.slice(t.selectionStart);const pos=start+ins.length;t.focus();t.setSelectionRange(pos,pos);t.dispatchEvent(new Event("input",{bubbles:true}));t.dispatchEvent(new Event("change",{bubbles:true}));
     setTimeout(async()=>{const it=ctx&&S.items.find(i=>i.id===ctx.id);if(it)await mnAssoc(it,r.k,r.id)},60)}})},true);
+/* # in text: the tag picker. Spheres and collections can be picked (groups only organize until the tags migration); a name
+   that matches nothing offers a new collection. Picking files the item there: a sphere replaces the item's sphere (one per item),
+   a collection is added. */
+function tagRows(q){const c=tagCat(),ql=String(q||"").toLowerCase().trim();
+  const pool=c.tags.filter(t=>t.parent&&!t.archived&&!t.group).map(t=>({k:"tag",id:t.id,title:t.name,meta:TG.pathOf(t.parent,c,false)||c.byId.get(TG.rootOf(t.id,c)).name,sphere:!!(t.legacy&&t.legacy.sphere)}));
+  const rows=ql?pool.map(x=>{const n=x.title.toLowerCase(),s=n.startsWith(ql)?3:n.split(/\s+/).some(w=>w.startsWith(ql))?2:n.includes(ql)?1:0;return{x,s}}).filter(r=>r.s).sort((a,b)=>b.s-a.s||a.x.title.localeCompare(b.x.title)).map(r=>r.x):pool.slice().sort((a,b)=>(b.sphere?1:0)-(a.sphere?1:0)||a.title.localeCompare(b.title));
+  const out=rows.slice(0,12);if(ql&&!pool.some(x=>x.title.toLowerCase()===ql))out.push({k:"tag",id:"",title:q.trim(),meta:"New collection",isNew:true});return out}
+async function tagFile(it,tagId){const c=tagCat(),t=c.byId.get(tagId);if(!it||!t)return;
+  if(t.legacy&&t.legacy.sphere){if((it.sphere||DEFAULT_SPHERE)!==t.legacy.sphere){it.sphere=t.legacy.sphere;await saveItem(it)}}
+  else if(t.legacy&&t.legacy.coll){if(!(it.colls||[]).includes(t.id)){it.colls=[...(it.colls||[]),t.id];await saveItem(it)}}}
+document.addEventListener("input",e=>{const t=e.target;if(!atEligible(t))return;
+  const m=t.value.slice(0,t.selectionStart).match(/(^|[\s(])#(?![\s#])([^\n#@\[\]()]{0,30})$/);
+  if(!m){if(amS&&amS.o.ta===t&&amS.o.tag)amClose();return}
+  const q=m[2],ctx=(()=>{const x=t.closest("[data-xid]");return x?S.items.find(i=>i.id===x.dataset.xid)||null:null})();
+  if(amS&&amS.o.ta===t&&amS.o.tag){amS.o.q=q;amS.rows=tagRows(q);amS.i=0;amPaint();return}
+  const{x,y}=caretXY(t);amOpen({x,y,q,ctx,ta:t,tag:true,rows:tagRows,pick:async r=>{let id=r.id;if(r.isNew){id=await ensureEntity("colls",r.title);S._tc=null}
+    const nm=r.title.replace(/[\[\]]/g,""),start=t.value.lastIndexOf("#",t.selectionStart-1),ins="#["+nm+"](tag:"+id+") ";
+    t.value=t.value.slice(0,start)+ins+t.value.slice(t.selectionStart);const pos=start+ins.length;t.focus();t.setSelectionRange(pos,pos);t.dispatchEvent(new Event("input",{bubbles:true}));t.dispatchEvent(new Event("change",{bubbles:true}));
+    setTimeout(async()=>{const it=ctx&&S.items.find(i=>i.id===ctx.id);if(it)await tagFile(it,id)},60)}})},true);
 document.addEventListener("keydown",e=>{if(amS&&amS.o.ta&&e.target===amS.o.ta)amKey(e)},true);
 document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&&!e.target.closest(".mncard"))amClose()},true);
 /* hover card */
@@ -4963,8 +4982,11 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
   new MutationObserver(()=>{if(cur&&!document.contains(cur)){hide()}}).observe(document.body,{childList:true,subtree:true});
 })();
 /* ---------- markdown (all long text is Markdown; legacy • bullets still render as lists) ---------- */
-const MN_RX=/(@\[[^\]]+\]\((?:person|event|coll|item):[^)\s]+\))/;
-const mnHtml=m=>{const x=m.match(/^@\[([^\]]+)\]\((person|event|coll|item):([^)\s]+)\)$/);return x?`<a class="tl mn" data-mn="${esc(x[2]+":"+x[3])}" data-go="${esc(x[2]+":"+x[3])}">${esc(x[1])}</a>`:esc(m)};
+const MN_RX=/(@\[[^\]]+\]\((?:person|event|coll|item):[^)\s]+\)|#\[[^\]]+\]\(tag:[^)\s]+\))/;
+/* a #tag link shows the tag's current name (it is stored by id, so a rename never breaks it); a click opens the tag */
+const tagHtml=m=>{const x=m.match(/^#\[([^\]]+)\]\(tag:([^)\s]+)\)$/);if(!x)return esc(m);const t=tagCat().byId.get(x[2]);
+  return`<a class="tl mn tagmn" data-act="tgdo" data-id="${esc(x[2])}" title="${esc(t?TG.pathOf(t.id,tagCat()):"This tag no longer exists")}">#${esc(t?t.name:x[1])}</a>`};
+const mnHtml=m=>{if(m[0]==="#")return tagHtml(m);const x=m.match(/^@\[([^\]]+)\]\((person|event|coll|item):([^)\s]+)\)$/);return x?`<a class="tl mn" data-mn="${esc(x[2]+":"+x[3])}" data-go="${esc(x[2]+":"+x[3])}">${esc(x[1])}</a>`:esc(m)};
 function mdInline(it,s){
   const h=String(s).split(MN_RX).map((seg,i)=>i%2?mnHtml(seg):(it?linkTerms(it,seg):esc(seg))).join("");
   return h.split(/(<[^>]+>)/).map((p,i)=>i%2?p:p
@@ -4980,7 +5002,7 @@ function mdInline(it,s){
 try{S.mdMode=localStorage.getItem("tabula_mdmode")||"formatted"}catch(e){S.mdMode="formatted"}
 function mdStart(id,val,store){if(store&&id&&store[id]!==undefined)return!!store[id];return S.mdMode!=="markdown"&&!!String(val||"").trim()}
 function mdTitle(it,raw){return S.mdMode==="markdown"?linkTerms(it,raw):mdInline(it,raw)}
-const mdStrip=s=>String(s||"").replace(/@\[([^\]]+)\]\([^)\s]*\)/g,"@$1").replace(/\[([^\]]+)\]\((https:[^)\s]+)\)/g,"$1").replace(/\*\*|~~|`/g,"").replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g,"$1$2");
+const mdStrip=s=>String(s||"").replace(/@\[([^\]]+)\]\([^)\s]*\)/g,"@$1").replace(/#\[([^\]]+)\]\(tag:[^)\s]*\)/g,"#$1").replace(/\[([^\]]+)\]\((https:[^)\s]+)\)/g,"$1").replace(/\*\*|~~|`/g,"").replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g,"$1$2");
 function mdBar(on){return`<div class="mdbar"><button type="button" class="mdtog" data-act="mdtog" title="Switch between the Markdown text and the formatted view">${on?"Markdown":"Formatted"}</button></div>`}
 function mdRender(it,src){
   const L=String(src||"").replace(/\r/g,"").split("\n"),out=[],st=[];let para=[],quote=[];
@@ -5009,7 +5031,7 @@ function mdRender(it,src){
     if(st.length&&/^\s+\S/.test(l)){out.push("<br>"+mdInline(it,l.trim()));continue}
     fq();cl(0);para.push(l)}
   fp();fq();cl(0);return out.join("")}
-const mdPlain=s=>String(s||"").replace(/@\[([^\]]+)\]\([^)\s]*\)/g,"@$1").replace(/^\s*(#{1,4}\s+|[-*+•]\s+|\d+[.)]\s+|>\s?)/gm,"").replace(/\*\*|~~|`/g,"");
+const mdPlain=s=>String(s||"").replace(/@\[([^\]]+)\]\([^)\s]*\)/g,"@$1").replace(/#\[([^\]]+)\]\(tag:[^)\s]*\)/g,"#$1").replace(/^\s*(#{1,4}\s+|[-*+•]\s+|\d+[.)]\s+|>\s?)/gm,"").replace(/\*\*|~~|`/g,"");
 function mdField(id,val,minh){const on=mdStart(null,val);return`<div class="mdwrap">${mdBar(on)}<textarea id="${id}" style="min-height:${minh||56}px" ${on?"hidden":""}>${esc(val||"")}</textarea><div class="mdp mkd" ${on?"":"hidden"}>${on?inlineImgs(mdRender(null,val),1):""}</div></div>`}
 function mdToggle(el){
   const w=el.closest(".mdwrap");if(!w)return;

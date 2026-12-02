@@ -225,8 +225,8 @@ built from the app's existing pieces: the header bar, standard rows, Select and 
    editing and shortcuts. Original plan: Add the `tags` records, rules, shortcuts, the picker and `#`, and Library › Tags (Tree
    and Table first; Columns and Map next). Make spheres and collections editable there. It writes to the old fields through an
    adapter until step 4.
-2b. **Tag manager, the rest.** Done 2026-12-02: shortcuts, Columns and Map layouts, the details panel, keyboard. Left: the tag
-   picker and `#` in text (next), Needs a look. Rules editing waits for the migration (a branch's rule can't change while items
+2b. **Tag manager, the rest.** Done 2026-12-02: shortcuts, Columns and Map layouts, the details panel, keyboard. `#` in text done the same day. Left:
+   one tag picker in the item editor (replacing the separate Sphere select and Collections picker), Needs a look. Rules editing waits for the migration (a branch's rule can't change while items
    still store one sphere).
 3. **AI on the catalog.** Prompts use the catalog; answers are checked against it; signals replace the keyword regexes, the
    calendar and domain maps, and the person areas.
@@ -253,4 +253,4 @@ Roughly: steps 1, 2b and 3 are the large ones; 2 is medium; 4 to 6 are small but
 6. **Library › Tags** is the page's name.
 7. **Status, list, priority and mine-or-others stay fields.**
 
-Step 1 (the read layer) and the first part of step 2 (tag store and tag manager) are built. Next: the tag picker and `#` in text.
+Step 1 (the read layer) and the first part of step 2 (tag store and tag manager) are built. Next: one tag picker in the item editor, then step 3 (AI on the catalog).
