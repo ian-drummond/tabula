@@ -1914,13 +1914,14 @@ function pageTags(){
   const match=id=>{const t=c.byId.get(id);return!!t&&!t.archived&&(!q||TG.pathOf(id,c).toLowerCase().includes(q))};
   const shown=id=>match(id)||[...TG.descendants(id,c)].some(match),isOpen_=id=>!!q||S.tgOpen[id]!==false;
   const rows=[];
-  const walk=(id,d)=>{const t=c.byId.get(id);if(!t||t.archived||!shown(id))return;rows.push([t,d]);if(F.mode==="table"||isOpen_(id))(c.children.get(id)||[]).forEach(k=>walk(k,d+1))};
+  const walk=(id,d)=>{const t=c.byId.get(id);if(!t||t.archived||!shown(id))return;rows.push([t,d]);if(F.mode==="table"||isOpen_(id)){(c.children.get(id)||[]).forEach(k=>walk(k,d+1));
+    if(F.mode!=="table")(c.shortcutsIn.get(id)||[]).forEach(k=>{const x=c.byId.get(k);if(x&&!x.archived&&match(k))rows.push([x,d+1,id])})}};
   (c.children.get(null)||[]).forEach(r=>walk(r,0));
-  S.tgshown=rows.map(([t])=>t.id).filter(id=>c.byId.get(id).parent);
+  S.tgshown=[...new Set(rows.filter(r=>!r[2]).map(([t])=>t.id).filter(id=>c.byId.get(id).parent))];
   const total=c.tags.filter(t=>t.parent&&!t.archived).length;
   let h=(sel?tgselBar():"")+`<div class="row"><span class="mute lsub">${total} tags · spheres, collections and groups in one tree</span></div>
   <div class="ctlp" data-vk="tags"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="tgq" data-q placeholder="Search tags" value="${esc(F.q||"")}" style="width:190px"></div></div>
-  <div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg" role="radiogroup" aria-label="Layout">${[["tree","Tree"],["table","Table"]].map(([v,l])=>`<button data-act="tgmode" data-v="${v}" role="radio" aria-checked="${F.mode===v}" class="${F.mode===v?"on":""}">${l}</button>`).join("")}</div><span class="sp"></span><span class="mute">${S.tgshown.length} of ${total}</span></div></div></div>`;
+  <div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg" role="radiogroup" aria-label="Layout">${[["tree","Tree"],["cols","Columns"],["map","Map"],["table","Table"]].map(([v,l])=>`<button data-act="tgmode" data-v="${v}" role="radio" aria-checked="${F.mode===v}" class="${F.mode===v?"on":""}">${l}</button>`).join("")}</div><span class="sp"></span><span class="mute">${S.tgshown.length} of ${total}</span></div></div></div>`;
   const meta=t=>[t.rules?(t.rules.perItem==="one"?"One per item":"Many per item"):tgKind(t),t.definition?"AI definition":""].filter(Boolean).join(" · ");
   const chk=t=>`<input type="checkbox" class="tsb" data-act="tgsel" ${sel[t.id]?"checked":""} aria-label="Select ${esc(t.name)}">`;
   const tail=quietLine([["Archived collections",(S.arch_colls||[]).length,`data-go="archived"`]]);
@@ -1930,10 +1931,59 @@ function pageTags(){
   if(F.mode==="table"){
     const tr=([t])=>`<tr class="tgrow${sel&&t.parent?" selrow"+(sel[t.id]?" picked":""):""}" data-tid="${esc(t.id)}" style="cursor:pointer">${sel?`<td>${t.parent?chk(t):""}</td>`:""}<td data-act="tgopen" data-id="${esc(t.id)}">${t.parent?esc(t.name):`<b>${esc(t.name)}</b>`}</td><td class="mute">${esc(t.parent?TG.pathOf(t.parent,c):"")}</td><td>${esc(tgKind(t))}</td><td>${n.get(t.id)||0}</td><td class="mute">${esc(t.rules?(t.rules.perItem==="one"?"One per item":"Many per item"):"")}</td></tr>`;
     return h+`<div class="tw"><table><thead><tr>${sel?"<th></th>":""}<th>Name</th><th>Inside</th><th>Type</th><th>Items</th><th>Rule</th></tr></thead><tbody>${rows.map(tr).join("")}</tbody></table></div>`+tail}
-  const row=([t,d])=>{const root=!t.parent,kids=(c.children.get(t.id)||[]).filter(k=>!c.byId.get(k).archived).length,op=isOpen_(t.id);
-    return`<div class="it tgrow${sel&&!root?" selrow"+(sel[t.id]?" picked":""):""}" data-tid="${esc(t.id)}"${DRAGOK&&!sel&&!root?' draggable="true"':""} style="padding-left:calc(var(--s5) * ${d})">${kids?`<button class="lnk tgchev${op?" open":""}" data-act="tgtog" data-id="${esc(t.id)}" aria-label="${op?"Collapse":"Expand"} ${esc(t.name)}" aria-expanded="${op}">${ic("chev")}</button>`:`<span class="tgchev"></span>`}${sel&&!root?chk(t):tgLead(t)}<div class="mid" data-act="tgopen" data-id="${esc(t.id)}" style="cursor:pointer"><div class="ttl">${root?`<b>${esc(t.name)}</b>`:esc(t.name)} <span class="mute">${n.get(t.id)||0}</span></div><div class="mute dsm">${esc(meta(t))}</div></div>${sel||root?"":`<span class="ac">${tgMenu(t)}</span>`}</div>`};
+  /* Columns: Finder-style, one column per level of the chosen path */
+  if(F.mode==="cols"){const path=(F.cpath||[]).filter(id=>c.byId.has(id)),cols=[null,...path].filter(p=>p===null||(c.children.get(p)||[]).length);
+    const cell=(id,lvl)=>{const t=c.byId.get(id);if(!t||t.archived||!shown(id))return"";const kids=(c.children.get(id)||[]).length,on=path[lvl]===id;
+      return`<div class="tgcell${on?" on":""}${S.tgCur===id?" cur":""}" data-act="tgcol" data-id="${esc(id)}" data-l="${lvl}" tabindex="0">${tgLead(t)}<span class="nm">${t.parent?esc(t.name):`<b>${esc(t.name)}</b>`}</span><span class="mute">${n.get(id)||0}</span>${kids?ic("chev"):""}</div>`};
+    return h+`<div class="tgcols">${cols.map((p,lvl)=>`<div class="tgcol">${(c.children.get(p)||[]).map(id=>cell(id,lvl)).join("")}</div>`).join("")}</div>`+tail}
+  /* Map: nested tiles sized by how many items each tag holds */
+  if(F.mode==="map"){const tile=(id,d)=>{const t=c.byId.get(id);if(!t||t.archived||!shown(id))return"";const k=(c.children.get(id)||[]).filter(x=>!c.byId.get(x).archived),cnt=n.get(id)||0;
+      return`<div class="tgtile${S.tgCur===id?" cur":""}" data-act="tgpick" data-id="${esc(id)}" style="flex-grow:${Math.max(1,cnt)}" tabindex="0"><div class="tgth">${t.legacy&&t.legacy.sphere?`<i class="dot" style="background:${tintFor("sphere:"+t.legacy.sphere)}"></i>`:""}<span class="nm">${esc(t.name)}</span><span class="mute">${cnt}</span></div>${k.length&&d<3?`<div class="tgtiles">${k.map(x=>tile(x,d+1)).join("")}</div>`:""}</div>`};
+    return h+(c.children.get(null)||[]).map(r=>{const t=c.byId.get(r);return`<div class="tgmap"><div class="gt">${esc(t.name)} <span class="c">${n.get(r)||0}</span></div><div class="tgtiles">${(c.children.get(r)||[]).map(x=>tile(x,1)).join("")}</div></div>`}).join("")+tail}
+  const row=([t,d,via])=>{const root=!t.parent,kids=via?0:(c.children.get(t.id)||[]).filter(k=>!c.byId.get(k).archived).length,op=isOpen_(t.id);
+    if(via)return`<div class="it tgrow tgshort${S.tgCur===t.id?" cur":""}" data-tid="${esc(t.id)}" data-via="${esc(via)}" tabindex="0" style="padding-left:calc(var(--s5) * ${d})"><span class="tgchev"></span><span class="gl" title="Shortcut">${ic("next")}</span><div class="mid" data-act="tgpick" data-id="${esc(t.id)}" style="cursor:pointer"><div class="ttl">${esc(t.name)} <span class="mute">${n.get(t.id)||0}</span></div><div class="mute dsm">Shortcut · lives in ${esc(TG.pathOf(t.parent,c))}</div></div>${sel?"":`<span class="ac"><span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for this shortcut" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="tgpick" data-id="${esc(t.id)}" role="menuitem">Show the Tag</button><button data-act="tgunshort" data-id="${esc(t.id)}" data-via="${esc(via)}" role="menuitem" class="red">Remove Shortcut</button></div></span></span>`}</div>`;
+    return`<div class="it tgrow${sel&&!root?" selrow"+(sel[t.id]?" picked":""):""}${S.tgCur===t.id?" cur":""}" data-tid="${esc(t.id)}" tabindex="0"${DRAGOK&&!sel&&!root?' draggable="true"':""} style="padding-left:calc(var(--s5) * ${d})">${kids?`<button class="lnk tgchev${op?" open":""}" data-act="tgtog" data-id="${esc(t.id)}" aria-label="${op?"Collapse":"Expand"} ${esc(t.name)}" aria-expanded="${op}">${ic("chev")}</button>`:`<span class="tgchev"></span>`}${sel&&!root?chk(t):tgLead(t)}<div class="mid" data-act="tgopen" data-id="${esc(t.id)}" style="cursor:pointer"><div class="ttl">${root?`<b>${esc(t.name)}</b>`:esc(t.name)} <span class="mute">${n.get(t.id)||0}</span></div><div class="mute dsm">${esc(meta(t))}</div></div>${sel||root?"":`<span class="ac">${tgMenu(t)}</span>`}</div>`};
   return h+`<div class="tgtree">${rows.map(row).join("")}</div>`+tail;
 }
+/* the details panel beside the tag manager: name, place, shortcuts, color, AI definition, what it holds */
+function tgDetails(t,c){const its=V().filter(i=>TG.hasTag(i,t.id,c)),k={task:0,note:0,event:0};its.forEach(i=>{k[i.kind]=(k[i.kind]||0)+1});
+  const sph=t.legacy&&t.legacy.sphere,co=t.legacy&&t.legacy.coll&&S.colls.find(x=>x.id===t.id),id=esc(t.id),own=TG.ruleOwner(t.id,c),R=TG.rulesFor(t.id,c);
+  const f=(l,v,hint)=>`<div class="edf"><label>${l}</label>${v}${hint?`<div class="edhint">${hint}</div>`:""}</div>`;
+  const rule=(R.perItem==="one"?"One per item: an item has one tag from ":"Many per item: an item can have any number of tags from ")+esc(own?c.byId.get(own).name:"this branch")+".";
+  const what=["task","note","event"].filter(x=>k[x]).map(x=>k[x]+" "+x+(k[x]>1?"s":"")).join(", ")||"Nothing yet";
+  return`<div class="insp-h"><span class="insp-k">${ic("tag")}${esc(tgKind(t))}</span><span class="sp"></span>${t.parent||t.id===TG.ROOT_COLLS?`<button class="tbi" data-act="tgdo" data-id="${id}" title="Open" aria-label="Open">${ic("expand")}</button>`:""}<button class="tbi" data-act="tgclose" title="Close (Esc)" aria-label="Close">${ic("close")}</button></div>
+  <div class="insp-b tgdet">
+   ${f("Name",sph?`<div class="row"><b>${esc(t.name)}</b><span class="sp"></span><button class="lnk" data-act="tgrename" data-id="${id}">Rename…</button></div>`:t.parent?`<input data-act="tgf" data-k="name" data-id="${id}" value="${esc(t.name)}" aria-label="Name">`:`<b>${esc(t.name)}</b>`)}
+   ${t.parent?f("Inside",`<div class="row"><span>${esc(TG.pathOf(t.parent,c))}</span><span class="sp"></span><button class="lnk" data-act="tgmove" data-id="${id}">Move To…</button></div>`):""}
+   ${t.parent?f("Also shown in",`<div class="row">${(t.shortcuts||[]).map(p=>`<span class="chip">${esc(TG.pathOf(p,c,false))}<button class="lnk" data-act="tgunshort" data-id="${id}" data-via="${esc(p)}" title="Remove this shortcut" aria-label="Remove this shortcut">×</button></span>`).join("")}<button class="lnk" data-act="tgaddshort" data-id="${id}">+ Shortcut</button></div>`,"A shortcut shows this tag in another place. It brings no rules and isn't counted twice."):""}
+   ${sph?f("Color",`<input type="color" data-act="tint" data-k="sphere:${esc(sph)}" value="${esc(tintFor("sphere:"+sph))}" aria-label="Color">`):t.group?f("Color",`<input type="color" data-act="tgf" data-k="color" data-id="${id}" value="${esc(t.color||"#8e8e93")}" aria-label="Color">`):""}
+   ${f("Rule",`<span>${rule}</span>`,t.parent?"":"Changing a branch's rule comes with the tags migration.")}
+   ${co?f("AI definition",`<textarea data-act="tgf" data-k="definition" data-id="${id}" style="min-height:70px" placeholder="e.g. things to watch, and what I thought of them">${esc(co.definition||"")}</textarea>`,"In plain words. With a definition, Refresh with AI on the collection's page suggests items for it."):""}
+   ${f("Holds",`<div class="row"><span>${esc(what)}${t.parent&&(c.children.get(t.id)||[]).length?" (with the tags inside)":""}</span><span class="sp"></span>${t.parent||t.id===TG.ROOT_COLLS?`<button class="lnk" data-act="tgdo" data-id="${id}">Open</button>`:""}</div>`)}
+  </div>`}
+const tgPick=id=>{S.tgCur=id;paintContent();setTimeout(()=>{const r=document.querySelector(`#content [data-tid="${CSS.escape(id)}"]:not(.tgshort),#content .tgcell[data-id="${CSS.escape(id)}"]`);if(r&&document.activeElement&&!document.activeElement.closest("#insp"))r.focus({preventScroll:true})},0)};
+async function tgSetShortcut(id,via,on){const r=(S.tags||[]).find(x=>x.id===id)||{id},cur=new Set(r.shortcuts||[]);if(on)cur.add(via);else cur.delete(via);
+  const c=tagCat();await tgSave([{id,shortcuts:[...cur]}],on?"Shortcut added in “"+((c.byId.get(via)||{}).name||"")+"”.":"Shortcut removed.")}
+function openTagShortcut(id){const c=tagCat(),t=c.byId.get(id);if(!t)return;const bad=new Set([id,t.parent,...TG.descendants(id,c),...(t.shortcuts||[])]);
+  const opts=c.tags.filter(x=>!x.archived&&!bad.has(x.id)&&TG.rootOf(x.id,c)===TG.rootOf(id,c));
+  openModal(`<h3 style="margin-top:0">Also show “${esc(t.name)}” in…</h3><input id="tgs_q" placeholder="Search tags" autocomplete="off" style="width:100%"><div id="tgs_l" class="mpk"></div><div class="row"><button id="tgs_c">Cancel</button></div>`);
+  const paint=()=>{const q=g("tgs_q").value.trim().toLowerCase(),l=opts.filter(x=>!q||TG.pathOf(x.id,c).toLowerCase().includes(q)).slice(0,20);
+    g("tgs_l").innerHTML=l.length?l.map(x=>`<button data-id="${esc(x.id)}"><span>${esc(x.name)}</span> <span class="mute dsm">${esc(TG.pathOf(x.id,c))}</span></button>`).join(""):`<p class="mute">No other place in this branch.</p>`};
+  g("tgs_q").oninput=paint;paint();g("tgs_c").onclick=closeModal;g("tgs_l").onclick=async e=>{const b=e.target.closest("button[data-id]");if(!b)return;closeModal();await tgSetShortcut(id,b.dataset.id,true)};g("tgs_q").focus()}
+/* keyboard in the tree: arrows move, Right and Left open and fold, Enter shows details, Tab and Shift-Tab indent and outdent,
+   ⌘↑ and ⌘↓ (Ctrl on Windows) reorder */
+document.addEventListener("keydown",async e=>{const r=e.target.closest&&e.target.closest("#content .tgrow[data-tid]");if(!r||tgselOn()||e.target.tagName==="INPUT")return;
+  const all=[...document.querySelectorAll("#content .tgrow[data-tid]")],i=all.indexOf(r),id=r.dataset.tid,c=tagCat(),t=c.byId.get(id),mod=e.metaKey||e.ctrlKey;if(!t)return;
+  const focus=x=>setTimeout(()=>{const n=document.querySelector(`#content .tgrow[data-tid="${CSS.escape(x)}"]:not(.tgshort)`);if(n)n.focus()},30);
+  if(!mod&&(e.key==="ArrowDown"||e.key==="ArrowUp")){e.preventDefault();const n=all[i+(e.key==="ArrowDown"?1:-1)];if(n)n.focus();return}
+  if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();S.tgOpen=S.tgOpen||{};if((c.children.get(id)||[]).length){S.tgOpen[id]=e.key==="ArrowRight";paintContent();focus(id)}else if(e.key==="ArrowLeft"&&t.parent){focus(t.parent)}return}
+  if(e.key==="Enter"){e.preventDefault();tgPick(id);return}
+  if(!t.parent||r.classList.contains("tgshort"))return;
+  const sibs=(c.children.get(t.parent)||[]).filter(x=>!c.byId.get(x).archived),k=sibs.indexOf(id);
+  if(e.key==="Tab"&&!e.shiftKey){e.preventDefault();if(k>0){S.tgOpen=S.tgOpen||{};S.tgOpen[sibs[k-1]]=true;if(await tagMove([id],sibs[k-1]))focus(id)}return}
+  if(e.key==="Tab"&&e.shiftKey){e.preventDefault();const p=c.byId.get(t.parent);if(p&&p.parent&&await tagMove([id],null,"after",p.id))focus(id);return}
+  if(mod&&(e.key==="ArrowUp"||e.key==="ArrowDown")){e.preventDefault();const o=sibs[k+(e.key==="ArrowUp"?-1:1)];if(o&&await tagMove([id],null,e.key==="ArrowUp"?"before":"after",o))focus(id);return}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.view==="tags"&&S.tgCur&&!document.getElementById("modal").classList.contains("on")){S.tgCur=null;paintContent()}});
 /* the owner's chosen tree (docs/decisions.md, 2026-12-02), offered once while nothing has been arranged yet */
 function tgTreePlan(){if((S.tags||[]).length||localStorage.getItem("bj_tgplan_no"))return null;const c=tagCat(),f=n=>c.tags.find(t=>t.legacy&&t.legacy.sphere&&t.name.toLowerCase()===n);
   const work=["veracross","gordon college"].map(f).filter(Boolean),pers=f("personal"),under=["asbury grove","core homeschool learning"].map(f).filter(Boolean);
@@ -3038,6 +3088,7 @@ function paintInsp(force){
   const a=document.activeElement;if(!force&&a&&p.contains(a)&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&!["checkbox","date","file"].includes(a.type)))){S.dirty=true;return}
   let html="",mode="";
   if(isDocView()&&S.pp){const x=itemById(S.arg);if(x&&!(x.sensitive&&!S.reveal[x.id])){mode="props";html=`<div class="insp-h"><span class="insp-k">Details</span><span class="sp"></span><button class="tbi" data-act="pp" title="Hide details (⌘I)" aria-label="Hide details">${ic("close")}</button></div><div class="insp-b">${expHtml(x,{panel:1})}</div>`}}
+  else if(S.view==="tags"&&S.tgCur&&tagCat().byId.has(S.tgCur)){mode="tag";html=tgDetails(tagCat().byId.get(S.tgCur),tagCat())}
   else if(S.sel){const x=itemById(S.sel);if(x&&!x.archivedAt){mode="task";html=`<div class="insp-h"><span class="insp-k">${ic("tasks")}${kindName(x)}</span><span class="sp"></span><button class="tbi" data-act="openfull" data-id="${esc(x.id)}" title="Open full page (⌘↩)" aria-label="Open full page">${ic("expand")}</button>${itemMenu(x)}<button class="tbi" data-act="inspclose" title="Close (Esc)" aria-label="Close">${ic("close")}</button></div><div class="insp-b">${expHtml(x,{insp:1})}</div>`}else S.sel=null}
   p.dataset.mode=mode;
   if(!html){p.innerHTML="";p.hidden=true;document.body.classList.remove("insp-on");return}
@@ -3236,6 +3287,10 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="pgroup"){S.pf=S.pf||{};S.pf.group=t.value;paintContent();return}
   if(t.dataset.act==="pfsel"){S.pf=S.pf||{};S.pf[t.dataset.k]=t.value;paintContent();return}
   if(t.dataset.act==="cf"){S.cf=S.cf||{};S.cf[t.dataset.k]=t.value;paintContent();return}
+  if(t.dataset.act==="tgf"){const id=t.dataset.id,k=t.dataset.k,v=t.value;(async()=>{const c=tagCat(),x=c.byId.get(id);if(!x)return;
+      if(k==="name"){const nm=v.trim();if(!nm||nm===x.name){paintInsp(true);return}if(x.group)await tgSave([{id,name:nm}],"Renamed to “"+nm+"”.");else{const co=S.colls.find(y=>y.id===id);if(co){const was=co.name;co.name=nm;upsertLocal("colls",co);await save("colls",co);render();toastUndo("Renamed to “"+nm+"”.",async()=>{co.name=was;upsertLocal("colls",co);await save("colls",co);render()})}}}
+      else if(k==="color"&&x.group)await tgSave([{id,color:v}]);
+      else if(k==="definition"){const co=S.colls.find(y=>y.id===id);if(co){co.definition=v.trim();co.dynamic=!!co.definition;upsertLocal("colls",co);await save("colls",co);render();toast("Definition saved.")}}})();return}
   if(t.dataset.act==="tgsall"&&S.tgsel){(S.tgshown||[]).forEach(id=>{if(t.checked)S.tgsel.ids[id]=true;else delete S.tgsel.ids[id]});paintContent();return}
   if(t.dataset.act==="csall"&&S.csel){(S.cshown||[]).forEach(id=>{if(t.checked)S.csel.ids[id]=true;else delete S.csel.ids[id]});paintContent();return}
   if(t.dataset.act==="psort"){S.pf=S.pf||{};S.pf.sort=t.value;paintContent();return}
@@ -3333,7 +3388,12 @@ document.addEventListener("click",async e=>{
     case"tgplanno":localStorage.setItem("bj_tgplan_no","1");paintContent();break;
     case"tgselect":S.tgsel=tgselOn()?null:{on:true,ids:{}};paintContent();break;
     case"tgtog":{S.tgOpen=S.tgOpen||{};const k=el.dataset.id;S.tgOpen[k]=S.tgOpen[k]===false;paintContent();break}
-    case"tgopen":if(!tgselOn())tgOpenTag(el.dataset.id);break;
+    case"tgopen":case"tgpick":if(!tgselOn())tgPick(el.dataset.id);break;
+    case"tgdo":tgOpenTag(el.dataset.id);break;
+    case"tgclose":S.tgCur=null;paintContent();break;
+    case"tgcol":{S.tgf=S.tgf||{};const l=+el.dataset.l;S.tgf.cpath=[...(S.tgf.cpath||[]).slice(0,l),el.dataset.id];tgPick(el.dataset.id);break}
+    case"tgaddshort":openTagShortcut(el.dataset.id);break;
+    case"tgunshort":await tgSetShortcut(el.dataset.id,el.dataset.via,false);break;
     case"tgmode":S.tgf=S.tgf||{};S.tgf.mode=el.dataset.v;paintContent();break;
     case"tgmove":openTagMove([el.dataset.id]);break;
     case"tgnew":openNewTag(el.dataset.id);break;

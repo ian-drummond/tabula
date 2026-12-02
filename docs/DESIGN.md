@@ -129,7 +129,7 @@ left (Show, Sweeps, Filter, View), controls follow it, and extras sit at the far
 | Container (on a phone, every one is a sheet) | Used for | Nothing else |
 |---|---|---|
 | Full page | Notes, people, events, meetings. ⌘I shows every property beside the page. Esc goes back. Editing a person or collection happens here too, in edit mode (see Editing objects). | |
-| Inspector (right panel; sheet on phone) | Tasks, so the list stays in view. ⌘↩ opens a task full page. Also: the Details beside a full page. | |
+| Inspector (right panel; sheet on phone) | Tasks, so the list stays in view. ⌘↩ opens a task full page. Also: the Details beside a full page, and a tag's details in the tag manager. | |
 | Popover | Picking one value: date, person, sphere, collection, related item, filters. | |
 | Sheet (dimmed, titled, ends with Done) | Focused flows with an end: Review, Import, New item. | |
 | Menu | Rare or destructive actions: Migrate, Drop, Archive, Export, Convert. | |
@@ -182,7 +182,17 @@ controls per organization). Applies to people and collections now, and to organi
 Spheres, collections and group tags are one tree (`docs/product/plan-tags.md`). Library › Tags replaces Library › Collections in
 the sidebar; the Collections page is still there, one click away (the Collections branch, or a collection's own page).
 
-- **The header bar** as on every list: Search tags, Select, Filter, View (Tree or Table; Columns and Map come later).
+- **The header bar** as on every list: Search tags, Select, Filter, View (Tree, Columns, Map or Table).
+- **Columns** is Finder-style: one column per level of the chosen path. **Map** shows each branch as tiles sized by how many items a
+  tag holds (three levels deep), with the sphere dot; nothing else is colored. **Table** lists name, place, type, items and rule.
+- **Choosing a tag shows its details beside the tree** (the right panel): name (spheres are renamed in the sphere editor), where
+  it lives with Move To…, shortcuts (chips with ×, "+ Shortcut"), color (spheres and groups), the rule it follows (read-only until
+  the migration), the AI definition (collections), and what it holds with Open. Changes save as you go; Esc closes it. The panel's
+  open icon, or Open, goes to the tag's page (a collection's page, or Tasks filtered to a sphere).
+- **Shortcuts:** a tag can also show in other places of its branch, like an alias in Finder: an arrow icon, "Shortcut · lives in
+  …", and a … menu with Show the Tag and Remove Shortcut. A shortcut brings no rules and is never counted twice.
+- **Keyboard** in the tree: ↑ ↓ move, → ← open and fold (← on a leaf goes to its parent), Enter shows details, Tab moves a tag into
+  the one above it, Shift-Tab moves it out one level, ⌘↑ ⌘↓ (Ctrl on Windows) reorder. Each move has Undo.
 - **Tree:** the branches Spheres (one per item) and Collections (many per item) in bold, each with its rule as the row's second line;
   tags indented under their parent, with an arrow to fold a tag that has tags inside it. Each row: the sphere's color dot, the
   collections icon or the tag icon for a group, the name, its item count (including everything inside it), and its type. The …
