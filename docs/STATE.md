@@ -33,7 +33,9 @@ The one living status file. Rewrite at the end of every session that changes cod
   groups under Personal); a person's tags decide their sphere. Items keep sphere and colls as the record; their own `tags` only
   adds groups. Organizations carry tags too (org page; they set the sphere of their people who have no tags). Step 5a built:
   every item save also stores its full tag list (`storedTags`), so the old fields can go later with nothing lost. Next: step 5b
-  in about a week (read tags first, stop writing `sphere`/`colls`, backup first; owner to confirm), then the guide (step 6).
+  in about a week (read tags first, stop writing `sphere`/`colls`, backup first; owner to confirm; a reminder fires in this
+  session on 2026-12-09). Step 6 done: the guide is current and the sidebar's Spheres section follows the tree (Work › Veracross,
+  Gordon College; Personal › Asbury Grove, Core Homeschool Learning).
 - **Collections, select anything, start dates (2026-12-02, owner's request from two screenshots).** One pull request, one commit per
   change so each can be reverted (Claude could not merge #37 itself: the permission check refused; see roadmap §1):
   1. Group-and-sort icon is three sliders (the arrow read as a sort-direction button).

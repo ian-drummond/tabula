@@ -3100,7 +3100,16 @@ function navHtml(page){
   }
   h+=gh("spheres","Spheres");
   if(!S.collapsed.spheres){
-    h+=SPHERES.map(sp=>lk("#list:tasks",`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>`,esc(sphName(sp)),open.filter(i=>i.kind==="task"&&(i.sphere||DEFAULT_SPHERE)===sp).length,S.view==="list"&&S.arg==="tasks"&&sphF===sp?"on":"",` data-act="sphere" data-sp="${esc(sp)}"`)).join("");
+    /* the Spheres branch as arranged in Library › Tags: groups (Work, Personal) as quiet rows that open the tag manager, the
+       spheres inside them indented. Deeper tags stay in the tag manager, so the sidebar doesn't grow with your data. */
+    const c=tagCat(),n=sp=>open.filter(i=>i.kind==="task"&&(i.sphere||DEFAULT_SPHERE)===sp).length,ind=d=>d?` style="padding-left:calc(9px + ${d} * var(--s4))"`:"";
+    const walk=(id,d)=>(c.children.get(id)||[]).map(k=>{const t=c.byId.get(k);if(!t||t.archived)return"";const sp=t.legacy&&t.legacy.sphere;
+      const inner=walk(k,Math.min(d+1,2));
+      if(sp)return lk("#list:tasks",`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>`,esc(sphName(sp)),n(sp),S.view==="list"&&S.arg==="tasks"&&sphF===sp?"on":"",` data-act="sphere" data-sp="${esc(sp)}"`+ind(d))+inner;
+      if(!t.group)return"";return(d>1||!inner?"":lk("#tags",ic("tag"),esc(t.name),null,"mute",` data-act="sbgrp" data-id="${esc(k)}" title="Show in Library › Tags"`+ind(d)))+inner}).join("");
+    const tree=walk(TG.ROOT_SPHERES,0);h+=tree;
+    /* a sphere the tree didn't reach (shouldn't happen) still gets its row */
+    h+=SPHERES.filter(sp=>!tree.includes(`data-sp="${esc(sp)}"`)).map(sp=>lk("#list:tasks",`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>`,esc(sphName(sp)),n(sp),S.view==="list"&&S.arg==="tasks"&&sphF===sp?"on":"",` data-act="sphere" data-sp="${esc(sp)}"`)).join("");
   }
   if(page){const nb=(act,l)=>`<button class="navb" data-act="${act}">${l}</button>`;
     return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
@@ -3649,6 +3658,7 @@ document.addEventListener("click",async e=>{
     case"cal":{const v=el.dataset.v,td=today(),base=S.view==="daily"?S.date:S.view==="month"?(S.arg||monthOf(td))+"-01":S.view==="year"?(S.arg||td.slice(0,4))+"-01-01":td;
       if(v==="day"||v==="week"){S.range=v;if(S.view==="daily"){paintContent();paintTop()}else location.hash="#day:"+(base.slice(0,S.view==="month"?7:4)===td.slice(0,S.view==="month"?7:4)?td:base)}
       else if(v==="month")location.hash="#month:"+monthOf(base);else location.hash="#year:"+base.slice(0,4);break}
+    case"sbgrp":{e.preventDefault();S.tgCur=el.dataset.id;if(location.hash==="#tags")render();else location.hash="#tags";break}
     case"sphere":{e.preventDefault();const k="list-tasks",cur=(S.filt[k]||{}).sphere,sp=el.dataset.sp;S.filt[k]={...(S.filt[k]||{}),sphere:cur===sp&&S.view==="list"&&S.arg==="tasks"?"":sp};S.tabs[k]=S.tabs[k]||"Open";if(location.hash==="#list:tasks")route();else location.hash="#list:tasks";break}
     case"imenu":{const m=el.parentNode.querySelector(".imenu");if(m){const was=m.classList.contains("open");document.querySelectorAll(".imenu.open").forEach(x=>x.classList.remove("open"));if(!was)m.classList.add("open")}break}
     case"inspclose":closeInsp();break;

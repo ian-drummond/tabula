@@ -207,8 +207,11 @@ the sidebar; the Collections page is still there, one click away (the Collection
 - **Select** gives the sticky bar: Move To… (primary), Merge… (two or more collections), Cancel.
 - **New Tag** (the top bar's New) asks for a name, where it goes, and its type: a sphere or collection (items can be filed in it)
   or a group (organizes the tags inside it). Spheres are capped at 12; groups are not.
-- **Groups only organize for now.** Items can't be filed under a group until the migration (step 4); filters and counts already
-  include everything inside a group.
+- **Groups only organize for now.** Items can't be filed under a group until tags step 5b; filters and counts already include
+  everything inside a group. People and organizations can carry a group.
+- **The sidebar's Spheres section follows the tree:** a group that holds spheres (Work) is a quiet row with the tag icon that opens
+  Library › Tags with it chosen; the spheres inside it, and spheres inside another sphere, are indented one step. Two levels at
+  most, so the sidebar doesn't grow with your data; groups without spheres (Family) and anything deeper stay in the tag manager.
 - **People carry tags** (a Tags line on a person's page: chips with ×, "+ Tag…" with the shared picker; any tag, groups too). A
   person's tags decide which sphere captures about them go to; a group counts as the sphere it sits under. Library › Tags offers
   once to tag people from their old area, downloading a backup first. Organizations carry tags the same way (a Tags line under
