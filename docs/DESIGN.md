@@ -70,7 +70,7 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   ("Search or ask"), or holding the + in the phone's tab bar (which starts listening). Capture and Ask share one sheet with a
   Capture | Ask switch at the top.
 - A right-hand panel on a desktop (where the Inspector sits); a tall sheet on a phone. Your words in a grey bubble on the right,
-  answers as plain text, items as normal tappable rows.
+  answers as plain text that appears as it is written, items as normal tappable rows.
 - Buttons stay. Every button's action is a command (`src/commands.ts`); the assistant calls the same commands.
 - Changes: one you asked for by name runs and shows a line with Undo; several items and hard-to-undo changes show a preview card
   (a plain panel, never tinted) with Confirm (primary) and Not Now. Settings › Assistant… can make every change ask first.
@@ -186,8 +186,8 @@ the sidebar; the Collections page is still there, one click away (the Collection
 - **Columns** is Finder-style: one column per level of the chosen path. **Map** shows each branch as tiles sized by how many items a
   tag holds (three levels deep), with the sphere dot; nothing else is colored. **Table** lists name, place, type, items and rule.
 - **Choosing a tag shows its details beside the tree** (the right panel): name (spheres are renamed in the sphere editor), where
-  it lives with Move To…, shortcuts (chips with ×, "+ Shortcut"), color (spheres and groups), the rule it follows (read-only until
-  the migration), the AI definition (collections), and what it holds with Open. Changes save as you go; Esc closes it. The panel's
+  it lives with Move To…, shortcuts (chips with ×, "+ Shortcut"), color (spheres and groups), the rule it follows (a choice on
+  tags in Collections: Same as the tag above, One per item inside this tag, Any number; Spheres are always one per item), the AI definition (collections), and what it holds with Open. Changes save as you go; Esc closes it. The panel's
   open icon, or Open, goes to the tag's page (a collection's page, or Tasks filtered to a sphere).
 - **What it means and Signals** (details panel): a sphere has "What it means" in the owner's words, which the AI reads; spheres
   and collections have Signals: words (and, for spheres, calendar names and email domains) that file a capture there. Built-in
@@ -207,8 +207,14 @@ the sidebar; the Collections page is still there, one click away (the Collection
 - **Select** gives the sticky bar; its More menu holds Move To… and Merge… (two or more collections).
 - **New Tag** (the top bar's New) asks for a name, where it goes, and its type: a sphere or collection (items can be filed in it)
   or a group (organizes the tags inside it). Spheres are capped at 12; groups are not.
-- **Groups only organize for now.** Items can't be filed under a group until tags step 5b; filters and counts already include
-  everything inside a group. People and organizations can carry a group.
+- **Filing under a group:** an item can be filed under a group inside a sphere (Family under Personal: the item's sphere
+  becomes Personal) or a group in Collections; a group that holds spheres (Work) isn't offered, since an item has one sphere.
+  The picker, `#` and the editor's Tags row (group chips with ×) all go through one function (`src/tags.ts` › fileTag) that
+  honors the rules: a tag under a "one per item" rule replaces its siblings. Changing an item's sphere drops a group from
+  another sphere. Filters and counts include everything inside a group. People and organizations can carry any group.
+- **Needs a look** (a text link with a count under the header bar, shown only when there's something): collections empty for
+  a week or more (Archive), collections whose names differ only in case, spacing or a plural (Merge…), and groups with no
+  tags and no items (Delete Group…). Each row has Leave, which is remembered on this device.
 - **The sidebar's Spheres section follows the tree:** a group that holds spheres (Work) is a quiet row with the tag icon that opens
   Library › Tags with it chosen; the spheres inside it, and spheres inside another sphere, are indented one step. Two levels at
   most, so the sidebar doesn't grow with your data; groups without spheres (Family) and anything deeper stay in the tag manager.

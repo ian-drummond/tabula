@@ -3,7 +3,6 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 
 ## 1. Manual steps waiting on the owner
 - Redeploy the `google` Edge Function with the calendar, Gmail and contacts code, then Disconnect and Connect Google on the Data page (see the end of `docs/product/guide-google-setup.md`). The People API and contacts permission are already added.
-- **(confirm)** Run `supabase functions deploy ai` so the live function uses the new name; test an AI call.
 - **(confirm)** After renaming the Vercel project, update the preview Redirect URL pattern in Supabase and in the README.
 - Turn on the daily backup: in the private repo `ian-drummond/second-thoughts-data`, add the secrets `SUPABASE_URL` and
   `SUPABASE_SERVICE_ROLE_KEY` (Settings › Secrets and variables › Actions), then Actions › Daily backup › Run workflow (its README).
@@ -13,20 +12,19 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Remove wrong person tags made before 2026-12-01's name fix (e.g. Don on notes that say "don't"): hover the link, then the unlink icon.
 - In the Supabase SQL editor, run `supabase/migrations/20261201000000_ai_usage.sql` (the daily AI counter). The assistant refuses to run
   until it exists; the `ai` function just skips its cap.
-- Deploy the functions: `supabase functions deploy assistant`, `supabase functions deploy ai`, `supabase functions deploy capture-in`.
+- Let GitHub deploy the Supabase functions (no Mac needed): create an access token at supabase.com › Account › Access Tokens, add it
+  to this repository as the secret `SUPABASE_ACCESS_TOKEN` (Settings › Secrets and variables › Actions), then Actions › Deploy
+  Supabase functions › Run workflow. After that, merged function changes deploy themselves.
   Optional secrets: `ASSISTANT_DAILY_CAP` (default 200), `AI_DAILY_CAP` (default 1000), `ASSISTANT_MODEL`, `ASSISTANT_EFFORT`.
 - For the iPhone Shortcut: set `CAPTURE_TOKEN` and `CAPTURE_OWNER`, then build the Shortcut (`docs/product/guide-iphone-shortcut.md`).
 - On the iPhone: Share › Add to Home Screen, so the app opens full screen.
 
 ## 2. Next product work (in order)
-0. Tags (`docs/product/plan-tags.md`, approved 2026-12-02): steps 1 to 4, organizations' tags and 5a done; all steps done (5b reshaped). Left: Needs a look in the tag manager, rules editing, filing items under groups.
-1. Phase 0: remove leftover old-name mentions (README `tabula-data`, preview URL).
-2. 2.2 more tests: `firstJson`, `importZip.ts`, the `db` adapter, the backup format (`npm test` exists; dictation and commands are covered).
-3. Backup of image and attachment files from Supabase Storage (records are backed up daily; files are not). Owner to decide.
-4. 1.4 Stop two devices overwriting each other; 2.3 migrations tracked with `supabase/config.toml`; 2.4 Dependabot.
-5. Assistant: stream answers; commands for people, organizations, collections, Find More and meeting summaries; server-side
+1. Phase 0: the README's preview URL still names the old Vercel project (`tabula-git-…`); rename the Vercel project, then the URL.
+4. 2.3 migrations tracked with `supabase/config.toml`; 2.4 Dependabot.
+5. Assistant: commands for Find More and meeting summaries; server-side
    transcription if Safari dictation stays unreliable (needs a speech service and key: owner's call).
-6. Phase 4: offline editing (local copy, queued edits, reconnect). The app shell and captures already work offline. Not before 1.4.
+6. Phase 4: offline editing (local copy, queued edits, reconnect). The app shell and captures already work offline. 1.4 (two devices) is done, so this can start.
 
 ## 3. Not built yet
 - Select mode in the Cards and Table layouts (checkboxes show in List and Board only). Drag a task, note or event onto a

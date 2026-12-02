@@ -42,6 +42,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Spheres and collections are read through the tags layer (`src/tags.ts`, handed to the legacy app as `window.tabulaTags`):
   in `app.js` use `tagCat()`, `tagsOfIt(it)`, `sphereOfIt(it)` and `collsOfIt(it)`, not `it.sphere` or `it.colls`, in new code. The
   plan is `docs/product/plan-tags.md`.
+- The owner runs nothing on their Mac. Anything they must do is a browser step (Supabase dashboard, GitHub settings or Actions);
+  deploys go through GitHub Actions.
+- Records are written only through `save()` (`db.doc().set` in `src/platform.ts`), which checks the version and merges edits
+  from another device. Never write to the `records` table another way from the app.
 - Items are written only through `save("items", …)`: it stores them without `colls` (the collections live in `tags`), and
   `colls` is rebuilt on load. Never write an item record to the database any other way.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.

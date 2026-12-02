@@ -3,7 +3,9 @@
   (window.claude.use("db" | "sample" | "assets" | "downloads" | "dictation" | "mcp")),
   backed by Supabase (database, storage, an Edge Function for AI) and the browser.
 */
-import { supabase } from "./supabase";
+import { supabase, supabaseUrl, supabaseKey } from "./supabase";
+import { merge3, type Conflict } from "./merge";
+import { readTurn, type StreamError } from "./assistantStream";
 
 type Data = Record<string, unknown>;
 type Doc = { id: string; exists: boolean; data: () => Data };
@@ -17,6 +19,13 @@ const splitPath = (p: string): [string, string] => {
 
 /* ---------- db ---------- */
 const cache = new Map<string, Map<string, Data>>();
+/* two devices (roadmap 1.4): the database's updated_at of each record as this device last saw it, and the newest seen */
+const ver = new Map<string, string>();
+const vkey = (coll: string, id: string) => coll + "/" + id;
+let lastSeen = "";
+const seen = (coll: string, id: string, at?: string | null) => { if (!at) return; ver.set(vkey(coll, id), at); if (at > lastSeen) lastSeen = at; };
+/* the app is told when a save met another device's edit, so it can say so (and offer the other version) */
+const tell = (detail: { coll: string; id: string; conflicts?: Conflict[]; deleted?: boolean }) => window.dispatchEvent(new CustomEvent("tabula:conflict", { detail }));
 const listeners = new Map<string, Set<(s: Snap) => void>>();
 const emitTimers = new Map<string, number>();
 
@@ -36,10 +45,10 @@ async function loadColl(coll: string) {
   const page = 1000;
   for (let from = 0; ; from += page) {
     const { data, error } = await supabase
-      .from("records").select("id,data").eq("coll", coll).is("deleted_at", null)
+      .from("records").select("id,data,updated_at").eq("coll", coll).is("deleted_at", null)
       .order("id").range(from, from + page - 1);
     if (error) throw error;
-    (data || []).forEach((r) => m.set(r.id as string, r.data as Data));
+    (data || []).forEach((r) => { m.set(r.id as string, r.data as Data); seen(coll, r.id as string, r.updated_at as string); });
     if (!data || data.length < page) break;
   }
   cache.set(coll, m);
@@ -50,15 +59,42 @@ function startRealtime() {
   channelStarted = true;
   supabase.channel("records-all")
     .on("postgres_changes", { event: "*", schema: "public", table: "records" }, (p) => {
-      const row = (p.new && Object.keys(p.new).length ? p.new : p.old) as { coll?: string; id?: string; data?: Data; deleted_at?: string | null };
+      const row = (p.new && Object.keys(p.new).length ? p.new : p.old) as { coll?: string; id?: string; data?: Data; deleted_at?: string | null; updated_at?: string };
       if (!row || !row.coll || !row.id) return;
+      seen(row.coll, row.id, row.updated_at);
       const m = cache.get(row.coll);
       if (!m) return;
       if (p.eventType === "DELETE" || (p.new as { deleted_at?: string | null }).deleted_at) m.delete(row.id);
       else if (row.data) m.set(row.id, row.data);
       emit(row.coll);
     })
-    .subscribe();
+    .subscribe((status) => { if (status === "SUBSCRIBED") catchUp(); });
+}
+/* a device that slept or lost its connection missed realtime changes: fetch what changed since it last looked */
+let catching = false;
+async function catchUp() {
+  if (catching || !lastSeen || !cache.size) return;
+  catching = true;
+  try {
+    for (let n = 0; n < 20; n++) {
+      const { data, error } = await supabase.from("records").select("coll,id,data,updated_at,deleted_at").gt("updated_at", lastSeen).order("updated_at").limit(500);
+      if (error || !data || !data.length) break;
+      const touched = new Set<string>();
+      for (const r of data as { coll: string; id: string; data: Data; updated_at: string; deleted_at: string | null }[]) {
+        seen(r.coll, r.id, r.updated_at);
+        const m = cache.get(r.coll);
+        if (!m) continue;
+        if (r.deleted_at) m.delete(r.id); else m.set(r.id, r.data);
+        touched.add(r.coll);
+      }
+      touched.forEach(emit);
+      if (data.length < 500) break;
+    }
+  } finally { catching = false; }
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") catchUp(); });
+  window.addEventListener("online", () => catchUp());
 }
 
 const db = {
@@ -82,14 +118,39 @@ const db = {
         if (error) throw error;
         return { id, exists: !!data, data: () => clone((data?.data as Data) || {}) };
       },
+      /* A record this device has seen is saved only if nobody saved it since (its updated_at still matches). If another device
+         did, the edits are merged (src/merge.ts) and saved again; if it was deleted there, this save is dropped. A record this
+         device hasn't seen (new, or a settings record) is written as before. */
       async set(obj: Data) {
         const d = clone(obj);
         if (!cache.has(coll)) cache.set(coll, new Map());
-        const m = cache.get(coll)!, prev = m.get(id);
+        const m = cache.get(coll)!, prev = m.get(id), k = vkey(coll, id);
         m.set(id, d);
-        const { error } = await supabase.from("records").upsert({ owner: uid, coll, id, data: d, deleted_at: null }, { onConflict: "owner,coll,id" });
-        // a failed save puts the cache back, so the next snapshot shows what is really stored
-        if (error) { if (prev === undefined) m.delete(id); else m.set(id, prev); console.error("save failed", coll, id, error); throw error; }
+        const undo = (error: unknown) => { if (prev === undefined) m.delete(id); else m.set(id, prev); console.error("save failed", coll, id, error); throw error; };
+        let mine = d, base = prev, known = ver.get(k);
+        for (let tries = 0; tries < 4; tries++) {
+          if (!known) {
+            const { data, error } = await supabase.from("records").upsert({ owner: uid, coll, id, data: mine, deleted_at: null }, { onConflict: "owner,coll,id" }).select("updated_at");
+            if (error) undo(error);
+            seen(coll, id, (data as { updated_at: string }[] | null)?.[0]?.updated_at);
+            return;
+          }
+          const { data, error } = await supabase.from("records").update({ data: mine, deleted_at: null }).eq("coll", coll).eq("id", id).eq("updated_at", known).select("updated_at");
+          if (error) undo(error);
+          if (data && data.length) { seen(coll, id, (data[0] as { updated_at: string }).updated_at); return; }
+          // someone else saved it since this device last saw it
+          const cur = await supabase.from("records").select("data,updated_at,deleted_at").eq("coll", coll).eq("id", id).maybeSingle();
+          if (cur.error) undo(cur.error);
+          const row = cur.data as { data: Data; updated_at: string; deleted_at: string | null } | null;
+          if (!row) { ver.delete(k); known = undefined; continue; } // gone for good: write it as new
+          seen(coll, id, row.updated_at);
+          if (row.deleted_at) { m.delete(id); emit(coll); tell({ coll, id, deleted: true }); return; }
+          const r = merge3(base, mine, row.data);
+          if (r.conflicts.length) tell({ coll, id, conflicts: r.conflicts });
+          base = row.data; mine = r.data; known = row.updated_at;
+          m.set(id, mine); emit(coll);
+        }
+        undo(new Error("This record keeps changing on another device. Try again in a moment."));
       },
       // soft delete: the row stays for 30 days with deleted_at set (reads skip it), so Archived › Deleted can restore it
       async delete() {
@@ -112,8 +173,9 @@ const trash = {
     return (data || []) as { coll: string; id: string; data: Data; deleted_at: string }[];
   },
   async restore(coll: string, id: string) {
-    const { data, error } = await supabase.from("records").update({ deleted_at: null }).eq("coll", coll).eq("id", id).select("data").maybeSingle();
+    const { data, error } = await supabase.from("records").update({ deleted_at: null }).eq("coll", coll).eq("id", id).select("data,updated_at").maybeSingle();
     if (error) throw error;
+    if (data) seen(coll, id, (data as { updated_at?: string }).updated_at);
     if (data) { if (!cache.has(coll)) cache.set(coll, new Map()); cache.get(coll)!.set(id, data.data as Data); emit(coll); }
     return (data?.data as Data) || null;
   },
@@ -123,25 +185,62 @@ const trash = {
   },
 };
 
-/* ---------- assistant: one conversation turn through the `assistant` Edge Function ---------- */
+/* ---------- assistant: one conversation turn through the `assistant` Edge Function ----------
+   With onText the answer streams: the function is called with fetch (as supabase-js would: the user's token and the
+   project key) and the text is handed on as it arrives. If streaming fails before any text has arrived, the turn is
+   asked again the plain way. An older function that doesn't stream simply answers in JSON, which is used as it is. */
+type TurnBody = { messages: unknown[]; tools: unknown[] };
 const assistant = {
-  async turn(body: { messages: unknown[]; tools: unknown[] }) {
-    const { data, error } = await supabase.functions.invoke("assistant", { body });
-    if (error) {
-      let msg = "The assistant isn't reachable. Check the connection, or that the assistant function is deployed.", code = "error";
-      /* say which failure it was: the function's own error, not deployed (404 from Supabase), or a failure before it could answer */
-      try {
-        const ctx = (error as unknown as { context?: Response }).context, st = ctx?.status;
-        const j = ctx ? await ctx.json().catch(() => null) : null;
-        if (j?.error) { msg = j.error; code = j.code || code; }
-        else if (st === 404) { msg = "The assistant function isn't deployed. Deploy it with: supabase functions deploy assistant"; code = "config"; }
-        else if (st) msg = `The assistant failed before it could answer (${st}${j?.message ? ": " + j.message : ""}). Check its logs in Supabase › Edge Functions.`;
-      } catch { /* keep the generic message */ }
-      return { error: msg, code };
+  async turn(body: TurnBody, onText?: (text: string) => void) {
+    if (onText) {
+      const r = await streamTurn(body, onText);
+      if (r) return r;
     }
-    return data;
+    return invokeTurn(body);
   },
 };
+/* null means "try the plain way" */
+async function streamTurn(body: TurnBody, onText: (text: string) => void) {
+  let texted = false;
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return null;
+    const res = await fetch(supabaseUrl.replace(/\/+$/, "") + "/functions/v1/assistant", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, apikey: supabaseKey, "content-type": "application/json", accept: "text/event-stream" },
+      body: JSON.stringify({ ...body, stream: true }),
+    });
+    const type = res.headers.get("content-type") || "";
+    if (type.includes("application/json")) {
+      // the function's own error (sign-in, daily limit, input), or an older function's whole answer
+      const j = await res.json().catch(() => null);
+      if (j?.error) return { error: String(j.error), code: j.code || "error" };
+      return j?.content ? j : null;
+    }
+    if (!res.ok || !res.body || !type.includes("text/event-stream")) return null;
+    return await readTurn(res.body, (t) => { texted = true; onText(t); });
+  } catch (e) {
+    if (!texted) return null;
+    return { error: (e as Error)?.message || "The assistant stopped part-way.", code: (e as StreamError)?.code || "error" };
+  }
+}
+async function invokeTurn(body: TurnBody) {
+  const { data, error } = await supabase.functions.invoke("assistant", { body });
+  if (error) {
+    let msg = "The assistant isn't reachable. Check the connection, or that the assistant function is deployed.", code = "error";
+    /* say which failure it was: the function's own error, not deployed (404 from Supabase), or a failure before it could answer */
+    try {
+      const ctx = (error as unknown as { context?: Response }).context, st = ctx?.status;
+      const j = ctx ? await ctx.json().catch(() => null) : null;
+      if (j?.error) { msg = j.error; code = j.code || code; }
+      else if (st === 404) { msg = "The assistant function isn't deployed. Deploy it with: supabase functions deploy assistant"; code = "config"; }
+      else if (st) msg = `The assistant failed before it could answer (${st}${j?.message ? ": " + j.message : ""}). Check its logs in Supabase › Edge Functions.`;
+    } catch { /* keep the generic message */ }
+    return { error: msg, code };
+  }
+  return data;
+}
 
 /* ---------- AI (Edge Function "ai" holds the Anthropic key) ---------- */
 async function blobToB64(b: Blob): Promise<{ media_type: string; data: string }> {
@@ -157,7 +256,7 @@ async function callAI(prompt: string, o: SampleOpts = {}) {
   if (error) { const e = new Error(error.message || "AI call failed") as Error & { code?: string }; e.code = "ai_error"; throw e; }
   return { text: String((data as { text?: string })?.text || "") };
 }
-function firstJson(t: string): unknown {
+export function firstJson(t: string): unknown {
   const s = t.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
   const a = s.search(/[[{]/);
   if (a < 0) return null;
@@ -366,3 +465,6 @@ export async function installPlatform() {
     signMany(ids).then(() => { const w = window as unknown as { paintContent?: () => void; S?: { ready?: boolean } }; if (w.S?.ready && w.paintContent) w.paintContent(); });
   });
 }
+
+/* for the tests only (src/platform.db.test.ts) */
+export const _testing = { db, cache, ver };

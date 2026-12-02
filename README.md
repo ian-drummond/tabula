@@ -43,4 +43,4 @@ All interface work follows the design guide in [`docs/DESIGN.md`](docs/DESIGN.md
 
 ## Data
 - Export: Data → "Download all" (zip of Markdown files with YAML frontmatter, images, full JSON backup).
-- Planned: `git-sync` Edge Function that keeps the private `tabula-data` repo in step (see the project plan).
+- Planned: `git-sync` Edge Function that keeps the private `second-thoughts-data` repo in step (see the project plan).

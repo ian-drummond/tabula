@@ -15,13 +15,16 @@ The one living status file. Rewrite at the end of every session that changes cod
 - Working rule added: fix the general logic, not the instance; examples go in `docs/product/capture-examples.md`.
 
 ## In progress
-- **Daily backup (2026-12-02):** private repo `ian-drummond/second-thoughts-data` holds a scheduled job that copies every
-  record to one JSON file each, one commit a day, plus a restore script (dry run unless `--apply`). Not live until the owner
-  adds two secrets there (roadmap §1). Image files are not backed up yet.
-- **Convert any item to another kind (2026-12-02):** … menu, selection bar, editor's Type switch and the `convert_item`
-  command, through `src/convert.ts`. Selection bars hold every action in one More menu (text link), which scrolls when long.
-- **Assistant "isn't reachable"** (owner, 2026-12-02): the `assistant` function is most likely not deployed; the message now
-  says which failure it is. Owner to run `supabase functions deploy assistant` and the `ai_usage` migration.
+- **Waiting on the owner (2026-12-02):** (1) the daily backup in the private repo `ian-drummond/second-thoughts-data`
+  (records as one JSON file each, plus Storage files; restore script; dry run unless `--apply`) runs once two secrets are
+  added there; (2) the assistant says "isn't reachable" because the `assistant` function isn't deployed: deploy it (now with
+  streaming) and run the `ai_usage` migration. Both are in roadmap §1.
+- **Built 2026-12-02 (this session, after tags step 6):** convert any item to another kind (`src/convert.ts`; … menu,
+  selection bar, editor's Type switch, `convert_item`); every selection bar holds its actions in one More menu (text link) that
+  scrolls when long; two devices no longer overwrite each other (version-checked saves, field-by-field merge in
+  `src/merge.ts`, catch-up on wake); tags finished (filing under groups, "one per item" rules in Collections, Needs a look);
+  assistant streams answers and has commands for people, organizations and collections (40 tools); tests 38 → 80 (firstJson,
+  importZip, db conflicts, stream parser, commands); README names the new backup repo.
 - **Tags proposal (2026-12-02, owner's request):** `docs/product/plan-tags.md` merges spheres and collections into one tag object
   (nesting, many-to-many, AI reads one catalog). Based on an inventory of every use in the code and a
   survey of 12 apps. Revised: any depth, rules on any tag, one home plus shortcuts, a full tag manager (Tree, Columns, Map,

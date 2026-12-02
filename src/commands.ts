@@ -12,7 +12,7 @@
   The legacy app (public/legacy/app.js) hands its functions over as `window.tabulaBridge` once it has loaded.
 */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { tagsOf, pathOf, findTag, hasTag, moveProblem, type Catalog } from "./tags";
+import { tagsOf, pathOf, findTag, hasTag, moveProblem, descendants, type Catalog } from "./tags";
 import { convertItem, kindWord } from "./convert";
 export type Kind = "read" | "navigate" | "change" | "risky";
 export type Bridge = Record<string, any>;
@@ -49,6 +49,48 @@ export function brief(app: Bridge, it: any) {
 const needItem = (app: Bridge, id: string) => { const it = app.itemById(id); if (!it) throw new Error("No item with id " + id); return it; };
 const needTask = (app: Bridge, id: string) => { const it = needItem(app, id); if (it.kind !== "task") throw new Error("That item is a " + it.kind + ", not a task"); return it; };
 const label = (it: any) => "“" + String(it.text || "").slice(0, 60) + "”";
+
+/* ---------- people, organizations and collections ---------- */
+const namesOf = (p: any): string[] => [p.name, p.preferred, p.nick, ...(p.akas || [])].filter(Boolean).map(String);
+/* tag ids as paths ("Personal › Family"), leaving out any the catalog no longer has */
+const tagPaths = (app: Bridge, ids: string[] | undefined) => { const cat = catOf(app); return cat ? (ids || []).filter((x) => cat.byId.has(x)).map((x) => pathOf(x, cat, false)) : []; };
+/* a person's organizations: the newer `orgs` list, or the older single company field */
+function orgsOfPerson(app: Bridge, p: any): { id?: string; name: string; role?: string; start?: string; end?: string }[] {
+  const L = Array.isArray(p.orgs) ? p.orgs : p.company ? [{ org: p.org || null, name: p.company, role: p.role || "" }] : [];
+  return L.map((e: any) => { const o = e.org ? (app.S.orgs || []).find((x: any) => x.id === e.org) : null; return { id: o?.id, name: String(o?.name || e.name || ""), role: e.role, start: e.start, end: e.end }; }).filter((e: any) => e.name);
+}
+const peopleAt = (app: Bridge, o: any) => (app.S.people || []).filter((p: any) => p && !p.ignored && (p.org === o.id || orgsOfPerson(app, p).some((e) => e.id === o.id)));
+const personBrief = (app: Bridge, p: any) => {
+  const orgs = orgsOfPerson(app, p), tags = tagPaths(app, p.tags);
+  return { id: p.id, name: p.name, relationship: p.rel || undefined, organizations: orgs.length ? orgs.map((o) => o.name) : undefined, role: p.role || orgs[0]?.role || undefined, tags: tags.length ? tags : undefined };
+};
+const orgBrief = (app: Bridge, o: any) => { const tags = tagPaths(app, o.tags); return { id: o.id, name: o.name, type: o.type || undefined, tags: tags.length ? tags : undefined }; };
+/* the newest items that pass `f` (up to 15), with how many there are */
+const recent = (app: Bridge, f: (i: any) => boolean) => {
+  const L = app.V().filter(f).sort((x: any, y: any) => String(y.date || "").localeCompare(String(x.date || "")));
+  return { total: L.length, items: L.slice(0, 15).map((i: any) => brief(app, i)) };
+};
+const needPerson = (app: Bridge, id: string) => { const p = (app.S.people || []).find((x: any) => x.id === id); if (!p) throw new Error("No person with id " + id); return p; };
+const needOrg = (app: Bridge, id: string) => { const o = (app.S.orgs || []).find((x: any) => x.id === id); if (!o) throw new Error("No organization with id " + id); return o; };
+/* the person or organization a tag command is about, and where it is stored */
+const contactOf = (app: Bridge, a: any): [string, any] => (a.org_id ? ["orgs", needOrg(app, a.org_id)] : a.person_id ? ["people", needPerson(app, a.person_id)] : (() => { throw new Error("Give person_id or org_id"); })());
+const contactTouches = (a: any): [string, string][] => (a.org_id ? [["orgs", a.org_id]] : a.person_id ? [["people", a.person_id]] : []);
+/* a tag that can go on a person or organization: any tag but the branches themselves (Spheres, Collections) */
+const needContactTag = (app: Bridge, q: string) => {
+  const cat = catOf(app), t = cat && findTag(q, cat);
+  if (!cat || !t) throw new Error("No tag named " + q);
+  if (!t.parent) throw new Error("Pick a tag inside " + t.name + ", not the branch itself");
+  return t;
+};
+/* a live collection by name (or id) */
+const needColl = (app: Bridge, q: string) => {
+  const k = String(q || "").trim().toLowerCase(), L = app.S.colls || [];
+  const c = L.find((x: any) => String(x.name).toLowerCase() === k) || L.find((x: any) => x.id === q);
+  if (!c) throw new Error("No collection named " + q + ((app.S.arch_colls || []).some((x: any) => String(x.name).toLowerCase() === k) ? " (it is archived)" : ""));
+  return c;
+};
+const collTouches = (app: Bridge, q: string): [string, string][] => { try { return [["colls", needColl(app, q).id]]; } catch { return []; } };
+const saveRec = async (app: Bridge, coll: string, rec: any) => { app.upsertLocal(coll, rec); await app.save(coll, rec); app.render?.(); };
 
 export const COMMANDS: Command[] = [
   /* ---------- read ---------- */
@@ -110,15 +152,64 @@ export const COMMANDS: Command[] = [
     },
   },
   {
-    id: "find_people", title: "Find people", kind: "read",
-    description: "People whose name matches, with organization, role, relationship, and how many items mention them. People the owner stopped tracking are left out.",
-    input: { type: "object", properties: { query: str("Part of a name.") }, required: ["query"] },
+    id: "search_people", title: "Find people", kind: "read",
+    description: "People whose name matches, optionally only those with a tag (or a tag under it) or at an organization. Each comes with organizations, role, relationship, tags, and how many items mention them. People the owner stopped tracking are left out. With no filter, the most mentioned.",
+    input: { type: "object", properties: { query: str("Part of a name."), tag: str("A tag's name or path, e.g. Family or Gordon College."), organization: str("Part of an organization's name."), limit: { type: "integer", description: "At most this many (1 to 50, default 20)." } } },
     async run(a, app) {
-      const q = String(a.query).toLowerCase(), V = app.V();
-      const L = app.S.people.filter((p: any) => !p.ignored && [p.name, p.preferred, ...(p.akas || [])].some((n: any) => String(n || "").toLowerCase().includes(q))).slice(0, 20)
-        .map((p: any) => { const its = V.filter((i: any) => (i.people || []).includes(p.id)); const last = its.map((i: any) => i.date || "").sort().pop();
-          return { id: p.id, name: p.name, company: p.company || undefined, role: p.role || undefined, relationship: p.rel || undefined, mentions: its.length, lastMentioned: last || undefined }; });
-      return { summary: L.length + " found", data: { people: L } };
+      const V = app.V();
+      let L: any[] = (app.S.people || []).filter((p: any) => p && !p.ignored);
+      if (a.query) { const q = String(a.query).toLowerCase(); L = L.filter((p: any) => namesOf(p).some((n) => n.toLowerCase().includes(q))); }
+      if (a.tag) { const cat = catOf(app), tg = cat && findTag(a.tag, cat); if (!cat || !tg) throw new Error("No tag named " + a.tag); const ok = new Set([tg.id, ...descendants(tg.id, cat)]); L = L.filter((p: any) => (p.tags || []).some((x: string) => ok.has(x))); }
+      if (a.organization) { const q = String(a.organization).toLowerCase(); L = L.filter((p: any) => orgsOfPerson(app, p).some((o) => o.name.toLowerCase().includes(q))); }
+      const rows = L.map((p: any) => { const its = V.filter((i: any) => (i.people || []).includes(p.id)); return { p, n: its.length, last: its.map((i: any) => i.date || "").sort().pop() || undefined }; });
+      rows.sort((x, y) => y.n - x.n || String(x.p.name).localeCompare(String(y.p.name)));
+      const n = Math.max(1, Math.min(50, a.limit || 20));
+      return { summary: rows.length + " found", data: { total: rows.length, people: rows.slice(0, n).map(({ p, n: mentions, last }) => ({ ...personBrief(app, p), mentions, lastMentioned: last })) } };
+    },
+  },
+  {
+    id: "get_person", title: "Open a person", kind: "read",
+    description: "Everything about one person: names, relationship, organizations (with role and dates), tags, email and phone, and the most recent items that mention them (up to 15) with the total.",
+    input: { type: "object", properties: { id: str("The person's id (from search_people).") }, required: ["id"] },
+    async run(a, app) {
+      const p = needPerson(app, a.id), its = recent(app, (i) => (i.people || []).includes(p.id));
+      return { summary: p.name, data: { ...personBrief(app, p), aka: (p.akas || []).length ? p.akas : undefined, preferred: p.preferred || undefined, email: p.email || undefined, phone: p.phone || undefined,
+        organizations: orgsOfPerson(app, p).map((o) => ({ id: o.id || undefined, name: o.name, role: o.role || undefined, from: o.start || undefined, to: o.end || undefined })),
+        mentions: its.total, recentItems: its.items } };
+    },
+  },
+  {
+    id: "list_organizations", title: "Organizations", kind: "read",
+    description: "Organizations (workplaces, schools, churches and the like), optionally only those whose name matches, each with its type, tags and how many people are at it. Organizations the owner stopped tracking are left out.",
+    input: { type: "object", properties: { query: str("Part of a name.") } },
+    async run(a, app) {
+      const q = String(a.query || "").toLowerCase();
+      const L = (app.S.orgs || []).filter((o: any) => o && !o.ignored && String(o.name || "").toLowerCase().includes(q))
+        .map((o: any) => ({ ...orgBrief(app, o), people: peopleAt(app, o).length }))
+        .sort((x: any, y: any) => y.people - x.people || String(x.name).localeCompare(String(y.name)));
+      return { summary: L.length + " found", data: { total: L.length, organizations: L.slice(0, 60) } };
+    },
+  },
+  {
+    id: "get_organization", title: "Open an organization", kind: "read",
+    description: "One organization: its type and tags, the people at it (with their role there), and the most recent items that mention any of them (up to 15).",
+    input: { type: "object", properties: { id: str("The organization's id (from list_organizations or get_person).") }, required: ["id"] },
+    async run(a, app) {
+      const o = needOrg(app, a.id), ppl = peopleAt(app, o), ids = new Set(ppl.map((p: any) => p.id));
+      const its = recent(app, (i) => (i.people || []).some((x: string) => ids.has(x)));
+      return { summary: o.name, data: { ...orgBrief(app, o), people: ppl.slice(0, 60).map((p: any) => ({ id: p.id, name: p.name, role: orgsOfPerson(app, p).find((e) => e.id === o.id)?.role || undefined })), mentions: its.total, recentItems: its.items } };
+    },
+  },
+  {
+    id: "list_collections", title: "Collections", kind: "read",
+    description: "The owner's collections (the tags under Collections that hold items), optionally only those whose name matches, with how many items each holds. To see the items, use search_items with tag.",
+    input: { type: "object", properties: { query: str("Part of a name.") } },
+    async run(a, app) {
+      const q = String(a.query || "").toLowerCase(), V = app.V();
+      const L = (app.S.colls || []).filter((c: any) => c && String(c.name || "").toLowerCase().includes(q))
+        .map((c: any) => ({ id: c.id, name: c.name, items: V.filter((i: any) => (i.colls || []).includes(c.id)).length, definition: c.definition || undefined }))
+        .sort((x: any, y: any) => String(x.name).localeCompare(String(y.name)));
+      return { summary: L.length + " found", data: { total: L.length, collections: L.slice(0, 100) } };
     },
   },
   /* ---------- navigate ---------- */
@@ -318,6 +409,98 @@ export const COMMANDS: Command[] = [
     },
   },
   {
+    id: "tag_person_or_org", title: "Tag a person or organization", kind: "change",
+    description: "Put a tag on a person or an organization (give person_id or org_id). Any tag may go on them, groups too (Family, Friends, Church). A person's tags, or their organization's, decide the sphere of things about them.",
+    input: { type: "object", properties: { person_id: str("The person's id."), org_id: str("The organization's id."), tag: str("The tag's name or path.") }, required: ["tag"] },
+    touches: (a) => contactTouches(a),
+    async run(a, app) {
+      const [coll, rec] = contactOf(app, a), t = needContactTag(app, a.tag);
+      if ((rec.tags || []).includes(t.id)) return { summary: rec.name + " already has “" + t.name + "”" };
+      rec.tags = [...(rec.tags || []), t.id];
+      await saveRec(app, coll, rec);
+      return { summary: "Tagged " + rec.name + " “" + t.name + "”" };
+    },
+  },
+  {
+    id: "untag_person_or_org", title: "Remove a tag from a person or organization", kind: "change",
+    description: "Take a tag off a person or an organization (give person_id or org_id).",
+    input: { type: "object", properties: { person_id: str("The person's id."), org_id: str("The organization's id."), tag: str("The tag's name or path.") }, required: ["tag"] },
+    touches: (a) => contactTouches(a),
+    async run(a, app) {
+      const [coll, rec] = contactOf(app, a), cat = catOf(app);
+      const t = cat && findTag(a.tag, cat);
+      if (!t || !(rec.tags || []).includes(t.id)) return { summary: rec.name + " doesn't have “" + (t?.name || a.tag) + "”" };
+      rec.tags = (rec.tags || []).filter((x: string) => x !== t.id);
+      await saveRec(app, coll, rec);
+      return { summary: "Removed “" + t.name + "” from " + rec.name };
+    },
+  },
+  {
+    id: "create_collection", title: "Start a collection", kind: "change",
+    description: "Start a new, empty collection (a tag under Collections). To file items in it, use add_to_collection.",
+    input: { type: "object", properties: { name: str("The collection's name.") }, required: ["name"] },
+    async run(a, app) {
+      const name = String(a.name || "").trim().slice(0, 120), k = name.toLowerCase();
+      if (!name) throw new Error("A collection needs a name");
+      if ((app.S.colls || []).some((c: any) => String(c.name).toLowerCase() === k)) throw new Error("There is already a collection named “" + name + "”");
+      if ((app.S.arch_colls || []).some((c: any) => String(c.name).toLowerCase() === k)) throw new Error("A collection named “" + name + "” is archived; restore it from Archived instead");
+      const c = { id: app.uid("c"), name, created: Date.now() };
+      await saveRec(app, "colls", c);
+      return { summary: "Started the collection “" + name + "”", data: { id: c.id, name }, created: [["colls", c.id]] };
+    },
+  },
+  {
+    id: "rename_collection", title: "Rename a collection", kind: "change", description: "Give a collection a new name. Its items stay in it.",
+    input: { type: "object", properties: { collection: str("The collection's current name."), name: str("The new name.") }, required: ["collection", "name"] },
+    touches: (a, app) => collTouches(app, a.collection),
+    async run(a, app) {
+      const c = needColl(app, a.collection), name = String(a.name || "").trim().slice(0, 120), was = c.name;
+      if (!name) throw new Error("A collection needs a name");
+      if ((app.S.colls || []).some((x: any) => x !== c && String(x.name).toLowerCase() === name.toLowerCase())) throw new Error("There is already a collection named “" + name + "”");
+      c.name = name;
+      await saveRec(app, "colls", c);
+      return { summary: "Renamed “" + was + "” to “" + name + "”" };
+    },
+  },
+  {
+    id: "add_to_collection", title: "Add an item to a collection", kind: "change",
+    description: "File one task, note or event in a collection (it keeps its other collections). The collection must exist: start it with create_collection. For several items use apply_changes.",
+    input: { type: "object", properties: { id: str("Item id."), collection: str("The collection's name.") }, required: ["id", "collection"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) {
+      const it = needItem(app, a.id), c = needColl(app, a.collection);
+      if ((it.colls || []).includes(c.id)) return { summary: label(it) + " is already in “" + c.name + "”" };
+      it.colls = [...(it.colls || []), c.id];
+      await app.saveItem(it);
+      return { summary: "Added " + label(it) + " to “" + c.name + "”" };
+    },
+  },
+  {
+    id: "remove_from_collection", title: "Take an item out of a collection", kind: "change",
+    description: "Take one task, note or event out of a collection. The item itself stays, with its other collections.",
+    input: { type: "object", properties: { id: str("Item id."), collection: str("The collection's name.") }, required: ["id", "collection"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) {
+      const it = needItem(app, a.id), c = needColl(app, a.collection);
+      if (!(it.colls || []).includes(c.id)) return { summary: label(it) + " isn't in “" + c.name + "”" };
+      it.colls = (it.colls || []).filter((x: string) => x !== c.id);
+      await app.saveItem(it);
+      return { summary: "Took " + label(it) + " out of “" + c.name + "”" };
+    },
+  },
+  {
+    id: "archive_collection", title: "Archive a collection", kind: "risky",
+    description: "Archive a collection. The items in it stay where they are; the collection moves to Archived and can be restored.",
+    input: { type: "object", properties: { collection: str("The collection's name.") }, required: ["collection"] },
+    touches: (a, app) => collTouches(app, a.collection),
+    async run(a, app) {
+      const c = needColl(app, a.collection);
+      c.archivedAt = Date.now();
+      await saveRec(app, "colls", c);
+      return { summary: "Archived the collection “" + c.name + "”. Its items stay where they are." };
+    },
+  },
+  {
     id: "merge_collections", title: "Merge collections", kind: "risky",
     description: "Merge two or more collections. how \"one\" (default): one collection named `name` holds every item and the others are archived. how \"copy\": all are kept and every item is also filed in the collection named `name` (made if new). Items keep their other collections.",
     input: { type: "object", properties: { names: { type: "array", items: { type: "string" }, description: "The collections' names (two or more)." }, name: str("The merged collection's name; defaults to the first."), how: str("one or copy.", { enum: ["one", "copy"] }) }, required: ["names"] },
@@ -362,7 +545,7 @@ export function preview(id: string, args: any, app: Bridge) {
   const touched = k.touches ? k.touches(args, app) : [];
   const recs = touched.map(([c, i]) => (c === "items" ? app.itemById(i) : (app.S[c] || []).find((x: any) => x.id === i))).filter(Boolean);
   const lines: string[] = id === "apply_changes"
-    ? (args.changes || []).map((c: any) => { const t = c.args && c.args.id ? (app.itemById(c.args.id) || (app.S.props || []).find((p: any) => p.id === c.args.id)) : null; return (byId(c.command)?.title || c.command) + (t ? ": " + String(t.text || (t.item && t.item.text) || "").slice(0, 70) : "") + (c.args && c.args.date ? " → " + c.args.date : ""); })
+    ? (args.changes || []).map((c: any) => { const t = c.args && c.args.id ? (app.itemById(c.args.id) || (app.S.props || []).find((p: any) => p.id === c.args.id)) : null; return (byId(c.command)?.title || c.command) + (t ? ": " + String(t.text || (t.item && t.item.text) || "").slice(0, 70) : "") + (c.args && (c.args.date || c.args.collection) ? " → " + (c.args.date || c.args.collection) : ""); })
     : recs.map((r: any) => String(r.text || (r.item && r.item.text) || r.name || "").slice(0, 80));
   return { lines };
 }

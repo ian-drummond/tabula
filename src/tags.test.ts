@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   buildCatalog, tagsOf, hasTag, tagsUnder, withTag, findTag, toLegacy, pathOf, ancestors, descendants, rulesFor, catalogText,
-  sphereTagId, ROOT_SPHERES, ROOT_COLLS, counts, moveProblem, placeRecords, keywordTags, signalTag, sphereChoices, resolveSphere, sphereOfTags, storedTags, hydrate, itemRecord, type Catalog, type TagRec,
+  sphereTagId, ROOT_SPHERES, ROOT_COLLS, counts, moveProblem, placeRecords, keywordTags, signalTag, sphereChoices, resolveSphere, sphereOfTags, fileTag, unfileTag, fileable, storedTags, hydrate, itemRecord, type Catalog, type TagRec,
 } from "./tags";
 
 const SPH = ["💼 Veracross", "🎓 Gordon College", "🏕️ Asbury Grove", "📚 Core Homeschool Learning", "🏠 Personal"];
@@ -222,7 +222,41 @@ describe("tags: people (step 4)", () => {
     expect(sphereOfTags(["t-fam"], c)).toBe("🏠 Personal");
     expect(sphereOfTags([sphereTagId("🎓 Gordon College"), "t-fam"], c)).toBe("🎓 Gordon College");
     expect(sphereOfTags(["nope"], c)).toBeNull();
-    // an item can carry a group as an extra tag; its sphere field still decides the sphere
-    expect(tagsOf({ sphere: "🎓 Gordon College", tags: ["t-fam"] }, c)).toEqual([sphereTagId("🎓 Gordon College"), "t-fam"]);
+    // a group in Spheres counts only while the item is in the sphere above it
+    expect(tagsOf({ sphere: "🏠 Personal", tags: ["t-fam"] }, c)).toEqual([P, "t-fam"]);
+    expect(tagsOf({ sphere: "🎓 Gordon College", tags: ["t-fam"] }, c)).toEqual([sphereTagId("🎓 Gordon College")]);
+  });
+});
+
+describe("tags: filing items under groups and rules", () => {
+  const P = sphereTagId("🏠 Personal");
+  const recs: TagRec[] = [
+    { id: "t-fam", group: true, name: "Family", branch: ROOT_SPHERES, parent: P },
+    { id: "t-work", group: true, name: "Work", branch: ROOT_SPHERES, parent: ROOT_SPHERES },
+    { id: sphereTagId("💼 Veracross"), parent: "t-work" },
+    { id: "t-stat", group: true, name: "Reading status", branch: ROOT_COLLS, parent: ROOT_COLLS, rules: { perItem: "one" } },
+    { id: "c-to", parent: "t-stat" }, { id: "c-done", parent: "t-stat" },
+  ];
+  const cat = () => buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [{ id: "c-to", name: "To read" }, { id: "c-done", name: "Read" }, { id: "c2", name: "Reading" }], records: recs });
+  it("a group inside a sphere sets the sphere; a group that holds spheres can't be filed", () => {
+    const c = cat();
+    expect(fileTag({ sphere: "🎓 Gordon College", colls: ["c2"] }, "t-fam", c)).toEqual({ sphere: "🏠 Personal", colls: ["c2"], tags: ["t-fam"] });
+    expect(fileable("t-work", c)).toBe(false);
+    expect(fileTag({ sphere: "🏠 Personal" }, "t-work", c)).toBeNull();
+    // picking another sphere drops Family
+    expect(fileTag({ sphere: "🏠 Personal", tags: ["t-fam"] }, sphereTagId("💼 Veracross"), c)).toEqual({ sphere: "💼 Veracross", colls: [], tags: [] });
+  });
+  it("a one-per-item rule in Collections replaces the sibling", () => {
+    const c = cat();
+    expect(c.byId.get("t-stat")!.rules).toEqual({ perItem: "one" });
+    expect(fileTag({ colls: ["c2", "c-to"] }, "c-done", c)!.colls).toEqual(["c2", "c-done"]);
+    // a rule can't be set on Spheres tags
+    const c3 = buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [], records: [{ id: P, rules: { perItem: "many" } }] });
+    expect(c3.byId.get(P)!.rules).toBeUndefined();
+  });
+  it("taking a tag off; a sphere can't be taken off", () => {
+    const c = cat();
+    expect(unfileTag({ sphere: "🏠 Personal", colls: ["c2"], tags: ["t-fam"] }, "t-fam", c)).toEqual({ sphere: "🏠 Personal", colls: ["c2"], tags: [] });
+    expect(unfileTag({ sphere: "🏠 Personal" }, P, c)).toBeNull();
   });
 });
