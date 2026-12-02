@@ -33,7 +33,7 @@ export type Tag = {
 export type Signals = { keywords?: string[]; calendars?: string[]; domains?: string[] };
 /* stored in the `tags` collection: where a tag sits (parent, order) and anything the old data can't hold. For a sphere or a
    collection the record only places it; a group tag lives entirely here. */
-export type TagRec = { id: string; parent?: string | null; order?: number; name?: string; branch?: string; group?: boolean; color?: string; icon?: string; shortcuts?: string[]; signals?: Signals; definition?: string; deletedAt?: number };
+export type TagRec = { id: string; parent?: string | null; order?: number; name?: string; branch?: string; group?: boolean; color?: string; icon?: string; shortcuts?: string[]; signals?: Signals; definition?: string; deletedAt?: number; rules?: { perItem?: "one" | "many" } | null };
 export type Catalog = {
   tags: Tag[];
   byId: Map<string, Tag>;
@@ -106,6 +106,12 @@ export function buildCatalog(o: { spheres: string[]; colls: Coll[]; archColls?: 
     if (!children.has(p)) children.set(p, []);
     children.get(p)!.push(t.id);
   }
+  // rules the owner set on a tag in Collections (Spheres stay one per item: an item stores a single sphere)
+  for (const r of recs) {
+    const t = byId.get(r.id);
+    if (!t || r.rules === undefined || branchOf(t.id) !== ROOT_COLLS) continue;
+    if (r.rules && (r.rules.perItem === "one" || r.rules.perItem === "many")) t.rules = { perItem: r.rules.perItem }; else delete t.rules;
+  }
   for (const ids of children.values()) ids.sort((a, b) => ((byId.get(a)!.order ?? 1e15) - (byId.get(b)!.order ?? 1e15)) || byId.get(a)!.name.localeCompare(byId.get(b)!.name));
   // shortcuts: a tag also shown under other tags of its branch (never inside itself, never where it already lives)
   const tmp = { tags, byId, children, bySphere, defaultSphere: o.defaultSphere, shortcutsIn: new Map<string, string[]>() } as Catalog;
@@ -127,9 +133,39 @@ export function tagsOf(it: Item, cat: Catalog): string[] {
   for (const c of it.colls || []) if (!out.includes(c)) out.push(c);
   for (const x of Array.isArray(it.tags) ? it.tags : []) {
     const t = cat.byId.get(x);
-    if (t && !t.legacy && t.parent && !out.includes(x)) out.push(x);
+    if (!t || t.legacy || !t.parent || out.includes(x)) continue;
+    // a group in Spheres (Family) counts only while the item is in the sphere above it; changing the sphere drops it
+    if (rootOf(x, cat) === ROOT_SPHERES && sphereOfTags([x], cat) !== sp) continue;
+    out.push(x);
   }
   return out;
+}
+/* can an item be filed under this tag? spheres and collections, groups in Collections, and groups inside a sphere (Family under
+   Personal). A group that holds spheres (Work) can't: an item has one sphere, so it goes in one of them. */
+export function fileable(id: string, cat: Catalog): boolean {
+  const t = cat.byId.get(id);
+  if (!t || !t.parent || t.archived) return false;
+  if (t.legacy) return true;
+  return rootOf(id, cat) === ROOT_COLLS || !!sphereOfTags([id], cat);
+}
+/* file an item under a tag, honoring the rules: a sphere (or a group inside one) replaces the item's sphere; a tag under a
+   "one per item" rule replaces its siblings. Returns the item's new sphere, collections and stored extra tags. */
+export function fileTag(it: Item, id: string, cat: Catalog): { sphere: string; colls: string[]; tags: string[] } | null {
+  if (!fileable(id, cat)) return null;
+  const ids = withTag(tagsOf(it, cat), id, cat);
+  const sphere = ids.map((x) => cat.byId.get(x)?.legacy?.sphere).find(Boolean) || sphereOfTags(ids, cat) || it.sphere || cat.defaultSphere;
+  return split({ ...it, sphere }, ids, cat);
+}
+/* take a tag off an item (a sphere can't be taken off: every item has one) */
+export function unfileTag(it: Item, id: string, cat: Catalog): { sphere: string; colls: string[]; tags: string[] } | null {
+  if (cat.byId.get(id)?.legacy?.sphere) return null;
+  return split(it, tagsOf(it, cat).filter((x) => x !== id), cat);
+}
+function split(it: Item, ids: string[], cat: Catalog) {
+  const sphere = it.sphere || cat.defaultSphere;
+  const colls = ids.filter((x) => { const t = cat.byId.get(x); return t ? !!t.legacy?.coll : !x.startsWith("sph:") && !x.startsWith("root:"); });
+  const tags = ids.filter((x) => { const t = cat.byId.get(x); return !!t && !t.legacy && !!t.parent; });
+  return { sphere, colls, tags };
 }
 /* what an item stores in `tags` when it's saved (tags step 5): everything tagsOf reads, sphere and collections included, so the
    record can later drop the old fields without losing anything. Ids the catalog doesn't know yet (tags still loading) are kept,
@@ -228,7 +264,7 @@ export function toLegacy(ids: string[], cat: Catalog): { sphere: string; colls: 
     if (t?.legacy?.sphere) sphere = t.legacy.sphere;
     else if (t && !t.parent) continue; // a branch itself (Spheres, Collections) is never stored on an item
     else if (!t && id.startsWith("sph:")) continue; // a sphere that was deleted from the list: not a collection
-    else if (!t || t.legacy?.coll || rootOf(id, cat) === ROOT_COLLS) colls.push(id);
+    else if (!t || t.legacy?.coll) colls.push(id); // a group (in either branch) is not a collection: it stays in `tags`
   }
   return { sphere, colls };
 }
