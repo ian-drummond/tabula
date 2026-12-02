@@ -228,7 +228,11 @@ built from the app's existing pieces: the header bar, standard rows, Select and 
 2b. **Tag manager, the rest.** Done 2026-12-02: shortcuts, Columns and Map layouts, the details panel, keyboard. `#` in text done the same day. The item editor's
    single Tags row done too. Left: Needs a look. Rules editing waits for the migration (a branch's rule can't change while items
    still store one sphere).
-3. **AI on the catalog.** Prompts use the catalog; answers are checked against it; signals replace the keyword regexes, the
+3. **Done 2026-12-02 (most of it). AI on the catalog.** Built: prompts list spheres (exact value, place, the owner's meaning)
+   and collections (with definitions) from the tags; answers are read back by value, name or path; capture keywords, calendar
+   names and email domains are tag signals (seeded from the old rules, learned on confirm, editable); the Shows special case is
+   keywords on that collection. Left for step 4: a person's area and Work/Personal type (they become people's tags), and the
+   `sphType` name rule. Original plan: Prompts use the catalog; answers are checked against it; signals replace the keyword regexes, the
    calendar and domain maps, and the person areas.
 4. **Migration (backup first).** Export a full backup automatically, then:
    - write `tags` on items, proposals, saved views, drafts and people;
@@ -253,4 +257,4 @@ Roughly: steps 1, 2b and 3 are the large ones; 2 is medium; 4 to 6 are small but
 6. **Library › Tags** is the page's name.
 7. **Status, list, priority and mine-or-others stay fields.**
 
-Step 1 (the read layer) and the first part of step 2 (tag store and tag manager) are built. Next: step 3 (AI on the catalog).
+Step 1 (the read layer) and the first part of step 2 (tag store and tag manager) are built. Next: step 4, the migration (backup first).

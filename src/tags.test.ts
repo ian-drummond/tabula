@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   buildCatalog, tagsOf, hasTag, tagsUnder, withTag, findTag, toLegacy, pathOf, ancestors, descendants, rulesFor, catalogText,
-  sphereTagId, ROOT_SPHERES, ROOT_COLLS, counts, moveProblem, placeRecords, type Catalog, type TagRec,
+  sphereTagId, ROOT_SPHERES, ROOT_COLLS, counts, moveProblem, placeRecords, keywordTags, signalTag, sphereChoices, resolveSphere, type Catalog, type TagRec,
 } from "./tags";
 
 const SPH = ["💼 Veracross", "🎓 Gordon College", "🏕️ Asbury Grove", "📚 Core Homeschool Learning", "🏠 Personal"];
@@ -138,5 +138,40 @@ describe("tags: shortcuts (step 2b)", () => {
     expect(c.byId.get("c3")?.shortcuts).toEqual([]); // c1 is inside c3: a shortcut there would loop
     expect(counts([{ colls: ["c1"] }], c).get("c2")).toBeUndefined();
     expect(hasTag({ colls: ["c1"] }, "c2", c)).toBe(false);
+  });
+});
+
+describe("tags: AI on the catalog (step 3)", () => {
+  const g = sphereTagId("🎓 Gordon College"), v = sphereTagId("💼 Veracross");
+  const c3 = () => buildCatalog({ spheres: SPH, defaultSphere: "🏠 Personal", colls: [{ id: "c-shows", name: "Shows & Movies" }],
+    records: [
+      { id: v, signals: { keywords: ["veracross", "release notes", "kb article"], domains: ["veracross.com"] }, definition: "my employer" },
+      { id: g, signals: { keywords: ["latin", "task force", "students"], calendars: ["Gordon"] } },
+      { id: "c-shows", signals: { keywords: ["watched", "episode", "season"] } },
+    ] });
+  it("finds tags by keyword, whole words only, case-insensitive, in tree order", () => {
+    const c = c3();
+    expect(keywordTags("Draft the Latin quiz", c, ROOT_SPHERES)).toEqual([g]);
+    expect(keywordTags("Translate latinate words", c, ROOT_SPHERES)).toEqual([]);
+    expect(keywordTags("Read the Release  Notes for Veracross", c, ROOT_SPHERES)).toEqual([v]);
+    expect(keywordTags("Watched two episodes of it", c, ROOT_COLLS)).toEqual(["c-shows"]);
+    expect(keywordTags("", c, ROOT_SPHERES)).toEqual([]);
+  });
+  it("finds tags by calendar name and email domain", () => {
+    const c = c3();
+    expect(signalTag("calendars", "gordon", c)).toBe(g);
+    expect(signalTag("domains", "Veracross.com", c)).toBe(v);
+    expect(signalTag("domains", "gmail.com", c)).toBeUndefined();
+  });
+  it("offers spheres with their meanings and reads answers back by value, name or path", () => {
+    const c = c3(), ch = sphereChoices(c);
+    expect(ch.map((x) => x.value)).toEqual(SPH);
+    expect(ch.find((x) => x.value === "💼 Veracross")?.definition).toBe("my employer");
+    expect(resolveSphere("🎓 Gordon College", c)).toBe("🎓 Gordon College");
+    expect(resolveSphere("gordon college", c)).toBe("🎓 Gordon College");
+    expect(resolveSphere("Spheres › Veracross", c)).toBe("💼 Veracross");
+    expect(resolveSphere("Mars", c)).toBeNull();
+    expect(resolveSphere(null, c)).toBeNull();
+    expect(resolveSphere("Shows & Movies", c)).toBeNull(); // a collection is not a sphere
   });
 });

@@ -239,7 +239,32 @@ function carriedN(i){return(i.history||[]).length}
 /* tags read layer (src/tags.ts, docs/product/plan-tags.md): spheres and collections read as one kind of tag. The catalog is
    built from SPHERES and colls and rebuilt on each paint or collection change; nothing is stored in the new shape yet. */
 const TG=window.tabulaTags;
-function tagCat(){return S._tc||(S._tc=TG.buildCatalog({spheres:SPHERES,colls:S.colls,archColls:S.arch_colls||[],defaultSphere:DEFAULT_SPHERE,colors:S.colors||{},records:S.tags||[]}))}
+/* Starting signals and meanings for the built-in spheres (by position, as the old keyword rules were) and for Shows & Movies.
+   They are only defaults: once a tag's signals or definition are edited (Library › Tags, details), the tags record wins. */
+const SPH_SEED=[
+  {k:["veracross","knowledge base","support team","release note","release notes","kb article","help center","pendo","chatbot","rollout"],d:"My employer, an EdTech company: support, knowledge and product teams, customers."},
+  {k:["gordon","latin","syllabus","student","students","quiz","midterm","task force"],d:"Where I teach Latin and chair or consult on the AI advisory task force: faculty, deans, provost, students."},
+  {k:["asbury","grove"],d:"My camp-meeting residential community."},
+  {k:["core homeschool","core board","990"],d:"A homeschool organization I run."},
+  {k:[],d:"Family, friends, church, home."}];
+const COLL_SEED={"c-shows":["watched","watching","episode","episodes","movie","film"]};
+function tagCat(){if(S._tc)return S._tc;
+  const c=TG.buildCatalog({spheres:SPHERES,colls:S.colls,archColls:S.arch_colls||[],defaultSphere:DEFAULT_SPHERE,colors:S.colors||{},records:S.tags||[]});
+  const rec=id=>(S.tags||[]).find(r=>r.id===id)||{};
+  SPHERES.slice(0,SPH_BASE).forEach((sp,i)=>{const t=c.byId.get(c.bySphere.get(sp)),sd=SPH_SEED[i];if(!t||!sd)return;if(!rec(t.id).signals)t.signals={keywords:sd.k.slice()};if(rec(t.id).definition===undefined&&!t.definition)t.definition=sd.d});
+  Object.entries(COLL_SEED).forEach(([id,k])=>{const t=c.byId.get(id);if(t&&!rec(id).signals)t.signals={keywords:k.slice()}});
+  return S._tc=c}
+const sphereOfTag=id=>{const t=id&&tagCat().byId.get(id);return t&&t.legacy&&t.legacy.sphere||null};
+/* an AI's sphere answer (exact value, name or path) back to a sphere, or null */
+const aiSphere=v=>TG.resolveSphere(v,tagCat());
+/* what the AI is told about the spheres: the exact values to return and what each means, from the tags */
+function aiSphereText(){return TG.sphereChoices(tagCat()).map(x=>JSON.stringify(x.value)+(x.path!==x.name?" (under "+x.path.split(" › ").slice(0,-1).join(" › ")+")":"")+(x.definition?" = "+x.definition:"")).join("; ")}
+function aiCollText(){const c=tagCat();return c.tags.filter(t=>t.legacy&&t.legacy.coll&&!t.archived).map(t=>t.name+(t.definition?" ("+t.definition.slice(0,80)+")":"")).join("; ")}
+/* learning: confirming an item filed under a sphere records its calendar or email domain on that sphere's tag (and on no other) */
+async function tgLearnSignal(kind,value,sphere){const c=tagCat(),v=String(value||"").trim(),id=c.bySphere.get(sphere);if(!v||!id||!c.byId.has(id))return;
+  if(TG.signalTag(kind,v,c)===id)return;const recs=[];
+  c.tags.forEach(t=>{const L=(t.signals&&t.signals[kind])||[];if(t.id!==id&&L.some(x=>x.toLowerCase()===v.toLowerCase()))recs.push({id:t.id,signals:{...(t.signals||{}),[kind]:L.filter(x=>x.toLowerCase()!==v.toLowerCase())}})});
+  const t=c.byId.get(id);recs.push({id,signals:{...(t.signals||{}),[kind]:[...((t.signals&&t.signals[kind])||[]),v]}});await tgSave(recs)}
 const tagsOfIt=it=>TG.tagsOf(it,tagCat());
 const collsOfIt=it=>TG.toLegacy(tagsOfIt(it),tagCat()).colls;
 function sphereOfIt(it){const c=tagCat(),t=TG.tagsUnder(it,TG.ROOT_SPHERES,c)[0],x=t&&c.byId.get(t);return(x&&x.legacy&&x.legacy.sphere)||it.sphere||DEFAULT_SPHERE}
@@ -605,10 +630,10 @@ function smartParse(txt,preset){
   const unknown=[];const m=t.matchAll(/\b(?:w\/|with|and)\s+([A-Z][a-z]{2,}(?:\s[A-Z][a-z]+)?)/g);
   for(const x of m){const nm=x[1];if(!S.people.some(p=>p.name.toLowerCase().startsWith(nm.split(" ")[0].toLowerCase())||(p.akas||[]).some(a=>a.toLowerCase()===nm.toLowerCase())))unknown.push(nm)}
   const colls=[];S.colls.forEach(c=>{if(new RegExp("\\b"+reEsc(c.name)+"\\b","i").test(t))colls.push(c.id)});
-  if(/\b(watched|watching|episode|season \d|movie|film)\b/i.test(t)&&S.colls.some(c=>c.id==="c-shows")&&!colls.includes("c-shows"))colls.push("c-shows");
+  TG.keywordTags(t,tagCat(),TG.ROOT_COLLS).forEach(id=>{const x=tagCat().byId.get(id);if(x&&x.legacy&&x.legacy.coll&&!colls.includes(id))colls.push(id)});
   let sphere=null;const ar=people.map(id=>(S.people.find(p=>p.id===id)||{}).area);
   if(ar.includes("Veracross"))sphere=SPHERES[0];else if(ar.includes("Gordon College"))sphere=SPHERES[1];else if(ar.includes("Asbury Grove"))sphere=SPHERES[2];else if(ar.includes("Core Homeschool"))sphere=SPHERES[3];
-  if(!sphere){if(/\b(veracross|knowledge base|support team|release notes?|kb article|help center)\b/i.test(t))sphere=SPHERES[0];else if(/\b(gordon|latin|syllabus|students?|quiz|midterm|task force)\b/i.test(t))sphere=SPHERES[1];else if(/\b(asbury|grove)\b/i.test(t))sphere=SPHERES[2];else if(/\b(core homeschool|core board|990)\b/i.test(t))sphere=SPHERES[3]}
+  if(!sphere)sphere=kwSphere(t);
   const list=/^\s*(waiting\s+(on|for)\b|wf\s*:)/i.test(t)?"waiting":/^\s*(someday\b|maybe\s*:)/i.test(t)?"someday":"";if(list&&!preset)kind="task";
   const fuzzy=(!when.date&&kind!=="task")?parseFuzzy(t):null;
   return{kind,why,fuzzy,star,when,people,colls,unknown,sphere,text:(kind==="event"&&(when.date||when.time)&&when.clean)?when.clean:t,list};
@@ -1958,6 +1983,8 @@ function tgDetails(t,c){const its=V().filter(i=>TG.hasTag(i,t.id,c)),k={task:0,n
    ${sph?f("Color",`<input type="color" data-act="tint" data-k="sphere:${esc(sph)}" value="${esc(tintFor("sphere:"+sph))}" aria-label="Color">`):t.group?f("Color",`<input type="color" data-act="tgf" data-k="color" data-id="${id}" value="${esc(t.color||"#8e8e93")}" aria-label="Color">`):""}
    ${f("Rule",`<span>${rule}</span>`,t.parent?"":"Changing a branch's rule comes with the tags migration.")}
    ${co?f("AI definition",`<textarea data-act="tgf" data-k="definition" data-id="${id}" style="min-height:70px" placeholder="e.g. things to watch, and what I thought of them">${esc(co.definition||"")}</textarea>`,"In plain words. With a definition, Refresh with AI on the collection's page suggests items for it."):""}
+   ${sph?f("What it means",`<textarea data-act="tgf" data-k="sdef" data-id="${id}" style="min-height:60px" placeholder="e.g. Where I teach Latin">${esc(t.definition||"")}</textarea>`,"In your own words. The AI reads this when it decides which sphere a capture belongs to."):""}
+   ${sph||co?f("Signals",`<div class="edf"><label class="mute dsm">Words</label><input data-act="tgf" data-k="sig:keywords" data-id="${id}" value="${esc(((t.signals||{}).keywords||[]).join(", "))}" placeholder="e.g. latin, syllabus, task force"></div>${sph?`<div class="edf"><label class="mute dsm">Calendars</label><input data-act="tgf" data-k="sig:calendars" data-id="${id}" value="${esc(((t.signals||{}).calendars||[]).join(", "))}" placeholder="calendar names"></div><div class="edf"><label class="mute dsm">Email domains</label><input data-act="tgf" data-k="sig:domains" data-id="${id}" value="${esc(((t.signals||{}).domains||[]).join(", "))}" placeholder="e.g. gordon.edu"></div>`:""}`,sph?"A capture with one of these words, from one of these calendars, or with people at these domains is filed here. Learned from what you confirm; separate with commas.":"A capture with one of these words is added here. Separate with commas."):""}
    ${f("Holds",`<div class="row"><span>${esc(what)}${t.parent&&(c.children.get(t.id)||[]).length?" (with the tags inside)":""}</span><span class="sp"></span>${t.parent||t.id===TG.ROOT_COLLS?`<button class="lnk" data-act="tgdo" data-id="${id}">Open</button>`:""}</div>`)}
   </div>`}
 const tgPick=id=>{S.tgCur=id;paintContent();setTimeout(()=>{const r=document.querySelector(`#content [data-tid="${CSS.escape(id)}"]:not(.tgshort),#content .tgcell[data-id="${CSS.escape(id)}"]`);if(r&&document.activeElement&&!document.activeElement.closest("#insp"))r.focus({preventScroll:true})},0)};
@@ -3289,6 +3316,8 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="tgf"){const id=t.dataset.id,k=t.dataset.k,v=t.value;(async()=>{const c=tagCat(),x=c.byId.get(id);if(!x)return;
       if(k==="name"){const nm=v.trim();if(!nm||nm===x.name){paintInsp(true);return}if(x.group)await tgSave([{id,name:nm}],"Renamed to “"+nm+"”.");else{const co=S.colls.find(y=>y.id===id);if(co){const was=co.name;co.name=nm;upsertLocal("colls",co);await save("colls",co);render();toastUndo("Renamed to “"+nm+"”.",async()=>{co.name=was;upsertLocal("colls",co);await save("colls",co);render()})}}}
       else if(k==="color"&&x.group)await tgSave([{id,color:v}]);
+      else if(k==="sdef")await tgSave([{id,definition:v.trim()}],"Saved what “"+x.name+"” means.");
+      else if(k.startsWith("sig:")){const kind=k.slice(4),list=[...new Set(v.split(",").map(s=>s.trim()).filter(Boolean))];await tgSave([{id,signals:{...(x.signals||{}),[kind]:list}}],"Signals saved for “"+x.name+"”.")}
       else if(k==="definition"){const co=S.colls.find(y=>y.id===id);if(co){co.definition=v.trim();co.dynamic=!!co.definition;upsertLocal("colls",co);await save("colls",co);render();toast("Definition saved.")}}})();return}
   if(t.dataset.act==="tgsall"&&S.tgsel){(S.tgshown||[]).forEach(id=>{if(t.checked)S.tgsel.ids[id]=true;else delete S.tgsel.ids[id]});paintContent();return}
   if(t.dataset.act==="csall"&&S.csel){(S.cshown||[]).forEach(id=>{if(t.checked)S.csel.ids[id]=true;else delete S.csel.ids[id]});paintContent();return}
@@ -3806,7 +3835,9 @@ async function acceptProp(id,quiet,opts){
     if(p.linkEvents&&p.linkEvents.length)it.events=[...new Set([...(it.events||[]),...p.linkEvents])];if(opts.auto)it.autoFiled=true;if(p.quote&&!it.quote)it.quote=p.quote;if(p.capture){it.capture=p.capture;const cp=(S.caps||[]).find(k=>k.id===p.capture);if(cp&&cp.files&&cp.files.length&&!it.files)it.files=cp.files.map(f=>({...f}))}
     await saveItem(it);p.createdId=it.id;
     if(it.sphere&&SPHERES.includes(it.sphere)){let ch=false;if(p.calName&&S.maint.calSphere[p.calName]!==it.sphere){S.maint.calSphere[p.calName]=it.sphere;ch=true}
-      (p.attendees||[]).forEach(a=>{const em=typeof a==="string"?(a.includes("@")?a:""):(a.email||""),dom=(em.split("@")[1]||"").toLowerCase();if(dom&&!CONSUMER_DOM.test(dom)&&S.maint.domSphere[dom]!==it.sphere){S.maint.domSphere[dom]=it.sphere;ch=true}});if(ch)saveMaint()}
+      (p.attendees||[]).forEach(a=>{const em=typeof a==="string"?(a.includes("@")?a:""):(a.email||""),dom=(em.split("@")[1]||"").toLowerCase();if(dom&&!CONSUMER_DOM.test(dom)&&S.maint.domSphere[dom]!==it.sphere){S.maint.domSphere[dom]=it.sphere;ch=true}});if(ch)saveMaint();
+      /* the same lesson goes on the sphere's tag, where it can be seen and edited (Library › Tags › Signals) */
+      if(p.calName)tgLearnSignal("calendars",p.calName,it.sphere);(p.attendees||[]).forEach(a=>{const em=typeof a==="string"?(a.includes("@")?a:""):(a.email||""),dom=(em.split("@")[1]||"").toLowerCase();if(dom&&!CONSUMER_DOM.test(dom))tgLearnSignal("domains",dom,it.sphere)})}
     if(p.parent){const par=S.items.find(i=>i.id===p.parent);if(par&&par.id!==it.id){it.related=[...new Set([...(it.related||[]),par.id])];par.related=[...new Set([...(par.related||[]),it.id])];await saveItem(it);await saveItem(par)}}}
   else if(p.kind==="merge")await applyMerge(p);
   else if(p.kind==="migrate"){const it=S.items.find(i=>i.id===p.targetId);if(it&&isOpen(it))await migrate(it,p.date)}
@@ -4114,16 +4145,17 @@ function sphIndex(){const n=S.items.length;if(S._sphIdx&&S._sphIdx.n===n)return 
   S.items.forEach(i=>{if(i.archivedAt||!i.sphere||!SPHERES.includes(i.sphere)||i.sensitive)return;
     new Set(((cleanTitle(i).t||"")+" "+String(i.detail||"").slice(0,100)).toLowerCase().match(/[a-z0-9]{4,}/g)||[]).forEach(w=>{if(SPH_STOP.has(w))return;let e=m.get(w);if(!e){e={};m.set(w,e)}e[i.sphere]=(e[i.sphere]||0)+1})});
   S._sphIdx={n,m};return m}
-const kwSphere=t=>/\b(veracross|knowledge base|support team|release notes?|kb article|help center|pendo|chatbot|rollout)\b/i.test(t)?SPHERES[0]:/\b(gordon|latin|syllabus|students?|quiz|midterm|task force)\b/i.test(t)?SPHERES[1]:/\b(asbury|grove)\b/i.test(t)?SPHERES[2]:/\b(core homeschool|core board|990)\b/i.test(t)?SPHERES[3]:null;
+/* keywords now live on the sphere tags (Library › Tags › a sphere › Signals); the first sphere in tree order whose words appear wins */
+const kwSphere=t=>sphereOfTag(TG.keywordTags(t,tagCat(),TG.ROOT_SPHERES)[0]);
 function sphereOfPerson(p){if(!p)return null;const a=p.area;if(a==="Veracross")return SPHERES[0];if(a==="Gordon College")return SPHERES[1];if(a==="Core Homeschool")return SPHERES[3];
   if(/veracross/i.test(p.company||""))return SPHERES[0];if(/gordon/i.test(p.company||""))return SPHERES[1];return null}
 function guessSphere(ctx){
   const sc={},why={},m=S.maint,add=(sp,v,w)=>{if(!SPHERES.includes(sp))return;sc[sp]=(sc[sp]||0)+v;(why[sp]=why[sp]||[]).push(w)};
-  if(ctx.cal){const l=(m.calSphere||{})[ctx.cal];if(l)add(l,3,"calendar “"+ctx.cal+"”");const k=normNm(ctx.cal);
+  if(ctx.cal){const l=sphereOfTag(TG.signalTag("calendars",ctx.cal,tagCat()))||(m.calSphere||{})[ctx.cal];if(l)add(l,3,"calendar “"+ctx.cal+"”");const k=normNm(ctx.cal);
     if(k){const hit=SPHERES.find(sp=>{const sn=normNm(sphName(sp));return sn&&(sn===k||(k.length>=4&&(sn.includes(k)||k.includes(sn))))});if(hit)add(hit,3,"calendar name")}
     else if(/^Calendar$/.test(ctx.cal))add(SPHERES[0],0.5,"calendar")}
   let pc=0;(ctx.attendees||[]).forEach(a=>{const name=typeof a==="string"?a:(a.name||""),email=typeof a==="string"?(a.includes("@")?a:""):(a.email||"");
-    const dom=(email.split("@")[1]||"").toLowerCase();if(dom&&!CONSUMER_DOM.test(dom)){const ds=(m.domSphere||{})[dom];if(ds)add(ds,2,"attendee at "+dom)}
+    const dom=(email.split("@")[1]||"").toLowerCase();if(dom&&!CONSUMER_DOM.test(dom)){const ds=sphereOfTag(TG.signalTag("domains",dom,tagCat()))||(m.domSphere||{})[dom];if(ds)add(ds,2,"attendee at "+dom)}
     const per=S.people.find(q=>!q.isSelf&&normNm(name)&&[q.name,dispName(q)].some(n=>normNm(n)===normNm(name)));const sp=sphereOfPerson(per);if(sp&&pc<2){add(sp,1.5,per.name.split(" ")[0]+" works there");pc++}});
   const idx=sphIndex(),ts={};
   new Set(((ctx.title||"")+" "+(ctx.detail||"")).toLowerCase().match(/[a-z0-9]{4,}/g)||[]).forEach(w=>{const e=idx.get(w);if(!e)return;const tot=Object.values(e).reduce((a,b)=>a+b,0),wg=Math.min(1,tot/3);Object.entries(e).forEach(([sp,c])=>{ts[sp]=(ts[sp]||0)+wg*c/tot})});
@@ -4211,9 +4243,9 @@ async function analyzeContext(text,o){
   const head=text.length>16000?text.slice(0,9000)+"\n…\n"+text.slice(-5000):text;
   const roster=S.people.filter(p=>!p.isSelf&&p.kind!=="group").map(p=>p.name+" ["+(p.area||"?")+"]").slice(0,250).join("; ");
   const out=await S.sample.json(`You analyze ${o.kind} for ${me}, the user. Work out (1) which part of ${me}'s life it belongs to and (2) who is in it.
-Spheres: "💼 Veracross" = ${me}'s employer, an EdTech company (support, knowledge and product teams, customers). "🎓 Gordon College" = where he teaches Latin and chairs or consults on the AI advisory task force (faculty, deans, provost, students). "🏕️ Asbury Grove" = his camp-meeting residential community. "📚 Core Homeschool Learning" = a homeschool organization he runs. "🏠 Personal" = family, friends, church, home.
+Spheres (each in ${me}'s own words; "I" is ${me}): ${aiSphereText()}.
 ${o.title?`Title: "${o.title}".`:""} ${o.attendees&&o.attendees.length?`Already tagged: ${o.attendees.join(", ")}.`:""}
-Return JSON {"sphere":{"value":"one of the five sphere strings exactly, or null","confidence":0 to 1,"why":"short reason citing clues in the text"},"people":[{"mention":"the name as spoken or written, e.g. Joanna","fullName":"full name only if the title or text states it, else null","role":"speaker|attendee|mentioned","clue":"what the text says about who they are (job, organization, relationship), max 12 words, or empty"}],"labelsReliable":true or false}.
+Return JSON {"sphere":{"value":"one of the sphere strings above exactly, or null","confidence":0 to 1,"why":"short reason citing clues in the text"},"people":[{"mention":"the name as spoken or written, e.g. Joanna","fullName":"full name only if the title or text states it, else null","role":"speaker|attendee|mentioned","clue":"what the text says about who they are (job, organization, relationship), max 12 words, or empty"}],"labelsReliable":true or false}.
 List every distinct person named or speaking except ${me}. Generic labels such as "Speaker 4" are not people. Merge spelling variants only when clearly the same person, and fold a name that looks like a mis-transcription of another participant (for example "Carolyn" for "Kerilyn") into that participant. Leave out hypothetical or generic people (for example someone who "might request funding"). Speaker labels in transcripts are often wrong, so judge by content. Existing people (name [area]), for reference only: ${roster}\n\nTEXT:\n${head}`);
   return out||{}}
 function pvRows(ana,text,sphere,ev,drafts,prevMap){
@@ -4250,7 +4282,7 @@ function mapLookup(ctx,who){
   return r?ctx.map[r.key]:undefined}
 function contextCheck(o){
   return new Promise(async resolve=>{
-    const ana=o.ana||{},ev=o.ev;let sv=ana.sphere&&SPHERES.includes(ana.sphere.value)?ana.sphere.value:null,conf=Number(ana.sphere&&ana.sphere.confidence)||0,why=(ana.sphere&&ana.sphere.why)||"";
+    const ana=o.ana||{},ev=o.ev;let sv=ana.sphere?aiSphere(ana.sphere.value):null,conf=Number(ana.sphere&&ana.sphere.confidence)||0,why=(ana.sphere&&ana.sphere.why)||"";
     if(ev&&ev.sphere&&ev.pvSphere){sv=ev.sphere;conf=1;why="You confirmed this earlier."}
     else if(!sv&&ev&&ev.sphere){sv=ev.sphere;conf=0}
     const st={sphere:sv,need:!sv||conf<.8,rows:[],showOthers:false,inc:(o.drafts||[]).map(()=>true)};
@@ -4476,22 +4508,22 @@ async function engineRun(o){
   const dow=day?new Date(day+"T12:00:00").toLocaleDateString("en-US",{weekday:"long"}):"";
   const ppl=S.people.slice(0,250).map(p=>p.name+(p.rel?" ("+p.rel+")":"")).join("; ");
   const evl=(o.events||[]).map(e=>e.id+"|"+e.date+"|"+(e.time||"")+"|"+cleanTitle(e).t.slice(0,70)).join("\n");
-  const colls=S.colls.map(c=>c.name);
+  const colls=aiCollText();
   const fixEx=o.type==="quick"?((S.trust&&S.trust.fixes)||[]).filter(f=>f.text).slice(-12).map(f=>"- \""+f.text+"\" was read as "+f.from+" but the owner changed it to "+f.to).join("\n"):"";
   const text=String(o.text||""),chunks=[];for(let i=0;i<text.length;i+=12000)chunks.push(text.slice(i,i+12000));
   const res={title:"",sphere:null,people:[],outputs:[]},seen=new Set();
   for(let ci=0;ci<chunks.length;ci++){
     const out=await S.sample.json(`You read ${o.what||"a piece of text"} for ${me}, the user, and turn it into records for their planner app, ${BR().name}.${o.title?` Source: "${o.title}".`:""} ${day?`The text belongs to ${day} (${dow}); resolve relative dates against it.`:"Infer dates from the text."} Today is ${today()}.${chunks.length>1?` This is part ${ci+1} of ${chunks.length}.`:""}
-Spheres: ${JSON.stringify(SPHERES)}.
+Spheres (one per output; return the exact string; each in ${me}'s own words, "I" is ${me}): ${aiSphereText()}.
 Known people (when someone is the same person, use this exact full name): ${ppl||"(none)"}${o.attendees&&o.attendees.length?`\nKnown attendees: ${o.attendees.join(", ")}`:""}
 Existing events near that date (id|date|time|title):
 ${evl||"(none)"}
-Existing collections: ${JSON.stringify(colls)}
+Existing collections (name, with what belongs in it where known): ${colls||"(none)"}
 ${ENG_GUIDE[type]}${fixEx?"\nHow the owner corrected earlier readings of similar entries (learn from these):\n"+fixEx:""}
 Rules for every output: link an existing event (\"match\" or \"events\") only when the text is clearly about that same occasion; never link because of a shared topic, word or person alone; when unsure, leave it unlinked. When the writer is vague about when something happened (a year, a season, a month, \"around 2011\"), set \"date\" to YYYY or YYYY-MM and add \"datePrec\":\"year|month|season\", \"dateText\":\"their words\" and \"dateApprox\":true when they say around; copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted.
 Return JSON {"title":"short descriptive title for the whole text, max 8 words","sphere":"best sphere or null","people":["people mentioned, full name if known"],"outputs":[{"kind":"task|event|note","list":"next|waiting|someday or empty","text":"title line","detail":"Markdown, verbatim where it comes from the text, or empty","date":"YYYY-MM-DD or null","due":"YYYY-MM-DD or null","dueGuess":true,"time":"e.g. 7:00 AM-12:00 PM, or empty","sphere":"one of the spheres or null","people":["names"],"who":"for waiting tasks the owner's name as spoken, else empty","uncertain":false,"match":"id of an existing event when this output IS that event, else empty","events":["ids of existing events it relates to"],"collections":["existing or sensible new collection names"],"quote":"…","confidence":0.8}]}. If there is nothing, return an empty outputs list.\n\nTEXT:\n${chunks[ci]}`);
     if(!out)continue;
-    if(ci===0){res.title=String(out.title||"").trim();res.sphere=SPHERES.includes(out.sphere)?out.sphere:null}
+    if(ci===0){res.title=String(out.title||"").trim();res.sphere=aiSphere(out.sphere)}
     (Array.isArray(out.people)?out.people:[]).forEach(n=>{n=String(n||"").trim();if(n&&!res.people.includes(n))res.people.push(n)});
     for(const x of Array.isArray(out.outputs)?out.outputs:[]){if(!x||!String(x.text||x.detail||"").trim())continue;const k=(x.kind||"")+"|"+nzT(x.text||x.detail);if(seen.has(k))continue;seen.add(k);res.outputs.push(x)}}
   return res}
@@ -4516,7 +4548,7 @@ async function engineFile(outs,o){
     const kind=["task","event","note"].includes(x.kind)?x.kind:"note";
     if(kind==="event"&&x.match&&o.evIds&&o.evIds.has(x.match)){r.matched.push(x.match);continue}
     let date=o.itemDay||(okDate(x.date)?x.date:(o.day||today()));
-    const sphere=SPHERES.includes(x.sphere)?x.sphere:(o.sphere||DEFAULT_SPHERE);
+    const sphere=aiSphere(x.sphere)||o.sphere||DEFAULT_SPHERE;
     const people=[...new Set((Array.isArray(x.people)?x.people:[]).map(mapName).filter(Boolean))].filter(n=>engKnown(n)||!isIgnored(n));
     const item={kind,text:String(x.text||String(x.detail||"").split("\n")[0]).trim().slice(0,kind==="task"?300:600),detail:String(x.detail||""),sphere,date};
     {const fz=kind==="task"?null:fuzzyFromOutput(x);if(fz){date=fz.date;item.date=date;item.datePrec=fz.prec;if(fz.label)item.dateText=fz.label;if(fz.approx)item.dateApprox=true}}
@@ -5194,7 +5226,7 @@ async function captureJournal(text,o){
   catch(e){toast("Saved. Processing didn't work ("+((e&&e.code)||"error")+"), but the note is safe.",6000);return}
   res=res||{outputs:[]};
   if(res.title)it.text=res.title.slice(0,100);
-  if(!o.sphere&&SPHERES.includes(res.sphere))it.sphere=res.sphere;
+  if(!o.sphere&&aiSphere(res.sphere))it.sphere=aiSphere(res.sphere);
   const known=new Set(it.people||[]);(res.people||[]).forEach(n=>{const l=String(n).toLowerCase();const p=S.people.find(x=>x.name.toLowerCase()===l);if(p)known.add(p.id)});it.people=[...known];
   const r=await engineFile(res.outputs,{type:"journal",day,taskOnDue:true,src:{name:"Capture",loc:it.text},parent:it.id,sphere:it.sphere,evIds:new Set(evs.map(e=>e.id)),reason:"From your capture “"+it.text+"”"});
   it.events=[...new Set([...(it.events||[]),...r.matched])];

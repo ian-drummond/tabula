@@ -189,6 +189,10 @@ the sidebar; the Collections page is still there, one click away (the Collection
   it lives with Move To…, shortcuts (chips with ×, "+ Shortcut"), color (spheres and groups), the rule it follows (read-only until
   the migration), the AI definition (collections), and what it holds with Open. Changes save as you go; Esc closes it. The panel's
   open icon, or Open, goes to the tag's page (a collection's page, or Tasks filtered to a sphere).
+- **What it means and Signals** (details panel): a sphere has "What it means" in the owner's words, which the AI reads; spheres
+  and collections have Signals: words (and, for spheres, calendar names and email domains) that file a capture there. Built-in
+  spheres start with the rules the app used to have in code; confirming an Inbox item adds its calendar and email domain to the
+  sphere's signals (and takes them off any other sphere). Edits save as you go.
 - **Shortcuts:** a tag can also show in other places of its branch, like an alias in Finder: an arrow icon, "Shortcut · lives in
   …", and a … menu with Show the Tag and Remove Shortcut. A shortcut brings no rules and is never counted twice.
 - **Keyboard** in the tree: ↑ ↓ move, → ← open and fold (← on a leaf goes to its parent), Enter shows details, Tab moves a tag into
