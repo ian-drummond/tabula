@@ -3,8 +3,9 @@
   (window.claude.use("db" | "sample" | "assets" | "downloads" | "dictation" | "mcp")),
   backed by Supabase (database, storage, an Edge Function for AI) and the browser.
 */
-import { supabase } from "./supabase";
+import { supabase, supabaseUrl, supabaseKey } from "./supabase";
 import { merge3, type Conflict } from "./merge";
+import { readTurn, type StreamError } from "./assistantStream";
 
 type Data = Record<string, unknown>;
 type Doc = { id: string; exists: boolean; data: () => Data };
@@ -184,25 +185,62 @@ const trash = {
   },
 };
 
-/* ---------- assistant: one conversation turn through the `assistant` Edge Function ---------- */
+/* ---------- assistant: one conversation turn through the `assistant` Edge Function ----------
+   With onText the answer streams: the function is called with fetch (as supabase-js would: the user's token and the
+   project key) and the text is handed on as it arrives. If streaming fails before any text has arrived, the turn is
+   asked again the plain way. An older function that doesn't stream simply answers in JSON, which is used as it is. */
+type TurnBody = { messages: unknown[]; tools: unknown[] };
 const assistant = {
-  async turn(body: { messages: unknown[]; tools: unknown[] }) {
-    const { data, error } = await supabase.functions.invoke("assistant", { body });
-    if (error) {
-      let msg = "The assistant isn't reachable. Check the connection, or that the assistant function is deployed.", code = "error";
-      /* say which failure it was: the function's own error, not deployed (404 from Supabase), or a failure before it could answer */
-      try {
-        const ctx = (error as unknown as { context?: Response }).context, st = ctx?.status;
-        const j = ctx ? await ctx.json().catch(() => null) : null;
-        if (j?.error) { msg = j.error; code = j.code || code; }
-        else if (st === 404) { msg = "The assistant function isn't deployed. Deploy it with: supabase functions deploy assistant"; code = "config"; }
-        else if (st) msg = `The assistant failed before it could answer (${st}${j?.message ? ": " + j.message : ""}). Check its logs in Supabase › Edge Functions.`;
-      } catch { /* keep the generic message */ }
-      return { error: msg, code };
+  async turn(body: TurnBody, onText?: (text: string) => void) {
+    if (onText) {
+      const r = await streamTurn(body, onText);
+      if (r) return r;
     }
-    return data;
+    return invokeTurn(body);
   },
 };
+/* null means "try the plain way" */
+async function streamTurn(body: TurnBody, onText: (text: string) => void) {
+  let texted = false;
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return null;
+    const res = await fetch(supabaseUrl.replace(/\/+$/, "") + "/functions/v1/assistant", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, apikey: supabaseKey, "content-type": "application/json", accept: "text/event-stream" },
+      body: JSON.stringify({ ...body, stream: true }),
+    });
+    const type = res.headers.get("content-type") || "";
+    if (type.includes("application/json")) {
+      // the function's own error (sign-in, daily limit, input), or an older function's whole answer
+      const j = await res.json().catch(() => null);
+      if (j?.error) return { error: String(j.error), code: j.code || "error" };
+      return j?.content ? j : null;
+    }
+    if (!res.ok || !res.body || !type.includes("text/event-stream")) return null;
+    return await readTurn(res.body, (t) => { texted = true; onText(t); });
+  } catch (e) {
+    if (!texted) return null;
+    return { error: (e as Error)?.message || "The assistant stopped part-way.", code: (e as StreamError)?.code || "error" };
+  }
+}
+async function invokeTurn(body: TurnBody) {
+  const { data, error } = await supabase.functions.invoke("assistant", { body });
+  if (error) {
+    let msg = "The assistant isn't reachable. Check the connection, or that the assistant function is deployed.", code = "error";
+    /* say which failure it was: the function's own error, not deployed (404 from Supabase), or a failure before it could answer */
+    try {
+      const ctx = (error as unknown as { context?: Response }).context, st = ctx?.status;
+      const j = ctx ? await ctx.json().catch(() => null) : null;
+      if (j?.error) { msg = j.error; code = j.code || code; }
+      else if (st === 404) { msg = "The assistant function isn't deployed. Deploy it with: supabase functions deploy assistant"; code = "config"; }
+      else if (st) msg = `The assistant failed before it could answer (${st}${j?.message ? ": " + j.message : ""}). Check its logs in Supabase › Edge Functions.`;
+    } catch { /* keep the generic message */ }
+    return { error: msg, code };
+  }
+  return data;
+}
 
 /* ---------- AI (Edge Function "ai" holds the Anthropic key) ---------- */
 async function blobToB64(b: Blob): Promise<{ media_type: string; data: string }> {

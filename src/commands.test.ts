@@ -96,6 +96,128 @@ describe("commands", () => {
     await expect(exec("merge_tasks", { keep_id: "b", drop_id: "c" }, app)).rejects.toThrow(/not a task/);
   });
 
+  it("stays within the assistant function's limit of 80 tools", () => {
+    expect(tools().length).toBeLessThanOrEqual(80);
+    const kinds = Object.fromEntries(COMMANDS.map((c) => [c.id, c.kind]));
+    expect(kinds).toMatchObject({ search_people: "read", get_person: "read", list_organizations: "read", get_organization: "read", list_collections: "read",
+      tag_person_or_org: "change", untag_person_or_org: "change", create_collection: "change", rename_collection: "change",
+      add_to_collection: "change", remove_from_collection: "change", archive_collection: "risky" });
+  });
+
+  describe("people, organizations and collections", () => {
+    beforeEach(() => {
+      const S = app.S as Record<string, unknown[]> & { items: Record<string, unknown>[] };
+      S.people = [
+        { id: "p1", name: "Sam Rivera", akas: ["Sammy"], rel: "friend", tags: ["t-fam"], email: "sam@example.com" },
+        { id: "p2", name: "Priya Shah", rel: "colleague", org: "o1", orgs: [{ org: "o1", name: "Gordon College", role: "Dean", start: "2020" }] },
+        { id: "p3", name: "Jordan Lee", ignored: true },
+        { id: "p4", name: "Ken Old", company: "Acme Books", role: "Owner" },
+      ];
+      S.orgs = [{ id: "o1", name: "Gordon College", type: "College", tags: ["sph:veracross"] }, { id: "o2", name: "Acme Books" }];
+      S.colls = [{ id: "c1", name: "Garden" }, { id: "c2", name: "Reading" }];
+      S.arch_colls = [{ id: "c9", name: "Old stuff", archivedAt: 1 }];
+      S.tags = [];
+      let n = 0;
+      app.uid = (p: string) => p + "-new" + ++n;
+      S.items.push({ id: "n1", kind: "note", text: "Lunch with Sam", date: "2026-11-20", people: ["p1"], colls: ["c1"] }, { id: "n2", kind: "note", text: "Sam's book list", date: "2026-11-25", people: ["p1"], colls: [] }, { id: "n3", kind: "note", text: "Budget with Priya", date: "2026-11-26", people: ["p2"], colls: [] });
+      /* the legacy app's upsertLocal keeps archived collections apart */
+      app.upsertLocal = (c: string, o: { id: string; archivedAt?: number }) => {
+        for (const k of [c, "arch_" + c]) if (S[k]) S[k] = S[k].filter((x) => (x as { id: string }).id !== o.id);
+        const k = o.archivedAt && (c === "colls" || c === "people") ? "arch_" + c : c;
+        (S[k] = S[k] || []).push(o);
+      };
+      app.tagCat = () => {
+        const cat = buildCatalog({ spheres: app.SPHERES, colls: S.colls as { id: string; name: string }[], defaultSphere: app.DEFAULT_SPHERE, records: [{ id: "t-fam", group: true, name: "Family", branch: "root:spheres", parent: "sph:personal" }] });
+        return cat;
+      };
+    });
+    const data = (r: { data?: unknown }) => r.data as Record<string, any>;
+
+    it("finds people by name, tag or organization, most mentioned first, leaving out the untracked", async () => {
+      expect(data(await exec("search_people", {}, app)).people.map((p: { id: string }) => p.id)).toEqual(["p1", "p2", "p4"]);
+      expect(data(await exec("search_people", { query: "sammy" }, app)).people[0]).toMatchObject({ id: "p1", mentions: 2, lastMentioned: "2026-11-25", tags: ["Personal › Family"] });
+      expect(data(await exec("search_people", { tag: "Personal" }, app)).people.map((p: { id: string }) => p.id)).toEqual(["p1"]); // Family is under Personal
+      expect(data(await exec("search_people", { organization: "acme" }, app)).people[0]).toMatchObject({ id: "p4", organizations: ["Acme Books"], role: "Owner" });
+      expect(data(await exec("search_people", { query: "jordan" }, app)).total).toBe(0);
+      await expect(exec("search_people", { tag: "Nope" }, app)).rejects.toThrow("No tag named Nope");
+    });
+
+    it("opens a person with their tags, organizations and recent items", async () => {
+      const d = data(await exec("get_person", { id: "p2" }, app));
+      expect(d).toMatchObject({ name: "Priya Shah", organizations: [{ id: "o1", name: "Gordon College", role: "Dean", from: "2020" }], mentions: 1 });
+      expect(d.recentItems.map((i: { id: string }) => i.id)).toEqual(["n3"]);
+      expect(data(await exec("get_person", { id: "p1" }, app)).recentItems.map((i: { id: string }) => i.id)).toEqual(["n2", "n1"]);
+      await expect(exec("get_person", { id: "zz" }, app)).rejects.toThrow("No person");
+    });
+
+    it("lists organizations and opens one with its people and their items", async () => {
+      const L = data(await exec("list_organizations", {}, app)).organizations;
+      expect(L.map((o: { id: string; people: number }) => [o.id, o.people])).toEqual([["o1", 1], ["o2", 0]]);
+      expect(L[0]).toMatchObject({ type: "College", tags: ["Veracross"] });
+      const d = data(await exec("get_organization", { id: "o1" }, app));
+      expect(d.people).toEqual([{ id: "p2", name: "Priya Shah", role: "Dean" }]);
+      expect(d.recentItems.map((i: { id: string }) => i.id)).toEqual(["n3"]);
+    });
+
+    it("tags and untags a person or an organization, and Undo puts the tags back", async () => {
+      const S = app.S as Record<string, { id: string; tags?: string[] }[]>;
+      const r = await exec("tag_person_or_org", { person_id: "p2", tag: "Family" }, app);
+      expect([r.summary, r.undoable]).toEqual(["Tagged Priya Shah “Family”", true]);
+      expect(S.people.find((p) => p.id === "p2")!.tags).toEqual(["t-fam"]);
+      await undo(app);
+      expect(S.people.find((p) => p.id === "p2")!.tags).toBeUndefined();
+      await exec("untag_person_or_org", { org_id: "o1", tag: "Veracross" }, app);
+      expect(S.orgs.find((o) => o.id === "o1")!.tags).toEqual([]);
+      expect((await exec("untag_person_or_org", { org_id: "o1", tag: "Veracross" }, app)).summary).toContain("doesn't have");
+      await expect(exec("tag_person_or_org", { person_id: "p1", tag: "Spheres" }, app)).rejects.toThrow(/inside Spheres/);
+      await expect(exec("tag_person_or_org", { tag: "Family" }, app)).rejects.toThrow(/person_id or org_id/);
+      expect(preview("tag_person_or_org", { person_id: "p1", tag: "Family" }, app).lines).toEqual(["Sam Rivera"]);
+    });
+
+    it("starts, renames and archives a collection, each with Undo", async () => {
+      const S = app.S as Record<string, { id: string; name: string; archivedAt?: number }[]>;
+      expect(data(await exec("list_collections", {}, app)).collections).toEqual([{ id: "c1", name: "Garden", items: 1 }, { id: "c2", name: "Reading", items: 0 }]);
+      const r = await exec("create_collection", { name: "Recipes" }, app);
+      expect(r.undoable).toBe(true);
+      expect(S.colls.map((c) => c.name)).toContain("Recipes");
+      await undo(app);
+      expect(S.colls.map((c) => c.name)).not.toContain("Recipes");
+      await expect(exec("create_collection", { name: "garden" }, app)).rejects.toThrow(/already/);
+      await expect(exec("create_collection", { name: "Old stuff" }, app)).rejects.toThrow(/archived/);
+
+      await exec("rename_collection", { collection: "garden", name: "Garden plans" }, app);
+      expect(S.colls.find((c) => c.id === "c1")!.name).toBe("Garden plans");
+      await expect(exec("rename_collection", { collection: "Reading", name: "garden PLANS" }, app)).rejects.toThrow(/already/);
+      await undo(app);
+      expect(S.colls.find((c) => c.id === "c1")!.name).toBe("Garden");
+
+      expect(preview("archive_collection", { collection: "Reading" }, app).lines).toEqual(["Reading"]);
+      await exec("archive_collection", { collection: "Reading" }, app);
+      expect(S.colls.map((c) => c.id)).toEqual(["c1"]);
+      expect(S.arch_colls.map((c) => c.id)).toContain("c2");
+      await expect(exec("add_to_collection", { id: "a", collection: "Reading" }, app)).rejects.toThrow(/archived/);
+      await undo(app);
+      expect(S.colls.map((c) => c.id).sort()).toEqual(["c1", "c2"]);
+    });
+
+    it("adds an item to a collection and takes it out again, also through apply_changes", async () => {
+      await exec("add_to_collection", { id: "a", collection: "Reading" }, app);
+      expect(app.itemById("a").colls).toEqual(["c2"]);
+      expect((await exec("add_to_collection", { id: "a", collection: "Reading" }, app)).summary).toContain("already");
+      await exec("remove_from_collection", { id: "n1", collection: "Garden" }, app);
+      expect(app.itemById("n1").colls).toEqual([]);
+      await undo(app);
+      expect(app.itemById("n1").colls).toEqual(["c1"]);
+      await expect(exec("add_to_collection", { id: "a", collection: "Nope" }, app)).rejects.toThrow("No collection named Nope");
+      const args = { summary: "File both", changes: [{ command: "add_to_collection", args: { id: "b", collection: "Garden" } }, { command: "add_to_collection", args: { id: "c", collection: "Garden" } }] };
+      expect(preview("apply_changes", args, app).lines).toEqual(["Add an item to a collection: Budget review → Garden", "Add an item to a collection: Dentist → Garden"]);
+      await exec("apply_changes", args, app);
+      expect([app.itemById("b").colls, app.itemById("c").colls]).toEqual([["c1"], ["c1"]]);
+      await undo(app);
+      expect([app.itemById("b").colls, app.itemById("c").colls]).toEqual([[], []]);
+    });
+  });
+
   it("merges two notes or two events, but not a task and not mixed kinds", async () => {
     const S = app.S as { items: Record<string, unknown>[] };
     S.items.push({ id: "n1", kind: "note", text: "Garden ideas", date: T, people: [], colls: [] }, { id: "n2", kind: "note", text: "Garden ideas for spring", date: T, people: [], colls: [] });

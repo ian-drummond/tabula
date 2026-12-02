@@ -5382,10 +5382,14 @@ function askLog(html){const A=S.ask;A.log.push(html);const L=g("ask_log");if(L){
 function askMd(text){const out=[];let buf=[];const flush=()=>{if(buf.length){out.push(mdRender({},buf.join("\n")));buf=[]}};
   String(text).split("\n").forEach(l=>{const m=l.match(/^\s*[-*]?\s*\[\[item:([^\]\s]+)\]\]\s*$/);const it=m&&itemById(m[1]);if(it){flush();out.push(`<div class="arow">${itemRow(it,{showDate:1})}</div>`)}else buf.push(l.replace(/\[\[item:([^\]\s]+)\]\]/g,(_,id)=>{const x=itemById(id);return x?"“"+String(x.text||"").slice(0,80)+"”":""}))});
   flush();return out.join("")}
+/* the answer so far while it streams (not kept in the log; the finished text replaces it); null removes it */
+function askLive(m){const A=S.ask;if(!A)return;A.live=m;if(m==null){cancelAnimationFrame(A.raf||0);A.raf=0;const el=g("ask_live");if(el)el.remove();return}
+  if(!A.raf)A.raf=requestAnimationFrame(()=>{A.raf=0;const L=g("ask_log");if(!L||A.live==null)return;let el=g("ask_live");
+    if(!el){const h=L.querySelector(".askhint");if(h)h.remove();el=document.createElement("div");el.className="ab";el.id="ask_live";L.appendChild(el)}el.innerHTML=askMd(A.live);L.scrollTop=L.scrollHeight})}
 function askState(){if(S.ask)return S.ask;const A=window.tabulaAssistant;if(!A)return null;
-  const send=S.asst?b=>S.asst.turn(b):async()=>({error:"The assistant isn't available here."});
+  const send=S.asst?(b,onText)=>S.asst.turn(b,onText):async()=>({error:"The assistant isn't available here."});
   S.ask={log:[],pending:{},busy:false};
-  const ui={text:m=>askLog(`<div class="ab">${askMd(m)}</div>`),error:m=>askLog(`<div class="ab aerr">${esc(m)}</div>`),
+  const ui={partial:m=>askLive(m),text:m=>{askLive(null);askLog(`<div class="ab">${askMd(m)}</div>`)},error:m=>{askLive(null);askLog(`<div class="ab aerr">${esc(m)}</div>`)},
     busy:(on,w)=>{S.ask.busy=on;const b=g("ask_busy");if(b){b.hidden=!on;b.textContent=w?"Looking up "+w.toLowerCase()+"…":"Thinking…"}const go=g("ask_go");if(go)go.disabled=on},
     confirm:c=>new Promise(res=>{const id=uid("k");S.ask.pending[id]=res;askLog(`<div class="acard" data-k="${id}"><div class="ak">Nothing changes until you confirm</div><div class="av">${esc(c.summary||c.title)}</div>${c.lines.length?`<ul>${c.lines.slice(0,40).map(l=>`<li>${esc(l)}</li>`).join("")}</ul>`:""}<div class="row acbtn"><button class="pri" data-ok="${id}">Confirm</button><button data-no="${id}">Not Now</button></div></div>`)}),
     done:(t,u)=>{askLog(`<div class="adone">${ic("check")}<span>${esc(t)}</span>${u?`<button class="lnk" data-act="askundo">Undo</button>`:""}</div>`);render()}};

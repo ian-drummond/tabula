@@ -70,7 +70,7 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   ("Search or ask"), or holding the + in the phone's tab bar (which starts listening). Capture and Ask share one sheet with a
   Capture | Ask switch at the top.
 - A right-hand panel on a desktop (where the Inspector sits); a tall sheet on a phone. Your words in a grey bubble on the right,
-  answers as plain text, items as normal tappable rows.
+  answers as plain text that appears as it is written, items as normal tappable rows.
 - Buttons stay. Every button's action is a command (`src/commands.ts`); the assistant calls the same commands.
 - Changes: one you asked for by name runs and shows a line with Undo; several items and hard-to-undo changes show a preview card
   (a plain panel, never tinted) with Confirm (primary) and Not Now. Settings › Assistant… can make every change ask first.
