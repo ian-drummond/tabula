@@ -1,5 +1,5 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-01.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-02.
 
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`.
@@ -15,6 +15,19 @@ The one living status file. Rewrite at the end of every session that changes cod
 - Working rule added: fix the general logic, not the instance; examples go in `docs/product/capture-examples.md`.
 
 ## In progress
+- **Collections, select anything, start dates (2026-12-02, owner's request from two screenshots).** One pull request, one commit per
+  change so each can be reverted (Claude could not merge #37 itself: the permission check refused; see roadmap §1):
+  1. Group-and-sort icon is three sliders (the arrow read as a sort-direction button).
+  2. Collection types removed (owner: collections are the tags). The Collections page now follows the task-list pattern: header
+     bar (search, Filter: holds, sphere, dynamic; View: List or Cards, Group, Sort), standard rows (no folder emoji, no second New),
+     Archived as a quiet count. More › Select Collections (Merge…, Archive, Delete, Undo); drag a collection onto another; Merge
+     With… in row and page menus. Merge offers One collection (others archived) or Keep them all (items also filed in one named
+     collection). Command `merge_collections`. People's search now shows in its header bar.
+  3. Select mode for any item: Select Items on Notes, collection and person pages; Add to Collection… (pick or start one), Remove
+     from this collection, Delete (soft), Merge for several notes or events. Task-only actions appear only for all-task selections.
+  4. Optional task start date: "+ Start Date" in the task's When section; the task shows each day from start to due, labelled
+     "Due Fri, Dec 4" (orange on the due day). Command `set_start_date`.
+  All checked on `/?demo` (desktop; Collections also at phone width), with Undo. Not tried on the live data.
 - **Merge or link tasks (2026-12-02, owner's request).** Drag a task onto another: sheet with Link Them or Merge…; Merge shows the proposed task to edit, then archives the other (Undo restores both). Twin: Merge or Link With… in a task's … menu. Commands `link_items` and `merge_tasks`. Checked on `/?demo` on the Tasks list and the Timeline layout (middle drops merge, edges reorder). Not tried with a real mouse on live data. **Select mode on task lists (same request):** More (…) › Select Tasks; sticky bar with Done, Move, More (priority, list, sphere, link, merge, drop, archive); every action has Undo; Merge Selected opens the same proposal sheet for any number of tasks. Select mode also works on Today (Select all takes the day's open tasks); checked on `/?demo`. **Drag works for notes and events too** (owner's "proceed with all"): any two tasks, notes or events can be linked; two notes or two events can be merged (proposal form, command `merge_items`); a note dropped on an event offers Move Note into Event; Merge or Link With… is in every task, note and event menu. Checked on `/?demo` (event on event, task on event, note on event, note on note, with Undo).
 - **Inbox on a phone (2026-12-02, owner's request from a screenshot).** Rows are compact: title with time and Mine/Others icon on one line, one line saying where it came from, then always-visible Confirm, Edit and Dismiss (and …). The "Sphere: calendar name, wording like your other items" text is gone. The Edit sheet and other sheet forms stack to one column (they ran off the right edge). Demo data has an event and an email task like the owner's. Editing overhaul PR #31 is merged; next there is organizations, events and the people-review form (roadmap §3).
 - **Editing overhaul (2026-12-01, PR #31, merged).** Owner approved a mockup: people and collections are now edited on their own page

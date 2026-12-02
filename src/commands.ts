@@ -151,6 +151,13 @@ export const COMMANDS: Command[] = [
     async run(a, app) { const it = needTask(app, a.id); await app.migrate(it, a.date, true); return { summary: "Moved " + label(it) + " to " + app.shortDate(a.date) }; },
   },
   {
+    id: "set_start_date", title: "Set a task's start date", kind: "change",
+    description: "Give a task an optional start date: it then shows on every day from the start to its due day, marked \"Due …\" so the due day stands out. Leave date out to clear it.",
+    input: { type: "object", properties: { id: str("Task id."), date: str("Start date. " + DATE + " Omit to clear.") }, required: ["id"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) { const it = needTask(app, a.id); if (a.date) it.start = a.date; else delete it.start; await app.saveItem(it); return { summary: a.date ? label(it) + " starts " + app.shortDate(a.date) : "No start date on " + label(it) }; },
+  },
+  {
     id: "set_task_list", title: "Put a task on a list", kind: "change", description: "Put a task on Next actions, Waiting for or Someday.",
     input: { type: "object", properties: { id: str("Task id."), list: str("next, waiting or someday.", { enum: ["next", "waiting", "someday"] }) }, required: ["id", "list"] },
     touches: (a) => [["items", a.id]],
@@ -258,6 +265,22 @@ export const COMMANDS: Command[] = [
       const p = app.mergeProposalItems(keep, drop);
       await app.mergeItemsInto(keep, drop, { title: a.title || p.title, detail: a.detail ?? p.detail, day: a.date || p.day, time: p.time, sphere: p.sphere }, { quiet: true });
       return { summary: "Merged " + label(drop) + " into " + label(keep) };
+    },
+  },
+  {
+    id: "merge_collections", title: "Merge collections", kind: "risky",
+    description: "Merge two or more collections. how \"one\" (default): one collection named `name` holds every item and the others are archived. how \"copy\": all are kept and every item is also filed in the collection named `name` (made if new). Items keep their other collections.",
+    input: { type: "object", properties: { names: { type: "array", items: { type: "string" }, description: "The collections' names (two or more)." }, name: str("The merged collection's name; defaults to the first."), how: str("one or copy.", { enum: ["one", "copy"] }) }, required: ["names"] },
+    touches: (a, app) => {
+      const S = app.S, ids = (a.names || []).map((n: string) => (S.colls.find((c: any) => c.name.toLowerCase() === String(n).toLowerCase()) || {}).id).filter(Boolean);
+      return [...ids.map((id: string) => ["colls", id] as [string, string]), ...app.V().filter((i: any) => (i.colls || []).some((x: string) => ids.includes(x))).map((i: any) => ["items", i.id] as [string, string])];
+    },
+    async run(a, app) {
+      const S = app.S, L = (a.names || []).map((n: string) => { const c = S.colls.find((x: any) => x.name.toLowerCase() === String(n).toLowerCase()); if (!c) throw new Error("No collection named " + n); return c; });
+      if (new Set(L).size < 2) throw new Error("Name at least two different collections");
+      const nm = String(a.name || L[0].name), existed = S.colls.some((c: any) => c.name.toLowerCase() === nm.toLowerCase());
+      const t = await app.mergeColls(L, nm, a.how === "copy" ? "copy" : "one", { quiet: true });
+      return { created: existed || a.how !== "copy" ? [] : [["colls", t.id]], summary:a.how === "copy" ? "Filed every item also in “" + t.name + "”" : "Merged into “" + t.name + "”" };
     },
   },
   {

@@ -176,17 +176,49 @@ controls per organization). Applies to people and collections now, and to organi
   the event's details and archives the note. Merge or Link With… is in every task, note and event's … menu.
 - All of it is available as commands (`link_items`, `merge_tasks`, `merge_items`), so the assistant can do the same.
 
-## Selecting tasks
+## Collections
 
-- **More (…) › Select Tasks** on a task list (not Notes) or on Today (Select all takes the day's open tasks) turns each row's complete button into a checkbox; a tap anywhere on the
-  row toggles it. Nothing is added to the page until you ask for it.
-- A **sticky bar** (the Inbox's bulk bar, same component) holds Select all and a count, then **Done** (the one primary button),
-  **Move** (Today, Tomorrow, Next Week, Pick a Day…) and **More** (Make or Remove Priority; Next Action, Waiting For, Someday; a
-  sphere; Link Selected; Merge Selected…; and Drop and Archive in red), then Cancel. The action buttons appear once something is
-  selected.
-- Every action ends with a toast and **Undo**. Merge Selected… opens the same merged-task proposal sheet as dragging.
-- Each action is already a command (`complete_task`, `move_task`, `set_priority`, `set_task_list`, `drop_task`, `archive_item`,
-  `link_items`, `merge_tasks`), so the assistant can do the same to many tasks through `apply_changes`.
+A collection is a tag: any task, note or event can be in several collections, and a collection can hold all three. Collections
+have no types (removed at the owner's request, 2026-12-02); the collections themselves are the grouping.
+
+- **The Collections page** is built like a task list: the header bar with Search collections, **Filter** (Holds tasks, notes or
+  events; Sphere; Dynamic or fixed) and **View** (List or Cards; Group by what it holds, month of latest item, or dynamic or
+  fixed; Sort by most items, name, latest item or newest). Rows are standard list rows: the collections icon, the name and count,
+  one metadata line ("2 tasks, 1 note · latest Fri, Dec 4 · Dynamic"). No emoji, no second New button (the top bar has New
+  Collection). Archived collections are a quiet count at the end.
+- **More (…) › Select Collections** works like Select Tasks: a tap toggles a row; the sticky bar holds Select all, a count,
+  **Merge…** (the primary button, once two are picked), More (Archive and Delete, in red) and Cancel. Each ends with Undo.
+- **Drag a collection onto another** (mouse or trackpad) to merge them; the one dropped on keeps its name by default. The twin is
+  **Merge With…** in a row's … menu and in a collection page's More menu.
+- **Merging shows the choice first:** the collections, a Name field (any of their names, or a new one) and How: **One
+  collection** (every item moves into it, notes combine, the others go to Archived) or **Keep them all** (every item is also filed
+  in the named collection, made if new). Items keep their other collections. Command: `merge_collections`.
+- Archiving or deleting a collection never touches its items.
+
+## Selecting items
+
+- **More (…) › Select Tasks** on a task list or on Today (Select all takes the day's open tasks), and **Select Items** on Notes
+  ("Select Notes"), collection pages and person pages, turns each row's lead into a checkbox; a tap anywhere on the row toggles it.
+  Nothing is added to the page until you ask for it. Collections have their own Select Collections (see Collections).
+- A **sticky bar** (the Inbox's bulk bar, same component) holds Select all and a count, then the actions, then Cancel. The action
+  buttons appear once something is selected.
+- **All tasks selected:** **Done** (the one primary button), **Move** (Today, Tomorrow, Next Week, Pick a Day…) and **More**
+  (Make or Remove Priority; Next Action, Waiting For, Someday; Add to Collection…; Remove from this collection, on a collection
+  page; a sphere; Link Selected; Merge Selected…; and Drop, Archive and Delete in red).
+- **Notes, events or a mix selected:** **Add to Collection…** is the primary button (pick one, or type a name to start one);
+  More holds Remove from this collection, a sphere, Link Selected, Merge Selected… (one kind at a time: tasks, notes or events;
+  the proposal sheet first), Archive and Delete.
+- Every action ends with a toast and **Undo**. Delete is soft: Archived › Deleted restores for 30 days.
+- Task actions are already commands (`complete_task`, `move_task`, `set_priority`, `set_task_list`, `drop_task`, `archive_item`,
+  `link_items`, `merge_tasks`, `merge_items`), so the assistant can do the same to many items through `apply_changes`.
+
+## Start and due
+
+- A task can have an optional **start date** (the task's When section: "+ Start Date" next to Due; empty, it stays hidden). An open
+  task with a start shows on every day from its start to its due day, on Today and in the week and list ranges.
+- So the days don't look alike, the row says **"Due Fri, Dec 11"** on the days before; on the due day the same words are orange
+  (needs attention), and "Due today" when that day is today. After the due day it is Overdue, as any task.
+- Command: `set_start_date`.
 
 ## Controls
 
@@ -232,7 +264,8 @@ One set of paddings everywhere. Added after a review found closed dropdowns cram
   tooltip and an `aria-label`, or sits in a small popover that an icon opens. It is never a wide labelled button on the page.
   Text stays on primary actions and on the few buttons that carry a count (Review).
 - **Priority on a task is an exclamation-mark icon**, never a star and never the word "Priority". Stars mean main events.
-- Sorting and grouping tasks belong to the Tasks panel (its sort icon), not to the View panel.
+- Sorting and grouping tasks belong to the Tasks panel (its group-and-sort icon: three sliders, not an arrow, so it doesn't read as
+  a sort-direction button), not to the View panel.
 - Today is a set of **blocks** (Events, Tasks, Notes, plus optional Needs review, Day summary and Collections). Drag the grip in a
   block's title (or focus it and press an arrow key) to move it; the resize icon switches half and full width; the minimize icon
   sends it to a tray of pills at the bottom, and a click on a pill brings it back. The View panel turns blocks on and off, sets

@@ -13,6 +13,13 @@ Remove a line when fixed.
 - Offline: the app's own files and new captures work without a connection; the data itself does not load offline yet.
 - Deleted records stay in the database for 30 days (soft delete), then the app removes them in the background when it opens.
 
+- Select mode shows checkboxes only in the List and Board layouts; in Cards and Table, Select all still works.
+- A task's start date shows it on each day only on Today and in the week and list ranges; the Month and Year calendars still
+  place it on its due day.
+- Collection types were removed from the interface; old `ctype` values stay in stored collections, unused.
+- A collection row's … menu (Merge With…, Archive) appears on hover; on a phone use Select Collections or the collection
+  page's More menu.
+
 ## Phone and assistant (built 2026-12-01, `docs/product/plan-mobile-and-assistant.md`)
 - Nothing from that day has run on a real iPhone or against the live data; it was checked in a phone-sized browser on demo data.
 - Dictation: iPhone Safari rarely marks results final; the app now keeps interim text at Stop. If it still fails, the fallback is
