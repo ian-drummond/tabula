@@ -9,6 +9,8 @@ import { installDemo } from "./demo";
 import * as commands from "./commands";
 import * as tags from "./tags";
 import * as convert from "./convert";
+import * as search from "./search";
+import * as exportView from "./exportView";
 import { Conversation } from "./assistant";
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
@@ -17,6 +19,9 @@ import { Conversation } from "./assistant";
 (window as unknown as { tabulaTags: unknown }).tabulaTags = tags;
 // converting an item to another kind (src/convert.ts)
 (window as unknown as { tabulaConvert: unknown }).tabulaConvert = convert;
+// prefix search (@ # >) and Export This View (src/search.ts, src/exportView.ts)
+(window as unknown as { tabulaSearch: unknown }).tabulaSearch = search;
+(window as unknown as { tabulaExport: unknown }).tabulaExport = exportView;
 
 // development only: /?demo opens the app on made-up sample data, with no sign-in (see src/demo.ts)
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");
