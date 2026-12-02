@@ -330,7 +330,7 @@ function expHtml(it,o){
     ${k==="task"?row("Repeats",`<select data-f="recur">${["","daily","weekly","monthly","yearly"].map(r=>`<option value="${r}" ${(it.recur||"")===r?"selected":""}>${r||"Doesn't repeat"}</option>`).join("")}</select>`):""}
    </div></div>
    <div class="xs"><div class="xt">Details</div><div class="xg">
-    ${row("Sphere",`<select data-f="sphere">${sphereOpts(it.sphere||DEFAULT_SPHERE)}</select>`)}
+    ${row("Tags",`<span class="chip tgchip" data-act="tgsph" data-id="${id}" role="button" tabindex="0" title="Change the sphere (one per item)"><i class="dot" style="background:${tintFor("sphere:"+sphereOfIt(it))}"></i>${esc(sphName(sphereOfIt(it)))}</span>${chs(collsOfIt(it),cname,"coll")}<button class="lnk" data-act="tgadd" data-id="${id}">+ Tag…</button>`)}
     ${isEv?row("Type",`<div class="qb">${seg("etype",ETYPES.map(([v,e,l])=>[v,e+" "+l]),it.etype||"")}</div>${it.etypeAuto?`<div class="mute dsm">${it.etypeAI?"AI guess":"guessed"}, tap to confirm</div>`:""}`):""}
     ${isEv?row("Whose",`${seg("whose",[["mine","Mine"],["other","Someone else's"]],whoseOf(it))} ${(it.whoseAuto||!it.whose)?`<span class="mute dsm">auto-set${whoPersonOf(it)?" ("+esc(pname(whoPersonOf(it)))+")":""}, tap to confirm</span>`:""}`):""}
     ${isEv?row("Highlight",seg("main",[["0","Regular"],["1","★ Main event of the day"]],it.main?"1":"0")):""}
@@ -339,7 +339,6 @@ function expHtml(it,o){
    <div class="xs"><div class="xt">Connections</div><div class="xg">
     ${row("People",`${chs(it.people,pname,"person")}${add("person","+ Person…",S.people)}`)}
     ${row("Related",`${chs(it.events,ename,"event")}${chs(it.related,x=>{const o=itemById(x);return o?itemLabel(o):x},"rel")}${add("rel","+ Add related…")}${isEv?` <button data-act="newnote" data-id="${id}" class="xsens">+ New note</button>`:""}${back.length?`<div class="mute dsm" style="margin-top:3px">${isEv?"Notes and items linked here":"Linked from"}: ${back.slice(0,16).map(b=>`<span class="ch" data-go="${b.kind==="event"?"event":"item"}:${esc(b.id)}" style="cursor:pointer">${esc(itemLabel(b))}</span>`).join("")}</div>`:""}`)}
-    ${row("Collections",`${chs(it.colls,cname,"coll")}${add("coll","+ Collection…",S.colls)}`)}
     ${row("Links",`${lk.join("")}<input class="add" data-ent="link" placeholder="Paste a link, press Enter" style="width:210px">`)}
    </div></div>
    <div class="xmeta">${k==="task"?`Logged <input type="datetime-local" data-f="loggedAt" value="${esc((it.loggedAt||"").slice(0,16))}" style="width:180px"> <button data-act="lognow" data-id="${id}">Now</button> · <span title="The daily page this task sits on. It moves forward when the task is migrated.">Logged on day <input type="date" data-f="date" value="${esc(it.date||"")}" style="width:128px"></span> · ${it.status==="done"&&it.doneAt?"Completed "+esc(fmtDT(it.doneAt)):"Due "+esc(shortDate(tday(it)))} · Migrated ${nmig(it)}×${(it.migs||[]).length?" ("+(it.migs||[]).map(m=>esc(shortDate(m.from)+"→"+shortDate(m.to))).join(", ")+")":""}`:`Logged <input type="datetime-local" data-f="loggedAt" value="${esc((it.loggedAt||"").slice(0,16))}" style="width:180px"> <button data-act="lognow" data-id="${id}">Now</button>`}</div>
@@ -3384,6 +3383,9 @@ document.addEventListener("click",async e=>{
     case"tselect":S.tsel=tselOn()?null:{on:true,ids:{},key:S.view==="daily"?"daily":S.view==="list"?"list-"+S.arg:S.view+S.arg};paintContent();break;
     case"tbulk":await tselBulk(el.dataset.v,el.dataset.a);break;
     case"showstart":S.openStart=el.dataset.id;paintContent();if(S.sel)render();setTimeout(()=>{const n=document.querySelector('.exp[data-xid="'+el.dataset.id+'"] input[data-f="start"]');if(n)n.focus()},50);break;
+    case"tgadd":case"tgsph":{const it2=S.items.find(i=>i.id===el.dataset.id);if(!it2)break;const r=el.getBoundingClientRect(),only=act==="tgsph";
+      amOpen({x:r.left,y:r.bottom+4,q:"",input:true,tag:true,rows:q=>{const L=tagRows(q);return only?L.filter(x=>x.sphere):L},
+        pick:async x=>{let tid=x.id;if(x.isNew){tid=await ensureEntity("colls",x.title);S._tc=null}await tagFile(it2,tid)}});break}
     case"tgplan":{const p=tgTreePlan();if(p)await p.run();break}
     case"tgplanno":localStorage.setItem("bj_tgplan_no","1");paintContent();break;
     case"tgselect":S.tgsel=tgselOn()?null:{on:true,ids:{}};paintContent();break;
@@ -4807,7 +4809,7 @@ function amClose(){if(amEl){amEl.remove();amEl=null}amS=null}
 function amPaint(){if(!amEl)return;const L=amS.rows;amEl.querySelector(".arl").innerHTML=L.length?L.map((r,n)=>`<div class="ar${n===amS.i?" hl":""}" data-n="${n}"><span class="ak">${ic(r.k==="tag"?(r.isNew?"plus":r.sphere?"tag":"colls"):r.k==="person"?"people":r.k==="coll"?"colls":r.k==="event"?"events":"notes")}</span><span class="at">${esc(r.title)}</span><span class="am mute">${esc(r.meta||"")}</span></div>`).join(""):`<div class="mute" style="padding:var(--s2) var(--s3)">Nothing matches.</div>`}
 function amOpen(o){amClose();amEl=document.createElement("div");amEl.className="atmenu";amEl.innerHTML=`${o.input?`<input class="ati" placeholder="Search everything…" autocomplete="off">`:""}<div class="arl"></div>`;document.body.appendChild(amEl);
   amS={rows:(o.rows||mnRows)(o.q||"",o.ctx),i:0,o};const r=amEl.getBoundingClientRect();amEl.style.left=Math.max(8,Math.min(o.x,innerWidth-r.width-8))+"px";amEl.style.top=Math.max(8,Math.min(o.y,innerHeight-Math.min(r.height,300)-8))+"px";amPaint();
-  const inp=amEl.querySelector(".ati");if(inp){inp.focus();inp.oninput=()=>{amS.rows=(o.rows||mnRows)(inp.value.trim(),o.ctx);amS.i=0;amPaint()};inp.onkeydown=ev=>amKey(ev)}
+  const inp=amEl.querySelector(".ati");if(inp){inp.focus();inp.oninput=()=>{amS.rows=(o.rows||mnRows)(inp.value.trim(),o.ctx);amS.i=0;amPaint()};inp.onkeydown=ev=>{amKey(ev)}} /* braces: an on-handler returning false would cancel every keystroke */
   amEl.addEventListener("mousedown",ev=>{ev.preventDefault();const row=ev.target.closest(".ar");if(row)amPick(+row.dataset.n)})}
 function amKey(e){if(!amS)return false;const L=amS.rows;
   if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();e.stopPropagation();if(L.length){amS.i=(amS.i+(e.key==="ArrowDown"?1:-1)+L.length)%L.length;amPaint()}return true}
