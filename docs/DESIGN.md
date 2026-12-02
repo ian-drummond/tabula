@@ -119,7 +119,8 @@ left (Show, Sweeps, Filter, View), controls follow it, and extras sit at the far
 - **Today:** Show (Today, This Week, Next Week; previous and next; the date; the priorities chip; Review; View) and Sweeps (the sweep
   icon, "Swept 4h ago", and an Inbox link with its count).
 - **Inbox:** Show (the five tabs with counts) and Sweeps (the same icon and status).
-- **Lists, People, Collections, Sweeps page:** the same card, with the search field, Filter and View in it.
+- **Lists, People, Collections, Sweeps page:** the same card, with the search field, Select (where rows can be selected), Filter
+  and View in it.
 - A new page with filters uses this bar (`pbar()` in the code, or the existing `ctlp` rows, which look the same). Do not invent
   another arrangement.
 
@@ -197,6 +198,9 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
 
 ## Selecting items
 
+- **Select** sits in the header bar beside Filter and View on every list with selectable rows (task lists, Notes, Collections,
+  collection and person pages): a checkbox icon with the word Select (icon only on a phone, where Filter and View are icons
+  too). The owner could not find selection in the … menu alone (2026-12-02). Its twin stays in the menu:
 - **More (…) › Select Tasks** on a task list or on Today (Select all takes the day's open tasks), and **Select Items** on Notes
   ("Select Notes"), collection pages and person pages, turns each row's lead into a checkbox; a tap anywhere on the row toggles it.
   Nothing is added to the page until you ask for it. Collections have their own Select Collections (see Collections).

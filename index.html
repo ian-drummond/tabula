@@ -804,6 +804,7 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
 .ctlq{width:min(300px,100%)}
 .ctlh .tbtn{display:inline-flex;align-items:center;gap:6px}
 .ctlh .tbtn .ic{width:15px;height:15px}
+@media(max-width:700px){.ctlh .ctlq{flex:1;min-width:0}.ctlh .tbtn span{display:none}}
 .ctlp>.ctlr{border-top:0}
 .ctlp>.ctlr.fx,.ctlp>.ctlr.cv{display:none;margin-top:8px;padding:10px 12px;background:var(--surface2);border-radius:var(--r3)}
 .ctlp.fopen>.ctlr.fx,.ctlp.vopen>.ctlr.cv{display:flex}
