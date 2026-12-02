@@ -28,10 +28,12 @@ export type Tag = {
   order?: number;
   legacy?: { sphere?: string; coll?: string }; // where it lives today (read layer only)
   group?: boolean; // a tag that only organizes others (Work, Personal); items are filed under it from step 4
+  signals?: Signals; // what points to this tag in a capture: words, calendar names, email domains (step 3)
 };
+export type Signals = { keywords?: string[]; calendars?: string[]; domains?: string[] };
 /* stored in the `tags` collection: where a tag sits (parent, order) and anything the old data can't hold. For a sphere or a
    collection the record only places it; a group tag lives entirely here. */
-export type TagRec = { id: string; parent?: string | null; order?: number; name?: string; branch?: string; group?: boolean; color?: string; icon?: string; shortcuts?: string[]; deletedAt?: number };
+export type TagRec = { id: string; parent?: string | null; order?: number; name?: string; branch?: string; group?: boolean; color?: string; icon?: string; shortcuts?: string[]; signals?: Signals; definition?: string; deletedAt?: number };
 export type Catalog = {
   tags: Tag[];
   byId: Map<string, Tag>;
@@ -86,6 +88,8 @@ export function buildCatalog(o: { spheres: string[]; colls: Coll[]; archColls?: 
     if (r.order !== undefined) t.order = r.order;
     if (r.color) t.color = r.color;
     if (r.icon) t.icon = r.icon;
+    if (r.signals) t.signals = r.signals;
+    if (r.definition !== undefined) t.definition = r.definition || undefined;
     if (r.parent === undefined || r.parent === t.parent) continue;
     // a tag stays in its branch, and never goes inside itself
     const home = branchOf(t.id), to = r.parent ? byId.get(r.parent) : null;
@@ -236,4 +240,38 @@ export function placeRecords(id: string, target: string, where: "inside" | "befo
   const at = where === "inside" ? sibs.length : sibs.indexOf(target) + (where === "after" ? 1 : 0);
   sibs.splice(Math.max(0, at), 0, id);
   return sibs.map((x, i) => ({ id: x, parent, order: i }));
+}
+
+/* ---------- AI on the catalog (step 3): signals and choices come from the tags, not from code ---------- */
+/* every tag in tree order, from a branch down (a branch first, then its tags in order) */
+export function treeOrder(cat: Catalog, from: string | null = null): string[] {
+  const out: string[] = [];
+  const walk = (id: string) => { out.push(id); for (const k of cat.children.get(id) || []) walk(k); };
+  for (const r of cat.children.get(from) || []) walk(r);
+  return out;
+}
+const kwRx = (k: string) => new RegExp("(^|[^\\p{L}\\p{N}])" + k.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+") + "(?=$|[^\\p{L}\\p{N}])", "iu");
+/* tags in a branch whose keywords appear in the text, in tree order */
+export function keywordTags(text: string, cat: Catalog, branch: string): string[] {
+  const t = String(text || "");
+  if (!t.trim()) return [];
+  return treeOrder(cat, branch).filter((id) => { const x = cat.byId.get(id)!; return !x.archived && (x.signals?.keywords || []).some((k) => k.trim() && kwRx(k).test(t)); });
+}
+/* the tag that lists this calendar name or email domain among its signals */
+export function signalTag(kind: "calendars" | "domains", value: string, cat: Catalog): string | undefined {
+  const v = String(value || "").trim().toLowerCase();
+  if (!v) return undefined;
+  return treeOrder(cat).find((id) => { const x = cat.byId.get(id)!; return !x.archived && (x.signals?.[kind] || []).some((s) => s.trim().toLowerCase() === v); });
+}
+/* the spheres an AI may pick from: the exact value to return, and what it means in the owner's words */
+export function sphereChoices(cat: Catalog): { value: string; name: string; path: string; definition: string }[] {
+  return treeOrder(cat, ROOT_SPHERES).map((id) => cat.byId.get(id)!).filter((t) => t.legacy?.sphere && !t.archived)
+    .map((t) => ({ value: t.legacy!.sphere!, name: t.name, path: pathOf(t.id, cat, false), definition: t.definition || "" }));
+}
+/* an AI's answer back to a sphere: the exact value, a name, or a path; anything else is no answer */
+export function resolveSphere(answer: unknown, cat: Catalog): string | null {
+  if (typeof answer !== "string" || !answer.trim()) return null;
+  if (cat.bySphere.has(answer)) return answer;
+  const t = findTag(answer, cat);
+  return t?.legacy?.sphere || null;
 }
