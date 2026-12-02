@@ -275,6 +275,11 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
 - A thing linked in text shows as `@Name` with a dotted underline (people, events, collections, notes and tasks). Typing `@` in a
   note opens a picker at the cursor: what you opened lately and what fits the item first, and a search that covers everything.
   Picking one inserts `@[Name](kind:id)` and links it to the item.
+- **`#` in a note or description opens the tag picker** at the cursor, like `@`: spheres and collections that match (with where they
+  live), then "New collection" for a name that matches nothing. A Markdown heading ("# " with a space) doesn't open it. Picking
+  inserts `#[Name](tag:id)` and files the item there: a sphere replaces the item's sphere (one per item), a collection is added.
+  The link shows the tag's current name with a #, so a rename never breaks it; a click opens the tag. Groups aren't offered
+  until the tags migration.
 - Hovering any such link (including names in titles) shows one small card after a short pause: enough to tell what it is (a person's
   role and where they are, an event's date, time and first lines, a collection's size and latest item), never bigger than a few
   lines. It has Open, Change (search and swap) and Remove link icons with tooltips.
