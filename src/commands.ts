@@ -261,6 +261,22 @@ export const COMMANDS: Command[] = [
     },
   },
   {
+    id: "merge_collections", title: "Merge collections", kind: "risky",
+    description: "Merge two or more collections. how \"one\" (default): one collection named `name` holds every item and the others are archived. how \"copy\": all are kept and every item is also filed in the collection named `name` (made if new). Items keep their other collections.",
+    input: { type: "object", properties: { names: { type: "array", items: { type: "string" }, description: "The collections' names (two or more)." }, name: str("The merged collection's name; defaults to the first."), how: str("one or copy.", { enum: ["one", "copy"] }) }, required: ["names"] },
+    touches: (a, app) => {
+      const S = app.S, ids = (a.names || []).map((n: string) => (S.colls.find((c: any) => c.name.toLowerCase() === String(n).toLowerCase()) || {}).id).filter(Boolean);
+      return [...ids.map((id: string) => ["colls", id] as [string, string]), ...app.V().filter((i: any) => (i.colls || []).some((x: string) => ids.includes(x))).map((i: any) => ["items", i.id] as [string, string])];
+    },
+    async run(a, app) {
+      const S = app.S, L = (a.names || []).map((n: string) => { const c = S.colls.find((x: any) => x.name.toLowerCase() === String(n).toLowerCase()); if (!c) throw new Error("No collection named " + n); return c; });
+      if (new Set(L).size < 2) throw new Error("Name at least two different collections");
+      const nm = String(a.name || L[0].name), existed = S.colls.some((c: any) => c.name.toLowerCase() === nm.toLowerCase());
+      const t = await app.mergeColls(L, nm, a.how === "copy" ? "copy" : "one", { quiet: true });
+      return { created: existed || a.how !== "copy" ? [] : [["colls", t.id]], summary:a.how === "copy" ? "Filed every item also in “" + t.name + "”" : "Merged into “" + t.name + "”" };
+    },
+  },
+  {
     id: "apply_changes", title: "Several changes at once", kind: "risky",
     description: "Make several changes in one step (for example, processing the Inbox: confirm some proposals, dismiss others; or moving several tasks). The owner sees the whole list and confirms once. Each change names another command and its arguments.",
     input: { type: "object", properties: { summary: str("One line saying what this does."), changes: { type: "array", items: { type: "object", properties: { command: str("A change command's name."), args: { type: "object" } }, required: ["command", "args"] } } }, required: ["summary", "changes"] },

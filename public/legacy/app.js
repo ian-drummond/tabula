@@ -98,7 +98,7 @@ function subscribe(){
       if(c==="people"||c==="colls"){S["arch_"+c]=S[c].filter(o=>o.archivedAt);S[c]=S[c].filter(o=>!o.archivedAt)}
       if(c==="people")S.people.filter(x=>x._fix).forEach(x=>{delete x._fix;save("people",x)});
       got.add(c);
-      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadCtypes()).then(()=>googleReturn()).then(()=>{render();fixSpheresOnce();bgEnrich();bgMine();bgFit()}).catch(()=>{})}
+      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>googleReturn()).then(()=>{render();fixSpheresOnce();bgEnrich();bgMine();bgFit()}).catch(()=>{})}
       render();
     },err=>{S.loadErr="Database error: "+(err.code||err.message);render()});
   });
@@ -226,7 +226,7 @@ const fname=id=>{const p=S.people.find(p=>p.id===id)||(S.arch_people||[]).find(p
 const pfull=id=>{const p=S.people.find(p=>p.id===id)||(S.arch_people||[]).find(p=>p.id===id)||{};return p.name||id};
 const pname=id=>{const p=S.people.find(p=>p.id===id)||(S.arch_people||[]).find(p=>p.id===id)||{};return p.name?dispName(p):id};
 const ename=id=>{const it=itemById(id);return it?evLabel(it):id};
-const cname=id=>(S.colls.find(p=>p.id===id)||{}).name||id;
+const cname=id=>(S.colls.find(p=>p.id===id)||(S.arch_colls||[]).find(p=>p.id===id)||{}).name||id;
 const monthOf=d=>d?d.slice(0,7):"";
 /* A task is ONE record. Carrying it forward moves the record (history keeps the earlier days); legacy "migrated" stubs are hidden everywhere. */
 const vis=i=>i.status!=="migrated"&&!i.archivedAt;
@@ -1580,7 +1580,7 @@ function customFind(c){const f=c.filter||{},lo=f.olderDays?addDays(today(),-f.ol
     const acts=[];
     if(i.kind==="task"){acts.push({id:"done",label:"Done",cls:"pri",run:async()=>{i.status="done";i.doneAt=localIso();await saveItem(i)}},{id:"tom",label:"Tomorrow",run:async()=>{i.due=addDays(today(),1);if(i.list==="someday")setList(i,"next");await saveItem(i)}},{id:"drop",label:"Drop",run:async()=>{i.status="dropped";i.droppedOn=today();await saveItem(i)}})}
     if(i.kind==="note"&&(i.people||[]).length){const pp=S.people.find(x=>x.id===i.people[0]);if(pp)acts.push({id:"fold",label:"Add to "+pp.name.split(" ")[0]+"'s notes, remove note",cls:"pri",run:async()=>{const t=cleanTitle(i).t+(i.detail?": "+String(i.detail).replace(/\s+/g," ").slice(0,300):"");pp.context=((pp.context||"")+(pp.context?"\n":"")+t).slice(0,1500);await save("people",pp);await archiveEnt("items",i)}})}
-    acts.push({id:"coll",label:"File in collection…",run:async()=>{const n=await askText("Collection name (new or existing):","");if(!n||!n.trim())return false;const nm=n.trim();let ty="";if(!orgCollExists(nm)){const t=await askText("Collection type, optional (for example Project or Reading list):","");ty=(t||"").trim()}const id=await ensureEntity("colls",nm);const co=S.colls.find(x=>x.id===id);if(co&&ty&&!co.ctype){co.ctype=ty;await save("colls",co)}i.colls=[...new Set([...(i.colls||[]),id])];await saveItem(i)}});
+    acts.push({id:"coll",label:"File in collection…",run:async()=>{const n=await askText("Collection name (new or existing):","");if(!n||!n.trim())return false;const nm=n.trim();const id=await ensureEntity("colls",nm);i.colls=[...new Set([...(i.colls||[]),id])];await saveItem(i)}});
     return{key:"cx|"+c.id+"|"+i.id,itemId:i.id,go:"item:"+i.id,dl:"Keep",title:"“"+shortOf(i).slice(0,70)+"”",sub:({task:"Task",note:"Note",event:"Event"})[i.kind]+" · "+shortDate(i.date),acts}});
   return{rows}}
 const orgCollExists=n=>S.colls.some(x=>x.name.toLowerCase()===n.toLowerCase());
@@ -1742,15 +1742,105 @@ function cntFor(kind,id){const f=kind==="person"?"people":kind==="event"?"events
 function entityList(kind){
   if(kind==='event')return eventsPage();
   if(kind==='person')return personList();
-  let arr=kind==="person"?S.people:kind==="event"?S.events:S.colls;
-  const label=kind==="person"?"People":kind==="event"?"Events":"Collections";
-  const CF=S.cf=S.cf||{q:"",sort:"count",rev:false};const arr0=arr;arr=arr0.filter(x=>(!CF.type||(x.ctype||"")===(CF.type==="_none"?"":CF.type))&&(!CF.q||(x.name+" "+(x.def||x.description||"")).toLowerCase().includes(CF.q.toLowerCase())));arr=arr.slice().sort((a,b)=>CF.sort==="name"?a.name.localeCompare(b.name):CF.sort==="new"?(b.created||0)-(a.created||0):cntFor(kind,b.id)-cntFor(kind,a.id)||a.name.localeCompare(b.name));if(CF.rev)arr.reverse();
-  let h=`<div class="ctlp"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="cf" data-k="q" placeholder="Search ${label.toLowerCase()}" value="${esc(CF.q)}" style="width:220px">${kind==="coll"?`<select data-act="cf" data-k="type" aria-label="Type"><option value="">All types</option>${ctypeList().map(t=>`<option ${CF.type===t.name?"selected":""}>${esc(t.name)}</option>`).join("")}<option value="_none" ${CF.type==="_none"?"selected":""}>No type</option></select>`:""}</div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><span class="mute">Sort</span><select data-act="cf" data-k="sort">${[["count","Most items"],["name","Name"],["new","Newest"]].map(([v,l])=>`<option value="${v}" ${CF.sort===v?"selected":""}>${l}</option>`).join("")}</select><button data-act="cfdir">${CF.rev?"↓":"↑"}</button><span class="sp"></span><span class="mute">${arr.length} of ${arr0.length}</span></div></div></div>
-  <div class="row"><span class="mute">${arr.length} ${label.toLowerCase()}</span><span class="sp"></span><button class="pri" data-act="newent" data-k="${kind}">+ New ${kind==="coll"?"collection":kind}</button></div>`;
-  if(kind==="coll")h+=`<p class="mute">Dynamic collections use a plain-language definition. Refresh sweeps your items with AI and proposes additions for review.</p>`;
-  h+=`<div class="row" style="margin-top:10px;align-items:stretch">`+arr.slice().sort((a,b)=>cntFor(kind,b.id)-cntFor(kind,a.id)||a.name.localeCompare(b.name)).map(x=>`<div class="ecard" data-go="${kind}:${esc(x.id)}">${kind==="person"?`<span class="avatar" style="background:hsl(${hue(x.name)} 50% 42%)">${esc(initials(x.name))}</span>`:`<span class="t-title" >${kind==="event"?"🗓️":"📁"}</span>`}<div><b>${esc(x.name)}</b> <span class="mute">${cntFor(kind,x.id)}</span>${x.ctype?` <span class="chip mu">${esc(x.ctype)}</span>`:""}${x.dynamic?`<div class="mute">✨ ${esc(x.definition||"")}</div>`:""}${x.rel?`<div class="mute">${esc(x.rel)}</div>`:""}${x.start?`<div class="mute">${esc(x.start)}${x.end?" → "+esc(x.end):""}</div>`:""}</div></div>`).join("")+`</div>`;
-  if(!arr.length)h+=`<p class="mute">None yet.</p>`;return h;
+  return collList();
 }
+/* ---------- Collections page (docs/DESIGN.md): the standard header bar (search, Filter, View), standard rows, More › Select
+   Collections, and drag one collection onto another to merge. A collection is a tag: any task, note or event can be in several. */
+function collStats(){const m=new Map();S.colls.forEach(c=>m.set(c.id,{n:0,task:0,note:0,event:0,last:"",sph:new Set()}));
+  V().forEach(i=>(i.colls||[]).forEach(id=>{const s=m.get(id);if(!s)return;s.n++;s[i.kind]=(s[i.kind]||0)+1;if((i.date||"")>s.last)s.last=i.date;if(i.sphere)s.sph.add(i.sphere)}));return m}
+const collMix=s=>["task","note","event"].filter(k=>s&&s[k]).map(k=>s[k]+" "+k+(s[k]>1?"s":"")).join(", ");
+const collMostly=s=>{if(!s.n)return"Empty";const k=["task","note","event"].filter(x=>s[x]).sort((a,b)=>s[b]-s[a]);return k.length>1&&s[k[0]]===s[k[1]]?"Mixed":({task:"Mostly tasks",note:"Mostly notes",event:"Mostly events"})[k[0]]};
+const CHAS={Tasks:"task",Notes:"note",Events:"event"};
+const CSORTS=[["count","Most items"],["name","Name"],["recent","Latest item"],["new","Newest"]];
+const CGROUPS=[["","None"],["mostly","What it holds"],["latest","Month of latest item"],["dyn","Dynamic or fixed"]];
+const cselOn=()=>!!(S.csel&&S.csel.on&&S.view==="colls");
+function collList(){
+  const F=S.cf=S.cf||{};F.sort=F.sort||"count";F.mode=F.mode||"list";
+  const st=collStats(),sOf=c=>st.get(c.id)||{n:0,last:"",sph:new Set()},q=(F.q||"").toLowerCase();
+  const arr=S.colls.filter(c=>(!q||[c.name,c.definition,c.note].join(" ").toLowerCase().includes(q))&&(!F.has||sOf(c)[CHAS[F.has]]>0)&&(!F.sphere||sOf(c).sph.has(F.sphere))&&(!F.dyn||(F.dyn==="Dynamic")===!!c.dynamic));
+  const by={count:(a,b)=>sOf(b).n-sOf(a).n,name:()=>0,recent:(a,b)=>sOf(b).last.localeCompare(sOf(a).last),new:(a,b)=>(b.created||0)-(a.created||0)};
+  arr.sort((a,b)=>(by[F.sort]||by.count)(a,b)||a.name.localeCompare(b.name));if(F.rev)arr.reverse();
+  S.cshown=arr.map(c=>c.id);
+  const sel=cselOn()?S.csel.ids:null,used=new Set();st.forEach(s=>s.sph.forEach(x=>used.add(x)));
+  const pick=(k,label,opts,f)=>`<select class="pillsel ${F[k]?"on":""}" data-act="cf" data-k="${k}" data-f="${f||k}"><option value="">${label}</option>${opts.map(([v,l])=>`<option value="${esc(v)}" ${F[k]===v?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
+  const tail=quietLine([["Archived",(S.arch_colls||[]).length,`data-go="archived"`]]);
+  let h=(sel?cselBar():"")+`<div class="row"><span class="mute lsub">${arr.length} of ${S.colls.length} collections</span></div>
+  <div class="ctlp" data-vk="colls"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="cq" data-q placeholder="Search collections" value="${esc(F.q||"")}" style="width:190px">${pick("has","Holds",Object.keys(CHAS).map(x=>[x,x]))}${pick("sphere","Sphere",SPHERES.filter(s=>used.has(s)).map(s=>[s,sphName(s)]),"sphere")}${pick("dyn","Dynamic or fixed",[["Dynamic","Dynamic"],["Fixed","Fixed"]])}</div></div>
+  <div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg" role="radiogroup" aria-label="Layout">${[["list","List"],["cards","Cards"]].map(([v,l])=>`<button data-act="cmode" data-v="${v}" role="radio" aria-checked="${F.mode===v}" class="${F.mode===v?"on":""}">${l}</button>`).join("")}</div>
+   <span class="mute">Group</span><select data-act="cf" data-k="group">${CGROUPS.map(([v,l])=>`<option value="${v}" ${(F.group||"")===v?"selected":""}>${l}</option>`).join("")}</select><span class="mute">Sort</span><select data-act="cf" data-k="sort">${CSORTS.map(([v,l])=>`<option value="${v}" ${F.sort===v?"selected":""}>${l}</option>`).join("")}</select><button data-act="cfdir" title="Reverse the order" aria-label="Reverse the order">${F.rev?"↓":"↑"}</button><span class="sp"></span><span class="mute">${arr.length} of ${S.colls.length}</span></div></div></div>`;
+  if(!S.colls.length)return h+`<p class="mute">No collections yet. New Collection starts one; any task, note or event can then be filed in it.</p>`+tail;
+  if(!arr.length)return h+`<p class="mute">No collections match.</p>`+tail;
+  const meta=c=>{const s=sOf(c);return[s.n?collMix(s):"Empty",s.last?"latest "+shortDate(s.last):"",c.dynamic?"Dynamic":""].filter(Boolean).join(" · ")};
+  const menu=c=>`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(c.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="cmergewith" data-id="${esc(c.id)}" role="menuitem">Merge With…</button><hr><button data-act="carch" data-id="${esc(c.id)}" role="menuitem" class="red">Archive</button></div></span>`;
+  const attrs=c=>`data-cid="${esc(c.id)}"${sel?"":` data-go="coll:${esc(c.id)}"`}${DRAGOK&&!sel?' draggable="true"':""}`;
+  const lead=c=>sel?`<input type="checkbox" class="tsb" data-act="csel" ${sel[c.id]?"checked":""} aria-label="Select ${esc(c.name)}">`:`<span class="gl">${ic("colls")}</span>`;
+  const row=c=>`<div class="it crow${sel?" selrow"+(sel[c.id]?" picked":""):""}" ${attrs(c)}>${lead(c)}<div class="mid"><div class="ttl">${esc(c.name)} <span class="mute">${sOf(c).n}</span></div><div class="mute dsm">${esc(meta(c))}</div></div>${sel?"":`<span class="ac">${menu(c)}</span>`}</div>`;
+  const card=c=>{const l=V().filter(i=>(i.colls||[]).includes(c.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];
+    return`<div class="panel card crow${sel?" selrow"+(sel[c.id]?" picked":""):""}" ${attrs(c)}><div class="row">${lead(c)}<b>${esc(c.name)}</b><span class="mute">${sOf(c).n}</span></div><div class="mute dsm">${esc(meta(c))}</div>${l?`<div class="dsm">${esc(shortOf(l).slice(0,70))}</div>`:""}</div>`};
+  const draw=a=>F.mode==="cards"?`<div class="cardgrid">${a.map(card).join("")}</div>`:a.map(row).join("");
+  const GK={mostly:c=>collMostly(sOf(c)),latest:c=>sOf(c).last?groupLabel(sOf(c).last.slice(0,7)):"No items",dyn:c=>c.dynamic?"Dynamic":"Fixed"};
+  if(F.group&&GK[F.group]){const m=new Map();arr.forEach(c=>{const k=GK[F.group](c);if(!m.has(k))m.set(k,[]);m.get(k).push(c)});
+    let ks=[...m.keys()];if(F.group==="latest"){const kk=new Map(arr.map(c=>[GK.latest(c),sOf(c).last]));ks.sort((a,b)=>(kk.get(b)||"").localeCompare(kk.get(a)||""))}else ks.sort();
+    return h+ks.map(k=>`<div class="gt">${esc(k)} <span class="c">${m.get(k).length}</span></div>`+draw(m.get(k))).join("")+tail}
+  return h+draw(arr)+tail;
+}
+function cselBar(){const ids=Object.keys(S.csel.ids).filter(id=>S.colls.some(c=>c.id===id)),n=ids.length,sh=S.cshown||[],all=sh.length&&sh.every(id=>S.csel.ids[id]);
+  return`<div class="panel bulkbar tselbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="csall" ${all?"checked":""}> Select all</label><span class="mute">${n?n+" selected":sh.length+" shown"}</span><span class="sp"></span>${n?(n>1?`<button class="pri" data-act="cbulk" data-v="merge">Merge…</button>`:"")+`<span class="mwrap"><button data-act="imenu" aria-haspopup="menu">More</button><div class="menu imenu" role="menu"><button data-act="cbulk" data-v="archive" role="menuitem" class="red">Archive</button><button data-act="cbulk" data-v="delete" role="menuitem" class="red">Delete</button></div></span>`:""}<button data-act="cselect">Cancel</button></div></div>`}
+document.addEventListener("click",e=>{if(!cselOn())return;const r=e.target.closest&&e.target.closest("#content .crow.selrow");if(!r||e.target.closest("a,.menu"))return;
+  e.preventDefault();e.stopPropagation();const id=r.dataset.cid;if(S.csel.ids[id])delete S.csel.ids[id];else S.csel.ids[id]=true;paintContent()},true);
+const collSnap=L=>L.map(x=>JSON.parse(JSON.stringify(x)));
+async function collRestore(cs,is,made){for(const s of cs){upsertLocal("colls",s);await save("colls",s)}for(const s of is||[]){upsertLocal("items",s);await save("items",s)}
+  for(const id of made||[]){S.colls=S.colls.filter(c=>c.id!==id);await del("colls",id)}render()}
+async function archiveColls(L){const snap=collSnap(L),t=Date.now();for(const c of L){c.archivedAt=t;upsertLocal("colls",c);await save("colls",c)}
+  if(S.csel)S.csel.ids={};toastUndo((L.length>1?L.length+" collections":"“"+L[0].name+"”")+" archived. Items stay where they are.",()=>collRestore(snap));render()}
+async function cselBulk(v){const L=Object.keys((S.csel&&S.csel.ids)||{}).map(id=>S.colls.find(c=>c.id===id)).filter(Boolean);if(!L.length)return;
+  const pl=L.length>1?L.length+" collections":"“"+L[0].name+"”";
+  if(v==="merge"){if(L.length<2){toast("Select at least two collections.");return}openCollMerge(L);return}
+  if(v==="archive"){if(await ask("Archive "+pl+"? The items in "+(L.length>1?"them":"it")+" stay. "+ARCH_MSG,"Archive"))await archiveColls(L);return}
+  if(v==="delete"){if(!await ask("Delete "+pl+"? The items in "+(L.length>1?"them":"it")+" stay. Archived › Deleted can restore "+(L.length>1?"them":"it")+" for 30 days.","Delete"))return;
+    const snap=collSnap(L);for(const c of L){S.colls=S.colls.filter(x=>x.id!==c.id);await del("colls",c.id)}S.csel.ids={};toastUndo(pl+" deleted.",()=>collRestore(snap));render()}}
+/* Merge: one collection (the others archived) or every item also filed in one named collection, the others kept. */
+async function mergeColls(L,name,how,o){
+  name=String(name||"").trim();if(!name||L.length<2)return null;const lc=name.toLowerCase(),ids=new Set(L.map(c=>c.id));
+  const its=S.items.filter(i=>(i.colls||[]).some(x=>ids.has(x))),snapI=collSnap(its);let target=L.find(c=>c.name.toLowerCase()===lc),made=[];
+  if(!target&&how==="one")target=L[0];
+  if(!target)target=S.colls.find(c=>c.name.toLowerCase()===lc);
+  const snapC=collSnap([...L,...(target&&!ids.has(target.id)?[target]:[])]);
+  if(!target){target={id:uid("c"),name,created:Date.now()};made.push(target.id)}
+  if(how==="one"){const others=L.filter(c=>c!==target),t=Date.now();target.name=name;
+    target.note=[...new Set([target.note,...others.map(x=>x.note)].map(x=>String(x||"").trim()).filter(Boolean))].join("\n\n");
+    if(!target.definition){const d=others.find(x=>x.definition);if(d){target.definition=d.definition;target.dynamic=!!d.dynamic}}
+    its.forEach(i=>{i.colls=[...new Set(i.colls.map(x=>ids.has(x)?target.id:x))]});
+    for(const x of others){x.archivedAt=t;upsertLocal("colls",x);await save("colls",x)}}
+  else its.forEach(i=>{i.colls=[...new Set([...i.colls,target.id])]});
+  upsertLocal("colls",target);await save("colls",target);
+  const t=Date.now();its.forEach(i=>{i.updated=t;upsertLocal("items",i)});await saveItemsBatch(its);
+  if(S.csel)S.csel.ids={};
+  if(!(o&&o.quiet))toastUndo(how==="one"?"Merged into “"+target.name+"”.":its.length+" items also filed in “"+target.name+"”.",()=>collRestore(snapC,snapI,made));
+  render();return target}
+function openCollMerge(L,back){
+  const st=collStats(),s=c=>st.get(c.id)||{n:0},n=new Set(S.items.filter(i=>!i.archivedAt&&(i.colls||[]).some(x=>L.some(c=>c.id===x))).map(i=>i.id)).size;
+  openModal(`<h3 style="margin-top:0">Merge collections</h3>${L.map(c=>`<div class="mlr"><div class="ttl">${esc(c.name)}</div><div class="mute dsm">${esc(collMix(s(c))||"Empty")}${c.dynamic?" · Dynamic":""}</div></div>`).join("")}
+  <div class="f"><label for="cm_n">Name</label><input id="cm_n" list="cm_nl" value="${esc(L[0].name)}" autocomplete="off"><datalist id="cm_nl">${L.map(c=>`<option value="${esc(c.name)}"></option>`).join("")}</datalist>
+  <label>How</label><div><div><label><input type="radio" name="cm_how" value="one" checked> One collection. The others go to Archived.</label></div><div><label><input type="radio" name="cm_how" value="copy"> Keep them all, and also file every item in the one named above (a new collection if the name is new).</label></div></div></div>
+  <p class="mute dsm">${n} item${n===1?"":"s"}. Items keep their other collections; notes are combined. Undo puts everything back.</p>
+  <div class="row"><button class="pri" id="cm_ok">Merge Collections</button>${back?`<button id="cm_back">Back</button>`:""}<button id="cm_c">Cancel</button></div>`);
+  g("cm_c").onclick=closeModal;if(back)g("cm_back").onclick=back;
+  g("cm_ok").onclick=async()=>{const nm=g("cm_n").value.trim(),how=(document.querySelector('input[name="cm_how"]:checked')||{}).value||"one";
+    if(!nm){toast("A collection needs a name.");return}closeModal();await mergeColls(L,nm,how)}}
+function openCollMergePick(id){const me=S.colls.find(c=>c.id===id);if(!me)return;const st=collStats();
+  openModal(`<h3 style="margin-top:0">Merge with…</h3><p class="mute">Pick the collection to merge “${esc(me.name)}” with.</p><input id="cpk_q" placeholder="Search collections" autocomplete="off" style="width:100%"><div id="cpk_l" class="mpk"></div><div class="row"><button id="cpk_c">Cancel</button></div>`);
+  const paint=()=>{const q=g("cpk_q").value.trim().toLowerCase(),l=S.colls.filter(c=>c.id!==id&&(!q||c.name.toLowerCase().includes(q))).sort((a,b)=>(st.get(b.id)||{n:0}).n-(st.get(a.id)||{n:0}).n).slice(0,12);
+    g("cpk_l").innerHTML=l.length?l.map(c=>`<button data-id="${esc(c.id)}"><span>${esc(c.name)}</span> <span class="mute dsm">${esc(collMix(st.get(c.id))||"Empty")}</span></button>`).join(""):`<p class="mute">Nothing matches.</p>`};
+  g("cpk_q").oninput=paint;paint();g("cpk_c").onclick=closeModal;
+  g("cpk_l").onclick=e=>{const b=e.target.closest("button[data-id]"),o=b&&S.colls.find(c=>c.id===b.dataset.id);if(o)openCollMerge([o,me],()=>openCollMergePick(id))};g("cpk_q").focus()}
+/* drag a collection row onto another: the one dropped on keeps its name by default */
+(function(){let src=null;const rowOf=n=>n&&n.closest?n.closest("#content .crow[data-cid]"):null,cOf=r=>r?S.colls.find(c=>c.id===r.dataset.cid):null;
+  const clear=()=>document.querySelectorAll(".crow.mdrop").forEach(x=>x.classList.remove("mdrop")),end=()=>{src=null;clear();document.querySelectorAll(".crow.dragging").forEach(x=>x.classList.remove("dragging"))};
+  document.addEventListener("dragstart",e=>{const r=rowOf(e.target);if(!r||!r.draggable)return;src=cOf(r);if(!src)return;e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",src.id)}catch(x){}r.classList.add("dragging")},true);
+  document.addEventListener("dragover",e=>{if(!src)return;const r=rowOf(e.target),t=cOf(r);if(!t||t.id===src.id){clear();return}e.preventDefault();if(!r.classList.contains("mdrop")){clear();r.classList.add("mdrop")}},true);
+  document.addEventListener("drop",e=>{if(!src)return;const t=cOf(rowOf(e.target)),a=src;if(!t||t.id===a.id)return;e.preventDefault();e.stopPropagation();end();openCollMerge([t,a])},true);
+  document.addEventListener("dragend",end,true)})();
 const PTYPES=["Work","Personal"];
 const ptList=p=>Array.isArray(p&&p.ptype)?p.ptype:[];
 function guessPtype(p){const w=new Set(),pe=new Set(),a=p.area||"";
@@ -2412,7 +2502,7 @@ function layoutBlocks(c){
      const arow=x=>`<div class="nrow"><div class="nmid"><b>${esc(x.title)}</b><div class="mute">${esc(x.sub||"")}</div></div>${x.n!=null?`<span class="nnum">${x.n}</span>`:""}<button ${x.go?`data-go="${esc(x.go)}"`:`data-act="${x.act}"${x.d?` data-d="${x.d}"`:""}${x.k?` data-k="${x.k}"`:""}`}>Open</button></div>`;
      return`<div class="panel">${head("review","Needs review",att.length+cats.length,`<button class="lnk" data-act="setup" data-d="${S.date}">Review Today</button>`)}${att.map(arow).join("")}${cats.map(revRow).join("")||(att.length?"":`<p class="mute">Nothing needs you right now.</p>`)}</div>`},
    collections:()=>{const cs=S.colls.slice().sort((a,b)=>cntFor("coll",b.id)-cntFor("coll",a.id)||a.name.localeCompare(b.name)).slice(0,10);
-     return`<div class="panel">${head("collections","Collections",S.colls.length,`<button class="lnk" data-go="colls">All Collections</button>`)}${cs.map(co=>{const its=V().filter(i=>(i.colls||[]).includes(co.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),l=its[0];return`<div class="it"><div class="mid"><div class="ttl"><span data-go="coll:${esc(co.id)}" style="cursor:pointer">${esc(co.name)}</span>${co.ctype?` <span class="chip">${esc(co.ctype)}</span>`:""} <span class="mute dsm">${its.length}</span></div>${l?`<div class="mute dsm">Latest: ${esc(shortOf(l).slice(0,70))} · ${esc(shortDate(l.date))}</div>`:""}</div></div>`}).join("")||`<p class="mute">No collections yet.</p>`}</div>`}};
+     return`<div class="panel">${head("collections","Collections",S.colls.length,`<button class="lnk" data-go="colls">All Collections</button>`)}${cs.map(co=>{const its=V().filter(i=>(i.colls||[]).includes(co.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),l=its[0];return`<div class="it"><div class="mid"><div class="ttl"><span data-go="coll:${esc(co.id)}" style="cursor:pointer">${esc(co.name)}</span> <span class="mute dsm">${its.length}</span></div>${l?`<div class="mute dsm">Latest: ${esc(shortOf(l).slice(0,70))} · ${esc(shortDate(l.date))}</div>`:""}</div></div>`}).join("")||`<p class="mute">No collections yet.</p>`}</div>`}};
   const on=D.blocks.filter(b=>b.on),vis=on.filter(b=>!b.min),tray=on.filter(b=>b.min);
   const cnt={events:evs.length,tasks:tasks.length,notes:notes.length,review:"",summary:"",collections:S.colls.length};
   return`<div class="cols2 daysecs">${vis.map(b=>`<div class="sec${(b.w===2||(b.id==="events"&&wideEv)||(b.id==="tasks"&&wideTk))?" full":""}" data-sec="${b.id}">${panel[b.id]()}</div>`).join("")}</div>${tray.length?`<div class="daytray"><span class="mute dsm">Minimized</span>${tray.map(b=>`<button class="pillb" data-act="blkmin" data-id="${b.id}" title="Show ${esc(DASH_BLOCKS[b.id])}">${esc(DASH_BLOCKS[b.id])}${cnt[b.id]!==""?" "+cnt[b.id]:""}</button>`).join("")}</div>`:""}`}
@@ -2491,7 +2581,7 @@ function personList(){
   const hidden=S.people.filter(p=>p.ignored).length;
   const tail=quietLine([["Not tracked",hidden,`data-go="data"`],["Archived",(S.arch_people||[]).length,`data-go="archived"`]]);
   let h=`<div class="row"><span class="mute lsub">${arr.length} of ${S.people.length-hidden} people</span><span class="sp"></span><button class="lnk" data-go="cleanup">Review People</button></div>
-  <div class="ctlp"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><button class="pillsel ${P.ptype?"":"on"}" data-act="ptfilt" data-v="">All <span class="mute">${S.people.length-hidden}</span></button>${[["Work","💼 Work"],["Personal","🏠 Personal"],["_none","Untyped"]].filter(([v])=>counts[v]).map(([v,l])=>`<button class="pillsel ${P.ptype===v?"on":""}" data-act="ptfilt" data-v="${v}">${l} <span class="mute">${counts[v]}</span></button>`).join("")}</div></div><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="pq" placeholder="Search people" value="${esc(P.q)}" style="width:190px"><select class="pillsel ${P.rel?"on":""}" data-act="pfsel" data-k="rel"><option value="">Relationship</option>${allRels().map(x=>`<option ${P.rel===x?"selected":""}>${esc(x)}</option>`).join("")}</select><select class="pillsel ${P.org?"on":""}" data-act="pfsel" data-k="org"><option value="">Organization</option>${[...new Set(S.people.map(p=>p.company).filter(Boolean))].sort().map(x=>`<option ${P.org===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["list","table","board"].map(m=>`<button class="${P.mode===m?"on":""}" data-act="pmode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
+  <div class="ctlp"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><button class="pillsel ${P.ptype?"":"on"}" data-act="ptfilt" data-v="">All <span class="mute">${S.people.length-hidden}</span></button>${[["Work","💼 Work"],["Personal","🏠 Personal"],["_none","Untyped"]].filter(([v])=>counts[v]).map(([v,l])=>`<button class="pillsel ${P.ptype===v?"on":""}" data-act="ptfilt" data-v="${v}">${l} <span class="mute">${counts[v]}</span></button>`).join("")}</div></div><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="pq" data-q placeholder="Search people" value="${esc(P.q)}" style="width:190px"><select class="pillsel ${P.rel?"on":""}" data-act="pfsel" data-k="rel"><option value="">Relationship</option>${allRels().map(x=>`<option ${P.rel===x?"selected":""}>${esc(x)}</option>`).join("")}</select><select class="pillsel ${P.org?"on":""}" data-act="pfsel" data-k="org"><option value="">Organization</option>${[...new Set(S.people.map(p=>p.company).filter(Boolean))].sort().map(x=>`<option ${P.org===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["list","table","board"].map(m=>`<button class="${P.mode===m?"on":""}" data-act="pmode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
    <span class="mute">Group</span><select data-act="pgroup">${[["","None"],["type","Type"],["rel","Relationship"],["company","Organization"],["letter","Last-name letter"],["open","Open tasks"]].map(([v,l])=>`<option value="${v}" ${(P.group||"")===v?"selected":""}>${l}</option>`).join("")}</select><span class="mute">Sort</span><select data-act="psort">${[["name","Last name"],["type","Type"],["items","Most mentioned"],["company","Organization"]].map(([v,l])=>`<option value="${v}" ${P.sort===v?"selected":""}>${l}</option>`).join("")}</select><button data-act="pdir">${P.dir<0?"↓":"↑"}</button><span class="sp"></span><span class="mute">${arr.length} of ${S.people.length}</span></div></div></div>`;
   const ms=mergeSuggest();
   if(ms.length&&!P.q)h+=`<div class="panel"><h2>Possible duplicates <span class="c">${ms.length}</span></h2>${ms.map(([a,b])=>`<div class="row" style="margin:3px 0"><span>${esc(a.name)} <span class="mute">→</span> <b>${esc(b.name)}</b></span><span class="sp"></span><button data-act="pmerge" data-from="${esc(a.id)}" data-to="${esc(b.id)}">Merge</button></div>`).join("")}</div>`;
@@ -2518,7 +2608,6 @@ function pageEntity(kind){
   const f=kind==="person"?"people":kind==="event"?"events":"colls";const items=V().filter(i=>(i[f]||[]).includes(x.id));
   if(edOn())return edForm(x)+`<div class="row edrel"><span class="mute">${items.length} items</span></div>`+itemsView(items,kind+x.id,"month");
   let h=kind==="person"?personHead(x)+personPhotos(x)+`<div class="row"><span class="mute">${items.length} items</span></div>`:`<div class="row"><button data-act="editent">Edit</button>${kind==="coll"&&x.dynamic?`<button class="pri" data-act="sweep">✨ Refresh with AI</button>`:""}<span class="mute">${items.length} items</span><span class="sp"></span></div>`;
-  if(kind==="coll")h+=ctypePanel(x);
   if(x.definition)h+=`<p class="mute">Definition: ${esc(x.definition)}${x.lastRun?" · last refreshed "+new Date(x.lastRun).toLocaleDateString():""}</p>`;
   if(x.start)h+=`<p class="mute">${esc(x.start)}${x.end?" → "+esc(x.end):""}</p>`;
   if(x.note)h+=`<div class="panel mkd">${inlineImgs(mdRender(null,x.note),1)}</div>`;
@@ -2833,12 +2922,12 @@ function paintTop0(){
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
-    +(tselOk()?mi("tselect","Select Tasks",tselOn()):"")
+    +(tselOk()?mi("tselect","Select Tasks",tselOn()):"")+(S.view==="colls"?mi("cselect","Select Collections",cselOn()):"")
     +mi("mdmode","Show raw Markdown",S.mdMode==="markdown")
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
     +(S.view==="daily"?`<hr>`+mi("setup","Review Today",null,` data-d="${S.date}"`):"")
-    +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
+    +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(S.view==="coll"?mi("cmergewith","Merge With…"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
   paintBnav();
 }
 function route(){
@@ -2909,6 +2998,7 @@ document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.pick
     if(!S.q)return;S.prev=location.hash;location.hash="#search";
     setTimeout(()=>{const n=g("msq");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},60)},300)}
   if(t.dataset.act==="pq"){S.pf=S.pf||{};S.pf.q=t.value;clearTimeout(S.pqt);S.pqt=setTimeout(()=>{const pos=t.selectionStart;paintContent();const n=document.querySelector("[data-act=pq]");if(n){n.focus();n.setSelectionRange(pos,pos)}},200);return}
+  if(t.dataset.act==="cq"){S.cf=S.cf||{};S.cf.q=t.value;clearTimeout(S.cqt);S.cqt=setTimeout(()=>{const pos=t.selectionStart;paintContent();const n=document.querySelector("[data-act=cq]");if(n){n.focus();n.setSelectionRange(pos,pos)}},200);return}
   if(t.dataset.act==="evq"){S.ev=S.ev||{};S.ev.q=t.value;paintContent();const n=document.querySelector('[data-act="evq"]');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}return}
   if(t.dataset.act==="fq"){const key=t.closest("[data-vk]").dataset.vk;S.fq[key]=t.value;refreshBody(key)}
 });
@@ -2943,9 +3033,6 @@ document.addEventListener("change",e=>{
     it[f]=(f==="due"||f==="recur"||f==="end")?(v||null):f==="text"?(v.trim()||it.text):v;Promise.resolve(saveItem(it)).then(()=>{if(f==="detail"||f==="text")return autoTag(it)})}return}
   if(t.dataset.act==="filtq"){const key=t.closest("[data-vk]").dataset.vk,v=t.value.trim();const opts=[...new Set(S.base[key].flatMap(i=>fieldVals(i,t.dataset.f)))];const hit=!v?"":(opts.find(o=>o.toLowerCase()===v.toLowerCase())||opts.find(o=>o.toLowerCase().includes(v.toLowerCase()))||"");(S.filt[key]=S.filt[key]||{})[t.dataset.f]=hit;paintContent();return}
   if(t.dataset.act==="imf"){S.imf=S.imf||{};S.imf[t.dataset.k]=t.value;paintContent();return}
-  if(t.dataset.act==="ctype"){const x=S.colls.find(c=>c.id===S.arg);if(!x)return;let v=t.value;
-    (async()=>{if(v==="__new"){const n=await askText("Name the new type (for example Trip or Recipe):","");if(!n||!n.trim()){paintContent();return}v=n.trim();if(!ctypeDef(v)){S.ctypes=[...ctypeList(),{name:v}];await saveCtypes()}}
-      if(v)x.ctype=v;else delete x.ctype;upsertLocal("colls",x);await save("colls",x);paintContent()})();return}
   if(t.dataset.act==="orgtype"){const o=S.orgs.find(x=>x.id===t.dataset.id);if(!o)return;let v=t.value;(async()=>{if(v==="__new"){const n=await askText("Type of organization (for example Camp or Library):","");v=(n||"").trim();if(!v){paintContent();return}}if(v)o.type=v;else delete o.type;upsertLocal("orgs",o);await save("orgs",o);paintContent()})();return}
   if(t.dataset.act==="dashon"){const b=dash().blocks.find(x=>x.id===t.dataset.id);if(b){b.on=t.checked;if(t.checked)b.min=false;saveDash()}return}
   if(t.dataset.act==="dashsmall"){dash().small=t.checked;saveDash();return}
@@ -2970,6 +3057,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="pgroup"){S.pf=S.pf||{};S.pf.group=t.value;paintContent();return}
   if(t.dataset.act==="pfsel"){S.pf=S.pf||{};S.pf[t.dataset.k]=t.value;paintContent();return}
   if(t.dataset.act==="cf"){S.cf=S.cf||{};S.cf[t.dataset.k]=t.value;paintContent();return}
+  if(t.dataset.act==="csall"&&S.csel){(S.cshown||[]).forEach(id=>{if(t.checked)S.csel.ids[id]=true;else delete S.csel.ids[id]});paintContent();return}
   if(t.dataset.act==="psort"){S.pf=S.pf||{};S.pf.sort=t.value;paintContent();return}
   if(!a)return;
   const vk=t.closest("[data-vk]"),key=vk&&vk.dataset.vk;
@@ -3060,6 +3148,11 @@ document.addEventListener("click",async e=>{
     case"imgdl":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m)imgDownload(m);break}
     case"tselect":S.tsel=tselOn()?null:{on:true,ids:{},key:S.view==="daily"?"daily":"list-"+S.arg};paintContent();break;
     case"tbulk":await tselBulk(el.dataset.v,el.dataset.a);break;
+    case"cselect":S.csel=cselOn()?null:{on:true,ids:{}};paintContent();break;
+    case"cbulk":await cselBulk(el.dataset.v);break;
+    case"cmode":S.cf=S.cf||{};S.cf.mode=el.dataset.v;paintContent();break;
+    case"cmergewith":openCollMergePick(el.dataset.id||S.arg);break;
+    case"carch":{const c=S.colls.find(x=>x.id===el.dataset.id);if(c&&await ask("Archive “"+c.name+"”? The items in it stay. "+ARCH_MSG,"Archive"))await archiveColls([c]);break}
     case"tbulkday":openBulkDay();break;
     case"mlink":{const x=itemById(el.dataset.id);if(x)openMergePick(x);break}
     case"cropphoto":cropModal(el.dataset.id);break;
@@ -4222,14 +4315,6 @@ async function ignoreItem(item){const k=nzT(item.text);if(!k)return;S.ign.items[
 async function ignoreOrg(name){S.ign.orgs[ignKey(name)]={name:String(name).trim(),at:Date.now()};await saveIgn()}
 async function unignorePerson(k){const nm=(S.ign.people[k]||{}).name;delete S.ign.people[k];await saveIgn();for(const pp of S.people.filter(x=>x.ignored&&ignKey(x.name)===k)){delete pp.ignored;await save("people",pp)}}
 /* ---------- collection types: a name plus fields each collection of that type fills in ---------- */
-const CTYPE_SEED=[{name:"Project"},{name:"Reading list"},{name:"Reference"}];
-S.ctypes=null;
-const ctypeList=()=>S.ctypes||CTYPE_SEED;
-const ctypeDef=n=>ctypeList().find(t=>t.name===n)||null;
-async function loadCtypes(){try{const d=await S.db.doc("meta/ctypes").get();if(d.exists){const x=d.data()||{};if(Array.isArray(x.types))S.ctypes=x.types}}catch(e){}}
-async function saveCtypes(){try{await S.db.doc("meta/ctypes").set({types:ctypeList()})}catch(e){}}
-function ctypePanel(x){const types=ctypeList();
-  return`<div class="row" style="gap:8px;align-items:center;margin:var(--s2) 0"><label class="mute" for="ct_sel">Type</label><select id="ct_sel" data-act="ctype"><option value="">None</option>${types.map(t=>`<option ${x.ctype===t.name?"selected":""}>${esc(t.name)}</option>`).join("")}${x.ctype&&!ctypeDef(x.ctype)?`<option selected>${esc(x.ctype)}</option>`:""}<option value="__new">New type…</option></select></div>`}
 const headOf=t=>(String(t).toLowerCase().match(/[a-z']{2,}/)||[""])[0];
 /* remember when the owner changes what a quick add was read as; after two like corrections the guess changes */
 async function noteCorrection(p,to){const from=p&&p.guessKind;if(!from||!to||from===to||!p.original)return;
@@ -4436,7 +4521,7 @@ addEventListener("hashchange",noteRecent);
 const assocField=k=>k==="person"?"people":k==="coll"?"colls":k==="event"?"events":"related";
 function mnEntity(k,id){
   if(k==="person"){const p=S.people.find(x=>x.id===id);return p?{k,id,title:dispName(p),meta:[p.rel,p.company].filter(Boolean).join(" · "),obj:p}:null}
-  if(k==="coll"){const c=S.colls.find(x=>x.id===id);return c?{k,id,title:c.name,meta:(c.ctype||"Collection")+" · "+cntFor("coll",id)+" items",obj:c}:null}
+  if(k==="coll"){const c=S.colls.find(x=>x.id===id);return c?{k,id,title:c.name,meta:"Collection · "+cntFor("coll",id)+" items",obj:c}:null}
   const i=S.items.find(x=>x.id===id);if(!i)return null;
   return{k:i.kind==="event"?"event":"item",id,title:shortOf(i),meta:({event:"Event",task:"Task",note:"Note"})[i.kind]+" · "+(i.date?dateLabel(i)||shortDate(i.date):""),obj:i}}
 function mnCard(e){const o=e.obj;let h=`<b>${esc(e.title)}</b>`;
@@ -4456,7 +4541,7 @@ function mnRows(q,ctx){
   const pool=[];
   S.people.filter(p=>!p.ignored&&p.kind!=="group").forEach(p=>pool.push({k:"person",id:p.id,title:dispName(p),alt:[p.name,...(p.akas||[]),...nicksOf(p)].join(" ").toLowerCase(),meta:[p.rel,p.company].filter(Boolean).join(" · ")}));
   V().filter(i=>!i.sensitive&&!i.archivedAt&&(!ctx||i.id!==ctx.id)).forEach(i=>pool.push({k:i.kind==="event"?"event":"item",id:i.id,title:shortOf(i),alt:cleanTitle(i).t.toLowerCase(),meta:({event:"Event",task:"Task",note:"Note"})[i.kind]+" · "+(i.date?shortDate(i.date):"")}));
-  S.colls.forEach(c=>pool.push({k:"coll",id:c.id,title:c.name,alt:c.name.toLowerCase(),meta:c.ctype||"Collection"}));
+  S.colls.forEach(c=>pool.push({k:"coll",id:c.id,title:c.name,alt:c.name.toLowerCase(),meta:"Collection"}));
   const rec=getRecent(),rk=x=>{const r=rec.findIndex(y=>y.id===x.id&&((y.k==="item"&&(x.k==="item"||x.k==="event"))||y.k===x.k));return r<0?0:3-Math.min(2,r/10)};
   const have=new Set(ctx?[...(ctx.people||[]),...(ctx.events||[]),...(ctx.related||[]),...(ctx.colls||[])]:[]);
   if(!q){const near=ctx&&ctx.date?pool.filter(x=>x.k==="event"&&(S.items.find(i=>i.id===x.id)||{}).date&&Math.abs((pd(S.items.find(i=>i.id===x.id).date)-pd(ctx.date))/864e5)<=3).slice(0,3):[];
@@ -4993,7 +5078,7 @@ document.addEventListener("click",e=>{
     p.querySelectorAll(":scope>.ctlr").forEach(r=>{const l=((r.querySelector(".ctll")||{}).textContent||"").trim().toLowerCase();
       if(l==="filter"){r.classList.add("fx");fr=r}else if(l==="view"){r.classList.add("cv");vr=r}else r.classList.add("cshow");r.classList.toggle("cswp",l==="sweeps")});
     const head=document.createElement("div");head.className="ctlh";
-    const q=fr&&fr.querySelector('input[data-act="fq"]');if(q){q.classList.add("ctlq");q.setAttribute("aria-label","Search this list");head.appendChild(q)}
+    const q=fr&&fr.querySelector('input[data-act="fq"],input[data-q]');if(q){q.classList.add("ctlq");q.setAttribute("aria-label","Search this list");head.appendChild(q)}
     const sp=document.createElement("span");sp.className="sp";head.appendChild(sp);
     const fields=fr?[...fr.querySelectorAll("select.pillsel,input.pillsel")]:[];
     const on=fields.filter(x=>x.value);
@@ -5013,7 +5098,7 @@ document.addEventListener("click",e=>{
 })();
 /* the app's functions, for the assistant's commands (src/commands.ts) */
 window.tabulaBridge={S,V:()=>V(),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
-  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,
+  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,
   get SPHERES(){return SPHERES},DEFAULT_SPHERE,
   openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};
 /* once, on an iPhone or iPad in Safari (not installed): how to install the app to the home screen */

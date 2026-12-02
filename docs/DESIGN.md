@@ -176,6 +176,25 @@ controls per organization). Applies to people and collections now, and to organi
   the event's details and archives the note. Merge or Link With… is in every task, note and event's … menu.
 - All of it is available as commands (`link_items`, `merge_tasks`, `merge_items`), so the assistant can do the same.
 
+## Collections
+
+A collection is a tag: any task, note or event can be in several collections, and a collection can hold all three. Collections
+have no types (removed at the owner's request, 2026-12-02); the collections themselves are the grouping.
+
+- **The Collections page** is built like a task list: the header bar with Search collections, **Filter** (Holds tasks, notes or
+  events; Sphere; Dynamic or fixed) and **View** (List or Cards; Group by what it holds, month of latest item, or dynamic or
+  fixed; Sort by most items, name, latest item or newest). Rows are standard list rows: the collections icon, the name and count,
+  one metadata line ("2 tasks, 1 note · latest Fri, Dec 4 · Dynamic"). No emoji, no second New button (the top bar has New
+  Collection). Archived collections are a quiet count at the end.
+- **More (…) › Select Collections** works like Select Tasks: a tap toggles a row; the sticky bar holds Select all, a count,
+  **Merge…** (the primary button, once two are picked), More (Archive and Delete, in red) and Cancel. Each ends with Undo.
+- **Drag a collection onto another** (mouse or trackpad) to merge them; the one dropped on keeps its name by default. The twin is
+  **Merge With…** in a row's … menu and in a collection page's More menu.
+- **Merging shows the choice first:** the collections, a Name field (any of their names, or a new one) and How: **One
+  collection** (every item moves into it, notes combine, the others go to Archived) or **Keep them all** (every item is also filed
+  in the named collection, made if new). Items keep their other collections. Command: `merge_collections`.
+- Archiving or deleting a collection never touches its items.
+
 ## Selecting tasks
 
 - **More (…) › Select Tasks** on a task list (not Notes) or on Today (Select all takes the day's open tasks) turns each row's complete button into a checkbox; a tap anywhere on the
