@@ -201,6 +201,10 @@ function toastUndo(m,fn,editFn){const t=document.getElementById("toast");t.inner
   document.getElementById("tundo").onclick=async()=>{t.style.display="none";await fn()};if(editFn)document.getElementById("tedit").onclick=()=>{t.style.display="none";editFn()};toast.t=setTimeout(()=>t.style.display="none",5000);
   /* owner, 2026-12-02: it stayed too long. It closes after 5 seconds, or at the next click anywhere else. */
   toastUndo.at=Date.now()}
+/* Inbox: Enter in an entry's Revise box sends it; Esc closes it */
+document.addEventListener("keydown",e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains("capfix"))return;
+  if(e.key==="Enter"){e.preventDefault();const b=t.closest("[data-cap]");const btn=b&&b.querySelector('[data-act="capfix"]');if(btn)btn.click()}
+  else if(e.key==="Escape"){S.capFixOpen=null;paintContent()}});
 document.addEventListener("pointerdown",e=>{const t=document.getElementById("toast");if(!t||t.style.display==="none"||!t.querySelector("#tundo")||t.contains(e.target)||Date.now()-(toastUndo.at||0)<400)return;t.style.display="none"},true);
 function lastName(p){const n=String(p.name).trim().split(/\s+/);return(n.length>1?n[n.length-1]:n[0]).toLowerCase()}
 function firstName(p){return String(p.name).trim().split(/\s+/)[0].toLowerCase()}
@@ -3031,16 +3035,15 @@ function propTitleLine(p){const it=synthItem(p),sx=`<select class="sphsel" data-
   if(it.kind==="event")return evTtl(it,cleanTitle(it),"normal",{grid:1,sph:1,sphX:sx});
   const c=cleanTitle(it);
   return`<div class="ttl eg"><span class="tm"></span><span class="tc"><span data-act="edit">${esc(c.t||it.text)}</span>${it.star?` <span class="star prio" title="Priority">${ic("bang")}</span>`:""}${it.kind==="task"&&it.due?` <span class="mute dsm">Due ${esc(shortDate(it.due))}${p.dueGuess?" (guess)":""}${it.list==="waiting"?" · waiting for":""}</span>`:""}</span><span class="bd"><span class="wcol"></span><span class="tcol">${sx}</span></span></div>`}
-function propExtras(p){let h="";const it=p.item;
+function propExtras(p,inCard){let h="";const it=p.item;
   if(it&&isFuzzy(it))h+=`<div class="mute dsm">Date: ${esc(dateLabel(it))} (approximate)</div>`;
   const le=(p.linkEvents||[]).map(id=>S.items.find(i=>i.id===id)).filter(Boolean)[0];
   if(p.status==="pending"){
     if(le)h+=`<div class="panel" style="margin:var(--s2) 0"><div class="mute dsm">This mentions an event you already have</div><div>${esc(cleanTitle(le).t)} · ${esc(shortDate(le.date))}</div><div class="row" style="gap:var(--s1);margin-top:var(--s1)"><span class="mute dsm">It will be linked when you confirm.</span><button class="lnk" data-act="pevno">Not This Event</button></div></div>`;
     else if(p.eventOffer)h+=`<div class="panel" style="margin:var(--s2) 0"><div class="mute dsm">This seems to mention an event I can't find in your log</div><div>“${esc(p.eventOffer.title)}”</div><div class="row" style="gap:var(--s1);margin-top:var(--s1)"><button data-act="pevnew">Create the Event Too…</button><button class="lnk" data-act="pevno">No Event</button></div></div>`;
     if(p.similar&&p.similar.length){const ex=S.items.find(i=>i.id===p.similar[0]);if(ex)h+=`<div class="panel" style="margin:var(--s2) 0"><div class="mute dsm">You may already have this</div><div>${esc(ex.kind==="task"?"Task":"Note")}: ${esc(cleanTitle(ex).t.slice(0,160))}</div><div class="row" style="gap:var(--s1);margin-top:var(--s1)"><button data-act="psim" data-m="merge">Merge into It</button><button data-act="psim" data-m="link">Keep Both and Link Them</button><button class="lnk" data-act="psim" data-m="no">Not the Same</button></div></div>`}}
-  const chipsH=[...(p.tagPeople||[]).map(n=>`<span class="chip ${engKnown(n)?"":"newp"}">${esc(n)}${engKnown(n)?"":' <span class="mute">new</span>'}</span>${p.status==="pending"&&!engKnown(n)?`<button class="lnk" data-act="pign" data-n="${esc(n)}" title="Don't create a record for ${esc(n)}, and stop suggesting them">Don't Track</button>`:""}`),...(p.tagColls||[]).map(n=>`<span class="chip">${esc(n)}</span>`)].join(" ");
-  if(chipsH)h+=`<div class="row" style="gap:var(--s1);flex-wrap:wrap;margin-top:var(--s1)">${chipsH}</div>`;
-  if(p.quote)h+=`<div class="pquote">“${esc(p.quote)}”</div>`;
+  // people and tags are in the label line (propMeta); the quote is left out inside an entry's card, which shows the words once
+  if(p.quote&&!inCard)h+=`<div class="pquote">“${esc(p.quote)}”</div>`;
   return h}
 function propQuick(p){const it=p.item,k=it.kind||"note";
   return`<div class="row pq" style="gap:var(--s2);flex-wrap:wrap;align-items:center">
@@ -3048,11 +3051,33 @@ function propQuick(p){const it=p.item,k=it.kind||"note";
    ${k==="task"?`<select data-act="pfield" data-f="list" aria-label="List">${[["next","Next Action"],["waiting","Waiting For"],["someday","Someday/Maybe"]].map(([v,l])=>`<option value="${v}" ${(it.list||"next")===v?"selected":""}>${l}</option>`).join("")}</select>`:""}
    <input type="date" data-act="pfield" data-f="date" value="${esc(it.date||p.date||"")}" aria-label="Day">
    ${k==="event"?`<input data-act="pfield" data-f="time" placeholder="Time" value="${esc(it.time||"")}" style="width:110px" aria-label="Time">`:""}</div>`}
-function propRow(p,tab,sel){
+/* the proposal's fields as one quiet line of small labels under its title (owner, 2026-12-02: the Inbox was spread out and
+   unclear). Each label is the field itself: a click opens its menu or date picker. Kind, list (tasks), due day (tasks) or day,
+   time (events), sphere, then attachments it will carry, people it names (new ones with Don't Track) and tags. */
+function propMeta(p,inCard){const it=p.item,k=it.kind||"note",pend=p.status==="pending";
+  // each label shows its value as text, with the real menu laid over it (invisible), so it is only as wide as its words
+  const sel=(f,opts,v,lab)=>`<label class="pm pmd"><span>${esc((opts.find(o=>o[0]===v)||opts[0])[1])}</span><select data-act="pfield" data-f="${f}" aria-label="${lab}" ${pend?"":"disabled"}>${opts.map(([x,l])=>`<option value="${x}" ${v===x?"selected":""}>${esc(l)}</option>`).join("")}</select></label>`;
+  const bits=[sel("kind",[["task","Task"],["event","Event"],["note","Note"]],k,"Type")];
+  if(k==="task")bits.push(sel("list",[["next","Next action"],["waiting","Waiting for"],["someday","Someday"]],it.list||"next","List"));
+  if(k==="task")bits.push(`<label class="pm pmd" title="Due day"><span>${it.due?"Due "+esc(shortDate(it.due))+(p.dueGuess?" (guess)":""):"No due day"}</span><input type="date" data-act="pfield" data-f="due" value="${esc(it.due||"")}" aria-label="Due day" ${pend?"":"disabled"}></label>`);
+  else bits.push(`<label class="pm pmd" title="Day"><span>${esc(shortDate(it.date||p.date||today()))}</span><input type="date" data-act="pfield" data-f="date" value="${esc(it.date||p.date||"")}" aria-label="Day" ${pend?"":"disabled"}></label>`);
+  if(k==="event")bits.push(`<input class="pm pmt" data-act="pfield" data-f="time" placeholder="Time" value="${esc(it.time||"")}" aria-label="Time" ${pend?"":"disabled"}>`);
+  bits.push(`<label class="pm pmd"><span>${esc(it.sphere||DEFAULT_SPHERE)}</span><select data-act="pfield" data-f="sphere" aria-label="Sphere" ${pend?"":"disabled"}>${sphereOpts(it.sphere||DEFAULT_SPHERE)}</select></label>`);
+  if(k==="event"&&it.whose==="other")bits.push(`<span class="pm pmx" title="On someone else's calendar">Someone else's</span>`);
+  const cp=p.capture&&(S.caps||[]).find(x=>x.id===p.capture),nf=((cp&&cp.files)||[]).length;
+  if(nf)bits.push(`<span class="pm pmx" title="${esc((cp.files||[]).map(f=>f.name||f.url||"file").join(", "))} will be attached">📎 ${nf}</span>`);
+  (p.tagPeople||[]).forEach(n=>bits.push(`<span class="pm pmx${engKnown(n)?"":" newp"}">${esc(n)}${engKnown(n)?"":` <span class="mute">new</span>`}${pend&&!engKnown(n)?` <button class="lnk" data-act="pign" data-n="${esc(n)}" title="Don't create a record for ${esc(n)}, and stop suggesting them">Don't Track</button>`:""}</span>`));
+  (p.tagColls||[]).forEach(n=>bits.push(`<span class="pm pmx">#${esc(n)}</span>`));
+  return`<div class="pmeta">${bits.join("")}</div>`}
+function propRow(p,tab,sel,inCard){
   const srcLink=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` · <a href="${esc(p.src.link)}" target="_blank" rel="noopener">Open Source</a>`:"";
-  const metaBits=[p.reason,(p.src&&p.src.name&&!/^Quick add$/.test(p.src.name)&&!/^From /.test(p.reason||""))?"Source: "+p.src.name:""].filter(Boolean).join(" · ");
+  const metaBits=inCard?"":[p.reason,(p.src&&p.src.name&&!/^Quick add$/.test(p.src.name)&&!/^From /.test(p.reason||""))?"Source: "+p.src.name:""].filter(Boolean).join(" · ");
   let acts="";
-  if(tab==="New")acts=`<button data-act="pacc">Confirm</button><button class="pedit-b" data-act="pedit">Edit</button><button class="lnk red" data-act="prej">Dismiss</button><span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="pedit" role="menuitem">Edit…</button><button data-act="psnzgo" data-v="tom" role="menuitem">Snooze Until Tomorrow</button><button data-act="psnzgo" data-v="mon" role="menuitem">Snooze Until Next Mon</button><button data-act="psnzgo" data-v="wk" role="menuitem">Snooze for a Week</button><hr><button data-act="prejign" role="menuitem" class="red">Dismiss and Ignore</button></div></span>`;
+  if(tab==="New")acts=`<button class="pri" data-act="pacc">Confirm</button><span class="psub"><button class="lnk" data-act="prej">Dismiss</button><span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="pedit" role="menuitem">Edit…</button><button data-act="psnzgo" data-v="tom" role="menuitem">Snooze Until Tomorrow</button><button data-act="psnzgo" data-v="mon" role="menuitem">Snooze Until Next Mon</button><button data-act="psnzgo" data-v="wk" role="menuitem">Snooze for a Week</button><hr><button data-act="prejign" role="menuitem" class="red">Dismiss and Ignore</button></div></span></span>`;
+  if(tab==="New"){const it=p.item,c=it.kind==="event"?cleanTitle(it):{t:it.text};
+    return`<div class="it prow pnew${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><div class="mid">
+      <div class="ttl">${it.kind==="event"&&it.time?`<span class="tm">${esc(it.time)}</span>`:""}<span data-act="edit">${esc(c.t||it.text)}</span>${it.star?` <span class="star prio" title="Priority">${ic("bang")}</span>`:""}</div>
+      ${propMeta(p,inCard)}${metaBits||srcLink?`<div class="mute dsm">${esc(metaBits)}${srcLink}</div>`:""}${propExtras(p,inCard)}</div><div class="pact">${acts}</div></div>`}
   else if(tab==="Snoozed")acts=`<span class="mute dsm">Back ${esc(shortDate(p.snoozeUntil))}</span><button data-act="prest">Move to New Now</button><button class="lnk red" data-act="prej">Dismiss</button>`;
   else if(tab==="Dismissed")acts=`<button data-act="prest">Restore to New</button>`;
   else if(tab==="Added for you")acts=`<span class="mute dsm">Added directly: ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute dsm">(removed)</span>`}`;
@@ -3084,10 +3109,16 @@ function pageReview(){
     return`<div class="panel prop${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}"><div style="display:flex;gap:10px;align-items:flex-start">${tab==="New"?`<input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} style="margin-top:var(--s1)">`:""}<div style="flex:1;min-width:0">${propBody(p)}</div></div>${clar(p,tab)}<div class="row" style="margin-top:var(--s2)">${btns}</div></div>`};
   if(tab==="New"){const bund=new Map(),rest=[];ps.forEach(p=>{const cp=p.capture&&(S.caps||[]).find(k=>k.id===p.capture&&k.type==="quick");if(cp){if(!bund.has(cp.id))bund.set(cp.id,{cp,list:[]});bund.get(cp.id).list.push(p)}else rest.push(p)});
     if(bund.size){h+=`<div class="gt">From your entries <span class="c">${bund.size}</span></div>`;
-      [...bund.values()].sort((a,b)=>b.cp.at-a.cp.at).forEach(({cp,list})=>{const busy=S.capBusy===cp.id;
-        h+=`<div class="panel" data-cap="${esc(cp.id)}"><div class="mute dsm">You wrote${cp.src&&cp.src.loc?" ("+esc(cp.src.loc)+")":""}</div><div class="pquote" style="white-space:pre-wrap">${esc(cp.text.slice(0,1200))}${cp.text.length>1200?"…":""}</div>
-        ${S.sample?`<div class="row" style="margin-top:var(--s2)"><input class="capfix" placeholder="${busy?"Reading it again…":"Tell me what to change, e.g. make that two tasks, the second due Friday"}" style="flex:1;min-width:200px" ${busy?"disabled":""}>${S.dict?`<button data-act="capmic" title="Dictate a correction">Dictate</button>`:""}<button data-act="capfix" ${busy?"disabled":""}>${list.length&&!busy?"Revise":"Read"}</button></div>`:""}<div class="row" style="margin-top:var(--s2);gap:var(--s2);flex-wrap:wrap">${fileChips(cp.files,cp.id)}${fileAddBtns(cp.id)}</div>
-        <div class="row" style="margin-top:var(--s2)"><span class="mute">${list.length} piece${list.length===1?"":"s"} to review</span><span class="sp"></span>${list.length>1?`<button class="pri" data-act="capacc">Confirm all ${list.length}</button>`:""}</div></div>`+list.map(card).join("")})}
+      /* one card per thing the owner wrote: their words once, attachments beside them, Revise… on demand, and what the AI made
+         of it inside the card (owner, 2026-12-02) */
+      [...bund.values()].sort((a,b)=>b.cp.at-a.cp.at).forEach(({cp,list})=>{const busy=S.capBusy===cp.id,open=busy||S.capFixOpen===cp.id;
+        const when=cp.at?new Date(cp.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
+        h+=`<div class="panel capcard" data-cap="${esc(cp.id)}">
+         <div class="row capk"><span class="mute dsm">You wrote${cp.src&&cp.src.loc?" · "+esc(cp.src.loc):""}${when?" · "+esc(when):""}</span><span class="sp"></span>${fileChips(cp.files,cp.id)}${S.sample&&!open?`<button class="lnk" data-act="capfixopen">Revise…</button>`:""}</div>
+         <div class="capq">${esc(cp.text.slice(0,1200))}${cp.text.length>1200?"…":""}</div>
+         ${open&&S.sample?`<div class="row capfixrow"><input class="capfix" placeholder="${busy?"Reading it again…":"Tell me what to change, e.g. make that two tasks, the second due Friday"}" ${busy?"disabled":""}>${S.dict?`<button class="lnk" data-act="capmic" title="Dictate a correction">Dictate</button>`:""}<button data-act="capfix" ${busy?"disabled":""}>${list.length&&!busy?"Revise":"Read"}</button>${busy?"":`<button class="lnk" data-act="capfixclose">Cancel</button>`}</div><div class="row" style="gap:var(--s2);flex-wrap:wrap">${fileAddBtns(cp.id)}</div>`:""}
+         <div class="caprows">${list.map(p=>propRow(p,tab,sel,true)).join("")}</div>
+         ${list.length>1?`<div class="row"><span class="sp"></span><button class="lnk" data-act="capacc">Confirm All ${list.length}</button></div>`:""}</div>`})}
     ps.length=0;rest.forEach(x=>ps.push(x));if(!rest.length&&bund.size)return fin(h)}
   if(grouped){const byd=new Map();ps.forEach(p=>{const k=p.date||"—";if(!byd.has(k))byd.set(k,[]);byd.get(k).push(p)});const dayCards=a=>{let o="";const used=new Set();[["Events","event"],["Tasks","task"],["Notes","note"]].forEach(([l,k])=>{const arr=a.filter(q=>q.kind==="add"&&q.item&&(q.item.kind||"note")===k);if(!arr.length)return;arr.forEach(q=>used.add(q.id));o+=`<div class="panel"><h2>${l} <span class="c">${arr.length}</span></h2>${arr.map(card).join("")}</div>`});return o+a.filter(q=>!used.has(q.id)).map(card).join("")};
     byd.forEach((a,d)=>{h+=`<div class="gt">${esc(d==="—"?d:dlabel(d))} <span class="c">${a.length}</span></div>`+dayCards(a)})}
@@ -3733,7 +3764,9 @@ document.addEventListener("click",async e=>{
     case"exportmd":exportMd();break;case"exportzip":exportZip(true);break;case"exportzipt":exportZip(false);break;case"exportjson":exportJson();break;case"snap":snapshot();break;
     case"evsearch":evSearch();break;case"evpull":evPull(el.dataset.nid,el.dataset.t);break;
     case"qadd":{const i=el.closest(".quick").querySelector(".qa");const v=i.value,k=i.dataset.kind;i.value="";if(k)S.addIn=null;if(v.trim()&&S.db)captureToInbox(v.trim(),S.view==="daily"?S.date:today(),i.dataset.sphere||undefined,false,k||undefined);else addQuick(v,undefined,undefined,k||undefined);break}
-    case"capfix":{const b=el.closest("[data-cap]"),i=b.querySelector(".capfix");const v=i.value;i.value="";reviseCapture(b.dataset.cap,v||"");break}
+    case"capfix":{const b=el.closest("[data-cap]"),i=b.querySelector(".capfix");const v=i.value;i.value="";S.capFixOpen=null;reviseCapture(b.dataset.cap,v||"");break}
+    case"capfixopen":{const id=el.closest("[data-cap]").dataset.cap;S.capFixOpen=id;paintContent();setTimeout(()=>{const i=document.querySelector(`[data-cap="${CSS.escape(id)}"] .capfix`);if(i)i.focus()},0);break}
+    case"capfixclose":S.capFixOpen=null;paintContent();break;
     case"psim":{const pid=el.closest("[data-pid]").dataset.pid,pr=S.props.find(x=>x.id===pid);if(!pr)break;const ex=S.items.find(i=>i.id===(pr.similar||[])[0]),m=el.dataset.m;
       if(m==="no"||!ex){pr.similar=[];await save("props",pr);render();break}
       if(m==="merge"){const add=(pr.item.detail||"").trim()||(ex.kind==="note"?pr.item.text:"");if(add&&!(ex.detail||"").includes(add))ex.detail=(ex.detail?ex.detail+"\n\n":"")+add;

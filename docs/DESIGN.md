@@ -103,9 +103,18 @@ Added with the people, organization and sweep work. Same components, no new cont
 - **Sweeps** is a full page (not in the sidebar), reached from the attention banner's "sweep suggestions" chip, the To
   review chip's list and the weekly review. It holds the review settings (pace, background enrichment, what people review
   asks for) because they only matter to reviews. Settings that apply everywhere stay in Settings.
-- **Inbox rows** (New only; the rest are quiet counts) look like Today rows (time, title, Mine or Others icon, sphere) with a quick-adjust line under them (type, day, time,
-  sphere) and Confirm, Dismiss and a … menu (Edit, Snooze, Dismiss and Ignore) at the right. Rows are grouped by day, events
-  first in time order. Checkboxes and the sticky bar at the top approve, snooze or dismiss in bulk.
+- **Inbox rows** (New only; the rest are quiet counts; redesigned 2026-12-02 because the owner found the Inbox ugly and unclear):
+  a checkbox, the title (an event's time first), and under it **one quiet line of small labels**, each the field itself: Type,
+  List (tasks), Due day or Day, Time (events), Sphere, then "Someone else's" (events), 📎 and a count for attachments it will
+  carry, people it names (a new one shows "new" and Don't Track) and #tags. Clicking a label opens its menu or date picker;
+  each label is only as wide as its words. A quiet line under that gives the reason and Open Source when it isn't obvious. At the
+  right: **Confirm** (the one button), with **Dismiss** and **…** (Edit…, Snooze, Dismiss and Ignore) as text links under it; on a
+  phone they sit under the row. Rows are grouped by day, events first in time order. Checkboxes and the sticky bar at the top
+  approve, snooze or dismiss in bulk.
+- **From your entries:** one card per thing the owner wrote: "You wrote · typed · 6:41 PM", attachments as chips beside it, and
+  **Revise…** (a text link that opens the correction box with Dictate, Revise, Cancel, Attach File and Add Link; Enter sends,
+  Esc closes). Their words appear once, plainly, and what the AI made of them is listed inside the same card (without repeating
+  the quote). Confirm All N sits at the bottom when there is more than one.
 - **Suggestions** (similar item, mentioned event, found in your data, probable new person) are plain panels inside a
   card or sheet, never tinted. Their buttons are secondary; the card's Confirm stays the single primary action.
 - **Approximate dates** show as text ("Summer 2004", "c. 2011") wherever a date shows; the item editor has one "How exact"
