@@ -381,7 +381,8 @@ function itemRow(it,o){
   const full=S.detailMode==="all"&&!open;
   const acs0=`<span class="ac"><button class="lnk" data-act="popout" title="Open full page">⧉</button><button class="lnk" data-act="edit" title="Open">✎</button></span>`;
   if(it.sensitive&&!(open&&S.reveal[it.id]))return maskRow(it,lead,acs0);
-  return`<div class="it ${k==="task"?st:""}${S.sel===it.id?" sel":""}" data-id="${esc(it.id)}"${DRAGOK&&k==="task"&&!it.sensitive&&!o.noDrag?' draggable="true"':""}>${lead}
+  const sr=tselOn()&&k==="task"&&!o.noDrag;
+  return`<div class="it ${k==="task"?st:""}${S.sel===it.id?" sel":""}${sr?" selrow"+(S.tsel.ids[it.id]?" picked":""):""}" data-id="${esc(it.id)}"${DRAGOK&&k==="task"&&!it.sensitive&&!o.noDrag&&!sr?' draggable="true"':""}>${sr?`<input type="checkbox" class="tsb" data-act="tsel" ${S.tsel.ids[it.id]?"checked":""} aria-label="Select this task">`:lead}
    <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">🔒 </span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${left}${car}${lbadge(it)}${onEv}</div>
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
@@ -459,7 +460,7 @@ function pageList(k){
   const sub=typeof L.sub==="function"?L.sub():L.sub;
   const tq=k==="notes"?"":[["today","Due today"],["week","This week"],["next","Next week"],["prio","Priorities"],["overdue","Overdue"],["lnext","Next actions"],["lwait","Waiting for"],["lsome","Someday"],["tasks","All tasks"]].map(([v,l])=>{const n=V().filter(LISTS[v].base).filter(i=>v==="tasks"?isOpen(i):true).length;return`<a href="#list:${v}" class="${k===v?"on":""}">${l} <span class="mute">${n}</span></a>`}).join("");
   if(tq)opts.pre=`<div class="seg">${tq}</div>`;
-  return`<p class="mute lsub" style="margin:0 0 4px">${esc(sub)} · ${items.length} item${items.length===1?"":"s"}</p>`+quickBar()+itemsView(items,key,L.group||"",opts)+tail;
+  return`<p class="mute lsub" style="margin:0 0 4px">${esc(sub)} · ${items.length} item${items.length===1?"":"s"}</p>`+quickBar()+(tselOn()?tselBar(key):"")+itemsView(items,key,L.group||"",opts)+tail;
 }
 /* ---------- quick add ---------- */
 function quickBar(){return"";
@@ -1341,22 +1342,24 @@ const DRAGOK=window.matchMedia&&matchMedia("(pointer:fine)").matches;
 function unlinkPair(a,b){for(const[x,y]of[[a,b],[b,a]]){x.events=(x.events||[]).filter(i=>i!==y.id);x.related=(x.related||[]).filter(i=>i!==y.id)}}
 async function linkTasks(a,b){const was=mLinked(a,b);await linkItems(a,b);
   toastUndo("Linked.",async()=>{if(!was){unlinkPair(a,b);await saveItem(a);await saveItem(b)}})}
-function mergeProposal(keep,other){
-  const all=[keep,other],t=x=>String(x.text||"").trim(),ka=t(keep).toLowerCase(),ko=t(other).toLowerCase();
+function mergeProposal(keep,others){
+  others=[].concat(others);const all=[keep,...others],t=x=>String(x.text||"").trim(),ka=t(keep).toLowerCase();
   const ds=[...new Set(all.map(x=>(x.detail||"").trim()).filter(Boolean))],open=all.filter(isOpen),pool=open.length?open:all;
-  return{title:ko!==ka&&ko.includes(ka)?t(other):t(keep),detail:ds.join("\n\n"),day:pool.map(tday).filter(Boolean).sort()[0]||tday(keep),
-    sphere:keep.sphere||other.sphere||DEFAULT_SPHERE,star:all.some(x=>x.star)}}
-async function mergeTasksInto(keep,other,v,o){
-  const pointers=S.items.filter(i=>i.id!==keep.id&&i.id!==other.id&&(i.related||[]).includes(other.id)),touched=[keep,other,...pointers];
+  let title=t(keep);others.forEach(o=>{const ko=t(o).toLowerCase();if(ko!==ka&&ko.includes(ka)&&t(o).length>title.length)title=t(o)});
+  return{title,detail:ds.join("\n\n"),day:pool.map(tday).filter(Boolean).sort()[0]||tday(keep),
+    sphere:keep.sphere||others.map(o=>o.sphere).find(Boolean)||DEFAULT_SPHERE,star:all.some(x=>x.star)}}
+async function mergeTasksInto(keep,others,v,o){
+  others=[].concat(others);const gone=new Set(others.map(x=>x.id));
+  const pointers=S.items.filter(i=>i.id!==keep.id&&!gone.has(i.id)&&(i.related||[]).some(x=>gone.has(x))),touched=[keep,...others,...pointers];
   const snap=touched.map(x=>JSON.parse(JSON.stringify(x)));
-  mergeTasks(keep,[other]);
+  mergeTasks(keep,others);
   if(v.title)keep.text=v.title;keep.detail=v.detail||"";if(v.sphere)keep.sphere=v.sphere;keep.star=!!v.star;if(v.day)reschedule(keep,v.day);
-  keep.related=(keep.related||[]).filter(x=>x!==keep.id&&x!==other.id);
-  pointers.forEach(i=>{i.related=[...new Set((i.related||[]).map(x=>x===other.id?keep.id:x))].filter(x=>x!==i.id)});
-  other.archivedAt=Date.now();delete S.expanded[other.id];if(S.sel===other.id)S.sel=null;
+  keep.related=(keep.related||[]).filter(x=>x!==keep.id&&!gone.has(x));
+  pointers.forEach(i=>{i.related=[...new Set((i.related||[]).map(x=>gone.has(x)?keep.id:x))].filter(x=>x!==i.id)});
+  others.forEach(x=>{x.archivedAt=Date.now();delete S.expanded[x.id];if(S.sel===x.id)S.sel=null});
   for(const i of touched.slice(1)){upsertLocal("items",i);await save("items",i)}
   await saveItem(keep);
-  if(!(o&&o.quiet))toastUndo("Merged into “"+shortOf(keep).slice(0,40)+"”.",async()=>{for(const s of snap){upsertLocal("items",s);await save("items",s)}render()});
+  if(!(o&&o.quiet))toastUndo("Merged "+(others.length>1?others.length+" tasks ":"")+"into “"+shortOf(keep).slice(0,40)+"”.",async()=>{for(const s of snap){upsertLocal("items",s);await save("items",s)}render()});
   return keep}
 const mlRow=x=>`<div class="mlr"><div class="ttl">${esc(cleanTitle(x).t||x.text)}</div><div class="mute dsm">${esc(shortDate(tday(x)))} · ${esc(sphName(x.sphere||DEFAULT_SPHERE))}${isOpen(x)?"":" · "+esc(x.status||"")}</div></div>`;
 function openMergeLink(drag,onto){
@@ -1370,19 +1373,21 @@ function openMergeLink(drag,onto){
   g("ml_merge").onclick=()=>openMergeProposal(drag,onto)}
 function openMergeProposal(drag,onto){
   let keep=onto,other=drag;if(isOpen(drag)&&!isOpen(onto)){keep=drag;other=onto}
-  const p=mergeProposal(keep,other);
+  openMergeSheet(keep,[other],()=>openMergeLink(drag,onto))}
+function openMergeSheet(keep,others,back){
+  const p=mergeProposal(keep,others),names=others.map(o=>"“"+esc(shortOf(o).slice(0,50))+"”").join(", ");
   openModal(`<h3 style="margin-top:0">Merged task</h3>
-  <p class="mute">Proposal: “${esc(shortOf(other).slice(0,60))}” is folded into “${esc(shortOf(keep).slice(0,60))}”. Change anything before you confirm.</p>
+  <p class="mute">Proposal: ${names} ${others.length>1?"are":"is"} folded into “${esc(shortOf(keep).slice(0,60))}”. Change anything before you confirm.</p>
   <div class="f"><label for="mp_t">Title</label><input id="mp_t" value="${esc(p.title)}">
   <label for="mp_d">Details</label><textarea id="mp_d" style="min-height:70px">${esc(p.detail)}</textarea>
   <label for="mp_day">Day</label><input type="date" id="mp_day" value="${esc(p.day)}">
   <label for="mp_s">Sphere</label><select id="mp_s">${sphereOpts(p.sphere)}</select>
   <label>Priority</label><label><input type="checkbox" id="mp_p" ${p.star?"checked":""}> High priority</label></div>
-  <p class="mute dsm">People, events, collections, links and history from both are kept. The other task goes to Archived; Undo brings it back.</p>
-  <div class="row"><button class="pri" id="mp_ok">Merge Tasks</button><button id="mp_back">Back</button><button id="mp_c">Cancel</button></div>`);
-  g("mp_c").onclick=closeModal;g("mp_back").onclick=()=>openMergeLink(drag,onto);
+  <p class="mute dsm">People, events, collections, links and history from ${others.length>1?"all of them":"both"} are kept. The ${others.length>1?"other tasks go":"other task goes"} to Archived; Undo brings ${others.length>1?"them":"it"} back.</p>
+  <div class="row"><button class="pri" id="mp_ok">Merge Tasks</button>${back?`<button id="mp_back">Back</button>`:""}<button id="mp_c">Cancel</button></div>`);
+  g("mp_c").onclick=closeModal;if(back)g("mp_back").onclick=back;
   g("mp_ok").onclick=async()=>{const v={title:g("mp_t").value.trim(),detail:g("mp_d").value.trim(),day:g("mp_day").value,sphere:g("mp_s").value,star:g("mp_p").checked};
-    if(!v.title){toast("A task needs a title.");return}closeModal();await mergeTasksInto(keep,other,v)}}
+    if(!v.title){toast("A task needs a title.");return}closeModal();S.tsel=null;await mergeTasksInto(keep,others,v)}}
 function openMergePick(it){
   openModal(`<h3 style="margin-top:0">Merge or link with…</h3><p class="mute">Pick the task to merge or link “${esc(shortOf(it).slice(0,60))}” with.</p><input id="mpk_q" placeholder="Search tasks" autocomplete="off" style="width:100%"><div id="mpk_l" class="mpk"></div><div class="row"><button id="mpk_c">Cancel</button></div>`);
   const mine=wtok(it.text),sc=x=>[...wtok(x.text)].filter(w=>mine.has(w)).length;
@@ -1391,6 +1396,44 @@ function openMergePick(it){
     g("mpk_l").innerHTML=l.length?l.map(i=>`<button data-id="${esc(i.id)}"><span>${esc(cleanTitle(i).t||i.text)}</span> <span class="mute dsm">${esc(shortDate(tday(i)))}</span></button>`).join(""):`<p class="mute">No tasks match.</p>`};
   g("mpk_q").oninput=paint;paint();g("mpk_c").onclick=closeModal;
   g("mpk_l").onclick=e=>{const b=e.target.closest("button[data-id]"),o=b&&itemById(b.dataset.id);if(o)openMergeLink(it,o)};g("mpk_q").focus()}
+/* ---------- select tasks, then act on all of them ----------
+   More (…) › Select Tasks on a task list turns each row's checkbox into a selection box; a sticky bar (like the Inbox's) acts on
+   the selection. S.tsel = {on, ids, key}. Every action offers Undo. */
+const tselOn=()=>!!(S.tsel&&S.tsel.on&&S.view==="list"&&S.arg!=="notes");
+const tselItems=()=>Object.keys((S.tsel&&S.tsel.ids)||{}).map(itemById).filter(i=>i&&i.kind==="task"&&!i.archivedAt);
+function tselShown(){const k=S.tsel&&S.tsel.key;return k?applyFilters(S.base[k]||[],k).filter(i=>i.kind==="task"&&!i.sensitive):[]}
+function tselToggle(id){const s=S.tsel.ids;if(s[id])delete s[id];else s[id]=true;paintContent()}
+function tselBar(key){S.tsel.key=key;const n=tselItems().length,sh=tselShown(),all=sh.length&&sh.every(i=>S.tsel.ids[i.id]);
+  const mi2=(v,l,a,x)=>`<button data-act="tbulk" data-v="${v}"${a!=null?` data-a="${esc(a)}"`:""}${x||""} role="menuitem">${l}</button>`;
+  const menu=(label,body)=>`<span class="mwrap"><button data-act="imenu" aria-haspopup="menu">${label}</button><div class="menu imenu" role="menu">${body}</div></span>`;
+  return`<div class="panel bulkbar tselbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="tsall" ${all?"checked":""}> Select all</label><span class="mute">${n?n+" selected":sh.length+" shown"}</span><span class="sp"></span>${n?`<button class="pri" data-act="tbulk" data-v="done">Done</button>`
+    +menu("Move",mi2("move","Today",today())+mi2("move","Tomorrow",addDays(today(),1))+mi2("move","Next Week",addDays(weekStart(today()),7))+`<button data-act="tbulkday" role="menuitem">Pick a Day…</button>`)
+    +menu("More",mi2("star","Make Priority")+mi2("unstar","Remove Priority")+`<hr>`+mi2("list","Next Action","next")+mi2("list","Waiting For","waiting")+mi2("list","Someday","someday")+`<hr>`+SPHERES.map(s=>mi2("sphere","Sphere: "+esc(sphName(s)),s)).join("")+`<hr>`+mi2("link","Link Selected")+mi2("merge","Merge Selected…")+`<hr>`+mi2("drop","Drop",null,' class="red"')+mi2("archive","Archive",null,' class="red"')):""}<button data-act="tselect">Cancel</button></div></div>`}
+async function tselPersist(L){const t=Date.now();L.forEach(i=>{i.updated=t;upsertLocal("items",i)});await saveItemsBatch(L);render()}
+function openBulkDay(){const n=tselItems().length;if(!n)return;
+  openModal(`<h3 style="margin-top:0">Move ${n} task${n>1?"s":""}</h3><div class="f"><label for="bm_d">To day</label><input type="date" id="bm_d" value="${addDays(today(),1)}"></div><div class="row"><button class="pri" id="bm_go">Move</button><button id="bm_c">Cancel</button></div>`);
+  g("bm_c").onclick=closeModal;g("bm_go").onclick=()=>{const d=g("bm_d").value;if(!d)return;closeModal();tselBulk("move",d)}}
+async function tselBulk(v,arg){
+  const L=tselItems(),n=L.length;if(!n)return;
+  if((v==="link"||v==="merge")&&n<2){toast("Select at least two tasks.");return}
+  if(v==="merge"){const keep=L.filter(isOpen).sort((a,b)=>(a.created||0)-(b.created||0))[0]||L[0];openMergeSheet(keep,L.filter(x=>x!==keep));return}
+  if(v==="link"&&n>12){toast("Link up to 12 tasks at a time.");return}
+  const pl=n+(n===1?" task":" tasks"),snap=L.map(x=>JSON.parse(JSON.stringify(x)));
+  let msg,undo=async()=>{for(const s of snap){upsertLocal("items",s);await save("items",s)}render()};
+  if(v==="done"){S.spawned=S.spawned||{};L.forEach(i=>{i.status="done";i.doneAt=localIso()});await tselPersist(L);
+    for(const i of L)if(i.recur&&!S.spawned[i.id]){try{S.spawned[i.id]=await spawnRecurring(i)}catch(e){}}
+    msg=pl+" done";undo=async()=>{for(const i of L)await reopenTask(i)}}
+  else if(v==="move"){L.forEach(i=>{reschedule(i,arg);i.status="open"});await tselPersist(L);msg=pl+" moved to "+shortDate(arg)}
+  else if(v==="star"||v==="unstar"){L.forEach(i=>{i.star=v==="star"});await tselPersist(L);msg=pl+(v==="star"?" marked as priority":" no longer priority")}
+  else if(v==="sphere"){L.forEach(i=>{i.sphere=arg});await tselPersist(L);msg=pl+" in "+sphName(arg)}
+  else if(v==="list"){L.forEach(i=>setList(i,arg));await tselPersist(L);msg=pl+" on "+({next:"Next actions",waiting:"Waiting for",someday:"Someday"})[arg]}
+  else if(v==="drop"){L.forEach(i=>{i.status="dropped";i.droppedOn=today()});await tselPersist(L);msg=pl+" dropped"}
+  else if(v==="archive"){L.forEach(i=>{i.archivedAt=Date.now();delete S.expanded[i.id];if(S.sel===i.id)S.sel=null});await tselPersist(L);msg=pl+" archived (kept 30 days)"}
+  else if(v==="link"){L.forEach(a=>L.forEach(b=>{if(a!==b)a.related=[...new Set([...(a.related||[]),b.id])]}));await tselPersist(L);msg=pl+" linked to each other"}
+  else return;
+  S.tsel.ids={};toastUndo(msg+".",undo);paintContent()}
+document.addEventListener("click",e=>{if(!tselOn())return;const r=e.target.closest&&e.target.closest("#content .it.selrow");if(!r||e.target.closest("a,.menu"))return;
+  e.preventDefault();e.stopPropagation();tselToggle(r.dataset.id)},true);
 async function foldNoteIntoEvent(n,ev){const add=((n.detail||"").trim()||String(n.text||"").trim());if(add&&!(ev.detail||"").includes(add))ev.detail=((ev.detail||"")+((ev.detail||"").trim()?"\n\n":"")+add).trim();
   ev.people=[...new Set([...(ev.people||[]),...(n.people||[])])];await saveItem(ev);await archiveEnt("items",n)}
 async function foldNoteIntoNote(later,first){const add=((later.detail||"").trim()||String(later.text||"").trim());first.detail=((first.detail||"")+((first.detail||"").trim()?"\n\n":"")+"**"+cleanTitle(later).t+"**\n"+add).trim();
@@ -2751,6 +2794,7 @@ function paintTop0(){
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
+    +(S.view==="list"&&S.arg!=="notes"?mi("tselect","Select Tasks",tselOn()):"")
     +mi("mdmode","Show raw Markdown",S.mdMode==="markdown")
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
@@ -2759,7 +2803,7 @@ function paintTop0(){
   paintBnav();
 }
 function route(){
-  S.reveal={};S.sel=null;S.panel=null;S.items.forEach(i=>{if(i.sensitive)delete S.expanded[i.id]});
+  S.reveal={};S.sel=null;S.panel=null;S.tsel=null;S.items.forEach(i=>{if(i.sensitive)delete S.expanded[i.id]});
   {const hh=location.hash||"";if(!S.ptabs.some(t=>t.h===hh))S.mainHash=hh||"#day:"+today()}
   const h=location.hash.slice(1);const i=h.indexOf(":");const v=i<0?h:h.slice(0,i),a=i<0?"":h.slice(i+1);
   S.arg=a;
@@ -2892,6 +2936,7 @@ document.addEventListener("change",e=>{
   const vk=t.closest("[data-vk]"),key=vk&&vk.dataset.vk;
   if(a==='pfield'){const pid=t.closest('[data-pid]').dataset.pid,p=S.props.find(x=>x.id===pid);if(p&&p.item){const f=t.dataset.f;p.item[f]=t.value;p.edited=true;if(f==='date')p.date=t.value||p.date;if(f==='kind'&&t.value==='task'&&!p.item.status)p.item.status='open';if(f==='kind')noteCorrection(p,t.value);if(f==='sphere')p.item.sphereSet=true;save('props',p);paintContent()}return}
   if(a==="isel"){const pid=t.closest("[data-pid]").dataset.pid;(S.inboxSel=S.inboxSel||{})[pid]=t.checked;paintContent();return}
+  if(a==="tsall"){const sh=tselShown();sh.forEach(i=>{if(t.checked)S.tsel.ids[i.id]=true;else delete S.tsel.ids[i.id]});paintContent();return}
   if(a==="iall"){S.inboxSel={};if(t.checked)inboxNew().forEach(p=>S.inboxSel[p.id]=true);paintContent();return}
   if(a==="pickday")location.hash="#day:"+t.value;
   if(a==="group"){S.groups[key]=t.value;paintContent()}
@@ -2974,6 +3019,9 @@ document.addEventListener("click",async e=>{
     case"imglinkrm":{e.stopPropagation();const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m){m.links=(m.links||[]).filter(x=>x!==el.dataset.eid);if(m.parent===el.dataset.eid)m.parent="";upsertLocal("imgs",m);await save("imgs",m);paintContent()}break}
     case"imgredesc":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m){toast("Describing…");try{const b=await (await fetch(imgSrc(m))).blob();m.desc="";await describeImage(m,b)}catch(x){}paintContent()}break}
     case"imgdl":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m)imgDownload(m);break}
+    case"tselect":S.tsel=tselOn()?null:{on:true,ids:{},key:"list-"+S.arg};paintContent();break;
+    case"tbulk":await tselBulk(el.dataset.v,el.dataset.a);break;
+    case"tbulkday":openBulkDay();break;
     case"mlink":{const x=itemById(el.dataset.id);if(x)openMergePick(x);break}
     case"cropphoto":cropModal(el.dataset.id);break;
     case"imgprofile":{const m=S.imgs.find(x=>x.id===el.dataset.iid),p=S.people.find(x=>x.id===el.dataset.eid);if(m&&p){p.photoImg=m.id;if(!m.people.includes(p.id)){m.people.push(p.id);upsertLocal("imgs",m);await save("imgs",m)}upsertLocal("people",p);await save("people",p);toast(p.name+": profile photo set");paintContent()}break}
