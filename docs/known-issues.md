@@ -9,7 +9,11 @@ Remove a line when fixed.
 - Edit mode (people, collections): leaving the page by a link or Back while editing drops the unsaved changes without asking.
 - The New person and New collection dialogs still use the old two-column form; the people-review form is still its own layout.
 - `npm run lint` passes with warnings, all in the legacy `public/legacy/app.js` (and one in `src/importZip.ts`).
-- Two devices can silently overwrite each other (roadmap 1.4). A failed save is retried once, then the screen reloads that record.
+- A failed save is retried once, then the screen reloads that record.
+- The priority cap and the Inbox "new since you looked" count are kept per device: on a fresh device the Inbox tile starts at "Nothing
+  new since you looked" even when entries are waiting (the total still shows).
+- No Export This View on a phone yet. The Timeline layout shows a week-long task only on its last day.
+- The hover bar on a row covers the right-hand due pill; it carries its own copy of the pill to click.
 - Offline: the app's own files and new captures work without a connection; the data itself does not load offline yet.
 - Deleted records stay in the database for 30 days (soft delete), then the app removes them in the background when it opens.
 
@@ -27,8 +31,6 @@ Remove a line when fixed.
 - Nothing from that day has run on a real iPhone or against the live data; it was checked in a phone-sized browser on demo data.
 - Dictation: iPhone Safari rarely marks results final; the app now keeps interim text at Stop. If it still fails, the fallback is
   server-side transcription with a separate speech service (needs the owner's go-ahead and a key).
-- The assistant answers in one piece (no word-by-word streaming yet). It needs the `ai_usage` migration and the `assistant` function
-  deployed; until then Ask says it isn't reachable.
 - On a phone the Inbox row's quick fields appear inline after a tap, not yet in a half sheet.
 - Hover-only row actions (pop out, edit, unlink) are still hover-only on a desktop; on touch, hold a row or open it instead.
 - The service worker serves the cached app when offline; after a deploy the first load fetches the new version (network first).
