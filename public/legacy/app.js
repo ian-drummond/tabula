@@ -92,6 +92,15 @@ async function save(c,obj){if(!S.db){toast("Database not available");return fals
     toast("Not saved ("+(navigator.onLine===false?"no connection":(e.message||e.code||"error"))+"). Showing what is stored.",7000);
     try{const d=await ref(c,obj.id).get();const a=S[c];if(Array.isArray(a)){const i=a.findIndex(x=>x.id===obj.id);if(d.exists){const o={id:obj.id,...d.data()};if(c==="items")hydrateItem(o);if(i<0)a.push(o);else a[i]=o}else if(i>=0)a.splice(i,1);if(c==="items")S._m=null;render()}}catch(_){}
     return false}}}
+/* two devices (roadmap 1.4, src/merge.ts): a save that met another device's edit was merged; if both changed the same field,
+   this device's value was kept and Undo puts the other device's back. A save to something deleted elsewhere is dropped. */
+const CONFLICT_WORDS={text:"title",name:"name",detail:"notes",date:"day",due:"due date",time:"time",status:"status",sphere:"sphere",list:"list",star:"priority"};
+window.addEventListener("tabula:conflict",e=>{const d=e.detail||{},L=S[d.coll],o=Array.isArray(L)?L.find(x=>x.id===d.id):null,nm="“"+String((o&&(o.text||o.name))||"This").slice(0,40)+"”";
+  if(d.deleted){toast(nm+" was deleted on another device, so this change wasn't saved. Archived › Deleted can restore it.",7000);return}
+  const cs=(d.conflicts||[]).filter(c=>c.field!=="tags"&&c.field!=="colls");if(!cs.length)return;
+  const words=[...new Set(cs.map(c=>CONFLICT_WORDS[c.field]||c.field))].join(", ");
+  toastUndo(nm+" was also changed on another device. Kept your "+words+"; Undo keeps the other.",async()=>{const x=Array.isArray(S[d.coll])?S[d.coll].find(y=>y.id===d.id):null;if(!x)return;
+    cs.forEach(c=>{if(c.theirs===undefined)delete x[c.field];else x[c.field]=c.theirs});upsertLocal(d.coll,x);await save(d.coll,x);render()})});
 async function del(c,id){try{await ref(c,id).delete()}catch(e){toast("Delete failed ("+(navigator.onLine===false?"no connection":"error")+")")}}
 function upsertLocal(c,obj){if(c==="items"){S._m=null;if(obj.colls===undefined)hydrateItem(obj)}if(c==="colls"||c==="tags")S._tc=null;if(!S[c])S[c]=[];if((c==="people"||c==="colls")){const ak="arch_"+c;S[ak]=(S[ak]||[]).filter(x=>x.id!==obj.id);if(obj.archivedAt){S[c]=S[c].filter(x=>x.id!==obj.id);S[ak].push(obj);return}}const a=S[c];const i=a.findIndex(x=>x.id===obj.id);if(i<0)a.push(obj);else a[i]=obj}
 async function saveItem(it){fixTime(it);if(!it.loggedAt&&!it.logged&&it.created&&Date.now()-it.created<60000)it.loggedAt=localIso();it.people=it.people||[];it.events=it.events||[];it.colls=it.colls||[];it.updated=Date.now();upsertLocal("items",it);await save("items",it);render()}
