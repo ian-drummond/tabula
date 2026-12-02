@@ -182,7 +182,7 @@ A collection is a tag: any task, note or event can be in several collections, an
 have no types (removed at the owner's request, 2026-12-02); the collections themselves are the grouping.
 
 - **The Collections page** is built like a task list: the header bar with Search collections, **Filter** (Holds tasks, notes or
-  events; Sphere; Dynamic or fixed) and **View** (List or Cards; Group by what it holds, month of latest item, or dynamic or
+  events; Sphere; Dynamic or fixed) and **View** (List, Cards or Table; Group by what it holds, month of latest item, or dynamic or
   fixed; Sort by most items, name, latest item or newest). Rows are standard list rows: the collections icon, the name and count,
   one metadata line ("2 tasks, 1 note · latest Fri, Dec 4 · Dynamic"). No emoji, no second New button (the top bar has New
   Collection). Archived collections are a quiet count at the end.
