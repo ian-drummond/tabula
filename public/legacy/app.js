@@ -2409,10 +2409,9 @@ function propQuick(p){const it=p.item,k=it.kind||"note";
    ${k==="event"?`<input data-act="pfield" data-f="time" placeholder="Time" value="${esc(it.time||"")}" style="width:110px" aria-label="Time">`:""}</div>`}
 function propRow(p,tab,sel){
   const srcLink=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` · <a href="${esc(p.src.link)}" target="_blank" rel="noopener">Open Source</a>`:"";
-  const sphWhy=(p.sphereWhy&&p.sphereWhy.length&&p.item&&!p.item.sphereSet)?"Sphere: "+p.sphereWhy.join(", "):"";
-  const metaBits=[p.reason,sphWhy,(p.src&&p.src.name&&!/^Quick add$/.test(p.src.name)&&!/^From /.test(p.reason||""))?"Source: "+p.src.name:""].filter(Boolean).join(" · ");
+  const metaBits=[p.reason,(p.src&&p.src.name&&!/^Quick add$/.test(p.src.name)&&!/^From /.test(p.reason||""))?"Source: "+p.src.name:""].filter(Boolean).join(" · ");
   let acts="";
-  if(tab==="New")acts=`<button data-act="pacc">Confirm</button><button class="lnk red" data-act="prej">Dismiss</button><span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="pedit" role="menuitem">Edit…</button><button data-act="psnzgo" data-v="tom" role="menuitem">Snooze Until Tomorrow</button><button data-act="psnzgo" data-v="mon" role="menuitem">Snooze Until Next Mon</button><button data-act="psnzgo" data-v="wk" role="menuitem">Snooze for a Week</button><hr><button data-act="prejign" role="menuitem" class="red">Dismiss and Ignore</button></div></span>`;
+  if(tab==="New")acts=`<button data-act="pacc">Confirm</button><button class="pedit-b" data-act="pedit">Edit</button><button class="lnk red" data-act="prej">Dismiss</button><span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="pedit" role="menuitem">Edit…</button><button data-act="psnzgo" data-v="tom" role="menuitem">Snooze Until Tomorrow</button><button data-act="psnzgo" data-v="mon" role="menuitem">Snooze Until Next Mon</button><button data-act="psnzgo" data-v="wk" role="menuitem">Snooze for a Week</button><hr><button data-act="prejign" role="menuitem" class="red">Dismiss and Ignore</button></div></span>`;
   else if(tab==="Snoozed")acts=`<span class="mute dsm">Back ${esc(shortDate(p.snoozeUntil))}</span><button data-act="prest">Move to New Now</button><button class="lnk red" data-act="prej">Dismiss</button>`;
   else if(tab==="Dismissed")acts=`<button data-act="prest">Restore to New</button>`;
   else if(tab==="Added for you")acts=`<span class="mute dsm">Added directly: ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute dsm">(removed)</span>`}`;
@@ -3622,7 +3621,7 @@ async function resweepSpheres(){let n=0;
   for(const p of S.props.filter(x=>x.status==="pending"&&x.kind==="add"&&x.item&&!x.item.sphereSet)){const it=p.item,g=guessSphere({title:cleanTitle(it).t||it.text,detail:it.detail,cal:p.calName,attendees:p.attendees});
     if(!g||g.sphere===it.sphere)continue;it.sphere=g.sphere;p.sphereWhy=g.why;await save("props",p);n++}
   return n}
-async function fixSpheresOnce(){if(!S.ready||S.maint.sphereFixV>=2)return;const n=await resweepSpheres();S.maint.sphereFixV=2;await saveMaint();if(n){toast("Re-checked spheres in your Inbox: "+n+" changed. Each row shows why.",6000);render()}}
+async function fixSpheresOnce(){if(!S.ready||S.maint.sphereFixV>=2)return;const n=await resweepSpheres();S.maint.sphereFixV=2;await saveMaint();if(n){toast("Re-checked spheres in your Inbox: "+n+" changed.",6000);render()}}
 /* a calendar named for another person ("Jen") holds their events, not mine */
 function calOwner(name){const k=normNm(name);if(!k)return null;const hit=S.people.filter(p=>!p.isSelf&&p.kind!=="group"&&[p.name,dispName(p),pFirst(p)].some(n=>normNm(n)===k));return hit.length===1?hit[0].id:null}
 /* ---------- set up a day ---------- */

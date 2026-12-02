@@ -362,7 +362,7 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 .mg.open{border:1px solid var(--line);border-radius:var(--r3);padding:10px;margin:6px 0;background:var(--soft)}
 .cardgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--s3);margin:var(--s2) 0}.cardgrid .card{margin:0}
 .tlv{border-left:2px solid var(--line);margin:var(--s2) 0 var(--s2) var(--s2);padding-left:var(--s4)}.tlv .tle{position:relative;margin:var(--s2) 0}.tlv .tld{position:absolute;left:calc(-1 * var(--s4) - 6px);top:8px;width:10px;height:10px;border-radius:50%;background:var(--accent)}
-.prow{align-items:center;flex-wrap:wrap}.prow>input[type=checkbox]{flex:none}.prow .mid{flex:1 1 260px}.prow .pq{flex:0 1 auto}.prow .pact{display:flex;gap:var(--s1);align-items:center;flex:none}.prow .pq select,.prow .pq input{font-size:var(--t-small);border:0;background:transparent;box-shadow:none;color:var(--mute);padding:0 var(--s1);width:auto;min-width:0}.prow .pq input[type=date]{width:8.5em}.prow .pq input[data-f=time]{width:5.5em}.prow .pq select:hover,.prow .pq input:hover{color:var(--ink);text-decoration:underline}.sphsel{border:1px solid var(--sep);border-radius:999px;font-size:var(--t-label);padding:0 var(--s2);background:var(--surface2);max-width:100%;width:auto}.ctlp[data-vk=daily]{margin:0}.ctlp[data-vk=daily]>.ctlh{display:none}.prow.hl{background:var(--accent-bg);border-radius:var(--r3)}.bulkbar{position:sticky;top:0;z-index:var(--z-bulk)}
+.prow{align-items:center;flex-wrap:wrap}.prow>input[type=checkbox]{flex:none}.prow .mid{flex:1 1 260px}.prow .pq{flex:0 1 auto}.prow .pact{display:flex;gap:var(--s1);align-items:center;flex:none}.prow .pedit-b{display:none}.prow .pq select,.prow .pq input{font-size:var(--t-small);border:0;background:transparent;box-shadow:none;color:var(--mute);padding:0 var(--s1);width:auto;min-width:0}.prow .pq input[type=date]{width:8.5em}.prow .pq input[data-f=time]{width:5.5em}.prow .pq select:hover,.prow .pq input:hover{color:var(--ink);text-decoration:underline}.sphsel{border:1px solid var(--sep);border-radius:999px;font-size:var(--t-label);padding:0 var(--s2);background:var(--surface2);max-width:100%;width:auto}.ctlp[data-vk=daily]{margin:0}.ctlp[data-vk=daily]>.ctlh{display:none}.prow.hl{background:var(--accent-bg);border-radius:var(--r3)}.bulkbar{position:sticky;top:0;z-index:var(--z-bulk)}
 .panel.prop.hl{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-bg)}
 .mgs{border-left:2px solid var(--line);padding-left:10px}.mgl{font-size:var(--t-label);font-weight:600;color:var(--mute);margin-bottom:2px}
 @media(max-width:860px) and (min-width:701px){.mg{grid-template-columns:76px minmax(0,1fr) minmax(0,1.4fr)}.mcn{display:none}.mg.mgh>div:last-child{display:none}}
@@ -951,8 +951,20 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
 #content .it{transition:transform .18s}
 @media (max-width:700px){
  #content .it.prow:not(.qopen) .pq,#content .it.prow:not(.qopen) .tcol{display:none}
- #content .it.prow .pact>button:not(.tbi){display:none}
- #content .it.prow.qopen .pact>button{display:inline-flex}
+ /* every row shows Confirm, Edit and Dismiss; the line of explanation and the quote wait for a tap */
+ #content .it.prow .pact{flex:1 1 100%;margin-top:var(--s1);gap:var(--s2)}
+ #content .it.prow .pact>button:not(.tbi){flex:1;display:inline-flex;align-items:center;justify-content:center;min-height:var(--tap);background:none;box-shadow:none}
+ #content .it.prow .pact>button[data-act=pacc]{background:var(--accent-bg);color:var(--accent);font-weight:600}
+ #content .it.prow .pact>button.pedit-b{color:var(--ink2)}
+ #content .it.prow .ttl.eg{grid-template-columns:auto minmax(0,1fr) auto}
+ #content .it.prow .ttl.eg .tm:empty{margin-right:calc(-1 * var(--s2))}
+ #content .it.prow .ttl.eg .bd{grid-column:3;grid-row:1}
+ #content .it.prow.qopen .ttl.eg .bd{grid-column:2 / -1;grid-row:2;justify-content:flex-end}
+ /* forms in a sheet: one column, so nothing runs off the right edge */
+ .f{grid-template-columns:minmax(0,1fr)}.f>label{margin-top:var(--s2)}.f input:not([type=checkbox]):not([type=radio]),.f select,.f textarea{width:100%;min-width:0;box-sizing:border-box}
+ #content .it.prow .pact>.mwrap{flex:none}
+ #content .it.prow:not(.qopen) .mid>.mute.dsm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #content .it.prow:not(.qopen) .pquote{display:none}
  body[data-view=review] #content .panel{border:0;box-shadow:none;padding:0;background:none}
 }
 /* Today and the calendar pages on a phone: one row of chips under the title; Day/Week/Month/Year and the date live in the
