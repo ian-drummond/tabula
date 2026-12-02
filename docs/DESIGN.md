@@ -211,7 +211,9 @@ the sidebar; the Collections page is still there, one click away (the Collection
   include everything inside a group.
 - **People carry tags** (a Tags line on a person's page: chips with ×, "+ Tag…" with the shared picker; any tag, groups too). A
   person's tags decide which sphere captures about them go to; a group counts as the sphere it sits under. Library › Tags offers
-  once to tag people from their old area, downloading a backup first.
+  once to tag people from their old area, downloading a backup first. Organizations carry tags the same way (a Tags line under
+  the name on an organization's page); they set the sphere of their people who have no tags. A tag's details list the people and
+  organizations that carry it or a tag inside it.
 - Opening a tag: a collection opens its page; a sphere opens Tasks filtered to it; a group or branch folds or unfolds.
 - Commands: `move_tag`, `create_tag`, `merge_collections`.
 

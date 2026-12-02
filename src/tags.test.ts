@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   buildCatalog, tagsOf, hasTag, tagsUnder, withTag, findTag, toLegacy, pathOf, ancestors, descendants, rulesFor, catalogText,
-  sphereTagId, ROOT_SPHERES, ROOT_COLLS, counts, moveProblem, placeRecords, keywordTags, signalTag, sphereChoices, resolveSphere, sphereOfTags, type Catalog, type TagRec,
+  sphereTagId, ROOT_SPHERES, ROOT_COLLS, counts, moveProblem, placeRecords, keywordTags, signalTag, sphereChoices, resolveSphere, sphereOfTags, storedTags, type Catalog, type TagRec,
 } from "./tags";
 
 const SPH = ["💼 Veracross", "🎓 Gordon College", "🏕️ Asbury Grove", "📚 Core Homeschool Learning", "🏠 Personal"];
@@ -30,6 +30,16 @@ describe("tags read layer", () => {
     expect(tagsOf({}, c)).toEqual([sphereTagId("🏠 Personal")]);
     // the sphere and colls fields always win; an item's own tags only add what they can't hold
     expect(tagsOf({ sphere: "💼 Veracross", tags: ["c2", ROOT_COLLS, "nope"] }, c)).toEqual([sphereTagId("💼 Veracross")]);
+  });
+
+  it("stores the full tag list on save, and a stale copy never wins", () => {
+    const c = cat();
+    // the sphere, collections and unknown (still loading) ids are kept; a removed collection and branch ids are not
+    expect(storedTags({ sphere: "🎓 Gordon College", colls: ["c2"], tags: [sphereTagId("💼 Veracross"), "c-shows", ROOT_COLLS, "t-later"] }, c))
+      .toEqual([sphereTagId("🎓 Gordon College"), "c2", "t-later"]);
+    const it0 = { sphere: "💼 Veracross", colls: [] as string[], tags: storedTags({ sphere: "🎓 Gordon College", colls: ["c2"] }, c) };
+    expect(tagsOf(it0, c)).toEqual([sphereTagId("💼 Veracross")]);
+    expect(toLegacy(storedTags({ sphere: "🏕️ Asbury Grove", colls: ["c-shows", "c-gone"] }, c), c)).toEqual({ sphere: "🏕️ Asbury Grove", colls: ["c-shows", "c-gone"] });
   });
 
   it("filters include tags below a branch unless exact", () => {
