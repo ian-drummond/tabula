@@ -493,7 +493,7 @@ function listMenu(it,el){const cur=listOf(it);
   chipPop(el,copt("next","Next Action",cur==="next")+copt("waiting","Waiting For",cur==="waiting")+copt("someday","Someday",cur==="someday"),async v=>{
     if(v===cur)return;const prev={list:it.list,due:it.due,date:it.date,dueKind:it.dueKind,monthly:it.monthly};setList(it,v);if(!it.due){delete it.dueKind;delete it.monthly}await saveItem(it);
     toastUndo((v==="next"?"Back to next actions":v==="waiting"?"Waiting for":"Someday")+": "+String(it.text||"").slice(0,40),async()=>{for(const f of ["list","due","date","dueKind","monthly"])if(prev[f]===undefined)delete it[f];else it[f]=prev[f];await saveItem(it)})})}
-document.addEventListener("mousedown",e=>{if(!(e.target.closest&&e.target.closest("#durm,[data-act=durpick],[data-act=chipdue],[data-act=chiplist],[data-act=wrmore]")))closeDurMenu()});
+document.addEventListener("mousedown",e=>{if(!(e.target.closest&&e.target.closest("#durm,[data-act=durpick],[data-act=chipdue],[data-act=chiplist],[data-act=wrmore],[data-act=chipfu]")))closeDurMenu()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDurMenu()});
 window.addEventListener("scroll",e=>{if(!(e.target&&e.target.closest&&e.target.closest("#durm")))closeDurMenu()},true);
 function itemRow(it,o){
@@ -981,7 +981,7 @@ function attStripV1(){
 function attStripChips(){const a=attentionItems().filter(x=>x.daily);return a.length?`<div class='strip'>${a.map(x=>`<span class='sg${x.hot?' hot':''}' ${x.go?`data-go='${esc(x.go)}'`:`data-act='${x.act}'${x.d?` data-d='${x.d}'`:''}${x.k?` data-k='${x.k}'`:''}`}>${x.em} ${esc(x.chip)}</span>`).join('')}</div>`:''}
 function agoDays(s){return s?Math.max(0,Math.round((pd(today())-pd(String(s).slice(0,10)))/86400000)):0}
 const wkDue=()=>!S.lastWeekly||agoDays(ymd(new Date(S.lastWeekly.at)))>=7;
-const lbadge=i=>i.kind==='task'&&i.list==='waiting'?`<span class='cb' role='button' tabindex='0' data-act='chiplist' title='Waiting for. Click to change the list'>Waiting</span>`+(ATN.needsFollowUp(i,today(),Date.now())?`<span class='cb fu' title='The check-back day has come, or nothing has changed for 7 days'>Follow up</span><button class='lnk fuc' data-act='chased' title='Chased: check back in a week'>Chased</button>`:''):i.kind==='task'&&i.list==='someday'?`<span class='cb' role='button' tabindex='0' data-act='chiplist' title='Someday. Click to change the list'>💭 someday</span>`:'';
+const lbadge=i=>i.kind==='task'&&i.list==='waiting'?`<span class='cb' role='button' tabindex='0' data-act='chiplist' title='Waiting for. Click to change the list'>Waiting</span>`+(ATN.needsFollowUp(i,today(),Date.now())?`<span class='cb fu' role='button' tabindex='0' data-act='chipfu' title='Time to check in: the check-back day has come, or nothing has changed for 7 days. Click for options'>Follow up ▾</span>`:''):i.kind==='task'&&i.list==='someday'?`<span class='cb' role='button' tabindex='0' data-act='chiplist' title='Someday. Click to change the list'>💭 someday</span>`:'';
 function setList(it,v){
   const was=listOf(it);
   if(v==='next')delete it.list;else it.list=v;
@@ -1004,9 +1004,11 @@ function wrRow(i,btns,meta){return `<div class='it' data-id='${esc(i.id)}'><span
 const WR_MORE={
   loose:[["tomorrow","Tomorrow"],["week","This Week"],["nextweek","Next Week"],["date"],["wait","Waiting For"],["some","Someday"],["drop","Drop"]],
   wait:[["tomorrow","Check Back Tomorrow"],["checknext","Check Back Next Week"],["date"],["next","Do It Myself"],["drop","Drop"]],
-  some:[["tomorrow","Do Tomorrow"],["week","This Week"],["date"],["done","Complete"],["drop","Drop"]]};
+  some:[["tomorrow","Do Tomorrow"],["week","This Week"],["date"],["done","Complete"],["drop","Drop"]],
+  /* the Follow up chip on a Waiting for row: the question first, then what each answer does */
+  fu:[["done","Yes: Complete"],["chase","Not yet, I nudged them: Chased"],["tomorrow","Not yet: Check Back Tomorrow"],["date"],["next","I'll Do It Myself"],["drop","No Longer Needed: Drop"]]};
 function wrMore(it,el,step){
-  const html=(WR_MORE[step]||[]).map(([v,l])=>v==="date"?`<label class="opt mdate">${step==="wait"?"Check Back On":"Pick a Date"} <input type="date" aria-label="Pick a date"></label>`:copt(v,l,false,v==="drop"?"red":"")).join("");
+  const html=(step==="fu"?`<div class="opt-h">Did they do it?</div>`:"")+(WR_MORE[step]||[]).map(([v,l])=>v==="date"?`<label class="opt mdate">${step==="wait"||step==="fu"?"Check Back On":"Pick a Date"} <input type="date" aria-label="Pick a date"></label>`:copt(v,l,false,v==="drop"?"red":"")).join("");
   chipPop(el,html,v=>wrApply(it,v))}
 async function wrApply(it,v){
   const t=today(),nm=String(it.text||"").slice(0,40),prev=JSON.parse(JSON.stringify(it)),waiting=listOf(it)==="waiting";
@@ -4071,6 +4073,7 @@ document.addEventListener("click",async e=>{
     case"prest":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){p.status="pending";delete p.snoozeUntil;await save("props",p);render()}break}
     case"isweep":runSweep();break;
     case'wr':if(it)await wrApply(it,el.dataset.v);break;
+    case"chipfu":e.stopPropagation();if(it){if(document.getElementById("durm"))closeDurMenu();else wrMore(it,el,"fu")}break;
     case'wrmore':e.stopPropagation();if(it){if(document.getElementById("durm"))closeDurMenu();else wrMore(it,el,el.dataset.step)}break;
     case'attt':S.attOpen=!S.attOpen;paintContent();break;
     case'wrdone':{S.lastWeekly={at:Date.now()};try{await S.db.doc('meta/weekly').set(S.lastWeekly)}catch(x){}toast('Weekly review done');render();break}
