@@ -86,7 +86,7 @@ async function save(c,obj){if(!S.db){toast("Database not available");return fals
     try{const d=await ref(c,obj.id).get();const a=S[c];if(Array.isArray(a)){const i=a.findIndex(x=>x.id===obj.id);if(d.exists){const o={id:obj.id,...d.data()};if(i<0)a.push(o);else a[i]=o}else if(i>=0)a.splice(i,1);if(c==="items")S._m=null;render()}}catch(_){}
     return false}}}
 async function del(c,id){try{await ref(c,id).delete()}catch(e){toast("Delete failed ("+(navigator.onLine===false?"no connection":"error")+")")}}
-function upsertLocal(c,obj){if(c==="items")S._m=null;if((c==="people"||c==="colls")){const ak="arch_"+c;S[ak]=(S[ak]||[]).filter(x=>x.id!==obj.id);if(obj.archivedAt){S[c]=S[c].filter(x=>x.id!==obj.id);S[ak].push(obj);return}}const a=S[c];const i=a.findIndex(x=>x.id===obj.id);if(i<0)a.push(obj);else a[i]=obj}
+function upsertLocal(c,obj){if(c==="items")S._m=null;if(c==="colls")S._tc=null;if((c==="people"||c==="colls")){const ak="arch_"+c;S[ak]=(S[ak]||[]).filter(x=>x.id!==obj.id);if(obj.archivedAt){S[c]=S[c].filter(x=>x.id!==obj.id);S[ak].push(obj);return}}const a=S[c];const i=a.findIndex(x=>x.id===obj.id);if(i<0)a.push(obj);else a[i]=obj}
 async function saveItem(it){fixTime(it);if(!it.loggedAt&&!it.logged&&it.created&&Date.now()-it.created<60000)it.loggedAt=localIso();it.people=it.people||[];it.events=it.events||[];it.colls=it.colls||[];it.updated=Date.now();upsertLocal("items",it);await save("items",it);render()}
 function subscribe(){
   const timer=setTimeout(()=>{if(!S.ready){S.loadErr="Still waiting for the database… your data may be out of date.";render()}},10000);
@@ -236,15 +236,23 @@ const listOf=i=>i.kind==="task"?(i.list||"next"):"";
 const LISTNAMES={next:"Next actions",waiting:"Waiting for",someday:"Someday/Maybe"};
 const V=()=>S.items.filter(vis);
 function carriedN(i){return(i.history||[]).length}
+/* tags read layer (src/tags.ts, docs/product/plan-tags.md): spheres and collections read as one kind of tag. The catalog is
+   built from SPHERES and colls and rebuilt on each paint or collection change; nothing is stored in the new shape yet. */
+const TG=window.tabulaTags;
+function tagCat(){return S._tc||(S._tc=TG.buildCatalog({spheres:SPHERES,colls:S.colls,archColls:S.arch_colls||[],defaultSphere:DEFAULT_SPHERE,colors:S.colors||{}}))}
+const tagsOfIt=it=>TG.tagsOf(it,tagCat());
+const collsOfIt=it=>TG.toLegacy(tagsOfIt(it),tagCat()).colls;
+function sphereOfIt(it){const c=tagCat(),t=TG.tagsUnder(it,TG.ROOT_SPHERES,c)[0],x=t&&c.byId.get(t);return(x&&x.legacy&&x.legacy.sphere)||it.sphere||DEFAULT_SPHERE}
+function tagPathsOfIt(it){const c=tagCat(),out=new Set();tagsOfIt(it).forEach(t=>{if(!c.byId.has(t))return;[t,...TG.ancestors(t,c)].forEach(a=>{if(c.byId.get(a).parent)out.add(TG.pathOf(a,c,false))})});return out.size?[...out]:["—"]}
 function fieldVals(it,f){
   switch(f){
     case"kind":return[it.kind||"task"];case"list":return[it.kind==="task"?(LISTNAMES[listOf(it)]||"Next actions"):"—"];case"status":return[it.kind==="task"?(heldDone(it)?"Open":(({open:"Open",done:"Done",dropped:"Dropped"})[it.status||"open"]||"Open")):"—"];
-    case"sphere":return[it.sphere||DEFAULT_SPHERE];case"date":return[(it.history&&it.history[0])||it.date||"—"];case"month":return[monthOf(it.date)||"—"];
+    case"sphere":return[sphereOfIt(it)];case"tag":return tagPathsOfIt(it);case"date":return[(it.history&&it.history[0])||it.date||"—"];case"month":return[monthOf(it.date)||"—"];
     case"due":return[tday(it)||"—"];case"dueband":{const d=tday(it),t=today();return[!d?"No date":d<t?"Overdue":d===t?"Today":d<=addDays(t,7)?"Next 7 days":"Later"]}case"star":return[it.star?"⭐ High":"Normal"];
     case"carried":{const n=carriedN(it);return[n===0?"Never":n>=3?"3+ times":n+"×"]}
     case"person":return(it.people&&it.people.length)?it.people.map(pname):["—"];
     case"event":return(it.events&&it.events.length)?it.events.map(ename):["—"];
-    case"coll":return(it.colls&&it.colls.length)?it.colls.map(cname):["—"];
+    case"coll":{const cs=collsOfIt(it);return cs.length?cs.map(cname):["—"]}
     case"source":return[(it.src&&it.src.name)||"—"];
   }return["—"];
 }
@@ -281,7 +289,7 @@ function chips(it){
   let h="";
   (it.people||[]).forEach(p=>h+=`<span class="chip" data-go="person:${esc(p)}">${avatarP(p)}${esc(pname(p))}</span>`);
   (it.events||[]).forEach(p=>h+=`<span class="chip" data-go="event:${esc(p)}">🗓️ ${esc(ename(p))}</span>`);
-  (it.colls||[]).forEach(p=>h+=`<span class="chip" data-go="coll:${esc(p)}">📁 ${esc(cname(p))}</span>`);
+  collsOfIt(it).forEach(p=>h+=`<span class="chip" data-go="coll:${esc(p)}">📁 ${esc(cname(p))}</span>`);
   (it.links||[]).forEach(l=>h+=`<a class="chip src" href="${esc(l.url)}" target="_blank" rel="noopener">⎘ ${esc(l.label||linkLabel(l.url))}</a>`);
   return h+srcChip(it);
 }
@@ -2994,10 +3002,12 @@ function route(){
 }
 function typing(){const a=document.activeElement;if(a&&a.classList&&a.classList.contains("qa")&&!a.value)return false;return a&&a.closest&&a.closest("#content,#insp")&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&!["checkbox","date","file"].includes(a.type)))}
 function render(){
+  S._tc=null;
   if(typing()){S.dirty=true;return}
   paintSide();paintContent();
 }
 function paintContent(){
+  S._tc=null;
   const c=document.getElementById("content");document.body.dataset.view=S.view;
   if(S.ed&&!edOn())S.ed=null;
   let body="";
@@ -5154,7 +5164,7 @@ document.addEventListener("click",e=>{
 })();
 /* the app's functions, for the assistant's commands (src/commands.ts) */
 window.tabulaBridge={S,V:()=>V(),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
-  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,
+  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,
   get SPHERES(){return SPHERES},DEFAULT_SPHERE,
   openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};
 /* once, on an iPhone or iPad in Safari (not installed): how to install the app to the home screen */

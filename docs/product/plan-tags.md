@@ -216,7 +216,7 @@ built from the app's existing pieces: the header bar, standard rows, Select and 
 
 ## Rollout (one pull request each; nothing changes your data until step 4)
 
-1. **Read layer, no data change.** Add `tagsOf(item)`, which builds tags from today's `sphere` and `colls`, and route
+1. **Done 2026-12-02. Read layer, no data change.** Add `tagsOf(item)`, which builds tags from today's `sphere` and `colls`, and route
    `fieldVals`, filters, chips, grouping and the commands through it. Tests cover it. This is the large refactor, and it can't
    lose anything.
 2. **Tag store and the tag manager.** Add the `tags` records, rules, shortcuts, the picker and `#`, and Library › Tags (Tree
@@ -248,4 +248,4 @@ Roughly: steps 1, 2b and 3 are the large ones; 2 is medium; 4 to 6 are small but
 6. **Library › Tags** is the page's name.
 7. **Status, list, priority and mine-or-others stay fields.**
 
-Next: rollout step 1 (the read layer), which changes no data.
+Step 1 (the read layer) is built: `src/tags.ts`. Next: step 2, the tag store and the tag manager.

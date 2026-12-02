@@ -1,0 +1,169 @@
+/*
+  Tags: one object for spheres, collections and any branch the owner adds (docs/product/plan-tags.md).
+
+  Step 1 of the rollout is a READ layer only: the catalog is built from today's data (the SPHERES list and the colls
+  records) and an item's tags are worked out from its `sphere` and `colls` fields. Nothing is written in the new shape yet.
+  Later steps change where the catalog and an item's tags come from; everything that reads through this module keeps working.
+
+  Rules: any tag may carry rules for its branch; the nearest tag above with rules wins. "one" per item means one tag from
+  that branch per item (picking Gordon College replaces Personal). Filtering a tag includes the tags below it.
+*/
+export type Rules = {
+  perItem: "one" | "many";
+  required?: boolean;
+  default?: string;
+  show?: { sidebar?: boolean; rowDot?: boolean; chips?: boolean; todayGroup?: boolean };
+  ai?: "pick-one" | "suggest-many" | "off";
+};
+export type Tag = {
+  id: string;
+  name: string;
+  parent: string | null;
+  rules?: Rules;
+  shortcuts?: string[];
+  icon?: string;
+  color?: string;
+  definition?: string;
+  archived?: boolean;
+  order?: number;
+  legacy?: { sphere?: string; coll?: string }; // where it lives today (read layer only)
+};
+export type Catalog = {
+  tags: Tag[];
+  byId: Map<string, Tag>;
+  children: Map<string | null, string[]>;
+  bySphere: Map<string, string>; // legacy sphere string → tag id
+  defaultSphere: string;
+};
+type Item = { sphere?: string; colls?: string[]; tags?: string[] };
+type Coll = { id: string; name: string; definition?: string; dynamic?: boolean; archivedAt?: number; created?: number };
+
+export const ROOT_SPHERES = "root:spheres";
+export const ROOT_COLLS = "root:collections";
+
+const EMOJI = /^[\p{Extended_Pictographic}️‍\s]+/u;
+export const sphereName = (s: string) => String(s).replace(EMOJI, "") || String(s);
+export const sphereIcon = (s: string) => (String(s).match(EMOJI) || [""])[0].trim();
+export const slug = (s: string) => String(s).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "tag";
+export const sphereTagId = (s: string) => "sph:" + slug(sphereName(s));
+
+/* the catalog, from today's data */
+export function buildCatalog(o: { spheres: string[]; colls: Coll[]; archColls?: Coll[]; defaultSphere: string; colors?: Record<string, string> }): Catalog {
+  const tags: Tag[] = [
+    { id: ROOT_SPHERES, name: "Spheres", parent: null, order: 0,
+      rules: { perItem: "one", required: true, default: sphereTagId(o.defaultSphere), show: { sidebar: true, rowDot: true, todayGroup: true }, ai: "pick-one" } },
+    { id: ROOT_COLLS, name: "Collections", parent: null, order: 1, rules: { perItem: "many", show: { chips: true }, ai: "suggest-many" } },
+  ];
+  const bySphere = new Map<string, string>();
+  o.spheres.forEach((s, i) => {
+    const id = sphereTagId(s);
+    bySphere.set(s, id);
+    if (tags.some((t) => t.id === id)) return;
+    tags.push({ id, name: sphereName(s), parent: ROOT_SPHERES, icon: sphereIcon(s) || undefined, color: o.colors?.["sphere:" + sphereName(s)], order: i, legacy: { sphere: s } });
+  });
+  const addColl = (c: Coll, archived: boolean) => {
+    if (tags.some((t) => t.id === c.id)) return;
+    tags.push({ id: c.id, name: c.name, parent: ROOT_COLLS, definition: c.definition || undefined, archived: archived || !!c.archivedAt || undefined, order: c.created, legacy: { coll: c.id } });
+  };
+  o.colls.forEach((c) => addColl(c, false));
+  (o.archColls || []).forEach((c) => addColl(c, true));
+  const byId = new Map(tags.map((t) => [t.id, t]));
+  const children = new Map<string | null, string[]>();
+  for (const t of tags) {
+    const p = t.parent && byId.has(t.parent) ? t.parent : null;
+    if (!children.has(p)) children.set(p, []);
+    children.get(p)!.push(t.id);
+  }
+  return { tags, byId, children, bySphere, defaultSphere: o.defaultSphere };
+}
+
+/* an item's tags: from `tags` once migrated, else from today's sphere and colls */
+export function tagsOf(it: Item, cat: Catalog): string[] {
+  if (Array.isArray(it.tags)) return it.tags.slice();
+  const sp = it.sphere || cat.defaultSphere;
+  const out = [cat.bySphere.get(sp) || sphereTagId(sp)];
+  for (const c of it.colls || []) if (!out.includes(c)) out.push(c);
+  return out;
+}
+
+/* the chain from a tag up to its root, nearest first (cycle-safe) */
+export function ancestors(id: string, cat: Catalog): string[] {
+  const out: string[] = [], seen = new Set([id]);
+  let p = cat.byId.get(id)?.parent || null;
+  while (p && !seen.has(p) && cat.byId.has(p)) { out.push(p); seen.add(p); p = cat.byId.get(p)!.parent; }
+  return out;
+}
+export function descendants(id: string, cat: Catalog): Set<string> {
+  const out = new Set<string>(), stack = [id];
+  while (stack.length) { const x = stack.pop()!; for (const c of cat.children.get(x) || []) if (!out.has(c) && c !== id) { out.add(c); stack.push(c); } }
+  return out;
+}
+export const rootOf = (id: string, cat: Catalog) => { const a = ancestors(id, cat); return a.length ? a[a.length - 1] : id; };
+export function pathOf(id: string, cat: Catalog, withRoot = true): string {
+  const t = cat.byId.get(id);
+  if (!t) return id;
+  const names = [...ancestors(id, cat)].reverse().map((a) => cat.byId.get(a)!.name);
+  return [...(withRoot ? names : names.slice(1)), t.name].join(" › ");
+}
+/* the tag whose rules apply here: itself or the nearest tag above with rules */
+export function ruleOwner(id: string, cat: Catalog): string | null {
+  for (const x of [id, ...ancestors(id, cat)]) if (cat.byId.get(x)?.rules) return x;
+  return null;
+}
+export const rulesFor = (id: string, cat: Catalog): Rules => { const o = ruleOwner(id, cat); return (o && cat.byId.get(o)!.rules) || { perItem: "many" }; };
+
+/* does the item carry this tag (or, unless exact, a tag below it)? */
+export function hasTag(it: Item, tagId: string, cat: Catalog, exact = false): boolean {
+  const mine = tagsOf(it, cat);
+  if (mine.includes(tagId)) return true;
+  if (exact) return false;
+  const below = descendants(tagId, cat);
+  return mine.some((m) => below.has(m));
+}
+/* the item's tags inside one branch (e.g. its sphere) */
+export const tagsUnder = (it: Item, rootId: string, cat: Catalog) => tagsOf(it, cat).filter((t) => t !== rootId && (rootOf(t, cat) === rootId || ancestors(t, cat).includes(rootId)));
+
+/* add a tag, honoring "one per item": other tags under the same rule owner are dropped */
+export function withTag(ids: string[], tagId: string, cat: Catalog): string[] {
+  const owner = ruleOwner(tagId, cat);
+  let out = ids.filter((x) => x !== tagId);
+  if (owner && rulesFor(tagId, cat).perItem === "one") out = out.filter((x) => ruleOwner(x, cat) !== owner);
+  return [...out, tagId];
+}
+
+/* find a tag by name or path, case-insensitive ("Gordon College", "Spheres › Gordon College", "gordon college") */
+export function findTag(q: string, cat: Catalog): Tag | undefined {
+  const k = String(q || "").trim().toLowerCase().replace(/\s*[›>/]\s*/g, " › ");
+  if (!k) return undefined;
+  const live = cat.tags.filter((t) => !t.archived);
+  return live.find((t) => pathOf(t.id, cat).toLowerCase() === k) || live.find((t) => pathOf(t.id, cat, false).toLowerCase() === k)
+    || live.find((t) => t.name.toLowerCase() === k) || live.find((t) => t.legacy?.sphere?.toLowerCase() === k);
+}
+
+/* back to today's fields, for writing until the migration (step 4) */
+export function toLegacy(ids: string[], cat: Catalog): { sphere: string; colls: string[] } {
+  let sphere = cat.defaultSphere;
+  const colls: string[] = [];
+  for (const id of ids) {
+    const t = cat.byId.get(id);
+    if (t?.legacy?.sphere) sphere = t.legacy.sphere;
+    else if (t && !t.parent) continue; // a branch itself (Spheres, Collections) is never stored on an item
+    else if (!t && id.startsWith("sph:")) continue; // a sphere that was deleted from the list: not a collection
+    else if (!t || t.legacy?.coll || rootOf(id, cat) === ROOT_COLLS) colls.push(id);
+  }
+  return { sphere, colls };
+}
+
+/* the catalog as text, for AI prompts (step 3 switches the prompts to it) */
+export function catalogText(cat: Catalog): string {
+  const lines: string[] = [];
+  const walk = (id: string, depth: number) => {
+    const t = cat.byId.get(id)!;
+    if (t.archived) return;
+    const r = t.rules ? ` [${t.rules.perItem === "one" ? "pick at most one" : "any number"}]` : "";
+    lines.push("  ".repeat(depth) + "- " + t.name + r + (t.definition ? ": " + t.definition : ""));
+    for (const c of cat.children.get(id) || []) walk(c, depth + 1);
+  };
+  for (const r of cat.children.get(null) || []) walk(r, 0);
+  return lines.join("\n");
+}

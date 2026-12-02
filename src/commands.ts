@@ -12,6 +12,7 @@
   The legacy app (public/legacy/app.js) hands its functions over as `window.tabulaBridge` once it has loaded.
 */
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { tagsOf, pathOf, findTag, hasTag, type Catalog } from "./tags";
 export type Kind = "read" | "navigate" | "change" | "risky";
 export type Bridge = Record<string, any>;
 export type Snap = { coll: string; id: string; data: Record<string, unknown> | null };
@@ -26,6 +27,8 @@ export type Command = {
 const str = (description: string, extra: Record<string, unknown> = {}) => ({ type: "string", description, ...extra });
 const DATE = "A date as YYYY-MM-DD.";
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+/* the tag catalog (src/tags.ts), when the app provides one */
+const catOf = (app: Bridge): Catalog | null => (typeof app.tagCat === "function" ? app.tagCat() : null);
 
 /* what the assistant sees of an item: enough to answer and to refer to it, never the whole record */
 export function brief(app: Bridge, it: any) {
@@ -37,6 +40,8 @@ export function brief(app: Bridge, it: any) {
   if (it.sphere) o.sphere = app.sphName(it.sphere);
   const ppl = (it.people || []).map(p).filter(Boolean); if (ppl.length) o.people = ppl;
   const cs = (it.colls || []).map(c).filter(Boolean); if (cs.length) o.collections = cs;
+  const cat = catOf(app);
+  if (cat) { const tg = tagsOf(it, cat).filter((x) => cat.byId.has(x)).map((x) => pathOf(x, cat, false)); if (tg.length) o.tags = tg; }
   if (it.journal) o.journal = true;
   return o;
 }
@@ -48,11 +53,11 @@ export const COMMANDS: Command[] = [
   /* ---------- read ---------- */
   {
     id: "search_items", title: "Search", kind: "read",
-    description: "Find tasks, events and notes. Every filter is optional; with none, returns recent items. Words in query must all appear (title, details, people, collections). Returns up to `limit` items (default 25) and the total count.",
+    description: "Find tasks, events and notes. Every filter is optional; with none, returns recent items. Words in query must all appear (title, details, people, collections). `tag` matches a sphere or collection by name and includes the tags under it. Returns up to `limit` items (default 25) and the total count.",
     input: { type: "object", properties: {
       query: str("Words to look for."), kind: str("task, event or note.", { enum: ["task", "event", "note"] }),
       status: str("For tasks: open, done, dropped, overdue, waiting, someday or priority.", { enum: ["open", "done", "dropped", "overdue", "waiting", "someday", "priority"] }),
-      sphere: str("Sphere name, e.g. Personal."), person: str("A person's name."), from: str("Earliest date. " + DATE), to: str("Latest date. " + DATE),
+      sphere: str("Sphere name, e.g. Personal."), tag: str("A tag's name or path, e.g. Gordon College or Collections › Reading."), person: str("A person's name."), from: str("Earliest date. " + DATE), to: str("Latest date. " + DATE),
       limit: { type: "integer", description: "At most this many (1 to 100)." } } },
     async run(a, app) {
       const S = app.S, t = app.today();
@@ -64,6 +69,7 @@ export const COMMANDS: Command[] = [
         someday: () => i.list === "someday" && (i.status || "open") === "open", priority: () => app.isOpen(i) && i.star,
       } as Record<string, () => boolean>)[a.status]?.());
       if (a.sphere) { const q = String(a.sphere).toLowerCase(); L = L.filter((i: any) => app.sphName(i.sphere || app.DEFAULT_SPHERE).toLowerCase().includes(q)); }
+      if (a.tag) { const cat = catOf(app), tg = cat && findTag(a.tag, cat); if (!cat || !tg) throw new Error("No tag named " + a.tag); L = L.filter((i: any) => hasTag(i, tg.id, cat)); }
       if (a.person) { const q = String(a.person).toLowerCase(); const ids = new Set(S.people.filter((p: any) => String(p.name).toLowerCase().includes(q)).map((p: any) => p.id)); L = L.filter((i: any) => (i.people || []).some((x: string) => ids.has(x))); }
       const d = (i: any) => (i.kind === "task" ? app.tday(i) : i.date) || "";
       if (a.from) L = L.filter((i: any) => d(i) >= a.from);
