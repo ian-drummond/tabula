@@ -129,7 +129,14 @@ const assistant = {
     const { data, error } = await supabase.functions.invoke("assistant", { body });
     if (error) {
       let msg = "The assistant isn't reachable. Check the connection, or that the assistant function is deployed.", code = "error";
-      try { const j = await (error as unknown as { context: Response }).context.json(); if (j?.error) { msg = j.error; code = j.code || code; } } catch { /* keep the generic message */ }
+      /* say which failure it was: the function's own error, not deployed (404 from Supabase), or a failure before it could answer */
+      try {
+        const ctx = (error as unknown as { context?: Response }).context, st = ctx?.status;
+        const j = ctx ? await ctx.json().catch(() => null) : null;
+        if (j?.error) { msg = j.error; code = j.code || code; }
+        else if (st === 404) { msg = "The assistant function isn't deployed. Deploy it with: supabase functions deploy assistant"; code = "config"; }
+        else if (st) msg = `The assistant failed before it could answer (${st}${j?.message ? ": " + j.message : ""}). Check its logs in Supabase › Edge Functions.`;
+      } catch { /* keep the generic message */ }
       return { error: msg, code };
     }
     return data;

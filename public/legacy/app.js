@@ -79,26 +79,32 @@ function avatar(n,cls){return`<i class="av ${cls||""}" style="background:hsl(${h
 const COLS={caps:"caps",imgs:"imgs",orgs:"orgs",items:"items",people:"people",events:"events",colls:"colls",props:"props",views:"views",tags:"tags"};
 function ref(c,id){return S.db.doc(c+"/"+id)}
 /* A save is tried twice. If it still fails, the screen goes back to what is really stored and says so (roadmap 1.3). */
-/* an item is stored with its full tag list beside sphere and colls (tags step 5), so the old fields can go later; those two stay the record */
-function itemRec(it){const r={...it};try{r.tags=TG.storedTags(it,tagCat())}catch(e){}return r}
-async function save(c,obj){if(!S.db){toast("Database not available");return false}
+/* tags step 5b: an item is stored with its full tag list and its sphere, without `colls` (src/tags.ts › itemRecord). If the tags
+   layer fails, the item is stored as it is, old fields and all, so nothing is lost. */
+function itemRec(it){try{return TG.itemRecord(it,tagCat())}catch(e){return{...it}}}
+/* the reverse, on load: `colls` comes back from the tags. Items read before the tag list arrived are read again once it has. */
+const HYD=new WeakSet();
+function hydrateItem(o){try{if(TG.hydrate(o,tagCat()))HYD.add(o)}catch(e){}return o}
+function rehydrateItems(){S._tc=null;const c=tagCat();(S.items||[]).forEach(o=>{if(HYD.has(o)&&Array.isArray(o.tags))o.colls=TG.toLegacy(o.tags.filter(x=>typeof x==="string"),c).colls});S._m=null}
+async function save(c,obj){if(!S.db){toast("Database not available");return false}if(c==="items")HYD.delete(obj);
   for(let t=0;t<2;t++){try{await ref(c,obj.id).set(c==="items"?itemRec(obj):{...obj});return true}catch(e){
     if(t===0&&navigator.onLine!==false){await new Promise(r=>setTimeout(r,800));continue}
     toast("Not saved ("+(navigator.onLine===false?"no connection":(e.message||e.code||"error"))+"). Showing what is stored.",7000);
-    try{const d=await ref(c,obj.id).get();const a=S[c];if(Array.isArray(a)){const i=a.findIndex(x=>x.id===obj.id);if(d.exists){const o={id:obj.id,...d.data()};if(i<0)a.push(o);else a[i]=o}else if(i>=0)a.splice(i,1);if(c==="items")S._m=null;render()}}catch(_){}
+    try{const d=await ref(c,obj.id).get();const a=S[c];if(Array.isArray(a)){const i=a.findIndex(x=>x.id===obj.id);if(d.exists){const o={id:obj.id,...d.data()};if(c==="items")hydrateItem(o);if(i<0)a.push(o);else a[i]=o}else if(i>=0)a.splice(i,1);if(c==="items")S._m=null;render()}}catch(_){}
     return false}}}
 async function del(c,id){try{await ref(c,id).delete()}catch(e){toast("Delete failed ("+(navigator.onLine===false?"no connection":"error")+")")}}
-function upsertLocal(c,obj){if(c==="items")S._m=null;if(c==="colls"||c==="tags")S._tc=null;if(!S[c])S[c]=[];if((c==="people"||c==="colls")){const ak="arch_"+c;S[ak]=(S[ak]||[]).filter(x=>x.id!==obj.id);if(obj.archivedAt){S[c]=S[c].filter(x=>x.id!==obj.id);S[ak].push(obj);return}}const a=S[c];const i=a.findIndex(x=>x.id===obj.id);if(i<0)a.push(obj);else a[i]=obj}
+function upsertLocal(c,obj){if(c==="items"){S._m=null;if(obj.colls===undefined)hydrateItem(obj)}if(c==="colls"||c==="tags")S._tc=null;if(!S[c])S[c]=[];if((c==="people"||c==="colls")){const ak="arch_"+c;S[ak]=(S[ak]||[]).filter(x=>x.id!==obj.id);if(obj.archivedAt){S[c]=S[c].filter(x=>x.id!==obj.id);S[ak].push(obj);return}}const a=S[c];const i=a.findIndex(x=>x.id===obj.id);if(i<0)a.push(obj);else a[i]=obj}
 async function saveItem(it){fixTime(it);if(!it.loggedAt&&!it.logged&&it.created&&Date.now()-it.created<60000)it.loggedAt=localIso();it.people=it.people||[];it.events=it.events||[];it.colls=it.colls||[];it.updated=Date.now();upsertLocal("items",it);await save("items",it);render()}
 function subscribe(){
   const timer=setTimeout(()=>{if(!S.ready){S.loadErr="Still waiting for the database… your data may be out of date.";render()}},10000);
   let got=new Set();const names=Object.keys(COLS);
   names.forEach(c=>{
     S.db.collection(c).onSnapshot(snap=>{
-      if(c==="items")S._m=null;
-      S[c]=snap.docs.map(d=>{const o={id:d.id,...d.data()};if(c==="items"){o.people=o.people||[];o.events=o.events||[];o.colls=o.colls||[]}if(c==="people"&&o.fullName!==undefined){if(o.fullName&&o.fullName!==o.name&&o.fullName.split(/\s+/).length>=o.name.split(/\s+/).length){o.akas=[...new Set([...(o.akas||[]),o.name])];o.name=o.fullName}delete o.fullName;o._fix=1}return o});
+      if(c==="items")S._m=null;if(c==="tags"||c==="colls")S._tc=null;
+      S[c]=snap.docs.map(d=>{const o={id:d.id,...d.data()};if(c==="items"){hydrateItem(o);o.people=o.people||[];o.events=o.events||[];o.colls=o.colls||[]}if(c==="people"&&o.fullName!==undefined){if(o.fullName&&o.fullName!==o.name&&o.fullName.split(/\s+/).length>=o.name.split(/\s+/).length){o.akas=[...new Set([...(o.akas||[]),o.name])];o.name=o.fullName}delete o.fullName;o._fix=1}return o});
       if(c==="people"||c==="colls"){S["arch_"+c]=S[c].filter(o=>o.archivedAt);S[c]=S[c].filter(o=>!o.archivedAt)}
       if(c==="people")S.people.filter(x=>x._fix).forEach(x=>{delete x._fix;save("people",x)});
+      if(c==="tags"||c==="colls")rehydrateItems();
       got.add(c);
       if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>googleReturn()).then(()=>{render();fixSpheresOnce();bgEnrich();bgMine();bgFit()}).catch(()=>{})}
       render();
@@ -1488,14 +1494,13 @@ function tselShown(){if(S.view==="daily")return((S.tsel&&S.tsel.shown)||[]).map(
 function tselToggle(id){const s=S.tsel.ids;if(s[id])delete s[id];else s[id]=true;paintContent()}
 function tselBar(key){S.tsel.key=key;const L=tselItems(),n=L.length,sh=tselShown(),all=sh.length&&sh.every(i=>S.tsel.ids[i.id]),tasks=n&&L.every(i=>i.kind==="task");
   const mi2=(v,l,a,x)=>`<button data-act="tbulk" data-v="${v}"${a!=null?` data-a="${esc(a)}"`:""}${x||""} role="menuitem">${l}</button>`;
-  const menu=(label,body)=>`<span class="mwrap"><button data-act="imenu" aria-haspopup="menu">${label}</button><div class="menu imenu" role="menu">${body}</div></span>`;
+  const menu=(label,body)=>`<span class="mwrap"><button class="lnk" data-act="imenu" aria-haspopup="menu">${label} ▾</button><div class="menu imenu" role="menu">${body}</div></span>`;
   const inColl=S.view==="coll"?S.arg:null,word=tasks?"Tasks":"Items";
-  return`<div class="panel bulkbar tselbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="tsall" ${all?"checked":""}> Select all</label><span class="mute">${n?n+" selected":sh.length+" shown"}</span><span class="sp"></span>${n?(tasks?`<button class="pri" data-act="tbulk" data-v="done">Done</button>`
-    +menu("Move",mi2("move","Today",today())+mi2("move","Tomorrow",addDays(today(),1))+mi2("move","Next Week",addDays(weekStart(today()),7))+`<button data-act="tbulkday" role="menuitem">Pick a Day…</button>`):`<button class="pri" data-act="tbulk" data-v="addcoll">Add to Collection…</button>`)
-    +menu("More",(tasks?mi2("star","Make Priority")+mi2("unstar","Remove Priority")+`<hr>`+mi2("list","Next Action","next")+mi2("list","Waiting For","waiting")+mi2("list","Someday","someday")+`<hr>`:"")
-      +(tasks?mi2("addcoll","Add to Collection…"):"")+(inColl?mi2("rmcoll","Remove from “"+esc(cname(inColl))+"”",inColl):"")+`<hr>`
+  return`<div class="panel bulkbar tselbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="tsall" ${all?"checked":""}> Select all</label><span class="mute">${n?n+" selected":sh.length+" shown"}</span><span class="sp"></span>${n?menu("More",(tasks?mi2("done","Done")+`<hr>`+mi2("move","Move to Today",today())+mi2("move","Move to Tomorrow",addDays(today(),1))+mi2("move","Move to Next Week",addDays(weekStart(today()),7))+`<button data-act="tbulkday" role="menuitem">Move to a Day…</button><hr>`:"")
+      +(tasks?mi2("star","Make Priority")+mi2("unstar","Remove Priority")+`<hr>`+mi2("list","Next Action","next")+mi2("list","Waiting For","waiting")+mi2("list","Someday","someday")+`<hr>`:"")
+      +mi2("addcoll","Add to Collection…")+(inColl?mi2("rmcoll","Remove from “"+esc(cname(inColl))+"”",inColl):"")+`<hr>`
       +SPHERES.map(s=>mi2("sphere","Sphere: "+esc(sphName(s)),s)).join("")+`<hr>`+mi2("link","Link Selected")+mi2("merge","Merge Selected…")+`<hr>`
-      +(tasks?mi2("drop","Drop",null,' class="red"'):"")+mi2("archive","Archive",null,' class="red"')+mi2("delete","Delete",null,' class="red"')):""}<button data-act="tselect">Cancel</button></div></div>`}
+      +(tasks?mi2("drop","Drop",null,' class="red"'):"")+mi2("archive","Archive",null,' class="red"')+mi2("delete","Delete",null,' class="red"')):""}<button class="lnk" data-act="tselect">Cancel</button></div></div>`}
 /* Add to Collection: pick one (or name a new one); every selected item is filed in it */
 function openCollPick(onPick){
   openModal(`<h3 style="margin-top:0">Add to collection</h3><input id="cpa_q" placeholder="Search or name a new collection" autocomplete="off" style="width:100%"><div id="cpa_l" class="mpk"></div><div class="row"><button id="cpa_c">Cancel</button></div>`);
@@ -1869,7 +1874,7 @@ function collList(){
   return h+draw(arr)+tail;
 }
 function cselBar(){const ids=Object.keys(S.csel.ids).filter(id=>S.colls.some(c=>c.id===id)),n=ids.length,sh=S.cshown||[],all=sh.length&&sh.every(id=>S.csel.ids[id]);
-  return`<div class="panel bulkbar tselbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="csall" ${all?"checked":""}> Select all</label><span class="mute">${n?n+" selected":sh.length+" shown"}</span><span class="sp"></span>${n?(n>1?`<button class="pri" data-act="cbulk" data-v="merge">Merge…</button>`:"")+`<span class="mwrap"><button data-act="imenu" aria-haspopup="menu">More</button><div class="menu imenu" role="menu"><button data-act="cbulk" data-v="archive" role="menuitem" class="red">Archive</button><button data-act="cbulk" data-v="delete" role="menuitem" class="red">Delete</button></div></span>`:""}<button data-act="cselect">Cancel</button></div></div>`}
+  return`<div class="panel bulkbar tselbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="csall" ${all?"checked":""}> Select all</label><span class="mute">${n?n+" selected":sh.length+" shown"}</span><span class="sp"></span>${n?`<span class="mwrap"><button class="lnk" data-act="imenu" aria-haspopup="menu">More ▾</button><div class="menu imenu" role="menu">${n>1?`<button data-act="cbulk" data-v="merge" role="menuitem">Merge…</button><hr>`:""}<button data-act="cbulk" data-v="archive" role="menuitem" class="red">Archive</button><button data-act="cbulk" data-v="delete" role="menuitem" class="red">Delete</button></div></span>`:""}<button class="lnk" data-act="cselect">Cancel</button></div></div>`}
 document.addEventListener("click",e=>{if(!cselOn())return;const r=e.target.closest&&e.target.closest("#content .crow.selrow");if(!r||e.target.closest("a,.menu"))return;
   e.preventDefault();e.stopPropagation();const id=r.dataset.cid;if(S.csel.ids[id])delete S.csel.ids[id];else S.csel.ids[id]=true;paintContent()},true);
 const collSnap=L=>L.map(x=>JSON.parse(JSON.stringify(x)));
@@ -2059,7 +2064,7 @@ function tgTreePlan(){if((S.tags||[]).length||localStorage.getItem("bj_tgplan_no
     if(pers&&under.length){recs.push({id:pers.id,parent:TG.ROOT_SPHERES,order:1});under.forEach((t,i)=>recs.push({id:t.id,parent:pers.id,order:i}))}
     await tgSave(recs,"Arranged: "+text+".")}}}
 function tgselBar(){const ids=Object.keys(S.tgsel.ids),n=ids.length,sh=S.tgshown||[],all=sh.length&&sh.every(id=>S.tgsel.ids[id]),c=tagCat(),colls=n>1&&ids.every(id=>{const t=c.byId.get(id);return t&&t.legacy&&t.legacy.coll});
-  return`<div class="panel bulkbar tselbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="tgsall" ${all?"checked":""}> Select all</label><span class="mute">${n?n+" selected":sh.length+" shown"}</span><span class="sp"></span>${n?`<button class="pri" data-act="tgbulk" data-v="move">Move To…</button>${colls?`<button data-act="tgbulk" data-v="merge">Merge…</button>`:""}`:""}<button data-act="tgselect">Cancel</button></div></div>`}
+  return`<div class="panel bulkbar tselbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="tgsall" ${all?"checked":""}> Select all</label><span class="mute">${n?n+" selected":sh.length+" shown"}</span><span class="sp"></span>${n?`<span class="mwrap"><button class="lnk" data-act="imenu" aria-haspopup="menu">More ▾</button><div class="menu imenu" role="menu"><button data-act="tgbulk" data-v="move" role="menuitem">Move To…</button>${colls?`<button data-act="tgbulk" data-v="merge" role="menuitem">Merge…</button>`:""}</div></span>`:""}<button class="lnk" data-act="tgselect">Cancel</button></div></div>`}
 document.addEventListener("click",e=>{if(!tgselOn())return;const r=e.target.closest&&e.target.closest("#content .tgrow.selrow");if(!r||e.target.closest("a,.menu,[data-act=tgtog]"))return;
   e.preventDefault();e.stopPropagation();const id=r.dataset.tid;if(S.tgsel.ids[id])delete S.tgsel.ids[id];else S.tgsel.ids[id]=true;paintContent()},true);
 /* save tag records, with one Undo for all of them */
