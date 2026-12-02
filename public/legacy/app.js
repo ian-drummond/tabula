@@ -381,8 +381,8 @@ function itemRow(it,o){
   const full=S.detailMode==="all"&&!open;
   const acs0=`<span class="ac"><button class="lnk" data-act="popout" title="Open full page">⧉</button><button class="lnk" data-act="edit" title="Open">✎</button></span>`;
   if(it.sensitive&&!(open&&S.reveal[it.id]))return maskRow(it,lead,acs0);
-  const sr=tselOn()&&k==="task"&&!o.noDrag;
-  return`<div class="it ${k==="task"?st:""}${S.sel===it.id?" sel":""}${sr?" selrow"+(S.tsel.ids[it.id]?" picked":""):""}" data-id="${esc(it.id)}"${DRAGOK&&k==="task"&&!it.sensitive&&!o.noDrag&&!sr?' draggable="true"':""}>${sr?`<input type="checkbox" class="tsb" data-act="tsel" ${S.tsel.ids[it.id]?"checked":""} aria-label="Select this task">`:lead}
+  const sr=tselOn()&&k==="task";
+  return`<div class="it ${k==="task"?st:""}${S.sel===it.id?" sel":""}${sr?" selrow"+(S.tsel.ids[it.id]?" picked":""):""}" data-id="${esc(it.id)}"${DRAGOK&&!it.sensitive&&!o.noDrag&&!sr?' draggable="true"':""}>${sr?`<input type="checkbox" class="tsb" data-act="tsel" ${S.tsel.ids[it.id]?"checked":""} aria-label="Select this task">`:lead}
    <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">🔒 </span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${left}${car}${lbadge(it)}${onEv}</div>
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
@@ -755,7 +755,7 @@ function evRow(it,o){o=o||{};
   if(it.sensitive&&!(open&&S.reveal[it.id]))return maskRow(it,glyph,acs);
   const ims=o.imgs?imgsOf(it.id):[],th=ims.length?(ims.find(m=>m.id===it.thumb)||ims[0]):null;
   const full=dl==="full"&&!open;
-  return`<div class="it ${it.main?"ismain":""} ${whoseOf(it)==="other"?"other":""}" data-id="${esc(it.id)}">${glyph}
+  return`<div class="it ${it.main?"ismain":""} ${whoseOf(it)==="other"?"other":""}" data-id="${esc(it.id)}"${DRAGOK&&!o.noDrag?' draggable="true"':""}>${glyph}
    <div class="mid">${evTtl(it,c,dl,o)}
     ${show?detailHtml(it):""}${full?`<div>${chips(it)}</div>`:""}</div>
    ${th?`<img class="evthumb" data-act="imgview" data-iid="${esc(th.id)}" src="${esc(imgSrc(th))}" alt="" title="${esc(th.desc||"")}">`:""}${acs}</div>`;
@@ -904,6 +904,7 @@ function pageDaily(){
     x:`${S.range==="day"?prioChip(d):""}<button class="tbtn${S.attOpen?" on":""}" data-act="attopen" aria-expanded="${!!S.attOpen}" title="Things that need you">Review${nrev?` · ${nrev}`:""}</button><button class="tbtn${vOpen?" on":""}" data-act="dayview" aria-expanded="${vOpen}">${ic("viewopts")}<span>View</span></button>`},
    {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:`<button class="lnk" data-go="review">Inbox${inboxNew().length?" ("+inboxNew().length+")":""}</button>`}]);
   h+=attStrip(d,props.length)+(S.prioOpen&&S.range==="day"?prioPanel(d):"");
+  if(tselOn()){S.tsel.shown=tasks.map(i=>i.id);h+=tselBar("daily")}
   const blank=S.range==="day"&&d===today()&&!S.addIn&&!(evsAll.length+tasks.length+done.length+notes.length);
   /* empty Today: the tagline, and the three sections collapsed to one line each; Add opens the full layout */
   const lb=blank?`<p class="empty">${esc(BR().tagline)}</p><div class="panel blank">${[["Events","event"],["Tasks","task"],["Notes &amp; ideas","note"]].map(([l,k])=>`<h2>${l} <span class="c">0</span><span class="sp"></span><button class="lnk" data-act="addin" data-k="${k}">Add</button></h2>`).join("")}</div>`:layoutBody({evs,evsAll,tasks,done,notes,days});
@@ -1361,16 +1362,53 @@ async function mergeTasksInto(keep,others,v,o){
   await saveItem(keep);
   if(!(o&&o.quiet))toastUndo("Merged "+(others.length>1?others.length+" tasks ":"")+"into “"+shortOf(keep).slice(0,40)+"”.",async()=>{for(const s of snap){upsertLocal("items",s);await save("items",s)}render()});
   return keep}
-const mlRow=x=>`<div class="mlr"><div class="ttl">${esc(cleanTitle(x).t||x.text)}</div><div class="mute dsm">${esc(shortDate(tday(x)))} · ${esc(sphName(x.sphere||DEFAULT_SPHERE))}${isOpen(x)?"":" · "+esc(x.status||"")}</div></div>`;
+const JOINABLE=["task","note","event"],kindWord=k=>({task:"Task",note:"Note",event:"Event"})[k]||"Item",idate=x=>x.kind==="task"?tday(x):x.date;
+const mlRow=x=>`<div class="mlr"><div class="ttl">${esc(x.kind==="event"?cleanTitle(x).t:x.text)}</div><div class="mute dsm">${kindWord(x.kind)} · ${esc(shortDate(idate(x)))} · ${esc(sphName(x.sphere||DEFAULT_SPHERE))}${x.kind==="task"&&!isOpen(x)?" · "+esc(x.status||""):""}</div></div>`;
+/* Any two tasks, notes or events can be linked. Two of a kind can be merged; a note dropped on an event can be moved into it. */
 function openMergeLink(drag,onto){
-  if(!drag||!onto||drag.id===onto.id||drag.kind!=="task"||onto.kind!=="task")return;
-  const lk=mLinked(drag,onto);
-  openModal(`<h3 style="margin-top:0">Merge or link these tasks?</h3>${mlRow(drag)}${mlRow(onto)}
-  <p class="mute">${lk?"They are already linked. ":"Link keeps both and shows each on the other's page. "}Merge combines them into one task; you see the result before anything changes.</p>
-  <div class="row">${lk?"":`<button class="pri" id="ml_link">Link Them</button>`}<button ${lk?'class="pri" ':""}id="ml_merge">Merge…</button><button id="ml_c">Cancel</button></div>`);
+  if(!drag||!onto||drag.id===onto.id||!JOINABLE.includes(drag.kind)||!JOINABLE.includes(onto.kind))return;
+  const lk=mLinked(drag,onto),same=drag.kind===onto.kind,fold=!same&&[drag.kind,onto.kind].sort().join()==="event,note",kw=kindWord(drag.kind).toLowerCase();
+  const second=same?`<button ${lk?'class="pri" ':""}id="ml_merge">Merge…</button>`:fold?`<button ${lk?'class="pri" ':""}id="ml_fold">Move Note into Event</button>`:"";
+  const what=same?`Merge combines them into one ${kw}; you see the result before anything changes.`:fold?"Move Note into Event adds the note's text to the event's details and archives the note.":"";
+  openModal(`<h3 style="margin-top:0">${second?"Merge or link these?":"Link these?"}</h3>${mlRow(drag)}${mlRow(onto)}
+  <p class="mute">${lk?"They are already linked. ":"Link keeps both and shows each on the other's page. "}${what}</p>
+  <div class="row">${lk?"":`<button class="pri" id="ml_link">Link Them</button>`}${second}<button id="ml_c">Cancel</button></div>`);
   g("ml_c").onclick=closeModal;
   if(g("ml_link"))g("ml_link").onclick=async()=>{closeModal();await linkTasks(drag,onto)};
-  g("ml_merge").onclick=()=>openMergeProposal(drag,onto)}
+  if(g("ml_merge"))g("ml_merge").onclick=()=>drag.kind==="task"?openMergeProposal(drag,onto):openMergeProposalItems(drag,onto);
+  if(g("ml_fold"))g("ml_fold").onclick=async()=>{closeModal();const n=drag.kind==="note"?drag:onto,ev=n===drag?onto:drag,snap=[n,ev].map(x=>JSON.parse(JSON.stringify(x)));
+    await foldNoteIntoEvent(n,ev);toastUndo("Moved the note into “"+shortOf(ev).slice(0,40)+"”.",async()=>{for(const s of snap){upsertLocal("items",s);await save("items",s)}render()})}}
+/* merging two notes or two events (tasks have their own, above): the one dropped on is kept */
+function mergeProposalItems(keep,other){
+  const t=x=>String(x.text||"").trim(),ka=t(keep).toLowerCase(),ko=t(other).toLowerCase(),kd=(keep.detail||"").trim(),od=(other.detail||"").trim();
+  const detail=keep.kind==="note"?[kd,(od||ko!==ka)?"**"+t(other)+"**"+(od?"\n"+od:""):""].filter(Boolean).join("\n\n"):[...new Set([kd,od].filter(Boolean))].join("\n\n");
+  return{title:ko!==ka&&ko.includes(ka)?t(other):t(keep),detail,day:keep.date||other.date||"",time:keep.time||other.time||"",sphere:keep.sphere||other.sphere||DEFAULT_SPHERE}}
+async function mergeItemsInto(keep,other,v,o){
+  const hit=i=>(i.related||[]).includes(other.id)||(i.events||[]).includes(other.id);
+  const pointers=S.items.filter(i=>i.id!==keep.id&&i.id!==other.id&&hit(i)),touched=[keep,other,...pointers],snap=touched.map(x=>JSON.parse(JSON.stringify(x)));
+  ["people","events","colls","related"].forEach(f=>keep[f]=[...new Set([...(keep[f]||[]),...(other[f]||[])])].filter(x=>(f!=="related"&&f!=="events")||(x!==keep.id&&x!==other.id)));
+  if(v.title)keep.text=v.title;keep.detail=v.detail||"";if(v.sphere)keep.sphere=v.sphere;if(v.day)keep.date=v.day;
+  if(keep.kind==="event"&&v.time!==undefined){if(v.time)keep.time=v.time;else delete keep.time}
+  pointers.forEach(i=>{const mv=a=>[...new Set((a||[]).map(x=>x===other.id?keep.id:x))];i.related=mv(i.related).filter(x=>x!==i.id);i.events=mv(i.events)});
+  other.archivedAt=Date.now();delete S.expanded[other.id];if(S.sel===other.id)S.sel=null;
+  for(const i of touched.slice(1)){upsertLocal("items",i);await save("items",i)}
+  await saveItem(keep);
+  if(!(o&&o.quiet))toastUndo("Merged into “"+shortOf(keep).slice(0,40)+"”.",async()=>{for(const s of snap){upsertLocal("items",s);await save("items",s)}render()});
+  return keep}
+function openMergeProposalItems(drag,onto){
+  const keep=onto,other=drag,p=mergeProposalItems(keep,other),kw=kindWord(keep.kind),ev=keep.kind==="event";
+  openModal(`<h3 style="margin-top:0">Merged ${kw.toLowerCase()}</h3>
+  <p class="mute">Proposal: “${esc(shortOf(other).slice(0,60))}” is folded into “${esc(shortOf(keep).slice(0,60))}”. Change anything before you confirm.</p>
+  <div class="f"><label for="mi_t">Title</label><input id="mi_t" value="${esc(p.title)}">
+  ${ev?`<label for="mi_tm">Time</label><input id="mi_tm" value="${esc(p.time)}" placeholder="e.g. 7:00 PM">`:""}
+  <label for="mi_d">Details</label><textarea id="mi_d" style="min-height:90px">${esc(p.detail)}</textarea>
+  <label for="mi_day">Day</label><input type="date" id="mi_day" value="${esc(p.day)}">
+  <label for="mi_s">Sphere</label><select id="mi_s">${sphereOpts(p.sphere)}</select></div>
+  <p class="mute dsm">People, collections, links and linked events from both are kept. The other ${kw.toLowerCase()} goes to Archived; Undo brings it back.</p>
+  <div class="row"><button class="pri" id="mi_ok">Merge ${kw}s</button><button id="mi_back">Back</button><button id="mi_c">Cancel</button></div>`);
+  g("mi_c").onclick=closeModal;g("mi_back").onclick=()=>openMergeLink(drag,onto);
+  g("mi_ok").onclick=async()=>{const v={title:g("mi_t").value.trim(),detail:g("mi_d").value.trim(),day:g("mi_day").value,sphere:g("mi_s").value};if(ev)v.time=g("mi_tm").value.trim();
+    if(!v.title){toast("A "+kw.toLowerCase()+" needs a title.");return}closeModal();await mergeItemsInto(keep,other,v)}}
 function openMergeProposal(drag,onto){
   let keep=onto,other=drag;if(isOpen(drag)&&!isOpen(onto)){keep=drag;other=onto}
   openMergeSheet(keep,[other],()=>openMergeLink(drag,onto))}
@@ -1389,19 +1427,20 @@ function openMergeSheet(keep,others,back){
   g("mp_ok").onclick=async()=>{const v={title:g("mp_t").value.trim(),detail:g("mp_d").value.trim(),day:g("mp_day").value,sphere:g("mp_s").value,star:g("mp_p").checked};
     if(!v.title){toast("A task needs a title.");return}closeModal();S.tsel=null;await mergeTasksInto(keep,others,v)}}
 function openMergePick(it){
-  openModal(`<h3 style="margin-top:0">Merge or link with…</h3><p class="mute">Pick the task to merge or link “${esc(shortOf(it).slice(0,60))}” with.</p><input id="mpk_q" placeholder="Search tasks" autocomplete="off" style="width:100%"><div id="mpk_l" class="mpk"></div><div class="row"><button id="mpk_c">Cancel</button></div>`);
-  const mine=wtok(it.text),sc=x=>[...wtok(x.text)].filter(w=>mine.has(w)).length;
+  openModal(`<h3 style="margin-top:0">Merge or link with…</h3><p class="mute">Pick the task, note or event to merge or link “${esc(shortOf(it).slice(0,60))}” with.</p><input id="mpk_q" placeholder="Search tasks, notes and events" autocomplete="off" style="width:100%"><div id="mpk_l" class="mpk"></div><div class="row"><button id="mpk_c">Cancel</button></div>`);
+  const mine=wtok(it.text),sc=x=>[...wtok(x.text)].filter(w=>mine.has(w)).length+(x.kind===it.kind?50:0);
   const paint=()=>{const q=g("mpk_q").value.trim().toLowerCase();
-    const l=V().filter(i=>i.kind==="task"&&i.id!==it.id&&isOpen(i)&&!i.sensitive&&(!q||String(i.text).toLowerCase().includes(q))).sort((a,b)=>sc(b)-sc(a)||tday(a).localeCompare(tday(b))).slice(0,12);
-    g("mpk_l").innerHTML=l.length?l.map(i=>`<button data-id="${esc(i.id)}"><span>${esc(cleanTitle(i).t||i.text)}</span> <span class="mute dsm">${esc(shortDate(tday(i)))}</span></button>`).join(""):`<p class="mute">No tasks match.</p>`};
+    const l=V().filter(i=>JOINABLE.includes(i.kind)&&i.id!==it.id&&!i.sensitive&&(i.kind!=="task"||isOpen(i))&&(!q||String(i.text).toLowerCase().includes(q))).sort((a,b)=>sc(b)-sc(a)||String(idate(b)).localeCompare(String(idate(a)))).slice(0,12);
+    g("mpk_l").innerHTML=l.length?l.map(i=>`<button data-id="${esc(i.id)}"><span>${esc(i.kind==="event"?cleanTitle(i).t:i.text)}</span> <span class="mute dsm">${kindWord(i.kind)} · ${esc(shortDate(idate(i)))}</span></button>`).join(""):`<p class="mute">Nothing matches.</p>`};
   g("mpk_q").oninput=paint;paint();g("mpk_c").onclick=closeModal;
   g("mpk_l").onclick=e=>{const b=e.target.closest("button[data-id]"),o=b&&itemById(b.dataset.id);if(o)openMergeLink(it,o)};g("mpk_q").focus()}
 /* ---------- select tasks, then act on all of them ----------
    More (…) › Select Tasks on a task list turns each row's checkbox into a selection box; a sticky bar (like the Inbox's) acts on
    the selection. S.tsel = {on, ids, key}. Every action offers Undo. */
-const tselOn=()=>!!(S.tsel&&S.tsel.on&&S.view==="list"&&S.arg!=="notes");
+const tselOk=()=>(S.view==="list"&&S.arg!=="notes")||S.view==="daily";
+const tselOn=()=>!!(S.tsel&&S.tsel.on&&tselOk());
 const tselItems=()=>Object.keys((S.tsel&&S.tsel.ids)||{}).map(itemById).filter(i=>i&&i.kind==="task"&&!i.archivedAt);
-function tselShown(){const k=S.tsel&&S.tsel.key;return k?applyFilters(S.base[k]||[],k).filter(i=>i.kind==="task"&&!i.sensitive):[]}
+function tselShown(){if(S.view==="daily")return((S.tsel&&S.tsel.shown)||[]).map(itemById).filter(i=>i&&i.kind==="task"&&!i.sensitive);const k=S.tsel&&S.tsel.key;return k?applyFilters(S.base[k]||[],k).filter(i=>i.kind==="task"&&!i.sensitive):[]}
 function tselToggle(id){const s=S.tsel.ids;if(s[id])delete s[id];else s[id]=true;paintContent()}
 function tselBar(key){S.tsel.key=key;const n=tselItems().length,sh=tselShown(),all=sh.length&&sh.every(i=>S.tsel.ids[i.id]);
   const mi2=(v,l,a,x)=>`<button data-act="tbulk" data-v="${v}"${a!=null?` data-a="${esc(a)}"`:""}${x||""} role="menuitem">${l}</button>`;
@@ -2310,7 +2349,7 @@ function defOrd(i,day){
 const effOrd=(i,day)=>i.ord!=null?i.ord:defOrd(i,day);
 function flowList(items,day){
   const arr=items.slice().sort((a,b)=>effOrd(a,day)-effOrd(b,day)||(a.created||0)-(b.created||0));
-  return`<div class="flowlist" data-day="${day}">`+arr.map(i=>`<div class="flowrow" draggable="true" data-fid="${esc(i.id)}"><span class="grip" title="Drag to reorder">⋮⋮</span><div class="fr">${i.kind==="event"?evRow(i,{noDetail:0}):itemRow(i,{noDrag:1})}</div></div>`).join("")+`</div>`;
+  return`<div class="flowlist" data-day="${day}">`+arr.map(i=>`<div class="flowrow" draggable="true" data-fid="${esc(i.id)}"><span class="grip" title="Drag to reorder">⋮⋮</span><div class="fr">${i.kind==="event"?evRow(i,{noDetail:0,noDrag:1}):itemRow(i,{noDrag:1})}</div></div>`).join("")+`</div>`;
 }
 function layoutBody(c){
   const{evs,evsAll,tasks,done,notes,days}=c;const addBtn=k=>`<button class="lnk" data-act="addin" data-k="${k}">Add</button>`;
@@ -2390,7 +2429,7 @@ function layoutBlocks(c){
   let src=null;
   const rowOf=n=>n&&n.closest?(n.closest(".flowrow")||n.closest(".it[data-id]")):null;
   const idOf=r=>r?(r.dataset.fid||r.dataset.id):null;
-  const taskOf=r=>{const x=r&&itemById(idOf(r));return x&&x.kind==="task"&&!x.sensitive?x:null};
+  const taskOf=r=>{const x=r&&itemById(idOf(r));return x&&JOINABLE.includes(x.kind)&&!x.sensitive?x:null};
   const clear=()=>document.querySelectorAll(".mdrop").forEach(x=>x.classList.remove("mdrop"));
   const mid=(r,e)=>{if(!r.classList.contains("flowrow"))return true;const b=r.getBoundingClientRect(),y=(e.clientY-b.top)/b.height;return y>.25&&y<.75};
   const target=e=>{const r=src&&rowOf(e.target),t=r&&taskOf(r);return t&&t.id!==src.id&&mid(r,e)?{r,t}:null};
@@ -2724,7 +2763,7 @@ function closePanel(){S.panel=null;paintInsp(true)}
 function itemMenu(x){const id=esc(x.id),open=isOpen(x);
   return`<span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">
    ${x.kind==="task"&&!isDocView()?`<button data-act="openfull" data-id="${id}" role="menuitem">Open Full Page<kbd>⌘↩</kbd></button>`:""}
-   ${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${x.kind==="task"?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}
+   ${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${JOINABLE.includes(x.kind)?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}
    <button data-act="sens" data-id="${id}" role="menuitem">${x.sensitive?"Not Sensitive":"Mark as Sensitive"}</button>
    <hr><button data-act="delitem" data-id="${id}" role="menuitem" class="red">Archive</button></div></span>`}
 const kindName=x=>x.kind==="event"?(x.sub==="meeting"||x.transcript||x.summary?"Meeting":"Event"):x.kind==="note"?"Note":"Task";
@@ -2794,7 +2833,7 @@ function paintTop0(){
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
-    +(S.view==="list"&&S.arg!=="notes"?mi("tselect","Select Tasks",tselOn()):"")
+    +(tselOk()?mi("tselect","Select Tasks",tselOn()):"")
     +mi("mdmode","Show raw Markdown",S.mdMode==="markdown")
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
@@ -3019,7 +3058,7 @@ document.addEventListener("click",async e=>{
     case"imglinkrm":{e.stopPropagation();const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m){m.links=(m.links||[]).filter(x=>x!==el.dataset.eid);if(m.parent===el.dataset.eid)m.parent="";upsertLocal("imgs",m);await save("imgs",m);paintContent()}break}
     case"imgredesc":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m){toast("Describing…");try{const b=await (await fetch(imgSrc(m))).blob();m.desc="";await describeImage(m,b)}catch(x){}paintContent()}break}
     case"imgdl":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m)imgDownload(m);break}
-    case"tselect":S.tsel=tselOn()?null:{on:true,ids:{},key:"list-"+S.arg};paintContent();break;
+    case"tselect":S.tsel=tselOn()?null:{on:true,ids:{},key:S.view==="daily"?"daily":"list-"+S.arg};paintContent();break;
     case"tbulk":await tselBulk(el.dataset.v,el.dataset.a);break;
     case"tbulkday":openBulkDay();break;
     case"mlink":{const x=itemById(el.dataset.id);if(x)openMergePick(x);break}
@@ -4974,7 +5013,7 @@ document.addEventListener("click",e=>{
 })();
 /* the app's functions, for the assistant's commands (src/commands.ts) */
 window.tabulaBridge={S,V:()=>V(),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
-  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,
+  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,
   get SPHERES(){return SPHERES},DEFAULT_SPHERE,
   openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};
 /* once, on an iPhone or iPad in Safari (not installed): how to install the app to the home screen */
