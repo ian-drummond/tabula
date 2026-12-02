@@ -3,6 +3,7 @@ One line per decision, newest first. Rules the code must follow go in AGENTS.md;
 
 | Date | Decision | Detail |
 |---|---|---|
+| 2026-12-02 | Tags step 4 reshaped: items keep `sphere` and `colls` as the record (too many direct writers for a copied `tags` field to stay right); `tagsOf` always reads them and an item's `tags` only adds groups. People carry tags instead of area and type for sphere guessing; the one-time move downloads a full JSON backup first and does nothing if that fails. | `docs/product/plan-tags.md` |
 | 2026-12-02 | Tags step 3: sphere keywords, calendar names and email domains are signals on tags (seeded from the old code rules by sphere position; learned on confirm; editable). Spheres have a "What it means" the AI reads. AI answers are matched by exact value, name or path. The Shows & Movies special case is keywords on that collection ("season" dropped: it caught "flu season"). | `docs/product/plan-tags.md` |
 | 2026-12-02 | The item editor's Sphere select and Collections row become one Tags row with the shared picker. Fixed: the picker's search field cancelled every keystroke (its key handler returned false). | `docs/DESIGN.md` › Mentions |
 | 2026-12-02 | `#` in text links a tag by id (`#[Name](tag:id)`) and files the item; links show the current name. Auto-tagging no longer redraws the page while you type (it used to steal focus when a collection's name was typed). The `@` and `#` pickers replace the text back to the trigger character, not a length remembered from when the picker opened. | `docs/DESIGN.md` › Mentions |

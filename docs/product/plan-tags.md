@@ -234,7 +234,14 @@ built from the app's existing pieces: the header bar, standard rows, Select and 
    keywords on that collection. Left for step 4: a person's area and Work/Personal type (they become people's tags), and the
    `sphType` name rule. Original plan: Prompts use the catalog; answers are checked against it; signals replace the keyword regexes, the
    calendar and domain maps, and the person areas.
-4. **Migration (backup first).** Export a full backup automatically, then:
+4. **Done 2026-12-02, reshaped. People carry tags; items keep their fields.** Writing a copy of every item's sphere and collections
+   into a `tags` field would go stale, because dozens of places still write `sphere` and `colls` directly. So those two fields stay
+   the record (`tagsOf` always reads them) and an item's own `tags` holds only what they can't (a group, another branch). People
+   got real tags: Library › Tags offers once to tag people from their area (a full JSON backup downloads first and nothing changes
+   if it doesn't; Family, Friends and Church become groups under Personal; Undo; the old area stays). A person's tags now decide
+   their sphere in capture and calendar guessing, and the AI's roster shows them. Left: organizations' tags; moving the last
+   direct `sphere`/`colls` writers behind one function, after which items can store tags alone. Original plan:
+ Export a full backup automatically, then:
    - write `tags` on items, proposals, saved views, drafts and people;
    - keep collection ids as tag ids, so `@[…](coll:id)` mentions still work;
    - move `meta/colors` and `meta/maint` signals onto the tags.
@@ -257,4 +264,4 @@ Roughly: steps 1, 2b and 3 are the large ones; 2 is medium; 4 to 6 are small but
 6. **Library › Tags** is the page's name.
 7. **Status, list, priority and mine-or-others stay fields.**
 
-Step 1 (the read layer) and the first part of step 2 (tag store and tag manager) are built. Next: step 4, the migration (backup first).
+Step 1 (the read layer) and the first part of step 2 (tag store and tag manager) are built. Next: organizations' tags, then step 5 (one writer for item tags, then cleanup).

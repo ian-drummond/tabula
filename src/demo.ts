@@ -32,8 +32,8 @@ function seed(): Record<string, Data[]> {
       { id: "n2", kind: "note", text: "A quiet morning walk", detail: "Walked to the pond before anyone was up. I want more mornings like this.", date: day(-1), sphere: P, people: [], events: [], colls: [], created: now, journal: true },
     ],
     people: [
-      { id: "p1", name: "Sam Rivera", first: "Sam", last: "Rivera", rel: "friend" },
-      { id: "p2", name: "Priya Shah", first: "Priya", last: "Shah", rel: "colleague", company: "Gordon College" },
+      { id: "p1", name: "Sam Rivera", first: "Sam", last: "Rivera", rel: "friend", area: "Friends" },
+      { id: "p2", name: "Priya Shah", first: "Priya", last: "Shah", rel: "colleague", company: "Gordon College", area: "Gordon College" },
       { id: "p3", name: "Jordan Lee", first: "Jordan", last: "Lee", ignored: true },
     ],
     colls: [{ id: "c1", name: "Garden" }, { id: "c2", name: "Reading" }, { id: "c3", name: "Summer trip" }, { id: "c4", name: "Camping" }],
