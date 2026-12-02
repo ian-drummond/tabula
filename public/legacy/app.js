@@ -493,7 +493,7 @@ function listMenu(it,el){const cur=listOf(it);
   chipPop(el,copt("next","Next Action",cur==="next")+copt("waiting","Waiting For",cur==="waiting")+copt("someday","Someday",cur==="someday"),async v=>{
     if(v===cur)return;const prev={list:it.list,due:it.due,date:it.date,dueKind:it.dueKind,monthly:it.monthly};setList(it,v);if(!it.due){delete it.dueKind;delete it.monthly}await saveItem(it);
     toastUndo((v==="next"?"Back to next actions":v==="waiting"?"Waiting for":"Someday")+": "+String(it.text||"").slice(0,40),async()=>{for(const f of ["list","due","date","dueKind","monthly"])if(prev[f]===undefined)delete it[f];else it[f]=prev[f];await saveItem(it)})})}
-document.addEventListener("mousedown",e=>{if(!(e.target.closest&&e.target.closest("#durm,[data-act=durpick],[data-act=chipdue],[data-act=chiplist]")))closeDurMenu()});
+document.addEventListener("mousedown",e=>{if(!(e.target.closest&&e.target.closest("#durm,[data-act=durpick],[data-act=chipdue],[data-act=chiplist],[data-act=wrmore]")))closeDurMenu()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDurMenu()});
 window.addEventListener("scroll",e=>{if(!(e.target&&e.target.closest&&e.target.closest("#durm")))closeDurMenu()},true);
 function itemRow(it,o){
@@ -998,23 +998,49 @@ function clar(p,tab){
    `<input type='date' data-act='pfield' data-f='date' value='${esc(it.date||p.date||'')}'>`+
    `<select data-act='pfield' data-f='sphere'>${sphereOpts(it.sphere||DEFAULT_SPHERE)}</select></div>`;
 }
-function wrRow(i,btns,meta){return `<div class='it' data-id='${esc(i.id)}'><span class='chk' data-act='cycle' data-tip='Mark complete'></span><div class='mid'><div class='ttl'><span data-act='edit'>${esc(i.text)}</span>${i.star?`<span class='star prio' title='Priority'>${ic('bang')}</span>`:''}</div><div class='dt'>${meta}</div><div class='row' style='gap:var(--s1);margin-top:var(--s1)'>${btns}</div></div></div>`}
+function wrRow(i,btns,meta){return `<div class='it' data-id='${esc(i.id)}'><span class='chk' data-act='cycle' data-tip='Mark complete'></span><div class='mid'><div class='ttl'><span data-act='edit'>${esc(i.text)}</span>${i.star?`<span class='star prio' title='Priority'>${ic('bang')}</span>`:''}</div><div class='dt'>${meta}</div><div class='pc-acts wr-acts'>${btns}</div></div></div>`}
+/* weekly review rows: one main action, one quiet one, the rest in a … menu (the same popover as the row chips); every action has Undo.
+   On a Waiting for task the due day is the day to check back. */
+const WR_MORE={
+  loose:[["tomorrow","Tomorrow"],["week","This Week"],["nextweek","Next Week"],["date"],["wait","Waiting For"],["some","Someday"],["drop","Drop"]],
+  wait:[["tomorrow","Check Back Tomorrow"],["checknext","Check Back Next Week"],["date"],["next","Do It Myself"],["drop","Drop"]],
+  some:[["tomorrow","Do Tomorrow"],["week","This Week"],["date"],["done","Complete"],["drop","Drop"]]};
+function wrMore(it,el,step){
+  const html=(WR_MORE[step]||[]).map(([v,l])=>v==="date"?`<label class="opt mdate">${step==="wait"?"Check Back On":"Pick a Date"} <input type="date" aria-label="Pick a date"></label>`:copt(v,l,false,v==="drop"?"red":"")).join("");
+  chipPop(el,html,v=>wrApply(it,v))}
+async function wrApply(it,v){
+  const t=today(),nm=String(it.text||"").slice(0,40),prev=JSON.parse(JSON.stringify(it)),waiting=listOf(it)==="waiting";
+  const back=async()=>{for(const k of Object.keys(it))if(!(k in prev))delete it[k];Object.assign(it,prev);await saveItem(it)};
+  const day=v==="tomorrow"?addDays(t,1):v==="checknext"?nextMon():v.startsWith("d:")?v.slice(2):null;let msg="";
+  if(v==="done"){it.status="done";it.doneAt=localIso();msg="Completed"}
+  else if(v==="drop"){it.status="dropped";it.droppedOn=t;msg="Dropped"}
+  else if(v==="chase"){setDue(it,"day",addDays(t,7));it.chased=(it.chased||0)+1;msg="Chased. Check back "+shortDate(it.due)}
+  else if(v==="next"){setList(it,"next");msg="Moved to Next actions"}
+  else if(v==="wait"){setList(it,"waiting");msg="Waiting for. Check back "+shortDate(it.due)}
+  else if(v==="some"){setList(it,"someday");delete it.dueKind;delete it.monthly;msg="Moved to Someday"}
+  else if(v==="today"){if(listOf(it)==="someday")setList(it,"next");await migrate(it,t,true);msg="Moved to today"}
+  else if(day&&waiting){setDue(it,"day",day);msg="Check back "+shortDate(day)}
+  else if(day){if(listOf(it)==="someday")setList(it,"next");await migrate(it,day,true);msg="Moved to "+shortDate(day)}
+  else if(v==="week"||v==="nextweek"){if(listOf(it)==="someday")setList(it,"next");const d=DT.periodFrom("week",t,v==="week"?0:1);setDue(it,"week",d);msg="Due "+DT.periodLabel("week",d,t).toLowerCase()}
+  else return;
+  await saveItem(it);toastUndo(msg+": "+nm,back)}
 function pageWeekly(){
-  const td=today(),open=V().filter(isOpen),nb=(v,l,c)=>`<button data-act='wr' data-v='${v}' ${c?`class='${c}'`:''}>${l}</button>`;
+  const td=today(),open=V().filter(isOpen),nb=(v,l,c,tip)=>`<button type='button' data-act='wr' data-v='${v}'${c?` class='${c}'`:''}${tip?` title='${tip}'`:''}>${l}</button>`,
+    mb=step=>`<button type='button' class='tbi' data-act='wrmore' data-step='${step}' title='More' aria-label='More actions' aria-haspopup='menu'>${ic('more')}</button>`;
   const inbox=inboxNew().length;
   const loose=open.filter(i=>listOf(i)==='next'&&(overdue(i)||(carriedN(i)-(i.carryAck||0))>=3)).sort((a,b)=>carriedN(b)-carriedN(a)||tday(a).localeCompare(tday(b)));
   const wait=open.filter(i=>listOf(i)==='waiting').sort((a,b)=>loggedOf(a).localeCompare(loggedOf(b)));
   const some=V().filter(i=>i.kind==='task'&&(i.status||'open')==='open'&&i.list==='someday').sort((a,b)=>(a.created||0)-(b.created||0));
   const a1=addDays(td,1),a2=addDays(td,7);
   const aT=open.filter(i=>{const d=tday(i);return d>=a1&&d<=a2}).length,aE=V().filter(i=>i.kind==='event'&&i.date>=a1&&i.date<=a2).length;
-  const hd=(n,t,c,ok)=>`<h2>${ok?'✅':n+'.'} ${t} <span class='c'>${c}</span></h2>`;
+  const hd=(n,t,c,ok)=>`<h2>${ok?`<span class='wrok' title='Done'>${ic('check')}</span>`:n+'.'} ${t} <span class='c'>${c}</span></h2>`;
   const more=(arr,k,go)=>arr.length>k?`<p class='mute'>+${arr.length-k} more · <a class='acc' data-go='${go}' style='cursor:pointer'>see all</a></p>`:'';
   const lw=S.lastWeekly?ymd(new Date(S.lastWeekly.at)):'';
   let h=`<p class='mute' style='margin:0 0 6px'>${lw?'Last review '+esc(shortDate(lw))+' ('+agoDays(lw)+' days ago).':'No review recorded yet.'} Work top to bottom. Each step ticks itself off as you clear it.</p>`;
   h+=`<div class='panel'>${hd(1,'Clear the Inbox',inbox,!inbox)}${inbox?`<p class='mute'>${inbox} item${inbox>1?'s':''} waiting to be confirmed, snoozed or dismissed.</p><button class='pri' data-go='review'>Open Inbox</button>`:`<p class='mute'>Inbox is clear.</p>`}</div>`;
-  h+=`<div class='panel'>${hd(2,'Loose ends: overdue or migrated 3+ times',loose.length,!loose.length)}<p class='mute' style='margin:0 0 4px'>For each one: do it, move it to Waiting for, park it as Someday, or drop it.</p>${loose.slice(0,12).map(i=>wrRow(i,nb('today','Do today')+nb('tomorrow','Tomorrow')+nb('week','This week')+nb('nextmon','Next Mon')+nb('nextweek','Next week')+nb('date','Pick date…')+nb('wait','Waiting')+nb('some','Someday')+nb('drop','Drop','warn'),(overdue(i)?'Overdue · '+esc(shortDate(tday(i))):'')+((carriedN(i)-(i.carryAck||0))>=3?(overdue(i)?' · ':'')+'Moved '+carriedN(i)+'×':''))).join('')||`<p class='mute'>Nothing stuck.</p>`}${more(loose,12,'list:overdue')}</div>`;
-  h+=`<div class='panel'>${hd(3,'Waiting for: chase or close',wait.length,!wait.length)}${wait.slice(0,15).map(i=>wrRow(i,nb('chase','Chased, check in 1 week')+nb('tomorrow','Check tomorrow')+nb('nextweek','Check next week')+nb('date','Pick date…')+nb('done','Got it')+nb('next','Back to Next')+nb('drop','Drop','warn'),'waiting '+agoDays(loggedOf(i))+' days'+((i.people||[]).length?' · '+esc((i.people||[]).map(pname).join(', ')):'')+' · check back '+esc(shortDate(tday(i))))).join('')||`<p class='mute'>Nothing waiting.</p>`}${more(wait,15,'list:lwait')}</div>`;
-  h+=`<div class='panel'>${hd(4,'Skim Someday/Maybe',some.length,!some.length)}${some.length?`<p class='mute' style='margin:0 0 4px'>Oldest first. Make one a next action if it is time, or drop it.</p>`:''}${some.slice(0,8).map(i=>wrRow(i,nb('next','Make next action')+nb('tomorrow','Do tomorrow')+nb('week','This week')+nb('date','Pick date…')+nb('drop','Drop','warn'),'parked '+agoDays(i.created?ymd(new Date(i.created)):i.date)+' days')).join('')||`<p class='mute'>Nothing parked.</p>`}${more(some,8,'list:lsome')}</div>`;
+  h+=`<div class='panel'>${hd(2,'Loose ends: overdue or migrated 3+ times',loose.length,!loose.length)}<p class='mute' style='margin:0 0 4px'>For each one: do it, move it to Waiting for, park it as Someday, or drop it.</p>${loose.slice(0,12).map(i=>wrRow(i,nb('today','Do Today','pri')+nb('done','Complete','','Already done: mark it complete')+mb('loose'),(overdue(i)?'Overdue · '+esc(shortDate(tday(i))):'')+((carriedN(i)-(i.carryAck||0))>=3?(overdue(i)?' · ':'')+'Moved '+carriedN(i)+'×':''))).join('')||`<p class='mute'>Nothing stuck.</p>`}${more(loose,12,'list:overdue')}</div>`;
+  h+=`<div class='panel'>${hd(3,'Waiting for: chase or close',wait.length,!wait.length)}${wait.slice(0,15).map(i=>wrRow(i,nb('done','Complete','pri','They did it: mark it complete')+nb('chase','Chased','','You nudged them: check back in a week')+mb('wait'),'waiting '+agoDays(loggedOf(i))+' days'+((i.people||[]).length?' · '+esc((i.people||[]).map(pname).join(', ')):'')+' · check back '+esc(shortDate(tday(i))))).join('')||`<p class='mute'>Nothing waiting.</p>`}${more(wait,15,'list:lwait')}</div>`;
+  h+=`<div class='panel'>${hd(4,'Skim Someday/Maybe',some.length,!some.length)}${some.length?`<p class='mute' style='margin:0 0 4px'>Oldest first. Make one a next action if it is time, or drop it.</p>`:''}${some.slice(0,8).map(i=>wrRow(i,nb('next','Make Next Action','pri','Bring it back to your Next actions')+mb('some'),'parked '+agoDays(i.created?ymd(new Date(i.created)):i.date)+' days')).join('')||`<p class='mute'>Nothing parked.</p>`}${more(some,8,'list:lsome')}</div>`;
   h+=`<div class='panel'>${hd(5,'Look ahead','',false)}<p class='mute'>Next 7 days: ${aT} task${aT===1?'':'s'} and ${aE} event${aE===1?'':'s'}.</p><button data-act='wrahead'>See next week</button></div>`;
   { const sw=maintCats().length,sg=sweepSuggestions().length; h+=`<div class='panel'><h2>Sweeps <span class='c'>${sw}</span></h2><p class='mute'>${sw?sw+' regular review'+(sw>1?'s have':' has')+' items waiting.':'Nothing waiting.'}${sg?' '+sg+' suggestion'+(sg>1?'s':'')+' from the app.':''}</p><button data-go='sweeps'>Open Sweeps</button></div>` }
   h+=`<div class='panel'><h2>Finish</h2><p class='mute'>Mark the review done so the reminder resets for a week.</p><button class='pri' data-act='wrdone'>Finish review</button></div>`;
@@ -4044,11 +4070,8 @@ document.addEventListener("click",async e=>{
     case"psnzgo":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){const v=el.dataset.v,to=v==="tom"?addDays(today(),1):v==="mon"?nextMon():addDays(today(),7);p.status="snoozed";p.snoozeUntil=to;await save("props",p);S.snzFor=null;toast("Snoozed until "+shortDate(to));render()}break}
     case"prest":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){p.status="pending";delete p.snoozeUntil;await save("props",p);render()}break}
     case"isweep":runSweep();break;
-    case'wr':if(it){const v=el.dataset.v,t=today();
-      if(['tomorrow','week','nextmon','nextweek','date'].includes(v)){let d=v==='tomorrow'?addDays(t,1):v==='week'?addDays(weekStart(t),6):v==='nextmon'?nextMon():v==='nextweek'?addDays(weekStart(t),13):null;
-        if(v==='date'){const r=await askText('Reschedule to (YYYY-MM-DD)',addDays(t,1));if(r===null)break;if(!/^\d{4}-\d\d-\d\d$/.test(r.trim())){toast('Use the form YYYY-MM-DD');break}d=r.trim()}
-        if(it.list==='someday'||it.list==='waiting'&&v!=='tomorrow'&&v!=='nextweek'&&v!=='date')setList(it,'next');it.due=d;await saveItem(it);toast('Moved to '+shortDate(d));break}
-      if(v==='today'){await migrate(it,today(),true);render()}else{if(v==='wait')setList(it,'waiting');else if(v==='some')setList(it,'someday');else if(v==='next')setList(it,'next');else if(v==='drop'){it.status='dropped';it.droppedOn=today()}else if(v==='done'){it.status='done';it.doneAt=localIso()}else if(v==='chase'){it.due=addDays(today(),7);it.chased=(it.chased||0)+1}await saveItem(it)}}break;
+    case'wr':if(it)await wrApply(it,el.dataset.v);break;
+    case'wrmore':e.stopPropagation();if(it){if(document.getElementById("durm"))closeDurMenu();else wrMore(it,el,el.dataset.step)}break;
     case'attt':S.attOpen=!S.attOpen;paintContent();break;
     case'wrdone':{S.lastWeekly={at:Date.now()};try{await S.db.doc('meta/weekly').set(S.lastWeekly)}catch(x){}toast('Weekly review done');render();break}
     case'wrahead':S.range='next';location.hash='#day:'+today();break;
