@@ -45,6 +45,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - CHANGELOG.md.
 
 ## 4. Open questions for the owner
+0. Tags proposal (`docs/product/plan-tags.md`): one tag object for spheres and collections, with kinds and nesting. Seven decisions at
+   the end of that file; nothing is built until they are answered.
 1. Backup repo name.
 2. What to do with the `deep` model tier.
 3. Evernote: connect it, or leave it.
