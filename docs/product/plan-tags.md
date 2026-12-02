@@ -1,7 +1,7 @@
 # Proposal: one tag object for spheres, collections and more
 
-Status: **proposal, waiting on the owner** (2026-12-02; revised the same day: any depth, rules on any tag, shortcuts, the tag
-manager). Nothing here is built. Answers to the questions at the end decide the
+Status: **approved 2026-12-02** (all decisions below); not built yet. Revised the same day: any depth, rules on any tag,
+shortcuts, the tag manager. Nothing here is built. Answers to the questions at the end decide the
 design; then it ships in the small steps under "Rollout".
 
 ## The idea in one paragraph
@@ -114,7 +114,7 @@ rejected:
 Research backs this up: almost every app uses a single tree, and Tana, which allows more, warns against overusing it. An item can
 already carry several tags, which covers most of what a second parent would add.
 
-Example tree from your data. The Work/Personal level is new and optional; you choose it.
+The tree the owner chose:
 
 ```
 Spheres            (one per item, default Personal, colored dot, in the sidebar)
@@ -125,6 +125,8 @@ Spheres            (one per item, default Personal, colored dot, in the sidebar)
     Asbury Grove
     Core Homeschool Learning
     Family
+    Friends
+    Church
 Collections        (many per item, chips)
   Journal          (system: long captures land here)
   Shows & Movies
@@ -235,15 +237,15 @@ built from the app's existing pieces: the header bar, standard rows, Select and 
 
 Roughly: steps 1, 2b and 3 are the large ones; 2 is medium; 4 to 6 are small but need care.
 
-## Decisions for the owner
+## Decisions (all settled 2026-12-02)
 
-1. ~~Kinds~~ **Decided 2026-12-02:** no kinds. Any depth; rules on any tag; one home per tag plus shortcuts (not several
-   parents); a full tag manager with drag and drop and multi-select.
-2. **Spheres stay one per item?** Recommended: yes by default, changeable on the Spheres tag. Most items belong to one part of life.
-   Many-per-item branches cover the rest.
-3. **The tree:** add Work and Personal as parents (as drawn above)? And where do Family, Friends and Church go? They are person
-   areas today.
-4. **People and organizations get tags** (replacing area and Work/Personal type)? Recommended: yes.
-5. **`#` in text** opens the tag picker? Recommended: yes. `@` stays for people and items.
-6. **Library name:** "Tags", or keep "Collections" for the page and call the object a tag only in Settings? Recommended: "Tags".
-7. **Status, list, priority and mine-or-others stay fields?** Recommended: yes.
+1. **No kinds.** Any depth; rules on any tag; one home per tag plus shortcuts (not several parents); a full tag manager with
+   drag and drop and multi-select.
+2. **Spheres stay one per item** by default, changeable on the Spheres tag.
+3. **The tree:** Work › Veracross, Gordon College; Personal › Asbury Grove, Core Homeschool Learning, Family, Friends, Church.
+4. **People and organizations get tags**, replacing a person's area and Work/Personal type.
+5. **`#` in text opens the tag picker**; `@` stays for people and items.
+6. **Library › Tags** is the page's name.
+7. **Status, list, priority and mine-or-others stay fields.**
+
+Next: rollout step 1 (the read layer), which changes no data.
