@@ -7,6 +7,9 @@ The one living status file. Rewrite at the end of every session that changes cod
 - **Changed 2026-12-05 (owner: finish the rename):** exports no longer say Tabula: the backup file's label is `second-thoughts-backup` and Markdown headers use `second-thoughts:`. Older backups still import. No visible "Tabula" is left in the app; the deliberate internal leftovers are listed in `docs/decisions.md`.
 - **Fixed 2026-12-05 (owner: clicking an event opened an empty page saying "Tag not found"):** since the tag pages went in
   (2026-12-02), a person's or an event's full page was sent to the tag page. Both open again. Checked in demo mode.
+- **Landed 2026-12-05 (from the 2026-12-02 editing overhaul):** organizations have the edit mode (Name, Type, Notes; replaces
+  Set Type… and Rename…; a rename also updates people's organization history); New person and New collection are short sheets that
+  open the new page; the People review form uses the stacked fields. Demo data has an organization (Gordon College).
 - **Built 2026-12-05, newest (owner: "reapply the notion of apple app to the desktop version"):** a macOS layer for the desktop:
   Finder-style sidebar, quiet toolbar, list pages without the boxed panel (scope bar, filled search, inset hairlines), People as rows,
   flat boxes on hubs, macOS colours on Classic. Checked in Chromium at 1440×900, light and dark, on demo data: Today, Tasks, Events,

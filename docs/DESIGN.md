@@ -272,7 +272,8 @@ Sensitive and Archive.
 ## Editing objects
 
 Added after the owner found the person editor in the side panel too busy (labels beside fields in a narrow panel, nine
-controls per organization). Applies to people and collections now, and to organizations and events as they move over.
+controls per organization). Applies to people, organizations and collections. Tasks, notes and events keep their own editing
+(a side panel for tasks, inline properties on a full page for notes and events), so they have no edit mode.
 
 - **Edit happens on the object's own page.** Edit turns the page's details into a form in the same place; the related items
   stay below it. The top bar swaps New for **Cancel** and **Done** (Done is the one primary button). Esc cancels. Nothing saves
@@ -289,6 +290,12 @@ controls per organization). Applies to people and collections now, and to organi
   A remove icon (×, with a tooltip) sits at the right. "+ Add Organization" ends the list.
 - **Rare and destructive actions stay in the More (…) menu**, never in the form: Merge Into…, This Is Me, Archive… (red).
 - The photo is changed from the avatar at the top of the form (Add Photo or Change Photo under it).
+- **An organization** has Name, Type (free text with suggestions) and Notes. Edit replaces the old Set Type… and Rename… menu items.
+  Renaming updates the name wherever a person lists the organization, including their history.
+- **New person** and **New collection** are short sheets with the few fields you always know (a person: first and last name, type,
+  relationship, how I know them, email, phone). They open the new page, where Edit adds the rest.
+- **People review** uses the same stacked fields, with Preferred and Other Names folded behind one link; highlighted fields are the
+  ones that need a look.
 
 ## Merging and linking
 
