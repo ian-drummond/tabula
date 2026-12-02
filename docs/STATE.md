@@ -23,6 +23,9 @@ The one living status file. Rewrite at the end of every session that changes cod
   - **Weekly review rows redone** (owner: "gross… big buttons with no differentiation"; "Got it" read as "I understand"): one
     tinted main action, one quiet one, a … menu with an inline date picker, Undo on each (`wrApply`, `wrMore`). "Got it" is now
     Complete; "Back to Next" is Do It Myself; the typed YYYY-MM-DD prompt is gone. Done steps show a check icon, not an emoji.
+  - **Follow up ▾ chip** (owner: "there's not a clear action to take"): on a Waiting for row it opens "Did they do it?" with
+    the answers spelled out; the separate Chased link is gone. Drag to link or merge was already built (owner asked again; it
+    works on Today and the lists, not on touch screens or on item, tag and person pages; offered press-and-hold and more pages).
   - Built by three subagents in parallel worktrees and merged here; checked in demo mode (desktop; phone for parts). 121 tests.
 - **Earlier the same day (all merged):** Inbox cards grouped by source (#58); tags redesign (spheres are a field with their own
   page `#tags:spheres`, tags have no fixed top level, every tag has a full page `#tag:<id>` with views and settings, icons and

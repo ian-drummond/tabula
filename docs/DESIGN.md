@@ -345,7 +345,9 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   trailing date or thumbnail. Hover actions appear on hover only.
 - **Chips on a row edit their own field.** Clicking a task's due chip (the pill, "Overdue · …", "This week") opens a small
   popover: Today, Tomorrow, This Week, Next Week, This Month, Pick a Date, Go to That Day, No Due Date. Clicking the Waiting or
-  someday chip offers Next Action, Waiting For, Someday. The duration pill works the same way. Each change has Undo. Clicking the
+  someday chip offers Next Action, Waiting For, Someday. The orange **Follow up ▾** chip on a Waiting for task asks "Did they do
+  it?" and answers with Yes: Complete; Not yet, I nudged them: Chased; Not yet: Check Back Tomorrow; Check Back On; I'll Do It
+  Myself; No Longer Needed: Drop (the same actions as the weekly review). The duration pill works the same way. Each change has Undo. Clicking the
   title still opens the full editor. The hover bar covers the right-hand pill, so it carries a copy of it at its start.
 - **Right-click a row** (or the … menu) for the item menu: the same actions as the selection bar, applied to that one item (the
   code reuses the bulk actions; see AGENTS.md).
