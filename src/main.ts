@@ -9,6 +9,7 @@ import { installDemo } from "./demo";
 import * as commands from "./commands";
 import * as tags from "./tags";
 import * as convert from "./convert";
+import * as attention from "./attention";
 import { Conversation } from "./assistant";
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
@@ -17,6 +18,8 @@ import { Conversation } from "./assistant";
 (window as unknown as { tabulaTags: unknown }).tabulaTags = tags;
 // converting an item to another kind (src/convert.ts)
 (window as unknown as { tabulaConvert: unknown }).tabulaConvert = convert;
+// attention tiles, priority cap and the Waiting for follow-up rule (src/attention.ts)
+(window as unknown as { tabulaAttention: unknown }).tabulaAttention = attention;
 
 // development only: /?demo opens the app on made-up sample data, with no sign-in (see src/demo.ts)
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");

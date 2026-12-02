@@ -855,6 +855,14 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
 .att-i:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .att-i.on{background:var(--fill)}
 .att-rev{margin:-6px 0 14px}
+.atns{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:var(--s2)}
+.atn{display:flex;align-items:center;gap:var(--s3);text-align:left;padding:var(--s2) var(--s3);border-radius:var(--r3);background:var(--surface2);box-shadow:none;border:0;color:var(--ink);min-height:var(--tap,44px)}
+.atn:hover{background:var(--fill)}
+.atn-n{font-size:var(--t-title);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;min-width:1ch;text-align:center}
+.atn-t{display:flex;flex-direction:column;min-width:0}.atn-t b{font-weight:600;font-size:var(--t-small)}.atn-t .mute{font-size:var(--t-label)}
+.atn.urgent .atn-n{color:var(--red)}.atn.warn .atn-n{color:var(--orange)}
+.cb.fu{color:var(--orange);background:color-mix(in srgb,var(--orange) 14%,transparent)}
+.fuc{font-size:var(--t-label)}
 /* every list: Search · Filter · View, rows on demand, active filters as chips */
 .ctlp,#content .ctlp{background:var(--surface);border:1px solid var(--sep);border-radius:var(--r3);box-shadow:var(--sh1);padding:var(--s1) var(--s4);margin:var(--s2) 0 var(--s3)}
 .ctlh{display:flex;align-items:center;gap:6px}
