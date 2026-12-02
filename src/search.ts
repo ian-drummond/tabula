@@ -36,7 +36,7 @@ export const PAGES: PageEntry[] = [
   { id: "people", label: "People", hash: "#people", alt: "contacts" },
   { id: "events", label: "Events", hash: "#events", alt: "calendar meetings" },
   { id: "tags", label: "Tags", hash: "#tags", alt: "collections" },
-  { id: "spheres", label: "Spheres", hash: "#tags", alt: "work personal areas" },
+  { id: "spheres", label: "Spheres", hash: "#tags:spheres", alt: "work personal areas" },
   { id: "images", label: "Images", hash: "#images", alt: "photos pictures" },
   { id: "archived", label: "Archived", hash: "#archived" },
   { id: "report", label: "Task Report", hash: "#report" },
