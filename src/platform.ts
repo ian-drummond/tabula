@@ -157,7 +157,7 @@ async function callAI(prompt: string, o: SampleOpts = {}) {
   if (error) { const e = new Error(error.message || "AI call failed") as Error & { code?: string }; e.code = "ai_error"; throw e; }
   return { text: String((data as { text?: string })?.text || "") };
 }
-function firstJson(t: string): unknown {
+export function firstJson(t: string): unknown {
   const s = t.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
   const a = s.search(/[[{]/);
   if (a < 0) return null;
