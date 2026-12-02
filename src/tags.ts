@@ -27,7 +27,11 @@ export type Tag = {
   archived?: boolean;
   order?: number;
   legacy?: { sphere?: string; coll?: string }; // where it lives today (read layer only)
+  group?: boolean; // a tag that only organizes others (Work, Personal); items are filed under it from step 4
 };
+/* stored in the `tags` collection: where a tag sits (parent, order) and anything the old data can't hold. For a sphere or a
+   collection the record only places it; a group tag lives entirely here. */
+export type TagRec = { id: string; parent?: string | null; order?: number; name?: string; branch?: string; group?: boolean; color?: string; icon?: string; deletedAt?: number };
 export type Catalog = {
   tags: Tag[];
   byId: Map<string, Tag>;
@@ -48,7 +52,7 @@ export const slug = (s: string) => String(s).toLowerCase().normalize("NFKD").rep
 export const sphereTagId = (s: string) => "sph:" + slug(sphereName(s));
 
 /* the catalog, from today's data */
-export function buildCatalog(o: { spheres: string[]; colls: Coll[]; archColls?: Coll[]; defaultSphere: string; colors?: Record<string, string> }): Catalog {
+export function buildCatalog(o: { spheres: string[]; colls: Coll[]; archColls?: Coll[]; defaultSphere: string; colors?: Record<string, string>; records?: TagRec[] }): Catalog {
   const tags: Tag[] = [
     { id: ROOT_SPHERES, name: "Spheres", parent: null, order: 0,
       rules: { perItem: "one", required: true, default: sphereTagId(o.defaultSphere), show: { sidebar: true, rowDot: true, todayGroup: true }, ai: "pick-one" } },
@@ -67,13 +71,37 @@ export function buildCatalog(o: { spheres: string[]; colls: Coll[]; archColls?: 
   };
   o.colls.forEach((c) => addColl(c, false));
   (o.archColls || []).forEach((c) => addColl(c, true));
+  // stored records: group tags first, then placements (parent and order) for every tag
+  const recs = (o.records || []).filter((r) => r && r.id && !r.deletedAt && r.id !== ROOT_SPHERES && r.id !== ROOT_COLLS);
+  for (const r of recs) if (r.group && !tags.some((t) => t.id === r.id)) {
+    const branch = r.branch === ROOT_SPHERES ? ROOT_SPHERES : ROOT_COLLS;
+    tags.push({ id: r.id, name: r.name || "Untitled", parent: branch, group: true, color: r.color, icon: r.icon, order: r.order });
+  }
   const byId = new Map(tags.map((t) => [t.id, t]));
+  const branchOf = (id: string) => { let x = byId.get(id); const seen = new Set<string>(); while (x && x.parent && !seen.has(x.id)) { seen.add(x.id); x = byId.get(x.parent); } return x ? x.id : id; };
+  for (const r of recs) {
+    const t = byId.get(r.id);
+    if (!t) continue;
+    if (r.order !== undefined) t.order = r.order;
+    if (r.color) t.color = r.color;
+    if (r.icon) t.icon = r.icon;
+    if (r.parent === undefined || r.parent === t.parent) continue;
+    // a tag stays in its branch, and never goes inside itself
+    const home = branchOf(t.id), to = r.parent ? byId.get(r.parent) : null;
+    if (!to || branchOf(to.id) !== home || to.id === t.id) continue;
+    const old = t.parent;
+    t.parent = to.id;
+    const seen = new Set<string>([t.id]);
+    let x: Tag | undefined = to;
+    while (x && x.parent) { if (seen.has(x.parent)) { t.parent = old; break; } seen.add(x.id); x = byId.get(x.parent); }
+  }
   const children = new Map<string | null, string[]>();
   for (const t of tags) {
     const p = t.parent && byId.has(t.parent) ? t.parent : null;
     if (!children.has(p)) children.set(p, []);
     children.get(p)!.push(t.id);
   }
+  for (const ids of children.values()) ids.sort((a, b) => ((byId.get(a)!.order ?? 1e15) - (byId.get(b)!.order ?? 1e15)) || byId.get(a)!.name.localeCompare(byId.get(b)!.name));
   return { tags, byId, children, bySphere, defaultSphere: o.defaultSphere };
 }
 
@@ -166,4 +194,36 @@ export function catalogText(cat: Catalog): string {
   };
   for (const r of cat.children.get(null) || []) walk(r, 0);
   return lines.join("\n");
+}
+
+/* how many items carry each tag, counting the tags below it (an item counts once per tag) */
+export function counts(items: Item[], cat: Catalog): Map<string, number> {
+  const n = new Map<string, number>();
+  for (const it of items) {
+    const hit = new Set<string>();
+    for (const t of tagsOf(it, cat)) if (cat.byId.has(t)) { hit.add(t); ancestors(t, cat).forEach((a) => hit.add(a)); }
+    hit.forEach((t) => n.set(t, (n.get(t) || 0) + 1));
+  }
+  return n;
+}
+
+/* can this tag move under that one? null if yes, else why not (in words for the owner) */
+export function moveProblem(id: string, into: string, cat: Catalog): string | null {
+  const t = cat.byId.get(id), to = cat.byId.get(into);
+  if (!t || !to) return "That tag no longer exists.";
+  if (!t.parent) return "Spheres and Collections stay at the top.";
+  if (id === into || descendants(id, cat).has(into)) return "A tag can't go inside itself.";
+  if (rootOf(id, cat) !== rootOf(into, cat)) return "For now a tag stays in its own branch (Spheres or Collections). Moving between branches comes with the next tags update.";
+  return null;
+}
+/* the records to save when a tag moves inside another (at the end) or next to one (before or after it) */
+export function placeRecords(id: string, target: string, where: "inside" | "before" | "after", cat: Catalog): TagRec[] | string {
+  const parent = where === "inside" ? target : cat.byId.get(target)?.parent;
+  if (!parent) return "Spheres and Collections stay at the top.";
+  const why = moveProblem(id, parent, cat);
+  if (why) return why;
+  const sibs = (cat.children.get(parent) || []).filter((x) => x !== id);
+  const at = where === "inside" ? sibs.length : sibs.indexOf(target) + (where === "after" ? 1 : 0);
+  sibs.splice(Math.max(0, at), 0, id);
+  return sibs.map((x, i) => ({ id: x, parent, order: i }));
 }

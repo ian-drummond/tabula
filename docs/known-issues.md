@@ -20,6 +20,9 @@ Remove a line when fixed.
 - A collection row's … menu (Merge With…, Archive) appears on hover; on a phone use Select Collections or the collection
   page's More menu.
 
+- Tags: group tags (Work, Hobbies…) only organize the tree until the migration; an item can't be filed under a group yet. Tags
+  stay inside their branch (Spheres or Collections). The sidebar's Spheres list is still flat.
+
 ## Phone and assistant (built 2026-12-01, `docs/product/plan-mobile-and-assistant.md`)
 - Nothing from that day has run on a real iPhone or against the live data; it was checked in a phone-sized browser on demo data.
 - Dictation: iPhone Safari rarely marks results final; the app now keeps interim text at Stop. If it still fails, the fallback is

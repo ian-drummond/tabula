@@ -41,7 +41,7 @@ const ICON={
  chevd:'<path d="m4 6 4 4 4-4"/>',
  mic:'<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.6a4.5 4.5 0 0 0 9 0M8 12.1v2.1"/>'
 };
-Object.assign(ICON,{selbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/>',swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2 4h3.5M8.5 4H14M2 8h7.5M12.5 8H14M2 12h1.5M6.5 12H14"/><circle cx="7" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
+Object.assign(ICON,{tag:'<path d="M2.5 3.2v4.1l6.2 6.2a1 1 0 0 0 1.4 0l3.4-3.4a1 1 0 0 0 0-1.4L7.3 2.5H3.2a.7.7 0 0 0-.7.7z"/><circle cx="5.4" cy="5.4" r="1"/>',selbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/>',swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2 4h3.5M8.5 4H14M2 8h7.5M12.5 8H14M2 12h1.5M6.5 12H14"/><circle cx="7" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
 function ic(n,c){return`<svg class="ic${c?" "+c:""}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]||""}</svg>`}
 function sphLabel(sp){return`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>${esc(sphName(sp))}`}
 function sphName(sp){return String(sp).replace(/^[\p{Extended_Pictographic}️‍\s]+/u,"")||String(sp)}
@@ -76,7 +76,7 @@ function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;re
 function initials(n){const p=String(n).trim().split(/\s+/);return((p[0]||"?")[0]+(p.length>1?p[p.length-1][0]:"")).toUpperCase()}
 function avatar(n,cls){return`<i class="av ${cls||""}" style="background:hsl(${hue(n)} 50% 42%)">${esc(initials(n))}</i>`}
 /* ---------- data layer ---------- */
-const COLS={caps:"caps",imgs:"imgs",orgs:"orgs",items:"items",people:"people",events:"events",colls:"colls",props:"props",views:"views"};
+const COLS={caps:"caps",imgs:"imgs",orgs:"orgs",items:"items",people:"people",events:"events",colls:"colls",props:"props",views:"views",tags:"tags"};
 function ref(c,id){return S.db.doc(c+"/"+id)}
 /* A save is tried twice. If it still fails, the screen goes back to what is really stored and says so (roadmap 1.3). */
 async function save(c,obj){if(!S.db){toast("Database not available");return false}
@@ -86,7 +86,7 @@ async function save(c,obj){if(!S.db){toast("Database not available");return fals
     try{const d=await ref(c,obj.id).get();const a=S[c];if(Array.isArray(a)){const i=a.findIndex(x=>x.id===obj.id);if(d.exists){const o={id:obj.id,...d.data()};if(i<0)a.push(o);else a[i]=o}else if(i>=0)a.splice(i,1);if(c==="items")S._m=null;render()}}catch(_){}
     return false}}}
 async function del(c,id){try{await ref(c,id).delete()}catch(e){toast("Delete failed ("+(navigator.onLine===false?"no connection":"error")+")")}}
-function upsertLocal(c,obj){if(c==="items")S._m=null;if(c==="colls")S._tc=null;if((c==="people"||c==="colls")){const ak="arch_"+c;S[ak]=(S[ak]||[]).filter(x=>x.id!==obj.id);if(obj.archivedAt){S[c]=S[c].filter(x=>x.id!==obj.id);S[ak].push(obj);return}}const a=S[c];const i=a.findIndex(x=>x.id===obj.id);if(i<0)a.push(obj);else a[i]=obj}
+function upsertLocal(c,obj){if(c==="items")S._m=null;if(c==="colls"||c==="tags")S._tc=null;if(!S[c])S[c]=[];if((c==="people"||c==="colls")){const ak="arch_"+c;S[ak]=(S[ak]||[]).filter(x=>x.id!==obj.id);if(obj.archivedAt){S[c]=S[c].filter(x=>x.id!==obj.id);S[ak].push(obj);return}}const a=S[c];const i=a.findIndex(x=>x.id===obj.id);if(i<0)a.push(obj);else a[i]=obj}
 async function saveItem(it){fixTime(it);if(!it.loggedAt&&!it.logged&&it.created&&Date.now()-it.created<60000)it.loggedAt=localIso();it.people=it.people||[];it.events=it.events||[];it.colls=it.colls||[];it.updated=Date.now();upsertLocal("items",it);await save("items",it);render()}
 function subscribe(){
   const timer=setTimeout(()=>{if(!S.ready){S.loadErr="Still waiting for the database… your data may be out of date.";render()}},10000);
@@ -239,7 +239,7 @@ function carriedN(i){return(i.history||[]).length}
 /* tags read layer (src/tags.ts, docs/product/plan-tags.md): spheres and collections read as one kind of tag. The catalog is
    built from SPHERES and colls and rebuilt on each paint or collection change; nothing is stored in the new shape yet. */
 const TG=window.tabulaTags;
-function tagCat(){return S._tc||(S._tc=TG.buildCatalog({spheres:SPHERES,colls:S.colls,archColls:S.arch_colls||[],defaultSphere:DEFAULT_SPHERE,colors:S.colors||{}}))}
+function tagCat(){return S._tc||(S._tc=TG.buildCatalog({spheres:SPHERES,colls:S.colls,archColls:S.arch_colls||[],defaultSphere:DEFAULT_SPHERE,colors:S.colors||{},records:S.tags||[]}))}
 const tagsOfIt=it=>TG.tagsOf(it,tagCat());
 const collsOfIt=it=>TG.toLegacy(tagsOfIt(it),tagCat()).colls;
 function sphereOfIt(it){const c=tagCat(),t=TG.tagsUnder(it,TG.ROOT_SPHERES,c)[0],x=t&&c.byId.get(t);return(x&&x.legacy&&x.legacy.sphere)||it.sphere||DEFAULT_SPHERE}
@@ -1899,6 +1899,123 @@ function openCollMergePick(id){const me=S.colls.find(c=>c.id===id);if(!me)return
   document.addEventListener("dragover",e=>{if(!src)return;const r=rowOf(e.target),t=cOf(r);if(!t||t.id===src.id){clear();return}e.preventDefault();if(!r.classList.contains("mdrop")){clear();r.classList.add("mdrop")}},true);
   document.addEventListener("drop",e=>{if(!src)return;const t=cOf(rowOf(e.target)),a=src;if(!t||t.id===a.id)return;e.preventDefault();e.stopPropagation();end();openCollMerge([t,a])},true);
   document.addEventListener("dragend",end,true)})();
+/* ---------- Library › Tags: the tag manager (docs/product/plan-tags.md, step 2) ----------
+   One tree for spheres, collections and group tags (Work, Personal…). Drag a tag onto the middle of another to move it inside,
+   onto its top or bottom edge to reorder; Select for Move To… and Merge…. Where a tag sits is stored in `tags` records; items
+   are not touched until the migration (step 4), so a group only organizes for now. */
+const tgKind=t=>t.legacy&&t.legacy.sphere?"Sphere":t.legacy&&t.legacy.coll?"Collection":t.group?"Group":"Branch";
+const tgselOn=()=>!!(S.tgsel&&S.tgsel.on&&S.view==="tags");
+function tgLead(t){if(t.legacy&&t.legacy.sphere)return`<span class="gl"><i class="dot" style="background:${tintFor("sphere:"+t.legacy.sphere)}"></i></span>`;return`<span class="gl">${ic(t.legacy&&t.legacy.coll?"colls":"tag")}</span>`}
+function tgMenu(t){const b=(a,l,x)=>`<button data-act="${a}" data-id="${esc(t.id)}" role="menuitem"${x||""}>${l}</button>`;
+  return`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(t.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">${b("tgmove","Move To…")}${b("tgnew","New Tag Inside…")}${b("tgrename","Rename…")}${t.legacy&&t.legacy.coll?b("cmergewith","Merge With…"):""}${t.group||(t.legacy&&t.legacy.coll)?`<hr>`+b(t.group?"tgdel":"carch",t.group?"Delete Group…":"Archive",' class="red"'):""}</div></span>`}
+function pageTags(){
+  const c=tagCat(),n=TG.counts(V(),c),F=S.tgf=S.tgf||{mode:"tree"},q=(F.q||"").toLowerCase().trim(),sel=tgselOn()?S.tgsel.ids:null;
+  S.tgOpen=S.tgOpen||{};
+  const match=id=>{const t=c.byId.get(id);return!!t&&!t.archived&&(!q||TG.pathOf(id,c).toLowerCase().includes(q))};
+  const shown=id=>match(id)||[...TG.descendants(id,c)].some(match),isOpen_=id=>!!q||S.tgOpen[id]!==false;
+  const rows=[];
+  const walk=(id,d)=>{const t=c.byId.get(id);if(!t||t.archived||!shown(id))return;rows.push([t,d]);if(F.mode==="table"||isOpen_(id))(c.children.get(id)||[]).forEach(k=>walk(k,d+1))};
+  (c.children.get(null)||[]).forEach(r=>walk(r,0));
+  S.tgshown=rows.map(([t])=>t.id).filter(id=>c.byId.get(id).parent);
+  const total=c.tags.filter(t=>t.parent&&!t.archived).length;
+  let h=(sel?tgselBar():"")+`<div class="row"><span class="mute lsub">${total} tags · spheres, collections and groups in one tree</span></div>
+  <div class="ctlp" data-vk="tags"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="tgq" data-q placeholder="Search tags" value="${esc(F.q||"")}" style="width:190px"></div></div>
+  <div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg" role="radiogroup" aria-label="Layout">${[["tree","Tree"],["table","Table"]].map(([v,l])=>`<button data-act="tgmode" data-v="${v}" role="radio" aria-checked="${F.mode===v}" class="${F.mode===v?"on":""}">${l}</button>`).join("")}</div><span class="sp"></span><span class="mute">${S.tgshown.length} of ${total}</span></div></div></div>`;
+  const meta=t=>[t.rules?(t.rules.perItem==="one"?"One per item":"Many per item"):tgKind(t),t.definition?"AI definition":""].filter(Boolean).join(" · ");
+  const chk=t=>`<input type="checkbox" class="tsb" data-act="tgsel" ${sel[t.id]?"checked":""} aria-label="Select ${esc(t.name)}">`;
+  const tail=quietLine([["Archived collections",(S.arch_colls||[]).length,`data-go="archived"`]]);
+  if(!rows.length)return h+`<p class="mute">No tags match.</p>`+tail;
+  const plan=tgTreePlan();
+  if(plan&&!q&&!sel)h+=`<div class="panel"><b>Arrange your spheres?</b><p class="mute dsm" style="margin:var(--s1) 0 var(--s2)">The tree you chose: ${esc(plan.text)}. Nothing about your items changes.</p><div class="row"><button data-act="tgplan">Arrange Them</button><button class="lnk" data-act="tgplanno">Not Now</button></div></div>`;
+  if(F.mode==="table"){
+    const tr=([t])=>`<tr class="tgrow${sel&&t.parent?" selrow"+(sel[t.id]?" picked":""):""}" data-tid="${esc(t.id)}" style="cursor:pointer">${sel?`<td>${t.parent?chk(t):""}</td>`:""}<td data-act="tgopen" data-id="${esc(t.id)}">${t.parent?esc(t.name):`<b>${esc(t.name)}</b>`}</td><td class="mute">${esc(t.parent?TG.pathOf(t.parent,c):"")}</td><td>${esc(tgKind(t))}</td><td>${n.get(t.id)||0}</td><td class="mute">${esc(t.rules?(t.rules.perItem==="one"?"One per item":"Many per item"):"")}</td></tr>`;
+    return h+`<div class="tw"><table><thead><tr>${sel?"<th></th>":""}<th>Name</th><th>Inside</th><th>Type</th><th>Items</th><th>Rule</th></tr></thead><tbody>${rows.map(tr).join("")}</tbody></table></div>`+tail}
+  const row=([t,d])=>{const root=!t.parent,kids=(c.children.get(t.id)||[]).filter(k=>!c.byId.get(k).archived).length,op=isOpen_(t.id);
+    return`<div class="it tgrow${sel&&!root?" selrow"+(sel[t.id]?" picked":""):""}" data-tid="${esc(t.id)}"${DRAGOK&&!sel&&!root?' draggable="true"':""} style="padding-left:calc(var(--s5) * ${d})">${kids?`<button class="lnk tgchev${op?" open":""}" data-act="tgtog" data-id="${esc(t.id)}" aria-label="${op?"Collapse":"Expand"} ${esc(t.name)}" aria-expanded="${op}">${ic("chev")}</button>`:`<span class="tgchev"></span>`}${sel&&!root?chk(t):tgLead(t)}<div class="mid" data-act="tgopen" data-id="${esc(t.id)}" style="cursor:pointer"><div class="ttl">${root?`<b>${esc(t.name)}</b>`:esc(t.name)} <span class="mute">${n.get(t.id)||0}</span></div><div class="mute dsm">${esc(meta(t))}</div></div>${sel||root?"":`<span class="ac">${tgMenu(t)}</span>`}</div>`};
+  return h+`<div class="tgtree">${rows.map(row).join("")}</div>`+tail;
+}
+/* the owner's chosen tree (docs/decisions.md, 2026-12-02), offered once while nothing has been arranged yet */
+function tgTreePlan(){if((S.tags||[]).length||localStorage.getItem("bj_tgplan_no"))return null;const c=tagCat(),f=n=>c.tags.find(t=>t.legacy&&t.legacy.sphere&&t.name.toLowerCase()===n);
+  const work=["veracross","gordon college"].map(f).filter(Boolean),pers=f("personal"),under=["asbury grove","core homeschool learning"].map(f).filter(Boolean);
+  if(!work.length&&!(pers&&under.length))return null;
+  const text=[work.length?"Work › "+work.map(t=>t.name).join(", "):"",pers&&under.length?"Personal › "+under.map(t=>t.name).join(", "):""].filter(Boolean).join("; ");
+  return{text,run:async()=>{const id=uid("t"),recs=[];if(work.length){recs.push({id,group:true,name:"Work",branch:TG.ROOT_SPHERES,parent:TG.ROOT_SPHERES,order:0});work.forEach((t,i)=>recs.push({id:t.id,parent:id,order:i}))}
+    if(pers&&under.length){recs.push({id:pers.id,parent:TG.ROOT_SPHERES,order:1});under.forEach((t,i)=>recs.push({id:t.id,parent:pers.id,order:i}))}
+    await tgSave(recs,"Arranged: "+text+".")}}}
+function tgselBar(){const ids=Object.keys(S.tgsel.ids),n=ids.length,sh=S.tgshown||[],all=sh.length&&sh.every(id=>S.tgsel.ids[id]),c=tagCat(),colls=n>1&&ids.every(id=>{const t=c.byId.get(id);return t&&t.legacy&&t.legacy.coll});
+  return`<div class="panel bulkbar tselbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="tgsall" ${all?"checked":""}> Select all</label><span class="mute">${n?n+" selected":sh.length+" shown"}</span><span class="sp"></span>${n?`<button class="pri" data-act="tgbulk" data-v="move">Move To…</button>${colls?`<button data-act="tgbulk" data-v="merge">Merge…</button>`:""}`:""}<button data-act="tgselect">Cancel</button></div></div>`}
+document.addEventListener("click",e=>{if(!tgselOn())return;const r=e.target.closest&&e.target.closest("#content .tgrow.selrow");if(!r||e.target.closest("a,.menu,[data-act=tgtog]"))return;
+  e.preventDefault();e.stopPropagation();const id=r.dataset.tid;if(S.tgsel.ids[id])delete S.tgsel.ids[id];else S.tgsel.ids[id]=true;paintContent()},true);
+/* save tag records, with one Undo for all of them */
+async function tgSave(recs,label){S.tags=S.tags||[];const was=recs.map(r=>{const o=(S.tags||[]).find(x=>x.id===r.id);return o?JSON.parse(JSON.stringify(o)):{id:r.id,_new:1}});
+  for(const r of recs){const o={...((S.tags||[]).find(x=>x.id===r.id)||{}),...r};upsertLocal("tags",o);await save("tags",o)}
+  S._tc=null;render();
+  if(label)toastUndo(label,async()=>{for(const w of was){if(w._new){S.tags=(S.tags||[]).filter(x=>x.id!==w.id);await del("tags",w.id)}else{upsertLocal("tags",w);await save("tags",w)}}S._tc=null;render()})}
+/* move tags inside another (at the end). Returns false and says why if a move isn't allowed. */
+async function tagMove(ids,dest,how,target){S.tags=S.tags||[];const edge=how&&how!=="inside",before=JSON.parse(JSON.stringify(S.tags));let recs=[];
+  // work out each move on a local copy (later moves see earlier ones), then put the copy back and save for real, so Undo knows what was there
+  for(const id of ids){S._tc=null;const r=TG.placeRecords(id,edge?target:dest,edge?how:"inside",tagCat());
+    if(typeof r==="string"){S.tags=before;S._tc=null;toast(r,6000);return false}
+    r.forEach(x=>upsertLocal("tags",{...(S.tags.find(y=>y.id===x.id)||{}),...x}));recs=recs.filter(x=>!r.some(y=>y.id===x.id)).concat(r)}
+  S.tags=before;S._tc=null;const c=tagCat(),d=c.byId.get(edge?(c.byId.get(target)||{}).parent:dest);
+  await tgSave(recs,(ids.length>1?ids.length+" tags":"“"+((c.byId.get(ids[0])||{}).name||"Tag")+"”")+(edge?" moved.":" moved into “"+(d?d.name:"")+"”."));return true}
+function openTagMove(ids){const c=tagCat(),bad=new Set(ids.flatMap(id=>[id,...TG.descendants(id,c)]));
+  const opts=c.tags.filter(t=>!t.archived&&!bad.has(t.id)&&ids.every(id=>!TG.moveProblem(id,t.id,c)));
+  openModal(`<h3 style="margin-top:0">Move ${ids.length>1?ids.length+" tags":"“"+esc((c.byId.get(ids[0])||{}).name||"")+"”"} into…</h3><input id="tgm_q" placeholder="Search tags" autocomplete="off" style="width:100%"><div id="tgm_l" class="mpk"></div><div class="row"><button id="tgm_c">Cancel</button></div>`);
+  const paint=()=>{const q=g("tgm_q").value.trim().toLowerCase(),l=opts.filter(t=>!q||TG.pathOf(t.id,c).toLowerCase().includes(q)).slice(0,20);
+    g("tgm_l").innerHTML=l.length?l.map(t=>`<button data-id="${esc(t.id)}"><span>${esc(t.name)}</span> <span class="mute dsm">${esc(t.parent?TG.pathOf(t.parent,c):"Top level")}</span></button>`).join(""):`<p class="mute">Nowhere else in this branch to put ${ids.length>1?"them":"it"}.</p>`};
+  g("tgm_q").oninput=paint;paint();g("tgm_c").onclick=closeModal;
+  g("tgm_l").onclick=async e=>{const b=e.target.closest("button[data-id]");if(!b)return;closeModal();if(await tagMove(ids,b.dataset.id)&&S.tgsel)S.tgsel.ids={}};g("tgm_q").focus()}
+/* New tag: a collection, a sphere, or a group that organizes either */
+async function tagCreate(name,parent,type){name=String(name||"").trim();const c=tagCat(),p=c.byId.get(parent)||c.byId.get(TG.ROOT_COLLS),branch=TG.rootOf(p.id,c);
+  if(!name){toast("A tag needs a name.");return null}
+  if(c.tags.some(t=>!t.archived&&t.parent&&t.name.toLowerCase()===name.toLowerCase()&&TG.rootOf(t.id,c)===branch)){toast("There is already a tag called “"+name+"” in "+c.byId.get(branch).name+".");return null}
+  let id;
+  if(type==="group"){id=uid("t");await tgSave([{id,group:true,name,branch,parent:p.id,order:Date.now()}],"Added the group “"+name+"”.");return id}
+  if(branch===TG.ROOT_SPHERES){if(SPHERES.length>=SPH_MAX){toast("You can have up to "+SPH_MAX+" spheres. Use a group to organize them, or a collection.");return null}
+    const sp="🔹 "+name;SPHERES.push(sp);await saveSpheres();id=TG.sphereTagId(sp)}
+  else id=await ensureEntity("colls",name);
+  S._tc=null;if(p.parent)await tgSave([{id,parent:p.id,order:Date.now()}]);else render();
+  toast("Added “"+name+"”.");return id}
+function openNewTag(parent){const c=tagCat(),opts=c.tags.filter(t=>!t.archived&&(!t.parent||t.group||(t.legacy&&(t.legacy.sphere||t.legacy.coll))));
+  const where=parent||TG.ROOT_COLLS;
+  openModal(`<h3 style="margin-top:0">New tag</h3><div class="f"><label for="nt_n">Name</label><input id="nt_n" autocomplete="off">
+  <label for="nt_p">Inside</label><select id="nt_p">${opts.map(t=>`<option value="${esc(t.id)}" ${t.id===where?"selected":""}>${esc(TG.pathOf(t.id,c))}</option>`).join("")}</select>
+  <label>Type</label><div id="nt_t"></div></div><p class="mute dsm" id="nt_h"></p>
+  <div class="row"><button class="pri" id="nt_ok">Add Tag</button><button id="nt_c">Cancel</button></div>`);
+  const types=()=>{const sph=TG.rootOf(g("nt_p").value,c)===TG.ROOT_SPHERES,cur=(document.querySelector('input[name="nt_ty"]:checked')||{}).value||"leaf";
+    g("nt_t").innerHTML=`<div><label><input type="radio" name="nt_ty" value="leaf" ${cur!=="group"?"checked":""}> ${sph?"Sphere (items can be filed in it)":"Collection (items can be filed in it)"}</label></div><div><label><input type="radio" name="nt_ty" value="group" ${cur==="group"?"checked":""}> Group (organizes the tags inside it)</label></div>`;
+    g("nt_h").textContent=sph?"Each item has one sphere. A group, such as Work, gathers spheres so you can see and filter them together.":"An item can be in any number of collections."};
+  types();g("nt_p").onchange=types;g("nt_c").onclick=closeModal;g("nt_n").focus();
+  const go=async()=>{const ty=(document.querySelector('input[name="nt_ty"]:checked')||{}).value;const id=await tagCreate(g("nt_n").value,g("nt_p").value,ty==="group"?"group":"leaf");if(id){closeModal();S.tgOpen=S.tgOpen||{};S.tgOpen[g("nt_p")?g("nt_p").value:""]=true}};
+  g("nt_ok").onclick=go;g("nt_n").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}}}
+async function tagRename(id){const c=tagCat(),t=c.byId.get(id);if(!t)return;
+  if(t.legacy&&t.legacy.sphere){sphereModal("edit");return}
+  const nn=await askText("Rename “"+t.name+"”",t.name);if(!nn||!nn.trim()||nn.trim()===t.name)return;
+  if(t.group){await tgSave([{id,name:nn.trim()}],"Renamed to “"+nn.trim()+"”.");return}
+  const co=S.colls.find(x=>x.id===id);if(co){const was=co.name;co.name=nn.trim();upsertLocal("colls",co);await save("colls",co);render();toastUndo("Renamed to “"+co.name+"”.",async()=>{co.name=was;upsertLocal("colls",co);await save("colls",co);render()})}}
+/* deleting a group keeps what was inside it: those tags move up one level */
+async function tagDeleteGroup(id){const c=tagCat(),t=c.byId.get(id);if(!t||!t.group)return;
+  const kids=c.children.get(id)||[];if(!await ask("Delete the group “"+t.name+"”? "+(kids.length?"The "+kids.length+" tag"+(kids.length>1?"s":"")+" inside move up one level. ":"")+"No items change.","Delete"))return;
+  await tgSave([...kids.map((k,i)=>({id:k,parent:t.parent,order:Date.now()+i})),{id,deletedAt:Date.now()}],"Deleted the group “"+t.name+"”.")}
+function tgOpenTag(id){const c=tagCat(),t=c.byId.get(id);if(!t)return;
+  if(t.legacy&&t.legacy.coll){location.hash="#coll:"+id;return}
+  if(t.id===TG.ROOT_COLLS){location.hash="#colls";return}
+  if(t.legacy&&t.legacy.sphere){const k="list-tasks";S.filt[k]={...(S.filt[k]||{}),sphere:t.legacy.sphere};S.tabs[k]=S.tabs[k]||"Open";if(location.hash==="#list:tasks")route();else location.hash="#list:tasks";return}
+  S.tgOpen=S.tgOpen||{};S.tgOpen[id]=S.tgOpen[id]===false;paintContent()}
+/* drag a tag: the middle of another moves it inside (two collections can also merge); the top or bottom edge reorders */
+(function(){let src=null;const rowOf=n=>n&&n.closest?n.closest("#content .tgrow[data-tid]"):null;
+  const zone=(r,e)=>{const b=r.getBoundingClientRect(),y=(e.clientY-b.top)/b.height;return y<.25?"before":y>.75?"after":"inside"};
+  const clear=()=>document.querySelectorAll(".tgrow.mdrop,.tgrow.tgbefore,.tgrow.tgafter").forEach(x=>x.classList.remove("mdrop","tgbefore","tgafter")),end=()=>{src=null;clear();document.querySelectorAll(".tgrow.dragging").forEach(x=>x.classList.remove("dragging"))};
+  document.addEventListener("dragstart",e=>{const r=rowOf(e.target);if(!r||!r.draggable)return;src=r.dataset.tid;e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",src)}catch(x){}r.classList.add("dragging")},true);
+  document.addEventListener("dragover",e=>{if(!src)return;const r=rowOf(e.target);if(!r||r.dataset.tid===src){clear();return}const c=tagCat(),t=c.byId.get(r.dataset.tid);let z=zone(r,e);if(!t.parent)z="inside";
+    e.preventDefault();const cls=z==="inside"?"mdrop":z==="before"?"tgbefore":"tgafter";if(!r.classList.contains(cls)){clear();r.classList.add(cls)}},true);
+  document.addEventListener("drop",async e=>{if(!src)return;const r=rowOf(e.target);if(!r||r.dataset.tid===src)return;e.preventDefault();e.stopPropagation();const a=src,c=tagCat(),t=c.byId.get(r.dataset.tid);let z=zone(r,e);if(!t.parent)z="inside";end();
+    const ta=c.byId.get(a),both=ta&&ta.legacy&&ta.legacy.coll&&t.legacy&&t.legacy.coll;
+    if(z==="inside"&&both){openModal(`<h3 style="margin-top:0">Move inside or merge?</h3><p class="mute">“${esc(ta.name)}” onto “${esc(t.name)}”. Moving keeps both collections and puts one inside the other. Merging makes them one.</p><div class="row"><button class="pri" id="tgd_in">Move Inside</button><button id="tgd_mg">Merge…</button><button id="tgd_c">Cancel</button></div>`);
+      g("tgd_c").onclick=closeModal;g("tgd_in").onclick=async()=>{closeModal();await tagMove([a],t.id)};g("tgd_mg").onclick=()=>openCollMerge([S.colls.find(x=>x.id===t.id),S.colls.find(x=>x.id===a)].filter(Boolean));return}
+    if(z==="inside")await tagMove([a],t.id);else await tagMove([a],null,z,t.id)},true);
+  document.addEventListener("dragend",end,true)})();
 const PTYPES=["Work","Personal"];
 const ptList=p=>Array.isArray(p&&p.ptype)?p.ptype:[];
 function guessPtype(p){const w=new Set(),pe=new Set(),a=p.area||"";
@@ -2827,7 +2944,7 @@ function pageData(){
   <div class="panel"><h2>Status</h2><p class="mute">${S.items.length} items · ${S.people.length} people · ${S.events.length} events · ${S.colls.length} collections · AI ${S.sample?"on":"off"} · connectors ${S.mcp?"on":"off"} · dictation ${S.dict?"on":"off"}</p></div>`;
 }
 /* ---------- shell: sidebar, header, router ---------- */
-const TITLES={more:"More",img:"Image",images:"Images",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",review:"Inbox",weekly:"Weekly review",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
+const TITLES={more:"More",img:"Image",images:"Images",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Weekly review",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
 function pageTitle(){
   if(S.view==="list")return(LISTS[S.arg]||{}).title||"Tasks";
   if(S.view==="person")return pname(S.arg);if(S.view==="event"||S.view==="obj"){const x=itemById(S.arg);return x?kindName(x):"Item"}if(S.view==="coll")return cname(S.arg);
@@ -2862,7 +2979,7 @@ function navHtml(page){
     h+=lk("#list:notes",ic("notes"),"Notes",T.filter(i=>i.kind==="note").length,on("list","notes"))
       +lk("#people",ic("people"),"People",S.people.length,S.view==="people"||S.view==="person"?"on":"")
       +lk("#events",ic("events"),"Events",T.filter(i=>i.kind==="event").length,S.view==="events"||S.view==="event"?"on":"")
-      +lk("#colls",ic("colls"),"Collections",S.colls.length,S.view==="colls"||S.view==="coll"?"on":"")
+      +lk("#tags",ic("tag"),"Tags",tagCat().tags.filter(t=>t.parent&&!t.archived).length,["tags","colls","coll"].includes(S.view)?"on":"")
       +lk("#images",ic("images"),"Images",S.imgs.length||null,on("images"));
   }
   h+=gh("spheres","Spheres");
@@ -2980,7 +3097,7 @@ function paintTop0(){
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
-    +(tselOk()?mi("tselect","Select "+tselWord(),tselOn()):"")+(S.view==="colls"?mi("cselect","Select Collections",cselOn()):"")
+    +(tselOk()?mi("tselect","Select "+tselWord(),tselOn()):"")+(S.view==="colls"?mi("cselect","Select Collections",cselOn()):"")+(S.view==="tags"?mi("tgselect","Select Tags",tgselOn()):"")
     +mi("mdmode","Show raw Markdown",S.mdMode==="markdown")
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
@@ -3014,7 +3131,7 @@ function paintContent(){
   if(!S.ready&&!S.loadErr)body=`<p class="mute">Loading…</p>`;
   else{
     switch(S.view){case"daily":body=pageDaily();break;case"month":body=pageMonth();break;case"year":body=pageYear();break;
-      case"list":body=pageList(S.arg);break;case"people":body=entityList("person");break;case"events":body=entityList("event");break;case"colls":body=entityList("coll");break;
+      case"list":body=pageList(S.arg);break;case"people":body=entityList("person");break;case"events":body=entityList("event");break;case"colls":body=entityList("coll");break;case"tags":body=pageTags();break;
       case"person":case"event":case"coll":body=pageEntity(S.view);break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;default:body=pageDaily()}
   }
   const st=window.scrollY;
@@ -3058,6 +3175,7 @@ document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.pick
     if(!S.q)return;S.prev=location.hash;location.hash="#search";
     setTimeout(()=>{const n=g("msq");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},60)},300)}
   if(t.dataset.act==="pq"){S.pf=S.pf||{};S.pf.q=t.value;clearTimeout(S.pqt);S.pqt=setTimeout(()=>{const pos=t.selectionStart;paintContent();const n=document.querySelector("[data-act=pq]");if(n){n.focus();n.setSelectionRange(pos,pos)}},200);return}
+  if(t.dataset.act==="tgq"){S.tgf=S.tgf||{};S.tgf.q=t.value;clearTimeout(S.tgqt);S.tgqt=setTimeout(()=>{const pos=t.selectionStart;paintContent();const n=document.querySelector("[data-act=tgq]");if(n){n.focus();n.setSelectionRange(pos,pos)}},200);return}
   if(t.dataset.act==="cq"){S.cf=S.cf||{};S.cf.q=t.value;clearTimeout(S.cqt);S.cqt=setTimeout(()=>{const pos=t.selectionStart;paintContent();const n=document.querySelector("[data-act=cq]");if(n){n.focus();n.setSelectionRange(pos,pos)}},200);return}
   if(t.dataset.act==="evq"){S.ev=S.ev||{};S.ev.q=t.value;paintContent();const n=document.querySelector('[data-act="evq"]');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}return}
   if(t.dataset.act==="fq"){const key=t.closest("[data-vk]").dataset.vk;S.fq[key]=t.value;refreshBody(key)}
@@ -3118,6 +3236,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="pgroup"){S.pf=S.pf||{};S.pf.group=t.value;paintContent();return}
   if(t.dataset.act==="pfsel"){S.pf=S.pf||{};S.pf[t.dataset.k]=t.value;paintContent();return}
   if(t.dataset.act==="cf"){S.cf=S.cf||{};S.cf[t.dataset.k]=t.value;paintContent();return}
+  if(t.dataset.act==="tgsall"&&S.tgsel){(S.tgshown||[]).forEach(id=>{if(t.checked)S.tgsel.ids[id]=true;else delete S.tgsel.ids[id]});paintContent();return}
   if(t.dataset.act==="csall"&&S.csel){(S.cshown||[]).forEach(id=>{if(t.checked)S.csel.ids[id]=true;else delete S.csel.ids[id]});paintContent();return}
   if(t.dataset.act==="psort"){S.pf=S.pf||{};S.pf.sort=t.value;paintContent();return}
   if(!a)return;
@@ -3210,6 +3329,17 @@ document.addEventListener("click",async e=>{
     case"tselect":S.tsel=tselOn()?null:{on:true,ids:{},key:S.view==="daily"?"daily":S.view==="list"?"list-"+S.arg:S.view+S.arg};paintContent();break;
     case"tbulk":await tselBulk(el.dataset.v,el.dataset.a);break;
     case"showstart":S.openStart=el.dataset.id;paintContent();if(S.sel)render();setTimeout(()=>{const n=document.querySelector('.exp[data-xid="'+el.dataset.id+'"] input[data-f="start"]');if(n)n.focus()},50);break;
+    case"tgplan":{const p=tgTreePlan();if(p)await p.run();break}
+    case"tgplanno":localStorage.setItem("bj_tgplan_no","1");paintContent();break;
+    case"tgselect":S.tgsel=tgselOn()?null:{on:true,ids:{}};paintContent();break;
+    case"tgtog":{S.tgOpen=S.tgOpen||{};const k=el.dataset.id;S.tgOpen[k]=S.tgOpen[k]===false;paintContent();break}
+    case"tgopen":if(!tgselOn())tgOpenTag(el.dataset.id);break;
+    case"tgmode":S.tgf=S.tgf||{};S.tgf.mode=el.dataset.v;paintContent();break;
+    case"tgmove":openTagMove([el.dataset.id]);break;
+    case"tgnew":openNewTag(el.dataset.id);break;
+    case"tgrename":await tagRename(el.dataset.id);break;
+    case"tgdel":await tagDeleteGroup(el.dataset.id);break;
+    case"tgbulk":{const ids=Object.keys((S.tgsel&&S.tgsel.ids)||{});if(!ids.length)break;if(el.dataset.v==="move")openTagMove(ids);else if(el.dataset.v==="merge")openCollMerge(ids.map(id=>S.colls.find(c=>c.id===id)).filter(Boolean));break}
     case"cselect":S.csel=cselOn()?null:{on:true,ids:{}};paintContent();break;
     case"cbulk":await cselBulk(el.dataset.v);break;
     case"cmode":S.cf=S.cf||{};S.cf.mode=el.dataset.v;paintContent();break;
@@ -3413,6 +3543,7 @@ function newSpec(){const v=S.view,a=S.arg;
   if(v==="events")return{label:"+ New event",go:()=>openNew("event")};
   if(v==="people")return{label:"+ New person",go:()=>openEntity("person")};
   if(v==="colls")return{label:"+ New collection",go:()=>openEntity("coll")};
+  if(v==="tags")return{label:"+ New tag",go:()=>openNewTag()};
   if(v==="images")return{label:"+ Add images",go:()=>{const i=document.createElement("input");i.type="file";i.accept="image/*";i.multiple=true;i.onchange=async()=>{for(const f of i.files)await addImage(f,"",{});paintContent()};i.click()}};
   if(v==="month"){const ym=a||monthOf(today());return{label:"+ New",go:()=>openNew(undefined,ym===monthOf(today())?today():ym+"-01")}}
   return{label:"+ New",go:()=>openNew()}}
@@ -5146,8 +5277,8 @@ document.addEventListener("click",e=>{
     const fields=fr?[...fr.querySelectorAll("select.pillsel,input.pillsel")]:[];
     const on=fields.filter(x=>x.value);
     /* Select sits beside Filter and View on the page's main list (its twin is More › Select …) */
-    const selAct=S.view==="colls"&&vk==="colls"?"cselect":tselOk()&&S.view!=="daily"&&vk===(S.view==="list"?"list-"+S.arg:S.view+S.arg)?"tselect":null;
-    if(selAct){const on=selAct==="cselect"?cselOn():tselOn(),b=document.createElement("button");b.className="tbtn"+(on?" on":"");b.dataset.act=selAct;b.setAttribute("aria-pressed",String(on));b.title=on?"Stop selecting":"Select several to act on them together";b.setAttribute("aria-label","Select");b.innerHTML=`${ic("selbox")}<span>Select</span>`;head.appendChild(b)}
+    const selAct=S.view==="colls"&&vk==="colls"?"cselect":S.view==="tags"&&vk==="tags"?"tgselect":tselOk()&&S.view!=="daily"&&vk===(S.view==="list"?"list-"+S.arg:S.view+S.arg)?"tselect":null;
+    if(selAct){const on=selAct==="cselect"?cselOn():selAct==="tgselect"?tgselOn():tselOn(),b=document.createElement("button");b.className="tbtn"+(on?" on":"");b.dataset.act=selAct;b.setAttribute("aria-pressed",String(on));b.title=on?"Stop selecting":"Select several to act on them together";b.setAttribute("aria-label","Select");b.innerHTML=`${ic("selbox")}<span>Select</span>`;head.appendChild(b)}
     if(fr){const b=document.createElement("button");b.className="tbtn"+(st.f?" on":"");b.dataset.act="ctlf";b.setAttribute("aria-expanded",String(!!st.f));b.setAttribute("aria-label","Filter");b.title="Filter";b.innerHTML=`${ic("filter")}<span>Filter${on.length?" · "+on.length:""}</span>`;head.appendChild(b)}
     if(vr){const b=document.createElement("button");b.className="tbtn"+(st.v?" on":"");b.dataset.act="ctlv";b.setAttribute("aria-expanded",String(!!st.v));b.setAttribute("aria-label","View");b.title="View";b.innerHTML=`${ic("viewopts")}<span>View</span>`;head.appendChild(b)}
     p.insertBefore(head,p.querySelector(":scope>.ctlr:not(.cshow)"));
@@ -5164,7 +5295,7 @@ document.addEventListener("click",e=>{
 })();
 /* the app's functions, for the assistant's commands (src/commands.ts) */
 window.tabulaBridge={S,V:()=>V(),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
-  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,
+  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,
   get SPHERES(){return SPHERES},DEFAULT_SPHERE,
   openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};
 /* once, on an iPhone or iPad in Safari (not installed): how to install the app to the home screen */
