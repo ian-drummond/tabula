@@ -215,6 +215,15 @@ the sidebar; the Collections page is still there, one click away (the Collection
 - **Needs a look** (a text link with a count under the header bar, shown only when there's something): collections empty for
   a week or more (Archive), collections whose names differ only in case, spacing or a plural (Merge…), and groups with no
   tags and no items (Delete Group…). Each row has Leave, which is remembered on this device.
+- **Branches and Behavior.** The tree's top level holds branches: Spheres, Collections, and any the owner adds (New Tag › Inside:
+  Top level: a new branch, e.g. Context with @home and @computer). Choosing a branch shows **Behavior** in the details panel:
+  Items can have (one of these tags, or any number; Spheres always one), Show in the sidebar (its own heading, two levels deep),
+  Show on rows (a small label after the title on task and note rows), and The AI suggests tags from here (not for Spheres, which
+  the AI always picks). Each change is a toast with Undo. Inside any branch but Spheres, a tag can be set to "one per item" for
+  the tags inside it. A new branch starts as any number, in the sidebar and on rows, AI off. An empty branch can be deleted.
+- **In a branch of the owner's own**, every tag can hold items (New Tag there offers only "Tag"). In the sidebar or the tree,
+  opening one filters Tasks to it; choosing it again in the sidebar clears the filter.
+- **"How tags work"** is a short box at the top of Library › Tags until Got It; the page subtitle then offers it again.
 - **The sidebar's Spheres section follows the tree:** a group that holds spheres (Work) is a quiet row with the tag icon that opens
   Library › Tags with it chosen; the spheres inside it, and spheres inside another sphere, are indented one step. Two levels at
   most, so the sidebar doesn't grow with your data; groups without spheres (Family) and anything deeper stay in the tag manager.
