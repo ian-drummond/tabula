@@ -174,7 +174,7 @@ controls per organization). Applies to people and collections now, and to organi
 
 ## Selecting tasks
 
-- **More (…) › Select Tasks** on a task list (not Notes) turns each row's complete button into a checkbox; a tap anywhere on the
+- **More (…) › Select Tasks** on a task list (not Notes) or on Today (Select all takes the day's open tasks) turns each row's complete button into a checkbox; a tap anywhere on the
   row toggles it. Nothing is added to the page until you ask for it.
 - A **sticky bar** (the Inbox's bulk bar, same component) holds Select all and a count, then **Done** (the one primary button),
   **Move** (Today, Tomorrow, Next Week, Pick a Day…) and **More** (Make or Remove Priority; Next Action, Waiting For, Someday; a

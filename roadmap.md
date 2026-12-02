@@ -27,7 +27,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 6. Phase 4: offline editing (local copy, queued edits, reconnect). The app shell and captures already work offline. Not before 1.4.
 
 ## 3. Not built yet
-- Select mode and drag-to-merge for notes and events, and a task dropped on an event as a link. Select mode on Today.
+- Select mode and drag-to-merge for notes and events, and a task dropped on an event as a link.
 - Editing overhaul, the rest: organizations (fold Set Type… and Rename… into an Edit on the page), events as objects, and the people-review form using the same fields as the person edit mode. Warn before leaving a page with unsaved edits. Approximate "About" (circa) for organization dates.
 - Today blocks: more block types (people to see, meetings summary, priorities), three-column width, saving the block layout to the account instead of the device,.
 - Style review of the rest of the app against the new "Icons over buttons" rule (Collections, Images and the person page still have labelled buttons; some pages still use emoji such as the people-type pills).

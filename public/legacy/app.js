@@ -381,7 +381,7 @@ function itemRow(it,o){
   const full=S.detailMode==="all"&&!open;
   const acs0=`<span class="ac"><button class="lnk" data-act="popout" title="Open full page">⧉</button><button class="lnk" data-act="edit" title="Open">✎</button></span>`;
   if(it.sensitive&&!(open&&S.reveal[it.id]))return maskRow(it,lead,acs0);
-  const sr=tselOn()&&k==="task"&&!o.noDrag;
+  const sr=tselOn()&&k==="task";
   return`<div class="it ${k==="task"?st:""}${S.sel===it.id?" sel":""}${sr?" selrow"+(S.tsel.ids[it.id]?" picked":""):""}" data-id="${esc(it.id)}"${DRAGOK&&k==="task"&&!it.sensitive&&!o.noDrag&&!sr?' draggable="true"':""}>${sr?`<input type="checkbox" class="tsb" data-act="tsel" ${S.tsel.ids[it.id]?"checked":""} aria-label="Select this task">`:lead}
    <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">🔒 </span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${left}${car}${lbadge(it)}${onEv}</div>
     ${full?detailHtml(it):""}
@@ -904,6 +904,7 @@ function pageDaily(){
     x:`${S.range==="day"?prioChip(d):""}<button class="tbtn${S.attOpen?" on":""}" data-act="attopen" aria-expanded="${!!S.attOpen}" title="Things that need you">Review${nrev?` · ${nrev}`:""}</button><button class="tbtn${vOpen?" on":""}" data-act="dayview" aria-expanded="${vOpen}">${ic("viewopts")}<span>View</span></button>`},
    {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:`<button class="lnk" data-go="review">Inbox${inboxNew().length?" ("+inboxNew().length+")":""}</button>`}]);
   h+=attStrip(d,props.length)+(S.prioOpen&&S.range==="day"?prioPanel(d):"");
+  if(tselOn()){S.tsel.shown=tasks.map(i=>i.id);h+=tselBar("daily")}
   const blank=S.range==="day"&&d===today()&&!S.addIn&&!(evsAll.length+tasks.length+done.length+notes.length);
   /* empty Today: the tagline, and the three sections collapsed to one line each; Add opens the full layout */
   const lb=blank?`<p class="empty">${esc(BR().tagline)}</p><div class="panel blank">${[["Events","event"],["Tasks","task"],["Notes &amp; ideas","note"]].map(([l,k])=>`<h2>${l} <span class="c">0</span><span class="sp"></span><button class="lnk" data-act="addin" data-k="${k}">Add</button></h2>`).join("")}</div>`:layoutBody({evs,evsAll,tasks,done,notes,days});
@@ -1399,9 +1400,10 @@ function openMergePick(it){
 /* ---------- select tasks, then act on all of them ----------
    More (…) › Select Tasks on a task list turns each row's checkbox into a selection box; a sticky bar (like the Inbox's) acts on
    the selection. S.tsel = {on, ids, key}. Every action offers Undo. */
-const tselOn=()=>!!(S.tsel&&S.tsel.on&&S.view==="list"&&S.arg!=="notes");
+const tselOk=()=>(S.view==="list"&&S.arg!=="notes")||S.view==="daily";
+const tselOn=()=>!!(S.tsel&&S.tsel.on&&tselOk());
 const tselItems=()=>Object.keys((S.tsel&&S.tsel.ids)||{}).map(itemById).filter(i=>i&&i.kind==="task"&&!i.archivedAt);
-function tselShown(){const k=S.tsel&&S.tsel.key;return k?applyFilters(S.base[k]||[],k).filter(i=>i.kind==="task"&&!i.sensitive):[]}
+function tselShown(){if(S.view==="daily")return((S.tsel&&S.tsel.shown)||[]).map(itemById).filter(i=>i&&i.kind==="task"&&!i.sensitive);const k=S.tsel&&S.tsel.key;return k?applyFilters(S.base[k]||[],k).filter(i=>i.kind==="task"&&!i.sensitive):[]}
 function tselToggle(id){const s=S.tsel.ids;if(s[id])delete s[id];else s[id]=true;paintContent()}
 function tselBar(key){S.tsel.key=key;const n=tselItems().length,sh=tselShown(),all=sh.length&&sh.every(i=>S.tsel.ids[i.id]);
   const mi2=(v,l,a,x)=>`<button data-act="tbulk" data-v="${v}"${a!=null?` data-a="${esc(a)}"`:""}${x||""} role="menuitem">${l}</button>`;
@@ -2794,7 +2796,7 @@ function paintTop0(){
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
-    +(S.view==="list"&&S.arg!=="notes"?mi("tselect","Select Tasks",tselOn()):"")
+    +(tselOk()?mi("tselect","Select Tasks",tselOn()):"")
     +mi("mdmode","Show raw Markdown",S.mdMode==="markdown")
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
@@ -3019,7 +3021,7 @@ document.addEventListener("click",async e=>{
     case"imglinkrm":{e.stopPropagation();const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m){m.links=(m.links||[]).filter(x=>x!==el.dataset.eid);if(m.parent===el.dataset.eid)m.parent="";upsertLocal("imgs",m);await save("imgs",m);paintContent()}break}
     case"imgredesc":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m){toast("Describing…");try{const b=await (await fetch(imgSrc(m))).blob();m.desc="";await describeImage(m,b)}catch(x){}paintContent()}break}
     case"imgdl":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m)imgDownload(m);break}
-    case"tselect":S.tsel=tselOn()?null:{on:true,ids:{},key:"list-"+S.arg};paintContent();break;
+    case"tselect":S.tsel=tselOn()?null:{on:true,ids:{},key:S.view==="daily"?"daily":"list-"+S.arg};paintContent();break;
     case"tbulk":await tselBulk(el.dataset.v,el.dataset.a);break;
     case"tbulkday":openBulkDay();break;
     case"mlink":{const x=itemById(el.dataset.id);if(x)openMergePick(x);break}
