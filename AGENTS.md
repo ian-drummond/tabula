@@ -39,6 +39,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   `window.tabulaBridge`.
 - Deletes are soft (`deleted_at`); never erase a row directly except the 30-day clean-up of deleted rows.
 - The app never connects to Veracross systems or apps. Veracross as a sphere is ordinary data: no special rules for it.
+- Spheres and collections are read through the tags layer (`src/tags.ts`, handed to the legacy app as `window.tabulaTags`):
+  in `app.js` use `tagCat()`, `tagsOfIt(it)`, `sphereOfIt(it)` and `collsOfIt(it)`, not `it.sphere` or `it.colls`, in new code. The
+  plan is `docs/product/plan-tags.md`.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process

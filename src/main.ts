@@ -7,10 +7,13 @@ import { logoMarkSvg } from "./components/logo";
 import { APP_NAME, APP_SLUG, TAGLINE } from "./brand";
 import { installDemo } from "./demo";
 import * as commands from "./commands";
+import * as tags from "./tags";
 import { Conversation } from "./assistant";
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
 (window as unknown as { tabulaAssistant: unknown }).tabulaAssistant = { ...commands, Conversation };
+// the tags read layer (docs/product/plan-tags.md), for the legacy app; set before the app's script loads
+(window as unknown as { tabulaTags: unknown }).tabulaTags = tags;
 
 // development only: /?demo opens the app on made-up sample data, with no sign-in (see src/demo.ts)
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");

@@ -3,6 +3,7 @@ One line per decision, newest first. Rules the code must follow go in AGENTS.md;
 
 | Date | Decision | Detail |
 |---|---|---|
+| 2026-12-02 | Tags step 1: a typed read layer in `src/tags.ts`, handed to the legacy app before it loads. Spheres get ids `sph:<slug>`; collections keep their ids; two branches, Spheres (one per item) and Collections (many). New code reads tags through it. | `docs/product/plan-tags.md` |
 | 2026-12-02 | Tags proposal approved: spheres one per item; tree Work › Veracross, Gordon College and Personal › Asbury Grove, Core Homeschool Learning, Family, Friends, Church; people and organizations carry tags (replacing area and Work/Personal type); `#` opens the tag picker; Library › Tags; status, list, priority and mine-or-others stay fields. | `docs/product/plan-tags.md` |
 | 2026-12-02 | Tags proposal, first decision: no separate "kinds"; tags nest to any depth and any tag can carry rules for its branch. Each tag has one home plus optional shortcuts (no multiple parents: conflicting rules, double counts, ambiguous paths). Library › Tags becomes a full tag manager (Tree, Columns, Map, Table; drag and drop; multi-select). | `docs/product/plan-tags.md` |
 | 2026-12-02 | Select gets a visible button in the header bar (beside Filter and View) on every list with selectable rows; the More menu item stays as its twin. Owner couldn't find it in the menu. On a phone, Select, Filter and View show as icons. Collections also get a Table layout. | `docs/DESIGN.md` › Selecting items |

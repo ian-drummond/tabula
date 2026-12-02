@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { COMMANDS, exec, undo, preview, tools, byId, type Bridge } from "./commands";
+import { buildCatalog } from "./tags";
 
 const T = "2026-12-01";
 function fakeApp(): Bridge {
@@ -38,6 +39,16 @@ describe("commands", () => {
     const r = await exec("search_items", { status: "overdue" }, app);
     expect((r.data as { items: { id: string }[] }).items.map((i) => i.id)).toEqual(["a"]);
     expect(r.undoable).toBe(false);
+  });
+
+  it("searches by tag (a sphere by name, or a whole branch) and reports items' tags", async () => {
+    app.tagCat = () => buildCatalog({ spheres: app.SPHERES, colls: [], defaultSphere: app.DEFAULT_SPHERE });
+    const ids = async (tag: string) => ((await exec("search_items", { tag }, app)).data as { items: { id: string }[] }).items.map((i) => i.id).sort();
+    expect(await ids("Veracross")).toEqual(["b"]);
+    expect(await ids("Spheres")).toEqual(["a", "b", "c"]); // the branch includes every sphere; c defaults to Personal
+    const r = await exec("search_items", { tag: "Veracross" }, app);
+    expect((r.data as { items: { tags: string[] }[] }).items[0].tags).toEqual(["Veracross"]);
+    await expect(exec("search_items", { tag: "Nope" }, app)).rejects.toThrow("No tag named Nope");
   });
 
   it("completes a task, and Undo puts it back", async () => {
