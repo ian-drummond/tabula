@@ -11,6 +11,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Add the permission rule that lets Claude merge without being blocked (Claude cannot edit its own permissions): in
   `.claude/settings.json`, `"permissions": {"allow": ["Bash(gh api repos/ian-drummond/tabula/pulls *)", "Bash(gh api -X PUT repos/ian-drummond/tabula/pulls/*/merge *)"]}`.
 - Remove wrong person tags made before 2026-12-01's name fix (e.g. Don on notes that say "don't"): hover the link, then the unlink icon.
+- Redeploy the assistant after 2026-12-02 (streaming answers): `supabase functions deploy assistant`.
 - In the Supabase SQL editor, run `supabase/migrations/20261201000000_ai_usage.sql` (the daily AI counter). The assistant refuses to run
   until it exists; the `ai` function just skips its cap.
 - Deploy the functions: `supabase functions deploy assistant`, `supabase functions deploy ai`, `supabase functions deploy capture-in`.
@@ -21,7 +22,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 ## 2. Next product work (in order)
 1. Phase 0: the README's preview URL still names the old Vercel project (`tabula-git-…`); rename the Vercel project, then the URL.
 4. 2.3 migrations tracked with `supabase/config.toml`; 2.4 Dependabot.
-5. Assistant: stream answers; commands for people, organizations, collections, Find More and meeting summaries; server-side
+5. Assistant: commands for Find More and meeting summaries; server-side
    transcription if Safari dictation stays unreliable (needs a speech service and key: owner's call).
 6. Phase 4: offline editing (local copy, queued edits, reconnect). The app shell and captures already work offline. 1.4 (two devices) is done, so this can start.
 

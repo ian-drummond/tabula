@@ -1,8 +1,8 @@
 # Plan: a phone design language, one assistant, and capture drafts
 
 Status: **approved 2026-12-01 (all recommended answers) and built the same day**, pull request #25. Built: A1 to A5, B1 to B5,
-C1 to C8, C10, C11 and part of C9 (People), D1 to D5, E1 to E6 and part of E7 (format, sweep). Not yet: streaming answers, more
-commands (E7, E8), the Inbox half sheet, the rest of C9. What is left is in `roadmap.md`; what is untested is in `docs/known-issues.md`. Written 2026-12-01 from the owner's
+C1 to C8, C10, C11 and part of C9 (People), D1 to D5, E1 to E6 and part of E7 (format, sweep). Streaming answers and the people,
+organization and collection commands (E7, E8) were added 2026-12-02. Not yet: Find More and meeting-summary commands, the Inbox half sheet, the rest of C9. What is left is in `roadmap.md`; what is untested is in `docs/known-issues.md`. Written 2026-12-01 from the owner's
 iPhone screenshots, the tasks the owner dictated that morning, and a read of the whole app
 (`public/legacy/app.js`, `index.html`, `src/platform.ts`, `supabase/functions/ai`).
 

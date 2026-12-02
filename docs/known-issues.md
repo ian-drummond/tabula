@@ -71,3 +71,4 @@ Remove a line when fixed.
 - Converting a calendar event to a task or note keeps its title and day, so the next calendar pull still recognises it and doesn't re-propose it. A task converted from an event has no time (the time is kept aside in `was.event`).
 - Two devices: settings records (`meta/…`) are still last-write-wins, and a field both devices changed keeps the later save's value (the toast's Undo restores the other). The catch-up after waking fetches at most 10,000 changed records.
 - "Needs a look" Leave is stored per device (localStorage), so another device may show the same suggestion again.
+- Streaming answers are untested against the live function (it needs redeploying). If streaming fails before any text arrives, the plain retry counts against the daily cap a second time.
