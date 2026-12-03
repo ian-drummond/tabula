@@ -19,7 +19,7 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
 ## Layout and navigation
 
 - **Sidebar** has four fixed sections that don't grow with your data: Today, Inbox and Review at the top;
-  Lists (Tasks, Next actions, Waiting for, Someday, saved lists); Library (Notes, People, Events, Tags,
+  Lists (Tasks, Next actions, Waiting for, Someday, saved lists); Library (Notes, Documents, People, Events, Tags,
   Images); Spheres (each opens Tasks filtered to that sphere). Individual people, events and collections belong
   on their Library pages, not in the sidebar. A Settings menu at the foot holds Appearance, Capture, Planning (working hours),
   Assistant, Account, Data & export, Archived and Task report.
@@ -90,7 +90,8 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 
 Anything set aside (done, dropped, dismissed, snoozed, confirmed, filed for you, ignored, archived) never gets a tab, a section or
 a sidebar row. The list it came from ends with one quiet line of counts (`quietLine()`); zero counts are left out. Tapping a count
-shows those items, with a back link to the list. Inbox shows New only; Tasks shows Open only.
+shows those items, with a back link to the list. Inbox shows New only; Tasks shows Open only. On the Data page, **Not tracked** is
+a folded panel (heading, count and a chevron; closed by default, the choice kept on the device); the list shows only when opened.
 
 ## Object pages, sweeps and suggestions
 
@@ -249,6 +250,31 @@ one catalog (`src/tags.ts`); collections are stored as tags.
 - **Sidebar:** Spheres (with the … to their page), then **Tags**: each tag set to Show in the sidebar, with the tags inside it one
   step in. Lists don't show tag labels on rows (owner, 2026-12-02).
 - Commands: `move_tag`, `create_tag`, `merge_collections`.
+
+## Documents (Library › Documents, `#list:documents`)
+
+Owner, 2026-12-03: a document is an item kind that keeps a link to a file or page held elsewhere (Google Drive or anything else) and,
+later, its stripped-down text. Plan: `docs/product/plan-documents.md`.
+
+- **The page is the standard list** (header bar with Search, Select, Filter and View; rows are standard rows). The top bar's New
+  says **+ New document** and asks for a link in the usual small ask bar. A row's lead is the document icon; after the title a
+  small chip names the source ("Google Doc", "Drive file", the site's name) and opens the link in a new tab.
+- **Drop a link anywhere in the app** and it becomes a document (the page shows an accent outline while a link is over it);
+  **paste** one on the Documents page. A dragged link brings its own text, which becomes the title; otherwise the title is made from
+  the address. A file already saved is never added twice (a Drive file is the same file by any address). A drag that started inside
+  the app is never read, and a file dragged in from the computer still attaches to the item it lands on.
+- **Drop a file** (Word, PDF, web page or text) anywhere outside an item and it becomes a document; on the Documents page any file
+  does, pictures included. The More (…) menu there has **Add Document From File…**. The text is read in the browser and saved in the
+  item's Details (so search finds it); the original is kept in the app's storage only when Settings says files are stored in the app.
+  If nothing can be read and the original is not kept, nothing is added and a toast says why.
+- **Saved text:** a link's page is read when the document is added (a short "Reading…" toast, then "N words saved" with Undo). A
+  document's page has a quiet line under its tokens: how many words were saved and when, or why none were, with **Read Text Again**.
+  Text the owner has edited is never replaced.
+- **A document's page** shows the link first among the property tokens; Details has Type (Task, Event, Note, Document), the link
+  with Change Link…, and "Added" for its day. Convert to and from the other kinds is in the … menu and the selection bar; the link
+  is put aside and comes back.
+- Documents are not part of Today, the day pages or the task-and-event reviews (duplicate and "mentioned event" sweeps look at tasks
+  and events only).
 
 ## Collections
 

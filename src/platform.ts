@@ -421,6 +421,14 @@ const google = {
 };
 (window as unknown as { tabulaGoogle: typeof google }).tabulaGoogle = google;
 
+/* ---------- fetching a web page for a document (Edge Function `fetch-doc`, which only fetches; src/docText.ts reads it) ---------- */
+async function fetchDoc(url: string) {
+  const { data, error } = await supabase.functions.invoke("fetch-doc", { body: { url } });
+  if (error) return { ok: false, reason: "network" };
+  return data as { ok: boolean; reason?: string; finalUrl?: string; contentType?: string; text?: string; base64?: string; truncated?: boolean };
+}
+(window as unknown as { tabulaFetchDoc: typeof fetchDoc }).tabulaFetchDoc = fetchDoc;
+
 /* Calendar and mail for the app's existing "connector" hooks (S.mcp): same shape as an MCP client,
    backed by the `google` Edge Function. Servers named here are what the app looks for. */
 async function gcall(body: Record<string, unknown>) {

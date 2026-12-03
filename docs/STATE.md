@@ -1,5 +1,5 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-02.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-03.
 
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
@@ -45,8 +45,17 @@ so don't bring it up again unless they ask.
 1. Owner tries today's work on the live app and the iPhone (roadmap §5). Fix what testing finds.
 2. Small leftovers from today (roadmap §3): cap and Inbox-seen sync across devices, Export on a phone, due periods in AI capture.
 3. Migrations tracked (2.3), Dependabot (2.4); assistant commands for Find More and meeting summaries.
-4. People as a story (roadmap §3), LinkedIn export import, Drive upload.
-5. Offered, not asked for yet: have the AI learn from the owner's Dismiss reasons in the Inbox.
+4. **Documents** (plan: `docs/product/plan-documents.md`). Built 2026-12-03 (both in pull request #62, still a draft):
+   - Step 1: the `document` kind, Library › Documents, add by button, drop anywhere or paste, Convert both ways, `add_document`.
+   - Step 2: text from web pages (`fetch-doc` Edge Function, which only fetches; stripping in `src/docText.ts`) and from dropped
+     or picked Word, PDF, HTML and text files (browser); text saved in Details; the status line with Read Text Again;
+     `refresh_document` command; More › Add Document From File…; 179 tests; checked in demo mode (link read, file drop).
+   - The owner allowed `drive.readonly` and reconnected Google. Next: 3 (read Drive through the `google` function), 4 (upload
+     to a "Second Thoughts" folder), 5 (AI title and summary). Also done: Data page › Not tracked folds until opened.
+   - Needs the owner: merge, so Actions deploys `fetch-doc` (web links read as "Couldn't reach the page" until then); try a
+     real article, PDF and Word file (roadmap §5); try dragging from Drive's own file list (what that drag carries is unconfirmed).
+5. People as a story (roadmap §3), LinkedIn export import.
+6. Offered, not asked for yet: have the AI learn from the owner's Dismiss reasons in the Inbox.
 
 ## Known issues
 See docs/known-issues.md. Most important: the daily backup isn't running (parked by the owner); nothing built on

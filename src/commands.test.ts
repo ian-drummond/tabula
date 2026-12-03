@@ -82,6 +82,45 @@ describe("commands", () => {
     expect(app.itemById("i1")).toBeFalsy();
   });
 
+  it("adds a document from a link, and never twice for the same file", async () => {
+    const url = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit?usp=sharing";
+    const r = await exec("add_document", { url }, app);
+    expect(app.itemById("i1")).toMatchObject({ kind: "document", text: "Untitled Google Doc", doc: { provider: "gdrive", fileId: "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789" } });
+    expect(r.data).toMatchObject({ kind: "document", link: "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit", source: "Google Doc" });
+    // the same file by another address is not added again
+    const again = await exec("add_document", { url: "https://drive.google.com/open?id=1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789" }, app);
+    expect(again.summary).toContain("Already saved");
+    expect(app.S.items.filter((i: { kind: string }) => i.kind === "document").length).toBe(1);
+    await expect(exec("add_document", { url: "not a link" }, app)).rejects.toThrow("web address");
+    expect((await exec("search_items", { kind: "document" }, app)).data).toMatchObject({ total: 1 });
+  });
+
+  it("reads a document's text after adding it, and again on request", async () => {
+    const reads: string[] = [];
+    app.readDocument = async (it: { id: string; detail?: string }) => { reads.push(it.id); it.detail = "Saved text here."; return { status: "ok", words: 3, edited: false }; };
+    const r = await exec("add_document", { url: "https://example.com/report", title: "Report" }, app);
+    expect(r.summary).toContain("3 words saved");
+    expect(app.itemById("i1")).toMatchObject({ detail: "Saved text here." });
+    const again = await exec("refresh_document", { id: "i1" }, app);
+    expect(again.summary).toContain("3 words saved");
+    expect(reads).toEqual(["i1", "i1"]);
+    app.readDocument = async () => ({ status: "failed", words: 0, note: "The page wasn't found (404)." });
+    expect((await exec("refresh_document", { id: "i1" }, app)).summary).toContain("404");
+    await expect(exec("refresh_document", { id: "nope" }, app)).rejects.toThrow("No item");
+  });
+
+  it("refuses to read an item that is not a document", async () => {
+    app.readDocument = async () => ({ status: "ok", words: 1 });
+    await expect(exec("refresh_document", { id: "a" }, app)).rejects.toThrow("not a document");
+  });
+
+  it("Undo removes a document it added", async () => {
+    await exec("add_document", { url: "https://example.com/report", title: "Report" }, app);
+    expect(app.itemById("i1")).toMatchObject({ kind: "document", text: "Report", doc: { provider: "web" } });
+    await undo(app);
+    expect(app.itemById("i1")).toBeFalsy();
+  });
+
   it("lists what a change will touch, for the preview card", () => {
     expect(preview("complete_task", { id: "b" }, app).lines).toEqual(["Budget review"]);
     expect(preview("apply_changes", { changes: [{ command: "move_task", args: { id: "b", date: "2026-12-05" } }] }, app).lines[0]).toContain("Budget review");

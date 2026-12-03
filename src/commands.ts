@@ -14,6 +14,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { tagsOf, pathOf, findTag, hasTag, moveProblem, descendants, type Catalog } from "./tags";
 import { convertItem, kindWord } from "./convert";
+import { newDocument, parseLink } from "./documents";
 import { normDue, periodLabel, fmtMinutes } from "./dates";
 export type Kind = "read" | "navigate" | "change" | "risky";
 export type Bridge = Record<string, any>;
@@ -45,11 +46,15 @@ export function brief(app: Bridge, it: any) {
   const cat = catOf(app);
   if (cat) { const tg = tagsOf(it, cat).filter((x) => cat.byId.has(x)).map((x) => pathOf(x, cat, false)); if (tg.length) o.tags = tg; }
   if (it.journal) o.journal = true;
+  if (it.kind === "document" && it.doc?.url) { o.link = it.doc.url; o.source = it.doc.label || it.doc.provider; }
   return o;
 }
 const needItem = (app: Bridge, id: string) => { const it = app.itemById(id); if (!it) throw new Error("No item with id " + id); return it; };
 const needTask = (app: Bridge, id: string) => { const it = needItem(app, id); if (it.kind !== "task") throw new Error("That item is a " + it.kind + ", not a task"); return it; };
 const label = (it: any) => "“" + String(it.text || "").slice(0, 60) + "”";
+/* what reading a document gave: "1,204 words saved", or why nothing was */
+const readSay = (r: { status: string; words: number; note?: string; edited?: boolean }) =>
+  r.status === "ok" ? (r.edited ? "its text was edited, so it was left as it is" : r.words.toLocaleString("en-US") + " words saved") : r.note || "no text";
 
 /* ---------- people, organizations and collections ---------- */
 const namesOf = (p: any): string[] => [p.name, p.preferred, p.nick, ...(p.akas || [])].filter(Boolean).map(String);
@@ -97,9 +102,9 @@ export const COMMANDS: Command[] = [
   /* ---------- read ---------- */
   {
     id: "search_items", title: "Search", kind: "read",
-    description: "Find tasks, events and notes. Every filter is optional; with none, returns recent items. Words in query must all appear (title, details, people, collections). `tag` matches a sphere or collection by name and includes the tags under it. Returns up to `limit` items (default 25) and the total count.",
+    description: "Find tasks, events, notes and documents (a link plus its saved text). Every filter is optional; with none, returns recent items. Words in query must all appear (title, details, people, collections). `tag` matches a sphere or collection by name and includes the tags under it. Returns up to `limit` items (default 25) and the total count.",
     input: { type: "object", properties: {
-      query: str("Words to look for."), kind: str("task, event or note.", { enum: ["task", "event", "note"] }),
+      query: str("Words to look for."), kind: str("task, event, note or document.", { enum: ["task", "event", "note", "document"] }),
       status: str("For tasks: open, done, dropped, overdue, waiting, someday or priority.", { enum: ["open", "done", "dropped", "overdue", "waiting", "someday", "priority"] }),
       sphere: str("Sphere name, e.g. Personal."), tag: str("A tag's name or path, e.g. Gordon College or Collections › Reading."), person: str("A person's name."), from: str("Earliest date. " + DATE), to: str("Latest date. " + DATE),
       limit: { type: "integer", description: "At most this many (1 to 100)." } } },
@@ -290,8 +295,8 @@ export const COMMANDS: Command[] = [
   },
   {
     id: "convert_item", title: "Convert an item to another kind", kind: "change",
-    description: "Turn a task, note or event into another of those kinds. Fields only the old kind uses (a task's status and dates, an event's time) are put aside and come back if it is converted back; a task becomes a note or event on its due day; a past note or event becomes a task on today.",
-    input: { type: "object", properties: { id: str("Item id."), kind: str("task, note or event.", { enum: ["task", "note", "event"] }) }, required: ["id", "kind"] },
+    description: "Turn a task, note, event or document into another of those kinds. Fields only the old kind uses (a task's status and dates, an event's time, a document's link) are put aside and come back if it is converted back; a task becomes a note or event on its due day; a past note or event becomes a task on today.",
+    input: { type: "object", properties: { id: str("Item id."), kind: str("task, note, event or document.", { enum: ["task", "note", "event", "document"] }) }, required: ["id", "kind"] },
     touches: (a) => [["items", a.id]],
     async run(a, app) {
       const it = needItem(app, a.id), from = it.kind;
@@ -318,6 +323,36 @@ export const COMMANDS: Command[] = [
       if (a.detail) it.detail = String(a.detail);
       await app.saveItem(it);
       return { summary: "Added " + a.kind + " " + label(it), data: brief(app, it), created: [["items", it.id]] };
+    },
+  },
+  {
+    id: "add_document", title: "Add a document from a link", kind: "change",
+    description: "Add a document: an item that keeps a link (a Google Doc, a Drive file or any web page) and later its saved text. Give the address; a title is optional. A link already saved as a document is not added twice.",
+    input: { type: "object", properties: { url: str("The web address of the document."), title: str("Title. Defaults to a name made from the address."), sphere: str("Sphere name.") }, required: ["url"] },
+    async run(a, app) {
+      const p = parseLink(String(a.url || ""));
+      if (!p) throw new Error("That doesn't look like a web address (it must start with http:// or https://)");
+      const have = app.V().find((i: any) => i.kind === "document" && i.doc && (p.fileId ? i.doc.fileId === p.fileId : i.doc.url === p.url));
+      if (have) return { summary: "Already saved as a document: " + label(have), data: brief(app, have) };
+      const sp = a.sphere ? app.SPHERES.find((x: string) => app.sphName(x).toLowerCase() === String(a.sphere).toLowerCase()) : undefined;
+      const it: any = newDocument(p.url, { id: app.uid("i"), today: app.today(), sphere: sp || app.DEFAULT_SPHERE, title: a.title, src: { name: "Assistant", loc: "asked" } });
+      await app.saveItem(it);
+      // read its text now; a page that can't be read is still saved, with the reason noted on it
+      const r = await app.readDocument?.(it);
+      return { summary: "Added document " + label(it) + (r ? " · " + readSay(r) : ""), data: brief(app, it), created: [["items", it.id]] };
+    },
+  },
+  {
+    id: "refresh_document", title: "Read a document's text again", kind: "change",
+    description: "Read a document's link again and save its text. Text the owner has edited is never replaced.",
+    input: { type: "object", properties: { id: str("Document id.") }, required: ["id"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) {
+      const it = needItem(app, a.id);
+      if (it.kind !== "document") throw new Error(label(it) + " is not a document");
+      if (!app.readDocument) throw new Error("Reading documents isn't available here");
+      const r = await app.readDocument(it);
+      return { summary: "Read " + label(it) + " · " + readSay(r), data: brief(app, it) };
     },
   },
   {
