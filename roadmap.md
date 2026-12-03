@@ -32,7 +32,10 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Fuzzy dates in more places: daily log pages and filters still treat an approximate date as its middle day; sorting by exact time ignores them.
 - People as a story over time (see section 8 of `docs/product/smart-capture-and-sweeps.md`): the interview is just a journal note that is read and linked; make the person page lead with a timeline by default; show derived items on the original note's page; Find more for Gmail mentions.
 - LinkedIn Connections export import, and paste-a-profile, to enrich people (no logging in to LinkedIn or Facebook: against their terms and a security risk).
-- Drive: store attachments in the owner's Drive (needs the `drive.file` scope already granted) and read existing files (needs one more permission). Evernote connection follows the same pattern as Google.
+- **Documents** (plan: `docs/product/plan-documents.md`): a `document` item kind that keeps a link and the stripped text. Drop or
+  paste a link (Google Doc or any page) or a file; upload to a "Second Thoughts" Drive folder. Five pull requests, in that file.
+  Waiting on the owner: allow reading all of Drive (`drive.readonly`) or not.
+- Evernote connection follows the same pattern as Google.
 - Smart capture leftovers: suggest new spheres from a capture; smarter sweep suggestions from the AI (today they are fixed rules); other pop-ups that keep their open state only in the page.
 - Search using the database full-text index (only if search feels slow).
 - Leftovers from the work-tracker ideas (2026-12-02): sync the priority cap and the Inbox "last looked" time across devices

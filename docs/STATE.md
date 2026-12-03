@@ -1,5 +1,5 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-02.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-03.
 
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
@@ -45,8 +45,11 @@ so don't bring it up again unless they ask.
 1. Owner tries today's work on the live app and the iPhone (roadmap §5). Fix what testing finds.
 2. Small leftovers from today (roadmap §3): cap and Inbox-seen sync across devices, Export on a phone, due periods in AI capture.
 3. Migrations tracked (2.3), Dependabot (2.4); assistant commands for Find More and meeting summaries.
-4. People as a story (roadmap §3), LinkedIn export import, Drive upload.
-5. Offered, not asked for yet: have the AI learn from the owner's Dismiss reasons in the Inbox.
+4. **Documents** (planned 2026-12-03, nothing built): a `document` item kind with link and stripped text, Drive as one source.
+   Plan in `docs/product/plan-documents.md`. Waiting on the owner's answer to the `drive.readonly` question; pull request 1
+   (the kind, link only) needs no Google change and can start first.
+5. People as a story (roadmap §3), LinkedIn export import.
+6. Offered, not asked for yet: have the AI learn from the owner's Dismiss reasons in the Inbox.
 
 ## Known issues
 See docs/known-issues.md. Most important: the daily backup isn't running (parked by the owner); nothing built on
