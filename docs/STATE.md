@@ -29,8 +29,9 @@ The one living status file. Rewrite at the end of every session that changes cod
   - Built by three subagents in parallel worktrees and merged here; checked in demo mode (desktop; phone for parts). 121 tests.
 - **Built 2026-12-03 (pull request #65):** sidebar drag-to-reorder for spheres, tags and saved lists; Settings click no longer lost to a
   background re-render (the aria and tooltip part is a guess, unconfirmed); AI summarizing title in the merged-note sheet; a click on a
-  tag opens its page (Details in the … menu shows the drawer); item tag chips link to the tag page. Not built: related items grouped by
-  kind on the tag page; non-collection tags still don't show in row chips or the detail line. Checked by CI only, not in demo mode.
+  tag opens its page (Details in the … menu shows the drawer); item tag chips link to the tag page. Merged. A tag page now groups its items
+  by kind (Tasks, Notes, Events, Documents) by default; Kind is a new Group choice in every list. Not built: non-collection tags still
+  don't show in row chips or the detail line. Checked by CI only, not in demo mode.
 - **Earlier the same day (all merged):** Inbox cards grouped by source (#58); tags redesign (spheres are a field with their own
   page `#tags:spheres`, tags have no fixed top level, every tag has a full page `#tag:<id>` with views and settings, icons and
   images on tags, row labels gone, 5-second Undo toasts); convert any item to another kind (`src/convert.ts`); two devices no

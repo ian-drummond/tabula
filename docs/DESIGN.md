@@ -212,7 +212,7 @@ one catalog (`src/tags.ts`); collections are stored as tags.
 - **Every tag has its own page** (`#tag:<id>`, and `#coll:<id>` for one stored as a collection; spheres too): its image or icon
   large, what it is and where it sits (a link to the tag above), counts, its description, then **Settings** (a text link that
   opens the settings in a panel on the page), the tags inside it as chips, the people and organizations that carry it, and every
-  task, note and event in it (and in the tags inside it) in the standard list with Search, Select, Filter and View (List, Cards,
+  task, note and event in it (and in the tags inside it), grouped by kind (Tasks, Notes, Events, Documents; Group changes it), in the standard list with Search, Select, Filter and View (List, Cards,
   Board, Timeline; sort and group). Select › More includes Remove from this tag. A collection keeps Edit Notes and, with a
   definition, Refresh with AI. Opening a tag anywhere (sidebar, tree, chips, `#` links, the details panel's open icon) goes here.
 - **A tag's settings** (on its page, and in the details panel beside the tree): name, where it sits (Move To…), shortcuts, **icon
