@@ -306,9 +306,10 @@ const tagsOfIt=it=>TG.tagsOf(it,tagCat());
 const collsOfIt=it=>TG.toLegacy(tagsOfIt(it),tagCat()).colls;
 function sphereOfIt(it){const c=tagCat(),t=TG.tagsUnder(it,TG.ROOT_SPHERES,c)[0],x=t&&c.byId.get(t);return(x&&x.legacy&&x.legacy.sphere)||it.sphere||DEFAULT_SPHERE}
 function tagPathsOfIt(it){const c=tagCat(),out=new Set();tagsOfIt(it).forEach(t=>{if(!c.byId.has(t))return;[t,...TG.ancestors(t,c)].forEach(a=>{if(c.byId.get(a).parent)out.add(TG.pathOf(a,c,false))})});return out.size?[...out]:["—"]}
+const KINDS_PL={task:"Tasks",note:"Notes",event:"Events",document:"Documents"},KINDS_ORDER=["Tasks","Notes","Events","Documents","Other"];
 function fieldVals(it,f){
   switch(f){
-    case"kind":return[it.kind||"task"];case"list":return[it.kind==="task"?(LISTNAMES[listOf(it)]||"Next actions"):"—"];case"status":return[it.kind==="task"?(heldDone(it)?"Open":(({open:"Open",done:"Done",dropped:"Dropped"})[it.status||"open"]||"Open")):"—"];
+    case"kind":return[it.kind||"task"];case"kinds":return[KINDS_PL[it.kind||"task"]||"Other"];case"list":return[it.kind==="task"?(LISTNAMES[listOf(it)]||"Next actions"):"—"];case"status":return[it.kind==="task"?(heldDone(it)?"Open":(({open:"Open",done:"Done",dropped:"Dropped"})[it.status||"open"]||"Open")):"—"];
     case"sphere":return[sphereOfIt(it)];case"tag":return tagPathsOfIt(it);case"date":return[(it.history&&it.history[0])||it.date||"—"];case"month":return[monthOf(it.date)||"—"];
     case"due":return[it.kind==="task"?DT.dueGroupKey(it):(tday(it)||"—")];case"dueband":{const d=tday(it),t=today();return[!d?"No date":d<t?"Overdue":d===t?"Today":d<=addDays(t,7)?"Next 7 days":"Later"]}case"star":return[it.star?"⭐ High":"Normal"];
     case"carried":{const n=carriedN(it);return[n===0?"Never":n>=3?"3+ times":n+"×"]}
@@ -629,7 +630,8 @@ function groupOf(list,group,key){
   if(!group)return[["",list]];const m=new Map();
   list.forEach(it=>fieldVals(it,group).forEach(v=>{if(!m.has(v))m.set(v,[]);m.get(v).push(it)}));
   let ks=[...m.keys()];
-  if(group==="status")ks.sort((a,b)=>["Open","Done","Dropped","—"].indexOf(a)-["Open","Done","Dropped","—"].indexOf(b));
+  if(group==="kinds")ks.sort((a,b)=>KINDS_ORDER.indexOf(a)-KINDS_ORDER.indexOf(b));
+  else if(group==="status")ks.sort((a,b)=>["Open","Done","Dropped","—"].indexOf(a)-["Open","Done","Dropped","—"].indexOf(b));
   else if(group==="sphere")ks.sort((a,b)=>SPHERES.indexOf(a)-SPHERES.indexOf(b));
   else if(group==="dueband"){const B=["Overdue","Today","Next 7 days","Later","No date"];ks.sort((a,b)=>B.indexOf(a)-B.indexOf(b))}
   else if(group==="carried")ks.sort().reverse();else ks.sort();
@@ -1193,7 +1195,7 @@ function openTriage(k){const T=TRI[k];if(!T)return;S.triK=k;
     openTriage(k)};
   box.onclick=e=>{const b=e.target.closest("button[data-tz]");if(b)act(b)};
   box.onchange=async e=>{const t=e.target;if(t.dataset.tz==="date"&&t.value){const it=S.items.find(i=>i.id===t.closest(".trr").dataset.id);if(it){await migrate(it,t.value,true);openTriage(k)}}}}
-const GROUPS=[["","None"],["sphere","Sphere"],["list","List"],["due","Due date"],["dueband","Overdue, today, next 7 days"],["date","Logged"],["star","Priority"],["person","Person"],["event","Event"],["coll","Collection"],["carried","Migrated"]];
+const GROUPS=[["","None"],["kinds","Kind (tasks, notes, events)"],["sphere","Sphere"],["list","List"],["due","Due date"],["dueband","Overdue, today, next 7 days"],["date","Logged"],["star","Priority"],["person","Person"],["event","Event"],["coll","Collection"],["carried","Migrated"]];
 function taskGroups(tasks,days,range,doneList){
   const tail=doneList&&doneList.length?`<div class="sub">Done · ${doneList.length}</div>`+sortItems(doneList.slice(),"daily").map(i=>itemRow(i,{showDate:1})).join(""):"";
   if(!tasks.length)return`<p class="mute">Nothing open.</p>`+tail;
@@ -2325,7 +2327,7 @@ function pageTag(){const c=tagCat(),id=S.arg,t=c.byId.get(id);
   if(S.busy)h+=`<p class="mute">⏳ ${esc(S.busy)}</p>`;
   const key=S.view+id; // "coll…" keeps a collection's saved view settings; the header bar's Select matches on it
   S.exView={key};
-  return h+(tselOn()?tselBar(key):"")+itemsView(items,key,"month")}
+  return h+(tselOn()?tselBar(key):"")+itemsView(items,key,"kinds")}
 function tgMenu(t){const b=(a,l,x)=>`<button data-act="${a}" data-id="${esc(t.id)}" role="menuitem"${x||""}>${l}</button>`;
   return`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(t.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">${b("tgdetails","Details")}${b("tgmove","Move To…")}${b("tgnew","New Tag Inside…")}${b("tgrename","Rename…")}${t.legacy&&t.legacy.coll?b("cmergewith","Merge With…"):""}${t.group||(t.legacy&&t.legacy.coll)?`<hr>`+b(t.group?"tgdel":"carch",t.group?"Delete Group…":"Archive",' class="red"'):""}</div></span>`}
 /* Needs a look (Library › Tags): tags worth tidying. Collections with nothing in them (a week old or more), collections whose
