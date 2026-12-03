@@ -90,7 +90,8 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 
 Anything set aside (done, dropped, dismissed, snoozed, confirmed, filed for you, ignored, archived) never gets a tab, a section or
 a sidebar row. The list it came from ends with one quiet line of counts (`quietLine()`); zero counts are left out. Tapping a count
-shows those items, with a back link to the list. Inbox shows New only; Tasks shows Open only.
+shows those items, with a back link to the list. Inbox shows New only; Tasks shows Open only. On the Data page, **Not tracked** is
+a folded panel (heading, count and a chevron; closed by default, the choice kept on the device); the list shows only when opened.
 
 ## Object pages, sweeps and suggestions
 

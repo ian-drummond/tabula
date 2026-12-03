@@ -45,9 +45,9 @@ so don't bring it up again unless they ask.
 1. Owner tries today's work on the live app and the iPhone (roadmap §5). Fix what testing finds.
 2. Small leftovers from today (roadmap §3): cap and Inbox-seen sync across devices, Export on a phone, due periods in AI capture.
 3. Migrations tracked (2.3), Dependabot (2.4); assistant commands for Find More and meeting summaries.
-4. **Documents** (planned 2026-12-03, nothing built): a `document` item kind with link and stripped text, Drive as one source.
-   Plan in `docs/product/plan-documents.md`. Waiting on the owner's answer to the `drive.readonly` question; pull request 1
-   (the kind, link only) needs no Google change and can start first.
+4. **Documents** (planned 2026-12-03, nothing built yet): a `document` item kind with link and stripped text, Drive as one
+   source. Plan in `docs/product/plan-documents.md`. The owner allowed `drive.readonly` and reconnected Google. Next is pull
+   request 1 (the kind, link only). Also done 2026-12-03: Data page › Not tracked is folded until opened.
 5. People as a story (roadmap §3), LinkedIn export import.
 6. Offered, not asked for yet: have the AI learn from the owner's Dismiss reasons in the Inbox.
 
