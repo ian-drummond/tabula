@@ -400,7 +400,7 @@ function expHtml(it,o){
     ${k==="task"?row("Repeats",`<select data-f="recur">${["","daily","weekly","monthly","yearly"].map(r=>`<option value="${r}" ${(it.recur||"")===r?"selected":""}>${r||"Doesn't repeat"}</option>`).join("")}</select>`):""}
    </div></div>
    <div class="xs"><div class="xt">Details</div><div class="xg">
-    ${row("Tags",`<span class="chip tgchip" data-act="tgsph" data-id="${id}" role="button" tabindex="0" title="Change the sphere (one per item)"><i class="dot" style="background:${tintFor("sphere:"+sphereOfIt(it))}"></i>${esc(sphName(sphereOfIt(it)))}</span>${chs(collsOfIt(it),cname,"coll")}${(()=>{const c=tagCat();return TG.tagsOf(it,c).filter(x=>{const t=c.byId.get(x);return t&&!t.legacy}).map(x=>`<span class="ch">${esc(TG.pathOf(x,c,false))}<b data-act="tgunfile" data-id="${id}" data-t="${esc(x)}" title="Remove this tag" aria-label="Remove ${esc(c.byId.get(x).name)}">×</b></span>`).join("")})()}<button class="lnk" data-act="tgadd" data-id="${id}">+ Tag…</button>`)}
+    ${row("Tags",`<span class="chip tgchip" data-act="tgsph" data-id="${id}" role="button" tabindex="0" title="Change the sphere (one per item)"><i class="dot" style="background:${tintFor("sphere:"+sphereOfIt(it))}"></i>${esc(sphName(sphereOfIt(it)))}</span>${chs(collsOfIt(it),cname,"coll")}${(()=>{const c=tagCat();return TG.tagsOf(it,c).filter(x=>{const t=c.byId.get(x);return t&&!t.legacy}).map(x=>`<span class="ch" data-go="tag:${esc(x)}" style="cursor:pointer">${esc(TG.pathOf(x,c,false))}<b data-act="tgunfile" data-id="${id}" data-t="${esc(x)}" title="Remove this tag" aria-label="Remove ${esc(c.byId.get(x).name)}">×</b></span>`).join("")})()}<button class="lnk" data-act="tgadd" data-id="${id}">+ Tag…</button>`)}
     ${isEv?row("Type",`<div class="qb">${seg("etype",ETYPES.map(([v,e,l])=>[v,e+" "+l]),it.etype||"")}</div>${it.etypeAuto?`<div class="mute dsm">${it.etypeAI?"AI guess":"guessed"}, tap to confirm</div>`:""}`):""}
     ${isEv?row("Whose",`${seg("whose",[["mine","Mine"],["other","Someone else's"]],whoseOf(it))} ${(it.whoseAuto||!it.whose)?`<span class="mute dsm">auto-set${whoPersonOf(it)?" ("+esc(pname(whoPersonOf(it)))+")":""}, tap to confirm</span>`:""}`):""}
     ${isEv?row("Highlight",seg("main",[["0","Regular"],["1","★ Main event of the day"]],it.main?"1":"0")):""}
@@ -2315,7 +2315,7 @@ function pageTag(){const c=tagCat(),id=S.arg,t=c.byId.get(id);
   S.exView={key};
   return h+(tselOn()?tselBar(key):"")+itemsView(items,key,"month")}
 function tgMenu(t){const b=(a,l,x)=>`<button data-act="${a}" data-id="${esc(t.id)}" role="menuitem"${x||""}>${l}</button>`;
-  return`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(t.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">${b("tgmove","Move To…")}${b("tgnew","New Tag Inside…")}${b("tgrename","Rename…")}${t.legacy&&t.legacy.coll?b("cmergewith","Merge With…"):""}${t.group||(t.legacy&&t.legacy.coll)?`<hr>`+b(t.group?"tgdel":"carch",t.group?"Delete Group…":"Archive",' class="red"'):""}</div></span>`}
+  return`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(t.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">${b("tgdetails","Details")}${b("tgmove","Move To…")}${b("tgnew","New Tag Inside…")}${b("tgrename","Rename…")}${t.legacy&&t.legacy.coll?b("cmergewith","Merge With…"):""}${t.group||(t.legacy&&t.legacy.coll)?`<hr>`+b(t.group?"tgdel":"carch",t.group?"Delete Group…":"Archive",' class="red"'):""}</div></span>`}
 /* Needs a look (Library › Tags): tags worth tidying. Collections with nothing in them (a week old or more), collections whose
    names differ only in case, spacing or a plural, and groups with nothing inside. Each has its fix and Leave (remembered). */
 const tgLookOk=()=>{try{return new Set(JSON.parse(localStorage.getItem("bj_tglook_ok")||"[]"))}catch(e){return new Set()}};
@@ -4071,7 +4071,10 @@ document.addEventListener("click",async e=>{
     case"tgplanno":localStorage.setItem("bj_tgplan_no","1");paintContent();break;
     case"tgselect":S.tgsel=tgselOn()?null:{on:true,ids:{}};paintContent();break;
     case"tgtog":{S.tgOpen=S.tgOpen||{};const k=el.dataset.id;S.tgOpen[k]=S.tgOpen[k]===false;paintContent();break}
-    case"tgopen":case"tgpick":if(!tgselOn())tgPick(el.dataset.id);break;
+    /* a click on a tag opens its page (items, people, tags inside, settings); only the top-level branches have no page, so they
+       show their details. Details… in the row's menu, and Enter, still show the drawer beside the tree. */
+    case"tgopen":case"tgpick":if(!tgselOn()){const t=tagCat().byId.get(el.dataset.id);if(t&&t.parent)tgOpenTag(el.dataset.id);else tgPick(el.dataset.id)}break;
+    case"tgdetails":tgPick(el.dataset.id);break;
     case"tgdo":tgOpenTag(el.dataset.id);break;
     case"tgclose":S.tgCur=null;paintContent();break;
     case"tgcol":{S.tgf=S.tgf||{};const l=+el.dataset.l;S.tgf.cpath=[...(S.tgf.cpath||[]).slice(0,l),el.dataset.id];tgPick(el.dataset.id);break}
