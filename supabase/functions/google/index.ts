@@ -3,6 +3,7 @@
 // and is only ever read by Edge Functions (service role).
 // Secrets: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { canReadDrive, cleanId, cleanMime, cleanName, driveLink, folderQuery, FOLDER_NAME, multipartBody, planFor, reasonFor, titleOf, TEXT_CAP, UPLOAD_CAP } from "./drive.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -15,6 +16,7 @@ const SCOPES = [
   "https://www.googleapis.com/auth/calendar.readonly",
   "https://www.googleapis.com/auth/gmail.readonly",
   "https://www.googleapis.com/auth/drive.file",
+  "https://www.googleapis.com/auth/drive.readonly", // read any file the owner drops into the app as a document
   "https://www.googleapis.com/auth/contacts.readonly",
 ].join(" ");
 
@@ -70,6 +72,97 @@ function bodyText(payload: any): string {
   for (const p of payload.parts || []) { const t = bodyText(p); if (t) return t; }
   if (payload.mimeType === "text/html" && payload.body?.data) return b64d(payload.body.data).replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   return "";
+}
+
+/* ---- Drive: one file's name and text, for a document ---- */
+async function readCapped(r: Response, cap: number): Promise<{ bytes: Uint8Array; truncated: boolean }> {
+  const reader = r.body?.getReader();
+  if (!reader) return { bytes: new Uint8Array(), truncated: false };
+  const parts: Uint8Array[] = [];
+  let n = 0, truncated = false;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (n + value.length > cap) { parts.push(value.subarray(0, cap - n)); n = cap; truncated = true; await reader.cancel().catch(() => {}); break; }
+    parts.push(value); n += value.length;
+  }
+  const bytes = new Uint8Array(n);
+  let o = 0;
+  for (const p of parts) { bytes.set(p, o); o += p.length; }
+  return { bytes, truncated };
+}
+function toBase64(bytes: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function driveRead(admin: ReturnType<typeof createClient>, uid: string, fileId: string) {
+  const id = cleanId(fileId);
+  if (!id) return { ok: false, reason: "bad_id" };
+  const tok = await accessToken(admin, uid);
+  const headers = { authorization: "Bearer " + tok };
+  const api = "https://www.googleapis.com/drive/v3/files/" + id;
+  const m = await fetch(api + "?" + new URLSearchParams({ fields: "id,name,mimeType,size,modifiedTime,trashed", supportsAllDrives: "true" }), { headers });
+  const f = await m.json().catch(() => ({}));
+  if (!m.ok || f.trashed) {
+    let reason = f.trashed ? "not_found" : reasonFor(m.status, f?.error?.message || "");
+    if (!reason) throw new Error(f?.error?.message || "google_error_" + m.status);
+    if (reason === "not_found" || reason === "no_access") {
+      const { data } = await admin.from("google_tokens").select("scope").eq("owner", uid).maybeSingle();
+      if (!canReadDrive(data?.scope)) reason = "scope_missing";
+    }
+    return { ok: false, reason };
+  }
+  const base = { ok: true, name: titleOf(f.name, f.mimeType), mimeType: f.mimeType, modifiedTime: f.modifiedTime };
+  const plan = planFor(f.mimeType, f.size);
+  if (plan.how === "too_large") return { ok: false, reason: "too_large" };
+  if (plan.how === "none") return { ...base, contentType: f.mimeType };
+  const ranged = plan.how === "media" && plan.kind === "text" && +f.size > plan.cap;
+  const r = plan.how === "export"
+    ? await fetch(api + "/export?" + new URLSearchParams({ mimeType: plan.mime }), { headers })
+    : await fetch(api + "?" + new URLSearchParams({ alt: "media", supportsAllDrives: "true" }), { headers: ranged ? { ...headers, range: `bytes=0-${plan.cap - 1}` } : headers });
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    const reason = reasonFor(r.status, j?.error?.message || "");
+    if (!reason) throw new Error(j?.error?.message || "google_error_" + r.status);
+    return { ok: false, reason };
+  }
+  const cap = plan.how === "export" ? TEXT_CAP : plan.cap;
+  const { bytes, truncated } = await readCapped(r, cap);
+  if (plan.how === "media" && plan.kind === "bin") return truncated ? { ok: false, reason: "too_large" } : { ...base, contentType: f.mimeType, base64: toBase64(bytes) };
+  const text = new TextDecoder("utf-8").decode(bytes).replace(/^﻿/, "");
+  return { ...base, contentType: plan.how === "export" ? plan.mime : f.mimeType, text, truncated: truncated || ranged || undefined };
+}
+
+/* ---- Drive: keep a file the owner added in a "Second Thoughts" folder (made on first use; `drive.file` is enough since the app made it) ---- */
+async function driveUpload(admin: ReturnType<typeof createClient>, uid: string, nameIn: unknown, mimeIn: unknown, b64In: unknown) {
+  let bytes: Uint8Array;
+  try { const s = atob(String(b64In || "")); bytes = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i); } catch { return { ok: false, reason: "bad_file" }; }
+  if (!bytes.length) return { ok: false, reason: "bad_file" };
+  if (bytes.length > UPLOAD_CAP) return { ok: false, reason: "too_large" };
+  const tok = await accessToken(admin, uid);
+  const auth = { authorization: "Bearer " + tok };
+  const found = await gget(tok, "https://www.googleapis.com/drive/v3/files?" + new URLSearchParams({ q: folderQuery(), fields: "files(id)", pageSize: "1", spaces: "drive" }));
+  let folder = String(found.files?.[0]?.id || "");
+  if (!folder) {
+    const c = await fetch("https://www.googleapis.com/drive/v3/files?fields=id", { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ name: FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }) });
+    const cj = await c.json().catch(() => ({}));
+    if (!c.ok || !cj.id) throw new Error(cj?.error?.message || "google_error_" + c.status);
+    folder = cj.id;
+  }
+  const mime = cleanMime(mimeIn), boundary = "st" + crypto.randomUUID().replace(/-/g, "");
+  const up = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name", {
+    method: "POST",
+    headers: { ...auth, "content-type": "multipart/related; boundary=" + boundary },
+    body: multipartBody({ name: cleanName(nameIn), parents: [folder] }, bytes, mime, boundary),
+  });
+  const uj = await up.json().catch(() => ({}));
+  if (!up.ok || !uj.id) {
+    const reason = reasonFor(up.status, uj?.error?.message || "");
+    if (!reason) throw new Error(uj?.error?.message || "google_error_" + up.status);
+    return { ok: false, reason };
+  }
+  return { ok: true, fileId: uj.id, name: uj.name, link: driveLink(uj.id), folderId: folder };
 }
 
 Deno.serve(async (req) => {
@@ -140,6 +233,10 @@ Deno.serve(async (req) => {
       }
       return json({ messages: out });
     }
+
+    if (action === "drive_read") return json(await driveRead(admin, uid, body.fileId));
+
+    if (action === "drive_upload") return json(await driveUpload(admin, uid, body.name, body.mime, body.base64));
 
     if (action === "contacts") {
       const tok = await accessToken(admin, uid);

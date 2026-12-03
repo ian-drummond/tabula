@@ -445,7 +445,7 @@ function docChip(it){if(it.kind!=="document")return"";const u=window.tabulaDocum
    else a name made from the address. A file already saved is never added twice. */
 async function readDocument(it){const DD=window.tabulaDocuments,u=DD.docUrl(it);
   if(!u)return{status:"none",note:"There's no link to read.",words:0,edited:false};
-  let res;try{res=await DD.readFromLink(u,window.tabulaFetchDoc)}catch(e){res={status:"failed",text:"",note:"Couldn't read it."}}
+  let res;try{res=await DD.readFromLink(u,window.tabulaFetchDoc,window.tabulaDriveDoc)}catch(e){res={status:"failed",text:"",note:"Couldn't read it."}}
   const r=DD.applyRead(it,res);await saveItem(it);
   return{status:res.status,note:res.note,words:DD.wordCount(res.text),edited:r.edited}}
 const docSay=r=>r.status==="ok"?r.words.toLocaleString()+" words saved":(r.note||"no text");
@@ -459,15 +459,20 @@ async function addDocument(url,title,o){o=o||{};const DD=window.tabulaDocuments,
   const r=await readDocument(it);
   toastUndo("Added document: "+shortOf(it).slice(0,50)+" · "+docSay(r),async()=>{S.items=S.items.filter(i=>i.id!==it.id);S._m=null;await del("items",it.id);render()},()=>openItem(it.id));
   return it}
-/* documents from files on the computer: the text is read here; the original is kept in the app's storage when Settings says files are
-   stored in the app, and not kept when it says links only. A file with no readable text is only added if its original is kept. */
-async function addDocumentFiles(files){const DD=window.tabulaDocuments,added=[],keep=attachMode()==="app";
+/* documents from files on the computer: the text is read here. The original goes where Settings › Appearance says: in the owner's Drive
+   (the document is then a Drive document, linked by file id, so Read Text Again works), in the app's storage, or nowhere (links only).
+   A file with no readable text is only added if its original is kept somewhere. */
+async function addDocumentFiles(files){const DD=window.tabulaDocuments,added=[],mode=attachMode();
   for(const f of [...files]){
     if(f.size>25*1024*1024){toast(f.name+" is over 25 MB. Add a link to it instead.",6000);continue}
     toast("Reading "+f.name+"…",30000);
-    const res=await DD.textFromFile(f),file=keep?await fileFromUpload(f):null;
-    if(res.status!=="ok"&&!file){toast("Nothing was added for "+f.name+": "+(res.note||"no text")+" Files are not kept in the app (Settings › Appearance).",8000);continue}
-    const it=DD.newFileDocument({id:uid("i"),today:today(),sphere:DEFAULT_SPHERE,title:res.title||DD.stemTitle(f.name),fileName:f.name,mime:f.type,bytes:f.size});
+    const res=await DD.textFromFile(f),title=res.title||DD.stemTitle(f.name);
+    const drv=mode==="drive"?await fileToDrive(f):null,file=!drv&&mode!=="link"?await fileToApp(f):null;
+    if(res.status!=="ok"&&!drv&&!file){toast("Nothing was added for "+f.name+": "+(res.note||"no text")+(mode==="link"?" Files are not kept (Settings › Appearance).":""),8000);continue}
+    const base={id:uid("i"),today:today(),sphere:DEFAULT_SPHERE};
+    let it;
+    if(drv){it=DD.newDocument(drv.link,{...base,title,src:{name:"File",loc:"Drive"}});Object.assign(it.doc,{fileName:f.name,mime:f.type,bytes:f.size})}
+    else it=DD.newFileDocument({...base,title,fileName:f.name,mime:f.type,bytes:f.size});
     DD.applyRead(it,res);it.doc.titleAuto=true;if(file)it.files=[file];
     await saveItem(it);added.push({it,res:{status:res.status,note:res.note,words:DD.wordCount(res.text)}})}
   if(!added.length)return;
@@ -890,15 +895,24 @@ function qaTakeHint(inp){const h=inp.dataset.when||undefined;delete inp.dataset.
   document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-qaw]");if(!b)return;const pv=b.closest(".qapv");if(pv&&pv._toggle)pv._toggle(b.dataset.qaw)})}
 
 /* ---------- smart capture, step 1: the raw entry is kept, a proposal waits in the Inbox ---------- */
-const attachMode=()=>{const A=window.tabulaAppearance;return A&&A.get&&A.get().attach==="link"?"link":"app"};
+const attachMode=()=>{const A=window.tabulaAppearance,a=A&&A.get&&A.get().attach;return a==="link"||a==="drive"?a:"app"};
 const fileFromLink=u=>{u=String(u||"").trim();if(!/^https?:\/\/\S+$/i.test(u))return null;let n=u;try{const x=new URL(u);n=(x.hostname.replace(/^www\./,"")+x.pathname).replace(/\/$/,"").slice(0,60)}catch(e){}return{id:uid("f"),name:n,where:"link",link:u,at:Date.now()}};
-async function fileFromUpload(file){if(!S.assets||!S.assets.uploadFile){toast("File storage isn't available here. Add a link instead.");return null}
+/* a file added to an item or document: kept in the owner's Drive (a "Second Thoughts" folder; the link is made from the file id, so moving it
+   in Drive keeps it working), in the app's own storage, or not at all, as Settings › Appearance says. Drive takes files up to 10 MB; a bigger
+   one, or a Drive that can't be reached, falls back to the app's storage with a note. */
+const DRIVE_MAX=10*1024*1024;
+async function fileToDrive(file){if(file.size>DRIVE_MAX||!window.tabulaDriveUpload)return null;
+  let r;try{r=await window.tabulaDriveUpload(file)}catch(e){r={ok:false,reason:"network"}}
+  if(r&&r.ok&&r.link)return{id:uid("f"),name:file.name,type:file.type||"",size:file.size,where:"drive",link:r.link,fileId:r.fileId,at:Date.now()};
+  toast("Couldn't put "+file.name+" in Drive. "+window.tabulaDocuments.whyUpload(r&&r.reason)+" Keeping it in the app instead.",7000);return null}
+async function fileToApp(file){if(!S.assets||!S.assets.uploadFile){toast("File storage isn't available here. Add a link instead.");return null}
   if(file.size>25*1024*1024){toast(file.name+" is over 25 MB. Add a link to it instead.");return null}
   try{const up=await S.assets.uploadFile(file);return{id:uid("f"),name:file.name,type:file.type||"",size:file.size,where:"app",aid:up.id,at:Date.now()}}catch(e){toast("Couldn't upload "+file.name+".");return null}}
+async function fileFromUpload(file){return(attachMode()==="drive"&&await fileToDrive(file))||fileToApp(file)}
 const fileHref=f=>f.where==="app"?(window.tabulaAssetUrl?window.tabulaAssetUrl(f.aid):""):f.link;
 function fileChips(files,cap,itemId){return(files||[]).map(f=>`<span class="chip"><a href="${esc(fileHref(f))}" target="_blank" rel="noopener" data-aid="${esc(f.aid||"")}">${esc(f.name)}</a> <button class="lnk" data-act="filerm" data-fid="${esc(f.id)}" ${cap?`data-cap="${esc(cap)}"`:""} aria-label="Remove ${esc(f.name)}">×</button></span>`).join("")}
-function fileAddBtns(cap){return`${attachMode()==="app"?`<button class="lnk" data-act="fileadd">Attach File</button><input type="file" multiple hidden data-act="filepick" ${cap?`data-cap="${esc(cap)}"`:""}>`:""}<button class="lnk" data-act="linkadd" ${cap?`data-cap="${esc(cap)}"`:""}>Add Link</button>`}
-function filesRow(it){return`<label>Files</label><div class="row" style="gap:var(--s2);flex-wrap:wrap" data-id="${esc(it.id)}">${fileChips(it.files)}${fileAddBtns("")}<span class="mute dsm">${attachMode()==="app"?"Stored in the app.":"Links only; nothing is stored in the app."}</span></div>`}
+function fileAddBtns(cap){return`${attachMode()!=="link"?`<button class="lnk" data-act="fileadd">Attach File</button><input type="file" multiple hidden data-act="filepick" ${cap?`data-cap="${esc(cap)}"`:""}>`:""}<button class="lnk" data-act="linkadd" ${cap?`data-cap="${esc(cap)}"`:""}>Add Link</button>`}
+function filesRow(it){return`<label>Files</label><div class="row" style="gap:var(--s2);flex-wrap:wrap" data-id="${esc(it.id)}">${fileChips(it.files)}${fileAddBtns("")}<span class="mute dsm">${({app:"Stored in the app.",drive:"Kept in your Google Drive, in a Second Thoughts folder.",link:"Links only; nothing is stored in the app."})[attachMode()]}</span></div>`}
 /* ---------- approximate dates: a year, a season or a month instead of an exact day ----------
    it.date still holds a real date (the middle of the period) so sorting works; it.datePrec is "month", "season" or "year"
    (none or "day" = exact), it.dateApprox marks "around", it.dateText keeps the writer's words. */
@@ -5876,7 +5890,7 @@ function openNew(kind,day,draftId){
   const autosave=()=>{sync();clearTimeout(tl);clearTimeout(tr);if(!D.text.trim())return;
     tl=setTimeout(()=>{D.updated=Date.now();draftPutLocal(D);if(!saved){saved=true;refresh()}},250);
     tr=setTimeout(()=>draftSave(D),1500)};
-  const paintFiles=()=>{const box=g("cap_f");box.innerHTML=ui.files.map(f=>`<span class="chip">${esc(f.name)} <button type="button" class="lnk" data-i="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">×</button></span>`).join("")+(attachMode()==="app"?`<button type="button" class="lnk" id="cap_att">Attach File</button><input type="file" id="cap_fi" multiple hidden>`:"")+`<button type="button" class="lnk" id="cap_lk">Add Link</button>`;
+  const paintFiles=()=>{const box=g("cap_f");box.innerHTML=ui.files.map(f=>`<span class="chip">${esc(f.name)} <button type="button" class="lnk" data-i="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">×</button></span>`).join("")+(attachMode()!=="link"?`<button type="button" class="lnk" id="cap_att">Attach File</button><input type="file" id="cap_fi" multiple hidden>`:"")+`<button type="button" class="lnk" id="cap_lk">Add Link</button>`;
     box.onclick=async e=>{const x=e.target.closest("button");if(!x)return;if(x.dataset.i){ui.files=ui.files.filter(f=>f.id!==x.dataset.i);paintFiles();autosave();return}
       if(x.id==="cap_att"){g("cap_fi").click();return}
       if(x.id==="cap_lk"){const u=await askText("Link to the file (Google Drive, Evernote, or any web address):","https://");const f=u&&fileFromLink(u);if(u&&!f)toast("That doesn't look like a web address.");else if(f){ui.files.push(f);paintFiles();autosave()}}};

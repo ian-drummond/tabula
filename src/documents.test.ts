@@ -115,6 +115,14 @@ describe("putting what was read into a document", () => {
     expect(applyRead(d, { status: "ok", text: "Page text." }).edited).toBe(true);
     expect(d.detail).toBe("Notes I wrote first.");
   });
+  it("takes the source's title even when there was no text, but not when reading failed", () => {
+    const d = fresh();
+    applyRead(d, { status: "failed", text: "", title: "Ignored", note: "x" });
+    expect(d.text).toBe("example.com/plan");
+    applyRead(d, { status: "none", text: "", title: "Project files", note: "A folder has no text to save." });
+    expect(d.text).toBe("Project files");
+    expect((d.doc as { titleAuto?: boolean }).titleAuto).toBeUndefined();
+  });
   it("records why nothing was read, and keeps what was there", () => {
     const d = fresh();
     applyRead(d, { status: "ok", text: "Kept." });

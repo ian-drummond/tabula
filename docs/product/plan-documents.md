@@ -1,5 +1,5 @@
 # Plan: documents
-Status: pull requests 1 and 2 built (2026-12-03); 3 to 5 not started. Supersedes the "Drive" half of `plan-google-and-attachments.md`. One decision waits on the owner
+Status: steps 1 to 4 built (2026-12-03; 3 and 4 share pull request #63); 5 not started. Supersedes the "Drive" half of `plan-google-and-attachments.md`. One decision waits on the owner
 (see "Open decision").
 
 ## What the owner asked for

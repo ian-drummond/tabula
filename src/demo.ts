@@ -130,5 +130,17 @@ export function installDemo() {
     if (!/^https:\/\/(www\.)?example\.com(\/|$)/.test(url)) return { ok: false, reason: "status_404" };
     return { ok: true, finalUrl: url, contentType: "text/html; charset=utf-8", text: "<html><head><title>Budget plan 2027 | Example</title></head><body><nav>Home About</nav><article><h1>Budget plan 2027</h1><p>The plan holds spending flat while adding two hires.</p><ul><li>Hiring: two roles</li><li>Travel: cut by a fifth</li></ul></article><footer>Contact us</footer></body></html>" };
   };
+  /* a stand-in for the `google` function's Drive read: a Doc with a name and text, a folder with a name only, one id that Drive can't find */
+  w.tabulaDriveDoc = async (id: string) => {
+    if (id.startsWith("1NotFound")) return { ok: false, reason: "not_found" };
+    if (id.startsWith("1Folder")) return { ok: true, name: "Project files", contentType: "application/vnd.google-apps.folder" };
+    return { ok: true, name: "Trip plan", contentType: "text/plain", text: "Trip plan\n\nLeave Friday morning.\nBook the hotel by Monday.\n" };
+  };
+  /* a stand-in for keeping a file in Drive: any file works, except one with "nodrive" in its name, which fails */
+  w.tabulaDriveUpload = async (f: File) => {
+    if (/nodrive/i.test(f.name)) return { ok: false, reason: "not_connected" };
+    const id = "1Demo" + btoa(f.name).replace(/[^A-Za-z0-9]/g, "").padEnd(24, "x").slice(0, 28);
+    return { ok: true, fileId: id, name: f.name, link: "https://drive.google.com/file/d/" + id + "/view" };
+  };
   w.tabulaDemo = true;
 }

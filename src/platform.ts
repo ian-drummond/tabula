@@ -429,6 +429,29 @@ async function fetchDoc(url: string) {
 }
 (window as unknown as { tabulaFetchDoc: typeof fetchDoc }).tabulaFetchDoc = fetchDoc;
 
+/* calls to the `google` function's Drive actions; a failure comes back as { ok: false, reason } rather than a thrown error */
+async function driveCall<T extends { ok: boolean; reason?: string }>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke("google", { body });
+  if (error) {
+    let reason = "network";
+    try { const j = await (error as unknown as { context: Response }).context.json(); reason = j?.code === "scope_missing" || j?.code === "not_connected" || j?.code === "expired" ? j.code : "network"; } catch { /* keep generic */ }
+    return { ok: false, reason } as T;
+  }
+  return data as T;
+}
+/* a Drive file's name and text for a document (action drive_read); the same answer shape as fetchDoc, plus the file's name */
+const driveDoc = (fileId: string) => driveCall<{ ok: boolean; reason?: string; contentType?: string; text?: string; base64?: string; truncated?: boolean; name?: string; modifiedTime?: string }>({ action: "drive_read", fileId });
+(window as unknown as { tabulaDriveDoc: typeof driveDoc }).tabulaDriveDoc = driveDoc;
+
+/* keep a file the owner added in their Drive, in a "Second Thoughts" folder (action drive_upload); the link is made from the file id */
+async function driveUpload(file: File) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return driveCall<{ ok: boolean; reason?: string; fileId?: string; name?: string; link?: string }>({ action: "drive_upload", name: file.name, mime: file.type, base64: btoa(s) });
+}
+(window as unknown as { tabulaDriveUpload: typeof driveUpload }).tabulaDriveUpload = driveUpload;
+
 /* Calendar and mail for the app's existing "connector" hooks (S.mcp): same shape as an MCP client,
    backed by the `google` Edge Function. Servers named here are what the app looks for. */
 async function gcall(body: Record<string, unknown>) {

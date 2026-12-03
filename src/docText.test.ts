@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cleanText, decodeEntities, htmlToText, docxToText, textFromFile, readFromLink, stemTitle, whyNot, type FileLike, type FetchDoc } from "./docText";
+import { cleanText, decodeEntities, htmlToText, docxToText, textFromFile, readFromLink, stemTitle, whyNot, type FileLike, type FetchDoc, type DriveDoc } from "./docText";
 
 describe("tidying text", () => {
   it("decodes the common entities and numeric ones, and leaves unknown ones alone", () => {
@@ -121,13 +121,55 @@ describe("a web address", () => {
     expect(await readFromLink("https://example.com/", async () => { throw new Error("x"); })).toMatchObject({ status: "failed", note: "Couldn't reach the page." });
     expect(whyNot("status_503")).toBe("The page answered with an error (503).");
   });
-  it("says 'none' for a kind it can't read, and reads nothing from Drive yet", async () => {
+  it("says 'none' for a kind it can't read", async () => {
     expect(await readFromLink("https://example.com/x.png", ok({ contentType: "image/png" }))).toMatchObject({ status: "none", note: expect.stringContaining("image/png") });
-    expect(await readFromLink("https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit", ok({ text: "x" }))).toMatchObject({ status: "none", note: "Google Drive files can't be read yet." });
   });
   it("has a sensible answer with no fetcher or a bad address", async () => {
     expect(await readFromLink("https://example.com/")).toMatchObject({ status: "failed" });
     expect(await readFromLink("nope", ok({}))).toMatchObject({ status: "failed" });
+  });
+});
+
+describe("a Google Drive link", () => {
+  const ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
+  const link = `https://docs.google.com/document/d/${ID}/edit`;
+  const drive = (over: object): DriveDoc => async () => ({ ok: true, name: "Trip plan", contentType: "text/plain", ...over });
+  it("asks Drive for the file by its id, and never touches the web fetcher", async () => {
+    let asked = "", fetched = false;
+    const r = await readFromLink(link, async () => { fetched = true; return { ok: true }; }, async (id) => { asked = id; return { ok: true, name: "Trip plan", contentType: "text/plain", text: "Leave Friday.\n\nBook the hotel." }; });
+    expect(asked).toBe(ID);
+    expect(fetched).toBe(false);
+    expect(r).toMatchObject({ status: "ok", title: "Trip plan", text: "Leave Friday.\n\nBook the hotel." });
+  });
+  it("uses the file's name as the title, even over the page's own heading", async () => {
+    const r = await readFromLink(link, undefined, drive({ contentType: "text/html", text: "<title>Other</title><body><p>Words here</p></body>" }));
+    expect(r).toMatchObject({ status: "ok", title: "Trip plan", text: "Words here" });
+  });
+  it("reads a PDF or Word file kept in Drive", async () => {
+    const pdf = btoa(String.fromCharCode(...tinyPdf("Drive PDF text")));
+    expect(await readFromLink(link, undefined, drive({ name: "Report", contentType: "application/pdf", base64: pdf }))).toMatchObject({ status: "ok", title: "Report", text: "Drive PDF text" });
+    const docx = btoa(String.fromCharCode(...zip({ "word/document.xml": `<w:document><w:body><w:p><w:r><w:t>Hello Drive</w:t></w:r></w:p></w:body></w:document>` })));
+    expect(await readFromLink(link, undefined, drive({ name: "Letter", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", base64: docx }))).toMatchObject({ status: "ok", title: "Letter", text: "Hello Drive" });
+  });
+  it("keeps the name of something with no text, and says why", async () => {
+    expect(await readFromLink(link, undefined, drive({ name: "Project files", contentType: "application/vnd.google-apps.folder" }))).toMatchObject({ status: "none", title: "Project files", note: "A folder has no text to save." });
+    expect(await readFromLink(link, undefined, drive({ contentType: "application/vnd.google-apps.form" }))).toMatchObject({ status: "none", note: expect.stringContaining("Google Form") });
+    expect(await readFromLink(link, undefined, drive({ contentType: "image/png" }))).toMatchObject({ status: "none", note: expect.stringContaining("image/png") });
+  });
+  it("marks a long file as cut off", async () => {
+    expect(await readFromLink(link, undefined, drive({ text: "long", truncated: true }))).toMatchObject({ status: "ok", truncated: true });
+  });
+  it("explains each way Drive can say no", async () => {
+    const no = (reason: string): DriveDoc => async () => ({ ok: false, reason });
+    expect(await readFromLink(link, undefined, no("scope_missing"))).toMatchObject({ status: "failed", note: expect.stringContaining("Disconnect, then Connect") });
+    expect(await readFromLink(link, undefined, no("not_connected"))).toMatchObject({ status: "failed", note: expect.stringContaining("isn't connected") });
+    expect(await readFromLink(link, undefined, no("not_found"))).toMatchObject({ status: "failed", note: expect.stringContaining("couldn't find") });
+    expect(await readFromLink(link, undefined, no("no_access"))).toMatchObject({ status: "failed", note: expect.stringContaining("can't open") });
+    expect(await readFromLink(link, undefined, async () => { throw new Error("x"); })).toMatchObject({ status: "failed", note: "Couldn't reach the page." });
+  });
+  it("has an answer with no Drive reader, and names a folder", async () => {
+    expect(await readFromLink(link)).toMatchObject({ status: "failed", note: "Reading Drive files isn't available here." });
+    expect(await readFromLink(`https://drive.google.com/drive/folders/${ID}`, undefined, drive({ name: "Project files", contentType: "application/vnd.google-apps.folder" }))).toMatchObject({ status: "none", title: "Project files" });
   });
 });
 

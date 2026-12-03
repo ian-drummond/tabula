@@ -140,6 +140,8 @@ export function applyRead(it: Record<string, any>, res: ReadResult, now = Date.n
     else edited = true;
     if (res.title && doc.titleAuto) { it.text = res.title.replace(/\s+/g, " ").trim().slice(0, 300) || it.text; delete doc.titleAuto; }
   }
+  // a title the source gave is worth keeping even when there was no text (a Drive folder or picture still has a name)
+  if (res.status !== "ok" && res.status !== "failed" && res.title && doc.titleAuto) { it.text = res.title.replace(/\s+/g, " ").trim().slice(0, 300) || it.text; delete doc.titleAuto; }
   return { edited };
 }
 
