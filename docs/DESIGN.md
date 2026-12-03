@@ -229,8 +229,9 @@ one catalog (`src/tags.ts`); collections are stored as tags.
 - **Tree:** tags indented under their parent, with an arrow to fold one that holds tags. Each row: the tag's mark (image, emoji,
   color dot or the tag icon; a sphere's color), the name, its item count (including everything inside it), and a second line
   (Tag or Sphere, One per item inside, In the sidebar, AI leaves it alone, AI definition). The … menu (hover) holds Move To…, New
-  Tag Inside…, Rename…, Merge With… (tags stored as collections), and Delete or Archive in red. Choosing a row shows its details
-  beside the tree; Esc closes them.
+  Tag Inside…, Rename…, Merge With… (tags stored as collections), and Delete or Archive in red. Clicking a row (or a Map tile, or a
+  Table name) opens the tag's page; Details in the … menu, or Enter on a focused row, shows its details beside the tree instead
+  (Esc closes them). Only the top-level branches have no page, so clicking one shows its details.
 - **Shortcuts:** a tag can also show in another place, like an alias in Finder: an arrow icon, "Shortcut · lives in …", and a …
   menu with Show the Tag and Remove Shortcut. A shortcut brings no rules and is never counted twice.
 - **Keyboard** in the tree: ↑ ↓ move, → ← open and fold, Enter shows details, Tab moves a tag into the one above it, Shift-Tab
