@@ -249,7 +249,8 @@ one catalog (`src/tags.ts`); collections are stored as tags.
   Leave is remembered on this device.
 - **"How tags work"** is a short box at the top of Library › Tags until Got It; the subtitle then offers it again.
 - **Sidebar:** Spheres (with the … to their page), then **Tags**: each tag set to Show in the sidebar, with the tags inside it one
-  step in. Lists don't show tag labels on rows (owner, 2026-12-02).
+  step in. Lists don't show tag labels on rows (owner, 2026-12-02). An item's expanded chips and its panel's detail line list
+  every tag (collections and plain tags, with the tag icon, never an emoji) and each links to the tag's page.
 - Commands: `move_tag`, `create_tag`, `merge_collections`.
 
 ## Documents (Library › Documents, `#list:documents`)
