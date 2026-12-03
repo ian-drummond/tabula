@@ -304,6 +304,8 @@ async function tgLearnSignal(kind,value,sphere){const c=tagCat(),v=String(value|
   const t=c.byId.get(id);recs.push({id,signals:{...(t.signals||{}),[kind]:[...((t.signals&&t.signals[kind])||[]),v]}});await tgSave(recs)}
 const tagsOfIt=it=>TG.tagsOf(it,tagCat());
 const collsOfIt=it=>TG.toLegacy(tagsOfIt(it),tagCat()).colls;
+/* tags that aren't collections or spheres (made with New Tag or #): shown with the collections wherever an item lists its tags */
+const plainTagsOfIt=it=>{const c=tagCat();return tagsOfIt(it).map(id=>c.byId.get(id)).filter(t=>t&&t.parent&&!t.legacy&&!t.group&&!t.archived)};
 function sphereOfIt(it){const c=tagCat(),t=TG.tagsUnder(it,TG.ROOT_SPHERES,c)[0],x=t&&c.byId.get(t);return(x&&x.legacy&&x.legacy.sphere)||it.sphere||DEFAULT_SPHERE}
 function tagPathsOfIt(it){const c=tagCat(),out=new Set();tagsOfIt(it).forEach(t=>{if(!c.byId.has(t))return;[t,...TG.ancestors(t,c)].forEach(a=>{if(c.byId.get(a).parent)out.add(TG.pathOf(a,c,false))})});return out.size?[...out]:["—"]}
 const KINDS_PL={task:"Tasks",note:"Notes",event:"Events",document:"Documents"},KINDS_ORDER=["Tasks","Notes","Events","Documents","Other"];
@@ -352,7 +354,8 @@ function chips(it){
   let h="";
   (it.people||[]).forEach(p=>h+=`<span class="chip" data-go="person:${esc(p)}">${avatarP(p)}${esc(pname(p))}</span>`);
   (it.events||[]).forEach(p=>h+=`<span class="chip" data-go="event:${esc(p)}">🗓️ ${esc(ename(p))}</span>`);
-  collsOfIt(it).forEach(p=>h+=`<span class="chip" data-go="coll:${esc(p)}">📁 ${esc(cname(p))}</span>`);
+  collsOfIt(it).forEach(p=>h+=`<span class="chip" data-go="coll:${esc(p)}">${ic("tag")} ${esc(cname(p))}</span>`);
+  plainTagsOfIt(it).forEach(t=>h+=`<span class="chip" data-go="tag:${esc(t.id)}">${ic("tag")} ${esc(t.name)}</span>`);
   (it.links||[]).forEach(l=>h+=`<a class="chip src" href="${esc(l.url)}" target="_blank" rel="noopener">⎘ ${esc(l.label||linkLabel(l.url))}</a>`);
   return h+srcChip(it);
 }
@@ -3763,6 +3766,7 @@ function docTokens(x){
   (x.people||[]).forEach(pid=>t.push(`<a class="tok" href="#person:${esc(pid)}">${avatarP(pid)}${esc(pname(pid))}</a>`));
   (x.events||[]).forEach(eid=>t.push(`<a class="tok" href="#event:${esc(eid)}">${esc(ename(eid))}</a>`));
   (x.colls||[]).forEach(cid=>t.push(`<a class="tok" href="#coll:${esc(cid)}">${esc(cname(cid))}</a>`));
+  plainTagsOfIt(x).forEach(g=>t.push(`<a class="tok" href="#tag:${esc(g.id)}">${esc(g.name)}</a>`));
   if(x.star)t.push(`<span class="tok star prio" title="Priority">${ic("bang")}</span>`);
   return t.join('<span class="tsep">·</span>');
 }
