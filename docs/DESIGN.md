@@ -110,7 +110,7 @@ Added with the people, organization and sweep work. Same components, no new cont
 - **Inbox cards** (New only; the rest are quiet counts; 2026-12-02, modelled on the owner's other app after they found the
   Inbox ugly and its buttons oddly placed). A sticky **"Sorting the inbox · N left"** bar with a line that fills as they go,
   then the bulk bar, then **groups by source** (Your entries, Calendar, Email, Sweeps and other, Suggested changes), each a
-  small uppercase heading with a count that folds and unfolds (remembered on the device). Each card, top to bottom:
+  small sentence-case heading with a count that folds and unfolds (remembered on the device). Each card, top to bottom:
   1. A checkbox, the kind (Task, Event, Note), the title (bold, wraps; a click opens the details), and how sure the AI is (High
      in green, Medium, Low in orange) at the right.
   2. **Why it's here:** the reason in one sentence (left out inside an entry's card, where it would only say "read from your
@@ -365,8 +365,19 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
 
 ## Controls
 
-- **Buttons:** Primary (filled accent, at most one per screen), Secondary (gray fill, no border),
-  Plain (accent text), Destructive (red text, usually inside a menu). Same height everywhere. Title Case labels.
+- **Buttons:** Primary (filled accent, at most one per screen), Secondary (tinted fill, no border: `--btn`, the gray fill with a
+  touch of the accent, so every theme and accent shows in it), Plain (accent text), Destructive (red text, usually inside a menu).
+  Same height everywhere (13 px text, 5 px above and below); 44 on a touch screen. Title Case labels. A button pressed sinks a hair.
+- **Pop-up menus on the page** (`select`) look like secondary buttons with a chevron, never the browser's own control. **Fields**
+  (text, date, search) are white with a hairline and a faint inner shadow; focus adds an accent ring. **Check boxes and radios** are
+  drawn (`input[type=checkbox]`): a rounded square or circle that fills with the accent when on. **File choosers** use the secondary
+  button for their Choose File.
+- **A settings row** (`.setrow`): what it does in medium weight with one line of help under it at the left, its control (a pop-up,
+  a switch of checkboxes) at the right, a hairline between rows. Use it for any page of options (Sweeps uses it); never a label,
+  a control and a paragraph stacked loose in a panel. The sweeps list is the same idea (`.swr`): the name and its counts at the
+  left; two pop-ups, Review (secondary) and Retire (plain) at the right.
+- **A row's hover bar** is icon buttons of one size and one ink (priority, open full page, move on, open), each with a tooltip and an
+  `aria-label`. Never text glyphs such as ⧉ ✎ ↪.
 - **Icons:** one 16-pt line icon set. No emoji in the interface. Emoji in the user's own content are fine.
   An icon-only button always has a tooltip and an `aria-label`.
 - **Segmented control:** one style (gray track, raised selected segment). Use for 2–4 mutually exclusive views.
@@ -465,7 +476,20 @@ All defined at the top of the stylesheet in `index.html`. Components use tokens 
   The interface never changes font. The one exception is the logo wordmark and tagline, which use `--font-title`.
 - **Space:** 4, 8, 12, 16, 24, 32, 48 (`--s1` to `--s7`).
 - **Shape and depth:** `--r1` chips, `--r2` controls, `--r3` cards and rows, `--r4` sheets; `--sh1` raised,
-  `--sh2` popovers and sheets; `--edge` for outlines. These come from the Surface setting.
+  `--sh2` popovers and sheets; `--edge` for outlines; `--card-bd` for a card's outline (none on Soft, where a hairline in the
+  shadow does it). These come from the Surface setting.
+- **Finish:** `--btn --btn-hover` (button and pop-up fills, tinted by the accent), `--gloss` (the top highlight on a primary
+  button), `--glass --blur` (frosted menus and the toolbar), `--ease` (the one easing curve), `--chev --tick` (drawn marks).
+
+## Depth
+
+- **Pages made of cards** (Today, the Inbox, Data, Sweeps, Notes: anything whose content is panels or cards) sit on the canvas, a
+  step darker than the cards, so the cards read as raised. Pages that are a list (Tasks, People) stay on the white surface.
+  `#main` decides, with `:has()`, through `--page`. The toolbar is frosted glass over whatever scrolls under it.
+- **Menus, pickers and the toast** are frosted glass (a menu inside the toolbar is solid, since glass in glass shows nothing).
+- **One shadow per height:** `--sh1` for a card, `--sh2` for something that floats. Never a one-off shadow.
+- **Motion** is short (about 150 ms, `--ease`) and only says "this changed": a press, a hover, a menu opening. `prefers-reduced-motion`
+  turns all of it off.
 
 ## Appearance settings
 
@@ -483,6 +507,9 @@ Surface, Default density.
   Default comes from the theme.
 - **Density:** Comfortable or Compact, switched from the toolbar, remembered per list. Changes row padding and
   whether metadata sits beside the title. Never text size, icons or control positions.
+- **Theme and Accent show in the controls.** Secondary buttons, pop-ups, the current page in the sidebar and tinted chips all take a
+  little of the accent (`--btn`), so changing either is visible everywhere, not only on the one primary button. Surface decides
+  whether cards have a shadow (Soft), a hairline (Paper) or a firm outline (Crisp).
 - **No appearance setting may change layout, spacing, control size, icon shapes or where controls sit.**
 
 ## Brand

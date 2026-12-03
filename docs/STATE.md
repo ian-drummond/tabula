@@ -4,6 +4,16 @@ The one living status file. Rewrite at the end of every session that changes cod
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
+- **Built 2026-12-03 (branch `claude/youthful-pascal-vg813e`): visual finish pass** (owner: "clunky and ugly, big buttons, no depth,
+  no consistency; appearance options don't change much; make it look like Apple built this, without losing functionality"). Style
+  and markup only, no behaviour: smaller buttons with one accent-tinted secondary fill, drawn selects, check boxes, radios and file
+  choosers, cards on the canvas with layered shadows, frosted toolbar and menus, sidebar with quiet icons and an accent-tinted
+  current page, line icons on the row hover bar, Sweeps as settings rows. Rules are in `docs/DESIGN.md` › Controls and Depth.
+  Checked in demo mode on desktop and phone, light and dark, Classic, Codex and Dusk, all three surfaces; 211 tests, build, lint and
+  the design check pass. **Not yet tried on Safari or the live app**; the owner's Safari screenshots were the reference, so look
+  there first (selects, check boxes, the frosted toolbar, `:has()` canvas on Inbox, Data, Sweeps, Today).
+  Left alone on purpose: emoji on the People filter chips, text links beside icons in Today's block heads, the three stacked cards
+  at the top of the Inbox (progress, sweeps, select all).
 - **Built 2026-12-02, last pull request of the day (ideas from the owner's work tracker app; the owner picked all four):**
   - **Needs your attention** block first on Today: tiles for Overdue, Inbox to sort (new since you last looked), Waiting to
     follow up, Too many priorities, Sweep; each opens its list (`src/attention.ts`, `window.tabulaAttention`).
