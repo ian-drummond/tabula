@@ -15,7 +15,7 @@ export type DocProvider = "gdrive" | "web" | "upload" | "other";
 export type DocInfo = {
   provider: DocProvider; url: string; fileId?: string; label: string; textStatus: "none" | "ok" | "failed";
   titleAuto?: boolean; textHash?: string; fetchedAt?: number; note?: string; truncated?: boolean;
-  fileName?: string; mime?: string; bytes?: number;
+  fileName?: string; mime?: string; bytes?: number; summary?: string;
 };
 export type ParsedLink = { url: string; provider: DocProvider; fileId?: string; label: string; host: string };
 

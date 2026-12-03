@@ -1,5 +1,6 @@
 # Plan: documents
-Status: steps 1 to 4 built (2026-12-03; 3 and 4 share pull request #63); 5 not started. Supersedes the "Drive" half of `plan-google-and-attachments.md`. One decision waits on the owner
+Status: steps 1 to 4 merged (2026-12-03); step 5 built in part (title and summary; the Inbox suggestions of people, tags and
+sphere, OCR and the "changed in Drive" hint are not built). Supersedes the "Drive" half of `plan-google-and-attachments.md`. One decision waits on the owner
 (see "Open decision").
 
 ## What the owner asked for

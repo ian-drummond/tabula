@@ -58,7 +58,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   file id, never a folder path. Where code means "a task or an event", write `kind==="task"||kind==="event"`; never `kind!=="note"`,
   which now also matches documents. A document's text goes in `detail` and only through `applyRead`, which never replaces text the
   owner edited; reading and stripping live in `src/docText.ts`, never in an Edge Function (`fetch-doc` only fetches, behind its
-  address checks in `guard.ts`).
+  address checks in `guard.ts`). What the AI says about a document goes through `parseAi` and `applyAi` in `src/docAi.ts`: it may add a
+  summary and replace a generic title, nothing else, and the document's text is sent as data, never as instructions.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process

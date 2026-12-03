@@ -45,22 +45,19 @@ so don't bring it up again unless they ask.
 1. Owner tries today's work on the live app and the iPhone (roadmap §5). Fix what testing finds.
 2. Small leftovers from today (roadmap §3): cap and Inbox-seen sync across devices, Export on a phone, due periods in AI capture.
 3. Migrations tracked (2.3), Dependabot (2.4); assistant commands for Find More and meeting summaries.
-4. **Documents** (plan: `docs/product/plan-documents.md`). Built 2026-12-03 (both in pull request #62, still a draft):
-   - Step 1: the `document` kind, Library › Documents, add by button, drop anywhere or paste, Convert both ways, `add_document`.
-   - Step 2: text from web pages (`fetch-doc` Edge Function, which only fetches; stripping in `src/docText.ts`) and from dropped
-     or picked Word, PDF, HTML and text files (browser); text saved in Details; the status line with Read Text Again;
-     `refresh_document` command; More › Add Document From File…; 179 tests; checked in demo mode (link read, file drop).
-   - Step 2 merged (#62); `fetch-doc` deployed. Not yet tried by the owner on a real article, PDF or Word file (roadmap §5).
-   - Step 3 (this branch): Drive links read through the `google` function's new `drive_read` action (Docs, Slides, Sheets as CSV,
-     PDF, Word, text; folders and forms give a name only); the Drive name becomes the title; the sign-in now requests
-     `drive.readonly`; 196 tests; checked in demo mode against stand-ins only.
-   - Step 4 (same branch and pull request #63): Settings › Appearance › Attachments › **My Google Drive** keeps added files in a
-     "Second Thoughts" Drive folder (`drive_upload` action, up to 10 MB, link built from the file id); documents made from such a
-     file are Drive documents; falls back to the app's storage with a toast; 201 tests; demo mode only.
-   - Needs the owner: merge, wait for the deploy, then Data › Google › Disconnect and Connect Google again (the earlier
-     reconnect did not grant `drive.readonly` because the code did not ask for it). Then try dropping a real Google Doc link,
-     and dragging from Drive's own file list (what that drag carries is unconfirmed).
-   - Next: 4 (upload to a "Second Thoughts" folder), 5 (AI title and summary). Also done: Data page › Not tracked folds.
+4. **Documents** (plan: `docs/product/plan-documents.md`). Built 2026-12-03; steps 1 to 4 are merged (#62, #63):
+   - The `document` kind, Library › Documents, add by button, drop anywhere or paste, Convert both ways, `add_document`.
+   - Text from web pages (`fetch-doc` function; stripping in `src/docText.ts`), dropped or picked Word, PDF, HTML and text files, and
+     Google Drive links (`drive_read` in the `google` function); status line with Read Text Again; `refresh_document`.
+   - Settings › Appearance › Attachments › My Google Drive keeps added files in a "Second Thoughts" Drive folder (`drive_upload`).
+   - Step 5 in part (this branch): the AI adds a one-line summary and replaces a generic title (`src/docAi.ts`, `aiDocument`);
+     **Summarize** button; `summarize_document` command; 211 tests; demo mode only.
+   - Needs the owner: once the deploy of the `google` function has finished, Data › Google › Disconnect and Connect Google again
+     (the old sign-in did not request `drive.readonly`). Then try, on real data: a Google Doc link, a PDF and a Sheet in Drive, a
+     news article, a Word file, a file with My Google Drive selected (move it in Drive; the link should still open), and dragging
+     from Drive's own file list (what that drag carries is unconfirmed). See roadmap §5. Nothing here has touched the real Drive.
+   - Left: Inbox suggestions of people, tags and sphere for a document, OCR for scans, a "changed in Drive since" hint.
+   - Also done 2026-12-03: Data page › Not tracked folds until opened.
 5. People as a story (roadmap §3), LinkedIn export import.
 6. Offered, not asked for yet: have the AI learn from the owner's Dismiss reasons in the Inbox.
 
