@@ -23,6 +23,7 @@ const ICON={
  waiting:'<circle cx="8" cy="8" r="6"/><path d="M8 4.6V8l2.3 1.5"/>',
  someday:'<path d="M4.3 12a3 3 0 0 1 .3-6A4 4 0 0 1 12 6.4 2.8 2.8 0 0 1 11.8 12z"/>',
  notes:'<path d="M4 2h5.5L13 5.5V14H4z"/><path d="M9.5 2v3.5H13M6.5 8.5h4M6.5 11h4"/>',
+ docs:'<path d="M4 2h5.5L13 5.5V14H4z"/><path d="M9.5 2v3.5H13M6.5 12l4-4M7.5 8h3v3"/>',
  people:'<circle cx="8" cy="5.5" r="2.5"/><path d="M3 14a5 5 0 0 1 10 0"/>',
  events:'<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3"/><path d="M5.5 9.5h2M5.5 11.5h5"/>',
  colls:'<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>',
@@ -176,16 +177,16 @@ function sameEv(a,b){const x=evKey(a),y=evKey(b);if(!x||!y)return false;if(x===y
 const richer=(a,b)=>((b.detail||"").length-(a.detail||"").length)||((b.people||[]).length-(a.people||[]).length)||((a.created||0)-(b.created||0));
 function dupGroups(list){
   const out=[],byKey=new Map();
-  list.filter(i=>i.kind!=="note"||false).forEach(i=>{const k=i.date+"|"+i.kind;if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(i)});
+  list.filter(i=>i.kind==="task"||i.kind==="event").forEach(i=>{const k=i.date+"|"+i.kind;if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(i)});
   byKey.forEach(arr=>{const used=new Set();arr.forEach(a=>{if(used.has(a.id))return;const g=[a];used.add(a.id);arr.forEach(b=>{if(!used.has(b.id)&&sameEv(a.text,b.text)){g.push(b);used.add(b.id)}});if(g.length>1)out.push(g.sort(richer))})});
   return out;
 }
 function dedupeShow(list){const drop=new Set();dupGroups(list).forEach(g=>g.slice(1).forEach(i=>drop.add(i.id)));return list.filter(i=>!drop.has(i.id))}
 function pendingMerges(){return new Set(S.props.filter(p=>(p.status==="pending"||p.status==="snoozed")&&p.kind==="merge").map(p=>p.keepId))}
-function dupCount(){const pm=pendingMerges();return dupGroups(V().filter(i=>i.kind!=="note")).filter(g=>!pm.has(g[0].id)).length}
+function dupCount(){const pm=pendingMerges();return dupGroups(V().filter(i=>i.kind==="task"||i.kind==="event")).filter(g=>!pm.has(g[0].id)).length}
 async function proposeMerges(date){
   const pm=pendingMerges();let n=0;
-  for(const g of dupGroups(V().filter(i=>i.kind!=="note"&&(!date||i.date===date)))){
+  for(const g of dupGroups(V().filter(i=>(i.kind==="task"||i.kind==="event")&&(!date||i.date===date)))){
     if(pm.has(g[0].id))continue;
     await addProp({kind:"merge",date:g[0].date,keepId:g[0].id,dropIds:g.slice(1).map(i=>i.id),reason:"Same "+g[0].kind+" appears "+g.length+"× on this day",item:{text:g[0].text}});n++}
   return n;
@@ -388,11 +389,11 @@ function expHtml(it,o){
   const meetH=isEv?`<details class="xs xmeet" data-mid="${id}" ${mOpen?"open":""}><summary><span class="xt">Meeting summary</span><span class="mute dsm">${esc(mStat)}</span></summary><div class="xg">${meetingSec(it)}</div></details>`:"";if(o.meetOnly)return meetH;
   return`<div class="exp${o.insp?" in-insp":""}${o.panel?" in-panel":""}" data-xid="${id}">
    <div class="xhead">${o.panel?"":`<div class="xtr"><textarea class="xtitle" data-f="text" rows="1" aria-label="Title">${esc(it.text)}</textarea></div>`}
-    <div class="xg xprops"><label>Type</label><div>${seg("kind",[["task","Task"],["event","Event"],["note","Note"]],k)}</div>${isEv?`<label>Kind</label><div>${seg("sub",[["","Event"],["meeting","Meeting"]],it.sub||"")}</div>`:""}${k==="task"?`<label>Status</label><div>${seg("status",[["open","Open"],["done","Done"],["dropped","Dropped"]],st)}</div><label>List</label><div>${seg("list",[["next","Next"],["waiting","Waiting"],["someday","Someday"]],listOf(it))}</div>`:""}<label>Priority</label><div><button class="tbi${it.star?" on":""}" data-act="star" data-id="${id}" title="${it.star?"Priority. Click to clear":"Mark as priority"}" aria-label="Priority" aria-pressed="${!!it.star}">${ic("bang")}</button></div>${it.sensitive?`<label>Sensitive</label><div class="mute dsm">Hidden in lists until opened. <button data-act="unreveal" data-id="${id}" class="lnk">Hide Again</button></div>`:""}</div></div>
-   ${o.panel?"":`<div class="xs"><div class="xt">Notes</div><div class="kwrap">${keyHero(it)}<div class="kmain">${noteEditor(it)}</div></div><div class="xg" style="margin-top:8px">${imagesRow(it)}${filesRow(it)}</div></div>`}
+    <div class="xg xprops"><label>Type</label><div>${seg("kind",[["task","Task"],["event","Event"],["note","Note"],["document","Document"]],k)}</div>${k==="document"?`<label>Link</label><div>${docChip(it)||`<span class="mute dsm">No link yet.</span>`} <button class="lnk" data-act="doclink" data-id="${id}">${window.tabulaDocuments.docUrl(it)?"Change Link…":"Add Link…"}</button></div>`:""}${isEv?`<label>Kind</label><div>${seg("sub",[["","Event"],["meeting","Meeting"]],it.sub||"")}</div>`:""}${k==="task"?`<label>Status</label><div>${seg("status",[["open","Open"],["done","Done"],["dropped","Dropped"]],st)}</div><label>List</label><div>${seg("list",[["next","Next"],["waiting","Waiting"],["someday","Someday"]],listOf(it))}</div>`:""}<label>Priority</label><div><button class="tbi${it.star?" on":""}" data-act="star" data-id="${id}" title="${it.star?"Priority. Click to clear":"Mark as priority"}" aria-label="Priority" aria-pressed="${!!it.star}">${ic("bang")}</button></div>${it.sensitive?`<label>Sensitive</label><div class="mute dsm">Hidden in lists until opened. <button data-act="unreveal" data-id="${id}" class="lnk">Hide Again</button></div>`:""}</div></div>
+   ${o.panel?"":`<div class="xs"><div class="xt">${k==="document"?"Saved text":"Notes"}</div><div class="kwrap">${keyHero(it)}<div class="kmain">${noteEditor(it)}</div></div><div class="xg" style="margin-top:8px">${imagesRow(it)}${filesRow(it)}</div></div>`}
    ${o.panel?"":meetH}
    <div class="xs"><div class="xt">When</div><div class="xg">
-    ${k==="task"?"":row(isEv?"Date":"Day",`<input type="date" data-f="date" value="${esc(it.date||"")}"> ${isEv?`<input data-f="time" placeholder="time, e.g. 10:00 AM" value="${esc(it.time||"")}" style="width:140px"> <span class="mute">through</span> <input type="date" data-f="end" value="${esc(it.end||"")}">`:""} <select data-f="datePrec" aria-label="How exact is this date"><option value="day" ${!isFuzzy(it)?"selected":""}>Exact day</option><option value="week" ${it.datePrec==="week"?"selected":""}>Week only</option><option value="month" ${it.datePrec==="month"?"selected":""}>Month only</option><option value="season" ${it.datePrec==="season"?"selected":""}>Season only</option><option value="year" ${it.datePrec==="year"?"selected":""}>Year only</option></select>${isFuzzy(it)?` <label class="mute"><input type="checkbox" data-f="dateApprox" ${it.dateApprox?"checked":""}> around</label> <b>${esc(dateLabel(it))}</b>`:` <span class="mute">${esc(rel(it.date))}</span>`}`)}
+    ${k==="task"?"":row(isEv?"Date":k==="document"?"Added":"Day",`<input type="date" data-f="date" value="${esc(it.date||"")}"> ${isEv?`<input data-f="time" placeholder="time, e.g. 10:00 AM" value="${esc(it.time||"")}" style="width:140px"> <span class="mute">through</span> <input type="date" data-f="end" value="${esc(it.end||"")}">`:""} <select data-f="datePrec" aria-label="How exact is this date"><option value="day" ${!isFuzzy(it)?"selected":""}>Exact day</option><option value="week" ${it.datePrec==="week"?"selected":""}>Week only</option><option value="month" ${it.datePrec==="month"?"selected":""}>Month only</option><option value="season" ${it.datePrec==="season"?"selected":""}>Season only</option><option value="year" ${it.datePrec==="year"?"selected":""}>Year only</option></select>${isFuzzy(it)?` <label class="mute"><input type="checkbox" data-f="dateApprox" ${it.dateApprox?"checked":""}> around</label> <b>${esc(dateLabel(it))}</b>`:` <span class="mute">${esc(rel(it.date))}</span>`}`)}
     ${k==="task"&&(it.start||S.openStart===id)?row("Starts",`<input type="date" data-f="start" value="${esc(it.start||"")}" aria-label="Start date"> <span class="mute dsm">Shows on every day from here to the due day.</span>`):""}
     ${k==="task"?row("Due",`${dueKindSeg}<div class="qb">${dueIn}${dk!=="day"&&dpr?`<span class="mute dsm">${esc(DT.dueLabel(it,today()))}</span> `:""}${dueQ.map(([v,l])=>`<button data-act="duebtn" data-id="${id}" data-v="${v}">${l}</button>`).join("")}${it.start||S.openStart===id?"":` <button class="lnk" data-act="showstart" data-id="${id}">+ Start Date</button>`}</div>${dk!=="day"?`<div class="mute dsm">Shows every day of the ${dk} and is overdue only once it ends.</div>`:""}`):""}
     ${k==="task"?row("Duration",`<div class="qb">${[15,30,60,90].map(n=>`<button data-act="setdur" data-id="${id}" data-v="${n}" class="${durV===n?"on":""}">${n} min</button>`).join("")}<input data-f="minutes" class="durin" placeholder="e.g. 45 or 1h30" aria-label="Duration" value="${durV&&![15,30,60,90].includes(durV)?esc(DT.fmtMinutes(durV)):""}">${durV?` <button class="lnk" data-act="setdur" data-id="${id}" data-v="">Clear</button>`:""}</div>`):""}
@@ -424,13 +425,47 @@ const SVGI={
  ppl:'<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="7" r="2.6"/><circle cx="13.6" cy="8.2" r="2.1"/><path d="M2.8 16c.4-2.8 2.4-4.2 4.7-4.2s4.3 1.4 4.7 4.2M12.6 12.2c2.2-.3 4 .9 4.6 3.4"/></svg>',
  userM:'<svg viewBox="0 0 20 20" width="13" height="13" fill="currentColor" aria-hidden="true"><circle cx="10" cy="6.5" r="3.3"/><path d="M3.5 17c.5-3.6 3-5.4 6.5-5.4s6 1.8 6.5 5.4z"/></svg>',
  userO:'<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.4 2" aria-hidden="true"><circle cx="10" cy="6.5" r="3"/><path d="M3.7 16.6c.5-3.4 2.9-5 6.3-5s5.8 1.6 6.3 5z"/></svg>',
- note:'<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.8h7.2L16 6.6V16a1.4 1.4 0 0 1-1.4 1.4H5A1.4 1.4 0 0 1 3.6 16V4.2A1.4 1.4 0 0 1 5 2.8z"/><path d="M12 2.8v4h4M6.5 10h7M6.5 13h5"/></svg>'
+ note:'<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.8h7.2L16 6.6V16a1.4 1.4 0 0 1-1.4 1.4H5A1.4 1.4 0 0 1 3.6 16V4.2A1.4 1.4 0 0 1 5 2.8z"/><path d="M12 2.8v4h4M6.5 10h7M6.5 13h5"/></svg>',
+ doc:'<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.8h7.2L16 6.6V16a1.4 1.4 0 0 1-1.4 1.4H5A1.4 1.4 0 0 1 3.6 16V4.2A1.4 1.4 0 0 1 5 2.8z"/><path d="M12 2.8v4h4M7.5 14l5-5M8.5 9h4v4"/></svg>'
 };
 function leadIcon(it){
   const k=it.kind||"task",st=it.status||"open";
   if(k==="task"){const dn=st==="done";return`<span class="chk ${st}" data-act="cycle" data-tip="${dn?"Mark not done":"Mark complete"}" role="button" aria-label="${dn?"Mark not done":"Mark complete"}">${dn?"✓":st==="dropped"?"–":""}</span>`}
   if(k==="event")return`<span class="gl ev" data-act="edit" title="${it.sub==="meeting"?"Meeting":"Event"}${it.main?" · main event":""}">${it.main?SVGI.calMain:it.sub==="meeting"?SVGI.ppl:SVGI.cal}</span>`;
+  if(k==="document")return`<span class="gl nt" data-act="edit" title="Document">${SVGI.doc}</span>`;
   return`<span class="gl nt" data-act="edit" title="Note">${SVGI.note}</span>`}
+/* a document's link, as a small chip that opens it in a new tab (src/documents.ts); nothing for other kinds or a document with no link */
+function docChip(it){const u=it.kind==="document"?window.tabulaDocuments.docUrl(it):"";if(!u)return"";const l=(it.doc&&it.doc.label)||"Link";return`<a class="cb" href="${esc(u)}" target="_blank" rel="noopener" title="Open the ${esc(l)}">${esc(l)}</a>`}
+/* Documents (docs/product/plan-documents.md), step 1: a document from a link. Nothing is read from the link yet; the title is the one the
+   source gave (a dragged link carries its text) or a name made from the address. A file already saved is never added twice. */
+async function addDocument(url,title,o){o=o||{};const DD=window.tabulaDocuments,p=DD.parseLink(url);
+  if(!p){toast("That doesn't look like a web address.");return null}
+  const have=V().find(i=>i.kind==="document"&&i.doc&&(p.fileId?i.doc.fileId===p.fileId:i.doc.url===p.url));
+  if(have){toast("Already saved as a document: "+shortOf(have).slice(0,40),5000);return have}
+  const it=DD.newDocument(p.url,{id:uid("i"),today:today(),sphere:DEFAULT_SPHERE,title,src:{name:o.from||"Link",loc:p.host}});
+  await saveItem(it);
+  toastUndo("Added document: "+shortOf(it).slice(0,50),async()=>{S.items=S.items.filter(i=>i.id!==it.id);S._m=null;await del("items",it.id);render()},()=>openItem(it.id));
+  return it}
+async function openNewDocument(){const url=await askText("Link to the document (a Google Doc, a Drive file or any web page):","https://");if(url)await addDocument(url)}
+/* drop a link anywhere in the app, or paste one on the Documents page. A drag that started inside the app is never read, and a file
+   dropped from the computer still goes to the item it lands on (the handlers above). */
+(function(){
+  let inApp=false,lit=false;
+  const editable=t=>!!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable='true'],[contenteditable='']"));
+  const types=e=>[...((e.dataTransfer&&e.dataTransfer.types)||[])];
+  const linky=e=>{const t=types(e);return !inApp&&!t.includes("Files")&&(t.includes("text/uri-list")||t.includes("text/x-moz-url")||t.includes("text/html"))&&!editable(e.target)};
+  const light=v=>{if(lit===v)return;lit=v;const h=document.getElementById("content");if(h)h.classList.toggle("docdrop",v)};
+  document.addEventListener("dragstart",()=>{inApp=true},true);
+  document.addEventListener("dragend",()=>{inApp=false;light(false)},true);
+  document.addEventListener("dragover",e=>{if(!linky(e))return;e.preventDefault();try{e.dataTransfer.dropEffect="copy"}catch(_){}light(true)});
+  document.addEventListener("dragleave",e=>{if(lit&&!e.relatedTarget)light(false)});
+  document.addEventListener("drop",e=>{light(false);if(!linky(e))return;e.preventDefault();const dt=e.dataTransfer;
+    const d=window.tabulaDocuments.linkFromDrop({uriList:dt.getData("text/uri-list"),mozUrl:dt.getData("text/x-moz-url"),text:dt.getData("text/plain"),html:dt.getData("text/html")});
+    if(!d){toast("That wasn't a link to a page or file. Paste its address on the Documents page instead.",5000);return}
+    addDocument(d.url,d.title,{from:"Dropped link"})});
+  document.addEventListener("paste",e=>{if(S.view!=="list"||S.arg!=="documents"||editable(e.target))return;const c=e.clipboardData;if(!c)return;
+    const d=window.tabulaDocuments.linkFromDrop({text:c.getData("text/plain"),html:c.getData("text/html")});if(!d)return;e.preventDefault();addDocument(d.url,d.title,{from:"Pasted link"})});
+})();
 async function completeTask(it){
   S.hold=S.hold||{};S.holdT=S.holdT||{};S.spawned=S.spawned||{};
   it.status="done";it.doneAt=localIso();S.hold[it.id]=Date.now()+2000;
@@ -509,7 +544,7 @@ function itemRow(it,o){
   if(it.sensitive&&!(open&&S.reveal[it.id]))return maskRow(it,lead,acs0);
   const sr=tselOn()&&tselRowOk(it);
   return`<div class="it ${k==="task"?st:""}${S.sel===it.id?" sel":""}${sr?" selrow"+(S.tsel.ids[it.id]?" picked":""):""}" data-id="${esc(it.id)}"${DRAGOK&&!it.sensitive&&!o.noDrag&&!sr?' draggable="true"':""}>${sr?`<input type="checkbox" class="tsb" data-act="tsel" ${S.tsel.ids[it.id]?"checked":""} aria-label="Select this ${k==="task"?"task":k==="event"?"event":"note"}">`:lead}
-   <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">🔒 </span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${durPill(it)}${left}${car}${lbadge(it)}${onEv}</div>
+   <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">🔒 </span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${durPill(it)}${left}${car}${lbadge(it)}${onEv}${docChip(it)}</div>
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
    ${keyThumb(it)}<div class="rt">${heldDone(it)?`<button class="lnk undo-i" data-act="undone" data-id="${esc(it.id)}">Undo</button>`:""}${S.fields.due?duePill(it):""}</div>
@@ -564,6 +599,7 @@ const LISTS={
  next:{title:"Next week",sub:()=>shortDate(addDays(weekStart(today()),7))+" to "+shortDate(addDays(weekStart(today()),13)),base:i=>isOpen(i)&&inRange(i,addDays(weekStart(today()),7),addDays(weekStart(today()),13)),group:"date"},
  prio:{title:"Priorities",sub:"Open tasks marked high priority (cap "+CAP+" per day).",base:i=>isOpen(i)&&i.star},
  notes:{title:"Notes",sub:"Notes and ideas, newest first.",base:i=>i.kind==="note",group:""},
+ documents:{title:"Documents",sub:"Files and pages kept elsewhere, with a link and the saved text. Drop a link here, or paste one.",base:i=>i.kind==="document",group:""},
  overdue:{title:"Overdue",sub:"Open tasks left on an earlier day or past their due date.",base:i=>overdue(i)},
  lnext:{title:"Next actions",sub:"Tasks you can do next.",base:i=>isOpen(i)&&listOf(i)==="next",group:"sphere"},
  lwait:{title:"Waiting for",sub:"Things you are waiting on. The due date is when to check back.",base:i=>isOpen(i)&&listOf(i)==="waiting",group:"person"},
@@ -591,7 +627,7 @@ function pageList(k){
     if(tab==="Open")tail=quietLine([["Done",c.Done,`data-act="tab" data-v="Done"`],["Dropped",c.Dropped,`data-act="tab" data-v="Dropped"`]],` data-vk="${key}"`)}
   S.exView={key};
   const sub=typeof L.sub==="function"?L.sub():L.sub;
-  const tq=k==="notes"?"":[["today","Due today"],["week","This week"],["next","Next week"],["prio","Priorities"],["overdue","Overdue"],["lnext","Next actions"],["lwait","Waiting for"],["lsome","Someday"],["tasks","All tasks"]].map(([v,l])=>{const n=V().filter(LISTS[v].base).filter(i=>v==="tasks"?isOpen(i):true).length;return`<a href="#list:${v}" class="${k===v?"on":""}">${l} <span class="mute">${n}</span></a>`}).join("");
+  const tq=k==="notes"||k==="documents"?"":[["today","Due today"],["week","This week"],["next","Next week"],["prio","Priorities"],["overdue","Overdue"],["lnext","Next actions"],["lwait","Waiting for"],["lsome","Someday"],["tasks","All tasks"]].map(([v,l])=>{const n=V().filter(LISTS[v].base).filter(i=>v==="tasks"?isOpen(i):true).length;return`<a href="#list:${v}" class="${k===v?"on":""}">${l} <span class="mute">${n}</span></a>`}).join("");
   if(tq)opts.pre=`<div class="seg">${tq}</div>`;
   return`<p class="mute lsub" style="margin:0 0 4px">${esc(sub)} · ${items.length} item${items.length===1?"":"s"}</p>`+quickBar()+(tselOn()?tselBar(key):"")+itemsView(items,key,L.group||"",opts)+tail;
 }
@@ -1159,7 +1195,7 @@ function pageMonthOld(){
   if(apxM.length)h+=`<div class="panel" style="margin-top:16px"><h2>Approximate dates <span class="c">${apxM.length}</span></h2><p class="mute dsm">Logged for this month, not a particular day.</p>${apxM.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")}</div>`;
   const mt=V().filter(i=>i.kind==="task"&&i.monthly&&monthOf(i.due)===ym);
   h+=`<div class="panel" style="margin-top:16px"><h2>✅ Tasks <span class="c">${mt.length}</span></h2>${mt.length?sortItems(mt,"mt").map(i=>itemRow(i)).join(""):`<p class="mute">No tasks parked on this month.</p>`}</div>`;
-  const fut=V().filter(i=>i.kind!=="note"&&((i.date>last&&i.date<addDays(last,400))||(i.kind==="task"&&isOpen(i)&&i.due>last&&i.date<=last))).sort((a,b)=>(a.date).localeCompare(b.date));
+  const fut=V().filter(i=>(i.kind==="task"||i.kind==="event")&&((i.date>last&&i.date<addDays(last,400))||(i.kind==="task"&&isOpen(i)&&i.due>last&&i.date<=last))).sort((a,b)=>(a.date).localeCompare(b.date));
   h+=`<div class="panel"><h2>🗓️ Future log <span class="c">${fut.length}</span></h2>${fut.length?dedupeShow(fut).map(i=>itemRow(i,{showDate:1})).join(""):`<p class="mute">Nothing logged beyond this month.</p>`}</div>`;
   const sh=V().filter(i=>(i.colls||[]).includes("c-shows")&&monthOf(i.date)===ym);
   h+=`<div class="panel"><h2>📺 Shows &amp; Movies <span class="c">${sh.length}</span></h2>${sh.length?sh.map(i=>itemRow(i)).join(""):`<p class="mute">None logged.</p>`}</div>`;
@@ -1292,7 +1328,7 @@ function pageMonth(){
   }
   const mt=V().filter(i=>i.kind==="task"&&i.monthly&&monthOf(i.due)===ym);
   h+=`<div class="panel" style="margin-top:16px"><h2>✅ Tasks <span class="c">${mt.length}</span></h2>${mt.length?sortItems(mt,"mt").map(i=>itemRow(i)).join(""):`<p class="mute">No tasks parked on this month.</p>`}</div>`;
-  const fut=V().filter(i=>i.kind!=="note"&&((i.date>last&&i.date<addDays(last,400))||(i.kind==="task"&&isOpen(i)&&i.due>last&&i.date<=last))).sort((a,b)=>(a.date).localeCompare(b.date));
+  const fut=V().filter(i=>(i.kind==="task"||i.kind==="event")&&((i.date>last&&i.date<addDays(last,400))||(i.kind==="task"&&isOpen(i)&&i.due>last&&i.date<=last))).sort((a,b)=>(a.date).localeCompare(b.date));
   h+=`<div class="panel"><h2>🗓️ Future log <span class="c">${fut.length}</span></h2>${fut.length?dedupeShow(fut).map(i=>itemRow(i,{showDate:1})).join(""):`<p class="mute">Nothing logged beyond this month.</p>`}</div>`;
   const sh=V().filter(i=>(i.colls||[]).includes("c-shows")&&monthOf(i.date)===ym);
   h+=`<div class="panel"><h2>📺 Shows &amp; Movies <span class="c">${sh.length}</span></h2>${sh.length?sh.map(i=>itemRow(i)).join(""):`<p class="mute">None logged.</p>`}</div>`;
@@ -1633,7 +1669,7 @@ async function mergeTasksInto(keep,others,v,o){
   await saveItem(keep);
   if(!(o&&o.quiet))toastUndo("Merged "+(others.length>1?others.length+" tasks ":"")+"into “"+shortOf(keep).slice(0,40)+"”.",async()=>{for(const s of snap){upsertLocal("items",s);await save("items",s)}render()});
   return keep}
-const JOINABLE=["task","note","event"],kindWord=k=>({task:"Task",note:"Note",event:"Event"})[k]||"Item",idate=x=>x.kind==="task"?tday(x):x.date;
+const JOINABLE=["task","note","event","document"],kindWord=k=>({task:"Task",note:"Note",event:"Event",document:"Document"})[k]||"Item",idate=x=>x.kind==="task"?tday(x):x.date;
 const mlRow=x=>`<div class="mlr"><div class="ttl">${esc(x.kind==="event"?cleanTitle(x).t:x.text)}</div><div class="mute dsm">${kindWord(x.kind)} · ${esc(shortDate(idate(x)))} · ${esc(sphName(x.sphere||DEFAULT_SPHERE))}${x.kind==="task"&&!isOpen(x)?" · "+esc(x.status||""):""}</div></div>`;
 /* Any two tasks, notes or events can be linked. Two of a kind can be merged; a note dropped on an event can be moved into it. */
 function openMergeLink(drag,onto){
@@ -1711,8 +1747,8 @@ function openMergePick(it){
    Task-only actions (Done, Move, priority, list, Drop) show only when every selected item is a task. */
 const tselOk=()=>["list","daily","coll","person","tag"].includes(S.view);
 const tselOn=()=>!!(S.tsel&&S.tsel.on&&tselOk());
-const tselTasksOnly=()=>S.view==="daily"||(S.view==="list"&&S.arg!=="notes");
-const tselWord=()=>tselTasksOnly()?"Tasks":S.view==="list"&&S.arg==="notes"?"Notes":"Items";
+const tselTasksOnly=()=>S.view==="daily"||(S.view==="list"&&S.arg!=="notes"&&S.arg!=="documents");
+const tselWord=()=>tselTasksOnly()?"Tasks":S.view==="list"&&S.arg==="notes"?"Notes":S.view==="list"&&S.arg==="documents"?"Documents":"Items";
 const tselRowOk=it=>!it.sensitive&&(it.kind==="task"||!tselTasksOnly());
 const tselItems=()=>Object.keys((S.tsel&&S.tsel.ids)||{}).map(itemById).filter(i=>i&&JOINABLE.includes(i.kind)&&!i.archivedAt);
 function tselShown(){if(S.view==="daily")return((S.tsel&&S.tsel.shown)||[]).map(itemById).filter(i=>i&&i.kind==="task"&&!i.sensitive);const k=S.tsel&&S.tsel.key;return k?applyFilters(S.base[k]||[],k).filter(tselRowOk):[]}
@@ -1804,7 +1840,7 @@ async function foldNoteIntoNote(later,first){const add=((later.detail||"").trim(
 function npFind(){
   const lo=addDays(today(),-240),cnt={},known=new Set();
   S.people.forEach(p=>{[p.name,...(p.akas||[]),...nicksOf(p)].forEach(n=>n&&known.add(String(n).toLowerCase()));String(p.name).split(/\s+/).forEach(w=>known.add(w.toLowerCase()))});
-  V().filter(i=>!i.sensitive&&i.date>=lo&&i.kind!=="note").forEach(i=>{const t=String(cleanTitle(i).t||i.text);for(const m of t.matchAll(/\b(?:w\/|with)\s+([A-Z][a-z]{2,}(?:\s[A-Z][a-z]{2,})?)/g)){const nm=m[1].trim(),f=nm.split(" ")[0];if(NAMESKIP.test(f)||known.has(nm.toLowerCase())||known.has(f.toLowerCase()))continue;(cnt[nm]=cnt[nm]||[]).push(i)}});
+  V().filter(i=>!i.sensitive&&i.date>=lo&&(i.kind==="task"||i.kind==="event")).forEach(i=>{const t=String(cleanTitle(i).t||i.text);for(const m of t.matchAll(/\b(?:w\/|with)\s+([A-Z][a-z]{2,}(?:\s[A-Z][a-z]{2,})?)/g)){const nm=m[1].trim(),f=nm.split(" ")[0];if(NAMESKIP.test(f)||known.has(nm.toLowerCase())||known.has(f.toLowerCase()))continue;(cnt[nm]=cnt[nm]||[]).push(i)}});
   const rows=Object.entries(cnt).filter(([,a])=>a.length>=2).sort((a,b)=>b[1].length-a[1].length).slice(0,30).map(([nm,a])=>({key:"np|"+nm.toLowerCase(),title:nm,sub:"“with "+nm+"” appears on "+a.length+" items, e.g. “"+shortOf(a[0]).slice(0,50)+"”",dl:"Not a person",
     acts:[{id:"add",label:"Add as a person",cls:"pri",run:async()=>{const p={id:slug(nm)+"-"+Math.random().toString(36).slice(2,5),name:nm,area:"Unsorted",areaGuess:true,created:Date.now()};upsertLocal("people",p);await save("people",p);for(const i of a){i.people=[...new Set([...(i.people||[]),p.id])];upsertLocal("items",i);await save("items",i)}toast(nm+" added to People and tagged on "+a.length+" items. Add their full name and relationship.")}}]})).filter(r=>!mIgn(r.key));
   return{rows};
@@ -3520,7 +3556,7 @@ function navHtml(page){
     +lk("#weekly",ic("review"),"Review",wkDue()?"due":null,on("weekly"));
   h+=gh("lists","Lists",`<span class="pl" data-act="saveview" title="Save the current view as a list" aria-label="Save the current view as a list">${ic("plus")}</span>`);
   if(!S.collapsed.lists){
-    h+=lk("#list:today",ic("tasks"),"Tasks",open.length,S.view==="list"&&!["notes","lnext","lwait","lsome"].includes(S.arg)&&!(S.arg==="tasks"&&sphF)?"on":"")
+    h+=lk("#list:today",ic("tasks"),"Tasks",open.length,S.view==="list"&&!["notes","documents","lnext","lwait","lsome"].includes(S.arg)&&!(S.arg==="tasks"&&sphF)?"on":"")
       +lk("#list:lnext",ic("next"),"Next actions",open.filter(i=>listOf(i)==="next").length,on("list","lnext"))
       +lk("#list:lwait",ic("waiting"),"Waiting for",open.filter(i=>listOf(i)==="waiting").length,on("list","lwait"))
       +lk("#list:lsome",ic("someday"),"Someday",T.filter(i=>i.kind==="task"&&(i.status||"open")==="open"&&i.list==="someday").length,on("list","lsome"))
@@ -3529,6 +3565,7 @@ function navHtml(page){
   h+=gh("library","Library");
   if(!S.collapsed.library){
     h+=lk("#list:notes",ic("notes"),"Notes",T.filter(i=>i.kind==="note").length,on("list","notes"))
+      +lk("#list:documents",ic("docs"),"Documents",T.filter(i=>i.kind==="document").length,on("list","documents"))
       +lk("#people",ic("people"),"People",S.people.length,S.view==="people"||S.view==="person"?"on":"")
       +lk("#events",ic("events"),"Events",T.filter(i=>i.kind==="event").length,S.view==="events"||S.view==="event"?"on":"")
       +lk("#tags",ic("tag"),"Tags",tagCat().tags.filter(t=>t.parent&&!t.archived).length,["tags","colls","coll","tag"].includes(S.view)?"on":"")
@@ -3598,10 +3635,10 @@ function itemMenu(x){const id=esc(x.id),open=isOpen(x);
   return`<span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">
    ${x.kind==="task"&&!isDocView()?`<button data-act="openfull" data-id="${id}" role="menuitem">Open Full Page<kbd>⌘↩</kbd></button>`:""}
    ${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${JOINABLE.includes(x.kind)?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}
-   ${JOINABLE.includes(x.kind)?["task","note","event"].filter(k=>k!==x.kind).map(k=>`<button data-act="conv" data-id="${id}" data-v="${k}" role="menuitem">Convert to ${kindWord(k)}</button>`).join(""):""}
+   ${JOINABLE.includes(x.kind)?JOINABLE.filter(k=>k!==x.kind).map(k=>`<button data-act="conv" data-id="${id}" data-v="${k}" role="menuitem">Convert to ${kindWord(k)}</button>`).join(""):""}
    <button data-act="sens" data-id="${id}" role="menuitem">${x.sensitive?"Not Sensitive":"Mark as Sensitive"}</button>
    <hr><button data-act="delitem" data-id="${id}" role="menuitem" class="red">Archive</button></div></span>`}
-const kindName=x=>x.kind==="event"?(x.sub==="meeting"||x.transcript||x.summary?"Meeting":"Event"):x.kind==="note"?"Note":"Task";
+const kindName=x=>x.kind==="event"?(x.sub==="meeting"||x.transcript||x.summary?"Meeting":"Event"):x.kind==="note"?"Note":x.kind==="document"?"Document":"Task";
 function paintInsp(force){
   const p=document.getElementById("insp");if(!p)return;
   if(S.panel==="entity"&&p.dataset.mode==="entity"&&!force)return;
@@ -3618,7 +3655,8 @@ function paintInsp(force){
 function growTitles(root){(root||document).querySelectorAll("textarea.xtitle").forEach(t=>{t.style.height="auto";t.style.height=t.scrollHeight+"px"})}
 function docTokens(x){
   const k=x.kind||"task",t=[],ct=k==="event"?cleanTitle(x):null;
-  const when=k==="event"?longDate(x.date)+(x.end?" – "+longDate(x.end):"")+(ct&&ct.time?" · "+ct.time:""):k==="task"?(x.due?"Due "+dueText(x,true)+(x.minutes?" · "+DT.fmtMinutes(x.minutes):""):"No due date"):longDate(x.date);
+  const when=k==="event"?longDate(x.date)+(x.end?" – "+longDate(x.end):"")+(ct&&ct.time?" · "+ct.time:""):k==="task"?(x.due?"Due "+dueText(x,true)+(x.minutes?" · "+DT.fmtMinutes(x.minutes):""):"No due date"):k==="document"?"Added "+longDate(x.date):longDate(x.date);
+  if(k==="document"){const u=window.tabulaDocuments.docUrl(x),l=(x.doc&&x.doc.label)||"Link";t.push(u?`<a class="tok" href="${esc(u)}" target="_blank" rel="noopener" title="Open the ${esc(l)}">${ic("docs")}${esc(l)}</a>`:`<button class="tok" data-act="doclink" data-id="${esc(x.id)}">Add Link…</button>`)}
   t.push(`<button class="tok" data-act="pp">${esc(when)}</button>`);
   t.push(`<a class="tok" href="#list:tasks" data-act="sphere" data-sp="${esc(x.sphere||DEFAULT_SPHERE)}"><i class="dot" style="background:${tintFor("sphere:"+(x.sphere||DEFAULT_SPHERE))}"></i>${esc(sphName(x.sphere||DEFAULT_SPHERE))}</a>`);
   (x.people||[]).forEach(pid=>t.push(`<a class="tok" href="#person:${esc(pid)}">${avatarP(pid)}${esc(pname(pid))}</a>`));
@@ -3630,7 +3668,7 @@ function docTokens(x){
 function docPage(x){
   const k=x.kind||"task",id=esc(x.id),open=isOpen(x);
   const linked=V().filter(i=>i.id!==x.id&&((i.events||[]).includes(x.id)||(x.events||[]).includes(i.id)||(x.related||[]).includes(i.id)||(i.related||[]).includes(x.id)));
-  const icon=k==="event"?"events":k==="note"?"notes":"tasks";
+  const icon=k==="event"?"events":k==="note"?"notes":k==="document"?"docs":"tasks";
   const chk=k==="task"?`<button class="doc-chk ${x.status||"open"}" data-act="cycle" data-id="${id}" title="${open?"Mark done":"Mark not done"}" aria-label="${open?"Mark done":"Mark not done"}">${x.status==="done"?ic("check"):""}</button>`:"";
   return`<article class="doc">
    <div class="doc-top"><span class="doc-kind">${ic(icon)}${kindName(x)} · <a href="#day:${esc(tday(x))}">${esc(longDate(tday(x)))}</a></span><span class="sp"></span>
@@ -4112,6 +4150,10 @@ document.addEventListener("click",async e=>{
     case"linkadd":{const url=await askText("Link to the file (Google Drive, Evernote, or any web address):","https://");if(!url)break;const f=fileFromLink(url);if(!f){toast("That doesn't look like a web address.");break}
       if(el.dataset.cap){const cp=(S.caps||[]).find(k=>k.id===el.dataset.cap);if(cp){cp.files=[...(cp.files||[]),f];await save("caps",cp);render()}}
       else if(it){it.files=[...(it.files||[]),f];await saveItem(it)}break}
+    case"doclink":{const d=itemById(el.dataset.id);if(!d)break;const DD=window.tabulaDocuments,url=await askText("Link to the document (Google Doc, Drive file or any web page):",DD.docUrl(d)||"https://");if(!url)break;
+      const p=DD.parseLink(url);if(!p){toast("That doesn't look like a web address.");break}
+      const was=d.doc?JSON.parse(JSON.stringify(d.doc)):undefined;d.doc={...(d.doc||{}),provider:p.provider,url:p.url,label:p.label,textStatus:(d.doc&&d.doc.textStatus)||"none"};if(p.fileId)d.doc.fileId=p.fileId;else delete d.doc.fileId;
+      await saveItem(d);toastUndo("Link changed.",async()=>{if(was)d.doc=was;else delete d.doc;await saveItem(d)});break}
     case"filerm":{const fid=el.dataset.fid;if(el.dataset.cap){const cp=(S.caps||[]).find(k=>k.id===el.dataset.cap);if(cp){cp.files=(cp.files||[]).filter(x=>x.id!==fid);await save("caps",cp);render()}}
       else if(it){it.files=(it.files||[]).filter(x=>x.id!==fid);await saveItem(it)}break}
     case"pign":{await ignorePerson(el.dataset.n);toast(el.dataset.n+" won't be suggested again. Undo in Data, Not tracked.",5000);render();break}
@@ -4185,6 +4227,7 @@ function multiSel(arr,sel,id){return`<select multiple id="${id}" size="4" style=
 const g=id=>document.getElementById(id);
 function newSpec(){const v=S.view,a=S.arg;
   if(v==="list"&&a==="notes")return{label:"+ New note",go:()=>openNew("note")};
+  if(v==="list"&&a==="documents")return{label:"+ New document",go:()=>openNewDocument()};
   if(v==="list")return{label:"+ New task",go:()=>openNew("task")};
   if(v==="events")return{label:"+ New event",go:()=>openNew("event")};
   if(v==="people")return{label:"+ New person",go:()=>openEntity("person")};
@@ -5228,7 +5271,7 @@ Pick items that belong. Each line is index|date|text. Return JSON {"matches":[{"
 }
 /* ---------- prefix search in "Search or ask" (src/search.ts): @ people, # tags and spheres, > pages; the same picker as @ and # in
    notes. Without a prefix the box works as before. "/" focuses the box. ---------- */
-const PAGE_ICONS={today:"today",inbox:"inbox",review:"review",tasks:"tasks",next:"next",waiting:"waiting",someday:"someday",notes:"notes",people:"people",events:"events",tags:"tag",spheres:"tag",images:"images",settings:"gear",capture:"gear",assistant:"gear"};
+const PAGE_ICONS={today:"today",inbox:"inbox",review:"review",tasks:"tasks",next:"next",waiting:"waiting",someday:"someday",notes:"notes",documents:"docs",people:"people",events:"events",tags:"tag",spheres:"tag",images:"images",settings:"gear",capture:"gear",assistant:"gear"};
 function prefixRows(P){const T=window.tabulaSearch,c=tagCat(),byT=(a,b)=>a.title.localeCompare(b.title);let rows;
   if(P.mode==="people"){
     rows=[...S.people.filter(p=>!p.ignored&&p.kind!=="group").map(p=>({k:"person",id:p.id,title:dispName(p),alt:[p.name,...(p.akas||[]),...nicksOf(p)].join(" "),meta:[p.rel,p.company].filter(Boolean).join(" · "),go:"#person:"+p.id})),
@@ -5319,7 +5362,7 @@ function backupBundle(){
 async function buildExportFiles(withImages){
   const files=[],names=new Map(),used=new Set(),items=S.items.filter(i=>!i.archivedAt);
   const uniq=(dir,base)=>{let n=base,i=2;while(used.has(dir+"/"+n.toLowerCase()))n=base+" ("+(i++)+")";used.add(dir+"/"+n.toLowerCase());return n};
-  const kdir={task:"tasks",event:"events",note:"notes"};
+  const kdir={task:"tasks",event:"events",note:"notes",document:"documents"};
   for(const it of items){const dir=kdir[it.kind]||"notes";names.set(it.id,{dir,name:uniq(dir,(it.date?it.date+" ":"")+fsafe(cleanTitle(it).t))})}
   const pn=new Map();for(const p of S.people.concat(S.arch_people||[]))pn.set(p.id,uniq("people",fsafe(p.name)));
   const cn=new Map();for(const c of S.colls.concat(S.arch_colls||[]))cn.set(c.id,uniq("collections",fsafe(c.name)));
@@ -5332,7 +5375,7 @@ async function buildExportFiles(withImages){
     const {dir,name}=names.get(it.id),src=it.src||{};
     const fm=frontmatter({id:it.id,kind:it.kind,title:cleanTitle(it).t,date:it.date,time:cleanTitle(it).time,due:it.due,status:it.kind==="task"?(it.status||"open"):undefined,list:it.list,star:it.star||undefined,sphere:it.sphere,
       people:(it.people||[]).map(id=>"[["+(pn.get(id)||pfull(id))+"]]"),links:[...(it.events||[]),...(it.related||[])].map(link).filter(Boolean),collections:(it.colls||[]).map(id=>"[["+(cn.get(id)||id)+"]]"),
-      parent:it.parent?link(it.parent):undefined,source:src.name,source_location:src.loc,source_link:src.link,quote:it.quote,journal:it.journal||undefined,main:it.main||undefined,whose:it.whose,recur:it.recur?JSON.stringify(it.recur):undefined,
+      parent:it.parent?link(it.parent):undefined,source:src.name,source_location:src.loc,source_link:src.link,document_link:it.kind==="document"&&it.doc?it.doc.url:undefined,quote:it.quote,journal:it.journal||undefined,main:it.main||undefined,whose:it.whose,recur:it.recur?JSON.stringify(it.recur):undefined,
       carried_from:(it.history||[]).map(h=>typeof h==="string"?h:(h&&h.date)||"").filter(Boolean),sensitive:it.sensitive||undefined,auto_filed:it.autoFiled||undefined,created:it.created?new Date(it.created).toISOString():undefined,updated:it.updated?new Date(it.updated).toISOString():undefined,tabula:"item"});
     let body="# "+cleanTitle(it).t+"\n\n"+(it.detail?String(it.detail).replace(/\[img:([^\]]+)\]/g,(m,id)=>imgPath.has(id)?"![[images/"+imgPath.get(id).split("/").pop()+"]]":m)+"\n":"");
     if(it.summary)body+="\n## Summary\n\n"+it.summary+"\n";
@@ -5349,7 +5392,7 @@ async function buildExportFiles(withImages){
   for(const e of S.events||[])files.push({name:BR().name+"/topics/"+en.get(e.id)+".md",data:frontmatter({id:e.id,name:e.name||e.text,tabula:"event-topic"})+"# "+(e.name||e.text||e.id)+"\n\n"+(e.note||"")+"\n\n## Items\n\n"+backlinks("events",e.id)+"\n"});
   for(const k of S.caps||[])files.push({name:BR().name+"/captures/"+new Date(k.at||Date.now()).toISOString().slice(0,10)+" "+fsafe((k.src&&k.src.name)||k.type)+" "+k.id+".md",data:frontmatter({id:k.id,type:k.type,day:k.day,source:k.src&&k.src.name,source_location:k.src&&k.src.loc,source_link:k.src&&k.src.link,captured:new Date(k.at||0).toISOString(),tabula:"capture"})+k.text+"\n"});
   files.push({name:BR().name+"/data/"+BR().slug+"-backup.json",data:JSON.stringify(backupBundle(),null,1)});
-  files.push({name:BR().name+"/README.md",data:`# ${BR().name} export\n\nExported ${new Date().toISOString()}.\n\nOpen this folder as an Obsidian vault, or read it in any text editor. Every record is a Markdown file with YAML frontmatter; links use [[wiki links]].\n\n- journal/YYYY/MM/YYYY-MM-DD.md: one file per day, linking that day's events, tasks and notes\n- tasks/, events/, notes/: one file per item (frontmatter holds id, dates, status, sphere, people, source)\n- people/, collections/, topics/: one file per person, collection and event topic, with backlinks\n- captures/: imported text kept verbatim, the source of what was split out\n- assets/images/: the images attached to items\n- data/${BR().slug}-backup.json: the complete data, for restoring into ${BR().name} (Data page, Import)\n`});
+  files.push({name:BR().name+"/README.md",data:`# ${BR().name} export\n\nExported ${new Date().toISOString()}.\n\nOpen this folder as an Obsidian vault, or read it in any text editor. Every record is a Markdown file with YAML frontmatter; links use [[wiki links]].\n\n- journal/YYYY/MM/YYYY-MM-DD.md: one file per day, linking that day's events, tasks and notes\n- tasks/, events/, notes/, documents/: one file per item (frontmatter holds id, dates, status, sphere, people, source)\n- people/, collections/, topics/: one file per person, collection and event topic, with backlinks\n- captures/: imported text kept verbatim, the source of what was split out\n- assets/images/: the images attached to items\n- data/${BR().slug}-backup.json: the complete data, for restoring into ${BR().name} (Data page, Import)\n`});
   return files}
 async function exportZip(withImages){
   if(S.busy)return;S.busy="Building the export…";render();

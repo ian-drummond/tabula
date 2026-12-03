@@ -23,6 +23,16 @@ describe("convert an item to another kind", () => {
     expect(ev).toMatchObject({ kind: "event", time: "10:00 AM", sub: "event", etype: "health" });
   });
 
+  it("a document keeps its link aside as a note and gets it back", () => {
+    const d: Record<string, unknown> = { kind: "document", text: "Plan", date: "2026-12-03", detail: "the text", doc: { provider: "gdrive", url: "https://docs.google.com/document/d/x/edit" } };
+    convertItem(d, "note", T);
+    expect(d).toMatchObject({ kind: "note", text: "Plan", detail: "the text" });
+    expect(d.doc).toBeUndefined();
+    convertItem(d, "document", T);
+    expect(d).toMatchObject({ kind: "document", doc: { provider: "gdrive" } });
+    expect(d.was).toBeUndefined();
+  });
+
   it("a past note or event becomes an open task on today; a future one keeps its day", () => {
     const n: Record<string, unknown> = { kind: "note", text: "Fix the gate", date: "2026-10-01", journal: true };
     convertItem(n, "task", T);

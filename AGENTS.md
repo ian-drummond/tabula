@@ -53,6 +53,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   from another device. Never write to the `records` table another way from the app.
 - Items are written only through `save("items", …)`: it stores them without `colls` (the collections live in `tags`), and
   `colls` is rebuilt on load. Never write an item record to the database any other way.
+- Documents are items with `kind: "document"` and a `doc` object (link, provider, file id). Read and build them only through
+  `src/documents.ts` (`window.tabulaDocuments`): `parseLink`, `linkFromDrop`, `newDocument`, `docUrl`. A Drive link is built from the
+  file id, never a folder path. Where code means "a task or an event", write `kind==="task"||kind==="event"`; never `kind!=="note"`,
+  which now also matches documents.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process

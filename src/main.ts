@@ -13,6 +13,7 @@ import * as attention from "./attention";
 import * as search from "./search";
 import * as exportView from "./exportView";
 import * as dates from "./dates";
+import * as documents from "./documents";
 import { Conversation } from "./assistant";
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
@@ -28,6 +29,8 @@ import { Conversation } from "./assistant";
 (window as unknown as { tabulaExport: unknown }).tabulaExport = exportView;
 // due periods (a week or a month), durations and the day's capacity (src/dates.ts)
 (window as unknown as { tabulaDates: unknown }).tabulaDates = dates;
+// documents: reading a link or a drop, and the new record (src/documents.ts)
+(window as unknown as { tabulaDocuments: unknown }).tabulaDocuments = documents;
 
 // development only: /?demo opens the app on made-up sample data, with no sign-in (see src/demo.ts)
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");

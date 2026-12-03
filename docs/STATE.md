@@ -45,9 +45,12 @@ so don't bring it up again unless they ask.
 1. Owner tries today's work on the live app and the iPhone (roadmap §5). Fix what testing finds.
 2. Small leftovers from today (roadmap §3): cap and Inbox-seen sync across devices, Export on a phone, due periods in AI capture.
 3. Migrations tracked (2.3), Dependabot (2.4); assistant commands for Find More and meeting summaries.
-4. **Documents** (planned 2026-12-03, nothing built yet): a `document` item kind with link and stripped text, Drive as one
-   source. Plan in `docs/product/plan-documents.md`. The owner allowed `drive.readonly` and reconnected Google. Next is pull
-   request 1 (the kind, link only). Also done 2026-12-03: Data page › Not tracked is folded until opened.
+4. **Documents** (plan: `docs/product/plan-documents.md`). Built 2026-12-03, pull request 1: the `document` kind, Library ›
+   Documents, add by button, drop anywhere or paste, link only, Convert both ways, `add_document` command, 138 tests; checked in
+   demo mode. The owner allowed `drive.readonly` and reconnected Google. Next: pull request 2 (text from web pages through a
+   `fetch-doc` Edge Function, and from files on the computer parsed in the browser), then 3 (read Drive), 4 (upload to a
+   "Second Thoughts" folder), 5 (AI title and summary, Refresh). Also done 2026-12-03: Data page › Not tracked folds until opened.
+   The owner still needs to try dragging from Drive's own file list: what that drag carries is unconfirmed.
 5. People as a story (roadmap §3), LinkedIn export import.
 6. Offered, not asked for yet: have the AI learn from the owner's Dismiss reasons in the Inbox.
 

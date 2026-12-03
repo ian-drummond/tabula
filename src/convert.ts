@@ -1,5 +1,5 @@
 /*
-  Convert an item to another kind: task, note or event. Owner's request (2026-12-02): "convert anything to anything else
+  Convert an item to another kind: task, note, event or document. Owner's request (2026-12-02): "convert anything to anything else
   and make the appropriate changes".
 
   What changes:
@@ -13,12 +13,13 @@
   - Everything else stays: title, details, sphere, collections, tags, people, links, attachments, created date, source.
   The legacy app gets this as `window.tabulaConvert`; the assistant's `convert_item` command uses the same function.
 */
-export type ItemKind = "task" | "note" | "event";
-export const KINDS: ItemKind[] = ["task", "note", "event"];
+export type ItemKind = "task" | "note" | "event" | "document";
+export const KINDS: ItemKind[] = ["task", "note", "event", "document"];
 export const KIND_FIELDS: Record<ItemKind, string[]> = {
   task: ["status", "list", "due", "start", "recur", "doneAt", "droppedOn", "history", "monthly", "dueKind", "minutes", "waitingOn", "listAuto"],
   event: ["time", "end", "sub", "etype", "etypeAuto", "etypeAI", "main", "mainGuess", "mainNo", "shortTitle"],
   note: ["journal"],
+  document: ["doc"], // the link and where its text came from (src/documents.ts)
 };
 type Rec = Record<string, unknown> & { kind?: string; was?: Record<string, Record<string, unknown>> };
 
@@ -50,4 +51,4 @@ export function convertItem(it: Rec, to: ItemKind, today: string): boolean {
 }
 
 /* a short word for messages */
-export const kindWord = (k: string) => (k === "task" ? "task" : k === "event" ? "event" : "note");
+export const kindWord = (k: string) => (k === "task" ? "task" : k === "event" ? "event" : k === "document" ? "document" : "note");

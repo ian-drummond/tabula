@@ -3,6 +3,7 @@ One line per decision, newest first. Rules the code must follow go in AGENTS.md;
 
 | Date | Decision | Detail |
 |---|---|---|
+| 2026-12-03 | Documents, pull request 1 (the owner said to go ahead): `document` item kind with a `doc` object; a Library › Documents page; Add, drop anywhere and paste (on that page) all make one from a link, with the link only (no text yet); Convert works both ways. Documents stay out of Today, day pages and the duplicate and mentioned-event sweeps. Added a Documents entry to Library (the sidebar's sections are unchanged). | `docs/DESIGN.md` › Documents; `src/documents.ts` |
 | 2026-12-03 | Data page: the Not tracked list is folded by default and shows only its count until opened (owner request); the open or closed choice is kept per device (`bj_ign_open`). | `docs/DESIGN.md` › Quiet counts |
 | 2026-12-03 | Documents: the owner allowed `drive.readonly` (added the scope in Google Auth Platform and reconnected), so dropping a Drive link can read the file. | `docs/product/plan-documents.md` |
 | 2026-12-03 | Documents: a new `document` item kind that stores a link and the stripped text, not the file. Any source, not only Google Drive. Both ways in: drop or paste a link (a Google Doc is read and its title and text taken), and upload a file, which can go to a "Second Thoughts" Drive folder; links use the Drive file id so moving the file keeps them. Planned as five pull requests; whether the app may read all of Drive (`drive.readonly`, recommended) is still open. | `docs/product/plan-documents.md` |

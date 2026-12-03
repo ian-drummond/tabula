@@ -33,6 +33,7 @@ export const PAGES: PageEntry[] = [
   { id: "waiting", label: "Waiting For", hash: "#list:lwait" },
   { id: "someday", label: "Someday", hash: "#list:lsome" },
   { id: "notes", label: "Notes", hash: "#list:notes" },
+  { id: "documents", label: "Documents", hash: "#list:documents" },
   { id: "people", label: "People", hash: "#people", alt: "contacts" },
   { id: "events", label: "Events", hash: "#events", alt: "calendar meetings" },
   { id: "tags", label: "Tags", hash: "#tags", alt: "collections" },
