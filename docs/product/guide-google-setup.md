@@ -27,6 +27,7 @@ Google shows this when you sign in.
    - `.../auth/calendar.readonly`
    - `.../auth/gmail.readonly`
    - `.../auth/drive.file`
+   - `.../auth/drive.readonly` (later, for Documents; see "Google Drive reading" below)
    Use the filter box to find each one.
 
 ## Part 4: Create the sign-in key (OAuth client)
@@ -64,10 +65,16 @@ Do these in the Supabase dashboard (no command line needed).
 Edge Functions > the function > **Code** tab > select all, paste the new file from GitHub, **Deploy updates**.
 The `google` function gained calendar and Gmail actions after the first version, so redeploy it once.
 
-## Google Drive reading (not set up)
-The `drive.file` permission only covers files this app creates. Pulling in your existing Drive files needs one more
-permission, `drive.metadata.readonly` (Data Access in Google Auth Platform, then reconnect on the Data page).
-Not built yet; ask when you want it.
+## Google Drive reading (for Documents)
+The `drive.file` permission only covers files this app creates. Reading a Google Doc or Drive file you drop into the app as a
+document needs one more permission, `drive.readonly` (read-only; the app only ever fetches a file you dropped).
+1. Google Auth Platform > **Data Access** > Add or remove scopes > add `https://www.googleapis.com/auth/drive.readonly` > Update > Save.
+2. The `google` function is deployed by GitHub Actions when the pull request merges (nothing to paste).
+3. In the app: Data page > Google > **Disconnect**, then **Connect Google** again, and allow "See and download all your Google
+   Drive files". The reconnect has to come after the deploy: the old code did not ask for this permission.
+Then dropping or pasting a Google Doc link makes a document with the file's real name and its text. A Doc or Slides file is read
+as text; a Sheet as CSV (first sheet only); PDF, Word and text files kept in Drive as their text. Folders, forms and drawings
+get their name only. If a document says Drive needs reconnecting, repeat step 3.
 
 ## Contacts and email details for people (added later)
 1. Google Cloud console > APIs & Services > Library > search **People API** > **Enable**.

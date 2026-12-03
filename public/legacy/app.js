@@ -445,7 +445,7 @@ function docChip(it){if(it.kind!=="document")return"";const u=window.tabulaDocum
    else a name made from the address. A file already saved is never added twice. */
 async function readDocument(it){const DD=window.tabulaDocuments,u=DD.docUrl(it);
   if(!u)return{status:"none",note:"There's no link to read.",words:0,edited:false};
-  let res;try{res=await DD.readFromLink(u,window.tabulaFetchDoc)}catch(e){res={status:"failed",text:"",note:"Couldn't read it."}}
+  let res;try{res=await DD.readFromLink(u,window.tabulaFetchDoc,window.tabulaDriveDoc)}catch(e){res={status:"failed",text:"",note:"Couldn't read it."}}
   const r=DD.applyRead(it,res);await saveItem(it);
   return{status:res.status,note:res.note,words:DD.wordCount(res.text),edited:r.edited}}
 const docSay=r=>r.status==="ok"?r.words.toLocaleString()+" words saved":(r.note||"no text");

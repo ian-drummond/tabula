@@ -125,10 +125,19 @@ export async function textFromFile(f: FileLike): Promise<ReadResult> {
 }
 
 /* ---------- web addresses ---------- */
-export type Fetched = { ok: boolean; reason?: string; finalUrl?: string; contentType?: string; text?: string; base64?: string; truncated?: boolean };
+/* what the Edge Functions hand back: `fetch-doc` for a web address, `google` (action drive_read) for a Drive file, which also names the file */
+export type Fetched = { ok: boolean; reason?: string; finalUrl?: string; contentType?: string; text?: string; base64?: string; truncated?: boolean; name?: string; modifiedTime?: string };
 export type FetchDoc = (url: string) => Promise<Fetched>;
+export type DriveDoc = (fileId: string) => Promise<Fetched>;
 
 const WHY: Record<string, string> = {
+  not_connected: "Google isn't connected. Connect it on the Data page to read Drive files.",
+  expired: "Google needs to be connected again (Data page › Google).",
+  scope_missing: "Google needs to be connected again to allow reading Drive (Data page › Google › Disconnect, then Connect Google).",
+  not_found: "Drive couldn't find that file. It may be deleted, or your Google account can't open it.",
+  no_access: "Your Google account can't open that file.",
+  busy: "Google is busy. Try again in a minute.",
+  bad_id: "That doesn't look like a Drive file link.",
   blocked: "That address isn't allowed.", bad_url: "That doesn't look like a web address.", timeout: "The page took too long to answer.",
   too_large: "The page is too large to read.", network: "Couldn't reach the page.", status_401: "The page needs a sign-in, so its text can't be read.",
   status_403: "The page needs a sign-in, so its text can't be read.", status_404: "The page wasn't found (404).", status_410: "The page is gone (410).",
@@ -137,23 +146,44 @@ export const whyNot = (reason?: string) => WHY[String(reason || "")] || (/^statu
 
 const b64ToBytes = (b64: string) => { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
 
-export async function readFromLink(url: string, fetchDoc?: FetchDoc): Promise<ReadResult> {
+/* what a Google file type is called, for "can't be read" notes */
+const driveKind = (ct: string) => {
+  const k = (ct.match(/vnd\.google-apps\.([a-z-]+)/) || [])[1];
+  return k ? ({ folder: "folder", form: "Google Form", drawing: "Google Drawing", shortcut: "shortcut", site: "Google Site" } as Record<string, string>)[k] || "Google " + k : ct.split(";")[0] || "kind of";
+};
+
+/* turn what a function fetched into text. `named` is a file name from Drive, used when the content has no title of its own. */
+async function fromFetched(r: Fetched, what: "page" | "file", named?: string): Promise<ReadResult> {
+  const ct = String(r.contentType || "").toLowerCase();
+  const cut = (f: ReadResult, more?: boolean): ReadResult => (r.truncated || more ? { ...f, truncated: true } : f);
+  try {
+    if (r.base64 && ct.includes("pdf")) { const x = await pdfToText(b64ToBytes(r.base64)); return cut(finish(x.text, named || x.title)); }
+    if (r.base64 && ct.includes("wordprocessingml")) return cut(finish(await docxToText(b64ToBytes(r.base64)), named));
+    if (typeof r.text === "string") {
+      if (ct.includes("html")) { const x = htmlToText(r.text); return cut(finish(x.text, named || x.title), x.truncated); }
+      if (ct.startsWith("text/") || ct.includes("json") || ct.includes("xml")) return cut(finish(r.text, named));
+    }
+  } catch {
+    return { status: "failed", text: "", title: named, note: what === "page" ? "Couldn't read the page's contents." : "Couldn't read the file's contents." };
+  }
+  const kind = driveKind(ct);
+  return { status: "none", text: "", title: named, note: /^(folder|shortcut)$/.test(kind) ? "A " + kind + " has no text to save." : "That link is a " + kind + " file, which can't be read yet." };
+}
+
+export async function readFromLink(url: string, fetchDoc?: FetchDoc, driveDoc?: DriveDoc): Promise<ReadResult> {
   const p = parseLink(url);
   if (!p) return { status: "failed", text: "", note: WHY.bad_url };
-  if (p.provider === "gdrive") return { status: "none", text: "", note: "Google Drive files can't be read yet." };
+  if (p.provider === "gdrive") {
+    if (!p.fileId) return { status: "none", text: "", note: "That Drive link doesn't point to one file." };
+    if (!driveDoc) return { status: "failed", text: "", note: "Reading Drive files isn't available here." };
+    let d: Fetched;
+    try { d = await driveDoc(p.fileId); } catch { return { status: "failed", text: "", note: WHY.network }; }
+    if (!d || !d.ok) return { status: "failed", text: "", note: whyNot(d && d.reason) };
+    return fromFetched(d, "file", d.name || undefined);
+  }
   if (!fetchDoc) return { status: "failed", text: "", note: "Reading web pages isn't available here." };
   let r: Fetched;
   try { r = await fetchDoc(p.url); } catch { return { status: "failed", text: "", note: WHY.network }; }
   if (!r || !r.ok) return { status: "failed", text: "", note: whyNot(r && r.reason) };
-  const ct = String(r.contentType || "").toLowerCase();
-  try {
-    if (r.base64 && ct.includes("pdf")) { const x = await pdfToText(b64ToBytes(r.base64)); const f = finish(x.text, x.title); return r.truncated ? { ...f, truncated: true } : f; }
-    if (typeof r.text === "string") {
-      if (ct.includes("html")) { const x = htmlToText(r.text); const f = finish(x.text, x.title); return r.truncated || x.truncated ? { ...f, truncated: true } : f; }
-      if (ct.startsWith("text/") || ct.includes("json") || ct.includes("xml")) { const f = finish(r.text); return r.truncated ? { ...f, truncated: true } : f; }
-    }
-  } catch {
-    return { status: "failed", text: "", note: "Couldn't read the page's contents." };
-  }
-  return { status: "none", text: "", note: "That link is a " + (ct.split(";")[0] || "kind of") + " file, which can't be read yet." };
+  return fromFetched(r, "page");
 }

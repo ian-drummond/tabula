@@ -3,6 +3,7 @@
 // and is only ever read by Edge Functions (service role).
 // Secrets: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { canReadDrive, cleanId, planFor, reasonFor, titleOf, TEXT_CAP } from "./drive.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -15,6 +16,7 @@ const SCOPES = [
   "https://www.googleapis.com/auth/calendar.readonly",
   "https://www.googleapis.com/auth/gmail.readonly",
   "https://www.googleapis.com/auth/drive.file",
+  "https://www.googleapis.com/auth/drive.readonly", // read any file the owner drops into the app as a document
   "https://www.googleapis.com/auth/contacts.readonly",
 ].join(" ");
 
@@ -70,6 +72,66 @@ function bodyText(payload: any): string {
   for (const p of payload.parts || []) { const t = bodyText(p); if (t) return t; }
   if (payload.mimeType === "text/html" && payload.body?.data) return b64d(payload.body.data).replace(/<style[\s\S]*?<\/style>/gi, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
   return "";
+}
+
+/* ---- Drive: one file's name and text, for a document ---- */
+async function readCapped(r: Response, cap: number): Promise<{ bytes: Uint8Array; truncated: boolean }> {
+  const reader = r.body?.getReader();
+  if (!reader) return { bytes: new Uint8Array(), truncated: false };
+  const parts: Uint8Array[] = [];
+  let n = 0, truncated = false;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (n + value.length > cap) { parts.push(value.subarray(0, cap - n)); n = cap; truncated = true; await reader.cancel().catch(() => {}); break; }
+    parts.push(value); n += value.length;
+  }
+  const bytes = new Uint8Array(n);
+  let o = 0;
+  for (const p of parts) { bytes.set(p, o); o += p.length; }
+  return { bytes, truncated };
+}
+function toBase64(bytes: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+async function driveRead(admin: ReturnType<typeof createClient>, uid: string, fileId: string) {
+  const id = cleanId(fileId);
+  if (!id) return { ok: false, reason: "bad_id" };
+  const tok = await accessToken(admin, uid);
+  const headers = { authorization: "Bearer " + tok };
+  const api = "https://www.googleapis.com/drive/v3/files/" + id;
+  const m = await fetch(api + "?" + new URLSearchParams({ fields: "id,name,mimeType,size,modifiedTime,trashed", supportsAllDrives: "true" }), { headers });
+  const f = await m.json().catch(() => ({}));
+  if (!m.ok || f.trashed) {
+    let reason = f.trashed ? "not_found" : reasonFor(m.status, f?.error?.message || "");
+    if (!reason) throw new Error(f?.error?.message || "google_error_" + m.status);
+    if (reason === "not_found" || reason === "no_access") {
+      const { data } = await admin.from("google_tokens").select("scope").eq("owner", uid).maybeSingle();
+      if (!canReadDrive(data?.scope)) reason = "scope_missing";
+    }
+    return { ok: false, reason };
+  }
+  const base = { ok: true, name: titleOf(f.name, f.mimeType), mimeType: f.mimeType, modifiedTime: f.modifiedTime };
+  const plan = planFor(f.mimeType, f.size);
+  if (plan.how === "too_large") return { ok: false, reason: "too_large" };
+  if (plan.how === "none") return { ...base, contentType: f.mimeType };
+  const ranged = plan.how === "media" && plan.kind === "text" && +f.size > plan.cap;
+  const r = plan.how === "export"
+    ? await fetch(api + "/export?" + new URLSearchParams({ mimeType: plan.mime }), { headers })
+    : await fetch(api + "?" + new URLSearchParams({ alt: "media", supportsAllDrives: "true" }), { headers: ranged ? { ...headers, range: `bytes=0-${plan.cap - 1}` } : headers });
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    const reason = reasonFor(r.status, j?.error?.message || "");
+    if (!reason) throw new Error(j?.error?.message || "google_error_" + r.status);
+    return { ok: false, reason };
+  }
+  const cap = plan.how === "export" ? TEXT_CAP : plan.cap;
+  const { bytes, truncated } = await readCapped(r, cap);
+  if (plan.how === "media" && plan.kind === "bin") return truncated ? { ok: false, reason: "too_large" } : { ...base, contentType: f.mimeType, base64: toBase64(bytes) };
+  const text = new TextDecoder("utf-8").decode(bytes).replace(/^﻿/, "");
+  return { ...base, contentType: plan.how === "export" ? plan.mime : f.mimeType, text, truncated: truncated || ranged || undefined };
 }
 
 Deno.serve(async (req) => {
@@ -140,6 +202,8 @@ Deno.serve(async (req) => {
       }
       return json({ messages: out });
     }
+
+    if (action === "drive_read") return json(await driveRead(admin, uid, body.fileId));
 
     if (action === "contacts") {
       const tok = await accessToken(admin, uid);

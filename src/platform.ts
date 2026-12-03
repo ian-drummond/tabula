@@ -429,6 +429,18 @@ async function fetchDoc(url: string) {
 }
 (window as unknown as { tabulaFetchDoc: typeof fetchDoc }).tabulaFetchDoc = fetchDoc;
 
+/* a Drive file's name and text for a document (Edge Function `google`, action drive_read); the same answer shape as fetchDoc, plus the file's name */
+async function driveDoc(fileId: string) {
+  const { data, error } = await supabase.functions.invoke("google", { body: { action: "drive_read", fileId } });
+  if (error) {
+    let reason = "network";
+    try { const j = await (error as unknown as { context: Response }).context.json(); reason = j?.code === "scope_missing" || j?.code === "not_connected" || j?.code === "expired" ? j.code : "network"; } catch { /* keep generic */ }
+    return { ok: false, reason };
+  }
+  return data as { ok: boolean; reason?: string; contentType?: string; text?: string; base64?: string; truncated?: boolean; name?: string; modifiedTime?: string };
+}
+(window as unknown as { tabulaDriveDoc: typeof driveDoc }).tabulaDriveDoc = driveDoc;
+
 /* Calendar and mail for the app's existing "connector" hooks (S.mcp): same shape as an MCP client,
    backed by the `google` Edge Function. Servers named here are what the app looks for. */
 async function gcall(body: Record<string, unknown>) {
