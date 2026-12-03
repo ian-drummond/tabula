@@ -1756,18 +1756,27 @@ async function mergeItemsInto(keep,other,v,o){
   await saveItem(keep);
   if(!(o&&o.quiet))toastUndo("Merged into “"+shortOf(keep).slice(0,40)+"”.",async()=>{for(const s of snap){upsertLocal("items",s);await save("items",s)}render()});
   return keep}
+/* Merged notes get a title that sums them up, not the first note's title: the sheet opens at once with the plain proposal, the AI
+   writes one from all the notes, and it replaces the title only if the owner hasn't typed in it meanwhile. Quiet when the AI is off. */
+function aiMergeTitle(L,inputId,statusId){
+  const inp=g(inputId),st=g(statusId);if(!inp||!S.sample){if(st)st.remove();return}
+  const start=inp.value,body=L.map(x=>"- "+String(x.text||"").trim().slice(0,160)+(x.detail?": "+String(x.detail).replace(/\s+/g," ").slice(0,300):"")).join("\n");
+  S.sample.json(`These notes are being merged into one note. Write one short title (3 to 8 words, plain words, sentence case, no quotes or trailing period) that summarizes what they are all about together. Do not just copy the first note's title.\nNotes:\n${body}\nReturn JSON {"title":"the title"}`,{modelTier:"quick"})
+    .then(out=>{const t=String(out&&out.title||"").trim().replace(/^["“]+|["”.]+$/g,"").slice(0,80),cur=g(inputId);if(t&&cur&&cur.value===start)cur.value=t})
+    .catch(()=>{}).then(()=>{const s=g(statusId);if(s)s.remove()})}
+const aiTitleLbl=(L,sid)=>S.sample&&L[0]&&L[0].kind==="note"?` <span id="${sid}" class="mute dsm">writing…</span>`:"";
 function openMergeProposalItems(drag,onto){
   const keep=onto,other=drag,p=mergeProposalItems(keep,other),kw=kindWord(keep.kind),ev=keep.kind==="event";
   openModal(`<h3 style="margin-top:0">Merged ${kw.toLowerCase()}</h3>
   <p class="mute">Proposal: “${esc(shortOf(other).slice(0,60))}” is folded into “${esc(shortOf(keep).slice(0,60))}”. Change anything before you confirm.</p>
-  <div class="f"><label for="mi_t">Title</label><input id="mi_t" value="${esc(p.title)}">
+  <div class="f"><label for="mi_t">Title${aiTitleLbl([keep,other],"mi_ai")}</label><input id="mi_t" value="${esc(p.title)}">
   ${ev?`<label for="mi_tm">Time</label><input id="mi_tm" value="${esc(p.time)}" placeholder="e.g. 7:00 PM">`:""}
   <label for="mi_d">Details</label><textarea id="mi_d" style="min-height:90px">${esc(p.detail)}</textarea>
   <label for="mi_day">Day</label><input type="date" id="mi_day" value="${esc(p.day)}">
   <label for="mi_s">Sphere</label><select id="mi_s">${sphereOpts(p.sphere)}</select></div>
   <p class="mute dsm">People, collections, links and linked events from both are kept. The other ${kw.toLowerCase()} goes to Archived; Undo brings it back.</p>
   <div class="row"><button class="pri" id="mi_ok">Merge ${kw}s</button><button id="mi_back">Back</button><button id="mi_c">Cancel</button></div>`);
-  g("mi_c").onclick=closeModal;g("mi_back").onclick=()=>openMergeLink(drag,onto);
+  g("mi_c").onclick=closeModal;g("mi_back").onclick=()=>openMergeLink(drag,onto);if(keep.kind==="note")aiMergeTitle([keep,other],"mi_t","mi_ai");
   g("mi_ok").onclick=async()=>{const v={title:g("mi_t").value.trim(),detail:g("mi_d").value.trim(),day:g("mi_day").value,sphere:g("mi_s").value};if(ev)v.time=g("mi_tm").value.trim();
     if(!v.title){toast("A "+kw.toLowerCase()+" needs a title.");return}closeModal();await mergeItemsInto(keep,other,v)}}
 function openMergeProposal(drag,onto){
@@ -1833,12 +1842,12 @@ function openMergeItemsMany(L){
   let acc={...keep},p=null;for(const o of others){p=mergeProposalItems(acc,o);acc={...acc,text:p.title,detail:p.detail,date:p.day,time:p.time,sphere:p.sphere}}
   openModal(`<h3 style="margin-top:0">Merged ${kw.toLowerCase()}</h3>
   <p class="mute">Proposal: ${others.map(o=>"“"+esc(shortOf(o).slice(0,50))+"”").join(", ")} ${others.length>1?"are":"is"} folded into “${esc(shortOf(keep).slice(0,60))}”. Change anything before you confirm.</p>
-  <div class="f"><label for="mm_t">Title</label><input id="mm_t" value="${esc(p.title)}">${ev?`<label for="mm_tm">Time</label><input id="mm_tm" value="${esc(p.time)}" placeholder="e.g. 7:00 PM">`:""}
+  <div class="f"><label for="mm_t">Title${aiTitleLbl(L,"mm_ai")}</label><input id="mm_t" value="${esc(p.title)}">${ev?`<label for="mm_tm">Time</label><input id="mm_tm" value="${esc(p.time)}" placeholder="e.g. 7:00 PM">`:""}
   <label for="mm_d">Details</label><textarea id="mm_d" style="min-height:90px">${esc(p.detail)}</textarea>
   <label for="mm_day">Day</label><input type="date" id="mm_day" value="${esc(p.day)}"><label for="mm_s">Sphere</label><select id="mm_s">${sphereOpts(p.sphere)}</select></div>
   <p class="mute dsm">People, collections, links and linked events from all of them are kept. The others go to Archived; Undo brings them back.</p>
   <div class="row"><button class="pri" id="mm_ok">Merge ${kw}s</button><button id="mm_c">Cancel</button></div>`);
-  g("mm_c").onclick=closeModal;
+  g("mm_c").onclick=closeModal;if(keep.kind==="note")aiMergeTitle(L,"mm_t","mm_ai");
   g("mm_ok").onclick=async()=>{const v={title:g("mm_t").value.trim(),detail:g("mm_d").value.trim(),day:g("mm_day").value,sphere:g("mm_s").value};if(ev)v.time=g("mm_tm").value.trim();
     if(!v.title){toast("A "+kw.toLowerCase()+" needs a title.");return}closeModal();
     const gone=new Set(others.map(o=>o.id)),snap=[keep,...others,...S.items.filter(i=>!gone.has(i.id)&&i.id!==keep.id&&((i.related||[]).some(x=>gone.has(x))||(i.events||[]).some(x=>gone.has(x))))].map(x=>JSON.parse(JSON.stringify(x)));
@@ -3596,13 +3605,36 @@ function gh(key,label,extra){const c=S.collapsed[key];return`<div class="gh${c?"
 function paintSide(){
   /* Four fixed sections (docs/DESIGN.md): Today, Lists, Library, Spheres. Utilities sit in the Settings menu. */
   const el=document.getElementById("side");if(document.activeElement&&document.activeElement.id==="sq")return;
-  el.innerHTML=`<div class="brand">${window.tabulaBrand?window.tabulaBrand.mark(24):""}<button class="sbtn" data-act="burger" title="Hide sidebar" aria-label="Hide sidebar">${ic("sidebar")}</button></div><input id="sq" type="search" placeholder="Search or ask" aria-label="Search everything, or press Enter to ask" value="${esc(S.q)}">`+navHtml(false);
+  /* never rebuild identical markup: a rebuild between mouse-down and mouse-up (a data sync landing) swallows the click, and
+     a drag in progress would lose its row */
+  const html=`<div class="brand">${window.tabulaBrand?window.tabulaBrand.mark(24):""}<button class="sbtn" data-act="burger" title="Hide sidebar" aria-label="Hide sidebar">${ic("sidebar")}</button></div><input id="sq" type="search" placeholder="Search or ask" aria-label="Search everything, or press Enter to ask" value="${esc(S.q)}">`+navHtml(false);
+  if(el._html===html||sbDrag)return;el._html=html;el.innerHTML=html;
 }
+/* saved lists in the order the owner arranged them (drag in the sidebar); ones never moved keep their saved order */
+function sbViews(){return S.views.map((v,i)=>[v,i]).sort((a,b)=>((a[0].order??1e15)-(b[0].order??1e15))||a[1]-b[1]).map(x=>x[0])}
+/* drag a sidebar row: spheres, tags and saved lists. The top half drops it before the row, the bottom half after. Tags and
+   spheres reorder through the same code as Library › Tags (tagMove), so the two always agree; moving one inside another
+   group stays in the tag manager. */
+let sbDrag=null;
+(function(){const rowOf=n=>n&&n.closest?n.closest("#side [data-sbd]"):null;
+  const half=(r,e)=>{const b=r.getBoundingClientRect();return e.clientY-b.top<b.height/2?"before":"after"};
+  const clear=()=>document.querySelectorAll("#side .tgbefore,#side .tgafter").forEach(x=>x.classList.remove("tgbefore","tgafter"));
+  const end=()=>{sbDrag=null;clear();document.querySelectorAll("#side .dragging").forEach(x=>x.classList.remove("dragging"));paintSide()};
+  document.addEventListener("dragstart",e=>{const r=rowOf(e.target);if(!r)return;sbDrag=r.dataset.sbd;e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",sbDrag)}catch(x){}r.classList.add("dragging")},true);
+  document.addEventListener("dragover",e=>{if(!sbDrag)return;const r=rowOf(e.target);if(!r||r.dataset.sbd===sbDrag||r.dataset.sbd.split(":")[0]!==sbDrag.split(":")[0]){clear();return}
+    e.preventDefault();const cls=half(r,e)==="before"?"tgbefore":"tgafter";if(!r.classList.contains(cls)){clear();r.classList.add(cls)}},true);
+  document.addEventListener("drop",async e=>{if(!sbDrag)return;const r=rowOf(e.target);if(!r||r.dataset.sbd===sbDrag)return;e.preventDefault();e.stopPropagation();
+    const[kind,id]=sbDrag.split(/:(.*)/s),[,tid]=r.dataset.sbd.split(/:(.*)/s),z=half(r,e);end();
+    if(kind==="tag"){await tagMove([id],null,z,tid);return}
+    if(kind==="view"){const L=sbViews().filter(v=>v.id!==id),mv=S.views.find(v=>v.id===id),at=L.findIndex(v=>v.id===tid);if(!mv||at<0)return;L.splice(at+(z==="after"?1:0),0,mv);
+      for(let i=0;i<L.length;i++){if(L[i].order!==i){L[i].order=i;upsertLocal("views",L[i]);await save("views",L[i])}}render()}},true);
+  document.addEventListener("dragend",end,true)})();
 /* The sidebar's sections. page=true draws them for the phone's More page: plain rows, Settings items as rows. */
 function navHtml(page){
   const T=V(),open=T.filter(isOpen),td=today(),pend=inboxNew().length;
   const on=(v,a)=>S.view===v&&(a==null||S.arg===a)?"on":"";
   const sphF=(S.filt["list-tasks"]||{}).sphere||"";
+  const sbd=(kind,id)=>DRAGOK?` draggable="true" data-sbd="${kind}:${esc(id)}"`:"";
   const lk=(h,icon,l,n,cls,attrs)=>`<a href="${h}" class="${cls}"${attrs||""}>${icon}<span class="lbl">${l}</span>${n!=null&&n!==0?`<span class="n">${n}</span>`:""}</a>`;
   let h=`<div class="nav">`;
   h+=(page?"":lk("#day:"+td,ic("today"),"Today",open.filter(i=>dueOn(i,td)).length,["daily","month","year"].includes(S.view)?"on":"")
@@ -3614,7 +3646,7 @@ function navHtml(page){
       +lk("#list:lnext",ic("next"),"Next actions",open.filter(i=>listOf(i)==="next").length,on("list","lnext"))
       +lk("#list:lwait",ic("waiting"),"Waiting for",open.filter(i=>listOf(i)==="waiting").length,on("list","lwait"))
       +lk("#list:lsome",ic("someday"),"Someday",T.filter(i=>i.kind==="task"&&(i.status||"open")==="open"&&i.list==="someday").length,on("list","lsome"))
-      +S.views.map(v=>`<a href="#view:${esc(v.id)}" class="${on("view",v.id)}">${ic("view")}<span class="lbl">${esc(v.name)}</span><span class="n x" data-act="delview" data-id="${esc(v.id)}" title="Remove this list" aria-label="Remove this list">×</span></a>`).join("");
+      +sbViews().map(v=>`<a href="#view:${esc(v.id)}" class="${on("view",v.id)}"${sbd("view",v.id)}>${ic("view")}<span class="lbl">${esc(v.name)}</span><span class="n x" data-act="delview" data-id="${esc(v.id)}" title="Remove this list" aria-label="Remove this list">×</span></a>`).join("");
   }
   h+=gh("library","Library");
   if(!S.collapsed.library){
@@ -3633,8 +3665,8 @@ function navHtml(page){
     const c=tagCat(),n=sp=>open.filter(i=>i.kind==="task"&&(i.sphere||DEFAULT_SPHERE)===sp).length,ind=d=>d?` style="padding-left:calc(9px + ${d} * var(--s4))"`:"";
     const walk=(id,d)=>(c.children.get(id)||[]).map(k=>{const t=c.byId.get(k);if(!t||t.archived)return"";const sp=t.legacy&&t.legacy.sphere;
       const inner=walk(k,Math.min(d+1,2));
-      if(sp)return lk("#list:tasks",`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>`,esc(sphName(sp)),n(sp),S.view==="list"&&S.arg==="tasks"&&sphF===sp?"on":"",` data-act="sphere" data-sp="${esc(sp)}"`+ind(d))+inner;
-      if(!t.group)return"";return(d>1||!inner?"":lk("#tags",ic("tag"),esc(t.name),null,"mute",` data-act="sbgrp" data-id="${esc(k)}" title="Show in Library › Tags"`+ind(d)))+inner}).join("");
+      if(sp)return lk("#list:tasks",`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>`,esc(sphName(sp)),n(sp),S.view==="list"&&S.arg==="tasks"&&sphF===sp?"on":"",` data-act="sphere" data-sp="${esc(sp)}"`+sbd("tag",k)+ind(d))+inner;
+      if(!t.group)return"";return(d>1||!inner?"":lk("#tags",ic("tag"),esc(t.name),null,"mute",` data-act="sbgrp" data-id="${esc(k)}" title="Show in Library › Tags"`+sbd("tag",k)+ind(d)))+inner}).join("");
     const tree=walk(TG.ROOT_SPHERES,0);h+=tree;
     /* a sphere the tree didn't reach (shouldn't happen) still gets its row */
     h+=SPHERES.filter(sp=>!tree.includes(`data-sp="${esc(sp)}"`)).map(sp=>lk("#list:tasks",`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>`,esc(sphName(sp)),n(sp),S.view==="list"&&S.arg==="tasks"&&sphF===sp?"on":"",` data-act="sphere" data-sp="${esc(sp)}"`)).join("");
@@ -3642,14 +3674,14 @@ function navHtml(page){
   /* Tags: every tag set to Show in the sidebar (its settings), in tree order, with the tags inside it one step in */
   {const tagF=(S.filt["list-tasks"]||{}).tag||"",ind=d=>d?` style="padding-left:calc(9px + ${d} * var(--s4))"`:"";
     const cnt=id=>open.filter(i=>i.kind==="task"&&TG.hasTag(i,id,sbc)).length;
-    const row=(t,d)=>t.legacy&&t.legacy.coll?lk("#coll:"+t.id,tgIcon(t),esc(t.name),cnt(t.id),S.view==="coll"&&S.arg===t.id?"on":"",ind(d))
-      :lk("#tag:"+t.id,tgIcon(t),esc(t.name),cnt(t.id),S.view==="tag"&&S.arg===t.id?"on":"",ind(d));
+    const row=(t,d)=>t.legacy&&t.legacy.coll?lk("#coll:"+t.id,tgIcon(t),esc(t.name),cnt(t.id),S.view==="coll"&&S.arg===t.id?"on":"",sbd("tag",t.id)+ind(d))
+      :lk("#tag:"+t.id,tgIcon(t),esc(t.name),cnt(t.id),S.view==="tag"&&S.arg===t.id?"on":"",sbd("tag",t.id)+ind(d));
     const picked=TG.treeOrder(sbc,TG.ROOT_COLLS).filter(id=>{const t=sbc.byId.get(id);return t&&!t.archived&&sbOn(id)});
     if(picked.length){h+=gh("sbtags","Tags");if(!S.collapsed.sbtags)h+=picked.map(id=>row(sbc.byId.get(id),0)+(sbc.children.get(id)||[]).map(k=>{const t=sbc.byId.get(k);return t&&!t.archived&&!picked.includes(k)?row(t,1):""}).join("")).join("")}}
   if(page){const nb=(act,l)=>`<button class="navb" data-act="${act}">${l}</button>`;
     return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("planset","Planning…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
       +lk("#data","","Data &amp; export")+lk("#archived","","Archived",archCount())+lk("#report","","Task report")+`</div>`}
-  h+=`</div><div class="sfoot"><button class="sfb" data-act="smenu" aria-haspopup="menu">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu${S.smenuOpen?" open":""}" role="menu">
+  h+=`</div><div class="sfoot"><button class="sfb" data-act="smenu" aria-label="Settings" aria-expanded="${!!S.smenuOpen}">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu${S.smenuOpen?" open":""}" role="menu">
     <button data-act="theme" role="menuitem">Appearance…</button>
     <button data-act="capset" role="menuitem">Capture…</button>
     <button data-act="planset" role="menuitem">Planning…</button>
@@ -4266,7 +4298,7 @@ document.addEventListener("click",async e=>{
     case"panelclose":closePanel();break;
     case"pp":togglePP();break;
     case"openfull":if(el.dataset.id)openFull(el.dataset.id);break;
-    case"smenu":{const m=document.getElementById("smenu");if(m){m.classList.toggle("open");S.smenuOpen=m.classList.contains("open")}break}
+    case"smenu":{const m=document.getElementById("smenu");if(m){m.classList.toggle("open");S.smenuOpen=m.classList.contains("open");el.setAttribute("aria-expanded",String(S.smenuOpen))}break}
     case"density":{const A=window.tabulaAppearance;if(A){const k=densKey(),v=el.dataset.v==="toggle"?(dens()==="compact"?"comfy":"compact"):el.dataset.v;A.setDensity(k,v)}paintTop();break}
     case"back":history.back();break;case"fwd":history.forward();break;
     case"burger":if(window.innerWidth<=860)document.getElementById("side").classList.toggle("open");else{document.body.classList.toggle("sbc");try{localStorage.setItem("bj-sbc",document.body.classList.contains("sbc")?"1":"")}catch(x){}}break;
