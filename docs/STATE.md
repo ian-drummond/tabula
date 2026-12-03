@@ -54,6 +54,9 @@ so don't bring it up again unless they ask.
    - Step 3 (this branch): Drive links read through the `google` function's new `drive_read` action (Docs, Slides, Sheets as CSV,
      PDF, Word, text; folders and forms give a name only); the Drive name becomes the title; the sign-in now requests
      `drive.readonly`; 196 tests; checked in demo mode against stand-ins only.
+   - Step 4 (same branch and pull request #63): Settings › Appearance › Attachments › **My Google Drive** keeps added files in a
+     "Second Thoughts" Drive folder (`drive_upload` action, up to 10 MB, link built from the file id); documents made from such a
+     file are Drive documents; falls back to the app's storage with a toast; 201 tests; demo mode only.
    - Needs the owner: merge, wait for the deploy, then Data › Google › Disconnect and Connect Google again (the earlier
      reconnect did not grant `drive.readonly` because the code did not ask for it). Then try dropping a real Google Doc link,
      and dragging from Drive's own file list (what that drag carries is unconfirmed).

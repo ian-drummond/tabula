@@ -144,6 +144,13 @@ const WHY: Record<string, string> = {
 };
 export const whyNot = (reason?: string) => WHY[String(reason || "")] || (/^status_\d+$/.test(String(reason || "")) ? "The page answered with an error (" + String(reason).slice(7) + ")." : "Couldn't read the page.");
 
+/* why a file could not be kept in Drive, in plain words (used when the app keeps it in its own storage instead) */
+const UP: Record<string, string> = {
+  not_connected: "Google isn't connected.", expired: "Google needs to be connected again.", scope_missing: "Google needs to be connected again.",
+  too_large: "It is over 10 MB.", bad_file: "It couldn't be read.", no_access: "Google wouldn't allow it.", busy: "Google is busy.", network: "Couldn't reach Google.",
+};
+export const whyUpload = (reason?: string) => UP[String(reason || "")] || "Drive didn't take it.";
+
 const b64ToBytes = (b64: string) => { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; };
 
 /* what a Google file type is called, for "can't be read" notes */

@@ -270,6 +270,10 @@ later, its stripped-down text. Plan: `docs/product/plan-documents.md`.
 - **Saved text:** a link's page is read when the document is added (a short "Reading…" toast, then "N words saved" with Undo). A
   document's page has a quiet line under its tokens: how many words were saved and when, or why none were, with **Read Text Again**.
   Text the owner has edited is never replaced.
+- **Where an added file is kept** is Settings › Appearance › Attachments: Store in the app, **My Google Drive** (a "Second Thoughts"
+  folder in the owner's Drive, files up to 10 MB; the link is made from the file id, so the file can be moved anywhere in Drive) or
+  Links only. The same choice applies to files attached to tasks, notes and events. If Drive can't take a file, it is kept in the app
+  and a toast says why.
 - **Google Drive links** are read through the connected Google account (a Doc or Slides file as text, a Sheet as its first sheet,
   PDF and Word files as their text). The Drive file's name becomes the title when none was given. If Google is not connected or
   needs reconnecting, the status line says so in plain words and points at Data › Google; the document is still saved.

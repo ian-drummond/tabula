@@ -35,7 +35,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - **Documents** (plan: `docs/product/plan-documents.md`): a `document` item kind that keeps a link and the stripped text. Drop or
   paste a link (Google Doc or any page) or a file; upload to a "Second Thoughts" Drive folder. Five pull requests, in that file.
   The owner has allowed `drive.readonly`. Pull requests 1 (the kind), 2 (text from web pages and files) and 3 (read Drive through
-  the `google` function) are built; next is 4 (upload to a "Second Thoughts" Drive folder, `where: "drive"`).
+  the `google` function) and 4 (upload to a "Second Thoughts" Drive folder, `where: "drive"`) are built; next is 5 (AI title, summary and suggestions; later OCR).
 - Evernote connection follows the same pattern as Google.
 - Smart capture leftovers: suggest new spheres from a capture; smarter sweep suggestions from the AI (today they are fixed rules); other pop-ups that keep their open state only in the page.
 - Search using the database full-text index (only if search feels slow).
@@ -61,7 +61,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   Documents; check the words saved and the title. Tell Claude what read badly.
 - Documents, Drive (2026-12-03): after the merge deploys the `google` function, Data page › Google › Disconnect, then Connect Google
   (allow "See and download all your Google Drive files"). Then drop a Google Doc link: expect its real name and text. Also try a
-  PDF in Drive and a Sheet. Tell Claude what read badly.
+  PDF in Drive and a Sheet. Tell Claude what read badly. Then Settings › Appearance › Attachments › My Google Drive, drop a file on
+  Documents: expect a "Second Thoughts" folder in Drive holding it; move the file elsewhere in Drive and check the link still opens.
 - Restore test of a backup into a fresh Supabase project (after 1.1).
 - Sign-in links on a Vercel preview build.
 - Collections on the live data (2026-12-02): Select Collections, merge two (both ways), drag one onto another, Undo; Select

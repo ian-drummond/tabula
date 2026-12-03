@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { planFor, titleOf, reasonFor, cleanId, canReadDrive, TEXT_CAP, BIN_CAP } from "./drive";
+import { planFor, titleOf, reasonFor, cleanId, canReadDrive, driveLink, folderQuery, cleanName, cleanMime, multipartBody, TEXT_CAP, BIN_CAP } from "./drive";
 
 describe("google drive_read: how a file is read", () => {
   it("exports Google Docs and Slides as text and Sheets as CSV", () => {
@@ -51,5 +51,35 @@ describe("google drive_read: titles, errors, ids", () => {
   it("accepts only something shaped like a Drive file id", () => {
     expect(cleanId("1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789")).toBe("1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789");
     for (const s of ["", "short", "../../etc/passwd", "a/b" + "c".repeat(30), "id with space and more than twenty chars", null, undefined]) expect(cleanId(s), String(s)).toBe("");
+  });
+});
+
+describe("google drive_upload: what is sent to Drive", () => {
+  it("builds the link from the file id", () => {
+    expect(driveLink("1AbC")).toBe("https://drive.google.com/file/d/1AbC/view");
+  });
+  it("looks for the Second Thoughts folder by name, not in the bin", () => {
+    expect(folderQuery()).toContain("name = 'Second Thoughts'");
+    expect(folderQuery()).toContain("trashed = false");
+    expect(folderQuery()).toContain("application/vnd.google-apps.folder");
+  });
+  it("makes a safe name and type", () => {
+    expect(cleanName("  Report\n\t2026.pdf ")).toBe("Report 2026.pdf");
+    expect(cleanName("")).toBe("Untitled");
+    expect(cleanName("x".repeat(500)).length).toBe(200);
+    expect(cleanMime("Application/PDF")).toBe("application/pdf");
+    expect(cleanMime("text/plain\r\nX-Evil: 1")).toBe("application/octet-stream");
+    expect(cleanMime(undefined)).toBe("application/octet-stream");
+  });
+  it("wraps the details and the bytes in a multipart body", () => {
+    const body = multipartBody({ name: "a.txt", parents: ["F1"] }, new TextEncoder().encode("hello"), "text/plain", "BB");
+    const s = new TextDecoder().decode(body);
+    expect(s).toBe('--BB\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{"name":"a.txt","parents":["F1"]}\r\n--BB\r\nContent-Type: text/plain\r\n\r\nhello\r\n--BB--');
+  });
+  it("keeps bytes that are not text intact", () => {
+    const bytes = new Uint8Array([0, 255, 13, 10, 128]);
+    const body = multipartBody({}, bytes, "application/pdf", "BB");
+    const at = body.findIndex((_, i) => body[i] === 0 && body[i + 1] === 255);
+    expect([...body.slice(at, at + 5)]).toEqual([0, 255, 13, 10, 128]);
   });
 });

@@ -54,3 +54,28 @@ export const cleanId = (s: unknown): string => {
   const t = String(s || "").trim();
   return /^[A-Za-z0-9_-]{20,200}$/.test(t) ? t : "";
 };
+
+/* ---------- upload: the owner's files kept in a "Second Thoughts" folder in their Drive ---------- */
+export const FOLDER_NAME = "Second Thoughts";
+export const UPLOAD_CAP = 10 * 1024 * 1024;
+
+/* the link to a Drive file is made from its id, never its place, so moving the file in Drive keeps it working */
+export const driveLink = (id: string) => "https://drive.google.com/file/d/" + id + "/view";
+
+/* Drive's search for the folder (with `drive.file` it only ever sees folders this app made) */
+export const folderQuery = () => `name = '${FOLDER_NAME}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
+
+/* a file name Drive will take: no control characters, not empty, not huge */
+export const cleanName = (s: unknown): string => String(s || "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 200) || "Untitled";
+
+export const cleanMime = (s: unknown): string => (/^[\w.+-]+\/[\w.+-]+$/.test(String(s || "").trim()) ? String(s).trim().toLowerCase() : "application/octet-stream");
+
+/* the body of a Drive multipart upload: the file's details as JSON, then its bytes */
+export function multipartBody(meta: Record<string, unknown>, bytes: Uint8Array, mime: string, boundary: string): Uint8Array {
+  const enc = new TextEncoder();
+  const head = enc.encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: ${cleanMime(mime)}\r\n\r\n`);
+  const tail = enc.encode(`\r\n--${boundary}--`);
+  const out = new Uint8Array(head.length + bytes.length + tail.length);
+  out.set(head, 0); out.set(bytes, head.length); out.set(tail, head.length + bytes.length);
+  return out;
+}

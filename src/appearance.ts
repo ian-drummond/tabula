@@ -11,7 +11,7 @@ type Font = "theme" | "system" | "newyork" | "literata" | "newsreader" | "rounde
 type Size = "s" | "m" | "l" | "xl";
 type Surface = "theme" | "soft" | "paper" | "crisp";
 type Density = "comfy" | "compact";
-type Attach = "app" | "link";
+type Attach = "app" | "link" | "drive";
 
 export type Settings = { palette: Palette; mode: Mode; accent: Accent; font: Font; size: Size; surface: Surface; density: Density; attach: Attach };
 
@@ -156,8 +156,8 @@ function paintDialog() {
     <section class="apx-line"><h3>Text size</h3>${seg("size", [["s", "S"], ["m", "M"], ["l", "L"], ["xl", "XL"]], s.size)}</section>
     <section class="apx-line"><h3>Surface</h3>${seg("surface", [["theme", "Theme (" + surfName[0].toUpperCase() + surfName.slice(1) + ")"], ["soft", "Soft"], ["paper", "Paper"], ["crisp", "Crisp"]], s.surface)}</section>
     <section class="apx-line"><h3>Density for new lists</h3>${seg("density", [["comfy", "Comfortable"], ["compact", "Compact"]], s.density)}</section>
-    <section class="apx-line"><h3>Attachments</h3>${seg("attach", [["app", "Store in the app"], ["link", "Links only"]], s.attach)}</section>
-    <p class="apx-note">Links only keeps files in your own Drive or Evernote; the app saves just the link. Drive upload arrives with the Google connection.</p>
+    <section class="apx-line"><h3>Attachments</h3>${seg("attach", [["app", "Store in the app"], ["drive", "My Google Drive"], ["link", "Links only"]], s.attach)}</section>
+    <p class="apx-note">My Google Drive puts each file you add in a "Second Thoughts" folder in your Drive (up to 10 MB; bigger ones stay in the app); the app keeps the link, so you can move the file anywhere in Drive. Links only saves just a link, and no file.</p>
     <p class="apx-note">Saved on this device. Switch density for a single list from its toolbar.</p>
   </form>`;
 }
