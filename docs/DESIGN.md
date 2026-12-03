@@ -271,6 +271,9 @@ later, its stripped-down text. Plan: `docs/product/plan-documents.md`.
 - **Saved text:** a link's page is read when the document is added (a short "Reading…" toast, then "N words saved" with Undo). A
   document's page has a quiet line under its tokens: how many words were saved and when, or why none were, with **Read Text Again**.
   Text the owner has edited is never replaced.
+- **Summary and a clear title:** when a document is added and its text is read, the AI adds a one-line summary (shown in plain text
+  above the status line) and, if the title says nothing ("Untitled document", "IMG_1234", an address), a clear one. A title that
+  says something is never replaced. Where it didn't run, the status line has **Summarize**; the assistant has `summarize_document`.
 - **Where an added file is kept** is Settings › Appearance › Attachments: Store in the app, **My Google Drive** (a "Second Thoughts"
   folder in the owner's Drive, files up to 10 MB; the link is made from the file id, so the file can be moved anywhere in Drive) or
   Links only. The same choice applies to files attached to tasks, notes and events. If Drive can't take a file, it is kept in the app

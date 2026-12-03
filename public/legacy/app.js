@@ -449,6 +449,14 @@ async function readDocument(it){const DD=window.tabulaDocuments,u=DD.docUrl(it);
   const r=DD.applyRead(it,res);await saveItem(it);
   return{status:res.status,note:res.note,words:DD.wordCount(res.text),edited:r.edited}}
 const docSay=r=>r.status==="ok"?r.words.toLocaleString()+" words saved":(r.note||"no text");
+/* the AI gives a document a one-line summary and, when its title says nothing ("Untitled document", "IMG_1234"), a clear one, from the first
+   part of its saved text (src/docAi.ts). Silent about failure: it only returns why, and the summary can be asked for again. */
+async function aiDocument(it){const DD=window.tabulaDocuments,no=why=>({titled:false,summarized:false,why});
+  if(!S.sample)return no("AI is not available here.");
+  if(!it.doc||!String(it.detail||"").trim())return no("There is no saved text to read.");
+  let out=null;try{out=await S.sample.json(DD.docPrompt(it.text,it.detail),{modelTier:"quick"})}catch(e){out=null}
+  const ai=DD.parseAi(out);if(!ai.title&&!ai.summary)return no("The AI couldn't read it right now.");
+  const r=DD.applyAi(it,ai);await saveItem(it);return r}
 async function addDocument(url,title,o){o=o||{};const DD=window.tabulaDocuments,p=DD.parseLink(url);
   if(!p){toast("That doesn't look like a web address.");return null}
   const have=V().find(i=>i.kind==="document"&&i.doc&&(p.fileId?i.doc.fileId===p.fileId:i.doc.url===p.url));
@@ -457,6 +465,7 @@ async function addDocument(url,title,o){o=o||{};const DD=window.tabulaDocuments,
   await saveItem(it);
   toast("Added. Reading its text…",20000);
   const r=await readDocument(it);
+  if(r.status==="ok"&&S.sample){toast("Naming it…",20000);await aiDocument(it)}
   toastUndo("Added document: "+shortOf(it).slice(0,50)+" · "+docSay(r),async()=>{S.items=S.items.filter(i=>i.id!==it.id);S._m=null;await del("items",it.id);render()},()=>openItem(it.id));
   return it}
 /* documents from files on the computer: the text is read here. The original goes where Settings › Appearance says: in the owner's Drive
@@ -474,7 +483,9 @@ async function addDocumentFiles(files){const DD=window.tabulaDocuments,added=[],
     if(drv){it=DD.newDocument(drv.link,{...base,title,src:{name:"File",loc:"Drive"}});Object.assign(it.doc,{fileName:f.name,mime:f.type,bytes:f.size})}
     else it=DD.newFileDocument({...base,title,fileName:f.name,mime:f.type,bytes:f.size});
     DD.applyRead(it,res);it.doc.titleAuto=true;if(file)it.files=[file];
-    await saveItem(it);added.push({it,res:{status:res.status,note:res.note,words:DD.wordCount(res.text)}})}
+    await saveItem(it);
+    if(res.status==="ok"&&S.sample){toast("Naming "+f.name+"…",20000);await aiDocument(it)}
+    added.push({it,res:{status:res.status,note:res.note,words:DD.wordCount(res.text)}})}
   if(!added.length)return;
   const first=added[0];
   toastUndo(added.length===1?"Added document: "+shortOf(first.it).slice(0,50)+" · "+docSay(first.res):"Added "+added.length+" documents.",async()=>{for(const a of added){S.items=S.items.filter(i=>i.id!==a.it.id);await del("items",a.it.id)}S._m=null;render()},added.length===1?()=>openItem(first.it.id):null)}
@@ -482,7 +493,8 @@ function pickDocumentFiles(){const i=document.createElement("input");i.type="fil
 /* under a document's property line: what was read, and a way to read it again */
 function docNote(x){const d=x.kind==="document"&&x.doc;if(!d)return"";const DD=window.tabulaDocuments;
   const m=d.textStatus==="ok"?DD.wordCount(x.detail).toLocaleString()+" words saved from "+(d.provider==="upload"?"the file":"the link")+(d.fetchedAt?" · "+shortDate(ymd(new Date(d.fetchedAt))):"")+(d.truncated?" · long, so the end was cut off":""):(d.note||"No text saved yet.");
-  return`<p class="mute dsm">${esc(m)}${DD.docUrl(x)?` <button class="lnk" data-act="docread" data-id="${esc(x.id)}">Read Text Again</button>`:""}</p>`}
+  const sum=d.summary?`<p class="dsm">${esc(d.summary)}</p>`:"",canSum=!d.summary&&S.sample&&d.textStatus==="ok"&&String(x.detail||"").trim();
+  return sum+`<p class="mute dsm">${esc(m)}${DD.docUrl(x)?` <button class="lnk" data-act="docread" data-id="${esc(x.id)}">Read Text Again</button>`:""}${canSum?` <button class="lnk" data-act="docsum" data-id="${esc(x.id)}">Summarize</button>`:""}</p>`}
 async function openNewDocument(){const url=await askText("Link to the document (a Google Doc, a Drive file or any web page):","https://");if(url)await addDocument(url)}
 /* drop a link anywhere in the app, or paste one on the Documents page. A drag that started inside the app is never read, and a file
    dropped from the computer still goes to the item it lands on (the handlers above). */
@@ -4183,6 +4195,10 @@ document.addEventListener("click",async e=>{
     case"findmore":findMore(S.view,S.arg);break;
     case"backfill":openBackfill(S.date);break;
     case"docfile":pickDocumentFiles();break;
+    case"docsum":{const d=itemById(el.dataset.id);if(!d||d.kind!=="document")break;const was=JSON.stringify({t:d.text,doc:d.doc});toast("Reading it…",20000);
+      const r=await aiDocument(d);
+      if(!r.summarized&&!r.titled){toast(r.why||"Nothing to add.",5000);break}
+      toastUndo(r.titled?"Summarized and renamed.":"Summarized.",async()=>{const w=JSON.parse(was);d.text=w.t;d.doc=w.doc;await saveItem(d)});break}
     case"docread":{const d=itemById(el.dataset.id);if(!d||d.kind!=="document")break;const was=JSON.stringify({t:d.text,dt:d.detail,doc:d.doc});toast("Reading its text…",20000);
       const r=await readDocument(d);
       toastUndo(r.edited?"Left your edited text as it is. "+docSay(r):"Read again · "+docSay(r),async()=>{const w=JSON.parse(was);d.text=w.t;if(w.dt===undefined)delete d.detail;else d.detail=w.dt;if(w.doc===undefined)delete d.doc;else d.doc=w.doc;await saveItem(d)});break}
@@ -6171,7 +6187,7 @@ document.addEventListener("click",e=>{
 /* the app's functions, for the assistant's commands (src/commands.ts) */
 window.tabulaBridge={S,V:()=>V(),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
   saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,
-  get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,
+  get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,
   openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};
 /* once, on an iPhone or iPad in Safari (not installed): how to install the app to the home screen */
 setTimeout(()=>{try{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),inst=navigator.standalone||matchMedia("(display-mode: standalone)").matches;

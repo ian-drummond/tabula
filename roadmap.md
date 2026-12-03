@@ -35,7 +35,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - **Documents** (plan: `docs/product/plan-documents.md`): a `document` item kind that keeps a link and the stripped text. Drop or
   paste a link (Google Doc or any page) or a file; upload to a "Second Thoughts" Drive folder. Five pull requests, in that file.
   The owner has allowed `drive.readonly`. Pull requests 1 (the kind), 2 (text from web pages and files) and 3 (read Drive through
-  the `google` function) and 4 (upload to a "Second Thoughts" Drive folder, `where: "drive"`) are built; next is 5 (AI title, summary and suggestions; later OCR).
+  the `google` function) and 4 (upload to a "Second Thoughts" Drive folder, `where: "drive"`) are built, and 5 in part (AI summary and clear title). Left: Inbox suggestions of people, tags and sphere for a document (only when the
+  AI had to work something out), OCR for scans, a "changed in Drive since" hint, and the documents' summaries shown on list rows.
 - Evernote connection follows the same pattern as Google.
 - Smart capture leftovers: suggest new spheres from a capture; smarter sweep suggestions from the AI (today they are fixed rules); other pop-ups that keep their open state only in the page.
 - Search using the database full-text index (only if search feels slow).
