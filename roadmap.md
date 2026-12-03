@@ -34,7 +34,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - LinkedIn Connections export import, and paste-a-profile, to enrich people (no logging in to LinkedIn or Facebook: against their terms and a security risk).
 - **Documents** (plan: `docs/product/plan-documents.md`): a `document` item kind that keeps a link and the stripped text. Drop or
   paste a link (Google Doc or any page) or a file; upload to a "Second Thoughts" Drive folder. Five pull requests, in that file.
-  The owner has allowed `drive.readonly`. Pull request 1 is built (the kind, link only); next is pull request 2.
+  The owner has allowed `drive.readonly`. Pull requests 1 (the kind) and 2 (text from web pages and files) are built; next is 3
+  (read Drive through the `google` function).
 - Evernote connection follows the same pattern as Google.
 - Smart capture leftovers: suggest new spheres from a capture; smarter sweep suggestions from the AI (today they are fixed rules); other pop-ups that keep their open state only in the page.
 - Search using the database full-text index (only if search feels slow).
@@ -56,6 +57,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Documents (2026-12-03): drag a file from Drive's own list into the app, and drag a link from the address bar and from a page; the
   app reads `text/uri-list`, `text/x-moz-url` and `text/html`, but what Drive puts in its drag was not checked. If nothing is made,
   paste the address on Documents instead and tell Claude what happened.
+- Documents, text (2026-12-03): after the merge deploys `fetch-doc`, add a news article link and a PDF link and a real Word file on
+  Documents; check the words saved and the title. Tell Claude what read badly.
 - Restore test of a backup into a fresh Supabase project (after 1.1).
 - Sign-in links on a Vercel preview build.
 - Collections on the live data (2026-12-02): Select Collections, merge two (both ways), drag one onto another, Undo; Select

@@ -45,12 +45,15 @@ so don't bring it up again unless they ask.
 1. Owner tries today's work on the live app and the iPhone (roadmap §5). Fix what testing finds.
 2. Small leftovers from today (roadmap §3): cap and Inbox-seen sync across devices, Export on a phone, due periods in AI capture.
 3. Migrations tracked (2.3), Dependabot (2.4); assistant commands for Find More and meeting summaries.
-4. **Documents** (plan: `docs/product/plan-documents.md`). Built 2026-12-03, pull request 1: the `document` kind, Library ›
-   Documents, add by button, drop anywhere or paste, link only, Convert both ways, `add_document` command, 138 tests; checked in
-   demo mode. The owner allowed `drive.readonly` and reconnected Google. Next: pull request 2 (text from web pages through a
-   `fetch-doc` Edge Function, and from files on the computer parsed in the browser), then 3 (read Drive), 4 (upload to a
-   "Second Thoughts" folder), 5 (AI title and summary, Refresh). Also done 2026-12-03: Data page › Not tracked folds until opened.
-   The owner still needs to try dragging from Drive's own file list: what that drag carries is unconfirmed.
+4. **Documents** (plan: `docs/product/plan-documents.md`). Built 2026-12-03 (both in pull request #62, still a draft):
+   - Step 1: the `document` kind, Library › Documents, add by button, drop anywhere or paste, Convert both ways, `add_document`.
+   - Step 2: text from web pages (`fetch-doc` Edge Function, which only fetches; stripping in `src/docText.ts`) and from dropped
+     or picked Word, PDF, HTML and text files (browser); text saved in Details; the status line with Read Text Again;
+     `refresh_document` command; More › Add Document From File…; 179 tests; checked in demo mode (link read, file drop).
+   - The owner allowed `drive.readonly` and reconnected Google. Next: 3 (read Drive through the `google` function), 4 (upload
+     to a "Second Thoughts" folder), 5 (AI title and summary). Also done: Data page › Not tracked folds until opened.
+   - Needs the owner: merge, so Actions deploys `fetch-doc` (web links read as "Couldn't reach the page" until then); try a
+     real article, PDF and Word file (roadmap §5); try dragging from Drive's own file list (what that drag carries is unconfirmed).
 5. People as a story (roadmap §3), LinkedIn export import.
 6. Offered, not asked for yet: have the AI learn from the owner's Dismiss reasons in the Inbox.
 

@@ -125,5 +125,10 @@ export function installDemo() {
   const caps: Record<string, unknown> = { db, trash, assistant, sample, assets: null, downloads: null, dictation: null, mcp: null };
   const w = window as unknown as Record<string, unknown>;
   w.claude = { use: async (n: string) => caps[n] ?? null };
+  /* a stand-in for the `fetch-doc` function: example.com has a small article, anything else is not found */
+  w.tabulaFetchDoc = async (url: string) => {
+    if (!/^https:\/\/(www\.)?example\.com(\/|$)/.test(url)) return { ok: false, reason: "status_404" };
+    return { ok: true, finalUrl: url, contentType: "text/html; charset=utf-8", text: "<html><head><title>Budget plan 2027 | Example</title></head><body><nav>Home About</nav><article><h1>Budget plan 2027</h1><p>The plan holds spending flat while adding two hires.</p><ul><li>Hiring: two roles</li><li>Travel: cut by a fifth</li></ul></article><footer>Contact us</footer></body></html>" };
+  };
   w.tabulaDemo = true;
 }

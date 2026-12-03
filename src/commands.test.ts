@@ -95,6 +95,25 @@ describe("commands", () => {
     expect((await exec("search_items", { kind: "document" }, app)).data).toMatchObject({ total: 1 });
   });
 
+  it("reads a document's text after adding it, and again on request", async () => {
+    const reads: string[] = [];
+    app.readDocument = async (it: { id: string; detail?: string }) => { reads.push(it.id); it.detail = "Saved text here."; return { status: "ok", words: 3, edited: false }; };
+    const r = await exec("add_document", { url: "https://example.com/report", title: "Report" }, app);
+    expect(r.summary).toContain("3 words saved");
+    expect(app.itemById("i1")).toMatchObject({ detail: "Saved text here." });
+    const again = await exec("refresh_document", { id: "i1" }, app);
+    expect(again.summary).toContain("3 words saved");
+    expect(reads).toEqual(["i1", "i1"]);
+    app.readDocument = async () => ({ status: "failed", words: 0, note: "The page wasn't found (404)." });
+    expect((await exec("refresh_document", { id: "i1" }, app)).summary).toContain("404");
+    await expect(exec("refresh_document", { id: "nope" }, app)).rejects.toThrow("No item");
+  });
+
+  it("refuses to read an item that is not a document", async () => {
+    app.readDocument = async () => ({ status: "ok", words: 1 });
+    await expect(exec("refresh_document", { id: "a" }, app)).rejects.toThrow("not a document");
+  });
+
   it("Undo removes a document it added", async () => {
     await exec("add_document", { url: "https://example.com/report", title: "Report" }, app);
     expect(app.itemById("i1")).toMatchObject({ kind: "document", text: "Report", doc: { provider: "web" } });

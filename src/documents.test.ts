@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseLink, titleFromLink, linkFromDrop, newDocument, docUrl } from "./documents";
+import { parseLink, titleFromLink, linkFromDrop, newDocument, newFileDocument, applyRead, hashText, wordCount, docUrl } from "./documents";
 
 const ID = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
 
@@ -59,11 +59,14 @@ describe("a new document", () => {
   it("keeps the link, the file id and an empty text, with the ordinary item fields", () => {
     const d = newDocument(`https://docs.google.com/document/d/${ID}/edit?usp=sharing`, o)!;
     expect(d).toMatchObject({ id: "i_1", kind: "document", text: "Untitled Google Doc", date: "2026-12-03", sphere: "Personal", people: [], colls: [], created: 5 });
-    expect(d.doc).toEqual({ provider: "gdrive", url: `https://docs.google.com/document/d/${ID}/edit`, fileId: ID, label: "Google Doc", textStatus: "none" });
+    expect(d.doc).toEqual({ provider: "gdrive", url: `https://docs.google.com/document/d/${ID}/edit`, fileId: ID, label: "Google Doc", textStatus: "none", titleAuto: true });
   });
   it("uses the title it is given, trimmed and capped", () => {
     expect(newDocument("https://example.com/a", { ...o, title: "  Budget \n 2027 " })!.text).toBe("Budget 2027");
     expect((newDocument("https://example.com/a", { ...o, title: "x".repeat(500) })!.text as string).length).toBe(300);
+  });
+  it("a given title is kept for good; only a made-up one may be replaced", () => {
+    expect((newDocument("https://example.com/a", { ...o, title: "Mine" })!.doc as { titleAuto?: boolean }).titleAuto).toBeUndefined();
   });
   it("returns nothing for a bad link", () => {
     expect(newDocument("nope", o)).toBeNull();
@@ -72,5 +75,60 @@ describe("a new document", () => {
     expect(docUrl({ doc: { url: "https://example.com/a" } })).toBe("https://example.com/a");
     expect(docUrl({})).toBe("");
     expect(docUrl({ doc: { url: "javascript:alert(1)" } })).toBe("");
+  });
+});
+
+describe("a document from a file", () => {
+  it("records the file's name, type and size and starts with no text", () => {
+    const d = newFileDocument({ id: "i_2", today: "2026-12-03", sphere: "Personal", title: "Annual report 2026", fileName: "Annual_report-2026.docx", mime: "application/x", bytes: 1234, now: 9 });
+    expect(d).toMatchObject({ id: "i_2", kind: "document", text: "Annual report 2026", created: 9, doc: { provider: "upload", url: "", label: "File", fileName: "Annual_report-2026.docx", mime: "application/x", bytes: 1234, textStatus: "none" } });
+    expect(docUrl(d as { doc?: { url?: string } })).toBe("");
+  });
+});
+
+describe("putting what was read into a document", () => {
+  const fresh = () => newDocument("https://example.com/plan", { id: "i_1", today: "2026-12-03", sphere: "P", now: 1 })!;
+  it("fills an empty text and replaces a made-up title with the page's own", () => {
+    const d = fresh();
+    expect(applyRead(d, { status: "ok", text: "The text.", title: "Budget plan" }, 50)).toEqual({ edited: false });
+    expect(d).toMatchObject({ text: "Budget plan", detail: "The text." });
+    expect(d.doc).toMatchObject({ textStatus: "ok", fetchedAt: 50, textHash: hashText("The text.") });
+    expect((d.doc as { titleAuto?: boolean }).titleAuto).toBeUndefined();
+  });
+  it("never replaces a title the owner gave", () => {
+    const d = newDocument("https://example.com/plan", { id: "i_1", today: "t", sphere: "P", title: "My name for it" })!;
+    applyRead(d, { status: "ok", text: "x", title: "Page title" });
+    expect(d.text).toBe("My name for it");
+  });
+  it("refreshes text it read before, but never text the owner has edited", () => {
+    const d = fresh();
+    applyRead(d, { status: "ok", text: "First read." });
+    applyRead(d, { status: "ok", text: "Second read." });
+    expect(d.detail).toBe("Second read.");
+    d.detail = "Second read. My own note.";
+    expect(applyRead(d, { status: "ok", text: "Third read." })).toEqual({ edited: true });
+    expect(d.detail).toBe("Second read. My own note.");
+  });
+  it("never overwrites notes written before anything was read", () => {
+    const d = fresh();
+    d.detail = "Notes I wrote first.";
+    expect(applyRead(d, { status: "ok", text: "Page text." }).edited).toBe(true);
+    expect(d.detail).toBe("Notes I wrote first.");
+  });
+  it("records why nothing was read, and keeps what was there", () => {
+    const d = fresh();
+    applyRead(d, { status: "ok", text: "Kept." });
+    applyRead(d, { status: "failed", text: "", note: "The page wasn't found (404)." }, 77);
+    expect(d.detail).toBe("Kept.");
+    expect(d.doc).toMatchObject({ textStatus: "failed", note: "The page wasn't found (404).", fetchedAt: 77 });
+    applyRead(d, { status: "ok", text: "Back.", truncated: true });
+    expect(d.doc).toMatchObject({ textStatus: "ok", truncated: true });
+    expect((d.doc as { note?: string }).note).toBeUndefined();
+  });
+  it("counts words and fingerprints text", () => {
+    expect(wordCount("one two\nthree")).toBe(3);
+    expect(wordCount("")).toBe(0);
+    expect(hashText("a")).not.toBe(hashText("b"));
+    expect(hashText("same")).toBe(hashText("same"));
   });
 });

@@ -7,8 +7,16 @@
     doc: { provider, url, fileId?, label, textStatus }
   A Drive link is built from the file id, never from a folder path, so moving the file in Drive keeps it working.
 */
-export type DocProvider = "gdrive" | "web" | "other";
-export type DocInfo = { provider: DocProvider; url: string; fileId?: string; label: string; textStatus: "none" | "ok" | "failed" };
+import type { ReadResult } from "./docText";
+
+export type DocProvider = "gdrive" | "web" | "upload" | "other";
+/* `titleAuto`: the title was made from the address or file name, so a better one read from the page may replace it.
+   `textHash`: a fingerprint of the text read into `detail`, so a refresh never overwrites text the owner has edited. */
+export type DocInfo = {
+  provider: DocProvider; url: string; fileId?: string; label: string; textStatus: "none" | "ok" | "failed";
+  titleAuto?: boolean; textHash?: string; fetchedAt?: number; note?: string; truncated?: boolean;
+  fileName?: string; mime?: string; bytes?: number;
+};
 export type ParsedLink = { url: string; provider: DocProvider; fileId?: string; label: string; host: string };
 
 const DRIVE_ID = /^[\w-]{10,}$/;
@@ -87,11 +95,52 @@ export function newDocument(raw: string, o: NewDocOpts): Record<string, unknown>
   const title = String(o.title || "").replace(/\s+/g, " ").trim().slice(0, 300) || titleFromLink(p);
   const doc: DocInfo = { provider: p.provider, url: p.url, label: p.label, textStatus: "none" };
   if (p.fileId) doc.fileId = p.fileId;
+  if (!String(o.title || "").trim()) doc.titleAuto = true;
   return {
     id: o.id, kind: "document", text: title, date: o.today, sphere: o.sphere,
     people: [], events: [], colls: [], related: [], created: o.now ?? Date.now(), history: [],
     src: o.src || { name: "Link", loc: p.host }, doc,
   };
+}
+
+/* a new document from a file on the computer. The original is attached by the caller if it is kept (item.files). */
+export type NewFileDocOpts = { id: string; today: string; sphere: string; title: string; fileName: string; mime?: string; bytes?: number; now?: number };
+export function newFileDocument(o: NewFileDocOpts): Record<string, unknown> {
+  const doc: DocInfo = { provider: "upload", url: "", label: "File", textStatus: "none", fileName: o.fileName };
+  if (o.mime) doc.mime = o.mime;
+  if (o.bytes) doc.bytes = o.bytes;
+  return {
+    id: o.id, kind: "document", text: String(o.title || o.fileName).replace(/\s+/g, " ").trim().slice(0, 300) || "Untitled file", date: o.today, sphere: o.sphere,
+    people: [], events: [], colls: [], related: [], created: o.now ?? Date.now(), history: [],
+    src: { name: "File", loc: o.fileName }, doc,
+  };
+}
+
+/* a short fingerprint (FNV-1a) of some text, kept to tell whether it has been edited since it was read */
+export function hashText(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16) + ":" + s.length;
+}
+export const wordCount = (s: string) => (String(s || "").match(/\S+/g) || []).length;
+
+/* put what was read into a document (mutates it; the caller saves). The text goes in `detail`, which is what the database
+   indexes for search, but only into an empty field or one still holding the text last read: text the owner has edited is never
+   replaced (`edited` says so). A title made from the address is replaced by the page's own title. */
+export function applyRead(it: Record<string, any>, res: ReadResult, now = Date.now()): { edited: boolean } { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const doc: DocInfo = (it.doc = it.doc || { provider: "other", url: "", label: "Link", textStatus: "none" });
+  doc.textStatus = res.status;
+  doc.fetchedAt = now;
+  if (res.note) doc.note = res.note; else delete doc.note;
+  if (res.truncated) doc.truncated = true; else delete doc.truncated;
+  let edited = false;
+  if (res.status === "ok") {
+    const was = String(it.detail || "");
+    if (!was.trim() || (doc.textHash && hashText(was) === doc.textHash)) { it.detail = res.text; doc.textHash = hashText(res.text); }
+    else edited = true;
+    if (res.title && doc.titleAuto) { it.text = res.title.replace(/\s+/g, " ").trim().slice(0, 300) || it.text; delete doc.titleAuto; }
+  }
+  return { edited };
 }
 
 /* the address to open for a document, or "" for one with no link */

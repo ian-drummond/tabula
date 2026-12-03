@@ -263,6 +263,13 @@ later, its stripped-down text. Plan: `docs/product/plan-documents.md`.
   **paste** one on the Documents page. A dragged link brings its own text, which becomes the title; otherwise the title is made from
   the address. A file already saved is never added twice (a Drive file is the same file by any address). A drag that started inside
   the app is never read, and a file dragged in from the computer still attaches to the item it lands on.
+- **Drop a file** (Word, PDF, web page or text) anywhere outside an item and it becomes a document; on the Documents page any file
+  does, pictures included. The More (…) menu there has **Add Document From File…**. The text is read in the browser and saved in the
+  item's Details (so search finds it); the original is kept in the app's storage only when Settings says files are stored in the app.
+  If nothing can be read and the original is not kept, nothing is added and a toast says why.
+- **Saved text:** a link's page is read when the document is added (a short "Reading…" toast, then "N words saved" with Undo). A
+  document's page has a quiet line under its tokens: how many words were saved and when, or why none were, with **Read Text Again**.
+  Text the owner has edited is never replaced.
 - **A document's page** shows the link first among the property tokens; Details has Type (Task, Event, Note, Document), the link
   with Change Link…, and "Added" for its day. Convert to and from the other kinds is in the … menu and the selection bar; the link
   is put aside and comes back.

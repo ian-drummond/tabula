@@ -435,17 +435,49 @@ function leadIcon(it){
   if(k==="document")return`<span class="gl nt" data-act="edit" title="Document">${SVGI.doc}</span>`;
   return`<span class="gl nt" data-act="edit" title="Note">${SVGI.note}</span>`}
 /* a document's link, as a small chip that opens it in a new tab (src/documents.ts); nothing for other kinds or a document with no link */
-function docChip(it){const u=it.kind==="document"?window.tabulaDocuments.docUrl(it):"";if(!u)return"";const l=(it.doc&&it.doc.label)||"Link";return`<a class="cb" href="${esc(u)}" target="_blank" rel="noopener" title="Open the ${esc(l)}">${esc(l)}</a>`}
-/* Documents (docs/product/plan-documents.md), step 1: a document from a link. Nothing is read from the link yet; the title is the one the
-   source gave (a dragged link carries its text) or a name made from the address. A file already saved is never added twice. */
+function docChip(it){if(it.kind!=="document")return"";const u=window.tabulaDocuments.docUrl(it);
+  if(u){const l=(it.doc&&it.doc.label)||"Link";return`<a class="cb" href="${esc(u)}" target="_blank" rel="noopener" title="Open the ${esc(l)}">${esc(l)}</a>`}
+  const f=it.doc&&it.doc.provider==="upload"?(it.files||[])[0]:null;
+  return f?`<a class="cb" href="${esc(fileHref(f))}" target="_blank" rel="noopener" data-aid="${esc(f.aid||"")}" title="Open the file kept in the app">File</a>`:""}
+/* Documents (docs/product/plan-documents.md). A document is made from a link or a file, then its text is read: a web page through the
+   `fetch-doc` function, a Word, PDF or text file in the browser (src/docText.ts). The text goes in `detail` (searchable); text the owner
+   has edited is never replaced. The title is the one the source gave (a dragged link carries its text), else the page's or file's own,
+   else a name made from the address. A file already saved is never added twice. */
+async function readDocument(it){const DD=window.tabulaDocuments,u=DD.docUrl(it);
+  if(!u)return{status:"none",note:"There's no link to read.",words:0,edited:false};
+  let res;try{res=await DD.readFromLink(u,window.tabulaFetchDoc)}catch(e){res={status:"failed",text:"",note:"Couldn't read it."}}
+  const r=DD.applyRead(it,res);await saveItem(it);
+  return{status:res.status,note:res.note,words:DD.wordCount(res.text),edited:r.edited}}
+const docSay=r=>r.status==="ok"?r.words.toLocaleString()+" words saved":(r.note||"no text");
 async function addDocument(url,title,o){o=o||{};const DD=window.tabulaDocuments,p=DD.parseLink(url);
   if(!p){toast("That doesn't look like a web address.");return null}
   const have=V().find(i=>i.kind==="document"&&i.doc&&(p.fileId?i.doc.fileId===p.fileId:i.doc.url===p.url));
   if(have){toast("Already saved as a document: "+shortOf(have).slice(0,40),5000);return have}
   const it=DD.newDocument(p.url,{id:uid("i"),today:today(),sphere:DEFAULT_SPHERE,title,src:{name:o.from||"Link",loc:p.host}});
   await saveItem(it);
-  toastUndo("Added document: "+shortOf(it).slice(0,50),async()=>{S.items=S.items.filter(i=>i.id!==it.id);S._m=null;await del("items",it.id);render()},()=>openItem(it.id));
+  toast("Added. Reading its text…",20000);
+  const r=await readDocument(it);
+  toastUndo("Added document: "+shortOf(it).slice(0,50)+" · "+docSay(r),async()=>{S.items=S.items.filter(i=>i.id!==it.id);S._m=null;await del("items",it.id);render()},()=>openItem(it.id));
   return it}
+/* documents from files on the computer: the text is read here; the original is kept in the app's storage when Settings says files are
+   stored in the app, and not kept when it says links only. A file with no readable text is only added if its original is kept. */
+async function addDocumentFiles(files){const DD=window.tabulaDocuments,added=[],keep=attachMode()==="app";
+  for(const f of [...files]){
+    if(f.size>25*1024*1024){toast(f.name+" is over 25 MB. Add a link to it instead.",6000);continue}
+    toast("Reading "+f.name+"…",30000);
+    const res=await DD.textFromFile(f),file=keep?await fileFromUpload(f):null;
+    if(res.status!=="ok"&&!file){toast("Nothing was added for "+f.name+": "+(res.note||"no text")+" Files are not kept in the app (Settings › Appearance).",8000);continue}
+    const it=DD.newFileDocument({id:uid("i"),today:today(),sphere:DEFAULT_SPHERE,title:res.title||DD.stemTitle(f.name),fileName:f.name,mime:f.type,bytes:f.size});
+    DD.applyRead(it,res);it.doc.titleAuto=true;if(file)it.files=[file];
+    await saveItem(it);added.push({it,res:{status:res.status,note:res.note,words:DD.wordCount(res.text)}})}
+  if(!added.length)return;
+  const first=added[0];
+  toastUndo(added.length===1?"Added document: "+shortOf(first.it).slice(0,50)+" · "+docSay(first.res):"Added "+added.length+" documents.",async()=>{for(const a of added){S.items=S.items.filter(i=>i.id!==a.it.id);await del("items",a.it.id)}S._m=null;render()},added.length===1?()=>openItem(first.it.id):null)}
+function pickDocumentFiles(){const i=document.createElement("input");i.type="file";i.multiple=true;i.onchange=()=>{if(i.files.length)addDocumentFiles(i.files)};i.click()}
+/* under a document's property line: what was read, and a way to read it again */
+function docNote(x){const d=x.kind==="document"&&x.doc;if(!d)return"";const DD=window.tabulaDocuments;
+  const m=d.textStatus==="ok"?DD.wordCount(x.detail).toLocaleString()+" words saved from "+(d.provider==="upload"?"the file":"the link")+(d.fetchedAt?" · "+shortDate(ymd(new Date(d.fetchedAt))):"")+(d.truncated?" · long, so the end was cut off":""):(d.note||"No text saved yet.");
+  return`<p class="mute dsm">${esc(m)}${DD.docUrl(x)?` <button class="lnk" data-act="docread" data-id="${esc(x.id)}">Read Text Again</button>`:""}</p>`}
 async function openNewDocument(){const url=await askText("Link to the document (a Google Doc, a Drive file or any web page):","https://");if(url)await addDocument(url)}
 /* drop a link anywhere in the app, or paste one on the Documents page. A drag that started inside the app is never read, and a file
    dropped from the computer still goes to the item it lands on (the handlers above). */
@@ -455,11 +487,19 @@ async function openNewDocument(){const url=await askText("Link to the document (
   const types=e=>[...((e.dataTransfer&&e.dataTransfer.types)||[])];
   const linky=e=>{const t=types(e);return !inApp&&!t.includes("Files")&&(t.includes("text/uri-list")||t.includes("text/x-moz-url")||t.includes("text/html"))&&!editable(e.target)};
   const light=v=>{if(lit===v)return;lit=v;const h=document.getElementById("content");if(h)h.classList.toggle("docdrop",v)};
+  /* files from the computer: a drop on an item (or its image area) still attaches an image to it (those handlers run first and stop it);
+     anywhere else a file becomes a document. Pictures only count on the Documents page, since elsewhere they are not meant for this. */
+  const onDocs=()=>S.view==="list"&&S.arg==="documents";
+  const inZone=t=>!!(t&&t.closest&&(t.closest("[data-kdz]")||t.closest(".it[data-id]")));
+  const filey=e=>{const t=types(e);if(inApp||!t.includes("Files")||editable(e.target)||inZone(e.target))return false;
+    if(onDocs())return true;const its=[...((e.dataTransfer&&e.dataTransfer.items)||[])];return !its.length||its.some(i=>!/^image\//.test(i.type))};
   document.addEventListener("dragstart",()=>{inApp=true},true);
   document.addEventListener("dragend",()=>{inApp=false;light(false)},true);
-  document.addEventListener("dragover",e=>{if(!linky(e))return;e.preventDefault();try{e.dataTransfer.dropEffect="copy"}catch(_){}light(true)});
+  document.addEventListener("dragover",e=>{if(!linky(e)&&!filey(e))return;e.preventDefault();try{e.dataTransfer.dropEffect="copy"}catch(_){}light(true)});
   document.addEventListener("dragleave",e=>{if(lit&&!e.relatedTarget)light(false)});
-  document.addEventListener("drop",e=>{light(false);if(!linky(e))return;e.preventDefault();const dt=e.dataTransfer;
+  document.addEventListener("drop",e=>{light(false);
+    if(filey(e)){e.preventDefault();const fs=[...e.dataTransfer.files].filter(f=>onDocs()||!/^image\//.test(f.type));if(fs.length)addDocumentFiles(fs);return}
+    if(!linky(e))return;e.preventDefault();const dt=e.dataTransfer;
     const d=window.tabulaDocuments.linkFromDrop({uriList:dt.getData("text/uri-list"),mozUrl:dt.getData("text/x-moz-url"),text:dt.getData("text/plain"),html:dt.getData("text/html")});
     if(!d){toast("That wasn't a link to a page or file. Paste its address on the Documents page instead.",5000);return}
     addDocument(d.url,d.title,{from:"Dropped link"})});
@@ -599,7 +639,7 @@ const LISTS={
  next:{title:"Next week",sub:()=>shortDate(addDays(weekStart(today()),7))+" to "+shortDate(addDays(weekStart(today()),13)),base:i=>isOpen(i)&&inRange(i,addDays(weekStart(today()),7),addDays(weekStart(today()),13)),group:"date"},
  prio:{title:"Priorities",sub:"Open tasks marked high priority (cap "+CAP+" per day).",base:i=>isOpen(i)&&i.star},
  notes:{title:"Notes",sub:"Notes and ideas, newest first.",base:i=>i.kind==="note",group:""},
- documents:{title:"Documents",sub:"Files and pages kept elsewhere, with a link and the saved text. Drop a link here, or paste one.",base:i=>i.kind==="document",group:""},
+ documents:{title:"Documents",sub:"Files and pages kept elsewhere, with a link and the saved text. Drop a link or a file here, or paste a link.",base:i=>i.kind==="document",group:""},
  overdue:{title:"Overdue",sub:"Open tasks left on an earlier day or past their due date.",base:i=>overdue(i)},
  lnext:{title:"Next actions",sub:"Tasks you can do next.",base:i=>isOpen(i)&&listOf(i)==="next",group:"sphere"},
  lwait:{title:"Waiting for",sub:"Things you are waiting on. The due date is when to check back.",base:i=>isOpen(i)&&listOf(i)==="waiting",group:"person"},
@@ -3656,7 +3696,8 @@ function growTitles(root){(root||document).querySelectorAll("textarea.xtitle").f
 function docTokens(x){
   const k=x.kind||"task",t=[],ct=k==="event"?cleanTitle(x):null;
   const when=k==="event"?longDate(x.date)+(x.end?" – "+longDate(x.end):"")+(ct&&ct.time?" · "+ct.time:""):k==="task"?(x.due?"Due "+dueText(x,true)+(x.minutes?" · "+DT.fmtMinutes(x.minutes):""):"No due date"):k==="document"?"Added "+longDate(x.date):longDate(x.date);
-  if(k==="document"){const u=window.tabulaDocuments.docUrl(x),l=(x.doc&&x.doc.label)||"Link";t.push(u?`<a class="tok" href="${esc(u)}" target="_blank" rel="noopener" title="Open the ${esc(l)}">${ic("docs")}${esc(l)}</a>`:`<button class="tok" data-act="doclink" data-id="${esc(x.id)}">Add Link…</button>`)}
+  if(k==="document"){const u=window.tabulaDocuments.docUrl(x),l=(x.doc&&x.doc.label)||"Link",f=!u&&x.doc&&x.doc.provider==="upload"?(x.files||[])[0]:null;
+    t.push(u?`<a class="tok" href="${esc(u)}" target="_blank" rel="noopener" title="Open the ${esc(l)}">${ic("docs")}${esc(l)}</a>`:f?`<a class="tok" href="${esc(fileHref(f))}" target="_blank" rel="noopener" data-aid="${esc(f.aid||"")}" title="Open the file kept in the app">${ic("docs")}${esc(f.name||"File")}</a>`:`<button class="tok" data-act="doclink" data-id="${esc(x.id)}">Add Link…</button>`)}
   t.push(`<button class="tok" data-act="pp">${esc(when)}</button>`);
   t.push(`<a class="tok" href="#list:tasks" data-act="sphere" data-sp="${esc(x.sphere||DEFAULT_SPHERE)}"><i class="dot" style="background:${tintFor("sphere:"+(x.sphere||DEFAULT_SPHERE))}"></i>${esc(sphName(x.sphere||DEFAULT_SPHERE))}</a>`);
   (x.people||[]).forEach(pid=>t.push(`<a class="tok" href="#person:${esc(pid)}">${avatarP(pid)}${esc(pname(pid))}</a>`));
@@ -3675,7 +3716,7 @@ function docPage(x){
     <button class="tbtn ${S.pp?"on":""}" data-act="pp" aria-pressed="${!!S.pp}" title="Show every property (⌘I)">Details</button>${itemMenu(x)}</div>
    <div class="exp doc-exp" data-xid="${id}">
     <div class="doc-h">${chk}<textarea class="xtitle doc-t" data-f="text" rows="1" aria-label="Title">${esc(x.text)}</textarea></div>
-    <div class="toks">${docTokens(x)}</div>
+    <div class="toks">${docTokens(x)}</div>${docNote(x)}
     <div class="doc-body">${keyHero(x)}${noteEditor(x)}<div class="doc-imgs">${imagesRow(x)}</div></div>
     ${k==="event"?expHtml(x,{meetOnly:1}):""}
    </div>
@@ -3712,7 +3753,7 @@ function paintTop0(){
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
     +(S.view==="daily"?`<hr>`+mi("setup","Review Today",null,` data-d="${S.date}"`):"")
-    +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(S.view==="coll"?mi("cmergewith","Merge With…"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+(["list","tag","coll","person","events"].includes(S.view)&&!edOn()?mi("exportview","Export This View…"):"")+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
+    +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(S.view==="coll"?mi("cmergewith","Merge With…"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+(S.view==="list"&&S.arg==="documents"?mi("docfile","Add Document From File…"):"")+(["list","tag","coll","person","events"].includes(S.view)&&!edOn()?mi("exportview","Export This View…"):"")+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
   paintBnav();
 }
 function route(){
@@ -4092,6 +4133,10 @@ document.addEventListener("click",async e=>{
     case"setup":setupDay(el.dataset.d||S.date);break;
     case"findmore":findMore(S.view,S.arg);break;
     case"backfill":openBackfill(S.date);break;
+    case"docfile":pickDocumentFiles();break;
+    case"docread":{const d=itemById(el.dataset.id);if(!d||d.kind!=="document")break;const was=JSON.stringify({t:d.text,dt:d.detail,doc:d.doc});toast("Reading its text…",20000);
+      const r=await readDocument(d);
+      toastUndo(r.edited?"Left your edited text as it is. "+docSay(r):"Read again · "+docSay(r),async()=>{const w=JSON.parse(was);d.text=w.t;if(w.dt===undefined)delete d.detail;else d.detail=w.dt;if(w.doc===undefined)delete d.doc;else d.doc=w.doc;await saveItem(d)});break}
     case"newent":e.stopPropagation();if(el.dataset.k==="event")openNew("event");else openEntity(el.dataset.k);break;
     case"editent":if(S.view==="person"||S.view==="coll")startEdit(S.view,S.arg);else openEntity(S.view,S.arg);break;
     case"edcancel":edCancel();break;
@@ -6077,7 +6122,7 @@ document.addEventListener("click",e=>{
 /* the app's functions, for the assistant's commands (src/commands.ts) */
 window.tabulaBridge={S,V:()=>V(),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
   saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,
-  get SPHERES(){return SPHERES},DEFAULT_SPHERE,
+  get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,
   openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};
 /* once, on an iPhone or iPad in Safari (not installed): how to install the app to the home screen */
 setTimeout(()=>{try{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),inst=navigator.standalone||matchMedia("(display-mode: standalone)").matches;

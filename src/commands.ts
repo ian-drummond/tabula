@@ -52,6 +52,9 @@ export function brief(app: Bridge, it: any) {
 const needItem = (app: Bridge, id: string) => { const it = app.itemById(id); if (!it) throw new Error("No item with id " + id); return it; };
 const needTask = (app: Bridge, id: string) => { const it = needItem(app, id); if (it.kind !== "task") throw new Error("That item is a " + it.kind + ", not a task"); return it; };
 const label = (it: any) => "“" + String(it.text || "").slice(0, 60) + "”";
+/* what reading a document gave: "1,204 words saved", or why nothing was */
+const readSay = (r: { status: string; words: number; note?: string; edited?: boolean }) =>
+  r.status === "ok" ? (r.edited ? "its text was edited, so it was left as it is" : r.words.toLocaleString("en-US") + " words saved") : r.note || "no text";
 
 /* ---------- people, organizations and collections ---------- */
 const namesOf = (p: any): string[] => [p.name, p.preferred, p.nick, ...(p.akas || [])].filter(Boolean).map(String);
@@ -334,7 +337,22 @@ export const COMMANDS: Command[] = [
       const sp = a.sphere ? app.SPHERES.find((x: string) => app.sphName(x).toLowerCase() === String(a.sphere).toLowerCase()) : undefined;
       const it: any = newDocument(p.url, { id: app.uid("i"), today: app.today(), sphere: sp || app.DEFAULT_SPHERE, title: a.title, src: { name: "Assistant", loc: "asked" } });
       await app.saveItem(it);
-      return { summary: "Added document " + label(it), data: brief(app, it), created: [["items", it.id]] };
+      // read its text now; a page that can't be read is still saved, with the reason noted on it
+      const r = await app.readDocument?.(it);
+      return { summary: "Added document " + label(it) + (r ? " · " + readSay(r) : ""), data: brief(app, it), created: [["items", it.id]] };
+    },
+  },
+  {
+    id: "refresh_document", title: "Read a document's text again", kind: "change",
+    description: "Read a document's link again and save its text. Text the owner has edited is never replaced.",
+    input: { type: "object", properties: { id: str("Document id.") }, required: ["id"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) {
+      const it = needItem(app, a.id);
+      if (it.kind !== "document") throw new Error(label(it) + " is not a document");
+      if (!app.readDocument) throw new Error("Reading documents isn't available here");
+      const r = await app.readDocument(it);
+      return { summary: "Read " + label(it) + " · " + readSay(r), data: brief(app, it) };
     },
   },
   {

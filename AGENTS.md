@@ -56,7 +56,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Documents are items with `kind: "document"` and a `doc` object (link, provider, file id). Read and build them only through
   `src/documents.ts` (`window.tabulaDocuments`): `parseLink`, `linkFromDrop`, `newDocument`, `docUrl`. A Drive link is built from the
   file id, never a folder path. Where code means "a task or an event", write `kind==="task"||kind==="event"`; never `kind!=="note"`,
-  which now also matches documents.
+  which now also matches documents. A document's text goes in `detail` and only through `applyRead`, which never replaces text the
+  owner edited; reading and stripping live in `src/docText.ts`, never in an Edge Function (`fetch-doc` only fetches, behind its
+  address checks in `guard.ts`).
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process
