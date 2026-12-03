@@ -47,6 +47,7 @@ export function brief(app: Bridge, it: any) {
   if (cat) { const tg = tagsOf(it, cat).filter((x) => cat.byId.has(x)).map((x) => pathOf(x, cat, false)); if (tg.length) o.tags = tg; }
   if (it.journal) o.journal = true;
   if (it.kind === "document" && it.doc?.url) { o.link = it.doc.url; o.source = it.doc.label || it.doc.provider; }
+  if (it.kind === "document" && it.doc?.summary) o.summary = it.doc.summary;
   return o;
 }
 const needItem = (app: Bridge, id: string) => { const it = app.itemById(id); if (!it) throw new Error("No item with id " + id); return it; };
@@ -339,7 +340,22 @@ export const COMMANDS: Command[] = [
       await app.saveItem(it);
       // read its text now; a page that can't be read is still saved, with the reason noted on it
       const r = await app.readDocument?.(it);
+      if (r?.status === "ok") await app.aiDocument?.(it); // a clear title when it had none, and a one-line summary
       return { summary: "Added document " + label(it) + (r ? " · " + readSay(r) : ""), data: brief(app, it), created: [["items", it.id]] };
+    },
+  },
+  {
+    id: "summarize_document", title: "Summarize a document", kind: "change",
+    description: "Give a document a one-line summary from its saved text, and a clear title if its title says nothing (\"Untitled document\", \"IMG_1234\"). A title that already says something is kept.",
+    input: { type: "object", properties: { id: str("Document id.") }, required: ["id"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) {
+      const it = needItem(app, a.id);
+      if (it.kind !== "document") throw new Error(label(it) + " is not a document");
+      if (!app.aiDocument) throw new Error("AI is not available here");
+      const r = await app.aiDocument(it);
+      if (!r.summarized && !r.titled) throw new Error(r.why || "Nothing to add");
+      return { summary: (r.titled ? "Summarized and renamed " : "Summarized ") + label(it), data: brief(app, it) };
     },
   },
   {

@@ -121,7 +121,14 @@ export function installDemo() {
     return { title: "Long capture", outputs: [{ kind: "task", text: half[0] || text, confidence: 0.6 }, { kind: "note", text: half[1] || "More", detail: half.slice(1).join(" "), confidence: 0.55 }] };
   };
   const sample = Object.assign(async (prompt: string) => ({ text: (prompt.split("\n\n").pop() || "").trim() }),
-    { json: async (prompt: string) => (prompt.includes("TEXT:\n") ? read(prompt) : null), limits: async () => ({ images: false }) });
+    { json: async (prompt: string) => {
+      if (prompt.includes("DOCUMENT:\n")) { // naming a document: a title from its first line, a summary from the next words
+        const body = prompt.split("DOCUMENT:\n")[1] || "";
+        const first = (body.split("\n").find((l) => l.trim()) || "").replace(/^#+\s*/, "").trim();
+        return { title: first.slice(0, 60) || "Saved document", summary: "A saved document: " + body.replace(/\s+/g, " ").trim().slice(0, 80) + "." };
+      }
+      return prompt.includes("TEXT:\n") ? read(prompt) : null;
+    }, limits: async () => ({ images: false }) });
   const caps: Record<string, unknown> = { db, trash, assistant, sample, assets: null, downloads: null, dictation: null, mcp: null };
   const w = window as unknown as Record<string, unknown>;
   w.claude = { use: async (n: string) => caps[n] ?? null };

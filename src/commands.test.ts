@@ -109,6 +109,17 @@ describe("commands", () => {
     await expect(exec("refresh_document", { id: "nope" }, app)).rejects.toThrow("No item");
   });
 
+  it("summarizes a document, naming it only when its title says nothing", async () => {
+    app.aiDocument = async (it: { text: string; doc: Record<string, unknown> }) => { it.doc.summary = "A short summary."; return { titled: false, summarized: true }; };
+    await exec("add_document", { url: "https://example.com/report", title: "Report" }, app);
+    const r = await exec("summarize_document", { id: "i1" }, app);
+    expect(r.summary).toContain("Summarized");
+    expect(r.data).toMatchObject({ summary: "A short summary." });
+    app.aiDocument = async () => ({ titled: false, summarized: false, why: "There is no saved text to read." });
+    await expect(exec("summarize_document", { id: "i1" }, app)).rejects.toThrow("no saved text");
+    await expect(exec("summarize_document", { id: "a" }, app)).rejects.toThrow("not a document");
+  });
+
   it("refuses to read an item that is not a document", async () => {
     app.readDocument = async () => ({ status: "ok", words: 1 });
     await expect(exec("refresh_document", { id: "a" }, app)).rejects.toThrow("not a document");
