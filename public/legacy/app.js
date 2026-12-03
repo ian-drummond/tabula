@@ -6259,8 +6259,12 @@ function wireDict(){
     :code==="audio-capture"?"No microphone was found."
     :code==="network"?"Dictation needs a connection. Your words so far are kept."
     :code==="language-not-supported"?"Dictation doesn't support this language."
+    :code==="interrupted"?"Dictation paused when the screen locked or you left the app. A web page can't listen while the phone is locked. Your words so far are kept; tap Dictate to carry on."
     :"Dictation stopped ("+code+"). Your words so far are kept.";toast(m,8000)});
-  S.dict.onState(({state})=>{const u=S.capUi;if(!u)return;u.rec=state==="listening";const m=g("cap_m");if(m){m.classList.toggle("live",u.rec);m.innerHTML=u.rec?ic("mic")+"<span>Stop</span>":ic("mic");const lb=u.rec?"Stop dictating":"Dictate";m.title=lb;m.setAttribute("aria-label",lb)}if(!u.rec){const l=g("cap_l");if(l)l.textContent=""}});
+  /* Shake to Undo (iPhone) would undo the dictated text and its alert stops the listening. While dictating, the box is read-only
+     and not focused, so there is nothing for a shake to undo, and any undo that still arrives is cancelled. */
+  document.addEventListener("beforeinput",e=>{if(S.capUi&&S.capUi.rec&&(e.inputType==="historyUndo"||e.inputType==="historyRedo"))e.preventDefault()},true);
+  S.dict.onState(({state})=>{const u=S.capUi;if(!u)return;u.rec=state==="listening";if(u.ta){u.ta.readOnly=u.rec;if(u.rec)u.ta.blur()}const m=g("cap_m");if(m){m.classList.toggle("live",u.rec);m.innerHTML=u.rec?ic("mic")+"<span>Stop</span>":ic("mic");const lb=u.rec?"Stop dictating":"Dictate";m.title=lb;m.setAttribute("aria-label",lb)}if(!u.rec){const l=g("cap_l");if(l)l.textContent=""}});
 }
 /* ---------- capture drafts: every capture autosaves; several can wait; they follow you between devices ----------
    Stored as records in the "drafts" collection, with a copy on the device (bj_drafts) for when there is no signal.
