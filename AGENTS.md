@@ -47,6 +47,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Spheres and collections are read through the tags layer (`src/tags.ts`, handed to the legacy app as `window.tabulaTags`):
   in `app.js` use `tagCat()`, `tagsOfIt(it)`, `sphereOfIt(it)` and `collsOfIt(it)`, not `it.sphere` or `it.colls`, in new code. The
   plan is `docs/product/plan-tags.md`.
+- Anything the owner puts in the sidebar lives in **Views** (docs/DESIGN.md): saved searches and pins are `views` records, pinned
+  through `pinMany` (menu items and drag-to-sidebar call it); tags and collections pin through their Show in the sidebar setting.
+  Don't add a new sidebar section for user items. A list's search (text, filters, rules in `S.adv`) is read only through
+  `applyFilters`, so Select, Export and saved views all agree.
 - The owner runs nothing on their Mac. Anything they must do is a browser step (Supabase dashboard, GitHub settings or Actions);
   deploys go through GitHub Actions.
 - Records are written only through `save()` (`db.doc().set` in `src/platform.ts`), which checks the version and merges edits

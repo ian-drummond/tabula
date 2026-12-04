@@ -46,14 +46,14 @@ const ICON={
  chevd:'<path d="m4 6 4 4 4-4"/>',
  mic:'<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.6a4.5 4.5 0 0 0 9 0M8 12.1v2.1"/>'
 };
-Object.assign(ICON,{clock:'<circle cx="8" cy="8.5" r="5.3"/><path d="M8 5.8v2.9l1.9 1.2"/>',tag:'<path d="M2.5 3.2v4.1l6.2 6.2a1 1 0 0 0 1.4 0l3.4-3.4a1 1 0 0 0 0-1.4L7.3 2.5H3.2a.7.7 0 0 0-.7.7z"/><circle cx="5.4" cy="5.4" r="1"/>',selbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/>',swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2 4h3.5M8.5 4H14M2 8h7.5M12.5 8H14M2 12h1.5M6.5 12H14"/><circle cx="7" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
+Object.assign(ICON,{pin:'<path d="M6 2.5h4l-.6 4.2 2.1 2H4.5l2.1-2z"/><path d="M8 8.7v4.8"/>',search:'<circle cx="7" cy="7" r="4.3"/><path d="m10.3 10.3 3.2 3.2"/>',chev2:'<path d="m3.5 4 4 4-4 4M8.5 4l4 4-4 4"/>',edit:'<path d="M2.5 13.5l.7-3.1L10.9 2.7a1.6 1.6 0 0 1 2.3 2.3L5.6 12.8z"/><path d="M9.6 4l2.4 2.4"/>',migrate:'<path d="M3 12.5V9.5a3 3 0 0 1 3-3h7M10 3.5l3 3-3 3"/>',clock:'<circle cx="8" cy="8.5" r="5.3"/><path d="M8 5.8v2.9l1.9 1.2"/>',tag:'<path d="M2.5 3.2v4.1l6.2 6.2a1 1 0 0 0 1.4 0l3.4-3.4a1 1 0 0 0 0-1.4L7.3 2.5H3.2a.7.7 0 0 0-.7.7z"/><circle cx="5.4" cy="5.4" r="1"/>',selbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/>',swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2 4h3.5M8.5 4H14M2 8h7.5M12.5 8H14M2 12h1.5M6.5 12H14"/><circle cx="7" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
 function ic(n,c){return`<svg class="ic${c?" "+c:""}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]||""}</svg>`}
 function sphLabel(sp){return`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>${esc(sphName(sp))}`}
 function sphName(sp){return String(sp).replace(/^[\p{Extended_Pictographic}️‍\s]+/u,"")||String(sp)}
 /* ---------- state ---------- */
 const BR=()=>window.tabulaBrand||{name:"Second Thoughts",slug:"second-thoughts",tagline:""};
 const S={imgs:[],assets:null,reveal:{},relTab:"event",orgs:[],items:[],people:[],events:[],colls:[],props:[],views:[],ready:false,db:null,sample:null,mcp:null,dl:null,dict:null,
-  view:"daily",ptabs:[],showTr:{},arg:"",date:today(),range:"day",expanded:{},moreOpen:{},detailMode:'auto',mopen:{},prioOpen:false,dgroup:null,filt:{},fq:{},modes:{},groups:{},sorts:{},tabs:{},base:{},fields:{chips:1,detail:1,due:1},
+  view:"daily",ptabs:[],showTr:{},arg:"",date:today(),range:"day",expanded:{},moreOpen:{},detailMode:'auto',mopen:{},prioOpen:false,dgroup:null,filt:{},fq:{},adv:{},modes:{},groups:{},sorts:{},tabs:{},base:{},fields:{chips:1,detail:1,due:1},
   q:"",busy:"",loadErr:"",collapsed:{},trail:false};
 let SEED_TRIED=false,qaTarget=null;
 function today(){return ymd(new Date())}
@@ -327,6 +327,34 @@ function matches(it,filt,q){
     if(!q.toLowerCase().split(/\s+/).every(w=>h.includes(w)))return false}
   return true;
 }
+/* ---------- rules: the complex search (docs/DESIGN.md › Views). On top of the one-value filters, any number of rules, matched
+   all or any: Field · is / is not / contains / is empty / is set (dates: is before / is after / is on) · value. One level, no
+   nesting. The rules, like the filters, are what a saved view keeps (S.adv[key] = {m:"all"|"any", c:[{f,o,v}]}). ---------- */
+const ADVF=[["text","Text"],["tag","Tag"],["dueday","Due date"],...FIELDS.filter(([f])=>!["month","date","due"].includes(f))];
+const advOps=f=>f==="dueday"?[["before","is before"],["after","is after"],["on","is on"],["empty","has none"],["set","has a date"]]
+  :f==="text"?[["has","contains"],["nothas","doesn't contain"]]
+  :[["is","is"],["not","is not"],["has","contains"],["empty","is empty"],["set","is set"]];
+const advNoVal=o=>o==="empty"||o==="set";
+const advLive=A=>((A&&A.c)||[]).filter(c=>c.f&&(advNoVal(c.o)||(c.v!=null&&String(c.v).trim()!=="")));
+function advTest(it,c){
+  const o=c.o,v=String(c.v==null?"":c.v).trim().toLowerCase();
+  if(c.f==="text"){const h=(it.text+" "+(it.detail||"")).toLowerCase(),hit=v.split(/\s+/).every(w=>h.includes(w));return o==="nothas"?!hit:hit}
+  if(c.f==="dueday"){const d=tday(it)||"";if(o==="empty")return!d;if(o==="set")return!!d;if(!d)return false;return o==="before"?d<c.v:o==="after"?d>c.v:d===c.v}
+  const vals=fieldVals(it,c.f).map(x=>x.toLowerCase()),none=vals.length===1&&vals[0]==="—";
+  if(o==="empty")return none;if(o==="set")return!none;
+  if(o==="is")return vals.includes(v);if(o==="not")return!vals.includes(v);
+  const has=vals.some(x=>x.includes(v));return o==="has"?has:!has;
+}
+function advMatch(it,A){const cs=advLive(A);if(!cs.length)return true;return A.m==="any"?cs.some(c=>advTest(it,c)):cs.every(c=>advTest(it,c))}
+const advSum=(c,n)=>{const f=(ADVF.find(x=>x[0]===c.f)||[,c.f])[1],o=(advOps(c.f).find(x=>x[0]===c.o)||[,c.o])[1];return f+" "+o+(advNoVal(c.o)?"":" "+(c.v||"…"))};
+function advHtml(key,items){
+  const A=S.adv[key]||{m:"all",c:[]},opt=f=>{if(f==="text"||f==="dueday")return[];const set=new Set();items.forEach(i=>fieldVals(i,f).forEach(v=>{if(v!=="—")set.add(v)}));return[...set].sort().slice(0,200)};
+  const rows=A.c.map((c,i)=>{const nov=advNoVal(c.o),o=opt(c.f);
+    const val=nov?"":c.f==="dueday"?`<input type="date" data-act="advv" data-i="${i}" value="${esc(c.v||"")}" aria-label="Date">`
+      :`<input data-act="advv" data-i="${i}"${o.length?` list="adv-${esc(key)}-${i}"`:""} value="${esc(c.v||"")}" placeholder="${c.f==="text"?"Words":"Value"}" aria-label="Value">${o.length?`<datalist id="adv-${esc(key)}-${i}">${o.map(v=>`<option value="${esc(v)}"></option>`).join("")}</datalist>`:""}`;
+    return`<div class="advrow" data-i="${i}" data-sum="${esc(advSum(c))}"><select data-act="advf" data-i="${i}" aria-label="Field">${ADVF.map(([f,l])=>`<option value="${f}"${c.f===f?" selected":""}>${l}</option>`).join("")}</select><select data-act="advo" data-i="${i}" aria-label="Condition">${advOps(c.f).map(([x,l])=>`<option value="${x}"${c.o===x?" selected":""}>${l}</option>`).join("")}</select>${val}<button class="lnk" data-act="advdel" data-i="${i}" title="Remove this rule" aria-label="Remove this rule">${ic("close")}</button></div>`}).join("");
+  return`<div class="ctlr rx"><div class="ctll">Rules</div><div class="ctlc advc">${A.c.length>1?`<span class="advm">Match <select data-act="advm" aria-label="Match all or any">${[["all","all"],["any","any"]].map(([v,l])=>`<option value="${v}"${A.m===v?" selected":""}>${l}</option>`).join("")}</select> of these:</span>`:""}${rows}<span class="advb"><button class="lnk" data-act="advadd">${ic("plus")}<span>Add a rule</span></button>${S.view==="list"&&key==="list-"+S.arg&&(A.c.length||Object.values(S.filt[key]||{}).some(Boolean)||S.fq[key])?`<button class="lnk" data-act="saveview">${ic("view")}<span>Save as a View…</span></button>`:""}</span></div></div>`;
+}
 function sortItems(a,key){
   const s=S.sorts[key]||{f:"date",d:1};const f=s.f,dir=s.d;
   const val=i=>f==="date"||f==="due"?(tday(i)||"9999"):f==="logged"?((i.history&&i.history[0])||i.date||"9999"):f==="text"?i.text.toLowerCase():f==="star"?(i.star?0:1):f==="status"?(i.status||"open"):f==="created"?(i.created||0):(i[f]||"9999");
@@ -354,7 +382,7 @@ function chips(it){
   let h="";
   (it.people||[]).forEach(p=>h+=`<span class="chip" data-go="person:${esc(p)}">${avatarP(p)}${esc(pname(p))}</span>`);
   (it.events||[]).forEach(p=>h+=`<span class="chip" data-go="event:${esc(p)}">🗓️ ${esc(ename(p))}</span>`);
-  collsOfIt(it).forEach(p=>h+=`<span class="chip" data-go="coll:${esc(p)}">${ic("tag")} ${esc(cname(p))}</span>`);
+  collsOfIt(it).forEach(p=>h+=`<span class="chip" data-go="coll:${esc(p)}">${collMark(p)} ${esc(cname(p))}</span>`);
   plainTagsOfIt(it).forEach(t=>h+=`<span class="chip" data-go="tag:${esc(t.id)}">${ic("tag")} ${esc(t.name)}</span>`);
   (it.links||[]).forEach(l=>h+=`<a class="chip src" href="${esc(l.url)}" target="_blank" rel="noopener">⎘ ${esc(l.label||linkLabel(l.url))}</a>`);
   return h+srcChip(it);
@@ -601,7 +629,7 @@ function itemRow(it,o){
   const lt=k==="note"&&it.loggedAt&&it.loggedAt.length>10?`<span class="tm" title="Logged ${esc(fmtDT(it.loggedAt))}">${esc(normTime(it.loggedAt.slice(11,16)))}</span>`:"";
   const onEv=k==="note"&&(it.events||[]).length?`<span class="cb" data-go="event:${esc(it.events[0])}" style="cursor:pointer" title="Attached to this event">↳ ${esc(evLabel(itemById(it.events[0])||{text:"event",date:""}))}</span>`:"";
   const full=S.detailMode==="all"&&!open;
-  const acs0=`<span class="ac"><button class="lnk" data-act="popout" title="Open full page">⧉</button><button class="lnk" data-act="edit" title="Open">✎</button></span>`;
+  const acs0=`<span class="ac"><button class="lnk" data-act="popout" title="Open full page" aria-label="Open full page">${ic("expand")}</button><button class="lnk" data-act="edit" title="Open" aria-label="Open">${ic("edit")}</button></span>`;
   if(it.sensitive&&!(open&&S.reveal[it.id]))return maskRow(it,lead,acs0);
   const sr=tselOn()&&tselRowOk(it);
   return`<div class="it ${k==="task"?st:""}${S.sel===it.id?" sel":""}${sr?" selrow"+(S.tsel.ids[it.id]?" picked":""):""}" data-id="${esc(it.id)}"${DRAGOK&&!it.sensitive&&!o.noDrag&&!sr?' draggable="true"':""}>${sr?`<input type="checkbox" class="tsb" data-act="tsel" ${S.tsel.ids[it.id]?"checked":""} aria-label="Select this ${k==="task"?"task":k==="event"?"event":"note"}">`:lead}
@@ -609,7 +637,7 @@ function itemRow(it,o){
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
    ${keyThumb(it)}<div class="rt">${heldDone(it)?`<button class="lnk undo-i" data-act="undone" data-id="${esc(it.id)}">Undo</button>`:""}${S.fields.due?duePill(it):""}</div>
-   <span class="ac">${S.fields.due&&duePill(it)?`<span class="acdue">${duePill(it)}</span>`:""}${S._unlinkFor?`<button class="lnk" data-act="unlink2" title="Unlink from this page" aria-label="Unlink from this page">${ic("unlink")}</button>`:""}<button class="lnk" data-act="star" title="Priority" aria-label="Priority">${ic("bang")}</button><button class="lnk" data-act="popout" title="Open full page">⧉</button>${isOpen(it)?`<button class="lnk" data-act="qmig" title="${DT.isPeriod(it)?"Move to "+(tday(it)<today()?"this ":"the next ")+DT.dueKindOf(it):"Migrate to "+(tday(it)<today()?"today":"tomorrow")}">↪</button>`:""}<button class="lnk" data-act="edit" title="Open">✎</button></span></div>`;
+   <span class="ac">${S.fields.due&&duePill(it)?`<span class="acdue">${duePill(it)}</span>`:""}${S._unlinkFor?`<button class="lnk" data-act="unlink2" title="Unlink from this page" aria-label="Unlink from this page">${ic("unlink")}</button>`:""}<button class="lnk" data-act="star" title="Priority" aria-label="Priority">${ic("bang")}</button><button class="lnk" data-act="popout" title="Open full page" aria-label="Open full page">${ic("expand")}</button>${isOpen(it)?`<button class="lnk" data-act="qmig" aria-label="Move on" title="${DT.isPeriod(it)?"Move to "+(tday(it)<today()?"this ":"the next ")+DT.dueKindOf(it):"Migrate to "+(tday(it)<today()?"today":"tomorrow")}">${ic("migrate")}</button>`:""}<button class="lnk" data-act="edit" title="Open" aria-label="Open">${ic("edit")}</button></span></div>`;
 }
 /* ---------- list / table / board with filters ---------- */
 function itemsView(items,key,defGroup,opts){
@@ -622,13 +650,13 @@ function itemsView(items,key,defGroup,opts){
   if(opts.tabs){const tab=S.tabs[key]||"Open";
     if(tab!=="Open")h+=quietBack("Open tasks",` data-vk="${key}"`,`data-act="tab" data-v="Open"`)+`<h2 class="quiettitle">${esc(tab)} <span class="c">${opts.counts[tab]}</span></h2>`}
   h+=`<div class="ctlp" data-vk="${key}">${opts.pre?`<div class="ctlr"><div class="ctll">Show</div><div class="ctlc">${opts.pre}</div></div>`:""}<div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="fq" placeholder="Search" value="${esc(q)}" style="width:170px">
-    ${FIELDS.map(([f,l])=>{const o=opt(f);return o.length>12?`<input class="pillsel ${filt[f]?"on":""}" list="fl-${key}-${f}" data-act="filtq" data-f="${f}" placeholder="${l}…" value="${esc(filt[f]||"")}" style="width:${filt[f]?150:110}px"><datalist id="fl-${key}-${f}">${o.map(v=>`<option value="${esc(v)}"></option>`).join("")}</datalist>`:`<select class="pillsel ${filt[f]?"on":""}" data-act="filt" data-f="${f}"><option value="">${l}</option>${o.map(v=>`<option ${filt[f]===v?"selected":""}>${esc(v)}</option>`).join("")}</select>`}).join("")}</div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["table","list","board"].map(m=>`<button class="${mode===m?"on":""}" data-act="mode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
+    ${FIELDS.map(([f,l])=>{const o=opt(f);return o.length>12?`<input class="pillsel ${filt[f]?"on":""}" list="fl-${key}-${f}" data-act="filtq" data-f="${f}" placeholder="${l}…" value="${esc(filt[f]||"")}" style="width:${filt[f]?150:110}px"><datalist id="fl-${key}-${f}">${o.map(v=>`<option value="${esc(v)}"></option>`).join("")}</datalist>`:`<select class="pillsel ${filt[f]?"on":""}" data-act="filt" data-f="${f}"><option value="">${l}</option>${o.map(v=>`<option ${filt[f]===v?"selected":""}>${esc(v)}</option>`).join("")}</select>`}).join("")}</div></div>${opts.noRules?"":advHtml(key,items)}<div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["table","list","board"].map(m=>`<button class="${mode===m?"on":""}" data-act="mode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
     <div class="seg" role="radiogroup" aria-label="Layout">${[["list","List"],["cards","Cards"],["board","Board"],["timeline","Timeline"]].map(([v,l])=>`<button data-act="mode" data-v="${v}" role="radio" aria-checked="${mode===v}" class="${mode===v?"on":""}">${l}</button>`).join("")}</div> <span class="mute">${mode==="board"?"Columns":"Group"}</span><select data-act="group"><option value="">${mode==="board"?"Status":"No grouping"}</option>${FIELDS.map(([f,l])=>`<option value="${f}" ${group===f?"selected":""}>${l}</option>`).join("")}</select>
     <span class="mute">Sort</span><select data-act="sortf">${SORTS.map(([f,l])=>`<option value="${f}" ${sort.f===f?"selected":""}>${l}</option>`).join("")}</select><button data-act="sortdir">${sort.d>0?"↑":"↓"}</button>
     <button data-act="fields">Fields</button><span class="sp"></span><span class="mute" id="cnt-${key}"></span><button data-act="more">⋯</button></div></div></div>`;
   h+=`<div id="res-${key}">${itemsBody(applyFilters(items,key),mode,group,key)}</div>`;return h;
 }
-function applyFilters(items,key){return items.filter(i=>matches(i,S.filt[key],S.fq[key]||""))}
+function applyFilters(items,key){const A=S.adv[key];return items.filter(i=>matches(i,S.filt[key],S.fq[key]||"")&&advMatch(i,A))}
 function groupOf(list,group,key){
   if(!group)return[["",list]];const m=new Map();
   list.forEach(it=>fieldVals(it,group).forEach(v=>{if(!m.has(v))m.set(v,[]);m.get(v).push(it)}));
@@ -662,6 +690,7 @@ const LISTS={
  prio:{title:"Priorities",sub:"Open tasks marked high priority (cap "+CAP+" per day).",base:i=>isOpen(i)&&i.star},
  notes:{title:"Notes",sub:"Notes and ideas, newest first.",base:i=>i.kind==="note",group:""},
  documents:{title:"Documents",sub:"Files and pages kept elsewhere, with a link and the saved text. Drop a link or a file here, or paste a link.",base:i=>i.kind==="document",group:""},
+ all:{title:"All items",sub:"Every task, note, event and document. Open Filter to add rules, then save the search as a view.",base:i=>true,group:"kinds"},
  overdue:{title:"Overdue",sub:"Open tasks left on an earlier day or past their due date.",base:i=>overdue(i)},
  lnext:{title:"Next actions",sub:"Tasks you can do next.",base:i=>isOpen(i)&&listOf(i)==="next",group:"sphere"},
  lwait:{title:"Waiting for",sub:"Things you are waiting on. The due date is when to check back.",base:i=>isOpen(i)&&listOf(i)==="waiting",group:"person"},
@@ -689,7 +718,7 @@ function pageList(k){
     if(tab==="Open")tail=quietLine([["Done",c.Done,`data-act="tab" data-v="Done"`],["Dropped",c.Dropped,`data-act="tab" data-v="Dropped"`]],` data-vk="${key}"`)}
   S.exView={key};
   const sub=typeof L.sub==="function"?L.sub():L.sub;
-  const tq=k==="notes"||k==="documents"?"":[["today","Due today"],["week","This week"],["next","Next week"],["prio","Priorities"],["overdue","Overdue"],["lnext","Next actions"],["lwait","Waiting for"],["lsome","Someday"],["tasks","All tasks"]].map(([v,l])=>{const n=V().filter(LISTS[v].base).filter(i=>v==="tasks"?isOpen(i):true).length;return`<a href="#list:${v}" class="${k===v?"on":""}">${l} <span class="mute">${n}</span></a>`}).join("");
+  const tq=k==="notes"||k==="documents"||k==="all"?"":[["today","Due today"],["week","This week"],["next","Next week"],["prio","Priorities"],["overdue","Overdue"],["lnext","Next actions"],["lwait","Waiting for"],["lsome","Someday"],["tasks","All tasks"]].map(([v,l])=>{const n=V().filter(LISTS[v].base).filter(i=>v==="tasks"?isOpen(i):true).length;return`<a href="#list:${v}" class="${k===v?"on":""}">${l} <span class="mute">${n}</span></a>`}).join("");
   if(tq)opts.pre=`<div class="seg">${tq}</div>`;
   return`<p class="mute lsub" style="margin:0 0 4px">${esc(sub)} · ${items.length} item${items.length===1?"":"s"}</p>`+quickBar()+(tselOn()?tselBar(key):"")+itemsView(items,key,L.group||"",opts)+tail;
 }
@@ -1052,7 +1081,7 @@ function evRow(it,o){o=o||{};
   const open=S.expanded[it.id],has=it.detail&&it.detail.trim(),c=cleanTitle(it),dl=o.detail||"normal";
   const show=has&&!open&&!o.nonotes&&dl!=="compact"&&S.detailMode!=="none";
   const glyph=leadIcon(it);
-  const acs=`<span class="ac">${S._unlinkFor?`<button class="lnk" data-act="unlink2" title="Unlink from this page" aria-label="Unlink from this page">${ic("unlink")}</button>`:""}<button class="lnk" data-act="popout" title="Open full page">⧉</button><button class="lnk" data-act="edit" title="Open">✎</button></span>`;
+  const acs=`<span class="ac">${S._unlinkFor?`<button class="lnk" data-act="unlink2" title="Unlink from this page" aria-label="Unlink from this page">${ic("unlink")}</button>`:""}<button class="lnk" data-act="popout" title="Open full page" aria-label="Open full page">${ic("expand")}</button><button class="lnk" data-act="edit" title="Open" aria-label="Open">${ic("edit")}</button></span>`;
   if(it.sensitive&&!(open&&S.reveal[it.id]))return maskRow(it,glyph,acs);
   const ims=o.imgs?imgsOf(it.id):[],th=ims.length?(ims.find(m=>m.id===it.thumb)||ims[0]):null;
   const full=dl==="full"&&!open;
@@ -1212,6 +1241,11 @@ function taskGroups(tasks,days,range,doneList){
 const pbar=rows=>`<div class="pbar">${rows.map(r=>`<div class="pbr"><span class="pbl">${esc(r.l)}</span><div class="pbc">${r.c||""}</div>${r.x?`<div class="pbx">${r.x}</div>`:""}</div>`).join("")}</div>`;
 function sweptAgo(){if(S.busy)return esc(S.busy);if(!S.lastSweep)return"Not swept yet";const m=Math.max(0,Math.round((Date.now()-S.lastSweep.at)/6e4));return"Swept "+(m<1?"just now":m<60?m+"m ago":m<1440?Math.round(m/60)+"h ago":Math.round(m/1440)+"d ago")+(S.lastSweep.n!=null?" · "+S.lastSweep.n+" new":"")}
 const sweepBtn=()=>`<button class="tbi" data-act="isweep" ${S.busy?"disabled":""} title="Sweep now: check calendars, mail and duplicates for new proposals" aria-label="Sweep now">${ic("refresh")}</button>`;
+/* Today's stepper (docs/DESIGN.md › Page header bar): earlier or later by a day or by a week. It is not the toolbar's back and forward,
+   which walk your history. In the week views one step is a week. A swipe on a phone is its twin (see "swipe the day"). */
+function dayStepper(range,cls){
+  const day=range==="day",b=(n,l,i,f)=>`<button data-act="day" data-n="${n}" title="${l}" aria-label="${l}">${ic(i,f)}</button>`;
+  return`<span class="seg stepper${cls?" "+cls:""}" role="group" aria-label="Step through days">${day?b(-7,"Back a week","chev2","flip"):""}${b(day?-1:-7,day?"Back a day":"Back a week","chev","flip")}${b(day?1:7,day?"Forward a day":"Forward a week","chev")}${day?b(7,"Forward a week","chev2"):""}</span>`}
 function pageDaily(){
   const d=S.date,days=dayList(S.range,d),a=days[0],b=days[days.length-1];
   const inR=i=>i.date>=a&&i.date<=b,inT=i=>{const x=tday(i);return x>=a&&tstart(i)<=b};
@@ -1227,10 +1261,10 @@ function pageDaily(){
   const nrev=attStrip(d,props.length,true),vOpen=!!(S.copen&&S.copen.daily&&S.copen.daily.v);
   let h=pbar([
    {l:"Show",c:`<span class="seg">${[["day","Today"],["week","This Week"],["next","Next Week"]].map(([k,l])=>`<button data-act="showrange" data-v="${k}" class="${S.range===k?"on":""}">${l}</button>`).join("")}</span>
-     <span class="seg"><button data-act="day" data-n="-1" title="Previous day" aria-label="Previous day">${ic("chev","flip")}</button><button data-act="day" data-n="1" title="Next day" aria-label="Next day">${ic("chev")}</button></span>
+     ${dayStepper(S.range)}
      ${S.range==="day"?`<input type="date" class="dpick" value="${d}" data-act="pickday" aria-label="Go to a date">`:`<b class="drange">${esc(title)}</b>`}
      <span class="mute dsm">Week ${weekNo(d)} · <a href="#month:${monthOf(d)}">${monthLog(d)}</a></span>`,
-    x:`${S.range==="day"&&(S.layout||"cols")!=="cols"?prioChip(d):""}<button class="tbtn${S.attOpen?" on":""}" data-act="attopen" aria-expanded="${!!S.attOpen}" title="Things that need you">Review${nrev?` · ${nrev}`:""}</button><button class="tbtn${vOpen?" on":""}" data-act="dayview" aria-expanded="${vOpen}">${ic("viewopts")}<span>View</span></button>`},
+    x:`${dayStepper(S.range,"stepm")}${S.range==="day"&&(S.layout||"cols")!=="cols"?prioChip(d):""}<button class="tbtn${S.attOpen?" on":""}" data-act="attopen" aria-expanded="${!!S.attOpen}" title="Things that need you">Review${nrev?` · ${nrev}`:""}</button><button class="tbtn${vOpen?" on":""}" data-act="dayview" aria-expanded="${vOpen}">${ic("viewopts")}<span>View</span></button>`},
    {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:`<button class="lnk" data-go="review">Inbox${inboxNew().length?" ("+inboxNew().length+")":""}</button>`}]);
   h+=attStrip(d,props.length)+(S.prioOpen&&S.range==="day"?prioPanel(d):"");
   if(tselOn()){S.tsel.shown=tasks.map(i=>i.id);h+=tselBar("daily")}
@@ -1449,7 +1483,7 @@ function openRowMenu(id,x,y){
   let h="";
   if(tasks&&open)h+=b("move","Move to Today",0,today())+b("move","Move to Tomorrow",0,addDays(today(),1))+b("move","Move to Next Week",0,addDays(weekStart(today()),7))+b("day","Pick a Day…")+`<hr>`
     +b(it.star?"unstar":"star",it.star?"Remove Priority":"Make Priority")+`<hr>`+b("list","Next Action",0,"next")+b("list","Waiting For",0,"waiting")+b("list","Someday",0,"someday")+`<hr>`;
-  h+=b("tag","Add Tag…");
+  h+=b("tag","Add Tag…")+b("pin",L.every(i=>pinOf("item",i.id))?"Unpin from Sidebar":"Pin to Sidebar");
   const ks=JOINABLE.filter(k=>!L.every(i=>i.kind===k));
   if(ks.length)h+=`<hr>`+ks.map(k=>b("conv","Convert to "+kindWord(k),0,k)).join("");
   if(tasks)h+=`<hr>`+(open?b("done","Done"):b("reopen","Mark Open"));
@@ -1463,6 +1497,7 @@ function openRowMenu(id,x,y){
   m.addEventListener("click",async e=>{const o=e.target.closest("[data-rm]");if(!o)return;closeRowCtx();const k=o.dataset.rm,v=o.dataset.v;
     if(k==="move"||k==="star"||k==="unstar"||k==="list"||k==="done"||k==="drop"||k==="archive")await bulkOn(L,k,v);
     else if(k==="conv")await bulkOn(L,"convert",v);
+    else if(k==="pin")await pinMany(L.map(i=>["item",i.id]));
     else if(k==="day")openBulkDay(L);
     else if(k==="reopen"){for(const i of L)await reopenTask(i);paintContent()}
     else if(k==="tag"){if(one)openTagPick(it,x,y);else await bulkOn(L,"addcoll")}})}
@@ -1839,7 +1874,7 @@ function tselBar(key){S.tsel.key=key;const L=tselItems(),n=L.length,sh=tselShown
   const inColl=(S.view==="coll"||S.view==="tag")&&tagCat().byId.has(S.arg)&&!(tagCat().byId.get(S.arg).legacy||{}).sphere?S.arg:null,word=tasks?"Tasks":"Items";
   return`<div class="panel bulkbar tselbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="tsall" ${all?"checked":""}> Select all</label><span class="mute">${n?n+" selected":sh.length+" shown"}</span><span class="sp"></span>${n?menu("More",(tasks?mi2("done","Done")+`<hr>`+mi2("move","Move to Today",today())+mi2("move","Move to Tomorrow",addDays(today(),1))+mi2("move","Move to Next Week",addDays(weekStart(today()),7))+`<button data-act="tbulkday" role="menuitem">Move to a Day…</button><hr>`:"")
       +(tasks?mi2("star","Make Priority")+mi2("unstar","Remove Priority")+`<hr>`+mi2("list","Next Action","next")+mi2("list","Waiting For","waiting")+mi2("list","Someday","someday")+`<hr>`:"")
-      +mi2("addcoll","Add to Collection…")+(inColl?mi2("rmcoll","Remove from “"+esc((tagCat().byId.get(inColl)||{}).name||cname(inColl))+"”",inColl):"")+`<hr>`
+      +mi2("pin",L.every(i=>pinOf("item",i.id))?"Unpin from Sidebar":"Pin to Sidebar")+mi2("addcoll","Add to Collection…")+(inColl?mi2("rmcoll","Remove from “"+esc((tagCat().byId.get(inColl)||{}).name||cname(inColl))+"”",inColl):"")+`<hr>`
       +SPHERES.map(s=>mi2("sphere","Sphere: "+esc(sphName(s)),s)).join("")+`<hr>`+mi2("link","Link Selected")+mi2("merge","Merge Selected…")+`<hr>`
       +JOINABLE.filter(k=>!L.every(i=>i.kind===k)).map(k=>mi2("convert","Convert to "+kindWord(k),k)).join("")+`<hr>`
       +(tasks?mi2("drop","Drop",null,' class="red"'):"")+mi2("archive","Archive",null,' class="red"')+mi2("delete","Delete",null,' class="red"')):""}<button class="lnk" data-act="tselect">Cancel</button></div></div>`}
@@ -1890,6 +1925,7 @@ async function tselBulk(v,arg){
     if(tasks){const keep=L.filter(isOpen).sort((a,b)=>(a.created||0)-(b.created||0))[0]||L[0];openMergeSheet(keep,L.filter(x=>x!==keep))}else openMergeItemsMany(L);return}
   if(v==="link"&&n>12){toast("Link up to 12 "+w+"s at a time.");return}
   if(v==="convert"){await convertItems(L,arg);S.tsel.ids={};paintContent();return}
+  if(v==="pin"){await pinMany(L.map(i=>["item",i.id]));return}
   if(v==="addcoll"){openCollPick(async(cid,made)=>{const snap=L.map(x=>JSON.parse(JSON.stringify(x)));S._tc=null;L.forEach(i=>tagApply(i,TG.fileTag(i,cid,tagCat())));await tselPersist(L);S.tsel.ids={};
     toastUndo(n+" "+w+(n>1?"s":"")+" added to “"+cname(cid)+"”.",async()=>{for(const s of snap){upsertLocal("items",s);await save("items",s)}if(made){S.colls=S.colls.filter(c=>c.id!==made);await del("colls",made)}render()});paintContent()});return}
   if(v==="delete"&&!await ask("Delete "+n+" "+w+(n>1?"s":"")+"? Archived › Deleted can restore "+(n>1?"them":"it")+" for 30 days.","Delete"))return;
@@ -2039,21 +2075,18 @@ function pageSweeps(){
   const PACES=[["5","5 a day"],["10","10 a day"],["20","20 a day"],["0","All at once"],["-1","Only when I open Sweeps"]],rv=rvOpt();
   const autoList=S.people.filter(p=>p.gAuto&&Date.now()-p.gAuto.at<30*864e5).sort((a,b)=>b.gAuto.at-a.gAuto.at).slice(0,15);
   let pre=`<div class="panel"><h2>How reviews reach you</h2>
-   <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><label for="sw_pace">Maintenance reviews, by default</label><select id="sw_pace" data-act="swpace" data-id="">${PACES.map(([v,l])=>`<option value="${v}" ${String(S.maint.pace===undefined?5:S.maint.pace)===v?"selected":""}>${l}</option>`).join("")}</select></div>
-   <p class="mute dsm">Time-sensitive items (overdue, due dates, today's calendar and mail) always show. Data upkeep (people details, links, notes) is spread over days at this pace. Each sweep below can have its own pace.</p>
-   <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><label for="sw_mine">Scan my data for people, organizations and links</label><select id="sw_mine" data-act="swmine">${[["off","Off"],["suggest","Suggest in review"]].map(([v,l])=>`<option value="${v}" ${(S.maint.mine||"suggest")===v?"selected":""}>${l}</option>`).join("")}</select></div>
-   <p class="mute dsm">The AI reads a few records a day (tasks, notes, events, people, organizations, collections) for names, organizations over time, new people, links and collections. It only suggests.</p>
-   <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><label for="sw_enr">Fill in people's details from Google</label><select id="sw_enr" data-act="swenrich">${[["off","Off"],["suggest","Suggest in review"],["auto","Fill in automatically"]].map(([v,l])=>`<option value="${v}" ${(S.maint.enrich||"suggest")===v?"selected":""}>${l}</option>`).join("")}</select></div>
-   <p class="mute dsm">Runs quietly once a day. Automatic fills only empty fields, and only for names that match one contact exactly. You can undo any of it below.</p>
-   <div style="margin-top:8px"><b>People review checks</b><p class="mute dsm" style="margin:2px 0">A first name is always needed. Tick anything else you want asked about.</p><div class="row" style="gap:12px;flex-wrap:wrap">${[["last","Last name"],["rel","Relationship"],["ctx","How I know them"],["type","Work or personal"]].map(([k,l])=>`<label><input type="checkbox" data-act="swrv" data-k="${k}" ${rv[k]?"checked":""}> ${l}</label>`).join("")}</div></div>
-   ${autoList.length?`<div style="margin-top:8px"><b>Filled in automatically</b>${autoList.map(p=>`<div class="row" style="margin:4px 0"><span>${esc(dispName(p))}</span><span class="mute dsm">${esc(p.gAuto.fields.join(", "))}</span><span class="sp"></span><button data-act="gundo" data-id="${esc(p.id)}">Undo</button></div>`).join("")}</div>`:""}</div>`;
+   <div class="setrow"><div class="setl"><label for="sw_pace">Maintenance reviews, by default</label><p class="mute dsm">Time-sensitive items (overdue, due dates, today's calendar and mail) always show. Data upkeep (people details, links, notes) is spread over days at this pace. Each sweep below can have its own pace.</p></div><select id="sw_pace" data-act="swpace" data-id="">${PACES.map(([v,l])=>`<option value="${v}" ${String(S.maint.pace===undefined?5:S.maint.pace)===v?"selected":""}>${l}</option>`).join("")}</select></div>
+   <div class="setrow"><div class="setl"><label for="sw_mine">Scan my data for people, organizations and links</label><p class="mute dsm">The AI reads a few records a day (tasks, notes, events, people, organizations, collections) for names, organizations over time, new people, links and collections. It only suggests.</p></div><select id="sw_mine" data-act="swmine">${[["off","Off"],["suggest","Suggest in review"]].map(([v,l])=>`<option value="${v}" ${(S.maint.mine||"suggest")===v?"selected":""}>${l}</option>`).join("")}</select></div>
+   <div class="setrow"><div class="setl"><label for="sw_enr">Fill in people's details from Google</label><p class="mute dsm">Runs quietly once a day. Automatic fills only empty fields, and only for names that match one contact exactly. You can undo any of it below.</p></div><select id="sw_enr" data-act="swenrich">${[["off","Off"],["suggest","Suggest in review"],["auto","Fill in automatically"]].map(([v,l])=>`<option value="${v}" ${(S.maint.enrich||"suggest")===v?"selected":""}>${l}</option>`).join("")}</select></div>
+   <div class="setrow setcol"><div class="setl"><b>People review checks</b><p class="mute dsm">A first name is always needed. Tick anything else you want asked about.</p></div><div class="ckrow">${[["last","Last name"],["rel","Relationship"],["ctx","How I know them"],["type","Work or personal"]].map(([k,l])=>`<label><input type="checkbox" data-act="swrv" data-k="${k}" ${rv[k]?"checked":""}> ${l}</label>`).join("")}</div></div>
+   ${autoList.length?`<div class="setrow setcol"><b>Filled in automatically</b>${autoList.map(p=>`<div class="row" style="margin:4px 0"><span>${esc(dispName(p))}</span><span class="mute dsm">${esc(p.gAuto.fields.join(", "))}</span><span class="sp"></span><button data-act="gundo" data-id="${esc(p.id)}">Undo</button></div>`).join("")}</div>`:""}</div>`;
   let h=pre+`<p class="mute" style="margin:0 0 8px">Sweeps are regular looks at one kind of data. Retire the ones you don't care about, set how often each comes back, or add your own. The app suggests new ones when something goes stale, and asks before retiring one you ignore.</p>`;
   if(sg.length)h+=`<div class="panel"><h2>Suggestions <span class="c">${sg.length}</span></h2>`+sg.map(x=>x.type==="new"?`<div class="row" style="margin:var(--s2) 0"><div style="flex:1;min-width:0"><b>${esc(x.title)}</b><div class="mute">${x.n} item${x.n===1?"":"s"} match now. ${esc(x.why)}</div></div><button data-act="swon" data-id="${esc(x.id)}">Add This Sweep</button><button data-act="swno" data-id="${esc(x.id)}">No Thanks</button></div>`:`<div class="row" style="margin:var(--s2) 0"><div style="flex:1;min-width:0"><b>Still care about “${esc(x.title)}”?</b><div class="mute">${esc(x.why)}</div></div><button data-act="swretire" data-id="${esc(x.id)}">Retire It</button><button data-act="swkeep" data-id="${esc(x.id)}">Keep It</button></div>`).join("")+`</div>`;
   h+=`<div class="panel"><h2>Your sweeps <span class="c">${ids.length}</span></h2>`+ids.map(id=>{const M=MAINT[id],c=S.maint.cfg[id]||{},ret=c.state==="retired",n=(R[id]&&R[id].rows&&R[id].rows.length)||0;
-    return`<div class="row" style="margin:var(--s2) 0;align-items:center;flex-wrap:wrap;${ret?"opacity:.6":""}"><div style="flex:1;min-width:180px"><b>${esc(M.title)}</b>${ret?` <span class="chip mu">retired</span>`:""}<div class="mute dsm">${esc(M.sub)} · ${n} waiting${c.lastReviewed?" · last reviewed "+esc(shortDate(ymd(new Date(c.lastReviewed)))):""}</div></div>
+    return`<div class="row swr${ret?" off":""}"><div class="swt"><b>${esc(M.title)}</b>${ret?` <span class="chip mu">retired</span>`:""}<div class="mute dsm">${esc(M.sub)} · ${n} waiting${c.lastReviewed?" · last reviewed "+esc(shortDate(ymd(new Date(c.lastReviewed)))):""}</div></div>
       <select data-act="swpace" data-id="${esc(id)}" aria-label="Pace" ${M.tier==="time"?"disabled":""}>${M.tier==="time"?`<option>Always shown</option>`:`<option value="" ${c.pace===undefined||c.pace===null?"selected":""}>Default pace</option>${PACES.map(([v,l])=>`<option value="${v}" ${String(c.pace)===v?"selected":""}>${l}</option>`).join("")}`}</select>
       <select data-act="swcad" data-id="${esc(id)}" aria-label="How often">${CADENCE.map(([v,l])=>`<option value="${v}" ${(c.cadence||0)===v?"selected":""}>${l}</option>`).join("")}</select>
-      ${ret?`<button data-act="swrestore" data-id="${esc(id)}">Restore</button>`:`<button data-act="mrev" data-all="1" data-c="${esc(id)}">Review</button><button data-act="swretire" data-id="${esc(id)}">Retire</button>`}${M.custom?`<button class="lnk" data-act="swdel" data-id="${esc(id.slice(2))}">Delete</button>`:""}</div>`}).join("")+`</div>`;
+      ${ret?`<button class="lnk" data-act="swrestore" data-id="${esc(id)}">Restore</button>`:`<button data-act="mrev" data-all="1" data-c="${esc(id)}">Review</button><button class="lnk" data-act="swretire" data-id="${esc(id)}">Retire</button>`}${M.custom?`<button class="lnk" data-act="swdel" data-id="${esc(id.slice(2))}">Delete</button>`:""}</div>`}).join("")+`</div>`;
   h+=`<div class="panel"><h2>New sweep</h2><div class="row" style="flex-wrap:wrap;gap:var(--s2)"><input id="sw_t" placeholder="Name, e.g. Old reading notes" style="flex:1;min-width:180px"><select id="sw_k"><option value="task">Tasks</option><option value="note">Notes</option><option value="event">Events</option></select><select id="sw_a"><option value="0">Any age</option><option value="30">Older than a month</option><option value="90">Older than 3 months</option><option value="365">Older than a year</option></select><label><input type="checkbox" id="sw_p"> With no person</label><label><input type="checkbox" id="sw_c"> With no collection</label><button class="pri" data-act="swnew">Create</button></div></div>`;
   return h}
 function maintRun(){const now=Date.now();if(S._mm&&now-S._mm.t<30000)return S._mm.r;const r={};Object.keys(MAINT).forEach(k=>{try{r[k]=MAINT[k].run()}catch(e){r[k]={rows:[],err:k+": "+(e&&e.message||e)}}});S._mm={t:now,r};return r}
@@ -2210,13 +2243,13 @@ function collList(){
   if(!S.colls.length)return h+`<p class="mute">No collections yet. New Collection starts one; any task, note or event can then be filed in it.</p>`+tail;
   if(!arr.length)return h+`<p class="mute">No collections match.</p>`+tail;
   const meta=c=>{const s=sOf(c);return[s.n?collMix(s):"Empty",s.last?"latest "+shortDate(s.last):"",c.dynamic?"Dynamic":""].filter(Boolean).join(" · ")};
-  const menu=c=>`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(c.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="cmergewith" data-id="${esc(c.id)}" role="menuitem">Merge With…</button><hr><button data-act="carch" data-id="${esc(c.id)}" role="menuitem" class="red">Archive</button></div></span>`;
+  const menu=c=>`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(c.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="tgemoji" data-id="${esc(c.id)}" role="menuitem">Set Emoji…</button><button data-act="pin" data-k="coll" data-id="${esc(c.id)}" role="menuitem">${pinOf("coll",c.id)?"Unpin from Sidebar":"Pin to Sidebar"}</button><button data-act="cmergewith" data-id="${esc(c.id)}" role="menuitem">Merge With…</button><hr><button data-act="carch" data-id="${esc(c.id)}" role="menuitem" class="red">Archive</button></div></span>`;
   const attrs=c=>`data-cid="${esc(c.id)}"${sel?"":` data-go="coll:${esc(c.id)}"`}${DRAGOK&&!sel?' draggable="true"':""}`;
-  const lead=c=>sel?`<input type="checkbox" class="tsb" data-act="csel" ${sel[c.id]?"checked":""} aria-label="Select ${esc(c.name)}">`:`<span class="gl">${ic("colls")}</span>`;
+  const lead=c=>sel?`<input type="checkbox" class="tsb" data-act="csel" ${sel[c.id]?"checked":""} aria-label="Select ${esc(c.name)}">`:`<span class="gl">${collMark(c.id,"colls")}</span>`;
   const row=c=>`<div class="it crow${sel?" selrow"+(sel[c.id]?" picked":""):""}" ${attrs(c)}>${lead(c)}<div class="mid"><div class="ttl">${esc(c.name)} <span class="mute">${sOf(c).n}</span></div><div class="mute dsm">${esc(meta(c))}</div></div>${sel?"":`<span class="ac">${menu(c)}</span>`}</div>`;
   const card=c=>{const l=V().filter(i=>(i.colls||[]).includes(c.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];
     return`<div class="panel card crow${sel?" selrow"+(sel[c.id]?" picked":""):""}" ${attrs(c)}><div class="row">${lead(c)}<b>${esc(c.name)}</b><span class="mute">${sOf(c).n}</span></div><div class="mute dsm">${esc(meta(c))}</div>${l?`<div class="dsm">${esc(shortOf(l).slice(0,70))}</div>`:""}</div>`};
-  const trow=c=>{const s=sOf(c);return`<tr class="crow${sel?" selrow"+(sel[c.id]?" picked":""):""}" data-cid="${esc(c.id)}"${sel?"":` data-go="coll:${esc(c.id)}"`} style="cursor:pointer">${sel?`<td>${lead(c)}</td>`:""}<td>${esc(c.name)}</td><td>${s.n||""}</td><td>${s.task||""}</td><td>${s.note||""}</td><td>${s.event||""}</td><td>${s.last?esc(shortDate(s.last)):""}</td><td>${c.dynamic?"Dynamic":""}</td></tr>`};
+  const trow=c=>{const s=sOf(c);return`<tr class="crow${sel?" selrow"+(sel[c.id]?" picked":""):""}" data-cid="${esc(c.id)}"${sel?"":` data-go="coll:${esc(c.id)}"`} style="cursor:pointer">${sel?`<td>${lead(c)}</td>`:""}<td>${collEmoji(c.id)?esc(collEmoji(c.id))+" ":""}${esc(c.name)}</td><td>${s.n||""}</td><td>${s.task||""}</td><td>${s.note||""}</td><td>${s.event||""}</td><td>${s.last?esc(shortDate(s.last)):""}</td><td>${c.dynamic?"Dynamic":""}</td></tr>`};
   const table=a=>`<div class="tw"><table><thead><tr>${sel?"<th></th>":""}<th>Name</th><th>Items</th><th>Tasks</th><th>Notes</th><th>Events</th><th>Latest</th><th>Kind</th></tr></thead><tbody>${a.map(trow).join("")}</tbody></table></div>`;
   const draw=a=>F.mode==="cards"?`<div class="cardgrid">${a.map(card).join("")}</div>`:F.mode==="table"?table(a):a.map(row).join("");
   const GK={mostly:c=>collMostly(sOf(c)),latest:c=>sOf(c).last?groupLabel(sOf(c).last.slice(0,7)):"No items",dyn:c=>c.dynamic?"Dynamic":"Fixed"};
@@ -2302,6 +2335,15 @@ function tgIcon(t,big){if(t.img){const m=S.imgs.find(x=>x.id===t.img);if(m)retur
   if(t.legacy&&t.legacy.sphere)return`<i class="dot" style="background:${tintFor("sphere:"+t.legacy.sphere)}"></i>`;
   if(t.icon)return`<span class="tgemo" aria-hidden="true">${esc(t.icon)}</span>`;if(t.color)return`<i class="dot" style="background:${esc(t.color)}"></i>`;return ic("tag")}
 function tgLead(t){return`<span class="gl">${tgIcon(t)}</span>`}
+/* a collection is a tag, so its emoji is the tag's: shown wherever the collection is (list, chips, page links, Today's block).
+   `plain` is what shows for a collection with no emoji or picture. */
+const collEmoji=id=>{try{const t=tagCat().byId.get(id);return t&&!t.img&&t.icon?String(t.icon):""}catch(_){return""}};
+const collMark=(id,plain)=>{try{const t=tagCat().byId.get(id);if(t&&(t.img||t.icon))return tgIcon(t)}catch(_){}return ic(plain||"tag")};
+/* pick an emoji for a tag or collection: a small grid in the same popover as the row chips, "None" to clear; typing your own is in Details */
+const EMOJI_SET=["📚","📖","📝","✅","⭐","🎯","💡","🔥","🏠","🏫","🎓","💼","📅","✉️","📞","💬","👪","❤️","🎵","🎨","📷","🎬","🍳","🌱","🌳","✈️","🚗","🏃","💪","🧘","💰","🧾","🔧","💻","📱","🔒","🎁","🎉","🏆","🧠","🔬","🧪","⚖️","🕊️","🙏","🗂️","📌","🔖","🧭","☕","🍎","🐾"];
+function emojiPop(el,id){const x=tagCat().byId.get(id);if(!x)return;
+  chipPop(el,`<div class="emogrid">${EMOJI_SET.map(e=>`<div class="opt emo${x.icon===e?" cur":""}" role="menuitem" data-cv="${e}">${e}</div>`).join("")}</div>${x.icon?copt("","No Emoji",false):""}`,async v=>{
+    const was=x.icon||"";await tgSave([{id,icon:v}]);toastUndo(v?"“"+x.name+"” is now "+v+".":"Emoji removed from “"+x.name+"”.",async()=>{await tgSave([{id,icon:was}])})})}
 /* a picture for a tag: cropped square to 256px, stored like any image (S.imgs), linked from the tag's record */
 function tgPickImage(id){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";
   inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;try{
@@ -2332,7 +2374,7 @@ function pageTag(){const c=tagCat(),id=S.arg,t=c.byId.get(id);
   S.exView={key};
   return h+(tselOn()?tselBar(key):"")+itemsView(items,key,"kinds")}
 function tgMenu(t){const b=(a,l,x)=>`<button data-act="${a}" data-id="${esc(t.id)}" role="menuitem"${x||""}>${l}</button>`;
-  return`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(t.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">${b("tgdetails","Details")}${b("tgmove","Move To…")}${b("tgnew","New Tag Inside…")}${b("tgrename","Rename…")}${t.legacy&&t.legacy.coll?b("cmergewith","Merge With…"):""}${t.group||(t.legacy&&t.legacy.coll)?`<hr>`+b(t.group?"tgdel":"carch",t.group?"Delete Group…":"Archive",' class="red"'):""}</div></span>`}
+  return`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(t.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">${b("tgdetails","Details")}${b("tgmove","Move To…")}${b("tgnew","New Tag Inside…")}${b("tgrename","Rename…")}${t.legacy&&t.legacy.sphere?"":b("tgemoji","Set Emoji…")}${t.legacy&&t.legacy.coll?b("cmergewith","Merge With…"):""}${t.group||(t.legacy&&t.legacy.coll)?`<hr>`+b(t.group?"tgdel":"carch",t.group?"Delete Group…":"Archive",' class="red"'):""}</div></span>`}
 /* Needs a look (Library › Tags): tags worth tidying. Collections with nothing in them (a week old or more), collections whose
    names differ only in case, spacing or a plural, and groups with nothing inside. Each has its fix and Leave (remembered). */
 const tgLookOk=()=>{try{return new Set(JSON.parse(localStorage.getItem("bj_tglook_ok")||"[]"))}catch(e){return new Set()}};
@@ -2359,13 +2401,13 @@ function pageTags(){
   (c.children.get(base)||[]).forEach(r=>walk(r,0));
   S.tgshown=[...new Set(rows.filter(r=>!r[2]).map(([t])=>t.id).filter(id=>c.byId.get(id).parent))];
   const total=[...TG.descendants(base,c)].filter(id=>!c.byId.get(id).archived).length;
-  let h=(sel?tgselBar():"")+`<div class="row"><span class="mute lsub">${sph?`${SPHERES.length} spheres: every item has exactly one. <a class="tl" href="#tags">Tags</a>`:`${total} tags · <a class="tl" href="#tags:spheres">Spheres</a>`}${!sph&&localStorage.getItem("bj_tghelp_no")?` · <button class="lnk" data-act="tghelp">How tags work</button>`:""}</span></div>
+  let h=(sel?tgselBar():"")+`<div class="row"><span class="seg" role="radiogroup" aria-label="Tags or spheres">${[["#tags","Tags",!sph],["#tags:spheres","Spheres",sph]].map(([hr,l,on])=>`<a href="${hr}" role="radio" aria-checked="${on}" class="${on?"on":""}">${l}</a>`).join("")}</span><span class="mute lsub">${sph?`${SPHERES.length} spheres: every item has exactly one.`:`${total} tags`}${!sph&&localStorage.getItem("bj_tghelp_no")?` · <button class="lnk" data-act="tghelp">How tags work</button>`:""}</span></div>
   <div class="ctlp" data-vk="tags"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="tgq" data-q placeholder="Search tags" value="${esc(F.q||"")}" style="width:190px"></div></div>
   <div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg" role="radiogroup" aria-label="Layout">${[["tree","Tree"],["cols","Columns"],["map","Map"],["table","Table"]].map(([v,l])=>`<button data-act="tgmode" data-v="${v}" role="radio" aria-checked="${F.mode===v}" class="${F.mode===v?"on":""}">${l}</button>`).join("")}</div><span class="sp"></span><span class="mute">${S.tgshown.length} of ${total}</span></div></div></div>`;
   if(!sph&&!localStorage.getItem("bj_tghelp_no"))h+=`<div class="panel" style="padding:var(--s3);margin:var(--s2) 0 var(--s3)"><div class="row" style="align-items:flex-start;gap:var(--s3)"><div style="flex:1;min-width:0">
     <b>How tags work</b>
     <p style="margin:var(--s1) 0">An item can have any number of tags, and a tag can hold tags inside it (drag to arrange). Choose a tag to see its settings on the right: its icon, whether it shows in the sidebar, whether the AI may suggest it, and whether an item can have only one of the tags inside it (e.g. To Read, Reading, Read).</p>
-    <p class="mute dsm" style="margin:0"><b>Spheres</b> are different: every item has exactly one, like a field. They have their own page (<a class="tl" href="#tags:spheres">Spheres</a>) and their own section in the sidebar.</p>
+    <p class="mute dsm" style="margin:0"><b>Spheres</b> are different: every item has exactly one, like a field. They have their own tab on this page (<a class="tl" href="#tags:spheres">Spheres</a>); filter any list by sphere from its Filter row.</p>
    </div><button class="lnk" data-act="tghelpno">Got It</button></div></div>`;
   if(!sph){const look=tgLook(c,n);if(look.length)h+=`<div class="row" style="margin:var(--s2) 0"><button class="lnk" data-act="tglook" aria-expanded="${!!S.tgLook}">Needs a look <span class="c">${look.length}</span> ${S.tgLook?"▴":"▾"}</button></div>`
     +(S.tgLook?`<div class="panel" style="padding:var(--s2) var(--s3);margin-bottom:var(--s3)">${look.map(x=>`<div class="row" style="align-items:center;gap:var(--s3);padding:var(--s1) 0"><div style="min-width:0;flex:1"><b>${esc(x.title)}</b> <span class="mute dsm">${esc(x.why)}</span></div>${x.acts}<button class="lnk" data-act="tglookok" data-k="${esc(x.key)}">Leave</button></div>`).join("")}</div>`:"")}
@@ -2405,7 +2447,7 @@ function tgDetails(t,c,o){const its=V().filter(i=>TG.hasTag(i,t.id,c)),k={task:0
    ${f("Name",sph?`<div class="row"><b>${esc(t.name)}</b><span class="sp"></span><button class="lnk" data-act="tgrename" data-id="${id}">Rename…</button></div>`:t.parent?`<input data-act="tgf" data-k="name" data-id="${id}" value="${esc(t.name)}" aria-label="Name">`:`<b>${esc(t.name)}</b>`)}
    ${t.parent?f("Inside",`<div class="row"><span>${esc(TG.isBuiltInRoot(t.parent)?"Top level":TG.pathOf(t.parent,c,false))}</span><span class="sp"></span><button class="lnk" data-act="tgmove" data-id="${id}">Move To…</button></div>`):""}
    ${t.parent?f("Also shown in",`<div class="row">${(t.shortcuts||[]).map(p=>`<span class="chip">${esc(TG.pathOf(p,c,false))}<button class="lnk" data-act="tgunshort" data-id="${id}" data-via="${esc(p)}" title="Remove this shortcut" aria-label="Remove this shortcut">×</button></span>`).join("")}<button class="lnk" data-act="tgaddshort" data-id="${id}">+ Shortcut</button></div>`,"A shortcut shows this tag in another place. It brings no rules and isn't counted twice."):""}
-   ${sph?f("Color",`<input type="color" data-act="tint" data-k="sphere:${esc(sph)}" value="${esc(tintFor("sphere:"+sph))}" aria-label="Color">`):t.parent?f("Icon and color",`<div class="row" style="gap:var(--s2)"><input data-act="tgf" data-k="icon" data-id="${id}" value="${esc(t.icon||"")}" placeholder="Emoji, e.g. 📚" aria-label="Icon" style="width:9em"><input type="color" data-act="tgf" data-k="color" data-id="${id}" value="${esc(t.color||"#8e8e93")}" aria-label="Color">${t.img?`<span class="gl">${tgIcon(t)}</span><button class="lnk" data-act="tgimgrm" data-id="${id}">Remove Image</button>`:`<button class="lnk" data-act="tgimg" data-id="${id}">Image…</button>`}</div>`,"An image takes the place of the emoji. Shown beside the tag in the sidebar, the tree, pickers and its page."):""}
+   ${sph?f("Color",`<input type="color" data-act="tint" data-k="sphere:${esc(sph)}" value="${esc(tintFor("sphere:"+sph))}" aria-label="Color">`):t.parent?f("Icon and color",`<div class="row" style="gap:var(--s2)"><input data-act="tgf" data-k="icon" data-id="${id}" value="${esc(t.icon||"")}" placeholder="Emoji, e.g. 📚" aria-label="Icon" style="width:9em"><button data-act="tgemoji" data-id="${id}">Choose…</button><input type="color" data-act="tgf" data-k="color" data-id="${id}" value="${esc(t.color||"#8e8e93")}" aria-label="Color">${t.img?`<span class="gl">${tgIcon(t)}</span><button class="lnk" data-act="tgimgrm" data-id="${id}">Remove Image</button>`:`<button class="lnk" data-act="tgimg" data-id="${id}">Image…</button>`}</div>`,"An image takes the place of the emoji. Shown beside the tag in the sidebar, the tree, pickers and its page."):""}
    ${t.parent&&TG.rootOf(t.id,c)!==TG.ROOT_SPHERES?tgSettings(t,c):f("Rule",`<span>${TG.rootOf(t.id,c)===TG.ROOT_SPHERES?"Every item has exactly one sphere, like a field.":esc(rule)}</span>`)}
    ${co?f("AI definition",`<textarea data-act="tgf" data-k="definition" data-id="${id}" style="min-height:70px" placeholder="e.g. things to watch, and what I thought of them">${esc(co.definition||"")}</textarea>`,"In plain words. With a definition, Refresh with AI on the collection's page suggests items for it."):""}
    ${sph?f("What it means",`<textarea data-act="tgf" data-k="sdef" data-id="${id}" style="min-height:60px" placeholder="e.g. Where I teach Latin">${esc(t.definition||"")}</textarea>`,"In your own words. The AI reads this when it decides which sphere a capture belongs to."):""}
@@ -3249,7 +3291,7 @@ function layoutBlocks(c){
      const arow=x=>`<div class="nrow"><div class="nmid"><b>${esc(x.title)}</b><div class="mute">${esc(x.sub||"")}</div></div>${x.n!=null?`<span class="nnum">${x.n}</span>`:""}<button ${x.go?`data-go="${esc(x.go)}"`:`data-act="${x.act}"${x.d?` data-d="${x.d}"`:""}${x.k?` data-k="${x.k}"`:""}`}>Open</button></div>`;
      return`<div class="panel">${head("review","Needs review",att.length+cats.length,`<button class="lnk" data-act="setup" data-d="${S.date}">Review Today</button>`)}${att.map(arow).join("")}${cats.map(revRow).join("")||(att.length?"":`<p class="mute">Nothing needs you right now.</p>`)}</div>`},
    collections:()=>{const cs=S.colls.slice().sort((a,b)=>cntFor("coll",b.id)-cntFor("coll",a.id)||a.name.localeCompare(b.name)).slice(0,10);
-     return`<div class="panel">${head("collections","Collections",S.colls.length,`<button class="lnk" data-go="colls">All Collections</button>`)}${cs.map(co=>{const its=V().filter(i=>(i.colls||[]).includes(co.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),l=its[0];return`<div class="it"><div class="mid"><div class="ttl"><span data-go="coll:${esc(co.id)}" style="cursor:pointer">${esc(co.name)}</span> <span class="mute dsm">${its.length}</span></div>${l?`<div class="mute dsm">Latest: ${esc(shortOf(l).slice(0,70))} · ${esc(shortDate(l.date))}</div>`:""}</div></div>`}).join("")||`<p class="mute">No collections yet.</p>`}</div>`}};
+     return`<div class="panel">${head("collections","Collections",S.colls.length,`<button class="lnk" data-go="colls">All Collections</button>`)}${cs.map(co=>{const its=V().filter(i=>(i.colls||[]).includes(co.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),l=its[0];return`<div class="it"><div class="mid"><div class="ttl"><span data-go="coll:${esc(co.id)}" style="cursor:pointer">${collEmoji(co.id)?esc(collEmoji(co.id))+" ":""}${esc(co.name)}</span> <span class="mute dsm">${its.length}</span></div>${l?`<div class="mute dsm">Latest: ${esc(shortOf(l).slice(0,70))} · ${esc(shortDate(l.date))}</div>`:""}</div></div>`}).join("")||`<p class="mute">No collections yet.</p>`}</div>`}};
   const on=D.blocks.filter(b=>b.on&&(b.id!=="attention"||atnT.length)),vis=on.filter(b=>!b.min),tray=on.filter(b=>b.min);
   const cnt={attention:atnT.length,events:evs.length,tasks:tasks.length,notes:notes.length,review:"",summary:"",collections:S.colls.length};
   return`<div class="cols2 daysecs">${vis.map(b=>`<div class="sec${(b.w===2||(b.id==="events"&&wideEv)||(b.id==="tasks"&&wideTk))?" full":""}" data-sec="${b.id}">${panel[b.id]()}</div>`).join("")}</div>${tray.length?`<div class="daytray"><span class="mute dsm">Minimized</span>${tray.map(b=>`<button class="pillb" data-act="blkmin" data-id="${b.id}" title="Show ${esc(DASH_BLOCKS[b.id])}">${esc(DASH_BLOCKS[b.id])}${cnt[b.id]!==""?" "+cnt[b.id]:""}</button>`).join("")}</div>`:""}`}
@@ -3620,7 +3662,7 @@ function pageTitle(){
 }
 function gh(key,label,extra){const c=S.collapsed[key];return`<div class="gh${c?" shut":""}" data-act="coll" data-k="${key}" role="button" aria-expanded="${!c}"><span class="ghl">${label}</span>${ic("chev","ghc")}${extra||""}</div>`}
 function paintSide(){
-  /* Four fixed sections (docs/DESIGN.md): Today, Lists, Library, Spheres. Utilities sit in the Settings menu. */
+  /* Four fixed sections (docs/DESIGN.md): Today, Lists, Library, Views. Utilities sit in the Settings menu. */
   const el=document.getElementById("side");if(document.activeElement&&document.activeElement.id==="sq")return;
   /* never rebuild identical markup: a rebuild between mouse-down and mouse-up (a data sync landing) swallows the click, and
      a drag in progress would lose its row */
@@ -3629,6 +3671,75 @@ function paintSide(){
 }
 /* saved lists in the order the owner arranged them (drag in the sidebar); ones never moved keep their saved order */
 function sbViews(){return S.views.map((v,i)=>[v,i]).sort((a,b)=>((a[0].order??1e15)-(b[0].order??1e15))||a[1]-b[1]).map(x=>x[0])}
+/* ---------- Views and pins (docs/DESIGN.md › Sidebar): the Views section holds saved searches and anything pinned. A saved view is a
+   `views` record with filters and rules; a pin is a `views` record with pin:{k,id} (k: item, person, org or page). Tags and
+   collections pin through their own "Show in the sidebar" setting, so there is one place for each. The row opens the thing; the
+   name is read live, so renaming the thing renames the pin. ---------- */
+const tagPinned=id=>{const t=tagCat().byId.get(id);return!!(t&&t.rules&&t.rules.show&&t.rules.show.sidebar)};
+function pinOf(k,id){if(k==="tag"||k==="coll")return tagPinned(id)?{tag:id}:null;return S.views.find(v=>v.pin&&v.pin.k===k&&v.pin.id===id)||null}
+function pinInfo(p){const k=p.k,id=p.id,x={h:"#"+k+":"+id,icon:ic("pin"),name:p.name||"Pinned"};
+  if(k==="item"){const it=itemById(id);x.h="#item:"+id;if(it){x.icon=ic(it.kind==="event"?"events":it.kind==="note"?"notes":it.kind==="document"?"docs":"tasks");x.name=it.sensitive?"Sensitive item":cleanTitle(it).t||x.name}}
+  else if(k==="person"){x.icon=ic("people");if(S.people.some(q=>q.id===id))x.name=pname(id)}
+  else if(k==="org"){x.icon=ic("people");const o=(S.orgs||[]).find(q=>q.id===id);if(o)x.name=o.name}
+  else if(k==="page"){x.h="#"+id}
+  return x}
+function pinName(k,id){return pinInfo({k,id,name:k==="page"?pageTitle():""}).name}
+/* the current page, as something pinnable (null when it isn't) */
+function pinTarget(){const v=S.view,a=S.arg;
+  if(v==="person"||v==="org")return{k:v,id:a};
+  if(v==="tag"||v==="coll"){const c=tagCat();return c.byId.has(a)&&TG.rootOf(a,c)!==TG.ROOT_SPHERES?{k:v,id:a}:null}
+  if(v==="obj"||v==="event")return itemById(a)&&!itemById(a).sensitive?{k:"item",id:a}:null;
+  if(v==="list"&&LISTS[a])return{k:"page",id:"list:"+a};
+  if(["people","events","tags","images","colls","review"].includes(v))return{k:"page",id:v+(a?":"+a:"")};
+  return null}
+/* put views in order: the moved record goes before or after the row `tid` (or last), then every changed order is saved */
+async function moveView(id,tid,z){const L=sbViews().filter(v=>v.id!==id),mv=S.views.find(v=>v.id===id);if(!mv)return;
+  const at=tid?L.findIndex(v=>v.id===tid):-1;if(at<0)L.push(mv);else L.splice(at+(z==="after"?1:0),0,mv);
+  for(let i=0;i<L.length;i++){if(L[i].order!==i){L[i].order=i;upsertLocal("views",L[i]);await save("views",L[i])}}}
+/* pin, or unpin when every one is already pinned; tags and collections go through their own setting. at: {tid,z} places a new pin */
+async function pinMany(list,at){
+  list=list.filter(([k,id])=>k&&id);if(!list.length)return;
+  const allIn=list.every(([k,id])=>pinOf(k,id));
+  if(allIn){const gone=[];
+    for(const[k,id]of list){if(k==="tag"||k==="coll"){await tagPin(id,false);continue}const o=pinOf(k,id);if(o){await del("views",o.id);S.views=S.views.filter(v=>v!==o);gone.push(o)}}
+    render();if(gone.length)toastUndo(gone.length===1?"Unpinned.":gone.length+" unpinned.",async()=>{for(const o of gone){upsertLocal("views",o);await save("views",o)}render()});return}
+  const made=[];
+  for(const[k,id]of list){if(pinOf(k,id))continue;
+    if(k==="tag"||k==="coll"){await tagPin(id,true);continue}
+    const v={id:uid("pn"),name:pinName(k,id),pin:{k,id},order:1e6+made.length};upsertLocal("views",v);await save("views",v);made.push(v)}
+  for(const v of made)await moveView(v.id,at&&at.tid,at&&at.z);
+  S.collapsed.views=false;render();
+  if(made.length)toastUndo(made.length===1?"Pinned to the sidebar.":made.length+" pinned to the sidebar.",async()=>{for(const v of made){await del("views",v.id);S.views=S.views.filter(x=>x!==v)}render()})}
+async function tagPin(id,on){const c=tagCat(),x=c.byId.get(id);if(!x||TG.rootOf(id,c)===TG.ROOT_SPHERES)return false;
+  const rec=(S.tags||[]).find(y=>y.id===id)||{},R={...(rec.rules||{})},sh={...(R.show||{})};sh.sidebar=!!on;
+  if(Object.keys(sh).length)R.show=sh;else delete R.show;
+  await tgSave([{id,rules:Object.keys(R).length?R:null}],on?"“"+x.name+"” is pinned to the sidebar.":"“"+x.name+"” is off the sidebar.");return true}
+/* drag anything onto the sidebar to pin it: task, note and event rows, collection and tag rows, and links or chips that open a
+   person, organization, tag or collection. Dropped on a row in Views it goes there; anywhere else in the sidebar, at the end. */
+(function(){let src=null;
+  const el=t=>t&&t.nodeType===1?t:t&&t.parentElement;
+  const kindOf=h=>{const m=/^#?(person|org|tag|coll|item|obj|event):(.+)$/.exec(h||"");return m?{k:m[1]==="obj"||m[1]==="event"?"item":m[1],id:m[2]}:null};
+  const source=t=>{t=el(t);if(!t||!t.closest||t.closest("#side"))return null;
+    const r=t.closest(".it[data-id]");if(r){const it=itemById(r.dataset.id);return it&&!it.sensitive?{k:"item",id:r.dataset.id}:null}
+    let e=t.closest("[data-cid]");if(e)return{k:"coll",id:e.dataset.cid};
+    e=t.closest("[data-tid]");if(e){const c=tagCat(),id=e.dataset.tid;return c.byId.has(id)&&c.byId.get(id).parent&&TG.rootOf(id,c)!==TG.ROOT_SPHERES?{k:"tag",id}:null}
+    e=t.closest("[data-go],a[href^='#']");return e?kindOf(e.dataset.go||e.getAttribute("href")):null};
+  const half=(r,e)=>{const b=r.getBoundingClientRect();return e.clientY-b.top<b.height/2?"before":"after"};
+  const clear=()=>{const s=document.getElementById("side");if(s)s.classList.remove("pinover");document.querySelectorAll("#side .tgbefore,#side .tgafter").forEach(x=>x.classList.remove("tgbefore","tgafter"))};
+  const end=()=>{src=null;clear()};
+  /* a chip or link that opens a person, tag or collection can be dragged too (rows keep their own drag for merging) */
+  document.addEventListener("mouseover",e=>{if(!DRAGOK)return;const t=el(e.target),c=t&&t.closest&&t.closest("[data-go]");
+    if(c&&!c.draggable&&!c.closest(".it,#side")&&/^(person|org|tag|coll):/.test(c.dataset.go||""))c.draggable=true},true);
+  document.addEventListener("dragstart",e=>{src=source(e.target)},true);
+  document.addEventListener("dragover",e=>{if(!src)return;const t=el(e.target),s=t&&t.closest&&t.closest("#side");if(!s){clear();return}
+    e.preventDefault();s.classList.add("pinover");
+    const r=t.closest("#side [data-sbd^='view:']");document.querySelectorAll("#side .tgbefore,#side .tgafter").forEach(x=>x.classList.remove("tgbefore","tgafter"));
+    if(r)r.classList.add(half(r,e)==="before"?"tgbefore":"tgafter")},true);
+  document.addEventListener("drop",async e=>{if(!src)return;const t=el(e.target);if(!t||!t.closest||!t.closest("#side")){end();return}
+    e.preventDefault();e.stopPropagation();const a=src,r=t.closest("#side [data-sbd^='view:']"),at=r?{tid:r.dataset.sbd.slice(5),z:half(r,e)}:null;end();
+    if(pinOf(a.k,a.id)){toast("Already in the sidebar.");return}
+    await pinMany([[a.k,a.id]],at)},true);
+  document.addEventListener("dragend",end,true)})();
 /* drag a sidebar row: spheres, tags and saved lists. The top half drops it before the row, the bottom half after. Tags and
    spheres reorder through the same code as Library › Tags (tagMove), so the two always agree; moving one inside another
    group stays in the tag manager. */
@@ -3643,31 +3754,29 @@ let sbDrag=null;
   document.addEventListener("drop",async e=>{if(!sbDrag)return;const r=rowOf(e.target);if(!r||r.dataset.sbd===sbDrag)return;e.preventDefault();e.stopPropagation();
     const[kind,id]=sbDrag.split(/:(.*)/s),[,tid]=r.dataset.sbd.split(/:(.*)/s),z=half(r,e);end();
     if(kind==="tag"){await tagMove([id],null,z,tid);return}
-    if(kind==="view"){const L=sbViews().filter(v=>v.id!==id),mv=S.views.find(v=>v.id===id),at=L.findIndex(v=>v.id===tid);if(!mv||at<0)return;L.splice(at+(z==="after"?1:0),0,mv);
-      for(let i=0;i<L.length;i++){if(L[i].order!==i){L[i].order=i;upsertLocal("views",L[i]);await save("views",L[i])}}render()}},true);
+    if(kind==="view"){await moveView(id,tid,z);render()}},true);
   document.addEventListener("dragend",end,true)})();
 /* The sidebar's sections. page=true draws them for the phone's More page: plain rows, Settings items as rows. */
 function navHtml(page){
   const T=V(),open=T.filter(isOpen),td=today(),pend=inboxNew().length;
   const on=(v,a)=>S.view===v&&(a==null||S.arg===a)?"on":"";
-  const sphF=(S.filt["list-tasks"]||{}).sphere||"";
   const sbd=(kind,id)=>DRAGOK?` draggable="true" data-sbd="${kind}:${esc(id)}"`:"";
   const lk=(h,icon,l,n,cls,attrs)=>`<a href="${h}" class="${cls}"${attrs||""}>${icon}<span class="lbl">${l}</span>${n!=null&&n!==0?`<span class="n">${n}</span>`:""}</a>`;
   let h=`<div class="nav">`;
   h+=(page?"":lk("#day:"+td,ic("today"),"Today",open.filter(i=>dueOn(i,td)).length,["daily","month","year"].includes(S.view)?"on":"")
     +lk("#review",ic("inbox"),"Inbox",pend,on("review")))
     +lk("#weekly",ic("review"),"Review",wkDue()?"due":null,on("weekly"));
-  h+=gh("lists","Lists",`<span class="pl" data-act="saveview" title="Save the current view as a list" aria-label="Save the current view as a list">${ic("plus")}</span>`);
+  h+=gh("lists","Lists");
   if(!S.collapsed.lists){
-    h+=lk("#list:today",ic("tasks"),"Tasks",open.length,S.view==="list"&&!["notes","documents","lnext","lwait","lsome"].includes(S.arg)&&!(S.arg==="tasks"&&sphF)?"on":"")
+    h+=lk("#list:today",ic("tasks"),"Tasks",open.length,S.view==="list"&&!["notes","documents","all","lnext","lwait","lsome"].includes(S.arg)?"on":"")
       +lk("#list:lnext",ic("next"),"Next actions",open.filter(i=>listOf(i)==="next").length,on("list","lnext"))
       +lk("#list:lwait",ic("waiting"),"Waiting for",open.filter(i=>listOf(i)==="waiting").length,on("list","lwait"))
-      +lk("#list:lsome",ic("someday"),"Someday",T.filter(i=>i.kind==="task"&&(i.status||"open")==="open"&&i.list==="someday").length,on("list","lsome"))
-      +sbViews().map(v=>`<a href="#view:${esc(v.id)}" class="${on("view",v.id)}"${sbd("view",v.id)}>${ic("view")}<span class="lbl">${esc(v.name)}</span><span class="n x" data-act="delview" data-id="${esc(v.id)}" title="Remove this list" aria-label="Remove this list">×</span></a>`).join("");
+      +lk("#list:lsome",ic("someday"),"Someday",T.filter(i=>i.kind==="task"&&(i.status||"open")==="open"&&i.list==="someday").length,on("list","lsome"));
   }
   h+=gh("library","Library");
   if(!S.collapsed.library){
-    h+=lk("#list:notes",ic("notes"),"Notes",T.filter(i=>i.kind==="note").length,on("list","notes"))
+    h+=lk("#list:all",ic("search"),"All items",null,on("list","all"))
+      +lk("#list:notes",ic("notes"),"Notes",T.filter(i=>i.kind==="note").length,on("list","notes"))
       +lk("#list:documents",ic("docs"),"Documents",T.filter(i=>i.kind==="document").length,on("list","documents"))
       +lk("#people",ic("people"),"People",S.people.length,S.view==="people"||S.view==="person"?"on":"")
       +lk("#events",ic("events"),"Events",T.filter(i=>i.kind==="event").length,S.view==="events"||S.view==="event"?"on":"")
@@ -3675,26 +3784,20 @@ function navHtml(page){
       +lk("#images",ic("images"),"Images",S.imgs.length||null,on("images"));
   }
   const sbc=tagCat(),sbOn=id=>{const r=sbc.byId.get(id);return!!(r&&r.rules&&r.rules.show&&r.rules.show.sidebar)};
-  if(sbOn(TG.ROOT_SPHERES))h+=gh("spheres","Spheres",`<span class="pl" data-act="sbsph" title="Sphere settings" aria-label="Sphere settings">${ic("more")}</span>`);
-  if(sbOn(TG.ROOT_SPHERES)&&!S.collapsed.spheres){
-    /* the Spheres branch as arranged in Library › Tags: groups (Work, Personal) as quiet rows that open the tag manager, the
-       spheres inside them indented. Deeper tags stay in the tag manager, so the sidebar doesn't grow with your data. */
-    const c=tagCat(),n=sp=>open.filter(i=>i.kind==="task"&&(i.sphere||DEFAULT_SPHERE)===sp).length,ind=d=>d?` style="padding-left:calc(9px + ${d} * var(--s4))"`:"";
-    const walk=(id,d)=>(c.children.get(id)||[]).map(k=>{const t=c.byId.get(k);if(!t||t.archived)return"";const sp=t.legacy&&t.legacy.sphere;
-      const inner=walk(k,Math.min(d+1,2));
-      if(sp)return lk("#list:tasks",`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>`,esc(sphName(sp)),n(sp),S.view==="list"&&S.arg==="tasks"&&sphF===sp?"on":"",` data-act="sphere" data-sp="${esc(sp)}"`+sbd("tag",k)+ind(d))+inner;
-      if(!t.group)return"";return(d>1||!inner?"":lk("#tags",ic("tag"),esc(t.name),null,"mute",` data-act="sbgrp" data-id="${esc(k)}" title="Show in Library › Tags"`+sbd("tag",k)+ind(d)))+inner}).join("");
-    const tree=walk(TG.ROOT_SPHERES,0);h+=tree;
-    /* a sphere the tree didn't reach (shouldn't happen) still gets its row */
-    h+=SPHERES.filter(sp=>!tree.includes(`data-sp="${esc(sp)}"`)).map(sp=>lk("#list:tasks",`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>`,esc(sphName(sp)),n(sp),S.view==="list"&&S.arg==="tasks"&&sphF===sp?"on":"",` data-act="sphere" data-sp="${esc(sp)}"`)).join("");
-  }
-  /* Tags: every tag set to Show in the sidebar (its settings), in tree order, with the tags inside it one step in */
-  {const tagF=(S.filt["list-tasks"]||{}).tag||"",ind=d=>d?` style="padding-left:calc(9px + ${d} * var(--s4))"`:"";
+  /* Views: saved searches and pins in the order you dragged them, then the tags and collections set to Show in the sidebar (tree
+     order, the tags inside one step in). Spheres are no longer here: they are a tab on Library › Tags. */
+  {const ind=d=>d?` style="padding-left:calc(9px + ${d} * var(--s4))"`:"";
     const cnt=id=>open.filter(i=>i.kind==="task"&&TG.hasTag(i,id,sbc)).length;
     const row=(t,d)=>t.legacy&&t.legacy.coll?lk("#coll:"+t.id,tgIcon(t),esc(t.name),cnt(t.id),S.view==="coll"&&S.arg===t.id?"on":"",sbd("tag",t.id)+ind(d))
       :lk("#tag:"+t.id,tgIcon(t),esc(t.name),cnt(t.id),S.view==="tag"&&S.arg===t.id?"on":"",sbd("tag",t.id)+ind(d));
     const picked=TG.treeOrder(sbc,TG.ROOT_COLLS).filter(id=>{const t=sbc.byId.get(id);return t&&!t.archived&&sbOn(id)});
-    if(picked.length){h+=gh("sbtags","Tags");if(!S.collapsed.sbtags)h+=picked.map(id=>row(sbc.byId.get(id),0)+(sbc.children.get(id)||[]).map(k=>{const t=sbc.byId.get(k);return t&&!t.archived&&!picked.includes(k)?row(t,1):""}).join("")).join("")}}
+    const vrow=v=>{const rm=(what)=>`<span class="n x" data-act="delview" data-id="${esc(v.id)}" title="${what}" aria-label="${what}">×</span>`;
+      if(v.pin){const p=pinInfo({...v.pin,name:v.name});return`<a href="${esc(p.h)}" class="${S.arg===v.pin.id&&S.view!=="list"?"on":""}"${sbd("view",v.id)}>${p.icon}<span class="lbl">${esc(p.name)}</span>${rm("Unpin")}</a>`}
+      return`<a href="#view:${esc(v.id)}" class="${on("view",v.id)}"${sbd("view",v.id)}>${ic("search")}<span class="lbl">${esc(v.name)}</span>${rm("Remove this view")}</a>`};
+    h+=gh("views","Views",`<span class="pl" data-act="newview" title="New view: search with rules, then save it" aria-label="New view">${ic("plus")}</span>`);
+    if(!S.collapsed.views){
+      h+=sbViews().map(vrow).join("")+picked.map(id=>row(sbc.byId.get(id),0)+(sbc.children.get(id)||[]).map(k=>{const t=sbc.byId.get(k);return t&&!t.archived&&!picked.includes(k)?row(t,1):""}).join("")).join("");
+      if(!S.views.length&&!picked.length)h+=`<p class="sbhint">${DRAGOK?"Drag anything here to pin it, or use ":"Use "}Pin to Sidebar in a … menu. + saves a search.</p>`}}
   if(page){const nb=(act,l)=>`<button class="navb" data-act="${act}">${l}</button>`;
     return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("planset","Planning…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
       +lk("#data","","Data &amp; export")+lk("#archived","","Archived",archCount())+lk("#report","","Task report")+`</div>`}
@@ -3739,6 +3842,7 @@ function itemMenu(x){const id=esc(x.id),open=isOpen(x);
    ${x.kind==="task"&&!isDocView()?`<button data-act="openfull" data-id="${id}" role="menuitem">Open Full Page<kbd>⌘↩</kbd></button>`:""}
    ${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${JOINABLE.includes(x.kind)?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}
    ${JOINABLE.includes(x.kind)?JOINABLE.filter(k=>k!==x.kind).map(k=>`<button data-act="conv" data-id="${id}" data-v="${k}" role="menuitem">Convert to ${kindWord(k)}</button>`).join(""):""}
+   ${x.sensitive?"":`<button data-act="pin" data-k="item" data-id="${id}" role="menuitem">${pinOf("item",x.id)?"Unpin from Sidebar":"Pin to Sidebar"}</button>`}
    <button data-act="sens" data-id="${id}" role="menuitem">${x.sensitive?"Not Sensitive":"Mark as Sensitive"}</button>
    <hr><button data-act="delitem" data-id="${id}" role="menuitem" class="red">Archive</button></div></span>`}
 const kindName=x=>x.kind==="event"?(x.sub==="meeting"||x.transcript||x.summary?"Meeting":"Event"):x.kind==="note"?"Note":x.kind==="document"?"Document":"Task";
@@ -3765,7 +3869,7 @@ function docTokens(x){
   t.push(`<a class="tok" href="#list:tasks" data-act="sphere" data-sp="${esc(x.sphere||DEFAULT_SPHERE)}"><i class="dot" style="background:${tintFor("sphere:"+(x.sphere||DEFAULT_SPHERE))}"></i>${esc(sphName(x.sphere||DEFAULT_SPHERE))}</a>`);
   (x.people||[]).forEach(pid=>t.push(`<a class="tok" href="#person:${esc(pid)}">${avatarP(pid)}${esc(pname(pid))}</a>`));
   (x.events||[]).forEach(eid=>t.push(`<a class="tok" href="#event:${esc(eid)}">${esc(ename(eid))}</a>`));
-  (x.colls||[]).forEach(cid=>t.push(`<a class="tok" href="#coll:${esc(cid)}">${esc(cname(cid))}</a>`));
+  (x.colls||[]).forEach(cid=>t.push(`<a class="tok" href="#coll:${esc(cid)}">${collEmoji(cid)?esc(collEmoji(cid))+" ":""}${esc(cname(cid))}</a>`));
   plainTagsOfIt(x).forEach(g=>t.push(`<a class="tok" href="#tag:${esc(g.id)}">${esc(g.name)}</a>`));
   if(x.star)t.push(`<span class="tok star prio" title="Priority">${ic("bang")}</span>`);
   return t.join('<span class="tsep">·</span>');
@@ -3817,7 +3921,7 @@ function paintTop0(){
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
     +(S.view==="daily"?`<hr>`+mi("setup","Review Today",null,` data-d="${S.date}"`):"")
-    +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(S.view==="coll"?mi("cmergewith","Merge With…"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+(S.view==="list"&&S.arg==="documents"?mi("docfile","Add Document From File…"):"")+(["list","tag","coll","person","events"].includes(S.view)&&!edOn()?mi("exportview","Export This View…"):"")+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
+    +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(S.view==="coll"?mi("cmergewith","Merge With…"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+(S.view==="list"&&S.arg==="documents"?mi("docfile","Add Document From File…"):"")+(["list","tag","coll","person","events"].includes(S.view)&&!edOn()?mi("exportview","Export This View…"):"")+(()=>{const pt=pinTarget();return pt?mi("pin",pinOf(pt.k,pt.id)?"Unpin from Sidebar":"Pin to Sidebar",null,` data-k="${esc(pt.k)}" data-id="${esc(pt.id)}"`):""})()+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
   paintBnav();
 }
 function route(){
@@ -3827,7 +3931,7 @@ function route(){
   S.arg=a;
   if(v==="day"){S.view="daily";S.date=a||today()}
   else if(v==="item"){const it=itemById(a);if(it){if(it.kind==="event"){S.view="event"}else if(it.kind==="task"){S.sel=a;S.view="daily";S.date=tday(it);S.range="day"}else{S.view="obj"}}else S.view="daily"}
-  else if(v==="view"){const sv=S.views.find(x=>x.id===a);if(sv){const key="list-"+(sv.list||"tasks");S.filt[key]={...(sv.filt||{})};S.fq[key]=sv.fq||"";S.groups[key]=sv.group||"";S.modes[key]=sv.mode||"list";S.sorts[key]=sv.sort||{f:"date",d:1};S.view="list";S.arg=sv.list||"tasks"}else S.view="daily";S.date=today()}
+  else if(v==="view"){const sv=S.views.find(x=>x.id===a);if(sv){const key="list-"+(sv.list||"tasks");S.filt[key]={...(sv.filt||{})};S.fq[key]=sv.fq||"";S.adv[key]=sv.adv?JSON.parse(JSON.stringify(sv.adv)):{m:"all",c:[]};if(sv.adv&&sv.adv.c&&sv.adv.c.length)(S.copen[key]=S.copen[key]||{}).f=true;S.groups[key]=sv.group||"";S.modes[key]=sv.mode||"list";S.sorts[key]=sv.sort||{f:"date",d:1};S.view="list";S.arg=sv.list||"tasks"}else S.view="daily";S.date=today()}
   else if(!v||v==="dash"){S.view="daily";S.date=S.date||today()}else S.view=v;
   document.getElementById("side").classList.remove("open");
   paintTop();paintSide();paintContent(true);window.scrollTo(0,0);
@@ -3982,6 +4086,10 @@ document.addEventListener("change",e=>{
   if(a==="pickday")location.hash="#day:"+t.value;
   if(a==="group"){S.groups[key]=t.value;paintContent()}
   if(a==="filt"){(S.filt[key]=S.filt[key]||{})[t.dataset.f]=t.value;paintContent()}
+  if(a==="advf"||a==="advo"||a==="advv"||a==="advm"){const A=S.adv[key]=S.adv[key]||{m:"all",c:[]};
+    if(a==="advm")A.m=t.value;else{const c=A.c[+t.dataset.i];if(!c)return;
+      if(a==="advf"){c.f=t.value;c.o=advOps(c.f)[0][0];c.v=""}else if(a==="advo"){c.o=t.value;if(advNoVal(c.o))c.v=""}else c.v=t.value}
+    paintContent()}
   if(a==="sortf"){S.sorts[key]={f:t.value,d:(S.sorts[key]||{d:1}).d};paintContent()}
   if(a==="trail"){S.trail=t.checked;paintContent()}
 });
@@ -4102,6 +4210,7 @@ document.addEventListener("click",async e=>{
     case"tgmove":openTagMove([el.dataset.id]);break;
     case"tgnew":openNewTag(el.dataset.id);break;
     case"tgrename":await tagRename(el.dataset.id);break;
+    case"tgemoji":emojiPop(el,el.dataset.id);break;
     case"tgdel":await tagDeleteGroup(el.dataset.id);break;
     case"tglook":S.tgLook=!S.tgLook;paintContent();break;
     case"tgsettings":S.tgSet=!S.tgSet;paintContent();break;
@@ -4313,8 +4422,6 @@ document.addEventListener("click",async e=>{
       if(v==="day"||v==="week"){S.range=v;if(S.view==="daily"){paintContent();paintTop()}else location.hash="#day:"+(base.slice(0,S.view==="month"?7:4)===td.slice(0,S.view==="month"?7:4)?td:base)}
       else if(v==="month")location.hash="#month:"+monthOf(base);else location.hash="#year:"+base.slice(0,4);break}
     case"sbtag":{e.preventDefault();tgFilterTasks(el.dataset.id);break}
-    case"sbsph":{e.preventDefault();e.stopPropagation();location.hash="#tags:spheres";break}
-    case"sbgrp":{e.preventDefault();S.tgCur=el.dataset.id;if(location.hash==="#tags")render();else location.hash="#tags";break}
     case"sphere":{e.preventDefault();const k="list-tasks",cur=(S.filt[k]||{}).sphere,sp=el.dataset.sp;S.filt[k]={...(S.filt[k]||{}),sphere:cur===sp&&S.view==="list"&&S.arg==="tasks"?"":sp};S.tabs[k]=S.tabs[k]||"Open";if(location.hash==="#list:tasks")route();else location.hash="#list:tasks";break}
     case"imenu":{const m=el.parentNode.querySelector(".imenu");if(m){const was=m.classList.contains("open");document.querySelectorAll(".imenu.open").forEach(x=>x.classList.remove("open"));if(!was){m.classList.add("open");
       /* a long menu (the selection bar's More) scrolls inside the window instead of running off it */
@@ -4330,7 +4437,13 @@ document.addEventListener("click",async e=>{
     case"coll":S.collapsed[el.dataset.k]=!S.collapsed[el.dataset.k];paintSide();break;
     case"fields":openFields();break;case"more":openMore(key);break;
     case"saveview":openSaveView();break;
-    case"delview":{e.preventDefault();e.stopPropagation();await del("views",id);S.views=S.views.filter(v=>v.id!==id);render();break}
+    case"delview":{e.preventDefault();e.stopPropagation();const gone=S.views.find(v=>v.id===id);await del("views",id);S.views=S.views.filter(v=>v.id!==id);render();
+      if(gone)toastUndo(gone.pin?"Unpinned.":"“"+gone.name+"” removed from Views.",async()=>{upsertLocal("views",gone);await save("views",gone);render()});break}
+    case"pin":{e.preventDefault();e.stopPropagation();document.querySelectorAll(".imenu.open,#mmenu.open").forEach(x=>x.classList.remove("open"));await pinMany([[el.dataset.k,el.dataset.id]]);break}
+    case"newview":{e.preventDefault();e.stopPropagation();const k="list-all";(S.copen[k]=S.copen[k]||{}).f=true;if(!S.adv[k]||!S.adv[k].c.length)S.adv[k]={m:"all",c:[{f:"text",o:"has",v:""}]};
+      closeDrawer();if(location.hash==="#list:all")paintContent();else location.hash="#list:all";break}
+    case"advadd":{const A=S.adv[key]=S.adv[key]||{m:"all",c:[]};A.c.push({f:"text",o:"has",v:""});paintContent();break}
+    case"advdel":{const A=S.adv[key];if(A){A.c.splice(+el.dataset.i,1);paintContent()}break}
   }
 });
 /* ---------- modal ---------- */
@@ -4371,16 +4484,17 @@ function openFields(){
 }
 function openMore(key){
   openModal(`<h3 style="margin-top:0">View options</h3><div class="row"><button id="mo_s">🔖 Save this view…</button><button id="mo_c">Clear filters and grouping</button></div>`);
-  g("mo_c").onclick=()=>{S.filt[key]={};S.fq[key]="";S.groups[key]="";closeModal();paintContent()};
+  g("mo_c").onclick=()=>{S.filt[key]={};S.fq[key]="";S.adv[key]={m:"all",c:[]};S.groups[key]="";closeModal();paintContent()};
   g("mo_s").onclick=()=>openSaveView();
 }
 function openSaveView(){
-  if(S.view!=="list"){closeModal();toast("Open a task list first, set filters, then save it");return}
-  openModal(`<h3 style="margin-top:0">Save view</h3><input id="sv_n" placeholder="Name, e.g. Gordon priorities" style="width:100%"><p class="mute">Saves the filters, grouping, layout and sort of “${esc(pageTitle())}”.</p><div class="row"><button class="pri" id="sv_ok">Save</button><button id="sv_c">Cancel</button></div>`);
+  if(S.view!=="list"){closeModal();toast("Open a list first (Library › All items searches everything), set filters or rules, then save it");return}
+  openModal(`<h3 style="margin-top:0">Save as a View</h3><input id="sv_n" placeholder="Name, e.g. Gordon priorities" style="width:100%"><p class="mute">Saves the search, filters, rules, grouping, layout and sort of “${esc(pageTitle())}”. It appears under Views in the sidebar.</p><div class="row"><button class="pri" id="sv_ok">Save</button><button id="sv_c">Cancel</button></div>`);
   g("sv_c").onclick=closeModal;g("sv_n").focus();
+  g("sv_n").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();g("sv_ok").click()}};
   g("sv_ok").onclick=async()=>{const name=g("sv_n").value.trim();if(!name)return;const key="list-"+S.arg;
-    const v={id:uid("v"),name,list:S.arg,filt:{...(S.filt[key]||{})},fq:S.fq[key]||"",group:S.groups[key]||"",mode:S.modes[key]||"list",sort:S.sorts[key]||{f:"date",d:1}};
-    closeModal();upsertLocal("views",v);await save("views",v);render();toast("View saved")};
+    const v={id:uid("v"),name,list:S.arg,filt:{...(S.filt[key]||{})},fq:S.fq[key]||"",adv:JSON.parse(JSON.stringify(S.adv[key]||{m:"all",c:[]})),group:S.groups[key]||"",mode:S.modes[key]||"list",sort:S.sorts[key]||{f:"date",d:1},order:sbViews().length};
+    closeModal();upsertLocal("views",v);await save("views",v);S.collapsed.views=false;render();toast("Saved to Views")};
 }
 function openEditor(it){
   openModal(`<h3 style="margin-top:0">Edit</h3><div class="f"><label>Title</label><textarea id="e_text" style="min-height:56px">${esc(it.text)}</textarea>
@@ -6138,6 +6252,19 @@ const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_)
     if(!row||e.target.closest("button,select,input,a,[data-act],.menu"))return;S.pOpen=S.pOpen===row.dataset.pid?null:row.dataset.pid;
     document.querySelectorAll("#content .it.prow.qopen").forEach(x=>{if(x!==row)x.classList.remove("qopen")});row.classList.toggle("qopen",S.pOpen===row.dataset.pid)});
 })();
+/* ---------- swipe the day (docs/DESIGN.md, Phone): on Today, a swipe across the page that does not start on a row steps one day
+   (a week in the week views): right for earlier, left for later. Rows keep their own swipes. The day bar's stepper is the visible twin,
+   and More (…) › Swipe Actions turns this off with the others. ---------- */
+(function(){
+  let s=null;
+  const scrolls=t=>{for(let n=t;n&&n!==document.body;n=n.parentElement){if(n.scrollWidth>n.clientWidth+2){const o=getComputedStyle(n).overflowX;if(o==="auto"||o==="scroll")return true}}return false};
+  document.addEventListener("touchstart",e=>{s=null;if(S.view!=="daily"||!swipesOn()||e.touches.length>1)return;const t=e.target;
+    if(!t.closest||!t.closest("#content")||t.closest(".it,input,select,textarea,button,a,.menu,#modal,dialog")||scrolls(t))return;
+    const p=e.touches[0];s={x:p.clientX,y:p.clientY,t:Date.now()}},{passive:true});
+  document.addEventListener("touchend",e=>{if(!s)return;const p=e.changedTouches[0],dx=p.clientX-s.x,dy=p.clientY-s.y,dt=Date.now()-s.t;s=null;
+    if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.6||dt>900||S.view!=="daily")return;
+    location.hash="#day:"+addDays(S.date,(dx>0?-1:1)*(S.range==="day"?1:7))},{passive:true});
+})();
 function paintBnav(){
   /* Phone tab bar (docs/DESIGN.md): Today, Tasks, New, Inbox, More. */
   const n=document.getElementById("bnav");if(!n)return;
@@ -6167,19 +6294,21 @@ document.addEventListener("click",e=>{
     const vk=p.dataset.vk||"x",st=S.copen[vk]||{};
     let fr=null,vr=null;
     p.querySelectorAll(":scope>.ctlr").forEach(r=>{const l=((r.querySelector(".ctll")||{}).textContent||"").trim().toLowerCase();
-      if(l==="filter"){r.classList.add("fx");fr=r}else if(l==="view"){r.classList.add("cv");vr=r}else r.classList.add("cshow");r.classList.toggle("cswp",l==="sweeps")});
+      if(l==="filter"){r.classList.add("fx");fr=r}else if(l==="rules"){r.classList.add("rx")}else if(l==="view"){r.classList.add("cv");vr=r}else r.classList.add("cshow");r.classList.toggle("cswp",l==="sweeps")});
     const head=document.createElement("div");head.className="ctlh";
     const q=fr&&fr.querySelector('input[data-act="fq"],input[data-q]');if(q){q.classList.add("ctlq");q.setAttribute("aria-label","Search this list");head.appendChild(q)}
     const sp=document.createElement("span");sp.className="sp";head.appendChild(sp);
     const fields=fr?[...fr.querySelectorAll("select.pillsel,input.pillsel")]:[];
-    const on=fields.filter(x=>x.value);
+    const on=fields.filter(x=>x.value),rules=[...p.querySelectorAll(".advrow")].filter(r=>{const v=r.querySelector('[data-act="advv"]');return!v||v.value.trim()!==""});
     /* Select sits beside Filter and View on the page's main list (its twin is More › Select …) */
     const selAct=S.view==="colls"&&vk==="colls"?"cselect":S.view==="tags"&&vk==="tags"?"tgselect":tselOk()&&S.view!=="daily"&&vk===(S.view==="list"?"list-"+S.arg:S.view+S.arg)?"tselect":null;
     if(selAct){const on=selAct==="cselect"?cselOn():selAct==="tgselect"?tgselOn():tselOn(),b=document.createElement("button");b.className="tbtn"+(on?" on":"");b.dataset.act=selAct;b.setAttribute("aria-pressed",String(on));b.title=on?"Stop selecting":"Select several to act on them together";b.setAttribute("aria-label","Select");b.innerHTML=`${ic("selbox")}<span>Select</span>`;head.appendChild(b)}
-    if(fr){const b=document.createElement("button");b.className="tbtn"+(st.f?" on":"");b.dataset.act="ctlf";b.setAttribute("aria-expanded",String(!!st.f));b.setAttribute("aria-label","Filter");b.title="Filter";b.innerHTML=`${ic("filter")}<span>Filter${on.length?" · "+on.length:""}</span>`;head.appendChild(b)}
+    if(fr){const b=document.createElement("button");b.className="tbtn"+(st.f?" on":"");b.dataset.act="ctlf";b.setAttribute("aria-expanded",String(!!st.f));b.setAttribute("aria-label","Filter");b.title="Filter";b.innerHTML=`${ic("filter")}<span>Filter${on.length+rules.length?" · "+(on.length+rules.length):""}</span>`;head.appendChild(b)}
     if(vr){const b=document.createElement("button");b.className="tbtn"+(st.v?" on":"");b.dataset.act="ctlv";b.setAttribute("aria-expanded",String(!!st.v));b.setAttribute("aria-label","View");b.title="View";b.innerHTML=`${ic("viewopts")}<span>View</span>`;head.appendChild(b)}
     p.insertBefore(head,p.querySelector(":scope>.ctlr:not(.cshow)"));
-    if(on.length){const chips=document.createElement("div");chips.className="ctlchips";
+    if(on.length||rules.length){const chips=document.createElement("div");chips.className="ctlchips";
+      rules.forEach(r=>{const c=document.createElement("span");c.className="chip";c.innerHTML=`${esc(r.dataset.sum||"Rule")}<button class="lnk" aria-label="Remove this rule">×</button>`;
+        c.querySelector("button").addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();const b=r.querySelector('[data-act="advdel"]');if(b)b.click()});chips.appendChild(c)});
       on.forEach(x=>{const lab=x.tagName==="SELECT"?(x.options[0]&&x.options[0].text)||x.dataset.f:(x.placeholder||"").replace(/…$/,"");const c=document.createElement("span");c.className="chip";c.innerHTML=`${esc(lab)}: <b>${esc(x.dataset.f==="sphere"?sphName(x.value):x.value)}</b><button class="lnk" aria-label="Remove ${esc(lab)} filter">×</button>`;
         c.querySelector("button").addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();x.value="";x.dispatchEvent(new Event("change",{bubbles:true}))});chips.appendChild(c)});
       head.after(chips)}

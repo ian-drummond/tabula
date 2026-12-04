@@ -37,6 +37,9 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   The owner has allowed `drive.readonly`. Pull requests 1 (the kind), 2 (text from web pages and files) and 3 (read Drive through
   the `google` function) and 4 (upload to a "Second Thoughts" Drive folder, `where: "drive"`) are built, and 5 in part (AI summary and clear title). Left: Inbox suggestions of people, tags and sphere for a document (only when the
   AI had to work something out), OCR for scans, a "changed in Drive since" hint, and the documents' summaries shown on list rows.
+- Views leftovers (2026-12-03): nested rule groups (rules are one level today); a Rules row on the People, Events and Tags pages' own
+  controls (their lists accept rules but only list pages can save a view); pin by touch (long press) and reorder pins on a phone;
+  assistant commands `pin_item` and `save_view`; a saved view's own icon or emoji; "Tag is under…" in rules.
 - Evernote connection follows the same pattern as Google.
 - Smart capture leftovers: suggest new spheres from a capture; smarter sweep suggestions from the AI (today they are fixed rules); other pop-ups that keep their open state only in the page.
 - Search using the database full-text index (only if search feels slow).
@@ -64,6 +67,9 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   (allow "See and download all your Google Drive files"). Then drop a Google Doc link: expect its real name and text. Also try a
   PDF in Drive and a Sheet. Tell Claude what read badly. Then Settings › Appearance › Attachments › My Google Drive, drop a file on
   Documents: expect a "Second Thoughts" folder in Drive holding it; move the file elsewhere in Drive and check the link still opens.
+- Views and pins (2026-12-03), on the live data and in Safari: Library › All items, Filter, add two rules, Match any, Save as a View, reload
+  and open it from Views; pin a person from their … menu, a task by dragging its row onto the sidebar, a collection from its … menu;
+  drag to reorder; × and Undo; Library › Tags › Spheres still reachable. Today: the day stepper and swiping the day on the iPhone.
 - Restore test of a backup into a fresh Supabase project (after 1.1).
 - Sign-in links on a Vercel preview build.
 - Collections on the live data (2026-12-02): Select Collections, merge two (both ways), drag one onto another, Undo; Select

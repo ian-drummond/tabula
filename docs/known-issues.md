@@ -25,7 +25,7 @@ Remove a line when fixed.
   page's More menu.
 
 - Tags: group tags (Work, Hobbies…) only organize the tree until the migration; an item can't be filed under a group yet. Tags
-  stay inside their branch (Spheres or Collections). The sidebar's Spheres list is still flat.
+  stay inside their branch (Spheres or Collections).
 
 ## Phone and assistant (built 2026-12-01, `docs/product/plan-mobile-and-assistant.md`)
 - Nothing from that day has run on a real iPhone or against the live data; it was checked in a phone-sized browser on demo data.
@@ -78,3 +78,4 @@ Remove a line when fixed.
 - Deleting a tag leaves its id on items that had it (harmless; it no longer shows).
 - Tags redesign (2026-12-02): groups in Spheres that hold no sphere (Family, Friends, Church) show among the tags because the catalog moves them when it's built; their stored records still say Spheres until one is moved with Move To…. Spheres take no image (their emoji is part of the name). The backup's `files/` copy doesn't know which image belongs to a tag beyond the tag record's `img` id.
 - Inbox Dismiss reasons are stored on the proposal (`dismissReason`) but the AI doesn't read them yet; "Never Suggest This Again" is the one that changes future sweeps. Merge Into… adds the proposal's title and notes to the chosen item's notes and its people to the item; it doesn't move dates.
+- Views and rules (2026-12-04): a rule's value is applied when the field loses focus or Enter is pressed (the list redraws then), not on every key. Pins and saved views are device-synced `views` records but their order is only as fresh as the last save; two devices reordering at once can interleave. A pin to a deleted item keeps its saved name and opens Today. A chip dragged to the sidebar becomes draggable only after the pointer first moves over it (so a touch screen can't), and a chip inside a task row never does (the row's drag merges). Rules on pages other than the list pages (People, Tags…) filter but can't be saved.

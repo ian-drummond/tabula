@@ -18,11 +18,32 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
 
 ## Layout and navigation
 
-- **Sidebar** has four fixed sections that don't grow with your data: Today, Inbox and Review at the top;
-  Lists (Tasks, Next actions, Waiting for, Someday, saved lists); Library (Notes, Documents, People, Events, Tags,
-  Images); Spheres (each opens Tasks filtered to that sphere). Individual people, events and collections belong
-  on their Library pages, not in the sidebar. A Settings menu at the foot holds Appearance, Capture, Planning (working hours),
-  Assistant, Account, Data & export, Archived and Task report.
+- **Sidebar** has four sections: Today, Inbox and Review at the top; Lists (Tasks, Next actions, Waiting for, Someday);
+  Library (All items, Notes, Documents, People, Events, Tags, Images); **Views**, the one place that is yours (see Views below).
+  The first three don't grow with your data; Views holds only what you put there. Spheres are not in the sidebar (owner,
+  2026-12-03): they are the second tab on Library › Tags (`#tags:spheres`), and any list filters by sphere. A Settings menu at the
+  foot holds Appearance, Capture, Planning (working hours), Assistant, Account, Data & export, Archived and Task report.
+- **Views** (the sidebar section, `views` records): **saved searches**, **pins**, then the tags and collections set to Show in the
+  sidebar. Each row is a link with × on hover (Undo toast); saved views and pins drag to reorder (top half of a row drops before
+  it, bottom half after). The header has + (New view: opens Library › All items with the Filter panel and a first rule open) and
+  folds. Empty, it shows one hint line. A saved view stores search text, one-value filters, **rules**, group, layout and sort, and
+  opens its list with all of them restored (`#view:<id>`, any list page: Tasks, Notes, Documents, All items…).
+- **Rules** (complex search): in a list's Filter panel, under the filter chips, a Rules row: **Field · condition · value**, one
+  per line, ✕ to remove, **Add a rule**, and **Match all / any** once there are two. Fields: Text, Tag, Due date, People,
+  Collection, Event, Sphere, Kind, List, Status, Priority, Migrated, Source. Conditions: is, is not, contains, is empty, is set
+  (Text: contains, doesn't contain; Due date: is before, is after, is on, has none, has a date). One level, no nesting (owner
+  asked for "complex searches"; nested groups wait until someone needs them). Rules and the one-value filters both apply (AND).
+  The Filter button counts both; each rule also shows as a chip with ×. **Save as a View…** (beside Add a rule, and in the …
+  options) names it and adds it to Views. Library › All items is the list of every kind, grouped by Kind, for searches across
+  tasks, notes, events and documents. Rules live in `S.adv[listKey]`, are applied in `applyFilters`, and so also drive Select
+  and Export This View.
+- **Pins:** anything with a page or a row can be pinned: a task, note, event or document (`#item:`), a person, an organization,
+  a tag or collection, or a list page (People, Tags, Next actions…). Three ways, all the same function (`pinMany`): **Pin to
+  Sidebar** in the item's … menu, the row's right-click menu and the selection bar's More (several at once), and the page's …
+  menu (Unpin from Sidebar when pinned); or **drag** a row, a person, tag or collection chip or a link onto the sidebar (a ring
+  shows it takes the drop; on a row in Views it lands there, elsewhere at the end). A pin's name is read live from the thing, so a
+  rename shows; a pin whose thing is gone keeps its saved name. Tags and collections pin through their existing setting (Show in
+  the sidebar), so there is one switch. Pin and Unpin have Undo. Sensitive items can't be pinned.
 - **Toolbar**, in this order: back/forward, page title, Day/Week/Month/Year control on calendar pages,
   View options (lists), More (…), one primary New button. Nothing else. The More menu holds
   view toggles (density, key images, details in every row, raw Markdown, page width) and Export.
@@ -55,7 +76,7 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   --z-panel --z-sheet --z-toast --z-card --z-over --z-top`. A literal `z-index` is a bug (`npm run check:design` fails).
   Sheets and menus are always above the tab bar and the side panel; opening one closes the side panel.
 - **Tab bar:** Today, Tasks, New (centre), Inbox, More. **More opens a page** listing what the sidebar lists (search, Review,
-  Lists, Library, Spheres, Settings) as full-width rows. There is no side drawer on a phone.
+  Lists, Library, Views, Settings) as full-width rows. Pinning is by the … menus on a phone (no drag). There is no side drawer on a phone.
 - **Top bar:** title, then … (and Ask, once built). The generic New is hidden: the tab bar's New does the same. Page-specific
   ones (New person, New collection, Add images) stay.
 - **The sheet:** every dialog rises from the bottom with a grab handle; Capture fills the screen. Menus (…, item menus) are
@@ -64,7 +85,10 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 - **Gestures** (each has a visible twin): on a task row, swipe right completes, swipe left moves it on (the migrate button), hold
   opens it. On an Inbox row, swipe right confirms, swipe left dismisses, hold opens the … menu, and a tap shows the quick fields
   (type, day, time, sphere) and the quote, which are hidden otherwise. Confirm, Edit and Dismiss are always visible buttons under
-  the row (the swipes are their twins); Snooze and Dismiss and Ignore are in the … menu. A row explains itself in one short line
+  the row (the swipes are their twins); Snooze and Dismiss and Ignore are in the … menu. **On Today, a swipe across the page that does not start
+  on a row steps one day** (a week in the week views): right for earlier, left for later; its twin is the day stepper, which has its
+  own copy at the start of the phone's chip row because the Show row is folded into the day sheet. Rows keep their swipes; a swipe
+  on a scrolling strip scrolls it. A row explains itself in one short line
   (where it came from); the guesswork behind a sphere is never printed. More (…) › Swipe Actions on Rows turns swipes off on that device.
 
 ## Assistant (Ask)
@@ -110,7 +134,7 @@ Added with the people, organization and sweep work. Same components, no new cont
 - **Inbox cards** (New only; the rest are quiet counts; 2026-12-02, modelled on the owner's other app after they found the
   Inbox ugly and its buttons oddly placed). A sticky **"Sorting the inbox · N left"** bar with a line that fills as they go,
   then the bulk bar, then **groups by source** (Your entries, Calendar, Email, Sweeps and other, Suggested changes), each a
-  small uppercase heading with a count that folds and unfolds (remembered on the device). Each card, top to bottom:
+  small sentence-case heading with a count that folds and unfolds (remembered on the device). Each card, top to bottom:
   1. A checkbox, the kind (Task, Event, Note), the title (bold, wraps; a click opens the details), and how sure the AI is (High
      in green, Medium, Low in orange) at the right.
   2. **Why it's here:** the reason in one sentence (left out inside an entry's card, where it would only say "read from your
@@ -140,7 +164,8 @@ Added with the people, organization and sweep work. Same components, no new cont
 One header for pages, modelled on the owner's work dashboard. It is a single card of labelled rows; the label is quiet text at the
 left (Show, Sweeps, Filter, View), controls follow it, and extras sit at the far right.
 
-- **Today:** Show (Today, This Week, Next Week; previous and next; the date; the priorities chip; Review; View) and Sweeps (the sweep
+- **Today:** Show (Today, This Week, Next Week; the **day stepper** `« ‹ › »`: earlier or later by a day (‹ ›) or a week (« »), in
+  the week views one step is a week and « » are left out; the date; the priorities chip; Review; View) and Sweeps (the sweep
   icon, "Swept 4h ago", and an Inbox link with its count).
 - **Inbox:** Show (the five tabs with counts) and Sweeps (the same icon and status).
 - **Lists, People, Collections, Sweeps page:** the same card, with the search field, Select (where rows can be selected), Filter
@@ -206,7 +231,7 @@ controls per organization). Applies to people and collections now, and to organi
 Owner, 2026-12-02: tags are just tags, and spheres are a field. An item can have any number of **tags**; a tag can hold tags inside
 it, to any depth, and nothing sits above them (what used to be the Collections branch and the owner's own branches are ordinary
 top-level tags). **Spheres** are not tags: every item has exactly one, like status. Both are managed with the same tools on two
-pages: Library › Tags (`#tags`) and Spheres (`#tags:spheres`, the … beside the sidebar's Spheres heading). Under the hood both are
+pages: Library › Tags (`#tags`) and Spheres (`#tags:spheres`), one page with a **Tags | Spheres** switch at the top. Under the hood both are
 one catalog (`src/tags.ts`); collections are stored as tags.
 
 - **Every tag has its own page** (`#tag:<id>`, and `#coll:<id>` for one stored as a collection; spheres too): its image or icon
@@ -217,13 +242,13 @@ one catalog (`src/tags.ts`); collections are stored as tags.
   definition, Refresh with AI. Opening a tag anywhere (sidebar, tree, chips, `#` links, the details panel's open icon) goes here.
 - **A tag's settings** (on its page, and in the details panel beside the tree): name, where it sits (Move To…), shortcuts, **icon
   and color** (an emoji, a color, or an **Image…** cropped square, which takes the place of the emoji; Remove Image), **Show in
-  the sidebar** (under Tags, with the tags inside it), **The AI may suggest it** (on by default; off keeps the AI from suggesting
+  the sidebar** (under Views, with the tags inside it; also **Pin to Sidebar** in the … menu), **The AI may suggest it** (on by default; off keeps the AI from suggesting
   it or the tags inside it), and **Tags inside it** (As above, One per item, Any number per item: one per item means filing an
   item under one of them takes it out of the others, e.g. To Read, Reading, Read). A collection also has its AI definition and
   signal words. Each change is a toast with Undo.
 - **A sphere's settings** (Spheres page or its page): name (Rename… opens the sphere editor), color, what it means (the AI reads
   it), and signals (words, calendars, email domains, learned on confirm). A group of spheres such as Work gathers them; the
-  sidebar's Spheres section follows that arrangement, two levels deep.
+  Spheres page follows that arrangement, two levels deep.
 - **The header bar** on both pages: Search, Select, Filter, View (Tree, Columns, Map or Table). Columns is Finder-style; Map
   shows tiles sized by how many items a tag holds; Table lists name, place, type, items and rule.
 - **Tree:** tags indented under their parent, with an arrow to fold one that holds tags. Each row: the tag's mark (image, emoji,
@@ -248,7 +273,7 @@ one catalog (`src/tags.ts`); collections are stored as tags.
   more (Archive), names that differ only in case, spacing or a plural (Merge…), and tags with nothing in or inside them (Delete…).
   Leave is remembered on this device.
 - **"How tags work"** is a short box at the top of Library › Tags until Got It; the subtitle then offers it again.
-- **Sidebar:** Spheres (with the … to their page), then **Tags**: each tag set to Show in the sidebar, with the tags inside it one
+- **Sidebar:** each tag set to Show in the sidebar sits in **Views** (after saved views and pins), with the tags inside it one
   step in. Lists don't show tag labels on rows (owner, 2026-12-02). An item's expanded chips and its panel's detail line list
   every tag (collections and plain tags, with the tag icon, never an emoji) and each links to the tag's page.
 - Commands: `move_tag`, `create_tag`, `merge_collections`.
@@ -306,6 +331,10 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   collection** (every item moves into it, notes combine, the others go to Archived) or **Keep them all** (every item is also filed
   in the named collection, made if new). Items keep their other collections. Command: `merge_collections`.
 - Archiving or deleting a collection never touches its items.
+- **A collection has an emoji** (the tag's icon; owner, 2026-12-03). It is set from **Set Emoji…** in the collection's … menu (a grid of
+  common emoji in the row-chip popover, **No Emoji** to clear, Undo on each) or typed in Details, and shows in place of the collections
+  icon on the Collections page (list, cards, table), on item chips and page tokens, and in Today's Collections block. A picture still
+  wins over an emoji. Tags get the same menu item; spheres keep their color.
 
 ## Selecting items
 
@@ -365,8 +394,19 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
 
 ## Controls
 
-- **Buttons:** Primary (filled accent, at most one per screen), Secondary (gray fill, no border),
-  Plain (accent text), Destructive (red text, usually inside a menu). Same height everywhere. Title Case labels.
+- **Buttons:** Primary (filled accent, at most one per screen), Secondary (tinted fill, no border: `--btn`, the gray fill with a
+  touch of the accent, so every theme and accent shows in it), Plain (accent text), Destructive (red text, usually inside a menu).
+  Same height everywhere (13 px text, 5 px above and below); 44 on a touch screen. Title Case labels. A button pressed sinks a hair.
+- **Pop-up menus on the page** (`select`) look like secondary buttons with a chevron, never the browser's own control. **Fields**
+  (text, date, search) are white with a hairline and a faint inner shadow; focus adds an accent ring. **Check boxes and radios** are
+  drawn (`input[type=checkbox]`): a rounded square or circle that fills with the accent when on. **File choosers** use the secondary
+  button for their Choose File.
+- **A settings row** (`.setrow`): what it does in medium weight with one line of help under it at the left, its control (a pop-up,
+  a switch of checkboxes) at the right, a hairline between rows. Use it for any page of options (Sweeps uses it); never a label,
+  a control and a paragraph stacked loose in a panel. The sweeps list is the same idea (`.swr`): the name and its counts at the
+  left; two pop-ups, Review (secondary) and Retire (plain) at the right.
+- **A row's hover bar** is icon buttons of one size and one ink (priority, open full page, move on, open), each with a tooltip and an
+  `aria-label`. Never text glyphs such as ⧉ ✎ ↪.
 - **Icons:** one 16-pt line icon set. No emoji in the interface. Emoji in the user's own content are fine.
   An icon-only button always has a tooltip and an `aria-label`.
 - **Segmented control:** one style (gray track, raised selected segment). Use for 2–4 mutually exclusive views.
@@ -465,7 +505,20 @@ All defined at the top of the stylesheet in `index.html`. Components use tokens 
   The interface never changes font. The one exception is the logo wordmark and tagline, which use `--font-title`.
 - **Space:** 4, 8, 12, 16, 24, 32, 48 (`--s1` to `--s7`).
 - **Shape and depth:** `--r1` chips, `--r2` controls, `--r3` cards and rows, `--r4` sheets; `--sh1` raised,
-  `--sh2` popovers and sheets; `--edge` for outlines. These come from the Surface setting.
+  `--sh2` popovers and sheets; `--edge` for outlines; `--card-bd` for a card's outline (none on Soft, where a hairline in the
+  shadow does it). These come from the Surface setting.
+- **Finish:** `--btn --btn-hover` (button and pop-up fills, tinted by the accent), `--gloss` (the top highlight on a primary
+  button), `--glass --blur` (frosted menus and the toolbar), `--ease` (the one easing curve), `--chev --tick` (drawn marks).
+
+## Depth
+
+- **Pages made of cards** (Today, the Inbox, Data, Sweeps, Notes: anything whose content is panels or cards) sit on the canvas, a
+  step darker than the cards, so the cards read as raised. Pages that are a list (Tasks, People) stay on the white surface.
+  `#main` decides, with `:has()`, through `--page`. The toolbar is frosted glass over whatever scrolls under it.
+- **Menus, pickers and the toast** are frosted glass (a menu inside the toolbar is solid, since glass in glass shows nothing).
+- **One shadow per height:** `--sh1` for a card, `--sh2` for something that floats. Never a one-off shadow.
+- **Motion** is short (about 150 ms, `--ease`) and only says "this changed": a press, a hover, a menu opening. `prefers-reduced-motion`
+  turns all of it off.
 
 ## Appearance settings
 
@@ -483,6 +536,9 @@ Surface, Default density.
   Default comes from the theme.
 - **Density:** Comfortable or Compact, switched from the toolbar, remembered per list. Changes row padding and
   whether metadata sits beside the title. Never text size, icons or control positions.
+- **Theme and Accent show in the controls.** Secondary buttons, pop-ups, the current page in the sidebar and tinted chips all take a
+  little of the accent (`--btn`), so changing either is visible everywhere, not only on the one primary button. Surface decides
+  whether cards have a shadow (Soft), a hairline (Paper) or a firm outline (Crisp).
 - **No appearance setting may change layout, spacing, control size, icon shapes or where controls sit.**
 
 ## Brand
