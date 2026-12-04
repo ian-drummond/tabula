@@ -4,6 +4,7 @@ The one living status file. Rewrite at the end of every session that changes cod
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
+- **Planned 2026-12-04 (owner: how should dictating a note about my day work?):** `docs/product/plan-dictation-capture.md` is a proposal only, no code. Finding: the AI reader returns people but never organizations, and a note with a new person is held back from auto-add with no way to create them in place. Waiting on the owner to choose pieces (suggested first slice: organizations and person details, a "From this note" card, Recent captures).
 - **Built 2026-12-04, after round four (owner: improve the capture screen):** the Capture sheet is a capsule switch (with kind emoji), one
   text area and one toolbar (attach, link, Day, Sphere, … options menu, Save and Process, Save Only as a link); the parser no longer
   takes "Thursday" after a name as part of the person's name. Checked in demo mode (desktop and phone); the demo's AI is a stub, so
