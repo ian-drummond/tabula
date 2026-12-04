@@ -27,6 +27,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Start dates in the Month and Year calendars, the Due today list and filters (today they use the due day only).
 - Editing overhaul, the rest: organizations (fold Set Type… and Rename… into an Edit on the page), events as objects, and the people-review form using the same fields as the person edit mode. Warn before leaving a page with unsaved edits. Approximate "About" (circa) for organization dates.
 - Today blocks: more block types (people to see, meetings summary, priorities), three-column width, saving the block layout to the account instead of the device,.
+- Kind emoji leftovers (2026-12-04): the sidebar and task rows keep line icons and the check circle on purpose; kind tiles in the search results, the Week and Year pages and the Timeline layout.
 - Style review of the rest of the app against the new "Icons over buttons" rule (Images and the person page still have labelled buttons; Collections done 2026-12-02; some pages still use emoji such as the people-type pills).
 - Phone: the Inbox's quick fields as a proper half sheet; Notes and the note editor on a phone; spoken replies (owner said maybe later); reminders and notifications (needs the installed app).
 - Fuzzy dates in more places: daily log pages and filters still treat an approximate date as its middle day; sorting by exact time ignores them.
@@ -70,6 +71,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Views and pins (2026-12-03), on the live data and in Safari: Library › All items, Filter, add two rules, Match any, Save as a View, reload
   and open it from Views; pin a person from their … menu, a task by dragging its row onto the sidebar, a collection from its … menu;
   drag to reorder; × and Undo; Library › Tags › Spheres still reachable. Today: the day stepper and swiping the day on the iPhone.
+- Round two of the finish (2026-12-04), in Safari and on the iPhone: capsule buttons and the Month icon toggles, today's badge on a month page, Guess Main Events then Confirm one and Not main the rest (the guess bar should vanish without Clear), kind tiles in Inbox and Today, a theme's own accent under Settings › Appearance › Accent › Theme (pick Theme if you had chosen Blue).
 - Restore test of a backup into a fresh Supabase project (after 1.1).
 - Sign-in links on a Vercel preview build.
 - Collections on the live data (2026-12-02): Select Collections, merge two (both ways), drag one onto another, Undo; Select

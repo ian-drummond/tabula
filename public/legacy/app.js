@@ -460,12 +460,16 @@ const SVGI={
  note:'<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.8h7.2L16 6.6V16a1.4 1.4 0 0 1-1.4 1.4H5A1.4 1.4 0 0 1 3.6 16V4.2A1.4 1.4 0 0 1 5 2.8z"/><path d="M12 2.8v4h4M6.5 10h7M6.5 13h5"/></svg>',
  doc:'<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.8h7.2L16 6.6V16a1.4 1.4 0 0 1-1.4 1.4H5A1.4 1.4 0 0 1 3.6 16V4.2A1.4 1.4 0 0 1 5 2.8z"/><path d="M12 2.8v4h4M7.5 14l5-5M8.5 9h4v4"/></svg>'
 };
+/* What kind of thing an item is, as an emoji on a tinted tile (owner, 2026-12-04: "make tasks and events and what not emoji, and more
+   clearly differentiate them"). One place decides it: rows, Inbox cards, Today's blocks and an item's own page all read these. A
+   task's own mark on a row stays its check circle, which also completes it. kindKey: task, event, meeting, note or document. */
+const KIND_EMO={task:"✅",event:"🗓️",meeting:"🤝",note:"📝",document:"📄"},KIND_WORD={task:"Task",event:"Event",meeting:"Meeting",note:"Note",document:"Document"};
+const kindKey=it=>{const k=it.kind||"task";return k==="event"&&(it.sub==="meeting"||it.transcript||it.summary)?"meeting":k};
+const kindTile=(key,cls)=>`<span class="ktile k-${key}${cls?" "+cls:""}" aria-hidden="true">${KIND_EMO[key]||"📝"}</span>`;
 function leadIcon(it){
-  const k=it.kind||"task",st=it.status||"open";
+  const k=it.kind||"task",st=it.status||"open",kk=kindKey(it);
   if(k==="task"){const dn=st==="done";return`<span class="chk ${st}" data-act="cycle" data-tip="${dn?"Mark not done":"Mark complete"}" role="button" aria-label="${dn?"Mark not done":"Mark complete"}">${dn?"✓":st==="dropped"?"–":""}</span>`}
-  if(k==="event")return`<span class="gl ev" data-act="edit" title="${it.sub==="meeting"?"Meeting":"Event"}${it.main?" · main event":""}">${it.main?SVGI.calMain:it.sub==="meeting"?SVGI.ppl:SVGI.cal}</span>`;
-  if(k==="document")return`<span class="gl nt" data-act="edit" title="Document">${SVGI.doc}</span>`;
-  return`<span class="gl nt" data-act="edit" title="Note">${SVGI.note}</span>`}
+  return`<span class="gl kl" data-act="edit" title="${KIND_WORD[kk]||"Note"}${it.main?" · main event":""}">${kindTile(kk,it.main?"main":"")}</span>`}
 /* a document's link, as a small chip that opens it in a new tab (src/documents.ts); nothing for other kinds or a document with no link */
 function docChip(it){if(it.kind!=="document")return"";const u=window.tabulaDocuments.docUrl(it);
   if(u){const l=(it.doc&&it.doc.label)||"Link";return`<a class="cb" href="${esc(u)}" target="_blank" rel="noopener" title="Open the ${esc(l)}">${esc(l)}</a>`}
@@ -1335,7 +1339,13 @@ async function bulkMain(items,fn,msg){
   const snap=items.map(it=>({it,main:it.main,mainGuess:it.mainGuess,mainNo:it.mainNo,shortTitle:it.shortTitle}));
   items.forEach(fn);
   items.forEach(e=>{if(e.main&&e.kind==="event"&&!(e.shortTitle||"").trim())e.shortTitle=autoShort(e)});
-  await saveMany(items);
+  /* a guess that can no longer be confirmed goes with the change that made it moot: once a day has its two main events, its other
+     guesses are dropped, so a day you have settled never leaves a guess behind for the Clear button */
+  const mains=new Map();V().filter(i=>i.kind==="event"&&i.main).forEach(i=>mains.set(i.date,(mains.get(i.date)||0)+1));
+  const extra=V().filter(e=>e.kind==="event"&&e.mainGuess&&!e.main&&!items.includes(e)&&(mains.get(e.date)||0)>=MAIN_CAP);
+  extra.forEach(e=>{snap.push({it:e,main:e.main,mainGuess:e.mainGuess,mainNo:e.mainNo,shortTitle:e.shortTitle});e.mainGuess=false});
+  const all=[...items,...extra];
+  await saveMany(all);
   toastUndo(msg,async()=>{snap.forEach(s=>{["main","mainGuess","mainNo","shortTitle"].forEach(k=>{if(s[k]===undefined)delete s.it[k];else s.it[k]=s[k]})});await saveMany(snap.map(s=>s.it))});
 }
 async function mainAct(it,mode){
@@ -1344,7 +1354,10 @@ async function mainAct(it,mode){
     if(n>=MAIN_CAP){toast("A day can have two main events at most. Remove one first.");return}
   }
   const msg={on:"Main event set",ok:"Main event confirmed",off:"Removed from main events",no:"Guess dismissed"}[mode]||"Updated";
-  await bulkMain([it],e=>{
+  /* the same event on two calendars shows once (dedupeShow); the copy you can't see must not keep a guess alive */
+  const twins=V().filter(i=>i.kind==="event"&&i.id!==it.id&&i.date===it.date&&sameEv(i.text,it.text)&&(i.mainGuess||i.main));
+  await bulkMain([it,...twins],e=>{
+    if(e!==it){e.mainGuess=false;if(mode==="on"||mode==="ok")e.main=false;return}
     if(mode==="on"||mode==="ok"){e.main=true;e.mainGuess=false;delete e.mainNo}
     else if(mode==="off"){e.main=false;e.mainGuess=false}
     else{e.main=false;e.mainGuess=false;e.mainNo=true}
@@ -1420,10 +1433,10 @@ function pageMonth(){
   const prev=ymd(new Date(y,m-2,1)).slice(0,7),next=ymd(new Date(y,m,1)).slice(0,7);
   const mi=dedupeShow(V().filter(i=>monthOf(i.date)===ym&&!isFuzzy(i))),byD=new Map();const apxM=dedupeShow(V().filter(i=>monthOf(i.date)===ym&&(i.datePrec==="month"||i.datePrec==="week")));
   mi.forEach(i=>{if(!byD.has(i.date))byD.set(i.date,[]);byD.get(i.date).push(i)});
-  const evM=mi.filter(i=>i.kind==="event"),mC=evM.filter(i=>i.main),mG=evM.filter(i=>!i.main&&i.mainGuess);
+  const evM=mi.filter(i=>i.kind==="event"),mC=evM.filter(i=>i.main),mG=evM.filter(i=>!i.main&&i.mainGuess&&!i.mainNo);
   const nOpen=mi.filter(i=>i.kind==="task"&&isOpen(i)).length,nDone=mi.filter(i=>i.kind==="task"&&i.status==="done"&&!heldDone(i)).length,nNote=mi.filter(i=>i.kind==="note").length;
   const box=(n,l)=>`<div class="msb"><b>${n}</b><span>${l}</span></div>`;
-  let h=`<div class="row"><a href="#month:${prev}"><button>‹</button></a><b class="t-head" >${MON[m-1]} ${y}</b><a href="#month:${next}"><button>›</button></a>${ym===monthOf(today())?`<span class="chip chip-acc" >This month</span>`:`<a href="#month:${monthOf(today())}"><button>This month</button></a>`}<a href="#year:${y}">${y} Yearly log</a><span class="sp"></span><button data-act="mevall" title="Show or hide the full list of events for every day">${S.mevAll?"Collapse all events":"Expand all events"}</button><button data-act="mall" title="Show or hide every item (tasks, notes) under each day">${S.mallOpen?"Hide day details":"Show day details"}</button></div>`;
+  let h=`<div class="row"><a href="#month:${prev}"><button>‹</button></a><b class="t-head" >${MON[m-1]} ${y}</b><a href="#month:${next}"><button>›</button></a>${ym===monthOf(today())?`<span class="chip chip-acc" >This month</span>`:`<a href="#month:${monthOf(today())}"><button>This month</button></a>`}<a href="#year:${y}">${y} Yearly log</a><span class="sp"></span><button class="tbi" data-act="mevall" aria-pressed="${!!S.mevAll}" title="${S.mevAll?"Collapse all events":"Expand all events"}" aria-label="${S.mevAll?"Collapse all events":"Expand all events"}">${ic("expand")}</button><button class="tbi" data-act="mall" aria-pressed="${!!S.mallOpen}" title="${S.mallOpen?"Hide day details":"Show day details"}" aria-label="${S.mallOpen?"Hide day details":"Show day details"}">${ic("viewopts")}</button></div>`;
   h+=`<div class="msum">${box(evM.length,"events")}${box(mC.length,"main events"+(mG.length?" · "+mG.length+" ✨ guessed":""))}${box(nOpen,"open tasks")}${box(nDone,"tasks done")}${box(nNote,"notes")}${box(mi.length,"items in all")}<span class="sp"></span><div class="act"><button class="lnk" data-act="mguess" data-ym="${ym}" title="Suggest one or two main events per day, only where something stands out">✨ Guess main events</button>${mG.length?`<button data-act="mconfall" data-ym="${ym}">✓ Confirm ${mG.length} guessed</button><button data-act="mclr" data-ym="${ym}">Clear guesses</button>`:""}</div></div>`;
   h+=`<p class="mute" style="margin:2px 0 8px">Main events are the one or two things that define a day. Click ☆ on an event, right-click it, or drag it between the Main and All columns. A ✨ is a guess until you confirm it.</p>`;
   h+=`<div class="mg mgh"><div></div><div>★ Main event(s)</div><div>All events</div><div style="text-align:right">Day summary</div></div>`;
@@ -3277,7 +3290,8 @@ function layoutBlocks(c){
   const{evs,evsAll,tasks,done,notes,days,evHtml,wideEv,wideTk,addBtn,addRow,ctl}=c,D=dash(),t=today();
   const ctlb=id=>`<button class="tbi" data-act="blksize" data-id="${id}" title="${(D.blocks.find(x=>x.id===id)||{}).w===2?"Make narrower":"Make wider"}" aria-label="Resize ${DASH_BLOCKS[id]}">${ic("resize")}</button><button class="tbi" data-act="blkmin" data-id="${id}" title="Minimize to the bottom" aria-label="Minimize ${DASH_BLOCKS[id]}">${ic("minimize")}</button>`;
   const grip=k=>`<span class="grip" draggable="true" tabindex="0" role="button" data-sec="${k}" title="Drag to rearrange (or use the arrow keys)" aria-label="Rearrange ${DASH_BLOCKS[k]}">${ic("grip")}</span>`;
-  const head=(k,title,n,extra)=>`<h2>${grip(k)}${title} <span class="c">${n}</span><span class="sp"></span>${extra||""}${ctlb(k)}</h2>`;
+  const BK={events:"event",tasks:"task",notes:"note"};
+  const head=(k,title,n,extra)=>`<h2>${grip(k)}${BK[k]?kindTile(BK[k],"sm")+" ":""}${title} <span class="c">${n}</span><span class="sp"></span>${extra||""}${ctlb(k)}</h2>`;
   let nh="";if(notes.length){bySphere(notes).forEach((arr,s)=>{if(arr.length)nh+=`<div class="sub">${sphLabel(s)} · ${arr.length}</div>`+arr.map(i=>itemRow(i,{showDate:S.range!=="day"})).join("")})}
   const box=(n,l)=>`<div class="msb"><b>${n}</b><span>${l}</span></div>`;
   const atnT=S.range==="day"?attnTiles():[];
@@ -3510,7 +3524,7 @@ function propCard(p,sel,inCard){const it=p.item,k=it.kind||"note",open=S.pOpen==
    </div>`:"";
   const acts=`<div class="pc-acts"><button class="pri" data-act="pacc" title="Add it">${ic("check")}<span>Confirm</span></button>${k==="task"?`<button data-act="pdone" title="Log it as a task you already did">${ic("selbox")}<span>Already Done</span></button>`:""}<button data-act="pmerge" title="Add this to something you already have">${ic("swap")}<span>Merge Into…</span></button><span class="mwrap"><button data-act="imenu" aria-haspopup="menu" title="Hide it until later">${ic("clock")}<span>Snooze</span> ${ic("chevd")}</button><div class="menu imenu" role="menu"><button data-act="psnzgo" data-v="tom" role="menuitem">Until Tomorrow</button><button data-act="psnzgo" data-v="mon" role="menuitem">Until Next Monday</button><button data-act="psnzgo" data-v="wk" role="menuitem">For a Week</button></div></span><span class="mwrap"><button data-act="imenu" aria-haspopup="menu" title="Dismiss, with a reason that teaches the next sweep">${ic("close")}<span>Dismiss</span> ${ic("chevd")}</button><div class="menu imenu" role="menu"><button data-act="prej" role="menuitem">Dismiss</button><hr>${PDISMISS.map(([v,l])=>`<button data-act="prejr" data-v="${v}" role="menuitem">${l}</button>`).join("")}<hr><button data-act="prejign" role="menuitem" class="red">Never Suggest This Again</button></div></span><span class="sp"></span><button class="lnk" data-act="pedit" title="Open the full editor">Edit…</button></div>`;
   return`<article class="ibcard${sel[p.id]?" picked":""}${open?" open":""}${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}" data-g="${esc(propGroup(p))}">
-   <div class="pc-top"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><span class="chip pc-kind">${esc(({task:"Task",event:"Event",note:"Note"})[k])}</span><span class="pc-title" data-act="pdet" title="Edit details">${esc(k==="event"&&it.time?c.t:it.text)}</span>${conf?`<span class="pc-conf ${conf.toLowerCase()}" title="How sure the AI is">${conf}</span>`:""}</div>
+   <div class="pc-top"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><span class="kchip pc-kind k-${k}" title="${esc(({task:"Task",event:"Event",note:"Note"})[k])}">${kindTile(k)}${esc(({task:"Task",event:"Event",note:"Note"})[k])}</span><span class="pc-title" data-act="pdet" title="Edit details">${esc(k==="event"&&it.time?c.t:it.text)}</span>${conf?`<span class="pc-conf ${conf.toLowerCase()}" title="How sure the AI is">${conf}</span>`:""}</div>
    ${p.reason&&!(inCard&&/^Read by AI|^From your capture/i.test(p.reason))?`<div class="pc-why"><b>Why it's here:</b> ${esc(p.reason)}${/[.!?”"]$/.test(p.reason)?"":"."}${p.sphereWhy&&p.sphereWhy.length?` <span class="mute">Sphere from ${esc(p.sphereWhy.join(", "))}.</span>`:""}</div>`:""}
    ${inCard?"":`<div class="pc-src"><span class="sum-lab">Source:</span>${propSrc(p)}${p.created?`<span class="mute dsm">Found ${esc(agoText(p.created))}</span>`:""}</div>`}
    ${p.quote&&!inCard?`<blockquote class="pc-quote">${esc(p.quote)}</blockquote>`:""}
@@ -3577,7 +3591,7 @@ function pageReview(){
     const groups=new Map();["Calendar","Email","Sweeps and other","Suggested changes"].forEach(g=>groups.set(g,[]));rest.forEach(p=>groups.get(propGroup(p)).push(p));
     groups.forEach((a,g)=>{if(!a.length)return;h+=gHead(g,a.length);if(!shut.has(g))h+=a.map(card).join("")});
     return fin(h)}
-  if(grouped){const byd=new Map();ps.forEach(p=>{const k=p.date||"—";if(!byd.has(k))byd.set(k,[]);byd.get(k).push(p)});const dayCards=a=>{let o="";const used=new Set();[["Events","event"],["Tasks","task"],["Notes","note"]].forEach(([l,k])=>{const arr=a.filter(q=>q.kind==="add"&&q.item&&(q.item.kind||"note")===k);if(!arr.length)return;arr.forEach(q=>used.add(q.id));o+=`<div class="panel"><h2>${l} <span class="c">${arr.length}</span></h2>${arr.map(card).join("")}</div>`});return o+a.filter(q=>!used.has(q.id)).map(card).join("")};
+  if(grouped){const byd=new Map();ps.forEach(p=>{const k=p.date||"—";if(!byd.has(k))byd.set(k,[]);byd.get(k).push(p)});const dayCards=a=>{let o="";const used=new Set();[["Events","event"],["Tasks","task"],["Notes","note"]].forEach(([l,k])=>{const arr=a.filter(q=>q.kind==="add"&&q.item&&(q.item.kind||"note")===k);if(!arr.length)return;arr.forEach(q=>used.add(q.id));o+=`<div class="panel"><h2>${kindTile(k,"sm")} ${l} <span class="c">${arr.length}</span></h2>${arr.map(card).join("")}</div>`});return o+a.filter(q=>!used.has(q.id)).map(card).join("")};
     byd.forEach((a,d)=>{h+=`<div class="gt">${esc(d==="—"?d:dlabel(d))} <span class="c">${a.length}</span></div>`+dayCards(a)})}
   else h+=ps.map(card).join("");
   return fin(h);
@@ -3855,7 +3869,7 @@ function paintInsp(force){
   let html="",mode="";
   if(isDocView()&&S.pp){const x=itemById(S.arg);if(x&&!(x.sensitive&&!S.reveal[x.id])){mode="props";html=`<div class="insp-h"><span class="insp-k">Details</span><span class="sp"></span><button class="tbi" data-act="pp" title="Hide details (⌘I)" aria-label="Hide details">${ic("close")}</button></div><div class="insp-b">${expHtml(x,{panel:1})}</div>`}}
   else if(S.view==="tags"&&S.tgCur&&tagCat().byId.has(S.tgCur)){mode="tag";html=tgDetails(tagCat().byId.get(S.tgCur),tagCat())}
-  else if(S.sel){const x=itemById(S.sel);if(x&&!x.archivedAt){mode="task";html=`<div class="insp-h"><span class="insp-k">${ic("tasks")}${kindName(x)}</span><span class="sp"></span><button class="tbi" data-act="openfull" data-id="${esc(x.id)}" title="Open full page (⌘↩)" aria-label="Open full page">${ic("expand")}</button>${itemMenu(x)}<button class="tbi" data-act="inspclose" title="Close (Esc)" aria-label="Close">${ic("close")}</button></div><div class="insp-b">${expHtml(x,{insp:1})}</div>`}else S.sel=null}
+  else if(S.sel){const x=itemById(S.sel);if(x&&!x.archivedAt){mode="task";html=`<div class="insp-h"><span class="insp-k"><span class="kchip k-${kindKey(x)}">${kindTile(kindKey(x))}${kindName(x)}</span></span><span class="sp"></span><button class="tbi" data-act="openfull" data-id="${esc(x.id)}" title="Open full page (⌘↩)" aria-label="Open full page">${ic("expand")}</button>${itemMenu(x)}<button class="tbi" data-act="inspclose" title="Close (Esc)" aria-label="Close">${ic("close")}</button></div><div class="insp-b">${expHtml(x,{insp:1})}</div>`}else S.sel=null}
   p.dataset.mode=mode;
   if(!html){p.innerHTML="";p.hidden=true;document.body.classList.remove("insp-on");return}
   const st=p.scrollTop;p.innerHTML=html;p.hidden=false;document.body.classList.add("insp-on");p.scrollTop=st;growTitles(p);
@@ -3913,7 +3927,7 @@ function paintTop0(){
   /* Toolbar order (docs/DESIGN.md): back/forward, title, calendar range, More, New. Density lives in More. */
   {const c=document.getElementById("content");if(c){c.dataset.w=S.pw||"m";c.dataset.density=dens();c.dataset.dash=dash().small?"small":""}}
   const pw=S.pw||"m",dc=dens()==="compact";
-  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("back")}</button>`}<h1>${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edOn()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edOn()?`<button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Done</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
+  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("back")}</button>`}<h1>${(S.view==="event"||S.view==="obj")&&itemById(S.arg)?kindTile(kindKey(itemById(S.arg)),"lg")+" ":""}${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edOn()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edOn()?`<button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Done</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
