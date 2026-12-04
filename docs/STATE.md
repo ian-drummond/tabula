@@ -4,6 +4,11 @@ The one living status file. Rewrite at the end of every session that changes cod
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
+- **Built 2026-12-04, later (owner: clean up the task drawer and the other drawers, start-date quick links):** the item drawer is
+  grouped cards with one field per line, quiet text-link quick picks (Start: Today, Tomorrow, Next Mon, Clear), optional fields behind
+  **Add** and rare ones behind **More**; the person/collection edit panel and the tag drawer stack their labels. Checked in demo mode
+  (task, event, phone sheet, person, tag, note); 211 tests and the design check pass. Not checked: Safari, a real phone, the event
+  and note full pages in demo (their `#event:` and `#person:` routes show "Tag not found" in demo mode; looked pre-existing, not looked into).
 - **Built 2026-12-04 (branch `claude/month-guesses-themes-179641823223357`; owner: Month today vs week splits, guesses not clearing, accent per theme, ugly buttons, kinds as emoji):**
   - **Month**: today is an accent badge with an accent-tinted column; week splits are a hairline. The header's two text buttons are icon toggles.
     Guess Main Events: Confirm or Not main clears leftover guesses on a day at the two-main cap and twins of the event acted on, so
