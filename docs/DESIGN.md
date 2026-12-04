@@ -479,7 +479,11 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   lines. It has Open, Change (search and swap) and Remove link icons with tooltips.
 - Text boxes for notes and descriptions stay big: they grow with the text and never shrink.
 - **Capture autosaves.** Closing it (Close, ×, Escape or a tap outside) keeps the text as a draft; Drafts in Capture's header lists
-  them. Enter adds a new line; ⌘↩ or Ctrl+↩ saves (an "Enter to Submit" checkbox switches this). Buttons: Save and Process, Save Only.
+  them. Enter adds a new line; ⌘↩ or Ctrl+↩ saves ("Enter to Submit" in the options menu switches this).
+- **The Capture sheet** (2026-12-04): Capture | Ask at the top, then a capsule switch for what it is (✨ Auto, ✅ Task, 🗓️ Event, 📝 Note), one
+  soft text area, one quiet hint line (the quick-add preview chips replace it when they apply), then a single toolbar: dictate (when
+  available), attach, link, Day, Sphere and a … menu (Format and Light Edit, Enter to Submit) on the left, **Save and Process** (the one
+  primary) with **Save Only** as a text link on the right. No Close button: × keeps the text as a draft. Attached files show as chips above the toolbar.
 - The ✨ menu starts with **Format and light edit**; the Settings menu has **Capture…**, where formatting every capture is on by default.
 
 ## Dropdowns, menus and pickers

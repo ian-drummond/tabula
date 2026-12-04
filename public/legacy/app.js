@@ -46,6 +46,7 @@ const ICON={
  chevd:'<path d="m4 6 4 4 4-4"/>',
  mic:'<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.6a4.5 4.5 0 0 0 9 0M8 12.1v2.1"/>'
 };
+Object.assign(ICON,{clip:'<path d="M12.6 7.6 8 12.2a3.1 3.1 0 0 1-4.4-4.4l5-5a2.1 2.1 0 0 1 3 3l-5 5a1 1 0 0 1-1.5-1.4l4.4-4.4"/>',chain:'<path d="M6.8 9.2a2.3 2.3 0 0 0 3.2 0l2.4-2.4a2.3 2.3 0 0 0-3.2-3.2l-.8.8M9.2 6.8a2.3 2.3 0 0 0-3.2 0L3.6 9.2a2.3 2.3 0 0 0 3.2 3.2l.8-.8"/>'});
 Object.assign(ICON,{pin:'<path d="M6 2.5h4l-.6 4.2 2.1 2H4.5l2.1-2z"/><path d="M8 8.7v4.8"/>',search:'<circle cx="7" cy="7" r="4.3"/><path d="m10.3 10.3 3.2 3.2"/>',chev2:'<path d="m3.5 4 4 4-4 4M8.5 4l4 4-4 4"/>',edit:'<path d="M2.5 13.5l.7-3.1L10.9 2.7a1.6 1.6 0 0 1 2.3 2.3L5.6 12.8z"/><path d="M9.6 4l2.4 2.4"/>',migrate:'<path d="M3 12.5V9.5a3 3 0 0 1 3-3h7M10 3.5l3 3-3 3"/>',clock:'<circle cx="8" cy="8.5" r="5.3"/><path d="M8 5.8v2.9l1.9 1.2"/>',tag:'<path d="M2.5 3.2v4.1l6.2 6.2a1 1 0 0 0 1.4 0l3.4-3.4a1 1 0 0 0 0-1.4L7.3 2.5H3.2a.7.7 0 0 0-.7.7z"/><circle cx="5.4" cy="5.4" r="1"/>',selbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/>',swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2 4h3.5M8.5 4H14M2 8h7.5M12.5 8H14M2 12h1.5M6.5 12H14"/><circle cx="7" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
 function ic(n,c){return`<svg class="ic${c?" "+c:""}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]||""}</svg>`}
 function sphLabel(sp){return`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>${esc(sphName(sp))}`}
@@ -877,7 +878,8 @@ function smartParse(txt,preset,hint){
   else{kind="note";why="it describes something and I found no action or date to act on"}
   if(!preset){const L=learnedKind(t,kind);if(L){kind=L.kind;why=L.why}}
   const unknown=[];const m=t.matchAll(/\b(?:w\/|with|and)\s+([A-Z][a-z]{2,}(?:\s[A-Z][a-z]+)?)/g);
-  for(const x of m){const nm=x[1];if(!S.people.some(p=>p.name.toLowerCase().startsWith(nm.split(" ")[0].toLowerCase())||(p.akas||[]).some(a=>a.toLowerCase()===nm.toLowerCase())))unknown.push(nm)}
+  /* "Lunch with Jen Thursday": a day or month word after the name is not part of it */
+  for(const x of m){const nm=x[1].replace(/\s(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Today|Tomorrow|Tonight|Noon|Next|This)[a-z]*$/,"");if(!S.people.some(p=>p.name.toLowerCase().startsWith(nm.split(" ")[0].toLowerCase())||(p.akas||[]).some(a=>a.toLowerCase()===nm.toLowerCase())))unknown.push(nm)}
   const colls=[];S.colls.forEach(c=>{if(new RegExp("\\b"+reEsc(c.name)+"\\b","i").test(t))colls.push(c.id)});
   TG.keywordTags(t,tagCat(),TG.ROOT_COLLS).forEach(id=>{const x=tagCat().byId.get(id);if(x&&x.legacy&&x.legacy.coll&&!colls.includes(id))colls.push(id)});
   /* the people named decide first: their tags (or, until tagged, their area), Personal only when nothing more specific */
@@ -6012,7 +6014,7 @@ function wireDict(){
     :code==="network"?"Dictation needs a connection. Your words so far are kept."
     :code==="language-not-supported"?"Dictation doesn't support this language."
     :"Dictation stopped ("+code+"). Your words so far are kept.";toast(m,8000)});
-  S.dict.onState(({state})=>{const u=S.capUi;if(!u)return;u.rec=state==="listening";const m=g("cap_m");if(m){m.classList.toggle("live",u.rec);m.innerHTML=u.rec?"Stop":ic("mic")+" Dictate"}if(!u.rec){const l=g("cap_l");if(l)l.textContent=""}});
+  S.dict.onState(({state})=>{const u=S.capUi;if(!u)return;u.rec=state==="listening";const m=g("cap_m");if(m){m.classList.toggle("live",u.rec);m.innerHTML=u.rec?ic("mic")+"<span>Stop</span>":ic("mic");const lb=u.rec?"Stop dictating":"Dictate";m.title=lb;m.setAttribute("aria-label",lb)}if(!u.rec){const l=g("cap_l");if(l)l.textContent=""}});
 }
 /* ---------- capture drafts: every capture autosaves; several can wait; they follow you between devices ----------
    Stored as records in the "drafts" collection, with a copy on the device (bj_drafts) for when there is no signal.
@@ -6071,21 +6073,26 @@ function openNew(kind,day,draftId){
   if(D.status==="waiting")delete D.status;
   let pill=D.pill==="journal"?"auto":(D.pill||"auto");
   /* no "Journal entry" type: a long entry is a note, filed in the built-in Journal collection (decision 2026-12-01) */
-  const P=[["auto","Auto"],["task","Task"],["event","Event"],["note","Note"]];
+  const P=[["auto","Auto","✨"],["task","Task",KIND_EMO.task],["event","Event",KIND_EMO.event],["note","Note",KIND_EMO.note]];
   const PH={auto:"Type or dictate anything.\n\nA short line (“Starbucks 7–12 with Jen”) becomes a task, event or note. A longer entry is saved whole as a note in your Journal collection, then processed into events, tasks and notes.",task:"A task, due date, people…",event:"Event, date and time, people…",note:"A note or idea. Markdown works: - bullets, 1. numbers, ## headings."};
   openModal(`<div class="row" style="margin-bottom:6px;gap:var(--s3)"><div class="seg capask"><button type="button" class="on" aria-pressed="true">Capture</button><button type="button" data-act="toask">Ask</button></div><span class="sp"></span>${draftBtn(D.id)}<button type="button" id="cap_x" class="lnk" aria-label="Close and keep as a draft">${ic("close")}</button></div>
-  <div class="cap-pills" id="cap_p">${P.map(([v,l])=>`<button type="button" data-p="${v}" class="${pill===v?"on":""}">${l}</button>`).join("")}</div>
+  <div class="seg capkind" id="cap_p" role="radiogroup" aria-label="What this is">${P.map(([v,l,e])=>`<button type="button" data-p="${v}" role="radio" aria-checked="${pill===v}" class="${pill===v?"on":""}"><span aria-hidden="true">${e}</span> ${l}</button>`).join("")}</div>
   <textarea id="cap_t" placeholder="${esc(PH[pill])}" autocomplete="off"></textarea>
   <div class="cap-live" id="cap_l"></div><div class="qapv" id="cap_pv" aria-live="polite"></div>
-  <div class="row" style="gap:var(--s3);flex-wrap:wrap"><label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)"><input type="checkbox" id="cap_fmt" ${capFmtOn()?"checked":""}> Format and light edit</label><label class="cap-hint" style="display:inline-flex;align-items:center;gap:var(--s1)" title="Off: Enter adds a new line, and ⌘↩ or Ctrl+↩ saves. On: Enter saves, and Shift+Enter adds a new line."><input type="checkbox" id="cap_ent" ${capEnterOn()?"checked":""}> Enter to Submit</label></div>
-  <div class="row cap-files" id="cap_f" style="gap:var(--s2);flex-wrap:wrap;margin:4px 0"></div>
-  <div class="cap-bar">${S.dict?`<button type="button" id="cap_m" class="cap-mic">${ic("mic")} Dictate</button>`:""}<span class="cap-hint" id="cap_h"></span><span class="sp"></span><span class="cap-hint" id="cap_n"></span></div>
-  <div class="row cap-go"><button class="pri" id="cap_ok">Add</button><button type="button" id="cap_raw" title="Save the text exactly as a note, without processing it">Save Only</button><span class="sp"></span><button type="button" id="cap_c">Close</button></div>
-  <div class="cap-opts"><label>Day</label><input type="date" id="n_d" value="${esc(D.day||d0)}"><label>Sphere</label><select id="n_s"><option value="">Pick automatically</option>${SPHERES.map(x=>`<option ${D.sphereSet&&D.sphere===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div>`,1);
+  <div class="cap-meta"><span class="cap-hint" id="cap_h"></span><span class="sp"></span><span class="cap-hint" id="cap_n"></span></div>
+  <div class="cap-files" id="cap_f"></div>
+  <div class="cap-tool">
+   <div class="cap-tl">${S.dict?`<button type="button" id="cap_m" class="tbi cap-mic" title="Dictate" aria-label="Dictate">${ic("mic")}</button>`:""}${attachMode()!=="link"?`<button type="button" id="cap_att" class="tbi" title="Attach a file" aria-label="Attach a file">${ic("clip")}</button><input type="file" id="cap_fi" multiple hidden>`:""}<button type="button" id="cap_lk" class="tbi" title="Add a link" aria-label="Add a link">${ic("chain")}</button>
+    <span class="cap-opt"><span>Day</span><input type="date" id="n_d" aria-label="Day" value="${esc(D.day||d0)}"></span>
+    <span class="cap-opt"><span>Sphere</span><select id="n_s" aria-label="Sphere"><option value="">Auto</option>${SPHERES.map(x=>`<option ${D.sphereSet&&D.sphere===x?"selected":""}>${esc(x)}</option>`).join("")}</select></span>
+    <span class="mwrap"><button type="button" class="tbi" data-act="imenu" aria-haspopup="menu" title="Capture options" aria-label="Capture options">${ic("more")}</button><div class="menu imenu cap-menu" role="menu"><button type="button" id="cap_fmt" role="menuitemcheckbox" aria-checked="${capFmtOn()}">${ic("check","mic")}<span>Format and Light Edit</span></button><button type="button" id="cap_ent" role="menuitemcheckbox" aria-checked="${capEnterOn()}" title="Off: Enter adds a new line, and ⌘↩ or Ctrl+↩ saves. On: Enter saves, and Shift+Enter adds a new line.">${ic("check","mic")}<span>Enter to Submit</span></button></div></span></div>
+   <div class="cap-go"><button type="button" id="cap_raw" class="lnk" title="Save the text exactly as a note, without processing it">Save Only</button><button class="pri" id="cap_ok">Add</button></div>
+  </div>`,1);
   g("mbox").classList.add("capbox");
   S.capDraft=D;
-  g("cap_fmt").onchange=()=>{S.maint.capFmt=g("cap_fmt").checked;saveMaint()};
-  g("cap_ent").onchange=()=>{S.maint.capEnter=g("cap_ent").checked;saveMaint();refresh();ta.focus()};
+  const flip=(id,set)=>{const b=g(id);b.onclick=()=>{const v=b.getAttribute("aria-checked")!=="true";b.setAttribute("aria-checked",String(v));set(v)}};
+  flip("cap_fmt",v=>{S.maint.capFmt=v;saveMaint()});
+  flip("cap_ent",v=>{S.maint.capEnter=v;saveMaint();refresh();ta.focus()});
   const ta=g("cap_t"),ui=S.capUi={rec:false,dictated:!!D.dictated,ta,files:(D.files||[]).slice(),when:D.when||null};
   /* autosave: the device copy right away, the account copy after a short pause */
   let tl=null,tr=null,saved=false;
@@ -6093,11 +6100,11 @@ function openNew(kind,day,draftId){
   const autosave=()=>{sync();clearTimeout(tl);clearTimeout(tr);if(!D.text.trim())return;
     tl=setTimeout(()=>{D.updated=Date.now();draftPutLocal(D);if(!saved){saved=true;refresh()}},250);
     tr=setTimeout(()=>draftSave(D),1500)};
-  const paintFiles=()=>{const box=g("cap_f");box.innerHTML=ui.files.map(f=>`<span class="chip">${esc(f.name)} <button type="button" class="lnk" data-i="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">×</button></span>`).join("")+(attachMode()!=="link"?`<button type="button" class="lnk" id="cap_att">Attach File</button><input type="file" id="cap_fi" multiple hidden>`:"")+`<button type="button" class="lnk" id="cap_lk">Add Link</button>`;
-    box.onclick=async e=>{const x=e.target.closest("button");if(!x)return;if(x.dataset.i){ui.files=ui.files.filter(f=>f.id!==x.dataset.i);paintFiles();autosave();return}
-      if(x.id==="cap_att"){g("cap_fi").click();return}
-      if(x.id==="cap_lk"){const u=await askText("Link to the file (Google Drive, Evernote, or any web address):","https://");const f=u&&fileFromLink(u);if(u&&!f)toast("That doesn't look like a web address.");else if(f){ui.files.push(f);paintFiles();autosave()}}};
-    const fi=g("cap_fi");if(fi)fi.onchange=async()=>{const fs=[...fi.files];fi.value="";for(const f of fs){const r=await fileFromUpload(f);if(r)ui.files.push(r)}paintFiles();autosave()}};
+  /* attached files show as chips above the toolbar; the attach and link buttons live in the toolbar itself */
+  const paintFiles=()=>{const box=g("cap_f");box.hidden=!ui.files.length;box.innerHTML=ui.files.map(f=>`<span class="chip">${esc(f.name)} <button type="button" class="lnk" data-i="${esc(f.id)}" aria-label="Remove ${esc(f.name)}">×</button></span>`).join("");
+    box.onclick=e=>{const x=e.target.closest("button[data-i]");if(!x)return;ui.files=ui.files.filter(f=>f.id!==x.dataset.i);paintFiles();autosave()}};
+  const fi=g("cap_fi");if(fi){g("cap_att").onclick=()=>fi.click();fi.onchange=async()=>{const fs=[...fi.files];fi.value="";for(const f of fs){const r=await fileFromUpload(f);if(r)ui.files.push(r)}paintFiles();autosave()}}
+  g("cap_lk").onclick=async()=>{const u=await askText("Link to the file (Google Drive, Evernote, or any web address):","https://");const f=u&&fileFromLink(u);if(u&&!f)toast("That doesn't look like a web address.");else if(f){ui.files.push(f);paintFiles();autosave()}};
   paintFiles();
   wireDict();
   const refresh=()=>{const t=ta.value,w=wordsOf(t),jr=pill==="journal"||(pill==="auto"&&journalish(t));
@@ -6114,7 +6121,7 @@ function openNew(kind,day,draftId){
   refresh();
   ta.addEventListener("input",()=>{refresh();autosave()});
   g("n_d").onchange=()=>{autosave();refresh()};g("n_s").onchange=()=>{g("n_s").dataset.set=1;autosave();refresh()};
-  g("cap_p").onclick=e=>{const b=e.target.closest("button[data-p]");if(!b)return;pill=b.dataset.p;[...g("cap_p").children].forEach(x=>x.classList.toggle("on",x===b));refresh();autosave();ta.focus()};
+  g("cap_p").onclick=e=>{const b=e.target.closest("button[data-p]");if(!b)return;pill=b.dataset.p;[...g("cap_p").children].forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-checked",String(x===b))});refresh();autosave();ta.focus()};
   const submit=async raw=>{if(ui.rec&&S.dict)S.dict.stop();sync();if(!D.text.trim())return;clearTimeout(tl);clearTimeout(tr);
     D.raw=raw;S.capDraft=null;closeModal();
     if(navigator.onLine===false){D.status="waiting";await draftSave(D);toast("No connection. It's kept in Drafts and will be processed when you're back online.",6000);return}
@@ -6122,7 +6129,7 @@ function openNew(kind,day,draftId){
     try{await sendCapture(D);await draftDrop(D.id)}
     catch(e){D.status="waiting";await draftSave(D);toast("Couldn't process it. It's kept in Drafts and will be tried again.",6000)}};
   g("cap_ok").onclick=()=>submit(false);g("cap_raw").onclick=()=>submit(true);
-  g("cap_c").onclick=g("cap_x").onclick=()=>{if(ui.rec&&S.dict)S.dict.stop();sync();clearTimeout(tl);clearTimeout(tr);S.capDraft=null;closeModal();
+  g("cap_x").onclick=()=>{if(ui.rec&&S.dict)S.dict.stop();sync();clearTimeout(tl);clearTimeout(tr);S.capDraft=null;closeModal();
     if(D.text.trim()){draftSave(D);toast("Kept in Drafts.",3000)}else if(draftId)draftDrop(D.id)};
   S.capLeave=()=>{if(ui.rec&&S.dict)S.dict.stop();sync();clearTimeout(tl);clearTimeout(tr);if(D.text.trim())draftSave(D);S.capDraft=null};
   /* Enter adds a new line, so a long entry is never saved by accident; ⌘↩ or Ctrl+↩ saves. "Enter to Submit" restores the old habit (Shift+Enter then adds the new line). */

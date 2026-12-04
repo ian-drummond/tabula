@@ -1383,6 +1383,24 @@ select{border-radius:999px;box-shadow:none}
 #insp .insp-b{padding:20px 20px 28px}
 #insp .exp .xr{grid-template-columns:76px minmax(0,1fr)}
 .exp .xg .kdz .row{gap:0 2px}
+/* Capture sheet, round five (owner: "a bunch of ugly buttons"): a type switch, one calm text area, a hint line, and one toolbar
+   (dictate, attach, link, day, sphere, options) beside the one primary button; Save Only is a text link; no Close button (× keeps a draft) */
+.capbox .capkind{margin:6px 0 12px}
+#cap_t{min-height:26vh;border:0;background:var(--fill2);border-radius:var(--r3);padding:16px 18px;box-shadow:none}
+#cap_t:focus{outline:0;background:var(--surface);box-shadow:0 0 0 2px var(--accent)}
+.cap-meta{display:flex;align-items:center;gap:var(--s3);margin:8px 2px 0;min-height:1.4em}
+.cap-files{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.cap-files[hidden]{display:none}
+.cap-tool{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--sep)}
+.cap-tl{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1 1 auto;min-width:0}
+.capbox .cap-go{display:flex;align-items:center;gap:10px;margin:0;flex:none}
+.cap-opt{display:inline-flex;align-items:center;gap:2px;background:var(--fill2);border-radius:999px;padding:1px 4px 1px 12px;font-size:var(--t-small);color:var(--ink2)}
+.cap-opt input,.cap-opt select{background-color:transparent;border:0;box-shadow:none;padding:4px 6px;font-size:var(--t-small);color:var(--ink);width:auto;min-width:0}
+.cap-opt select{max-width:10em}
+.cap-menu{top:auto;bottom:calc(100% + 4px);left:0;right:auto}
+.tbi.cap-mic{padding:0;font-weight:500}
+.tbi.cap-mic.live{width:auto;padding:0 10px;gap:4px;font-size:var(--t-small)}
+@media (max-width:700px){.capbox .capkind{display:flex}.capbox .capkind button{flex:1}.cap-tool{gap:10px}.capbox .cap-go{flex:1 1 100%;justify-content:flex-end}}
 .stk{display:grid;gap:10px;justify-items:start}
 .stk>.lnk{margin-left:-4px}
 /* Inbox header: progress, sweep status and select all in one card; Today block heads: quiet status, one … menu */
