@@ -4,6 +4,9 @@ The one living status file. Rewrite at the end of every session that changes cod
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
+- **Built 2026-12-04, last (owner: yes to the interface review list):** Today block heads use one … menu; the Inbox header is one card
+  (progress, sweep, select all); the Data page's export and Evernote actions are text links. Checked in demo mode; tests and design
+  check pass. Still open from that list: kind tiles in search, Week, Year and Timeline; the task row hover bar; the person and Images pages.
 - **Built 2026-12-04, later (owner: clean up the task drawer and the other drawers, start-date quick links):** the item drawer is
   grouped cards with one field per line, quiet text-link quick picks (Start: Today, Tomorrow, Next Mon, Clear), optional fields behind
   **Add** and rare ones behind **More**; the person/collection edit panel and the tag drawer stack their labels. Checked in demo mode
