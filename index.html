@@ -1015,7 +1015,7 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
  .panel,.it,.ttl,.trt{min-width:0}
  .it .ttl,.clamp{overflow-wrap:anywhere}
  .trt{min-width:0;flex-basis:100%}
- .exp{margin-left:8px;padding:12px}.exp .xg{grid-template-columns:minmax(0,1fr);gap:2px 0}.exp .xg>label{padding-top:8px}
+ .exp{margin-left:8px;padding:12px}.exp .xg{grid-template-columns:minmax(0,1fr);gap:2px 0}.exp .xg>label{padding-top:8px}.exp .xr{grid-template-columns:minmax(0,1fr);gap:2px 0}.exp .xr>label{padding-top:0}
  .exp>label{padding-top:8px}
  .exp select[data-f]{max-width:100%}
  .imgpage{grid-template-columns:minmax(0,1fr)}
@@ -1341,6 +1341,68 @@ select{border-radius:999px;box-shadow:none}
 .mg.t .mgd b{display:grid;place-items:center;width:1.9em;height:1.9em;margin:0 auto 2px;border-radius:999px;background:var(--accent);color:var(--on-accent);line-height:1}
 .mg.t .mgd a:hover b{color:var(--on-accent)}
 .mg.t .mgd span{color:var(--accent);font-weight:700}
+/* Item drawer and expanded rows, round three (owner, 2026-12-04: "too many cluttered options, too tightly packed, not enough
+   differentiation, and buttons crowding the fields"). Each section is a quiet grouped card; rows are hairline-separated with the
+   label left; every field and its quick picks sit on their own lines; optional fields (start, duration, repeat) and the rarely used
+   ones (type, log times) wait behind "Add" and "More". */
+.exp .xs{border-top:0;margin-top:26px;padding-top:0}
+.exp .xs:first-of-type{margin-top:20px}
+.exp .xt{margin:0 0 8px 2px;letter-spacing:0;text-transform:none;font-size:var(--t-label);font-weight:600;color:var(--ink2)}
+.exp .xg{display:block;background:var(--fill2);border-radius:var(--r3);padding:0 14px}
+.exp .xr{display:grid;grid-template-columns:84px minmax(0,1fr);gap:4px 14px;align-items:start;padding:12px 0;border-top:1px solid var(--sep)}
+.exp .xr:first-child{border-top:0}
+.exp .xr>label{font-size:var(--t-small);color:var(--ink2);padding-top:6px;align-self:start}
+.exp .xr>div>div.mute.dsm,.exp .xr>div>.xdate,.exp .xr>div>.xq,.exp .xr>div>.qb,.exp .xr>div>.seg,.exp .xr>div>.segq{margin-top:8px}
+.exp .xr>div>:first-child{margin-top:0}
+.exp .xdate{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+.exp .xg input:not([type=checkbox]):not([type=radio]):not(.add),.exp .xg select{background:var(--surface)}
+.exp .xq{display:flex;flex-wrap:wrap;gap:0 2px;margin-left:-8px}
+.exp .xq button,.exp .xg .kdz .row button{background:none;box-shadow:none;border:0;color:var(--accent);font-size:var(--t-small);font-weight:500;padding:3px 8px;margin:0;border-radius:999px}
+.exp .xq button:hover,.exp .xg .kdz .row button:hover{background:var(--accent-bg)}
+.exp .xr input.add{width:100%!important;box-sizing:border-box}
+.exp .xr .pw{display:block}
+.exp .xg .kdz{border:0;padding:0;background:none}
+.exp .xg .kdz .row{margin-left:-8px}
+.exp .xq button.mu{color:var(--ink3)}
+.exp .xr.xadd{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;padding:10px 0}
+.exp .xr.xadd .dsm{margin-right:6px}
+.exp .xr.xadd .lnk{color:var(--accent);font-size:var(--t-small);font-weight:500;padding:3px 9px;border-radius:999px;background:none}
+.exp .xr.xadd .lnk::before{content:"+ "}
+.exp .xr.xadd .lnk:hover{background:var(--accent-bg)}
+.exp .segq,.exp .xprops .qb{display:inline-flex;flex-wrap:wrap;gap:2px;background:var(--fill);border-radius:var(--r2);padding:2px}
+.exp .segq button{margin:0;background:none;box-shadow:none;border-radius:calc(var(--r2) - 2px);padding:2px 10px;font-size:var(--t-small);color:var(--ink);font-weight:500}
+.exp .segq button.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 2px var(--shade2),inset 0 0 0 var(--bw) var(--edge)}
+.exp .xprops{margin-top:0}
+.exp details.xadv{background:none;border:0;padding:0}
+.exp details.xadv>summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:10px;margin:0 0 8px 2px}
+.exp details.xadv>summary::-webkit-details-marker{display:none}
+.exp details.xadv>summary::before{content:"▸";color:var(--ink3);font-size:var(--t-label);transition:transform .15s;display:inline-block;width:.8em}
+.exp details.xadv[open]>summary::before{transform:rotate(90deg)}
+.exp details.xadv>summary .xt{margin:0}
+.exp .xhead .xtr{margin-bottom:4px}
+#insp .insp-b{padding:20px 20px 28px}
+#insp .exp .xr{grid-template-columns:76px minmax(0,1fr)}
+.exp .xg .kdz .row{gap:0 2px}
+.exp .nedit .tb{gap:0 2px;padding:4px 6px}
+.exp .nedit .tb button{background:none;color:var(--ink2);padding:2px 7px;font-weight:500}
+.exp .nedit .tb button:hover{background:var(--fill);color:var(--ink)}
+.exp .xr .qb:not(.segq){display:flex;flex-wrap:wrap;gap:6px}
+.exp .xr .qb:not(.segq) button{margin:0}
+.doc-imgs .kdz .row button{background:none;box-shadow:none;border:0;color:var(--accent);font-size:var(--t-small);font-weight:500;padding:3px 8px;border-radius:999px}
+.doc-imgs .kdz .row button:hover{background:var(--accent-bg)}
+/* edit panel (person, organization, collection): label above each field, room between groups */
+#insp .pform .f{grid-template-columns:minmax(0,1fr);gap:4px 0;margin:4px 0 0}
+#insp .pform .f>label{margin-top:14px;font-size:var(--t-small);color:var(--ink2)}
+#insp .pform .f>label:first-child,#insp .pform .f>label:has(input[type=checkbox]){margin-top:0}
+#insp .pform .f>label:has(input[type=checkbox]){color:var(--ink)}
+#insp .pform .f input:not([type=checkbox]):not([type=radio]),#insp .pform .f textarea,#insp .pform .f select{width:100%;box-sizing:border-box}
+#insp .pform>.row{margin-top:22px;padding-top:14px;border-top:1px solid var(--sep)}
+/* tag drawer */
+.tgdet .edf{margin-bottom:var(--s4)}
+.tgdet .edf>label{display:block;margin-bottom:6px;font-size:var(--t-small);color:var(--ink2)}
+.tgdet .row{flex-wrap:wrap;gap:6px 10px}
+.exp .ft{margin-top:22px}
+
 /* a little motion, never more */
 .panel,.ecard,.pcard,.tile,.atn,.ibcard{transition:box-shadow .18s var(--ease),background-color .18s var(--ease),border-color .18s var(--ease)}
 .pcard:hover,.ecard:hover{box-shadow:var(--sh2)}

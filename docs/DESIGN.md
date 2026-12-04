@@ -423,6 +423,14 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   of its groups, the Events, Tasks and Notes blocks on Today, the kind chip at the top of a task's panel, and the tile beside the
   title of an event or note's own page. The sidebar keeps its line icons.
   An icon-only button always has a tooltip and an `aria-label`.
+- **Drawers and expanded items** (owner, 2026-12-04: "too many cluttered options, too tightly packed, not enough differentiation"):
+  each section (Notes, When, Details, Connections, More) is a quiet grouped card under its heading; inside, rows are `.xr` (label left,
+  value right, hairline between rows, built by `row()` in `expHtml`). A field and its quick picks never share a line: the field, then a
+  line of quiet text links (`.xq`: accent text, no fill; "Clear" in grey and only when there is a value). Quick picks for Start are
+  Today, Tomorrow, Next Mon (none past the due day); for Due they follow Day, Week or Month. Rarely used fields wait behind a quiet
+  **Add** line (Start date, Duration, Repeat; shown once set) or **More** (Type, how exact the date is, log times, migrations). Segmented
+  choices use `.segq`. The edit panel (person, organization, collection) stacks each label above its field; the tag drawer does the same.
+  No filled capsule sits beside an input; use a text link.
 - **Segmented control:** one style (capsule track, raised capsule for the selected segment). Use for 2–4 mutually exclusive views.
 - **Chips:** one style, for people, collections, filters and related items. Removable chips show ×.
 - **Filters:** a search field plus a Filter button. Active filters show as removable chips. Never a wall of
