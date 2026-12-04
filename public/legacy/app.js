@@ -1243,9 +1243,11 @@ function sweptAgo(){if(S.busy)return esc(S.busy);if(!S.lastSweep)return"Not swep
 const sweepBtn=()=>`<button class="tbi" data-act="isweep" ${S.busy?"disabled":""} title="Sweep now: check calendars, mail and duplicates for new proposals" aria-label="Sweep now">${ic("refresh")}</button>`;
 /* Today's stepper (docs/DESIGN.md › Page header bar): earlier or later by a day or by a week. It is not the toolbar's back and forward,
    which walk your history. In the week views one step is a week. A swipe on a phone is its twin (see "swipe the day"). */
-function dayStepper(range,cls){
+function dayStepper(range,cls,d,title){
   const day=range==="day",b=(n,l,i,f)=>`<button data-act="day" data-n="${n}" title="${l}" aria-label="${l}">${ic(i,f)}</button>`;
-  return`<span class="seg stepper${cls?" "+cls:""}" role="group" aria-label="Step through days">${day?b(-7,"Back a week","chev2","flip"):""}${b(day?-1:-7,day?"Back a day":"Back a week","chev","flip")}${b(day?1:7,day?"Forward a day":"Forward a week","chev")}${day?b(7,"Forward a week","chev2"):""}</span>`}
+  /* « ‹ [date] › »: the date picker sits between the arrows (the week views show their range there) */
+  const mid=day?`<input type="date" class="dpick" value="${esc(d)}" data-act="pickday" aria-label="Go to a date">`:`<b class="drange">${esc(title)}</b>`;
+  return`<span class="seg stepper${cls?" "+cls:""}" role="group" aria-label="Step through days">${day?b(-7,"Back a week","chev2","flip"):""}${b(day?-1:-7,day?"Back a day":"Back a week","chev","flip")}${mid}${b(day?1:7,day?"Forward a day":"Forward a week","chev")}${day?b(7,"Forward a week","chev2"):""}</span>`}
 function pageDaily(){
   const d=S.date,days=dayList(S.range,d),a=days[0],b=days[days.length-1];
   const inR=i=>i.date>=a&&i.date<=b,inT=i=>{const x=tday(i);return x>=a&&tstart(i)<=b};
@@ -1261,10 +1263,9 @@ function pageDaily(){
   const nrev=attStrip(d,props.length,true),vOpen=!!(S.copen&&S.copen.daily&&S.copen.daily.v);
   let h=pbar([
    {l:"Show",c:`<span class="seg">${[["day","Today"],["week","This Week"],["next","Next Week"]].map(([k,l])=>`<button data-act="showrange" data-v="${k}" class="${S.range===k?"on":""}">${l}</button>`).join("")}</span>
-     ${dayStepper(S.range)}
-     ${S.range==="day"?`<input type="date" class="dpick" value="${d}" data-act="pickday" aria-label="Go to a date">`:`<b class="drange">${esc(title)}</b>`}
+     ${dayStepper(S.range,"",d,title)}
      <span class="mute dsm">Week ${weekNo(d)} · <a href="#month:${monthOf(d)}">${monthLog(d)}</a></span>`,
-    x:`${dayStepper(S.range,"stepm")}${S.range==="day"&&(S.layout||"cols")!=="cols"?prioChip(d):""}<button class="tbtn${S.attOpen?" on":""}" data-act="attopen" aria-expanded="${!!S.attOpen}" title="Things that need you">Review${nrev?` · ${nrev}`:""}</button><button class="tbtn${vOpen?" on":""}" data-act="dayview" aria-expanded="${vOpen}">${ic("viewopts")}<span>View</span></button>`},
+    x:`${dayStepper(S.range,"stepm",d,title)}${S.range==="day"&&(S.layout||"cols")!=="cols"?prioChip(d):""}<button class="tbtn${S.attOpen?" on":""}" data-act="attopen" aria-expanded="${!!S.attOpen}" title="Things that need you">Review${nrev?` · ${nrev}`:""}</button><button class="tbtn${vOpen?" on":""}" data-act="dayview" aria-expanded="${vOpen}">${ic("viewopts")}<span>View</span></button>`},
    {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:`<button class="lnk" data-go="review">Inbox${inboxNew().length?" ("+inboxNew().length+")":""}</button>`}]);
   h+=attStrip(d,props.length)+(S.prioOpen&&S.range==="day"?prioPanel(d):"");
   if(tselOn()){S.tsel.shown=tasks.map(i=>i.id);h+=tselBar("daily")}

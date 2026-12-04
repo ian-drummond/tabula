@@ -1294,6 +1294,8 @@ input[type=file]::file-selector-button:hover{background:var(--btn-hover)}
 /* Today's day stepper: a day or a week at a time. On a phone the Show row is folded into the day sheet, so the stepper has its own
    copy at the start of the chip row (.stepm); on a desktop only the one in the Show row shows. */
 .stepper .ic{width:13px;height:13px}
+.stepper .dpick{border:0;background:transparent;box-shadow:none;min-height:0;padding:3px 6px;margin:0 2px}
+.stepper .drange{padding:3px 8px;align-self:center;white-space:nowrap}
 .stepm{display:none}
 @media (max-width:700px){body[data-view=daily] #content .pbx>.stepm{display:inline-flex;flex:none}}
 /* emoji picker (a collection's or tag's mark): a grid in the row-chip popover */

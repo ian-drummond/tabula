@@ -164,8 +164,8 @@ Added with the people, organization and sweep work. Same components, no new cont
 One header for pages, modelled on the owner's work dashboard. It is a single card of labelled rows; the label is quiet text at the
 left (Show, Sweeps, Filter, View), controls follow it, and extras sit at the far right.
 
-- **Today:** Show (Today, This Week, Next Week; the **day stepper** `« ‹ › »`: earlier or later by a day (‹ ›) or a week (« »), in
-  the week views one step is a week and « » are left out; the date; the priorities chip; Review; View) and Sweeps (the sweep
+- **Today:** Show (Today, This Week, Next Week; the **day stepper** `« ‹ [date picker] › »`: earlier or later by a day (‹ ›) or a week (« »), in
+  the week views one step is a week, « » are left out and the range shows where the picker is; the priorities chip; Review; View) and Sweeps (the sweep
   icon, "Swept 4h ago", and an Inbox link with its count).
 - **Inbox:** Show (the five tabs with counts) and Sweeps (the same icon and status).
 - **Lists, People, Collections, Sweeps page:** the same card, with the search field, Select (where rows can be selected), Filter
