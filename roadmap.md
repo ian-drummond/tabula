@@ -22,7 +22,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 6. Phase 4: offline editing (local copy, queued edits, reconnect). The app shell and captures already work offline. 1.4 (two devices) is done, so this can start.
 
 ## 3. Not built yet
-- **Dictate a note about your day** (plan: `docs/product/plan-dictation-capture.md`, awaiting the owner's pick): organizations and person details from the engine, one "From this note" card with Accept all, Recent captures with Undo all, spoken corrections, date words out of titles, Move proposals for existing events. Suggested first slice A+B+C.
+- **Dictate a note about your day** (plan: `docs/product/plan-dictation-capture.md`): A, B, C built. Open: D spoken corrections on the card (re-read with a correction; reuse `reviseCapture`), E date words out of titles and "Add and create person" on Inbox cards, F Move proposals for existing events, G live name highlighting while dictating.
 - Select mode in the Cards and Table layouts (checkboxes show in List and Board only). Drag a task, note or event onto a
   collection row to file it there.
 - Start dates in the Month and Year calendars, the Due today list and filters (today they use the due day only).

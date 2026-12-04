@@ -1433,6 +1433,30 @@ select{border-radius:999px;box-shadow:none}
 .tgdet .row{flex-wrap:wrap;gap:6px 10px}
 .exp .ft{margin-top:22px}
 
+/* "From your note": what a capture became, in one sheet (owner, 2026-12-04) */
+.k-person{--k-c:var(--accent)}.k-org{--k-c:var(--teal)}
+.cc-src{margin:0 0 var(--s3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cc-list{display:flex;flex-direction:column}
+.cc-g{margin:var(--s4) 0 var(--s1);color:var(--ink3);font-size:var(--t-label);font-weight:600}
+.cc-g:first-child{margin-top:0}
+.cc-row{display:flex;align-items:flex-start;gap:var(--s3);padding:var(--s2) 0;border-bottom:1px solid var(--sep)}
+.cc-row:last-child{border-bottom:0}
+.cc-t{padding-top:2px}
+.cc-b{flex:1;min-width:0}
+.cc-x{color:var(--ink);font-size:var(--t-body);line-height:1.35;overflow-wrap:anywhere}
+.cc-m{color:var(--ink2);font-size:var(--t-small);margin-top:2px}
+.cc-a{display:flex;align-items:center;gap:var(--s3);flex:none;padding-top:2px;font-size:var(--t-small)}
+.cc-st{color:var(--ink3)}
+.cc-a .lnk,.cc-modes .lnk,.cc-go .lnk{padding-left:0;padding-right:0}
+.cc-go{margin-top:var(--s4);gap:var(--s3)}
+.cc-auto{margin-top:var(--s3);padding-top:var(--s3);border-top:1px solid var(--sep);display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1) var(--s3)}
+.cc-modes{display:inline-flex;flex-wrap:wrap;gap:var(--s1) var(--s3)}
+.cc-modes .lnk{font-size:var(--t-small);color:var(--ink2)}
+.cc-modes .lnk.on{color:var(--accent);font-weight:600}
+.cc-rc{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;background:none;box-shadow:none;padding:var(--s3) 0;text-align:left;border-radius:0;border-bottom:1px solid var(--sep)}
+.cc-rc .dt{font-size:var(--t-body);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.cc-rc .dm{font-size:var(--t-small);color:var(--ink2)}
+@media(max-width:600px){.cc-row{flex-wrap:wrap}.cc-a{width:100%;padding-left:calc(20px + var(--s3));padding-top:0}}
 /* a little motion, never more */
 .panel,.ecard,.pcard,.tile,.atn,.ibcard{transition:box-shadow .18s var(--ease),background-color .18s var(--ease),border-color .18s var(--ease)}
 .pcard:hover,.ecard:hover{box-shadow:var(--sh2)}
