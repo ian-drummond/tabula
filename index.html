@@ -1285,6 +1285,10 @@ input[type=file]::file-selector-button:hover{background:var(--btn-hover)}
 .stepper .ic{width:13px;height:13px}
 .stepm{display:none}
 @media (max-width:700px){body[data-view=daily] #content .pbx>.stepm{display:inline-flex;flex:none}}
+/* emoji picker (a collection's or tag's mark): a grid in the row-chip popover */
+.emogrid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:var(--s1)}
+.selmenu .opt.emo{display:grid;place-items:center;width:34px;height:34px;padding:0;font-size:var(--t-head)}
+.selmenu .opt.emo:hover,.selmenu .opt.emo.cur{background:var(--fill);color:inherit}
 /* the formatting bar over a text box: plain tools, not a row of gray buttons */
 .nedit .tb button{background:none;color:var(--ink2);padding:3px 8px;box-shadow:none}
 .nedit .tb button:hover{background:var(--fill);color:var(--ink)}

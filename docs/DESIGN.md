@@ -310,6 +310,10 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   collection** (every item moves into it, notes combine, the others go to Archived) or **Keep them all** (every item is also filed
   in the named collection, made if new). Items keep their other collections. Command: `merge_collections`.
 - Archiving or deleting a collection never touches its items.
+- **A collection has an emoji** (the tag's icon; owner, 2026-12-03). It is set from **Set Emoji…** in the collection's … menu (a grid of
+  common emoji in the row-chip popover, **No Emoji** to clear, Undo on each) or typed in Details, and shows in place of the collections
+  icon on the Collections page (list, cards, table), on item chips and page tokens, and in Today's Collections block. A picture still
+  wins over an emoji. Tags get the same menu item; spheres keep their color.
 
 ## Selecting items
 

@@ -354,7 +354,7 @@ function chips(it){
   let h="";
   (it.people||[]).forEach(p=>h+=`<span class="chip" data-go="person:${esc(p)}">${avatarP(p)}${esc(pname(p))}</span>`);
   (it.events||[]).forEach(p=>h+=`<span class="chip" data-go="event:${esc(p)}">🗓️ ${esc(ename(p))}</span>`);
-  collsOfIt(it).forEach(p=>h+=`<span class="chip" data-go="coll:${esc(p)}">${ic("tag")} ${esc(cname(p))}</span>`);
+  collsOfIt(it).forEach(p=>h+=`<span class="chip" data-go="coll:${esc(p)}">${collMark(p)} ${esc(cname(p))}</span>`);
   plainTagsOfIt(it).forEach(t=>h+=`<span class="chip" data-go="tag:${esc(t.id)}">${ic("tag")} ${esc(t.name)}</span>`);
   (it.links||[]).forEach(l=>h+=`<a class="chip src" href="${esc(l.url)}" target="_blank" rel="noopener">⎘ ${esc(l.label||linkLabel(l.url))}</a>`);
   return h+srcChip(it);
@@ -2212,13 +2212,13 @@ function collList(){
   if(!S.colls.length)return h+`<p class="mute">No collections yet. New Collection starts one; any task, note or event can then be filed in it.</p>`+tail;
   if(!arr.length)return h+`<p class="mute">No collections match.</p>`+tail;
   const meta=c=>{const s=sOf(c);return[s.n?collMix(s):"Empty",s.last?"latest "+shortDate(s.last):"",c.dynamic?"Dynamic":""].filter(Boolean).join(" · ")};
-  const menu=c=>`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(c.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="cmergewith" data-id="${esc(c.id)}" role="menuitem">Merge With…</button><hr><button data-act="carch" data-id="${esc(c.id)}" role="menuitem" class="red">Archive</button></div></span>`;
+  const menu=c=>`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(c.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="tgemoji" data-id="${esc(c.id)}" role="menuitem">Set Emoji…</button><button data-act="cmergewith" data-id="${esc(c.id)}" role="menuitem">Merge With…</button><hr><button data-act="carch" data-id="${esc(c.id)}" role="menuitem" class="red">Archive</button></div></span>`;
   const attrs=c=>`data-cid="${esc(c.id)}"${sel?"":` data-go="coll:${esc(c.id)}"`}${DRAGOK&&!sel?' draggable="true"':""}`;
-  const lead=c=>sel?`<input type="checkbox" class="tsb" data-act="csel" ${sel[c.id]?"checked":""} aria-label="Select ${esc(c.name)}">`:`<span class="gl">${ic("colls")}</span>`;
+  const lead=c=>sel?`<input type="checkbox" class="tsb" data-act="csel" ${sel[c.id]?"checked":""} aria-label="Select ${esc(c.name)}">`:`<span class="gl">${collMark(c.id,"colls")}</span>`;
   const row=c=>`<div class="it crow${sel?" selrow"+(sel[c.id]?" picked":""):""}" ${attrs(c)}>${lead(c)}<div class="mid"><div class="ttl">${esc(c.name)} <span class="mute">${sOf(c).n}</span></div><div class="mute dsm">${esc(meta(c))}</div></div>${sel?"":`<span class="ac">${menu(c)}</span>`}</div>`;
   const card=c=>{const l=V().filter(i=>(i.colls||[]).includes(c.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];
     return`<div class="panel card crow${sel?" selrow"+(sel[c.id]?" picked":""):""}" ${attrs(c)}><div class="row">${lead(c)}<b>${esc(c.name)}</b><span class="mute">${sOf(c).n}</span></div><div class="mute dsm">${esc(meta(c))}</div>${l?`<div class="dsm">${esc(shortOf(l).slice(0,70))}</div>`:""}</div>`};
-  const trow=c=>{const s=sOf(c);return`<tr class="crow${sel?" selrow"+(sel[c.id]?" picked":""):""}" data-cid="${esc(c.id)}"${sel?"":` data-go="coll:${esc(c.id)}"`} style="cursor:pointer">${sel?`<td>${lead(c)}</td>`:""}<td>${esc(c.name)}</td><td>${s.n||""}</td><td>${s.task||""}</td><td>${s.note||""}</td><td>${s.event||""}</td><td>${s.last?esc(shortDate(s.last)):""}</td><td>${c.dynamic?"Dynamic":""}</td></tr>`};
+  const trow=c=>{const s=sOf(c);return`<tr class="crow${sel?" selrow"+(sel[c.id]?" picked":""):""}" data-cid="${esc(c.id)}"${sel?"":` data-go="coll:${esc(c.id)}"`} style="cursor:pointer">${sel?`<td>${lead(c)}</td>`:""}<td>${collEmoji(c.id)?esc(collEmoji(c.id))+" ":""}${esc(c.name)}</td><td>${s.n||""}</td><td>${s.task||""}</td><td>${s.note||""}</td><td>${s.event||""}</td><td>${s.last?esc(shortDate(s.last)):""}</td><td>${c.dynamic?"Dynamic":""}</td></tr>`};
   const table=a=>`<div class="tw"><table><thead><tr>${sel?"<th></th>":""}<th>Name</th><th>Items</th><th>Tasks</th><th>Notes</th><th>Events</th><th>Latest</th><th>Kind</th></tr></thead><tbody>${a.map(trow).join("")}</tbody></table></div>`;
   const draw=a=>F.mode==="cards"?`<div class="cardgrid">${a.map(card).join("")}</div>`:F.mode==="table"?table(a):a.map(row).join("");
   const GK={mostly:c=>collMostly(sOf(c)),latest:c=>sOf(c).last?groupLabel(sOf(c).last.slice(0,7)):"No items",dyn:c=>c.dynamic?"Dynamic":"Fixed"};
@@ -2304,6 +2304,15 @@ function tgIcon(t,big){if(t.img){const m=S.imgs.find(x=>x.id===t.img);if(m)retur
   if(t.legacy&&t.legacy.sphere)return`<i class="dot" style="background:${tintFor("sphere:"+t.legacy.sphere)}"></i>`;
   if(t.icon)return`<span class="tgemo" aria-hidden="true">${esc(t.icon)}</span>`;if(t.color)return`<i class="dot" style="background:${esc(t.color)}"></i>`;return ic("tag")}
 function tgLead(t){return`<span class="gl">${tgIcon(t)}</span>`}
+/* a collection is a tag, so its emoji is the tag's: shown wherever the collection is (list, chips, page links, Today's block).
+   `plain` is what shows for a collection with no emoji or picture. */
+const collEmoji=id=>{try{const t=tagCat().byId.get(id);return t&&!t.img&&t.icon?String(t.icon):""}catch(_){return""}};
+const collMark=(id,plain)=>{try{const t=tagCat().byId.get(id);if(t&&(t.img||t.icon))return tgIcon(t)}catch(_){}return ic(plain||"tag")};
+/* pick an emoji for a tag or collection: a small grid in the same popover as the row chips, "None" to clear; typing your own is in Details */
+const EMOJI_SET=["📚","📖","📝","✅","⭐","🎯","💡","🔥","🏠","🏫","🎓","💼","📅","✉️","📞","💬","👪","❤️","🎵","🎨","📷","🎬","🍳","🌱","🌳","✈️","🚗","🏃","💪","🧘","💰","🧾","🔧","💻","📱","🔒","🎁","🎉","🏆","🧠","🔬","🧪","⚖️","🕊️","🙏","🗂️","📌","🔖","🧭","☕","🍎","🐾"];
+function emojiPop(el,id){const x=tagCat().byId.get(id);if(!x)return;
+  chipPop(el,`<div class="emogrid">${EMOJI_SET.map(e=>`<div class="opt emo${x.icon===e?" cur":""}" role="menuitem" data-cv="${e}">${e}</div>`).join("")}</div>${x.icon?copt("","No Emoji",false):""}`,async v=>{
+    const was=x.icon||"";await tgSave([{id,icon:v}]);toastUndo(v?"“"+x.name+"” is now "+v+".":"Emoji removed from “"+x.name+"”.",async()=>{await tgSave([{id,icon:was}])})})}
 /* a picture for a tag: cropped square to 256px, stored like any image (S.imgs), linked from the tag's record */
 function tgPickImage(id){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";
   inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;try{
@@ -2334,7 +2343,7 @@ function pageTag(){const c=tagCat(),id=S.arg,t=c.byId.get(id);
   S.exView={key};
   return h+(tselOn()?tselBar(key):"")+itemsView(items,key,"kinds")}
 function tgMenu(t){const b=(a,l,x)=>`<button data-act="${a}" data-id="${esc(t.id)}" role="menuitem"${x||""}>${l}</button>`;
-  return`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(t.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">${b("tgdetails","Details")}${b("tgmove","Move To…")}${b("tgnew","New Tag Inside…")}${b("tgrename","Rename…")}${t.legacy&&t.legacy.coll?b("cmergewith","Merge With…"):""}${t.group||(t.legacy&&t.legacy.coll)?`<hr>`+b(t.group?"tgdel":"carch",t.group?"Delete Group…":"Archive",' class="red"'):""}</div></span>`}
+  return`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(t.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">${b("tgdetails","Details")}${b("tgmove","Move To…")}${b("tgnew","New Tag Inside…")}${b("tgrename","Rename…")}${t.legacy&&t.legacy.sphere?"":b("tgemoji","Set Emoji…")}${t.legacy&&t.legacy.coll?b("cmergewith","Merge With…"):""}${t.group||(t.legacy&&t.legacy.coll)?`<hr>`+b(t.group?"tgdel":"carch",t.group?"Delete Group…":"Archive",' class="red"'):""}</div></span>`}
 /* Needs a look (Library › Tags): tags worth tidying. Collections with nothing in them (a week old or more), collections whose
    names differ only in case, spacing or a plural, and groups with nothing inside. Each has its fix and Leave (remembered). */
 const tgLookOk=()=>{try{return new Set(JSON.parse(localStorage.getItem("bj_tglook_ok")||"[]"))}catch(e){return new Set()}};
@@ -2407,7 +2416,7 @@ function tgDetails(t,c,o){const its=V().filter(i=>TG.hasTag(i,t.id,c)),k={task:0
    ${f("Name",sph?`<div class="row"><b>${esc(t.name)}</b><span class="sp"></span><button class="lnk" data-act="tgrename" data-id="${id}">Rename…</button></div>`:t.parent?`<input data-act="tgf" data-k="name" data-id="${id}" value="${esc(t.name)}" aria-label="Name">`:`<b>${esc(t.name)}</b>`)}
    ${t.parent?f("Inside",`<div class="row"><span>${esc(TG.isBuiltInRoot(t.parent)?"Top level":TG.pathOf(t.parent,c,false))}</span><span class="sp"></span><button class="lnk" data-act="tgmove" data-id="${id}">Move To…</button></div>`):""}
    ${t.parent?f("Also shown in",`<div class="row">${(t.shortcuts||[]).map(p=>`<span class="chip">${esc(TG.pathOf(p,c,false))}<button class="lnk" data-act="tgunshort" data-id="${id}" data-via="${esc(p)}" title="Remove this shortcut" aria-label="Remove this shortcut">×</button></span>`).join("")}<button class="lnk" data-act="tgaddshort" data-id="${id}">+ Shortcut</button></div>`,"A shortcut shows this tag in another place. It brings no rules and isn't counted twice."):""}
-   ${sph?f("Color",`<input type="color" data-act="tint" data-k="sphere:${esc(sph)}" value="${esc(tintFor("sphere:"+sph))}" aria-label="Color">`):t.parent?f("Icon and color",`<div class="row" style="gap:var(--s2)"><input data-act="tgf" data-k="icon" data-id="${id}" value="${esc(t.icon||"")}" placeholder="Emoji, e.g. 📚" aria-label="Icon" style="width:9em"><input type="color" data-act="tgf" data-k="color" data-id="${id}" value="${esc(t.color||"#8e8e93")}" aria-label="Color">${t.img?`<span class="gl">${tgIcon(t)}</span><button class="lnk" data-act="tgimgrm" data-id="${id}">Remove Image</button>`:`<button class="lnk" data-act="tgimg" data-id="${id}">Image…</button>`}</div>`,"An image takes the place of the emoji. Shown beside the tag in the sidebar, the tree, pickers and its page."):""}
+   ${sph?f("Color",`<input type="color" data-act="tint" data-k="sphere:${esc(sph)}" value="${esc(tintFor("sphere:"+sph))}" aria-label="Color">`):t.parent?f("Icon and color",`<div class="row" style="gap:var(--s2)"><input data-act="tgf" data-k="icon" data-id="${id}" value="${esc(t.icon||"")}" placeholder="Emoji, e.g. 📚" aria-label="Icon" style="width:9em"><button data-act="tgemoji" data-id="${id}">Choose…</button><input type="color" data-act="tgf" data-k="color" data-id="${id}" value="${esc(t.color||"#8e8e93")}" aria-label="Color">${t.img?`<span class="gl">${tgIcon(t)}</span><button class="lnk" data-act="tgimgrm" data-id="${id}">Remove Image</button>`:`<button class="lnk" data-act="tgimg" data-id="${id}">Image…</button>`}</div>`,"An image takes the place of the emoji. Shown beside the tag in the sidebar, the tree, pickers and its page."):""}
    ${t.parent&&TG.rootOf(t.id,c)!==TG.ROOT_SPHERES?tgSettings(t,c):f("Rule",`<span>${TG.rootOf(t.id,c)===TG.ROOT_SPHERES?"Every item has exactly one sphere, like a field.":esc(rule)}</span>`)}
    ${co?f("AI definition",`<textarea data-act="tgf" data-k="definition" data-id="${id}" style="min-height:70px" placeholder="e.g. things to watch, and what I thought of them">${esc(co.definition||"")}</textarea>`,"In plain words. With a definition, Refresh with AI on the collection's page suggests items for it."):""}
    ${sph?f("What it means",`<textarea data-act="tgf" data-k="sdef" data-id="${id}" style="min-height:60px" placeholder="e.g. Where I teach Latin">${esc(t.definition||"")}</textarea>`,"In your own words. The AI reads this when it decides which sphere a capture belongs to."):""}
@@ -3251,7 +3260,7 @@ function layoutBlocks(c){
      const arow=x=>`<div class="nrow"><div class="nmid"><b>${esc(x.title)}</b><div class="mute">${esc(x.sub||"")}</div></div>${x.n!=null?`<span class="nnum">${x.n}</span>`:""}<button ${x.go?`data-go="${esc(x.go)}"`:`data-act="${x.act}"${x.d?` data-d="${x.d}"`:""}${x.k?` data-k="${x.k}"`:""}`}>Open</button></div>`;
      return`<div class="panel">${head("review","Needs review",att.length+cats.length,`<button class="lnk" data-act="setup" data-d="${S.date}">Review Today</button>`)}${att.map(arow).join("")}${cats.map(revRow).join("")||(att.length?"":`<p class="mute">Nothing needs you right now.</p>`)}</div>`},
    collections:()=>{const cs=S.colls.slice().sort((a,b)=>cntFor("coll",b.id)-cntFor("coll",a.id)||a.name.localeCompare(b.name)).slice(0,10);
-     return`<div class="panel">${head("collections","Collections",S.colls.length,`<button class="lnk" data-go="colls">All Collections</button>`)}${cs.map(co=>{const its=V().filter(i=>(i.colls||[]).includes(co.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),l=its[0];return`<div class="it"><div class="mid"><div class="ttl"><span data-go="coll:${esc(co.id)}" style="cursor:pointer">${esc(co.name)}</span> <span class="mute dsm">${its.length}</span></div>${l?`<div class="mute dsm">Latest: ${esc(shortOf(l).slice(0,70))} · ${esc(shortDate(l.date))}</div>`:""}</div></div>`}).join("")||`<p class="mute">No collections yet.</p>`}</div>`}};
+     return`<div class="panel">${head("collections","Collections",S.colls.length,`<button class="lnk" data-go="colls">All Collections</button>`)}${cs.map(co=>{const its=V().filter(i=>(i.colls||[]).includes(co.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),l=its[0];return`<div class="it"><div class="mid"><div class="ttl"><span data-go="coll:${esc(co.id)}" style="cursor:pointer">${collEmoji(co.id)?esc(collEmoji(co.id))+" ":""}${esc(co.name)}</span> <span class="mute dsm">${its.length}</span></div>${l?`<div class="mute dsm">Latest: ${esc(shortOf(l).slice(0,70))} · ${esc(shortDate(l.date))}</div>`:""}</div></div>`}).join("")||`<p class="mute">No collections yet.</p>`}</div>`}};
   const on=D.blocks.filter(b=>b.on&&(b.id!=="attention"||atnT.length)),vis=on.filter(b=>!b.min),tray=on.filter(b=>b.min);
   const cnt={attention:atnT.length,events:evs.length,tasks:tasks.length,notes:notes.length,review:"",summary:"",collections:S.colls.length};
   return`<div class="cols2 daysecs">${vis.map(b=>`<div class="sec${(b.w===2||(b.id==="events"&&wideEv)||(b.id==="tasks"&&wideTk))?" full":""}" data-sec="${b.id}">${panel[b.id]()}</div>`).join("")}</div>${tray.length?`<div class="daytray"><span class="mute dsm">Minimized</span>${tray.map(b=>`<button class="pillb" data-act="blkmin" data-id="${b.id}" title="Show ${esc(DASH_BLOCKS[b.id])}">${esc(DASH_BLOCKS[b.id])}${cnt[b.id]!==""?" "+cnt[b.id]:""}</button>`).join("")}</div>`:""}`}
@@ -3767,7 +3776,7 @@ function docTokens(x){
   t.push(`<a class="tok" href="#list:tasks" data-act="sphere" data-sp="${esc(x.sphere||DEFAULT_SPHERE)}"><i class="dot" style="background:${tintFor("sphere:"+(x.sphere||DEFAULT_SPHERE))}"></i>${esc(sphName(x.sphere||DEFAULT_SPHERE))}</a>`);
   (x.people||[]).forEach(pid=>t.push(`<a class="tok" href="#person:${esc(pid)}">${avatarP(pid)}${esc(pname(pid))}</a>`));
   (x.events||[]).forEach(eid=>t.push(`<a class="tok" href="#event:${esc(eid)}">${esc(ename(eid))}</a>`));
-  (x.colls||[]).forEach(cid=>t.push(`<a class="tok" href="#coll:${esc(cid)}">${esc(cname(cid))}</a>`));
+  (x.colls||[]).forEach(cid=>t.push(`<a class="tok" href="#coll:${esc(cid)}">${collEmoji(cid)?esc(collEmoji(cid))+" ":""}${esc(cname(cid))}</a>`));
   plainTagsOfIt(x).forEach(g=>t.push(`<a class="tok" href="#tag:${esc(g.id)}">${esc(g.name)}</a>`));
   if(x.star)t.push(`<span class="tok star prio" title="Priority">${ic("bang")}</span>`);
   return t.join('<span class="tsep">·</span>');
@@ -4104,6 +4113,7 @@ document.addEventListener("click",async e=>{
     case"tgmove":openTagMove([el.dataset.id]);break;
     case"tgnew":openNewTag(el.dataset.id);break;
     case"tgrename":await tagRename(el.dataset.id);break;
+    case"tgemoji":emojiPop(el,el.dataset.id);break;
     case"tgdel":await tagDeleteGroup(el.dataset.id);break;
     case"tglook":S.tgLook=!S.tgLook;paintContent();break;
     case"tgsettings":S.tgSet=!S.tgSet;paintContent();break;
