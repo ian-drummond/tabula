@@ -164,6 +164,10 @@ Added with the people, organization and sweep work. Same components, no new cont
 One header for pages, modelled on the owner's work dashboard. It is a single card of labelled rows; the label is quiet text at the
 left (Show, Sweeps, Filter, View), controls follow it, and extras sit at the far right.
 
+- **Monthly log:** one row per day under a quiet "Week N" label and hairline (a week split is never colored). **Today's row is the
+  strong mark**: tinted, an accent edge, and the date number in a filled accent circle. Guessing main events: ✨ marks a guess; a
+  guess leaves the page's guess controls (Confirm n guessed, Clear guesses) as soon as it is confirmed, dismissed, or can no longer
+  be confirmed (a day with its two main events drops its other guesses, `bulkMain`).
 - **Today:** Show (Today, This Week, Next Week; the **day stepper** `« ‹ [date picker] › »`: earlier or later by a day (‹ ›) or a week (« »), in
   the week views one step is a week, « » are left out and the range shows where the picker is; the priorities chip; Review; View) and Sweeps (the sweep
   icon, "Swept 4h ago", and an Inbox link with its count).
@@ -394,8 +398,11 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
 
 ## Controls
 
-- **Buttons:** Primary (filled accent, at most one per screen), Secondary (tinted fill, no border: `--btn`, the gray fill with a
-  touch of the accent, so every theme and accent shows in it), Plain (accent text), Destructive (red text, usually inside a menu).
+- **Buttons** are capsules with no outline, in every surface (owner, 2026-12-04: "I don't like the look of buttons… ugly"): Primary
+  (solid accent, a soft shadow, no gloss; at most one per screen), Secondary (`--btn`, a very light gray with a touch of the accent, so
+  every theme and accent shows in it), Plain (accent text), Destructive (red text, usually inside a menu). A control that only toggles
+  or opens something is an icon button (`.tbi`, 30 px, `aria-pressed` tints it with the accent), never a pair of wide gray buttons
+  side by side: the monthly log's Expand all events and Show day details are two such icons.
   Same height everywhere (13 px text, 5 px above and below); 44 on a touch screen. Title Case labels. A button pressed sinks a hair.
 - **Pop-up menus on the page** (`select`) look like secondary buttons with a chevron, never the browser's own control. **Fields**
   (text, date, search) are white with a hairline and a faint inner shadow; focus adds an accent ring. **Check boxes and radios** are
@@ -407,9 +414,16 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   left; two pop-ups, Review (secondary) and Retire (plain) at the right.
 - **A row's hover bar** is icon buttons of one size and one ink (priority, open full page, move on, open), each with a tooltip and an
   `aria-label`. Never text glyphs such as ⧉ ✎ ↪.
-- **Icons:** one 16-pt line icon set. No emoji in the interface. Emoji in the user's own content are fine.
+- **Icons:** one 16-pt line icon set. No emoji in the interface, with two exceptions the owner asked for: the mark on a collection or
+  tag (see Collections) and **what kind an item is** (below). Emoji in the user's own content are fine.
+- **Kinds are emoji on a tinted tile** (owner, 2026-12-04: "make tasks and events and what not emoji, and more clearly differentiate
+  them"): ✅ Task (green), 🗓️ Event (red), 🤝 Meeting (purple), 📝 Note (orange), 📄 Document (teal). One function draws it
+  (`kindTile`, `kindKey` in `app.js`) and these places read it: the lead mark of an event, note or document row (a task's lead stays
+  its check circle, which also completes it; a main event's tile has a gold ring), the kind chip on an Inbox card and the headings
+  of its groups, the Events, Tasks and Notes blocks on Today, the kind chip at the top of a task's panel, and the tile beside the
+  title of an event or note's own page. The sidebar keeps its line icons.
   An icon-only button always has a tooltip and an `aria-label`.
-- **Segmented control:** one style (gray track, raised selected segment). Use for 2–4 mutually exclusive views.
+- **Segmented control:** one style (capsule track, raised capsule for the selected segment). Use for 2–4 mutually exclusive views.
 - **Chips:** one style, for people, collections, filters and related items. Removable chips show ×.
 - **Filters:** a search field plus a Filter button. Active filters show as removable chips. Never a wall of
   dropdowns on the page.
@@ -525,8 +539,10 @@ All defined at the top of the stylesheet in `index.html`. Components use tokens 
 Settings › Appearance holds exactly these: Theme, Light/Dark/Automatic, Accent, Writing font, Text size,
 Surface, Default density.
 
-- **Accent** presets: Theme, Rubric, Blue, Purple, Pink, Red, Orange, Yellow, Green, Graphite. Rubric (light
-  `#a8322d`, dark `#e27a70`) is the default for a device with no saved setting. The logo caret follows the
+- **Accent** presets: Theme, Rubric, Blue, Purple, Pink, Red, Orange, Yellow, Green, Graphite. **Each theme has its own default
+  accent**, shown by the Theme preset (the default): Classic blue, Codex rubric (light `#a8322d`, dark `#e27a70`), Dusk plum by day and
+  amber by night. Choosing any other preset overrides it on every theme; choosing Theme goes back. (The old default was Rubric for
+  all themes; a device that had it saved, never having chosen, is moved to Theme once: `tabula-accent-v2`.) The logo caret follows the
   accent, so the brand never adds a colour of its own.
 - **Themes** (`data-palette`): Classic, Codex, Dusk ship first. Harbor, Sage and Highlighter are designed and can
   be added as one token block each. A theme changes color only, plus a suggested font and surface.

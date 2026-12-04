@@ -4,6 +4,15 @@ The one living status file. Rewrite at the end of every session that changes cod
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
+- **Built 2026-12-04 (branch `claude/month-guesses-themes-179641823223357`; owner: Month today vs week splits, guesses not clearing, accent per theme, ugly buttons, kinds as emoji):**
+  - **Month**: today is an accent badge with an accent-tinted column; week splits are a hairline. The header's two text buttons are icon toggles.
+    Guess Main Events: Confirm or Not main clears leftover guesses on a day at the two-main cap and twins of the event acted on, so
+    Clear is not needed (not reproduced exactly in demo data; fixed defensively, say if it still happens).
+  - **Accent**: default preset is now Theme (Classic blue, Codex rubric red, Dusk plum/amber); explicit picks are kept; a saved Rubric
+    moved to Theme once.
+  - **Buttons**: capsules, no outline, accent-tinted fill; selects and segmented controls to match.
+  - **Kinds as emoji tiles** (✅ 🗓️ 🤝 📝 📄, each tinted): rows, Inbox cards and groups, Today block heads, task panel, event and note titles.
+  - 211 tests, design check, build, tsc pass; screenshots reviewed in demo mode. Not checked: Safari, a real phone, live data (roadmap §5).
 - **Built 2026-12-03/04 (same branch, pull request #69; owner: "emoji on collections… spheres off the sidebar… complex searches you
   can save as a view… pin anything to the sidebar by drag or menu… no way to scroll between days on Today"):**
   - **Views** replace the sidebar's Spheres (and the saved lists in Lists): saved searches, pins, then tags and collections set to

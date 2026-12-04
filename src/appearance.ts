@@ -17,11 +17,13 @@ export type Settings = { palette: Palette; mode: Mode; accent: Accent; font: Fon
 
 const KEY = "tabula-appearance";
 const DENS_KEY = "tabula-density";
-const DEFAULTS: Settings = { palette: "classic", mode: "auto", accent: "rubric", font: "theme", size: "m", surface: "theme", density: "comfy", attach: "app" };
+const ACCENT_V2 = "tabula-accent-v2";
+/* the accent follows the theme until you pick one: Classic blue, Codex rubric, Dusk plum (amber at night) */
+const DEFAULTS: Settings = { palette: "classic", mode: "auto", accent: "theme", font: "theme", size: "m", surface: "theme", density: "comfy", attach: "app" };
 
 const THEMES: Record<Palette, { name: string; desc: string; font: Exclude<Font, "theme">; surface: Exclude<Surface, "theme">; swatch: string[] }> = {
   classic: { name: "Classic", desc: "System grays and blue", font: "system", surface: "soft", swatch: ["#f5f5f7", "#1d1d1f", "#0a66e8", "#d93025"] },
-  codex: { name: "Codex", desc: "Vellum, lapis and gold", font: "newyork", surface: "paper", swatch: ["#f1ece2", "#2a2118", "#2f4fa2", "#b08d2e"] },
+  codex: { name: "Codex", desc: "Vellum, rubric and gold", font: "newyork", surface: "paper", swatch: ["#f1ece2", "#2a2118", "#a8322d", "#b08d2e"] },
   dusk: { name: "Dusk", desc: "Plum by day, amber by night", font: "newsreader", surface: "soft", swatch: ["#f3f0f5", "#221b2b", "#6b3fa0", "#f2b25c"] },
 };
 
@@ -62,6 +64,14 @@ function write(key: string, value: unknown) {
 
 let settings: Settings = { ...DEFAULTS, ...read(KEY, DEFAULTS) };
 if (!THEMES[settings.palette]) settings.palette = "classic";
+/* once: the old default was Rubric for every theme, and was saved with the other settings. Treat a saved Rubric as "never chose" and
+   let the theme's own accent show; picking Rubric again later sticks. index.html's first-paint script does the same. */
+try {
+  if (!localStorage.getItem(ACCENT_V2)) {
+    if (settings.accent === "rubric") { settings.accent = "theme"; write(KEY, settings); }
+    localStorage.setItem(ACCENT_V2, "1");
+  }
+} catch { /* private mode */ }
 let perView: Record<string, Density> = read(DENS_KEY, {} as Record<string, Density>);
 
 const resolvedFont = () => (settings.font === "theme" ? THEMES[settings.palette].font : settings.font);
