@@ -64,7 +64,10 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 - **Gestures** (each has a visible twin): on a task row, swipe right completes, swipe left moves it on (the migrate button), hold
   opens it. On an Inbox row, swipe right confirms, swipe left dismisses, hold opens the … menu, and a tap shows the quick fields
   (type, day, time, sphere) and the quote, which are hidden otherwise. Confirm, Edit and Dismiss are always visible buttons under
-  the row (the swipes are their twins); Snooze and Dismiss and Ignore are in the … menu. A row explains itself in one short line
+  the row (the swipes are their twins); Snooze and Dismiss and Ignore are in the … menu. **On Today, a swipe across the page that does not start
+  on a row steps one day** (a week in the week views): right for earlier, left for later; its twin is the day stepper, which has its
+  own copy at the start of the phone's chip row because the Show row is folded into the day sheet. Rows keep their swipes; a swipe
+  on a scrolling strip scrolls it. A row explains itself in one short line
   (where it came from); the guesswork behind a sphere is never printed. More (…) › Swipe Actions on Rows turns swipes off on that device.
 
 ## Assistant (Ask)
@@ -140,7 +143,8 @@ Added with the people, organization and sweep work. Same components, no new cont
 One header for pages, modelled on the owner's work dashboard. It is a single card of labelled rows; the label is quiet text at the
 left (Show, Sweeps, Filter, View), controls follow it, and extras sit at the far right.
 
-- **Today:** Show (Today, This Week, Next Week; previous and next; the date; the priorities chip; Review; View) and Sweeps (the sweep
+- **Today:** Show (Today, This Week, Next Week; the **day stepper** `« ‹ › »`: earlier or later by a day (‹ ›) or a week (« »), in
+  the week views one step is a week and « » are left out; the date; the priorities chip; Review; View) and Sweeps (the sweep
   icon, "Swept 4h ago", and an Inbox link with its count).
 - **Inbox:** Show (the five tabs with counts) and Sweeps (the same icon and status).
 - **Lists, People, Collections, Sweeps page:** the same card, with the search field, Select (where rows can be selected), Filter

@@ -1280,6 +1280,11 @@ input[type=file]::file-selector-button:hover{background:var(--btn-hover)}
 .nav a.on .ic{color:var(--accent)}
 #sq{border:0;background:var(--fill);box-shadow:inset 0 0 0 var(--bw) var(--edge);padding:5px 10px}
 #sq:focus{background:var(--surface)}
+/* Today's day stepper: a day or a week at a time. On a phone the Show row is folded into the day sheet, so the stepper has its own
+   copy at the start of the chip row (.stepm); on a desktop only the one in the Show row shows. */
+.stepper .ic{width:13px;height:13px}
+.stepm{display:none}
+@media (max-width:700px){body[data-view=daily] #content .pbx>.stepm{display:inline-flex;flex:none}}
 /* the formatting bar over a text box: plain tools, not a row of gray buttons */
 .nedit .tb button{background:none;color:var(--ink2);padding:3px 8px;box-shadow:none}
 .nedit .tb button:hover{background:var(--fill);color:var(--ink)}
