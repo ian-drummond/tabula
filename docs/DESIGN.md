@@ -104,10 +104,19 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 
 ## Captures: added directly or to the Inbox
 
-- A capture the AI is sure about is added at once, with a toast "Added a task to Today: …" and Undo and Edit. Anything it has to
-  work out, or is less sure of, goes to the Inbox ("2 in your Inbox for review" with Review). There is no list of per-source
-  switches. How sure is "sure" is learned per kind of thing and source (confirm unchanged lowers the bar; edit, dismiss or Undo
-  raises it), shown and reset in Settings › Capture…, where "Add directly" can also be turned off.
+- **When the owner picks the type** (Task, Event or Note) and names no one new, it is added at once with a toast "Added a task to
+  Today: …" and Undo and Edit (Settings › Capture… "When I choose the type myself" turns this off). Email, meetings and imports go to the
+  Inbox until confirmed unchanged a few times (learned per kind and source; edit, dismiss or Undo raises the bar).
+- **When the AI chooses the type** (Auto, and every long note), the result opens **From your note** (2026-12-04): events, tasks and
+  notes grouped, then **New people and organizations**, each row with text links Add · Skip · Edit (Added · Undo once done), one
+  primary **Accept all**, **Decide later**, and **Undo all** once anything was added. A new person at an organization is one row
+  with **Add both**; spouses and children are offered like anyone else and Skip leaves no trace except removing the name from that
+  note's items. The footer's "For next time" links set how the AI is trusted (S.maint.capReview): **Ask me every time** (default),
+  **Add single items for me** (a capture that gave exactly one thing and no new person), **Add what's certain for me** (confidence
+  98% or more, no guessed due date, no new person). The card opens only when something is left to decide; otherwise the usual
+  Undo toast shows. After five Accept alls in a row without a Skip the footer asks "Tired of confirming?"
+- **Recent captures** (the capture sheet's header, Recent): newest first, each with what it became (3 events, 2 tasks, 2 people
+  · 1 waiting); a row reopens its card. People and organizations found are kept on the capture record (`cap.found`) until decided.
 - "Journal" exists only as a collection. Never call a capture, entry, note or source a journal in the interface.
 
 ## Quiet counts

@@ -1,6 +1,6 @@
 # Plan: dictating a note about your day
 
-Status: proposal (2026-12-04). Nothing here is built yet. Owner asked: "imagine me dictating a note about my day, with
+Status: pieces A, B and C built 2026-12-04 (see decisions); D to G open. Owner answers: show the card for every AI-sorted note, with auto-confirm choices on it (single items, what is certain); add a new organization with a new person; offer spouses and children, easy to skip. Owner asked: "imagine me dictating a note about my day, with
 events, tasks, maybe a new person, maybe a new organization; what is the best experience?"
 
 ## The scene
