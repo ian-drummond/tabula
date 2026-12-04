@@ -18,11 +18,32 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
 
 ## Layout and navigation
 
-- **Sidebar** has four fixed sections that don't grow with your data: Today, Inbox and Review at the top;
-  Lists (Tasks, Next actions, Waiting for, Someday, saved lists); Library (Notes, Documents, People, Events, Tags,
-  Images); Spheres (each opens Tasks filtered to that sphere). Individual people, events and collections belong
-  on their Library pages, not in the sidebar. A Settings menu at the foot holds Appearance, Capture, Planning (working hours),
-  Assistant, Account, Data & export, Archived and Task report.
+- **Sidebar** has four sections: Today, Inbox and Review at the top; Lists (Tasks, Next actions, Waiting for, Someday);
+  Library (All items, Notes, Documents, People, Events, Tags, Images); **Views**, the one place that is yours (see Views below).
+  The first three don't grow with your data; Views holds only what you put there. Spheres are not in the sidebar (owner,
+  2026-12-03): they are the second tab on Library › Tags (`#tags:spheres`), and any list filters by sphere. A Settings menu at the
+  foot holds Appearance, Capture, Planning (working hours), Assistant, Account, Data & export, Archived and Task report.
+- **Views** (the sidebar section, `views` records): **saved searches**, **pins**, then the tags and collections set to Show in the
+  sidebar. Each row is a link with × on hover (Undo toast); saved views and pins drag to reorder (top half of a row drops before
+  it, bottom half after). The header has + (New view: opens Library › All items with the Filter panel and a first rule open) and
+  folds. Empty, it shows one hint line. A saved view stores search text, one-value filters, **rules**, group, layout and sort, and
+  opens its list with all of them restored (`#view:<id>`, any list page: Tasks, Notes, Documents, All items…).
+- **Rules** (complex search): in a list's Filter panel, under the filter chips, a Rules row: **Field · condition · value**, one
+  per line, ✕ to remove, **Add a rule**, and **Match all / any** once there are two. Fields: Text, Tag, Due date, People,
+  Collection, Event, Sphere, Kind, List, Status, Priority, Migrated, Source. Conditions: is, is not, contains, is empty, is set
+  (Text: contains, doesn't contain; Due date: is before, is after, is on, has none, has a date). One level, no nesting (owner
+  asked for "complex searches"; nested groups wait until someone needs them). Rules and the one-value filters both apply (AND).
+  The Filter button counts both; each rule also shows as a chip with ×. **Save as a View…** (beside Add a rule, and in the …
+  options) names it and adds it to Views. Library › All items is the list of every kind, grouped by Kind, for searches across
+  tasks, notes, events and documents. Rules live in `S.adv[listKey]`, are applied in `applyFilters`, and so also drive Select
+  and Export This View.
+- **Pins:** anything with a page or a row can be pinned: a task, note, event or document (`#item:`), a person, an organization,
+  a tag or collection, or a list page (People, Tags, Next actions…). Three ways, all the same function (`pinMany`): **Pin to
+  Sidebar** in the item's … menu, the row's right-click menu and the selection bar's More (several at once), and the page's …
+  menu (Unpin from Sidebar when pinned); or **drag** a row, a person, tag or collection chip or a link onto the sidebar (a ring
+  shows it takes the drop; on a row in Views it lands there, elsewhere at the end). A pin's name is read live from the thing, so a
+  rename shows; a pin whose thing is gone keeps its saved name. Tags and collections pin through their existing setting (Show in
+  the sidebar), so there is one switch. Pin and Unpin have Undo. Sensitive items can't be pinned.
 - **Toolbar**, in this order: back/forward, page title, Day/Week/Month/Year control on calendar pages,
   View options (lists), More (…), one primary New button. Nothing else. The More menu holds
   view toggles (density, key images, details in every row, raw Markdown, page width) and Export.
@@ -55,7 +76,7 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   --z-panel --z-sheet --z-toast --z-card --z-over --z-top`. A literal `z-index` is a bug (`npm run check:design` fails).
   Sheets and menus are always above the tab bar and the side panel; opening one closes the side panel.
 - **Tab bar:** Today, Tasks, New (centre), Inbox, More. **More opens a page** listing what the sidebar lists (search, Review,
-  Lists, Library, Spheres, Settings) as full-width rows. There is no side drawer on a phone.
+  Lists, Library, Views, Settings) as full-width rows. Pinning is by the … menus on a phone (no drag). There is no side drawer on a phone.
 - **Top bar:** title, then … (and Ask, once built). The generic New is hidden: the tab bar's New does the same. Page-specific
   ones (New person, New collection, Add images) stay.
 - **The sheet:** every dialog rises from the bottom with a grab handle; Capture fills the screen. Menus (…, item menus) are
@@ -210,7 +231,7 @@ controls per organization). Applies to people and collections now, and to organi
 Owner, 2026-12-02: tags are just tags, and spheres are a field. An item can have any number of **tags**; a tag can hold tags inside
 it, to any depth, and nothing sits above them (what used to be the Collections branch and the owner's own branches are ordinary
 top-level tags). **Spheres** are not tags: every item has exactly one, like status. Both are managed with the same tools on two
-pages: Library › Tags (`#tags`) and Spheres (`#tags:spheres`, the … beside the sidebar's Spheres heading). Under the hood both are
+pages: Library › Tags (`#tags`) and Spheres (`#tags:spheres`), one page with a **Tags | Spheres** switch at the top. Under the hood both are
 one catalog (`src/tags.ts`); collections are stored as tags.
 
 - **Every tag has its own page** (`#tag:<id>`, and `#coll:<id>` for one stored as a collection; spheres too): its image or icon
@@ -221,13 +242,13 @@ one catalog (`src/tags.ts`); collections are stored as tags.
   definition, Refresh with AI. Opening a tag anywhere (sidebar, tree, chips, `#` links, the details panel's open icon) goes here.
 - **A tag's settings** (on its page, and in the details panel beside the tree): name, where it sits (Move To…), shortcuts, **icon
   and color** (an emoji, a color, or an **Image…** cropped square, which takes the place of the emoji; Remove Image), **Show in
-  the sidebar** (under Tags, with the tags inside it), **The AI may suggest it** (on by default; off keeps the AI from suggesting
+  the sidebar** (under Views, with the tags inside it; also **Pin to Sidebar** in the … menu), **The AI may suggest it** (on by default; off keeps the AI from suggesting
   it or the tags inside it), and **Tags inside it** (As above, One per item, Any number per item: one per item means filing an
   item under one of them takes it out of the others, e.g. To Read, Reading, Read). A collection also has its AI definition and
   signal words. Each change is a toast with Undo.
 - **A sphere's settings** (Spheres page or its page): name (Rename… opens the sphere editor), color, what it means (the AI reads
   it), and signals (words, calendars, email domains, learned on confirm). A group of spheres such as Work gathers them; the
-  sidebar's Spheres section follows that arrangement, two levels deep.
+  Spheres page follows that arrangement, two levels deep.
 - **The header bar** on both pages: Search, Select, Filter, View (Tree, Columns, Map or Table). Columns is Finder-style; Map
   shows tiles sized by how many items a tag holds; Table lists name, place, type, items and rule.
 - **Tree:** tags indented under their parent, with an arrow to fold one that holds tags. Each row: the tag's mark (image, emoji,
@@ -252,7 +273,7 @@ one catalog (`src/tags.ts`); collections are stored as tags.
   more (Archive), names that differ only in case, spacing or a plural (Merge…), and tags with nothing in or inside them (Delete…).
   Leave is remembered on this device.
 - **"How tags work"** is a short box at the top of Library › Tags until Got It; the subtitle then offers it again.
-- **Sidebar:** Spheres (with the … to their page), then **Tags**: each tag set to Show in the sidebar, with the tags inside it one
+- **Sidebar:** each tag set to Show in the sidebar sits in **Views** (after saved views and pins), with the tags inside it one
   step in. Lists don't show tag labels on rows (owner, 2026-12-02). An item's expanded chips and its panel's detail line list
   every tag (collections and plain tags, with the tag icon, never an emoji) and each links to the tag's page.
 - Commands: `move_tag`, `create_tag`, `merge_collections`.

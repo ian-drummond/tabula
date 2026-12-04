@@ -1,9 +1,22 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-03.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-04.
 
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
+- **Built 2026-12-03/04 (same branch, pull request #69; owner: "emoji on collections… spheres off the sidebar… complex searches you
+  can save as a view… pin anything to the sidebar by drag or menu… no way to scroll between days on Today"):**
+  - **Views** replace the sidebar's Spheres (and the saved lists in Lists): saved searches, pins, then tags and collections set to
+    Show in the sidebar. Spheres are the second tab of Library › Tags. + on the header starts a search.
+  - **Rules** (complex search) in every list's Filter panel: Field · condition · value, Match all/any, one level; **Save as a View…**;
+    Library › All items searches every kind (`advHtml`, `advMatch`, `S.adv`). Saved views keep rules and open any list page.
+  - **Pin anything** (`pinMany`): … menus (item, row right-click, selection bar, page), or drag a row, chip or link onto the sidebar;
+    Undo everywhere. Tags and collections pin through Show in the sidebar.
+  - **Today day stepper** (back/forward a day and a week, next to the old history arrows) and **swipe the day** on a phone;
+    **emoji on collections** (picker in menus and the tag details; shown in chips, lists, sidebar).
+  - Checked in demo mode (desktop; the phone More page); 211 tests, design check, lint. Not checked: Safari, a real phone, live data
+    (roadmap §5). Pull request #69 now holds the visual finish and all of this because of the one-branch rule; it is still a draft
+    and was not merged (the merge was blocked, ask the owner to allow it or merge it).
 - **Built 2026-12-03 (branch `claude/youthful-pascal-vg813e`): visual finish pass** (owner: "clunky and ugly, big buttons, no depth,
   no consistency; appearance options don't change much; make it look like Apple built this, without losing functionality"). Style
   and markup only, no behaviour: smaller buttons with one accent-tinted secondary fill, drawn selects, check boxes, radios and file
