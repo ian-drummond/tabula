@@ -431,6 +431,11 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   **Add** line (Start date, Duration, Repeat; shown once set) or **More** (Type, how exact the date is, log times, migrations). Segmented
   choices use `.segq`. The edit panel (person, organization, collection) stacks each label above its field; the tag drawer does the same.
   No filled capsule sits beside an input; use a text link.
+- **Block heads on Today** (2026-12-04): kind tile, title, count, then one quiet status (the priorities meter, no outline), an **Add**
+  link and one … menu holding the block's own extras (Group and Sort, All Tasks) then Make Wider and Minimize (those two stay off
+  phones). **Inbox header**: one card with the progress line and sweep status on the first row and Select all, with the bulk actions
+  once something is picked, on the second. **Data page**: a field is never followed on its line by a filled button; the button goes
+  below it as a text link (`.stk`), and secondary export actions are text links beside the one primary.
 - **Segmented control:** one style (capsule track, raised capsule for the selected segment). Use for 2–4 mutually exclusive views.
 - **Chips:** one style, for people, collections, filters and related items. Removable chips show ×.
 - **Filters:** a search field plus a Filter button. Active filters show as removable chips. Never a wall of

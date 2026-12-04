@@ -1120,7 +1120,7 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
  body[data-view=daily] #content .pbl,body[data-view=daily] #content .pbc{display:none}
  body[data-view=daily] #content .pbx>*{flex:none}
  body[data-view=daily] #content .ctlp[data-vk=daily]:not(.vopen){display:none}
- body[data-view=daily] .daysecs .grip,body[data-view=daily] .daysecs [data-act=blksize],body[data-view=daily] .daysecs [data-act=blkmin]{display:none}
+ body[data-view=daily] .daysecs .grip,body[data-view=daily] .daysecs [data-act=blksize],body[data-view=daily] .daysecs [data-act=blkmin],body[data-view=daily] .daysecs .blkm.only{display:none}
  body[data-view=daily] .daysecs .panel{border:0;box-shadow:none;padding:0;background:none}
  body[data-view=daily] .daysecs .evf{display:none}
  /* lists: the Show views scroll sideways in one row; the explainer line is for wide screens */
@@ -1383,6 +1383,18 @@ select{border-radius:999px;box-shadow:none}
 #insp .insp-b{padding:20px 20px 28px}
 #insp .exp .xr{grid-template-columns:76px minmax(0,1fr)}
 .exp .xg .kdz .row{gap:0 2px}
+.stk{display:grid;gap:10px;justify-items:start}
+.stk>.lnk{margin-left:-4px}
+/* Inbox header: progress, sweep status and select all in one card; Today block heads: quiet status, one … menu */
+.ibx-prog{display:block;padding:var(--s3) var(--s4)}
+.ibx-l1,.ibx-l2{display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
+.ibx-l2{margin-top:var(--s2);padding-top:var(--s2);border-top:1px solid var(--sep)}
+.ibx-sw{display:inline-flex;align-items:center;gap:6px}
+.ibx-sw .mute{white-space:nowrap}
+@media (max-width:700px){.ibx-prog{position:static}}
+.panel h2 .chip{background:none;box-shadow:none;border:0;padding:2px 8px;font-size:var(--t-small);font-weight:500;cursor:pointer}
+.panel h2 .chip:hover{background:var(--fill2)}
+.panel h2 .chip.fl{background:color-mix(in srgb,var(--orange) 14%,transparent)}
 .exp .nedit .tb{gap:0 2px;padding:4px 6px}
 .exp .nedit .tb button{background:none;color:var(--ink2);padding:2px 7px;font-weight:500}
 .exp .nedit .tb button:hover{background:var(--fill);color:var(--ink)}
