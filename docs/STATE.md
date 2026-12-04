@@ -4,6 +4,10 @@ The one living status file. Rewrite at the end of every session that changes cod
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
+- **Built 2026-12-04, after round four (owner: improve the capture screen):** the Capture sheet is a capsule switch (with kind emoji), one
+  text area and one toolbar (attach, link, Day, Sphere, … options menu, Save and Process, Save Only as a link); the parser no longer
+  takes "Thursday" after a name as part of the person's name. Checked in demo mode (desktop and phone); the demo's AI is a stub, so
+  Auto's reading quality was not judged. Dictation was not checked (demo has none).
 - **Built 2026-12-04, last (owner: yes to the interface review list):** Today block heads use one … menu; the Inbox header is one card
   (progress, sweep, select all); the Data page's export and Evernote actions are text links. Checked in demo mode; tests and design
   check pass. Still open from that list: kind tiles in search, Week, Year and Timeline; the task row hover bar; the person and Images pages.

@@ -74,6 +74,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   drag to reorder; × and Undo; Library › Tags › Spheres still reachable. Today: the day stepper and swiping the day on the iPhone.
 - Round two of the finish (2026-12-04), in Safari and on the iPhone: capsule buttons and the Month icon toggles, today's badge on a month page, Guess Main Events then Confirm one and Not main the rest (the guess bar should vanish without Clear), kind tiles in Inbox and Today, a theme's own accent under Settings › Appearance › Accent › Theme (pick Theme if you had chosen Blue).
 - Drawers (2026-12-04), in Safari and on the iPhone: open a task, tap + Start date and a quick pick, + Duration, More; open an event and a note's Details; edit a person; open a tag's drawer. Also check an event's full page and a person's page on the live data (in demo mode they show "Tag not found").
+- Capture sheet (2026-12-04), live: try Auto with a short line, a long entry and a dictated one; Task, Event and Note; attach a file and add a link; the … menu toggles; Save Only; × then Drafts. Check what each became under Inbox › Added for you.
 - Restore test of a backup into a fresh Supabase project (after 1.1).
 - Sign-in links on a Vercel preview build.
 - Collections on the live data (2026-12-02): Select Collections, merge two (both ways), drag one onto another, Undo; Select
