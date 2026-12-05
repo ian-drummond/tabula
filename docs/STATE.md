@@ -4,6 +4,13 @@ The one living status file. Rewrite at the end of every session that changes cod
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
+- **Built 2026-12-05 (owner: "swipe down to dismiss from the little draggy bar… swipe to go back, to change days… follow Apple"):**
+  `src/gestures.ts`: drag any sheet down to close it (the #modal sheet, From your note, Capture, the phone inspector, which now has a
+  grab handle, menus shown as sheets); swipe in from the left edge to go back on pages with the back chevron; Today's day swipe moved
+  here from `app.js`, follows the finger and now also steps Month and Year. Desktop: a two-finger trackpad swipe or ← → steps Today,
+  Month and Year. Checked in demo mode on an emulated iPhone 13 with touch events (day, month, year, edge back from an event page,
+  the day sheet, inspector, … menu, Capture; a drag in the Capture text stays open) and at 1440×900 (trackpad wheel, arrow keys).
+  Not checked: a real iPhone, Safari's own edge swipe in browser mode, an iPad. Customizable swipe actions on rows are the next PR.
 - **Changed 2026-12-05 (owner: finish the rename):** exports no longer say Tabula: the backup file's label is `second-thoughts-backup` and Markdown headers use `second-thoughts:`. Older backups still import. No visible "Tabula" is left in the app; the deliberate internal leftovers are listed in `docs/decisions.md`.
 - **Fixed 2026-12-05 (owner: clicking an event opened an empty page saying "Tag not found"):** since the tag pages went in
   (2026-12-02), a person's or an event's full page was sent to the tag page. Both open again. Checked in demo mode.

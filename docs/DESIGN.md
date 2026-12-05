@@ -130,17 +130,27 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   touch screen the hold-then-move drag, which sends the same drag events, so one set of drop code serves both.
 - **Top bar:** back (a chevron) or nothing, title (small; the large title sits in the content, see above), then Ask and …. The generic New is hidden: the tab bar's New does the same. Page-specific
   ones (New person, New collection, Add images) stay.
-- **The sheet:** every dialog rises from the bottom with a grab handle; Capture fills the screen. Menus (…, item menus) are
-  sheets too: full width at the bottom over a scrim, rows at least 44 tall; a tap outside only closes them.
+- **The sheet:** every dialog rises from the bottom with a grab handle (the task inspector too); Capture fills the screen. Menus (…, item menus) are
+  sheets too: full width at the bottom over a scrim, rows at least 44 tall; a tap outside only closes them. **Drag a sheet down to
+  close it** (owner, 2026-12-05): from the grab handle, or from anywhere once its content is scrolled to the top; a short drag springs
+  back, a long one or a flick closes it. It does what the sheet's × does (or a tap outside when there is no ×), so a draft is kept and
+  the From your note card still says what is waiting. A drag that starts in a text field types, it never closes the sheet.
 - Use `100dvh`, not `100vh`, so sheets fit while Safari's bars show.
 - **Gestures** (each has a visible twin): on a task row, swipe right completes, swipe left moves it on (the migrate button), hold
   opens it. On an Inbox row, swipe right confirms, swipe left dismisses, hold opens the … menu, and a tap shows the quick fields
   (type, day, time, sphere) and the quote, which are hidden otherwise. Confirm, Edit and Dismiss are always visible buttons under
   the row (the swipes are their twins); Snooze and Dismiss and Ignore are in the … menu. **On Today, a swipe across the page that does not start
   on a row steps one day** (a week in the week views): right for earlier, left for later; its twin is the day stepper, which has its
-  own copy at the start of the phone's chip row because the Show row is folded into the day sheet. Rows keep their swipes; a swipe
-  on a scrolling strip scrolls it. A row explains itself in one short line
-  (where it came from); the guesswork behind a sphere is never printed. More (…) › Swipe Actions on Rows turns swipes off on that device.
+  own copy at the start of the phone's chip row because the Show row is folded into the day sheet. **Month and Year swipe the same
+  way** (a month, a year). The page follows the finger and the next one slides in from the side it came from. Rows keep their swipes; a swipe
+  on a scrolling strip scrolls it. **Swipe in from the left edge to go back** on any page with the back chevron: the page follows the
+  finger, and letting go past a third of the way (or a flick) does what the chevron does. The edge belongs to Back, so a row swipe
+  never starts there. All of these live in `src/gestures.ts`. A row explains itself in one short line
+  (where it came from); the guesswork behind a sphere is never printed. More (…) › Swipe Actions on Rows turns row and page swipes off on
+  that device; closing a sheet and going back by the edge always work.
+- **On a desktop, the same moves** (like Calendar and Mail on a Mac): a two-finger trackpad swipe across Today, Month or Year steps
+  the day, month or year, and so do ← and → when no field, menu or sheet has the keys. Esc closes a sheet; the toolbar's ‹ › and the
+  browser's own Back cover going back.
 
 ## Assistant (Ask)
 

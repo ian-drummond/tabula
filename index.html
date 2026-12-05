@@ -1073,6 +1073,7 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
  #modal .box.capbox{min-height:100dvh;max-height:none}
  dialog.sheet{max-height:92dvh;padding-bottom:calc(var(--s4) + env(safe-area-inset-bottom))}
  #insp{max-height:88dvh}
+ #insp:not([hidden])::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:var(--sep);margin:var(--s2) auto 0}
  /* menus are sheets too: pinned to the bottom, full width, over a scrim */
  #mmenu.open,.menu.open{position:fixed!important;left:var(--s2)!important;right:var(--s2)!important;top:auto!important;bottom:calc(var(--s2) + env(safe-area-inset-bottom))!important;min-width:0!important;max-height:70vh;max-height:70dvh;overflow:auto;z-index:var(--z-sheet)!important;box-shadow:0 0 0 100vmax var(--scrim),var(--sh2)!important;border-radius:var(--r4)!important;padding:var(--s1)!important;border:0!important}
  #mmenu.open button,.menu.open>button,.menu.open>a{min-height:var(--tap);font-size:var(--t-body);display:flex;align-items:center}
@@ -1101,6 +1102,10 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
 #content .it.sw-r{background:color-mix(in srgb,var(--green) 16%,var(--surface))}
 #content .it.sw-l{background:var(--fill)}
 #content .it{transition:transform .18s}
+/* page and sheet gestures (src/gestures.ts): the page being swiped back casts a shadow on the left; a calendar page keeps a sideways
+   trackpad swipe for itself instead of the browser's history swipe */
+#main.tg-edge{position:relative;z-index:var(--z-in);box-shadow:var(--sh2)}
+html:has(body[data-view=daily]),html:has(body[data-view=month]),html:has(body[data-view=year]){overscroll-behavior-x:none}
 @media (max-width:700px){
  #content .it.prow:not(.qopen) .pq,#content .it.prow:not(.qopen) .tcol{display:none}
  /* every row shows Confirm, Edit and Dismiss; the line of explanation and the quote wait for a tap */
