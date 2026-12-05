@@ -1,6 +1,6 @@
 # Plan: connected items that tell a story
 
-Status: **approved 2026-12-05** (owner: "I like this plan, start building it in whatever phases you think are appropriate").
+Status: **built 2026-12-05** (all five steps; what was and was not checked is in `docs/STATE.md`). Approved 2026-12-05 (owner: "I like this plan, start building it in whatever phases you think are appropriate").
 Research and the full proposal are in the Claude doc "Connected items that tell a story: design proposal".
 
 ## The problem

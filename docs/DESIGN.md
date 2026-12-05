@@ -256,7 +256,14 @@ Added with the people, organization and sweep work. Same components, no new cont
   other things · mostly Soccer practice") under its highlights. Highlights (main events, starred notes and events, milestones)
   never fold. A folded line is a quiet button on the rail with a chevron and a hollow dot in the kind's colour; it opens in place
   to standard rows, indented one step. One counted summary line sits above the rail (since when, what is next, open tasks, where
-  most of it sits). Nothing is ever hidden without a line that says how much and opens it.
+  most of it sits). Nothing is ever hidden without a line that says how much and opens it. A thing that recurs through a year
+  but too thinly to fold in any month is one line under **Through the year**, above the months.
+- **The lens menu** (… at the end of the Show row; on a phone it stays in reach while the lenses scroll under it) holds
+  **Describe a View…**, **Save as a Lens…** (with Save Changes, Rename or Move and Delete for a saved lens) and **Groupings…**.
+  Each opens the standard sheet. Save as a Lens asks for a name, where to use it (only this page, pages a rule picks, every page
+  of the kind) and whether those pages open on it. Describe a View is one text box; the result is applied as a temporary lens
+  named for what was asked, to check before saving. Groupings lists saved and suggested groups with a tick each. The AI answers
+  with settings or groups only, never with text shown on the page, and never runs when a page opens.
 - **Rare actions for an object live in the More (…) menu**, not on the page: Find More About This… on person,
   organization, event and collection pages; Set Type…, Add a Group of People…, Rename… and Don't Track on organization
   pages. A type shows as a chip next to the name. In people review, Merge, Look Up in Google, Don't Track and Archive are in
