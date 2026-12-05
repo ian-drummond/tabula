@@ -1245,7 +1245,11 @@ function addedSheet(pids,lead){const ps=pids.map(id=>S.props.find(x=>x.id===id))
 /* the AI reads a capture again (optionally with the owner's correction) and replaces its pending proposals */
 async function reviseCapture(capId,fix,o){
   o=o||{};const cap=(S.caps||[]).find(k=>k.id===capId);if(!cap||!S.sample){if(!o.quiet)toast("AI is not available here.");return}
+  if(S.capBusy===capId&&!o.inCard)return;
   const old=S.props.filter(p=>p.capture===capId&&p.status==="pending"&&p.item),jr=cap.type==="journal";
+  /* the correction box keeps focus after its Revise button is clicked (Safari doesn't focus buttons), and render() waits while you
+     type: let go of it, or the Inbox never repaints to show the reading or its result (owner, 2026-12-05) */
+  {const a=document.activeElement;if(a&&a.classList&&a.classList.contains("capfix"))a.blur()}
   S.capBusy=capId;render();
   /* a long capture is read from its note as it is now (edited, formatted), so processing again picks up your changes */
   const note0=jr?capNoteOf(cap):null;if(note0&&!cap.noteId)cap.noteId=note0.id;
@@ -7098,4 +7102,3 @@ async function boot(){
   subscribe();subscribeDrafts();
 }
 boot();
-document.addEventListener("keydown",e=>{const t=e.target;if(e.key!=="Enter"||e.isComposing||!t||!t.classList||!t.classList.contains("capfix"))return;e.preventDefault();const b=t.closest("[data-cap]");if(!b)return;const v=t.value;t.value="";reviseCapture(b.dataset.cap,v)});

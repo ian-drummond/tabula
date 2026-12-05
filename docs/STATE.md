@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-05.
 
 ## Where we are
+- **Fixed 2026-12-05, newest (owner: "I typed [make it three tasks] into the box and clicked Revise but nothing happened"):** an Inbox
+  entry's Revise box kept focus after its Revise button was clicked (Safari doesn't move focus to a button), and the Inbox doesn't
+  repaint while you type, so neither the "Reading it again…" state nor the new reading ever showed. `reviseCapture` now lets go of
+  the box first. Enter in the box also ran two readings at once (an older second key handler sent it again without the correction);
+  that handler is gone and a capture already being read isn't read twice. Demo mode's stand-in AI now splits an entry when told "make
+  that N tasks". Checked in demo mode (Chromium, clicking with focus left in the box, as Safari does): an entry like the owner's became
+  three tasks. Not checked: Safari itself, the real AI's split.
 - **Fixed 2026-12-05 (owner's first `check` run failed: "IPv6 is not supported"):** the Database migrations workflow now
   connects through Supabase's IPv4 connection pooler, fetching its address when `link` doesn't save it. Next: run `check` again.
 - **Built 2026-12-05, newest (owner: "I like this plan… build the entire thing and check it yourself at each stage"; plan

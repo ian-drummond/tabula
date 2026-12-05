@@ -38,6 +38,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Sign-in, password reset and the Account panel live in `src/auth.ts`. Messages there must never reveal whether
   an email has an account.
 - Over time, parts of `public/legacy/app.js` move into typed modules in `src/`.
+- `render()` in `app.js` does nothing while a text box in the page has focus (it waits for focusout). A button beside a text box
+  that starts work must blur the box first: Safari leaves focus in the box when a button is clicked.
 - Anything a person can do with a button should also be a command in `src/commands.ts` (name, plain description, input
   schema, kind, and `touches` for Undo), so the assistant can do it too. The legacy app hands its functions over as
   `window.tabulaBridge`.
