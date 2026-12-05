@@ -38,6 +38,8 @@ Tick what works. For anything that doesn't, note the step number and a word or a
   ("my meeting with X moved to Thursday"). The card should offer **Move it**. Tap it, check the event, then Undo.
 - [ ] 5.4 Type a correction in the card's correction box ("that's a task, not an event"). The card updates.
 - [ ] 5.5 More › Library › Captures: your captures are listed as rows, including older long notes. Tap one to open it, then back.
+- [ ] 5.6 Your Cabot Street dictation reads **Not processed** (under Waiting). Open it, tap **Process now**, decide on the card. If it
+  fails, note the reason the toast gives.
 
 ## 6. Drawers and pages (2 min)
 - [ ] 6.1 Open `Test A`: + Start date, then Tomorrow; + Duration; More. Each opens in place, nothing jumps or hides behind the keyboard.
