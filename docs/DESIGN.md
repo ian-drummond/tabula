@@ -304,7 +304,9 @@ controls per organization). Applies to people, organizations and collections. Ta
 
 - **Edit happens on the object's own page.** Edit turns the page's details into a form in the same place; the related items
   stay below it. The top bar swaps New for **Cancel** and **Done** (Done is the one primary button). Esc cancels. Nothing saves
-  until Done, and nothing typed is lost to a redraw (the draft lives in `S.ed`). On a phone it is the same page.
+  until Done, and nothing typed is lost to a redraw (the draft lives in `S.ed`). Leaving the page by a link or Back keeps a changed
+  draft (toast: "Your unsaved edits to … are kept." with Go Back); opening the page again reopens edit mode with it. Closing or
+  reloading the tab asks first while a changed draft is unsaved. On a phone it is the same page.
 - **One column, labels above fields.** Two short fields may share a row (first and last name, email and phone); on a phone
   they stack.
 - **Quiet sections**, each a small heading over a hairline: for a person Name, About, Organizations, Contact, Notes. No boxes,

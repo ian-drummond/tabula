@@ -2,6 +2,10 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-05.
 
 ## Where we are
+- **Fixed 2026-12-05 (owner: edits lost when leaving a person or collection page while editing):** a changed draft is now kept when
+  you leave by a link or Back, with a toast offering Go Back, and reopens in edit mode when you return; closing or reloading the tab
+  asks first. Checked in demo mode (Chromium): person and collection, Go Back, switching between two drafts, Done after returning, an
+  unchanged draft not kept. Not checked: Safari, a real phone.
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
 - **Built 2026-12-05, newest (owner: "make the type clearer on From your note… when I tapped Accept all nothing happened, so I tapped it
