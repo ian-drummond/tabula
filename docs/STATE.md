@@ -4,6 +4,11 @@ The one living status file. Rewrite at the end of every session that changes cod
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
+- **Built 2026-12-05 (owner: "build everything" for the rest of the dictation plan, D to G):** the From your note card has a correction box
+  (typed or dictated); a note saying an event moved or was cancelled gives a **Move it / Cancel it** row that edits the existing event
+  (Undo restores it; never automatic); quick-add task titles drop "tomorrow" / "by Friday"; the capture sheet shows **Names I caught**
+  while you type or dictate. Checked in demo mode with canned AI answers (move, undo, correction, Inbox, titles, the name chips).
+  Not checked: the real AI's reading of moves and corrections, real dictation into the correction box, Safari, a real phone.
 - **Built 2026-12-04, last (owner: dictating a note about my day; plan `docs/product/plan-dictation-capture.md`, pieces A, B, C):** every capture the AI reads opens **From your note** (events, tasks, notes, new people and organizations; Add / Skip / Edit per row, Accept all, Undo all). The reader returns new people with their organization and relation, and new organizations; a person at a new organization is one row ("Add both"). The card's footer sets what happens next time: ask (default), add single items, add what is certain (98%+). **Recent** on the capture sheet lists past captures and what each became. Checked in demo mode with a canned AI answer (desktop and phone): add, skip, accept all, undo all, both auto modes, Recent. **Not checked:** the real AI's quality at finding people, organizations and relations, real dictation, Safari, a real phone. Still to build: spoken corrections on the card (D), title cleanup (E), Move proposals (F).
 - **Built 2026-12-04, after round four (owner: improve the capture screen):** the Capture sheet is a capsule switch (with kind emoji), one
   text area and one toolbar (attach, link, Day, Sphere, … options menu, Save and Process, Save Only as a link); the parser no longer

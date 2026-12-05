@@ -115,6 +115,12 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   **Add single items for me** (a capture that gave exactly one thing and no new person), **Add what's certain for me** (confidence
   98% or more, no guessed due date, no new person). The card opens only when something is left to decide; otherwise the usual
   Undo toast shows. After five Accept alls in a row without a Skip the footer asks "Tired of confirming?"
+- The card also has **Tell me what to change…** (typed or dictated; Revise): the AI re-reads the note with the correction, replacing
+  what is not yet added and leaving what you added alone. "The dentist moved to Tuesday" becomes a row **Move “Dentist” to Tue ·
+  2:00 PM, was Thu** (Move it · Skip; cancellation reads Cancel it) that edits the existing event, keeps its old day in its history
+  and is undone by Undo; a move never adds itself, in any mode. A task's title never repeats its due day ("Call the plumber", due
+  tomorrow). While typing or dictating a long note, the sheet shows **Names I caught**: people and organizations you have as solid
+  chips, other capitalised names as dashed "new?" chips (local guess, no AI).
 - **Recent captures** (the capture sheet's header, Recent): newest first, each with what it became (3 events, 2 tasks, 2 people
   · 1 waiting); a row reopens its card. People and organizations found are kept on the capture record (`cap.found`) until decided.
 - "Journal" exists only as a collection. Never call a capture, entry, note or source a journal in the interface.

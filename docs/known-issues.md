@@ -27,6 +27,12 @@ Remove a line when fixed.
 - Tags: group tags (Work, Hobbies…) only organize the tree until the migration; an item can't be filed under a group yet. Tags
   stay inside their branch (Spheres or Collections).
 
+## Capture card
+- "Names I caught" is a local guess: a capitalised word in the middle of a sentence that is not a person or organization you have
+  shows as a dashed "new?" chip, so a surname or product ("Hartley") can appear. The AI's own reading, not this line, decides what the card offers.
+- A move or cancellation is only found for events near the note's day (a long note: 10 days back to 45 ahead; a short one: about a year).
+- Not checked with the real AI: how well it finds moves, relations and organizations, or applies a spoken correction.
+
 ## Phone and assistant (built 2026-12-01, `docs/product/plan-mobile-and-assistant.md`)
 - Nothing from that day has run on a real iPhone or against the live data; it was checked in a phone-sized browser on demo data.
 - Dictation: iPhone Safari rarely marks results final; the app now keeps interim text at Stop. If it still fails, the fallback is
