@@ -19,7 +19,8 @@ Markdown everywhere; all data exportable as a folder of Markdown files.
 All interface work follows the design guide in [`docs/DESIGN.md`](docs/DESIGN.md): tokens, components, where things open, and the Appearance settings (theme, light/dark, accent, writing font, text size, surface, density).
 
 ## Setup
-1. **Supabase**: create a project. In the SQL editor, run `supabase/migrations/20261126000000_init.sql`.
+1. **Supabase**: create a project and build its database from `supabase/migrations` with the Database migrations
+   workflow (see [`supabase/README.md`](supabase/README.md) › A brand-new project). Never paste schema into the SQL editor.
    - Authentication → URL configuration: set Site URL to the Vercel URL. Under Redirect URLs add the Vercel URL,
      `https://tabula-git-*-team-drummond.vercel.app/**` (preview builds; after renaming the Vercel project, use its new name in this pattern) and `http://localhost:5173/**` (local dev).
      Sign-in and reset links only go to addresses on this list.

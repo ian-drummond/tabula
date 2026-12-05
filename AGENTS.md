@@ -45,6 +45,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - A row's swipe actions are listed in `src/swipeActions.ts` (`ACTIONS`, which rows each fits, `DEFAULTS`) and run through
   `window.tabulaRows.run` in `app.js`, which clicks the row's own button or calls `rowAct` (the right-click menu's code). A new swipe
   action is added there, never as its own copy. Gestures for pages and sheets live in `src/gestures.ts`.
+- Every database change is a new file in `supabase/migrations` (see `supabase/README.md`); never edit one that has been
+  applied, and never tell the owner to paste SQL into the dashboard. It reaches the live database only through the Database
+  migrations workflow's `apply` run, which the owner starts.
 - Deletes are soft (`deleted_at`); never erase a row directly except the 30-day clean-up of deleted rows.
 - The app never connects to Veracross systems or apps. Veracross as a sphere is ordinary data: no special rules for it.
 - Spheres and collections are read through the tags layer (`src/tags.ts`, handed to the legacy app as `window.tabulaTags`):
