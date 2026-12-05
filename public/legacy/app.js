@@ -1089,17 +1089,28 @@ async function reviseCapture(capId,fix,o){
   o=o||{};const cap=(S.caps||[]).find(k=>k.id===capId);if(!cap||!S.sample){if(!o.quiet)toast("AI is not available here.");return}
   const old=S.props.filter(p=>p.capture===capId&&p.status==="pending"&&p.item),jr=cap.type==="journal";
   S.capBusy=capId;render();
-  let text=cap.formatted||cap.text;
+  /* a long capture is read from its note as it is now (edited, formatted), so processing again picks up your changes */
+  const note0=jr?capNoteOf(cap):null;if(note0&&!cap.noteId)cap.noteId=note0.id;
+  let text=(note0&&String(note0.detail||"").trim()?note0.detail:"")||cap.formatted||cap.text;
   if(fix&&fix.trim()){const F=capFound(cap),done=capProps(capId).filter(p=>p.status==="accepted");
     text+="\n\n---\nThe owner looked at my first reading and says: "+fix.trim()+"\nMy current reading (JSON): "+JSON.stringify(old.map(p=>({kind:p.item.kind,text:p.item.text,date:p.item.date,due:p.item.due||null,list:p.item.list||null,people:p.tagPeople||[]})))
       +(done.length?"\nAlready added by the owner (do not output these again unless the correction changes them): "+JSON.stringify(done.map(p=>({kind:p.item.kind,text:p.item.text}))):"")
       +(F.people.some(f=>f.status==="pending")?"\nMy current reading of new people (JSON): "+JSON.stringify(F.people.filter(f=>f.status==="pending").map(f=>({name:f.name,org:f.org,role:f.role,rel:f.rel,how:f.how}))):"")
       +"\nRe-read the original text above the line and apply the correction. Output the full corrected set.";}
   const day=cap.day||today(),lo=addDays(day,-400),hi=addDays(day,400),evs=V().filter(i=>i.kind==="event"&&!i.archivedAt&&i.date>=lo&&i.date<=hi).sort((a,b)=>Math.abs(pd(a.date)-pd(day))-Math.abs(pd(b.date)-pd(day))).slice(0,150);
-  let res=null;
-  try{res=await engineRun({type:jr?"journal":"quick",text,day,events:evs,what:jr?"a spoken or typed journal entry":"a quick entry typed or dictated into a planner",entities:true})}catch(e){res=null}
+  let res=null,err=null;
+  try{res=await engineRun({type:jr?"journal":"quick",text,day,events:evs,what:jr?"a spoken or typed journal entry":"a quick entry typed or dictated into a planner",entities:true})}catch(e){res=null;err=e}
   S.capBusy=null;
-  if(!res||!((res.outputs||[]).length||(res.moves||[]).length||(res.contacts||[]).length)){if(!o.quiet||fix)toast(jr?"I couldn't re-read that. Nothing was changed.":"I couldn't re-read that. Your first reading is still in the Inbox.",5000);render();if(o.inCard)paintCapCard();return}
+  const empty=res&&!((res.outputs||[]).length||(res.moves||[]).length||(res.contacts||[]).length);
+  /* the AI didn't answer: a capture never processed is marked failed (with why); one already processed keeps what it has */
+  if(!res&&!fix){const was=capProc(cap).status;if(was!=="ok"){setProc(cap,"failed",aiWhy(err));await save("caps",cap)}
+    if(o.again){toast("Processing didn't work ("+aiWhy(err)+"). Nothing was changed; try again in a moment.",7000);render();return}}
+  /* read fine but found nothing: processed, and whatever is still waiting from an earlier reading is kept */
+  if(empty&&!fix){setProc(cap,"ok");cap.result=cap.result||{n:0,auto:0,dup:0};await save("caps",cap);if(o.again)toast("Processed. Nothing new to pull out of it.",5000);render();return}
+  if(!res||(empty&&fix)){if(!o.quiet||fix)toast(jr?"I couldn't re-read that. Nothing was changed.":"I couldn't re-read that. Your first reading is still in the Inbox.",5000);render();if(o.inCard)paintCapCard();return}
+  if(!o.card||fix)setProc(cap,"ok");
+  /* a long note still titled with its first words gets the AI's title, as a first processing would have given it */
+  if(jr&&note0&&cap.titleAuto&&res.title&&!fix){note0.text=res.title.slice(0,100);cap.title=note0.text;delete cap.titleAuto;await saveItem(note0)}
   capPrepare(res);
   const keepFocus=old.find(p=>p.id===S.inboxFocus);
   for(const p of old){S.props=S.props.filter(x=>x.id!==p.id);await del("props",p.id)}
@@ -1314,7 +1325,7 @@ const pbar=rows=>`<div class="pbar">${rows.map(r=>`<div class="pbr"><span class=
 function sweptAgo(){if(S.busy)return esc(S.busy);if(!S.lastSweep)return"Not swept yet";const m=Math.max(0,Math.round((Date.now()-S.lastSweep.at)/6e4));return"Swept "+(m<1?"just now":m<60?m+"m ago":m<1440?Math.round(m/60)+"h ago":Math.round(m/1440)+"d ago")+(S.lastSweep.n!=null?" · "+S.lastSweep.n+" new":"")}
 const sweepBtn=()=>`<button class="tbi" data-act="isweep" ${S.busy?"disabled":""} title="Sweep now: check calendars, mail and duplicates for new proposals" aria-label="Sweep now">${ic("refresh")}</button>`;
 /* Today's stepper (docs/DESIGN.md › Page header bar): earlier or later by a day or by a week. It is not the toolbar's back and forward,
-   which walk your history. In the week views one step is a week. A swipe on a phone is its twin (see "swipe the day"). */
+   which walk your history. In the week views one step is a week. A swipe across the page (phone), a trackpad swipe or ← → (desktop) are its twins (src/gestures.ts). */
 function dayStepper(range,cls,d,title){
   const day=range==="day",b=(n,l,i,f)=>`<button data-act="day" data-n="${n}" title="${l}" aria-label="${l}">${ic(i,f)}</button>`;
   /* « ‹ [date] › »: the date picker sits between the arrows (the week views show their range there) */
@@ -1560,7 +1571,7 @@ window.addEventListener("scroll",closeCtx,true);window.addEventListener("resize"
 function closeRowCtx(){const m=document.getElementById("rowctx");if(m)m.remove()}
 function openRowMenu(id,x,y){
   closeRowCtx();closeCtx();const it=itemById(id);if(!it||it.sensitive)return;
-  const L=tselOn()&&S.tsel.ids[id]?tselItems():[it],tasks=L.every(i=>i.kind==="task"),open=L.every(isOpen),one=L.length===1;
+  const L=tselOn()&&S.tsel.ids[id]?tselItems():[it],tasks=L.every(i=>i.kind==="task"),open=L.every(isOpen);
   const b=(a,l,cls,v)=>`<button data-rm="${a}"${v!=null?` data-v="${esc(v)}"`:""}${cls?` class="${cls}"`:""} role="menuitem">${l}</button>`;
   let h="";
   if(tasks&&open)h+=b("move","Move to Today",0,today())+b("move","Move to Tomorrow",0,addDays(today(),1))+b("move","Move to Next Week",0,addDays(weekStart(today()),7))+b("day","Pick a Day…")+`<hr>`
@@ -1576,13 +1587,15 @@ function openRowMenu(id,x,y){
   m.addEventListener("keydown",e=>{const B=btns(),i=B.indexOf(document.activeElement);
     if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();e.stopPropagation();B[(i+(e.key==="ArrowDown"?1:-1)+B.length)%B.length].focus()}
     else if(e.key==="Escape"||e.key==="Tab"){e.preventDefault();e.stopPropagation();closeRowCtx()}});
-  m.addEventListener("click",async e=>{const o=e.target.closest("[data-rm]");if(!o)return;closeRowCtx();const k=o.dataset.rm,v=o.dataset.v;
-    if(k==="move"||k==="star"||k==="unstar"||k==="list"||k==="done"||k==="drop"||k==="archive")await bulkOn(L,k,v);
-    else if(k==="conv")await bulkOn(L,"convert",v);
-    else if(k==="pin")await pinMany(L.map(i=>["item",i.id]));
-    else if(k==="day")openBulkDay(L);
-    else if(k==="reopen"){for(const i of L)await reopenTask(i);paintContent()}
-    else if(k==="tag"){if(one)openTagPick(it,x,y);else await bulkOn(L,"addcoll")}})}
+  m.addEventListener("click",async e=>{const o=e.target.closest("[data-rm]");if(!o)return;closeRowCtx();await rowAct(L,o.dataset.rm,o.dataset.v,x,y)})}
+/* one row action on the given items: the row menu's and the row swipes' (src/rowSwipe.ts) shared code, through the selection bar's */
+async function rowAct(L,k,v,x,y){const it=L[0];
+  if(k==="move"||k==="star"||k==="unstar"||k==="list"||k==="done"||k==="drop"||k==="archive")await bulkOn(L,k,v);
+  else if(k==="conv")await bulkOn(L,"convert",v);
+  else if(k==="pin")await pinMany(L.map(i=>["item",i.id]));
+  else if(k==="day")openBulkDay(L);
+  else if(k==="reopen"){for(const i of L)await reopenTask(i);paintContent()}
+  else if(k==="tag"){if(L.length===1)openTagPick(it,x,y);else await bulkOn(L,"addcoll")}}
 document.addEventListener("contextmenu",e=>{const t=e.target;if(!t||!t.closest)return;
   if(t.closest(".mev"))return;
   const r=t.closest(".it[data-id]");if(!r){closeRowCtx();return}
@@ -3894,12 +3907,13 @@ function navHtml(page){
       h+=sbViews().map(vrow).join("")+picked.map(id=>row(sbc.byId.get(id),0)+(sbc.children.get(id)||[]).map(k=>{const t=sbc.byId.get(k);return t&&!t.archived&&!picked.includes(k)?row(t,1):""}).join("")).join("");
       if(!S.views.length&&!picked.length)h+=`<p class="sbhint">${DRAGOK?"Drag anything here to pin it, or use ":"Use "}Pin to Sidebar in a … menu. + saves a search.</p>`}}
   if(page){const nb=(act,l)=>`<button class="navb" data-act="${act}">${l}</button>`;
-    return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("planset","Planning…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
+    return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("planset","Planning…")+nb("swipeset","Swipe Actions…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
       +lk("#data","","Data &amp; export")+lk("#archived","","Archived",archCount())+lk("#report","","Task report")+`</div>`}
   h+=`</div><div class="sfoot"><button class="sfb" data-act="smenu" aria-label="Settings" aria-expanded="${!!S.smenuOpen}">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu${S.smenuOpen?" open":""}" role="menu">
     <button data-act="theme" role="menuitem">Appearance…</button>
     <button data-act="capset" role="menuitem">Capture…</button>
     <button data-act="planset" role="menuitem">Planning…</button>
+    <button data-act="swipeset" role="menuitem">Swipe Actions…</button>
     <button data-act="asstset" role="menuitem">Assistant…</button>
     ${window.tabulaAccount?`<button data-act="account" role="menuitem">Account…</button>`:""}
     <a href="#data" role="menuitem">Data &amp; export</a>
@@ -3935,7 +3949,7 @@ function closePanel(){S.panel=null;paintInsp(true)}
 function itemMenu(x){const id=esc(x.id),open=isOpen(x);
   return`<span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">
    ${x.kind==="task"&&!isDocView()?`<button data-act="openfull" data-id="${id}" role="menuitem">Open Full Page<kbd>⌘↩</kbd></button>`:""}
-   ${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${JOINABLE.includes(x.kind)?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}
+   ${x.kind==="note"&&S.sample&&String(x.detail||"").trim()?`<button data-act="procnote" data-id="${id}" role="menuitem">${derivedFrom(x).length||(noteCap(x)&&capProc(noteCap(x)).status==="ok")?"Process Again":"Process This Note"}</button>`:""}${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${JOINABLE.includes(x.kind)?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}
    ${JOINABLE.includes(x.kind)?JOINABLE.filter(k=>k!==x.kind).map(k=>`<button data-act="conv" data-id="${id}" data-v="${k}" role="menuitem">Convert to ${kindWord(k)}</button>`).join(""):""}
    ${x.sensitive?"":`<button data-act="pin" data-k="item" data-id="${id}" role="menuitem">${pinOf("item",x.id)?"Unpin from Sidebar":"Pin to Sidebar"}</button>`}
    <button data-act="sens" data-id="${id}" role="menuitem">${x.sensitive?"Not Sensitive":"Mark as Sensitive"}</button>
@@ -4235,7 +4249,7 @@ document.addEventListener("click",async e=>{
       if(k==="day"){setDue(it,"day",pr?(pr.kind==="day"?pr.start:(pr.start<=t&&t<=pr.end?t:pr.start)):null)}
       else setDue(it,k,pr?(pr.start<=t&&t<=pr.end?t:pr.start):t);
       await saveItem(it)}break;
-    case"planset":openPlanSettings();break;
+    case"swipeset":if(window.tabulaSwipe)window.tabulaSwipe.openSettings();break;case"planset":openPlanSettings();break;
     case"mdtog":mdToggle(el);break;
     case"capture":e.preventDefault();openNew(undefined,S.view==="daily"?S.date:today());break;
     case"day":{const n=+el.dataset.n;location.hash="#day:"+(n===0?today():addDays(S.date,n));break}
@@ -4412,6 +4426,7 @@ document.addEventListener("click",async e=>{
       ${(()=>{const n=journalLoose().length;return n?`<p class="row" style="gap:var(--s2)"><span class="mute dsm" style="flex:1">${n} older long ${n===1?"capture is":"captures are"} not in the Journal collection yet.</span><button id="cs_j">Add ${n===1?"It":"Them"}</button></p>`:""})()}<div class="row"><span class="sp"></span><button class="pri" id="cs_ok">Done</button></div>`);g("cs_f").onchange=()=>{S.maint.capFmt=g("cs_f").checked;saveMaint()};g("cs_e").onchange=()=>{S.maint.capEnter=g("cs_e").checked;saveMaint()};
       g("cs_d").onchange=()=>{S.maint.directAdd=g("cs_d").value;saveMaint()};g("cs_r2").onchange=()=>{S.maint.capReview=g("cs_r2").value;saveMaint()};if(g("cs_r"))g("cs_r").onclick=async()=>{S.trust.learn={};await saveTrust();closeModal();toast("It will start learning again from what you do.")};if(g("cs_j"))g("cs_j").onclick=async()=>{const L=journalLoose(),jc=await ensureEntity("colls","Journal");for(const it of L){it.colls=[...(it.colls||[]),jc];await saveItem(it)}closeModal();toastUndo("Added "+L.length+" to Journal.",async()=>{for(const it of L){it.colls=(it.colls||[]).filter(x=>x!==jc);await saveItem(it)}})};g("cs_ok").onclick=closeModal;break}
     case"resync":resyncFromNote(el.dataset.id||id);break;
+    case"procnote":processNote(el.dataset.id||id);break;
     case"unlink2":{const cur=S.items.find(i=>i.id===S.arg);if(cur&&it&&it.id!==cur.id&&await ask("Unlink “"+shortOf(it).slice(0,50)+"” from “"+shortOf(cur).slice(0,50)+"”? Both stay; only the link is removed.","Unlink")){for(const[a,b]of[[cur,it],[it,cur]]){a.events=(a.events||[]).filter(y=>y!==b.id);a.related=(a.related||[]).filter(y=>y!==b.id);await saveItem(a)}toast("Unlinked.")}break}
     case"rment":if(it){const e=el.dataset.ent,x=el.dataset.eid;if(e==="link")it.links=(it.links||[]).filter((_,n)=>n!==+x);else{const f=e==="person"?"people":e==="event"?"events":e==="rel"?"related":"colls";it[f]=(it[f]||[]).filter(y=>y!==x)}await saveItem(it)}break;
     case"ptfilt":S.pf=S.pf||{};S.pf.ptype=el.dataset.v;paintContent();break;
@@ -5545,7 +5560,32 @@ async function engineFile(outs,o){
     /* added directly when the AI is sure enough for this kind of thing; how sure is learned from what the owner does (learnFrom) */
     if(directOn()&&!o.noDirect&&conf>=directTh(key)&&!newPeople.length&&!x.uncertain){await acceptProp(p.id,1,{auto:true});r.auto++;r.autoIds=(r.autoIds||[]).concat(p.id)}else r.n++}
   return r}
-async function saveCapture(text,o){if(!S.db)return null;const c={id:uid("k"),type:o.type,src:o.src||{},day:o.day||null,text:String(text).slice(0,900000),at:Date.now()};upsertLocal("caps",c);await save("caps",c);return c}
+async function saveCapture(text,o){if(!S.db)return null;const c={id:uid("k"),type:o.type,src:o.src||{},day:o.day||null,text:String(text).slice(0,900000),at:Date.now(),...(o.extra||{})};upsertLocal("caps",c);await save("caps",c);return c}
+/* ---------- processing status (owner, 2026-12-05: a dictated note said processing failed, and Captures showed nothing about it and
+   had no way to try again) ----------
+   cap.proc = {status: "ok" | "failed" | "none" (saved without processing), at, runs, why?}. Captures from before this have no proc:
+   capProc reads it from what they hold (anything found or a result means processed; nothing at all means it never finished). */
+function aiWhy(e){const c=e&&e.code;if(navigator.onLine===false||c==="offline")return"no connection";
+  return({network:"the connection dropped",timeout:"it took too long",rate:"the AI service was busy",upstream:"the AI service returned an error"})[c]||"the AI service didn't answer"}
+function capProc(cap){if(cap.proc)return cap.proc;const F=capFound(cap);
+  return cap.result||capProps(cap.id).length||capMoves(cap.id).length||F.people.length||F.orgs.length?{status:"ok",at:cap.at,runs:1}:{status:"failed",at:cap.at,runs:0}}
+function setProc(cap,status,why){cap.proc={status,at:Date.now(),runs:((cap.proc&&cap.proc.runs)||0)+(status==="ok"?1:0),...(why?{why}:{})}}
+/* the Journal note a long capture was saved as (older captures didn't keep its id: found by its text and time) */
+function capNoteOf(cap){if(cap.noteId)return itemById(cap.noteId)||null;if(cap.type!=="journal")return null;
+  return S.items.find(n=>n.journal&&n.kind==="note"&&(n.original===cap.text||n.detail===cap.text)&&Math.abs((n.created||0)-(cap.at||0))<600000)||null}
+const capWhen=t=>{const d=new Date(t);return shortDate(ymd(d))+" at "+d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})};
+/* process a capture again (or for the first time, after a failure): the AI reads it, what isn't added yet is replaced, and the
+   From your note card opens when something needs a decision */
+async function processCapture(capId){const cap=(S.caps||[]).find(k=>k.id===capId);if(!cap)return;
+  if(!S.sample){toast("AI is not available here.");return}if(S.capBusy===capId)return;
+  if(S.capCard&&S.capCard.id===capId&&document.getElementById("modal").classList.contains("on"))closeModal();
+  toast("Processing it…",30000);await reviseCapture(capId,"",{card:true,again:true})}
+/* any note, from its … menu: processed through its capture record (made here if it has none, e.g. Save Only) */
+async function processNote(noteId){const n=itemById(noteId);if(!n)return;if(!S.sample){toast("AI is not available here.");return}
+  let cap=(S.caps||[]).find(k=>k.noteId===noteId)||(S.caps||[]).find(k=>capNoteOf(k)===n);
+  if(!cap)cap=await saveCapture(n.detail||n.text,{type:"journal",src:{name:"Capture",loc:(n.src&&n.src.loc)||""},day:n.date||today(),extra:{noteId:n.id,title:n.text}});
+  if(cap)await processCapture(cap.id)}
+const noteCap=n=>(S.caps||[]).find(k=>k.noteId===n.id);
 async function finishCapture(c,r){c.result={n:r.n,auto:r.auto,dup:r.dup};await save("caps",c)}
 function engToast(r,lead,extra){
   const bits=[];if(r.auto)bits.push(r.auto+" added");if(r.n)bits.push(r.n+" in your Inbox for review");if(r.dup)bits.push(r.dup+" already there, skipped");if(extra)bits.push(extra);
@@ -5597,7 +5637,7 @@ async function capApplyMode(cap){
   return pick.map(p=>p.id)}
 /* after the AI has read a capture and its outputs are filed as proposals: add what the chosen setting allows, then open the card if anything is left to decide */
 async function capAfterRead(cap,res,r,lead){
-  cap.result={n:r.n,auto:0,dup:r.dup};
+  cap.result={n:r.n,auto:0,dup:r.dup};setProc(cap,"ok");
   await capFileMoves(cap,res);
   await capFindEntities(cap,res);
   const ids=await capApplyMode(cap);cap.result.auto=ids.length;
@@ -5652,13 +5692,19 @@ function capCardHtml(cap){
   const orgs=F.orgs.map((f,i)=>({f,i})).filter(({f})=>f.status!=="pending"||!F.people.some(p=>p.status==="pending"&&p.org&&p.org.toLowerCase()===f.name.toLowerCase())).map(({f,i})=>row(`<span class="ktile sm k-org" aria-hidden="true">🏢</span>`,esc(f.name),esc([f.type,f.about].filter(Boolean).join(" · ")),stF(i,"o",f))).join("");
   const nAcc=ps.filter(p=>p.status==="accepted").length+mv.filter(p=>p.status==="accepted").length+F.people.filter(f=>f.status==="added").length+F.orgs.filter(f=>f.status==="added").length;
   const left=capPending(cap),modeLinks=CAP_MODES.map(([v,l])=>`<button type="button" class="lnk${mode===v?" on":""}" data-cc="mode" data-v="${v}" aria-pressed="${mode===v}">${l}</button>`).join("");
+  /* how processing went, and when; Process Again and the note it was saved as (owner, 2026-12-05) */
+  const pr=capProc(cap),busyP=S.capBusy===cap.id,unproc=pr.status!=="ok",note=capNoteOf(cap);
+  const procTxt=busyP?"Processing…":pr.status==="failed"?`<span class="cl-bad">Not processed.</span> ${pr.why?"Processing didn’t work ("+esc(pr.why)+") on "+esc(capWhen(pr.at))+".":"Processing didn’t finish."}${note?" Your note is safe.":""}`
+    :pr.status==="none"?"Saved without processing"+(pr.at?" on "+esc(capWhen(pr.at)):"")+".":"Processed "+esc(capWhen(pr.at||cap.at))+(pr.runs>1?" · processed "+pr.runs+" times":"")+".";
+  const procLine=`<div class="mute dsm cc-proc">${procTxt}${!unproc&&S.sample&&!busyP?" "+lk("again",null,"Process again"):""}${note?" "+lk("note",null,"Open note"):""}</div>`;
   const nudge=mode==="ask"&&streak>=5?`You’ve accepted the last ${streak} as read. Tired of confirming?`:mode==="single"&&streak>=8?`You’ve accepted the last ${streak} as read. Want it bolder?`:"";
   return`<div class="row" style="gap:var(--s3);margin-bottom:var(--s2)"><h3 style="margin:0;flex:1">From your note</h3>${nAcc?lk("undoall",null,"Undo all"):""}<button type="button" class="lnk" data-cc="close" aria-label="Close">${ic("close")}</button></div>
   <div class="mute dsm cc-src">${esc(title)}${when?" · "+esc(when):""}</div>
-  <div class="cc-list">${group("Events","event")}${group("Tasks","task")}${group("Notes","note")}${people||orgs?`<div class="cc-g">New people and organizations</div>${people}${orgs}`:""}${!ps.length&&!mv.length&&!people&&!orgs?`<p class="mute">Nothing new to pull out of this one.</p>`:""}</div>
+  ${procLine}
+  <div class="cc-list">${group("Events","event")}${group("Tasks","task")}${group("Notes","note")}${people||orgs?`<div class="cc-g">New people and organizations</div>${people}${orgs}`:""}${!ps.length&&!mv.length&&!people&&!orgs?`<p class="mute">${unproc?"Nothing yet. Process it to see the events, tasks and notes in it.":"Nothing new to pull out of this one."}</p>`:""}</div>
   ${C.dup||(cap.result&&cap.result.dup)?`<div class="mute dsm">${C.dup||cap.result.dup} already there, skipped.</div>`:""}
-  ${S.sample?(()=>{const busy=S.capBusy===cap.id;return`<div class="row cc-fix"><input class="capfix" id="cc_fix" placeholder="${busy?"Reading it again…":"Tell me what to change, e.g. the dentist is Tuesday"}" ${busy?"disabled":""} autocomplete="off">${S.dict&&!busy?lk("mic",null,"Dictate"):""}<button type="button" data-cc="fix" ${busy?"disabled":""}>Revise</button></div>`})():""}
-  <div class="row cc-go"><button type="button" class="pri" data-cc="all" ${left?"":"disabled"}>${left?"Accept all"+(left>1?" "+left:""):"All decided"}</button>${left?lk("later",null,"Decide later"):""}<span class="sp"></span></div>
+  ${S.sample&&!unproc?(()=>{const busy=S.capBusy===cap.id;return`<div class="row cc-fix"><input class="capfix" id="cc_fix" placeholder="${busy?"Reading it again…":"Tell me what to change, e.g. the dentist is Tuesday"}" ${busy?"disabled":""} autocomplete="off">${S.dict&&!busy?lk("mic",null,"Dictate"):""}<button type="button" data-cc="fix" ${busy?"disabled":""}>Revise</button></div>`})():""}
+  <div class="row cc-go">${unproc&&!left?`<button type="button" class="pri" data-cc="again" ${S.sample&&!busyP?"":"disabled"}>${busyP?"Processing…":"Process now"}</button>`:`<button type="button" class="pri" data-cc="all" ${left?"":"disabled"}>${left?"Accept all"+(left>1?" "+left:""):"All decided"}</button>${left?lk("later",null,"Decide later"):""}`}<span class="sp"></span></div>
   <div class="cc-auto"><span class="mute dsm">${nudge?esc(nudge)+" ":"For next time: "}</span><span class="cc-modes">${modeLinks}</span></div>`}
 function openCapCard(capId,o){
   o=o||{};const cap=(S.caps||[]).find(k=>k.id===capId);if(!cap)return;
@@ -5687,6 +5733,8 @@ async function capCardClick(e){
     case"oskip":{const f=F.orgs[i];if(f){f.status="skipped";await skipped()}return paint()}
     case"all":{await capAcceptAll(cap);if(S.trust){S.trust.cardOk=C.skipped?0:(S.trust.cardOk||0)+1;await saveTrust()}return paint()}
     case"undoall":await capUndoAll(cap);return paint();
+    case"again":return processCapture(cap.id);
+    case"note":{const n=capNoteOf(cap);closeModal();if(n)openItem(n.id);return}
     case"fix":{const i=g("cc_fix"),v=i&&i.value.trim();if(!v){toast("Say or type what to change first.");return}
       S.capBusy=cap.id;await paint();await reviseCapture(cap.id,v,{inCard:true});return}
     case"mic":{const inp=g("cc_fix");if(!S.dict||!inp)return;if(S.capUi&&S.capUi.rec&&S.capUi.ta===inp){S.dict.stop();return}S.capUi={rec:false,dictated:false,ta:inp};inp.focus();S.dict.start().catch(()=>toast("Couldn't start dictation."));return}
@@ -5700,7 +5748,7 @@ function capStats(cap){
   const c={event:0,task:0,note:0,change:mv.length,person:F.people.filter(f=>f.status==="added").length,org:F.orgs.filter(f=>f.status==="added").length};
   ps.forEach(p=>{const k=p.item.kind||"note";c[k]=(c[k]||0)+1});
   const total=Object.values(c).reduce((a,b)=>a+b,0),first=capProps(cap.id)[0];
-  return{c,total,waiting:capPending(cap),kind:cap.type==="journal"?"note":(first&&first.item.kind)||"note"}}
+  return{c,total,waiting:capPending(cap),proc:capProc(cap),kind:cap.type==="journal"?"note":(first&&first.item.kind)||"note"}}
 const CAP_CHIPS=[["event","🗓️","event"],["task","✅","task"],["note","📝","note"],["change","🔁","event change"],["person","👤","person"],["org","🏢","organization"]];
 /* the standard list panel (docs/DESIGN.md › Lists): Show (the standard views, with counts), Filter (search and pills) and View
    (group, sort, direction), exactly as Events and Collections have them; rows are standard `.it` rows. */
@@ -5709,17 +5757,19 @@ const CAP_GROUPS=[["day","Day"],["month","Month"],["kind","What it was"],["","No
 const CAP_MADE=[["event","🗓️ Events"],["task","✅ Tasks"],["note","📝 Notes"],["change","🔁 Event changes"],["person","👤 People"],["org","🏢 Organizations"]];
 function pageCaptures(){
   const F=S.capf=S.capf||{};F.view=F.view||"all";F.sort=F.sort||"new";F.group=F.group==null?"day":F.group;
-  const all=(S.caps||[]).filter(k=>capProps(k.id).length||capMoves(k.id).length||capFound(k).people.length||capFound(k).orgs.length).map(k=>({k,st:capStats(k),day:k.at?ymd(new Date(k.at)):""}));
+  /* every capture, processed or not: one that failed or was saved without processing is listed too, so it can be processed */
+  const all=(S.caps||[]).map(k=>({k,st:capStats(k),day:k.at?ymd(new Date(k.at)):""}));
   /* long notes captured before captures had a record of their own: the note in the Journal collection is the capture, and what was
      made from it is found by its `parent`. Read-only (nothing is written); a click opens the note. */
-  const seenNote=new Set((S.caps||[]).map(k=>k.noteId).filter(Boolean));
+  const seenNote=new Set((S.caps||[]).map(k=>{const n=capNoteOf(k);return n&&n.id}).filter(Boolean));
   S.items.filter(i=>i.journal&&i.kind==="note"&&i.src&&i.src.name==="Capture"&&!i.archivedAt&&!seenNote.has(i.id)).forEach(n=>{
     const made=S.items.filter(i=>i.parent===n.id&&!i.archivedAt),waiting=S.props.filter(p=>p.parent===n.id&&p.kind==="add"&&p.status==="pending").length,c={event:0,task:0,note:0,change:0,person:0,org:0};
     made.forEach(i=>{const k=i.kind||"note";c[k]=(c[k]||0)+1});const total=made.length;if(!total&&!waiting)return;
     const at=n.created||(n.date?new Date(n.date+"T12:00:00").getTime():0);
     all.push({k:{id:"note:"+n.id,title:n.text,at,type:"journal",legacy:n.id},st:{c,total,waiting,kind:"note"},day:at?ymd(new Date(at)):n.date||""})});
   const t=today(),w0=weekStart(t),w1=addDays(w0,6),q=(F.q||"").toLowerCase();
-  const VIEWS=[["all","All",()=>true],["wait","Waiting",x=>x.st.waiting>0],["today","Today",x=>x.day===t],["week","This week",x=>x.day>=w0&&x.day<=w1]];
+  /* Waiting: something needs you, a decision on the card or a capture that wasn't processed */
+  const VIEWS=[["all","All",()=>true],["wait","Waiting",x=>x.st.waiting>0||(x.st.proc&&x.st.proc.status==="failed")],["today","Today",x=>x.day===t],["week","This week",x=>x.day>=w0&&x.day<=w1]];
   const cnt=Object.fromEntries(VIEWS.map(([v,,f])=>[v,all.filter(f).length]));
   const vf=(VIEWS.find(v=>v[0]===F.view)||VIEWS[0])[2];
   const arr=all.filter(x=>vf(x)&&(!q||String(x.k.title||x.k.text||"").toLowerCase().includes(q))&&(!F.made||x.st.c[F.made]>0)&&(!F.len||(F.len==="long")===(x.k.type==="journal")));
@@ -5727,7 +5777,7 @@ function pageCaptures(){
   arr.sort(by[F.sort]||by.new);if(F.rev)arr.reverse();
   const pick=(k,label,opts)=>`<select class="pillsel ${F[k]?"on":""}" data-act="cpf" data-k="${k}"><option value="">${label}</option>${opts.map(([v,l])=>`<option value="${esc(v)}" ${F[k]===v?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
   const sel=(k,opts)=>`<select data-act="cpf" data-k="${k}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${(F[k]||"")===v?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
-  const h=`<p class="mute lsub" style="margin:0 0 4px">Everything you’ve captured and what each became. Open one to look again, change it or undo it. · ${all.length} capture${all.length===1?"":"s"}</p><div class="ctlp" data-vk="captures"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><div class="seg">${VIEWS.map(([v,l])=>`<button type="button" class="vw ${F.view===v?"on":""}" data-act="cpv" data-v="${v}">${l} <span class="mute">${cnt[v]}</span></button>`).join("")}</div></div></div>
+  const h=`<p class="mute lsub" style="margin:0 0 4px">Everything you’ve captured, whether it was processed, and what each became. Open one to look again, process it again, change it or undo it. · ${all.length} capture${all.length===1?"":"s"}</p><div class="ctlp" data-vk="captures"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><div class="seg">${VIEWS.map(([v,l])=>`<button type="button" class="vw ${F.view===v?"on":""}" data-act="cpv" data-v="${v}">${l} <span class="mute">${cnt[v]}</span></button>`).join("")}</div></div></div>
   <div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="cpq" data-q placeholder="Search captures" value="${esc(F.q||"")}" style="width:190px">${pick("made","Made",CAP_MADE)}${pick("len","Length",[["quick","Quick line"],["long","Long note"]])}</div></div>
   <div class="ctlr"><div class="ctll">View</div><div class="ctlc"><span class="mute">Group</span>${sel("group",CAP_GROUPS)}<span class="mute">Sort</span>${sel("sort",CAP_SORTS)}<button type="button" data-act="cpdir" title="Reverse the order" aria-label="Reverse the order">${F.rev?"↓":"↑"}</button><span class="sp"></span><span class="mute">${arr.length} of ${all.length}</span></div></div></div>`;
   if(!all.length)return h+`<p class="mute">Nothing yet. Notes the AI reads show up here, with what each became.</p>`;
@@ -5736,7 +5786,11 @@ function pageCaptures(){
     /* like a Mail row: the first words with the time at the right, then one line in words saying what it became */
     const when=F.group==="day"||!k.at?tm:shortDate(ymd(new Date(k.at)));
     const made=CAP_CHIPS.filter(([key])=>st.c[key]).map(([key,,wd])=>st.c[key]+" "+(st.c[key]===1?wd:key==="person"?"people":wd+"s")).join(", ");
-    return`<div class="it crow cprow" ${k.legacy?`data-go="item:${esc(k.legacy)}"`:`data-act="opencap" data-id="${esc(k.id)}"`} role="button" tabindex="0"><span class="gl">${kindTile(st.kind,"sm")}</span><div class="mid"><div class="cpl"><span class="ttl">${esc(tt)}</span><span class="cpt">${esc(when)}</span></div><div class="cps">${st.waiting?`<span class="cl-w">${st.waiting} waiting</span>${made?" · ":""}`:""}${esc(made||"Nothing added")}${k.type==="journal"?" · long note":""}</div></div></div>`};
+    /* how processing went comes first when it didn't happen: "Not processed · no connection", "Saved without processing" */
+    const pr=st.proc||{},busy=S.capBusy===k.id;
+    const stat=busy?`<span class="cl-w">Processing…</span>`:pr.status==="failed"?`<span class="cl-bad">Not processed</span>${pr.why?" · "+esc(pr.why):""}`:pr.status==="none"?"Saved without processing":"";
+    const line=stat?stat+(made||st.waiting?" · ":""):"";
+    return`<div class="it crow cprow" ${k.legacy?`data-go="item:${esc(k.legacy)}"`:`data-act="opencap" data-id="${esc(k.id)}"`} role="button" tabindex="0"><span class="gl">${kindTile(st.kind,"sm")}</span><div class="mid"><div class="cpl"><span class="ttl">${esc(tt)}</span><span class="cpt">${esc(when)}</span></div><div class="cps">${line}${st.waiting?`<span class="cl-w">${st.waiting} waiting</span>${made?" · ":""}`:""}${esc(made||(stat?"":"Nothing added"))}${k.type==="journal"?" · long note":""}</div></div></div>`};
   const GK={day:x=>x.day?rel(x.day):"Earlier",month:x=>x.day?groupLabel(x.day.slice(0,7)):"Earlier",kind:x=>({event:"Events",task:"Tasks",note:"Notes"})[x.st.kind]||"Notes"};
   if(!F.group||!GK[F.group])return h+arr.map(row).join("");
   const m=new Map();arr.forEach(x=>{const g=GK[F.group](x);if(!m.has(g))m.set(g,[]);m.get(g).push(x)});
@@ -6463,14 +6517,20 @@ async function captureJournal(text,o){
   if(day===today())it.loggedAt=localIso();
   try{const jc=await ensureEntity("colls","Journal");if(!it.colls.includes(jc))it.colls.push(jc)}catch(_){}
   await saveItem(it);await autoTag(it);
-  if(!o.ai){toast("Saved as a note in your Journal collection.");return}
+  const capSrc={name:"Capture",loc:o.dictated?"dictated":"typed"};
+  /* Save Only (with the AI available): kept as a capture marked "saved without processing", so Captures lists it with Process */
+  if(!o.ai){if(S.sample){const c=await saveCapture(raw,{type:"journal",src:capSrc,day,extra:{noteId:it.id,title:it.text,titleAuto:true,proc:{status:"none",at:Date.now(),runs:0}}});if(c)render()}
+    toast("Saved as a note in your Journal collection.");return}
   toast("Saved. Processing it into events, tasks and notes…",30000);
   const lo=addDays(day,-10),hi=addDays(day,45);
   const evs=V().filter(i=>i.kind==="event"&&i.date>=lo&&i.date<=hi).slice(0,120);
   let res=null;
-  const cap=await saveCapture(raw,{type:"journal",src:{name:"Capture",loc:o.dictated?"dictated":"typed"},day});
+  const cap=await saveCapture(raw,{type:"journal",src:capSrc,day,extra:{noteId:it.id,title:it.text}});
   try{res=await engineRun({type:"journal",text,day,events:evs,what:"a spoken or typed journal entry",entities:true})}
-  catch(e){toast("Saved. Processing didn't work ("+((e&&e.code)||"error")+"), but the note is safe.",6000);return}
+  catch(e){const why=aiWhy(e);
+    if(!cap){toast("Saved. Processing didn't work ("+why+"), but the note is safe.",8000);return}
+    cap.titleAuto=true;setProc(cap,"failed",why);await save("caps",cap);render();
+    toastGo("Saved, but processing didn't work ("+why+"). The note is safe.","Try Again",()=>processCapture(cap.id),15000);return}
   res=res||{outputs:[]};capPrepare(res);
   if(res.title)it.text=res.title.slice(0,100);
   if(!o.sphere&&aiSphere(res.sphere))it.sphere=aiSphere(res.sphere);
@@ -6653,10 +6713,9 @@ const TD={on:null,armed:false,drag:false,used:false};
       .finally(()=>{busy=false;s.classList.remove("spin");set(0,true);render()})};
   document.addEventListener("touchend",end);document.addEventListener("touchcancel",end);
 })();
-/* ---------- touch gestures on rows (docs/DESIGN.md, Phone): each has a visible twin in the row or its … menu ----------
-   Task rows: swipe right completes, swipe left moves it on (the row's migrate button), hold opens it.
-   Inbox rows: swipe right confirms, swipe left dismisses, hold opens the … menu, a tap shows the quick fields.
-   More (…) › Swipe Actions turns swipes off on this device. */
+/* ---------- touch on rows (docs/DESIGN.md, Phone): hold opens a task, or an Inbox row's … menu; a tap on an Inbox row shows its quick
+   fields. The swipes, and the actions they show, are in src/rowSwipe.ts (chosen in Settings › Swipe Actions…); each action runs here,
+   through window.tabulaRows below. More (…) › Swipe Actions on Rows turns swipes off on this device. */
 const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_){return true}};
 (function(){
   let st=null,lp=null;
@@ -6665,36 +6724,30 @@ const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_)
   const hold=r=>{if(!act(r,"[data-act=imenu]"))act(r,"[data-act=edit]")};
   /* a row that can be dragged: the touch-drag code above times the hold, and tells us (tdhold) when it ended without a move */
   document.addEventListener("tdhold",e=>{const t=e.target,r=rowOf(t)||(t.querySelector&&t.querySelector(".it[data-id]"));if(r&&r.closest("#content"))hold(r)});
-  document.addEventListener("touchstart",e=>{const row=rowOf(e.target);if(!row||e.touches.length>1||e.target.closest("input,select,textarea,.menu"))return;
-    const t=e.touches[0];st={row,x:t.clientX,y:t.clientY,dx:0,on:false};clearTimeout(lp);if(row.closest("[data-tdrag],[draggable=true]"))return;
-    lp=setTimeout(()=>{if(!st||st.on)return;const r=st.row;st=null;if(navigator.vibrate)navigator.vibrate(10);hold(r)},550)},{passive:true});
-  document.addEventListener("touchmove",e=>{if(!st)return;if(TD.armed){st=null;return}const t=e.touches[0],dx=t.clientX-st.x,dy=t.clientY-st.y;
-    if(!st.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){clearTimeout(lp);st=null;return}if(Math.abs(dx)<12)return;clearTimeout(lp);if(!swipesOn()){st=null;return}st.on=true}
-    st.dx=dx;st.row.classList.add("swiping");st.row.classList.toggle("sw-r",dx>0);st.row.classList.toggle("sw-l",dx<0);
-    st.row.style.transform=`translateX(${Math.max(-140,Math.min(140,dx))}px)`},{passive:true});
-  const end=()=>{clearTimeout(lp);if(!st)return;const{row,dx,on}=st;st=null;if(!on)return;
-    row.style.transform="";row.classList.remove("swiping","sw-r","sw-l");
-    const inbox=row.classList.contains("prow");
-    if(dx>90){inbox?act(row,"[data-act=pacc]"):act(row,"[data-act=cycle]")}
-    else if(dx<-90){inbox?act(row,"[data-act=prej]"):(act(row,"[data-act=qmig]")||act(row,"[data-act=edit]"))}};
+  document.addEventListener("touchstart",e=>{const row=rowOf(e.target);if(!row||e.touches.length>1||e.target.closest("input,select,textarea,.menu,.swtray"))return;
+    const t=e.touches[0];st={row,x:t.clientX,y:t.clientY};clearTimeout(lp);if(row.closest("[data-tdrag],[draggable=true]"))return;
+    lp=setTimeout(()=>{if(!st)return;const r=st.row;st=null;if(navigator.vibrate)navigator.vibrate(10);hold(r)},550)},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!st)return;const t=e.touches[0];if(Math.hypot(t.clientX-st.x,t.clientY-st.y)>10){clearTimeout(lp);st=null}},{passive:true});
+  const end=()=>{clearTimeout(lp);st=null};
   document.addEventListener("touchend",end);document.addEventListener("touchcancel",end);
+  /* what a row is, for its swipe actions, and running one through the row's own buttons and menus (never a second copy) */
+  window.tabulaRows={
+    info:row=>{if(row.classList.contains("prow")||row.classList.contains("ibcard"))return row.querySelector("[data-act=pacc]")?{kind:"inbox"}:null;
+      const it=itemById(row.dataset.id);if(!it||it.sensitive||it.archivedAt)return null;
+      return{kind:it.kind==="task"?"task":"item",open:isOpen(it),star:!!it.star,pinned:!!pinOf("item",it.id),list:it.list||"next",moveOn:!!row.querySelector("[data-act=qmig]")}},
+    run:async(row,a,x,y)=>{
+      if(row.classList.contains("prow")||row.classList.contains("ibcard")){const sel={confirm:"[data-act=pacc]",dismiss:"[data-act=prej]",edit:"[data-act=pedit]",snooze:'[data-act=psnzgo][data-v="tom"]',more:"[data-act=imenu]"}[a];if(sel)act(row,sel);return}
+      const it=itemById(row.dataset.id);if(!it)return;
+      if(a==="open"){act(row,"[data-act=edit]");return}
+      if(a==="moveon"){if(!act(row,"[data-act=qmig]"))await rowAct([it],"move",addDays(today(),1));return}
+      if(a==="more"){openRowMenu(it.id,x,y);return}
+      const m={done:["done"],reopen:["reopen"],today:["move",today()],tomorrow:["move",addDays(today(),1)],nextweek:["move",addDays(weekStart(today()),7)],pickday:["day"],
+        star:[it.star?"unstar":"star"],next:["list","next"],waiting:["list","waiting"],someday:["list","someday"],tag:["tag"],pin:["pin"],drop:["drop"],archive:["archive"]}[a];
+      if(m)await rowAct([it],m[0],m[1],x,y)}};
   /* a tap on an Inbox row (not on a control) shows or hides its quick fields */
   document.addEventListener("click",e=>{if(!window.matchMedia("(max-width:700px)").matches)return;const row=e.target.closest&&e.target.closest("#content .it.prow");
     if(!row||e.target.closest("button,select,input,a,[data-act],.menu"))return;S.pOpen=S.pOpen===row.dataset.pid?null:row.dataset.pid;
     document.querySelectorAll("#content .it.prow.qopen").forEach(x=>{if(x!==row)x.classList.remove("qopen")});row.classList.toggle("qopen",S.pOpen===row.dataset.pid)});
-})();
-/* ---------- swipe the day (docs/DESIGN.md, Phone): on Today, a swipe across the page that does not start on a row steps one day
-   (a week in the week views): right for earlier, left for later. Rows keep their own swipes. The day bar's stepper is the visible twin,
-   and More (…) › Swipe Actions turns this off with the others. ---------- */
-(function(){
-  let s=null;
-  const scrolls=t=>{for(let n=t;n&&n!==document.body;n=n.parentElement){if(n.scrollWidth>n.clientWidth+2){const o=getComputedStyle(n).overflowX;if(o==="auto"||o==="scroll")return true}}return false};
-  document.addEventListener("touchstart",e=>{s=null;if(S.view!=="daily"||!swipesOn()||e.touches.length>1)return;const t=e.target;
-    if(!t.closest||!t.closest("#content")||t.closest(".it,input,select,textarea,button,a,.menu,#modal,dialog")||scrolls(t))return;
-    const p=e.touches[0];s={x:p.clientX,y:p.clientY,t:Date.now()}},{passive:true});
-  document.addEventListener("touchend",e=>{if(!s||TD.used){s=null;return}const p=e.changedTouches[0],dx=p.clientX-s.x,dy=p.clientY-s.y,dt=Date.now()-s.t;s=null;
-    if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.6||dt>900||S.view!=="daily")return;
-    location.hash="#day:"+addDays(S.date,(dx>0?-1:1)*(S.range==="day"?1:7))},{passive:true});
 })();
 function paintBnav(){
   /* Phone tab bar (docs/DESIGN.md): Today, Tasks, New, Inbox, More. */
@@ -6753,7 +6806,7 @@ document.addEventListener("click",e=>{
 /* the app's functions, for the assistant's commands (src/commands.ts) */
 window.tabulaBridge={S,V:()=>V(),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
   saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,
-  get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,
+  get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,
   openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};
 /* once, on an iPhone or iPad in Safari (not installed): how to install the app to the home screen */
 setTimeout(()=>{try{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),inst=navigator.standalone||matchMedia("(display-mode: standalone)").matches;
