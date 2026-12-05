@@ -14,6 +14,11 @@ The one living status file. Rewrite at the end of every session that changes cod
   tapped four times (one AI call), a test button tapped three times during a 2.5 s AI call (one call, ring, countdown). The demo's AI
   reading now waits 2.5 s like the real one. Not checked: a real iPhone, the real AI's timings, Safari. Still to do (roadmap §3):
   denser Today and Inbox on the phone, then the desktop.
+- **Built 2026-12-05, newest (owner: let me fix detected names before saving):** the Names I caught chips on the capture sheet are
+  buttons. A "new?" name: Add as a New Person or Organization, pick a similar or any person (saved as their alias), Not a Name, Don't
+  Track. A known person: Yes (✓) or someone else (the name is swapped in the text). Each acts at once with Undo; Not a Name is restorable
+  in Data › Not tracked. Checked in demo mode on an emulated iPhone 13 and at 1440×900. Not checked: a real iPhone (datalist, keyboard
+  over the menu), the real AI's use of a new alias.
 - **Built 2026-12-05, newest (owner: "customize those swipe menus like Outlook and Mail… for anything where I get icons to edit"):**
   rows swipe the Mail way (`src/rowSwipe.ts`, choices in `src/swipeActions.ts`): a short swipe shows up to three buttons, a long one
   runs the first. **Settings › Swipe Actions…** picks them for tasks, notes and events, and Inbox suggestions, each direction, with a
@@ -32,6 +37,11 @@ The one living status file. Rewrite at the end of every session that changes cod
 - **Changed 2026-12-05 (owner: finish the rename):** exports no longer say Tabula: the backup file's label is `second-thoughts-backup` and Markdown headers use `second-thoughts:`. Older backups still import. No visible "Tabula" is left in the app; the deliberate internal leftovers are listed in `docs/decisions.md`.
 - **Fixed 2026-12-05 (owner: clicking an event opened an empty page saying "Tag not found"):** since the tag pages went in
   (2026-12-02), a person's or an event's full page was sent to the tag page. Both open again. Checked in demo mode.
+- **Landed 2026-12-05 (phone test fixes from 2026-12-03):** live-sync
+  redraws (`bgRender`) wait while a finger is down or a dropdown is open; dictation keeps the screen awake, resumes after a lock and
+  blocks Shake to Undo (`makeDictation` in `src/platform.ts`); People › Select › More › Merge… with Undo, and same-name records
+  under Possible duplicates. When auto-confirm adds everything from a capture, an Added N items sheet lists it (`addedSheet`) instead of a toast. Checked in
+  demo mode at phone size; not on a real phone.
 - **Built 2026-12-05, newest (owner: "reapply the notion of apple app to the desktop version"):** a macOS layer for the desktop:
   Finder-style sidebar, quiet toolbar, list pages without the boxed panel (scope bar, filled search, inset hairlines), People as rows,
   flat boxes on hubs, macOS colours on Classic. Checked in Chromium at 1440×900, light and dark, on demo data: Today, Tasks, Events,
@@ -152,7 +162,7 @@ See roadmap.md §1. The daily backup's two secrets are parked: the owner said no
 so don't bring it up again unless they ask.
 
 ## Next, in order
-1. Owner tries today's work on the live app and the iPhone (roadmap §5). Fix what testing finds.
+1. Owner runs `docs/iphone-test.md` (15 minutes, iPhone then Safari, live data; written 2026-12-05 from roadmap §5). Fix what it finds.
 2. Small leftovers from today (roadmap §3): cap and Inbox-seen sync across devices, Export on a phone, due periods in AI capture.
 3. Migrations tracked (2.3), Dependabot (2.4); assistant commands for Find More and meeting summaries.
 4. **Documents** (plan: `docs/product/plan-documents.md`). Built 2026-12-03; steps 1 to 4 are merged (#62, #63):
