@@ -3699,7 +3699,7 @@ function pageData(){
   <div class="panel"><h2>Status</h2><p class="mute">${S.items.length} items · ${S.people.length} people · ${S.events.length} events · ${S.colls.length} collections · AI ${S.sample?"on":"off"} · connectors ${S.mcp?"on":"off"} · dictation ${S.dict?"on":"off"}</p></div>`;
 }
 /* ---------- shell: sidebar, header, router ---------- */
-const TITLES={more:"More",img:"Image",images:"Images",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Weekly review",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
+const TITLES={more:"More",img:"Image",images:"Images",captures:"Captures",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Weekly review",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
 function pageTitle(){
   if(S.view==="list")return(LISTS[S.arg]||{}).title||"Tasks";
   if(S.view==="person")return pname(S.arg);if(S.view==="event"||S.view==="obj"){const x=itemById(S.arg);return x?kindName(x):"Item"}if(S.view==="coll")return cname(S.arg);
@@ -3828,7 +3828,8 @@ function navHtml(page){
       +lk("#people",ic("people"),"People",S.people.length,S.view==="people"||S.view==="person"?"on":"")
       +lk("#events",ic("events"),"Events",T.filter(i=>i.kind==="event").length,S.view==="events"||S.view==="event"?"on":"")
       +lk("#tags",ic("tag"),"Tags",tagCat().tags.filter(t=>t.parent&&!t.archived).length,["tags","colls","coll","tag"].includes(S.view)?"on":"")
-      +lk("#images",ic("images"),"Images",S.imgs.length||null,on("images"));
+      +lk("#images",ic("images"),"Images",S.imgs.length||null,on("images"))
+      +lk("#captures",ic("edit"),"Captures",null,on("captures"));
   }
   const sbc=tagCat(),sbOn=id=>{const r=sbc.byId.get(id);return!!(r&&r.rules&&r.rules.show&&r.rules.show.sidebar)};
   /* Views: saved searches and pins in the order you dragged them, then the tags and collections set to Show in the sidebar (tree
@@ -3998,7 +3999,7 @@ function paintContent(){
   else{
     switch(S.view){case"daily":body=pageDaily();break;case"month":body=pageMonth();break;case"year":body=pageYear();break;
       case"list":body=pageList(S.arg);break;case"people":body=entityList("person");break;case"events":body=entityList("event");break;case"colls":body=entityList("coll");break;case"tags":body=pageTags();break;
-      case"person":case"event":case"coll":body=edOn()?pageEntity(S.view):pageTag();break;case"tag":body=pageTag();break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;default:body=pageDaily()}
+      case"person":case"event":case"coll":body=edOn()?pageEntity(S.view):pageTag();break;case"tag":body=pageTag();break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"captures":body=pageCaptures();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;default:body=pageDaily()}
   }
   const st=window.scrollY;
   {const tb=document.getElementById("tabbar");if(tb)tb.innerHTML=tabBar()}
@@ -4460,15 +4461,14 @@ document.addEventListener("click",async e=>{
     case"addin":S.addIn=S.addIn===el.dataset.k?null:el.dataset.k;paintContent();break;
     case"newitem":newSpec().go();break;
     case"ask":openAsk();break;
-    case"toask":{if(S.capLeave&&S.capDraft)S.capLeave();openAsk();break}
-    case"tocap":{const t=g("ask_in");openNew();if(t&&t.value.trim()){const c=g("cap_t");if(c){c.value=t.value;c.dispatchEvent(new Event("input",{bubbles:true}))}}break}
     case"askundo":{const A=window.tabulaAssistant;if(!A)break;const l=await A.undo(window.tabulaBridge);toast(l?"Undone: "+l:"Nothing to undo.");el.remove();break}
     case"asstset":openAsstSettings();break;
     case"trashrestore":{if(!S.trash)break;try{const d=await S.trash.restore(el.dataset.c,el.dataset.id);if(d&&Array.isArray(S[el.dataset.c])){upsertLocal(el.dataset.c,{id:el.dataset.id,...d});if(el.dataset.c==="items")S._m=null}toast("Restored.");paintContent()}catch(e){toast("Couldn't restore it.")}break}
     case"daysheet":openDaySheet();break;
     case"swipes":{try{localStorage.setItem("bj_swipe",swipesOn()?"off":"on")}catch(_){}toast(swipesOn()?"Swipe actions are on.":"Swipe actions are off on this device.");paintTop();break}
     case"drafts":{if(S.capDraft&&S.capLeave)S.capLeave();openDrafts();break}
-    case"recentcaps":{if(S.capDraft&&S.capLeave)S.capLeave();openRecentCaps();break}
+    case"recentcaps":{if(S.capDraft&&S.capLeave)S.capLeave();closeModal();location.hash="#captures";break}
+    case"opencap":S.capCard=null;openCapCard(el.dataset.id);break;
     case"theme":{const A=window.tabulaAppearance;if(A)A.open();break}
     case"cal":{const v=el.dataset.v,td=today(),base=S.view==="daily"?S.date:S.view==="month"?(S.arg||monthOf(td))+"-01":S.view==="year"?(S.arg||td.slice(0,4))+"-01-01":td;
       if(v==="day"||v==="week"){S.range=v;if(S.view==="daily"){paintContent();paintTop()}else location.hash="#day:"+(base.slice(0,S.view==="month"?7:4)===td.slice(0,S.view==="month"?7:4)?td:base)}
@@ -4500,7 +4500,7 @@ document.addEventListener("click",async e=>{
 });
 /* ---------- modal ---------- */
 function closeDrawer(){const sd=document.getElementById("side");if(sd)sd.classList.remove("open");const sm=document.getElementById("smenu");if(sm)sm.classList.remove("open");S.smenuOpen=false}
-function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.onclick=null;b.onchange=null;b.classList.remove("capbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
+function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.onclick=null;b.onchange=null;b.onkeydown=null;b.classList.remove("capbox","askbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
 function closeModal(){if(!document.getElementById("modal").classList.contains("on")&&S.panel){closePanel();return}if(S.capUi&&S.capUi.rec&&S.dict){try{S.dict.stop()}catch(_){}}if(S.capDraft){const d=S.capDraft;S.capDraft=null;const t=g("cap_t");if(t)d.text=t.value;if(String(d.text||"").trim())draftSave(d)}document.getElementById("modal").classList.remove("on");if(S.pvCancel){const f=S.pvCancel;S.pvCancel=null;f()}}
 document.getElementById("modal").addEventListener("mousedown",e=>{if(e.target.id==="modal")closeModal()});
 function sphereOpts(sel){return SPHERES.map(s=>`<option ${s===sel?"selected":""}>${esc(s)}</option>`).join("")}
@@ -5614,17 +5614,27 @@ async function capCardClick(e){
       S.capBusy=cap.id;await paint();await reviseCapture(cap.id,v,{inCard:true});return}
     case"mic":{const inp=g("cc_fix");if(!S.dict||!inp)return;if(S.capUi&&S.capUi.rec&&S.capUi.ta===inp){S.dict.stop();return}S.capUi={rec:false,dictated:false,ta:inp};inp.focus();S.dict.start().catch(()=>toast("Couldn't start dictation."));return}
     case"mode":{S.maint.capReview=b.dataset.v;await saveMaint();toast(b.dataset.v==="ask"?"I’ll ask every time.":b.dataset.v==="single"?"From the next capture, a single item is added for you.":"From the next capture, what the AI is certain of is added for you.",4000);return paint()}}}
-function capSummary(cap){
-  const ps=capProps(cap.id),F=capFound(cap),n=(k)=>ps.filter(p=>(p.item.kind||"note")===k&&p.status!=="rejected").length,w=(c,s,pl)=>c?c+" "+(c===1?s:pl||s+"s"):"";
-  const bits=[w(n("event"),"event"),w(n("task"),"task"),w(n("note"),"note"),w(capMoves(cap.id).filter(p=>p.status==="accepted").length,"event change"),w(F.people.filter(f=>f.status==="added").length,"person","people"),w(F.orgs.filter(f=>f.status==="added").length,"organization")].filter(Boolean);
-  const left=capPending(cap);return(bits.join(", ")||"nothing added")+(left?" · "+left+" waiting":"")}
-function openRecentCaps(){
-  const L=(S.caps||[]).filter(k=>capProps(k.id).length||capMoves(k.id).length||capFound(k).people.length||capFound(k).orgs.length).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,40);
-  const row=k=>{const t=String(k.title||k.text||"").trim().split("\n")[0].slice(0,80),d=k.at?new Date(k.at):null;
-    return`<button type="button" class="drop-open cc-rc" data-capid="${esc(k.id)}"><span class="dt">${esc(t)}</span><span class="dm">${d?esc(rel(ymd(d)))+" · "+esc(d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))+" · ":""}${esc(capSummary(k))}</span></button>`};
-  openModal(`<div class="row" style="margin-bottom:var(--s2)"><h3 style="margin:0;flex:1">Recent captures</h3><button type="button" class="lnk" id="rc_x" aria-label="Close">${ic("close")}</button></div>
-  ${L.length?`<div class="drows">${L.map(row).join("")}</div>`:`<p class="mute">Nothing yet. Notes the AI reads show up here with what each became, so you can look again or undo it.</p>`}`);
-  g("rc_x").onclick=closeModal;g("mbox").querySelectorAll("[data-capid]").forEach(b=>b.onclick=()=>{S.capCard=null;openCapCard(b.dataset.capid)})}
+/* ---------- Library › Captures: everything captured, and what each became ----------
+   A page of its own (owner, 2026-12-05: the history was only reachable from the New sheet). Each capture is a card: a tile for what it
+   was (a long note is a note, a quick line is the kind it was read as), its first words, when and how, and a chip per kind of thing it
+   became with the count. A click opens the From your note card, where it can be looked at again, changed or undone. */
+function capStats(cap){
+  const ps=capProps(cap.id).filter(p=>p.status!=="rejected"),F=capFound(cap),mv=capMoves(cap.id).filter(p=>p.status==="accepted");
+  const c={event:0,task:0,note:0,change:mv.length,person:F.people.filter(f=>f.status==="added").length,org:F.orgs.filter(f=>f.status==="added").length};
+  ps.forEach(p=>{const k=p.item.kind||"note";c[k]=(c[k]||0)+1});
+  const total=Object.values(c).reduce((a,b)=>a+b,0),first=capProps(cap.id)[0];
+  return{c,total,waiting:capPending(cap),kind:cap.type==="journal"?"note":(first&&first.item.kind)||"note"}}
+const CAP_CHIPS=[["event","🗓️","event"],["task","✅","task"],["note","📝","note"],["change","🔁","event change"],["person","👤","person"],["org","🏢","organization"]];
+function pageCaptures(){
+  const L=(S.caps||[]).filter(k=>capProps(k.id).length||capMoves(k.id).length||capFound(k).people.length||capFound(k).orgs.length).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,200);
+  let h=`<p class="mute lsub">Everything you’ve captured and what it became. Open one to look again, change it or undo it.</p>`;
+  if(!L.length)return h+`<div class="panel"><p class="mute" style="margin:0">Nothing yet. Notes the AI reads show up here.</p></div>`;
+  let day=null;
+  L.forEach(k=>{const d=k.at?ymd(new Date(k.at)):"";if(d!==day){day=d;h+=`<div class="cl-day">${esc(d?rel(d):"Earlier")}</div>`}
+    const st=capStats(k),t=String(k.title||k.text||"").trim().split("\n")[0].slice(0,90),tm=k.at?new Date(k.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
+    const chips=CAP_CHIPS.filter(([key])=>st.c[key]).map(([key,e,w])=>`<span class="cl-c" title="${st.c[key]} ${w}${st.c[key]===1?"":"s"}">${e} ${st.c[key]}</span>`).join("");
+    h+=`<button type="button" class="cl-row" data-act="opencap" data-id="${esc(k.id)}">${kindTile(st.kind,"lg")}<span class="cl-b"><span class="cl-t">${esc(t)}</span><span class="cl-m">${[tm,k.src&&k.src.loc,st.total?st.total+(st.total===1?" item":" items"):"nothing added"].filter(Boolean).map(esc).join(" · ")}${st.waiting?` · <span class="cl-w">${st.waiting} waiting</span>`:""}</span></span><span class="cl-k">${chips}</span></button>`});
+  return h}
 /* ---------- adding directly: learned from what the owner does ----------
    Each kind of thing from each source ("a task from a quick capture") has a confidence bar. Something the AI is at least that
    sure about is added at once, with Undo; anything less goes to the Inbox. Confirming a proposal unchanged lowers the bar a
@@ -5719,7 +5729,7 @@ Pick items that belong. Each line is index|date|text. Return JSON {"matches":[{"
 }
 /* ---------- prefix search in "Search or ask" (src/search.ts): @ people, # tags and spheres, > pages; the same picker as @ and # in
    notes. Without a prefix the box works as before. "/" focuses the box. ---------- */
-const PAGE_ICONS={today:"today",inbox:"inbox",review:"review",tasks:"tasks",next:"next",waiting:"waiting",someday:"someday",notes:"notes",documents:"docs",people:"people",events:"events",tags:"tag",spheres:"tag",images:"images",settings:"gear",capture:"gear",assistant:"gear"};
+const PAGE_ICONS={today:"today",inbox:"inbox",review:"review",tasks:"tasks",next:"next",waiting:"waiting",someday:"someday",notes:"notes",documents:"docs",people:"people",events:"events",tags:"tag",spheres:"tag",images:"images",captures:"edit",settings:"gear",capture:"gear",assistant:"gear"};
 function prefixRows(P){const T=window.tabulaSearch,c=tagCat(),byT=(a,b)=>a.title.localeCompare(b.title);let rows;
   if(P.mode==="people"){
     rows=[...S.people.filter(p=>!p.ignored&&p.kind!=="group").map(p=>({k:"person",id:p.id,title:dispName(p),alt:[p.name,...(p.akas||[]),...nicksOf(p)].join(" "),meta:[p.rel,p.company].filter(Boolean).join(" · "),go:"#person:"+p.id})),
@@ -6234,7 +6244,7 @@ function heardHtml(t){
     if(!n||known.has(l)||fresh.includes(n)||S.people.some(p=>p.name.toLowerCase()===l||p.name.split(/\s+/)[0].toLowerCase()===l)||S.orgs.some(o=>o.name.toLowerCase()===l))continue;fresh.push(n)}
   if(!ppl.length&&!orgs.length&&!fresh.length)return"";
   return`<div class="row heard"><span class="mute dsm">Names I caught</span>${ppl.map(p=>`<span class="chip">👤 ${esc(p.name)}</span>`).join("")}${orgs.map(o=>`<span class="chip">🏢 ${esc(o.name)}</span>`).join("")}${fresh.slice(0,5).map(n=>`<span class="chip heard-new" title="Not in your people or organizations yet. I check when I read the note.">${esc(n)} · new?</span>`).join("")}</div>`}
-const recentBtn=()=>(S.caps||[]).some(k=>capProps(k.id).length)?`<button type="button" class="lnk" data-act="recentcaps">Recent</button>`:"";
+const recentBtn=()=>(S.caps||[]).some(k=>capProps(k.id).length)?`<button type="button" class="lnk" data-act="recentcaps">History</button>`:"";
 function draftBtn(cur){const n=draftsAll().filter(d=>d.id!==cur).length;return n?`<button type="button" id="cap_dr" class="lnk" data-act="drafts">Drafts <span class="n">${n}</span></button>`:`<span id="cap_dr"></span>`}
 /* hand a capture to the Inbox: exactly what Save and Process (raw: Save Only) did before drafts existed */
 async function sendCapture(D){const text=String(D.text||"").trim();if(!text)return;
@@ -6272,7 +6282,7 @@ function openNew(kind,day,draftId){
   /* no "Journal entry" type: a long entry is a note, filed in the built-in Journal collection (decision 2026-12-01) */
   const P=[["auto","Auto","✨"],["task","Task",KIND_EMO.task],["event","Event",KIND_EMO.event],["note","Note",KIND_EMO.note]];
   const PH={auto:"Type or dictate anything.\n\nA short line (“Starbucks 7–12 with Jen”) becomes a task, event or note. A longer entry is saved whole as a note in your Journal collection, then processed into events, tasks and notes.",task:"A task, due date, people…",event:"Event, date and time, people…",note:"A note or idea. Markdown works: - bullets, 1. numbers, ## headings."};
-  openModal(`<div class="row" style="margin-bottom:6px;gap:var(--s3)"><div class="seg capask"><button type="button" class="on" aria-pressed="true">Capture</button><button type="button" data-act="toask">Ask</button></div><span class="sp"></span>${recentBtn()}${draftBtn(D.id)}<button type="button" id="cap_x" class="lnk" aria-label="Close and keep as a draft">${ic("close")}</button></div>
+  openModal(`<div class="row" style="margin-bottom:6px;gap:var(--s3)"><h3 style="margin:0">New capture</h3><span class="sp"></span>${recentBtn()}${draftBtn(D.id)}<button type="button" id="cap_x" class="lnk" aria-label="Close and keep as a draft">${ic("close")}</button></div>
   <div class="seg capkind" id="cap_p" role="radiogroup" aria-label="What this is">${P.map(([v,l,e])=>`<button type="button" data-p="${v}" role="radio" aria-checked="${pill===v}" class="${pill===v?"on":""}"><span aria-hidden="true">${e}</span> ${l}</button>`).join("")}</div>
   <textarea id="cap_t" placeholder="${esc(PH[pill])}" autocomplete="off"></textarea>
   <div class="cap-live" id="cap_l"></div><div class="qapv" id="cap_pv" aria-live="polite"></div>
@@ -6418,7 +6428,7 @@ function askState(){if(S.ask)return S.ask;const A=window.tabulaAssistant;if(!A)r
 function openAsk(text,listen){
   const A=askState();if(!A){toast("The assistant didn't load. Reload the page.");return}
   if(S.capLeave&&S.capDraft)S.capLeave();
-  openModal(`<div class="askhead"><div class="seg capask"><button type="button" data-act="tocap">Capture</button><button type="button" class="on" aria-pressed="true">Ask</button></div><span class="sp"></span>${A.log.length?`<button type="button" class="lnk" id="ask_save">Save as Note</button><button type="button" class="lnk" id="ask_new">New Chat</button>`:""}<button type="button" class="lnk" id="ask_x" aria-label="Close">${ic("close")}</button></div>
+  openModal(`<div class="askhead"><h3 style="margin:0">Ask</h3><span class="sp"></span>${A.log.length?`<button type="button" class="lnk" id="ask_save">Save as Note</button><button type="button" class="lnk" id="ask_new">New Chat</button>`:""}<button type="button" class="lnk" id="ask_x" aria-label="Close">${ic("close")}</button></div>
   <div class="asklog" id="ask_log">${A.log.join("")||`<p class="mute askhint">Ask about your tasks, events, notes and people, or say what to do. For example: “What's overdue?”, “Move the plumber task to Saturday”, “Process my inbox”.</p>`}</div>
   <p class="mute dsm" id="ask_busy" ${A.busy?"":"hidden"}>Thinking…</p><div class="cap-live" id="cap_l"></div>
   <div class="askin"><textarea id="ask_in" rows="1" placeholder="Ask, or say what to do" aria-label="Ask, or say what to do"></textarea>${S.dict?`<button type="button" id="cap_m" class="cap-mic" aria-label="Talk">${ic("mic")}</button>`:""}<button class="pri" id="ask_go" ${A.busy?"disabled":""}>Send</button></div>`);

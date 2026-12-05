@@ -124,8 +124,10 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 - **Sphere** is not asked on the capture sheet. The AI reads it for each thing (and a quick line is guessed by the parser); each row on
   the card shows it as a quiet dropdown beside the day and people, changeable there (it also changes the item once added). Changing it marks
   it as chosen, so later guesses leave it alone.
-- **Recent captures** (the capture sheet's header, Recent): newest first, each with what it became (3 events, 2 tasks, 2 people
-  · 1 waiting); a row reopens its card. People and organizations found are kept on the capture record (`cap.found`) until decided.
+- **Library › Captures** (sidebar, under Images; also on the phone's More page; `#captures`): one card per capture, newest first under Today / Yesterday /
+  date headings. Each card has a tile for what it was (a long note is 📝, a quick line is the kind it was read as), its first words, time, typed or dictated,
+  "N items" and "M waiting", and one chip per kind it became with the count (🗓️ 2 ✅ 2 📝 1 🔁 1 👤 3 🏢 2). A click opens the From your note card over the page; closing it
+  returns to the list. The capture sheet's **History** link goes to this page. People and organizations found are kept on the capture record (`cap.found`) until decided.
 - "Journal" exists only as a collection. Never call a capture, entry, note or source a journal in the interface.
 
 ## Quiet counts
@@ -498,7 +500,7 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
 - Text boxes for notes and descriptions stay big: they grow with the text and never shrink.
 - **Capture autosaves.** Closing it (Close, ×, Escape or a tap outside) keeps the text as a draft; Drafts in Capture's header lists
   them. Enter adds a new line; ⌘↩ or Ctrl+↩ saves ("Enter to Submit" in the options menu switches this).
-- **The Capture sheet** (2026-12-04): Capture | Ask at the top, then a capsule switch for what it is (✨ Auto, ✅ Task, 🗓️ Event, 📝 Note), one
+- **The Capture sheet** (2026-12-04): a plain “New capture” title (History link beside the ×; there is no Capture | Ask switch, Ask is the header's chat icon or the search box), then a capsule switch for what it is (✨ Auto, ✅ Task, 🗓️ Event, 📝 Note), one
   soft text area, one quiet hint line (the quick-add preview chips replace it when they apply), then a single toolbar: dictate (when
   available), attach, link, Day and a … menu (Format and Light Edit, Enter to Submit) on the left, **Save and Process** (the one
   primary) with **Save Only** as a text link on the right. No Close button: × keeps the text as a draft. Attached files show as chips above the toolbar.
