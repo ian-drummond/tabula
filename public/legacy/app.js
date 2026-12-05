@@ -22,6 +22,8 @@ const TT=window.tabulaTitles;
 const TL=window.tabulaLessons;
 /* the Timeline layout (src/timeline.ts): coming up, a Today line, then the past by year and month */
 const TLN=window.tabulaTimeline;
+/* lenses and the Digest for a page's connected items (src/lens.ts, src/digest.ts; docs/product/plan-connected-views.md) */
+const LNS=window.tabulaLens,DG=window.tabulaDigest;
 /* ---------- interface icons: one 16-pt line set (docs/DESIGN.md: no emoji in the interface) ---------- */
 const ICON={
  today:'<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3"/><circle cx="8" cy="10.2" r="1.3" fill="currentColor" stroke="none"/>',
@@ -699,6 +701,10 @@ function itemRow(it,o){
 /* ---------- list / table / board with filters ---------- */
 function itemsView(items,key,defGroup,opts){
   opts=opts||{};S.base[key]=items;
+  /* a page with lenses: the Show row is its lenses, a Narrow row suggests chips, and View gains Span, Detail and Mentions */
+  const lp=(S.lensPg||{})[key],lcur=lp&&lensCur(key),lsp=(lcur&&lcur.spec)||{};
+  if(lp)opts={...opts,pre:lensRow(key,items,((S.tlx||{})[key]||{}).mentions)};
+  const lsel=(act,cur,L,lab)=>`<span class="lnw"><span class="mute">${lab}</span><select data-act="${act}" aria-label="${lab}">${L.map(([v,l])=>`<option value="${v}" ${cur===v?"selected":""}>${l}</option>`).join("")}</select></span>`;
   const filt=S.filt[key]||(S.filt[key]={}),q=S.fq[key]||"";
   const mode=S.modes[key]||"list",group=S.groups[key]!=null?S.groups[key]:(defGroup||"");
   const sort=S.sorts[key]||{f:"date",d:1};
@@ -706,14 +712,15 @@ function itemsView(items,key,defGroup,opts){
   let h="";
   if(opts.tabs){const tab=S.tabs[key]||"Open";
     if(tab!=="Open")h+=quietBack("Open tasks",` data-vk="${key}"`,`data-act="tab" data-v="Open"`)+`<h2 class="quiettitle">${esc(tab)} <span class="c">${opts.counts[tab]}</span></h2>`}
-  h+=`<div class="ctlp" data-vk="${key}">${opts.pre?`<div class="ctlr"><div class="ctll">Show</div><div class="ctlc">${opts.pre}</div></div>`:""}<div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="fq" placeholder="Search" value="${esc(q)}" style="width:170px">
+  h+=`<div class="ctlp" data-vk="${key}">${opts.pre?`<div class="ctlr"><div class="ctll">Show</div><div class="ctlc">${opts.pre}</div></div>`:""}${lp?lensChips(key,applyFilters(items,key)):""}<div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="fq" placeholder="Search" value="${esc(q)}" style="width:170px">
     ${FIELDS.map(([f,l])=>{const o=opt(f);return o.length>12?`<input class="pillsel ${filt[f]?"on":""}" list="fl-${key}-${f}" data-act="filtq" data-f="${f}" placeholder="${l}…" value="${esc(filt[f]||"")}" style="width:${filt[f]?150:110}px"><datalist id="fl-${key}-${f}">${o.map(v=>`<option value="${esc(v)}"></option>`).join("")}</datalist>`:`<select class="pillsel ${filt[f]?"on":""}" data-act="filt" data-f="${f}"><option value="">${l}</option>${o.map(v=>`<option ${filt[f]===v?"selected":""}>${esc(v)}</option>`).join("")}</select>`}).join("")}</div></div>${opts.noRules?"":advHtml(key,items)}<div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["table","list","board"].map(m=>`<button class="${mode===m?"on":""}" data-act="mode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
     <div class="seg" role="radiogroup" aria-label="Layout">${[["list","List"],["cards","Cards"],["board","Board"],["timeline","Timeline"]].map(([v,l])=>`<button data-act="mode" data-v="${v}" role="radio" aria-checked="${mode===v}" class="${mode===v?"on":""}">${l}</button>`).join("")}</div> <span class="mute">${mode==="board"?"Columns":"Group"}</span><select data-act="group"><option value="">${mode==="board"?"Status":"No grouping"}</option>${FIELDS.map(([f,l])=>`<option value="${f}" ${group===f?"selected":""}>${l}</option>`).join("")}</select>
     <span class="mute">Sort</span><select data-act="sortf">${SORTS.map(([f,l])=>`<option value="${f}" ${sort.f===f?"selected":""}>${l}</option>`).join("")}</select><button data-act="sortdir">${sort.d>0?"↑":"↓"}</button>
+    ${lp?lsel("lensspan",lsp.span||"all",LNS.SPANS,"Span")+(mode==="timeline"?lsel("lensdetail",lsp.detail||"all",LNS.DETAILS,"Detail")+(lp.kind==="person"?lsel("lensment",lsp.mentions||"with",[["with","Shown"],["only","Only Mentions"],["no","Hidden"]],"Mentions"):""):""):""}
     <button data-act="fields">Fields</button><span class="sp"></span><span class="mute" id="cnt-${key}"></span><button data-act="more">⋯</button></div></div></div>`;
   h+=`<div id="res-${key}">${itemsBody(applyFilters(items,key),mode,group,key)}</div>`;return h;
 }
-function applyFilters(items,key){const A=S.adv[key];return items.filter(i=>matches(i,S.filt[key],S.fq[key]||"")&&advMatch(i,A))}
+function applyFilters(items,key){const A=S.adv[key],lc=(S.lensPg||{})[key]&&(S.lens||{})[key];return(lc?lensPassOf(items,lc.spec):items).filter(i=>matches(i,S.filt[key],S.fq[key]||"")&&advMatch(i,A))}
 function groupOf(list,group,key){
   if(!group)return[["",list]];const m=new Map();
   list.forEach(it=>fieldVals(it,group).forEach(v=>{if(!m.has(v))m.set(v,[]);m.get(v).push(it)}));
@@ -727,21 +734,143 @@ function groupOf(list,group,key){
 }
 /* Timeline layout (src/timeline.ts; docs/product/plan-person-timeline.md): coming up, a Today line, then the past by year and month.
    On a person's page S.tlx[key] adds mentions (named but not linked) and their organization changes as milestones. */
-const TL_SCOPES=[["all","Everything"],["event","Events"],["note","Notes"],["task","Tasks"],["mention","Mentions"]];
-function tlShowRow(key,linked,mentions){const cur=(S.tlShow||{})[key]||"all",n=k=>k==="all"?linked.length+mentions.length:k==="mention"?mentions.length:linked.concat(mentions).filter(i=>i.kind===k).length;
-  return`<div class="seg" role="radiogroup" aria-label="Show">${TL_SCOPES.filter(([k])=>k==="all"||n(k)).map(([k,l])=>`<button data-act="tlshow" data-v="${k}" role="radio" aria-checked="${cur===k}" class="${cur===k?"on":""}">${l} <span class="c">${n(k)}</span></button>`).join("")}</div>`}
+/* ---------- Lenses (src/lens.ts): named ways to look at one page's connected items. A page that has them registers itself in
+   S.lensPg[key] (person, organization, tag and collection pages). Choosing a lens sets the page's ordinary controls (rules, group,
+   layout), so Filter and View show what it does, plus a span, a detail level and how mentions show, kept in S.lens[key]. ---------- */
+const lensFields=()=>ADVF.map(x=>x[0]);
+const savedLenses=()=>(S.views||[]).map(v=>LNS.lensOfRecord(v,lensFields())).filter(Boolean);
+const lensList=key=>{const p=(S.lensPg||{})[key];return p?LNS.lensesFor(savedLenses(),p):[]};
+function lensUse(key,l){const s=JSON.parse(JSON.stringify(l.spec||{}));(S.lens=S.lens||{})[key]={id:l.id,name:l.name,spec:s};
+  S.adv[key]=s.adv?JSON.parse(JSON.stringify(s.adv)):{m:"all",c:[]};S.filt[key]={};S.fq[key]="";
+  if(s.mode)S.modes[key]=s.mode;else delete S.modes[key];
+  if(s.mode==="timeline"&&!S.sorts[key])S.sorts[key]={f:"date",d:-1};
+  if(s.group!=null)S.groups[key]=s.group;else delete S.groups[key];
+  if(S.dgOpen)delete S.dgOpen[key];if(S.tlLim)delete S.tlLim[key]}
+/* the lens a page is on; a first visit opens on its default (a tag or organization page keeps its own layout until a lens is picked) */
+function lensCur(key){const p=(S.lensPg||{})[key];if(!p)return null;
+  const w=S.lensWant;if(w&&w.id===p.id){S.lensWant=null;lensUse(key,w.lens)}
+  if(!(S.lens||{})[key]){const d=LNS.defaultLens(lensList(key),p);if(d.builtin&&d.id==="all"&&p.kind!=="person")(S.lens=S.lens||{})[key]={id:d.id,name:d.name,spec:{}};else lensUse(key,d)}
+  return S.lens[key]}
+const lensUp=i=>TLN.isUpcoming(i,tday(i)||"",today(),isOpen);
+const lensPassOf=(items,spec)=>LNS.lensPass(items,spec,{today:today(),dayOf:i=>tday(i)||"",upcoming:lensUp});
+/* what the page shows right now as one spec (the lens plus any rules and filters added since), for saving and comparing */
+function lensSpecNow(key){const c=lensCur(key)||{spec:{}},A=JSON.parse(JSON.stringify(S.adv[key]||{m:"all",c:[]}));A.c=advLive(A);
+  Object.entries(S.filt[key]||{}).forEach(([f,v])=>{if(v&&lensFields().includes(f))A.c.push({f,o:"is",v})});
+  return LNS.cleanSpec({...c.spec,adv:A,group:S.groups[key]!=null?S.groups[key]:c.spec.group,mode:S.modes[key]||c.spec.mode},lensFields())}
+/* the assistant opens a page on a lens (src/commands.ts `set_page_lens`) */
+function lensOpen(kind,id,l){S.lensWant={id,lens:l};const h="#"+(kind==="person"?"person:":kind==="org"?"org:":"tag:")+id;if(location.hash===h)paintContent();else location.hash=h}
+/* Describe a View: the owner's words become a lens. The AI runs once, here; the page then draws from the settings it gave,
+   shown in the ordinary controls to check. Nothing is saved until the owner saves it as a lens. */
+function openLensDescribe(key){const p=S.lensPg[key];
+  openModal(`<h3 style="margin-top:0">Describe a View</h3><textarea id="ld_t" style="min-height:96px;width:100%" aria-label="How this page should show what is connected" placeholder="How should this page show what is connected to ${esc(p.name)}? For example: lead with school and activities, fold the practices, and leave out errands."></textarea><p class="mute">The page is set up from what you write and shown for you to check. Nothing is saved until you save it as a lens.</p><div class="row"><button class="pri" id="ld_ok">Show It</button><button id="ld_c">Cancel</button></div>`);
+  g("ld_c").onclick=closeModal;g("ld_t").focus();
+  g("ld_ok").onclick=async()=>{const text=g("ld_t").value.trim();if(!text){g("ld_t").focus();return}
+    if(!S.sample||!S.sample.json){toast("The AI isn't available right now. Set the view with Filter and View instead.");return}
+    const items=S.base[key]||[],vals={},opts={};
+    ["coll","sphere","person","list","status","source"].forEach(f=>{const m=new Map();items.forEach(i=>fieldVals(i,f).forEach(v=>{if(v!=="—")m.set(v,(m.get(v)||0)+1)}));vals[f]=[...m.entries()].sort((a,b)=>b[1]-a[1]);opts[f]=vals[f].map(x=>x[0])});
+    let r=null;try{r=await S.sample.json(LNS.describePrompt(text,{kind:p.kind,name:p.name,rel:(p.attrs||{}).rel,values:vals,labels:Object.fromEntries(ADVF),today:today()}),{modelTier:"quick"})}catch(e){r=null}
+    const d=LNS.parseDescribed(r,lensFields());
+    if(!d){toast("That didn't work. Try again, or set the view with Filter and View.");return}
+    closeModal();lensUse(key,{id:"described",name:d.name,spec:LNS.resolveValues(d.spec,opts,sphName)});S.lens[key].applies=d.applies;paintContent();
+    toast("Showing “"+d.name+"”. Check it, then save it as a lens from the … menu.",7000)}}
+function lensRow(key,items,mentions){const c=lensCur(key),L0=lensList(key),L=L0.some(l=>l.id===c.id)?L0:[{id:c.id,name:c.name,spec:c.spec},...L0];
+  const n=l=>{const s=l.spec,A=s.adv;let a=s.mentions==="only"?[]:lensPassOf(items,s);if(s.mentions&&s.mentions!=="no"&&mentions)a=a.concat(lensPassOf(mentions,s));if(A)a=a.filter(i=>advMatch(i,A));return s.detail==="highlights"?a.filter(isHl).length:a.length};
+  return`<div class="seg lensseg" role="radiogroup" aria-label="Lens">${L.map(l=>`<button data-act="lens" data-v="${esc(l.id)}" role="radio" aria-checked="${c.id===l.id}" class="${c.id===l.id?"on":""}">${esc(l.name)} <span class="c">${n(l)}</span></button>`).join("")}</div><button class="lensm" data-act="lensmenu" title="Lens options" aria-label="Lens options" aria-haspopup="menu">${ic("more")}</button>`}
+/* the lens menu: save what the page shows as a lens, for this page, the pages a rule picks, or every page of the kind */
+function lensMenu(key,el){const c=lensCur(key),cur=lensList(key).find(l=>l.id===c.id),mine=cur&&!cur.builtin,changed=cur&&!LNS.sameSpec(lensSpecNow(key),cur.spec);
+  chipPop(el,copt("describe","Describe a View…")+(mine&&changed?copt("update","Save Changes to “"+esc(cur.name)+"”"):"")+copt("save","Save as a Lens…")+(mine?copt("edit","Rename or Move “"+esc(cur.name)+"”…")+copt("del","Delete “"+esc(cur.name)+"”",0,"red"):"")+copt("groups","Groupings…"),v=>lensMenuDo(key,v))}
+async function lensMenuDo(key,v){const c=lensCur(key),rec=S.views.find(x=>x.id===c.id&&x.lens);
+  if(v==="describe")return openLensDescribe(key);
+  if(v==="groups")return openGroupings(key);
+  if(v==="save")return openLensSave(key,null);
+  if(!rec)return;
+  if(v==="edit")return openLensSave(key,rec);
+  if(v==="update"){const was=rec.lens.spec;rec.lens={...rec.lens,spec:lensSpecNow(key)};upsertLocal("views",rec);await save("views",rec);S.lens[key].spec=JSON.parse(JSON.stringify(rec.lens.spec));paintContent();
+    toastUndo("Saved the changes to “"+rec.lens.name+"”.",async()=>{rec.lens={...rec.lens,spec:was};upsertLocal("views",rec);await save("views",rec);paintContent()});return}
+  if(v==="del"){await del("views",rec.id);S.views=S.views.filter(x=>x!==rec);delete S.lens[key];paintContent();
+    toastUndo("Deleted the lens “"+rec.lens.name+"”.",async()=>{upsertLocal("views",rec);await save("views",rec);paintContent()})}}
+function openLensSave(key,rec){const p=S.lensPg[key],L=rec&&rec.lens,noun=({person:"Person",org:"Organization",coll:"Collection",tag:"Tag"})[p.kind];
+  const opts=[["page","Only "+p.name]],A=p.attrs||{};
+  if(p.kind==="person"){(A.rel||[]).forEach(v=>opts.push(["w:rel:"+v,"People Whose Relationship Is "+v]));(A.type||[]).forEach(v=>opts.push(["w:type:"+v,"People of Type "+v]));(A.org||[]).forEach(v=>opts.push(["w:org:"+v,"People at "+v]));(A.area||[]).forEach(v=>opts.push(["w:area:"+v,"People in "+v]))}
+  opts.push(["all","Every "+noun]);
+  /* a described view arrives with a name and a guess at where it belongs ("my kids": people with this relationship) */
+  const tmp=!rec&&S.lens[key]&&S.lens[key].id==="described"?S.lens[key]:null,relOpt=opts.find(o=>o[0].startsWith("w:rel:"));
+  const cur=L?(L.page?"page":L.where?"w:"+L.where.f+":"+L.where.v:"all"):tmp&&tmp.applies==="all"?"all":tmp&&tmp.applies==="relationship"&&relOpt?relOpt[0]:"page";
+  if(!opts.some(o=>o[0]===cur))opts.push([cur,"People Where "+L.where.f+" Is "+L.where.v]);
+  openModal(`<h3 style="margin-top:0">${rec?"Rename or Move the Lens":"Save as a Lens"}</h3><div class="f"><label for="ls_n">Name</label><input id="ls_n" value="${esc(L?L.name:tmp?tmp.name:"")}" placeholder="For example School and activities" maxlength="40"><label for="ls_w">Use it on</label><select id="ls_w">${opts.map(([v,l])=>`<option value="${esc(v)}"${v===cur?" selected":""}>${esc(l)}</option>`).join("")}</select></div><p><label><input type="checkbox" id="ls_d"${L&&L.def?" checked":""}> Open those pages on this lens</label></p><p class="mute">${rec?"The lens keeps what it shows; this changes its name and where it appears.":"Saves what this page shows now: its rules, grouping, layout, span and detail. It appears in the Show row."}</p><div class="row"><button class="pri" id="ls_ok">Save</button><button id="ls_c">Cancel</button></div>`);
+  g("ls_c").onclick=closeModal;g("ls_n").focus();g("ls_n").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();g("ls_ok").click()}};
+  g("ls_ok").onclick=async()=>{const name=g("ls_n").value.trim(),w=g("ls_w").value,def=g("ls_d").checked;if(!name){g("ls_n").focus();return}
+    const lens={name,pageKind:p.kind,def,spec:L?L.spec:lensSpecNow(key)};
+    if(w==="page")lens.page=p.id;else if(w.startsWith("w:")){const i=w.indexOf(":",2);lens.where={f:w.slice(2,i),v:w.slice(i+1)}}
+    const v=rec?{...rec,lens}:{id:uid("v"),lens,order:S.views.length};closeModal();
+    /* one default per target: saving this lens as the one a page opens on takes that mark off its twins */
+    const same=o=>o.id!==v.id&&o.lens&&o.lens.def&&o.lens.pageKind===p.kind&&(o.lens.page||"")===(lens.page||"")&&JSON.stringify(o.lens.where||null)===JSON.stringify(lens.where||null);
+    if(def)for(const o of S.views.filter(same)){o.lens={...o.lens,def:false};upsertLocal("views",o);await save("views",o)}
+    upsertLocal("views",v);await save("views",v);S.lens[key]={id:v.id,name,spec:JSON.parse(JSON.stringify(lens.spec))};paintContent();toast(rec?"Saved.":"Saved the lens “"+name+"”.")}}
+/* suggested chips: what most often appears on the items shown (collections, spheres, other people, kinds); a tap adds it as a rule */
+function lensChips(key,shown){const p=S.lensPg[key],A=S.adv[key]||{c:[]},has=(f,v)=>A.c.some(r=>r.f===f&&r.o==="is"&&String(r.v||"").toLowerCase()===v.toLowerCase())||(S.filt[key]||{})[f]===v;
+  const F=LNS.facets(shown,["coll","sphere","person","kind"],fieldVals,{skip:(f,v)=>has(f,v)||(f==="person"&&p.kind==="person"&&v===p.name)||(f==="coll"&&p.kind!=="person"&&p.kind!=="org"&&v===p.name)});
+  const lab=x=>x.f==="sphere"?sphName(x.v):x.f==="kind"?(KINDS_PL[x.v]||x.v):x.f==="person"?"With "+x.v:x.v;
+  return F.length?`<div class="lensch" role="group" aria-label="Narrow to">${F.map(x=>`<span class="lfc" role="button" tabindex="0" data-act="facet" data-f="${esc(x.f)}" data-v="${esc(x.v)}" title="Show only these">${esc(lab(x))} <span class="c">${x.n}</span></span>`).join("")}</div>`:""}
+const isHl=i=>!!(i.main||i.hl||(i.kind!=="task"&&i.star));
+/* names the owner gave to titles that are one thread ("ortho appt" is Orthodontist), read by the Digest's runs */
+const DG_ID="dg-groups",dgGroups=()=>(((S.views||[]).find(v=>v.id===DG_ID)||{}).dg||{}).groups||{};
+/* Groupings: the owner confirms which titles are one thread; the AI may suggest some, from the titles on this page. Kept in one
+   `views` record (dg-groups), so they follow the owner to every device and every page's Digest reads them. */
+function openGroupings(key,st){const G=st?st.G:{...dgGroups()},props=st?st.props:[],off=st?st.off:new Set(),by={};
+  Object.entries(G).forEach(([t,n])=>(by[n]=by[n]||[]).push(t));
+  const cur=Object.entries(by).map(([n,ts])=>`<div class="setrow"><div><b>${esc(n)}</b><div class="mute dsm">${esc(ts.join(" · "))}</div></div><button class="lnk" data-gx="${esc(n)}" title="Stop grouping these" aria-label="Stop grouping ${esc(n)}">${ic("close")}</button></div>`).join("");
+  const pr=props.map((g,i)=>`<label class="setrow"><div><b>${esc(g.name)}</b><div class="mute dsm">${esc(g.shown.join(" · "))}</div></div><input type="checkbox" data-gp="${i}"${off.has(i)?"":" checked"} aria-label="Group these as ${esc(g.name)}"></label>`).join("");
+  openModal(`<h3 style="margin-top:0">Groupings</h3><p class="mute">Things with different titles that are one thread. The Digest counts each group as one run, on every page.</p>${cur||pr?"":`<p class="mute">None yet. Suggest Groupings looks through the titles on this page.</p>`}${cur}${pr?`<div class="sub">Suggested</div>${pr}`:""}<div class="row"><button class="pri" id="gg_ok">Save</button><button id="gg_ai">Suggest Groupings</button><button id="gg_c">Cancel</button></div>`);
+  const b=g("mbox"),state=()=>({G,props,off});
+  g("gg_c").onclick=closeModal;
+  b.querySelectorAll("[data-gx]").forEach(x=>x.onclick=()=>{Object.keys(G).forEach(t=>{if(G[t]===x.dataset.gx)delete G[t]});openGroupings(key,state())});
+  b.querySelectorAll("[data-gp]").forEach(x=>x.onchange=()=>{if(x.checked)off.delete(+x.dataset.gp);else off.add(+x.dataset.gp)});
+  g("gg_ai").onclick=async()=>{if(!S.sample||!S.sample.json){toast("The AI isn't available right now.");return}
+    const tc=DG.titleCounts((S.base[key]||[]).filter(i=>!isHl(i)),i=>cleanTitle(i).t||i.text||"");let r=null;
+    try{r=await S.sample.json(DG.groupPrompt(tc,G),{modelTier:"quick"})}catch(e){r=null}
+    const found=DG.parseGroups(r,tc,G);if(!found.length){toast(r?"Nothing here looks like one thing under two names.":"That didn't work. Try again.");return}
+    openGroupings(key,{G,props:found,off:new Set()})};
+  g("gg_ok").onclick=async()=>{const groups={...G};props.forEach((p,i)=>{if(!off.has(i))p.titles.forEach(t=>groups[t]=p.name)});
+    const was=(S.views||[]).find(v=>v.id===DG_ID),rec={id:DG_ID,dg:{groups}};closeModal();upsertLocal("views",rec);await save("views",rec);paintContent();
+    toastUndo("Saved the groupings.",async()=>{const back=was||{id:DG_ID,dg:{groups:{}}};upsertLocal("views",back);await save("views",back);paintContent()})}}
+function dgSummary(s){const p=[];if(s.since&&s.since<today().slice(0,4))p.push("Since "+s.since);
+  if(s.next)p.push("Next: "+(s.next.type==="item"?cleanTitle(s.next.item).t||s.next.item.text:s.next.text)+", "+shortDate(s.next.day));
+  if(s.open)p.push(s.open+" open task"+(s.open===1?"":"s"));if(s.mostly.length)p.push("Mostly "+s.mostly.join(", "));
+  return p.length?`<p class="dgs">${esc(p.join(" · "))}</p>`:""}
+function dgFoldRow(f,g){const n=f.n,one={task:"task",event:"event",note:"note",document:"document"},pl=(k,c)=>c+" "+(c===1?one[k]||k:(KINDS_PL[k]||k).toLowerCase());
+  const parts=f.parts?Object.entries(f.parts).map(([k,c])=>pl(k,c)).join(", "):"";let t="",m="";
+  if(f.what==="run"){t=f.title;m=f.next?n+" coming":n+" times"}
+  else if(f.what==="done")t=n+" tasks done";
+  else if(f.what==="mention")t="Mentioned "+n+" times";
+  else if(f.what==="more"){t=n+" more";m=parts}
+  else if(f.what==="bundle"){t=f.title||"From one capture";m=parts}
+  else{t=n+(f.hl?" other":"")+" thing"+(n===1?"":"s");m=f.mostly&&f.mostly.length?"mostly "+f.mostly.join(", "):parts}
+  const when=f.next?"Next "+shortDate(f.next):f.what==="year"||!f.first?"":f.first===f.last?shortDate(f.first):DG.rangeLabel(f.first,f.last);
+  return`<div class="tle dgf${f.kind?" k-"+esc(f.kind):""}"><span class="tld"></span><div class="tlt">${esc(when)}</div><button class="dgb" data-act="dgfold" data-id="${esc(g+"§"+f.id)}" aria-expanded="${!!f.open}">${ic(f.open?"chevd":"chev")}<span class="dgt">${esc(t)}</span>${m?`<span class="dgm">${esc(m)}</span>`:""}</button></div>`}
 function tlBody(list,key){
-  const x=(S.tlx||{})[key]||{},scope=(S.tlShow||{})[key]||"all",s=S.sorts[key]||{f:"date",d:1};
-  let items=list,men=x.mentions?applyFilters(x.mentions,key):[];
-  if(scope==="mention")items=[];else if(scope!=="all"){items=items.filter(i=>i.kind===scope);men=men.filter(i=>i.kind===scope)}
-  const r=TLN.buildTimeline(items,{today:today(),dayOf:i=>tday(i)||"",isOpen,order:s.d<0?"newest":"oldest",limit:((S.tlLim||{})[key])||60,mentions:men,milestones:scope==="all"?(x.milestones||[]):[]});
+  const x=(S.tlx||{})[key]||{},c=(S.lens||{})[key],sp=(c&&c.spec)||{},s=S.sorts[key]||{f:"date",d:1},detail=sp.detail||"all",group=S.groups[key]||"";
+  const men=x.mentions&&sp.mentions!=="no"&&!group?applyFilters(x.mentions,key):[],items=sp.mentions==="only"?[]:list;
+  /* organization changes join the rail only when nothing narrows the page */
+  const plain=!advLive(S.adv[key]).length&&!S.fq[key]&&!Object.values(S.filt[key]||{}).some(Boolean)&&!(sp.kinds||[]).length&&sp.scope!=="open"&&sp.mentions!=="only"&&!group;
+  const from=LNS.spanStart(sp.span,today()),ms=plain?(x.milestones||[]).filter(m=>!from||m.day>=from):[];
+  const base={today:today(),dayOf:i=>tday(i)||"",isOpen,order:s.d<0?"newest":"oldest",mentions:men,milestones:ms},O=(S.dgOpen||{})[key]||new Set();
+  const build=(its,g)=>detail==="all"?TLN.buildTimeline(its,{...base,limit:((S.tlLim||{})[key])||60})
+    :DG.buildDigest(its,{...base,detail,isHighlight:isHl,isDone:i=>i.kind==="task"&&(i.status==="done"||i.status==="dropped")&&!heldDone(i),titleOf:i=>cleanTitle(i).t||i.text||"",areaOf:i=>sphName(sphereOfIt(i)),open:new Set([...O].filter(k=>k.startsWith(g+"§")).map(k=>k.slice(g.length+1))),groups:dgGroups()});
+  if(group){const gs=groupOf(items.slice(),group,key).filter(([,a])=>a.length);if(!gs.length)return`<p class="mute">Nothing matches.</p>`;
+    return gs.map(([k,a])=>`<div class="gt">${esc(groupLabel(k))} <span class="c">${a.length}</span></div>${tlDraw(build(a,k),key,k,x)}`).join("")}
+  return tlDraw(build(items,""),key,"",x)}
+function tlDraw(r,key,g,x){
   if(!r.rows.length)return`<p class="mute">Nothing matches.</p>`;
+  const sum=r.rows.find(e=>e.type==="summary"),rows=r.rows.filter(e=>e.type!=="summary");
+  if(!rows.length)return`<p class="mute">Nothing matches.</p>`;
   const when=e=>e.type==="milestone"?(e.prec==="year"?e.day.slice(0,4):shortDate(e.day)):e.item.datePrec&&e.item.datePrec!=="day"?dateLabel(e.item):e.day?shortDate(e.day):"";
   const row=e=>{if(e.type==="year")return`<h3 class="tly">${esc(e.label)}</h3>`;if(e.type==="month")return`<div class="tlm">${esc(e.label)}</div>`;if(e.type==="today")return`<div class="tlnow"><span>Today</span></div>`;
-    if(e.type==="milestone")return`<div class="tle tlms"><span class="tld"></span><div class="tlt">${esc(when(e))}</div><div class="tlmt">${esc(e.text)}</div></div>`;
+    if(e.type==="fold")return dgFoldRow(e,g);
+    if(e.type==="milestone")return`<div class="tle tlms${e.sub?" dgsub":""}"><span class="tld"></span><div class="tlt">${esc(when(e))}</div><div class="tlmt">${esc(e.text)}</div></div>`;
     const i=e.item,k=i.kind||"task";
-    return`<div class="tle k-${esc(k)}${e.mention?" tlx":""}"><span class="tld"></span><div class="tlt">${esc(when(e))}${e.mention?` · Mentioned <button class="lnk tlln" data-act="tllink" data-id="${esc(i.id)}" title="Link to ${esc(x.name||"this person")}" aria-label="Link to ${esc(x.name||"this person")}">${ic("chain")}</button>`:""}</div>${itemRow(i,{showDate:0})}</div>`};
-  return`<div class="tlv" data-vk="${esc(key)}">${r.rows.map(row).join("")}${r.more?`<button class="lnk tlmore" data-act="tlmore">Show Earlier (${r.more})</button>`:""}</div>`}
+    return`<div class="tle k-${esc(k)}${e.mention?" tlx":""}${e.sub?" dgsub":""}"><span class="tld"></span><div class="tlt">${esc(when(e))}${e.mention?` · Mentioned <button class="lnk tlln" data-act="tllink" data-id="${esc(i.id)}" title="Link to ${esc(x.name||"this person")}" aria-label="Link to ${esc(x.name||"this person")}">${ic("chain")}</button>`:""}</div>${itemRow(i,{showDate:0})}</div>`};
+  return`${sum&&!g?dgSummary(sum):""}<div class="tlv" data-vk="${esc(key)}">${rows.map(row).join("")}${r.more?`<button class="lnk tlmore" data-act="tlmore">Show Earlier (${r.more})</button>`:""}</div>`}
 function itemsBody(list,mode,group,key){
   if(!list.length&&!(mode==="timeline"&&((S.tlx||{})[key]||{}).pid))return`<p class="mute">Nothing matches.</p>`;
   const gs=groupOf(list,group,key);
@@ -2511,6 +2640,7 @@ function pageTag(){const c=tagCat(),id=S.arg,t=c.byId.get(id);
   if(S.busy)h+=`<p class="mute">⏳ ${esc(S.busy)}</p>`;
   const key=S.view+id; // "coll…" keeps a collection's saved view settings; the header bar's Select matches on it
   S.exView={key};
+  (S.lensPg=S.lensPg||{})[key]={kind:co?"coll":"tag",id,name:t.name,attrs:{sphere:[sph?"yes":"no"]}};
   return h+(tselOn()?tselBar(key):"")+itemsView(items,key,"kinds")}
 function tgMenu(t){const b=(a,l,x)=>`<button data-act="${a}" data-id="${esc(t.id)}" role="menuitem"${x||""}>${l}</button>`;
   return`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(t.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">${b("tgdetails","Details")}${b("tgmove","Move To…")}${b("tgnew","New Tag Inside…")}${b("tgrename","Rename…")}${t.legacy&&t.legacy.sphere?"":b("tgemoji","Set Emoji…")}${t.legacy&&t.legacy.coll?b("cmergewith","Merge With…"):""}${t.group||(t.legacy&&t.legacy.coll)?`<hr>`+b(t.group?"tgdel":"carch",t.group?"Delete Group…":"Archive",' class="red"'):""}</div></span>`}
@@ -3020,7 +3150,7 @@ function pageOrg(){
   const o=S.orgs.find(x=>x.id===S.arg);if(!o)return`<p>Organization not found. <a href="#people">Back to people</a></p>`;
   const ppl=S.people.filter(p=>p.org===o.id||(p.orgs||[]).some(e=>e.org===o.id)).sort((a,b)=>lastName(a).localeCompare(lastName(b)));const ent=p=>(p.orgs||[]).find(e=>e.org===o.id)||{};
   const head=edOn()?edForm(o)+`<div class="edrel"></div>`:`<div class="row" style="align-items:center"><b class="t-head" >${esc(o.name)}</b>${o.type?`<span class="chip">${esc(o.type)}</span>`:""}<span class="sp"></span><button data-act="editent">Edit</button></div>${o.note?`<div class="panel mkd">${inlineImgs(mdRender(null,o.note),1)}</div>`:""}`;
-  return head+`<p class="mute">${ppl.length} ${ppl.length===1?"person":"people"}</p><div class="row" style="align-items:center;gap:var(--s2);margin-bottom:var(--s3)"><span class="mute">Tags</span>${personTagsRow(o,"orgs")}</div>`+ppl.map(p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b><div class="mute">${esc([ent(p).rel,ent(p).role||p.role,orgRange(ent(p))||(p.org===o.id?"current":"")].filter(Boolean).join(" · "))}</div></div></div>`).join("")+(()=>{const ids=new Set(ppl.map(x=>x.id)),its=V().filter(i=>(i.people||[]).some(id=>ids.has(id)));return its.length?`<h2 class="t-body" style="margin-top:16px">Related items <span class="c">${its.length}</span></h2><p class="mute dsm">Items that tag anyone who has been here.</p>`+itemsView(its,"org"+o.id,""):""})()}
+  return head+`<p class="mute">${ppl.length} ${ppl.length===1?"person":"people"}</p><div class="row" style="align-items:center;gap:var(--s2);margin-bottom:var(--s3)"><span class="mute">Tags</span>${personTagsRow(o,"orgs")}</div>`+ppl.map(p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b><div class="mute">${esc([ent(p).rel,ent(p).role||p.role,orgRange(ent(p))||(p.org===o.id?"current":"")].filter(Boolean).join(" · "))}</div></div></div>`).join("")+(()=>{const ids=new Set(ppl.map(x=>x.id)),its=V().filter(i=>(i.people||[]).some(id=>ids.has(id)));return its.length?`<h2 class="t-body" style="margin-top:16px">Related items <span class="c">${its.length}</span></h2><p class="mute dsm">Items that tag anyone who has been here.</p>`+((S.lensPg=S.lensPg||{})["org"+o.id]={kind:"org",id:o.id,name:o.name,attrs:{type:[o.type].filter(Boolean)}},itemsView(its,"org"+o.id,"")):""})()}
 function ctxSuggest(p){const b=[];if(p.company&&(p.area==="Veracross"||/veracross/i.test(p.company)))b.push("Works with me at "+p.company+(p.role?" ("+p.role+")":""));else if(p.company)b.push("Connected through "+p.company+(p.role?" ("+p.role+")":""));
   else if(p.area==="Gordon College")b.push("Gordon College");else if(p.area==="Asbury Grove")b.push("Asbury Grove neighbor or community");else if(p.area==="Church")b.push("From church");return b[0]||""}
 async function sweepPeople(){
@@ -3548,13 +3678,15 @@ function pageEntity(kind){
     /* On your list / Waiting on them: open tasks on the Waiting for list that name this person are theirs to deliver */
     const sp=ATN.splitPersonTasks(V().filter(i=>i.kind==="task"),x.id),wid=new Set(sp.waitingOnThem.map(i=>i.id)),rest=items.filter(i=>!wid.has(i.id));
     /* the page opens on the Timeline layout, newest first (owner, 2026-12-05); mentions and organization changes join the rail */
-    const key=kind+x.id;if(!S.modes[key])S.modes[key]="timeline";if(!S.sorts[key])S.sorts[key]={f:"date",d:-1};
+    const key=kind+x.id;if(!S.sorts[key])S.sorts[key]={f:"date",d:-1};
+    (S.lensPg=S.lensPg||{})[key]={kind:"person",id:x.id,name:pname(x.id),attrs:{rel:relList(x),type:ptList(x),area:[x.area].filter(Boolean),org:orgsOf(x).map(o=>o.name||(o.org&&((S.orgs||[]).find(g=>g.id===o.org)||{}).name)||"").filter(Boolean)}};
     const terms=nameTerms().filter(a=>a[1]===x.id).map(a=>a[0]).concat([x.name]);
     const men=TLN.mentionsCached(x.id+"|"+S.items.length+"|"+(S._tlv||0)+"|"+terms.join(","),()=>TLN.findMentions(V().filter(i=>!i.sensitive&&!wid.has(i.id)),x.id,terms,i=>cleanTitle(i).t+" "+(i.detail||""))).filter(i=>!(i.people||[]).includes(x.id));
     (S.tlx=S.tlx||{})[key]={pid:x.id,name:dispName(x),mentions:men,milestones:TLN.orgMilestones(orgsOf(x).map(o=>({name:o.name||(o.org&&((S.orgs||[]).find(g=>g.id===o.org)||{}).name)||"",role:o.role,rel:o.rel,start:o.start,end:o.end})))};
     if(wid.size)h+=`<div class="panel"><h2>Waiting on them <span class="c">${sp.waitingOnThem.length}</span><span class="sp"></span><button class="lnk" data-go="list:lwait">Waiting for</button></h2>${sp.waitingOnThem.map(i=>itemRow(i,{showDate:1})).join("")}</div><div class="sub">On your list</div>`;
-    h+=(tselOn()?tselBar(key):"")+itemsView(rest,key,"month",S.modes[key]==="timeline"?{pre:tlShowRow(key,rest,men)}:undefined);return h;
+    h+=(tselOn()?tselBar(key):"")+itemsView(rest,key,"month");return h;
   }
+  if(kind==="coll")(S.lensPg=S.lensPg||{})[kind+x.id]={kind:"coll",id:x.id,name:cname(x.id),attrs:{}};
   h+=(tselOn()?tselBar(kind+x.id):"")+itemsView(items,kind+x.id,"month");return h;
 }
 const moveText=p=>{const ev=S.items.find(i=>i.id===p.targetId),t=ev?cleanTitle(ev).t:"an event";return p.cancel?"Cancel “"+t+"”":"Move “"+t+"” to "+[p.newDate&&shortDate(p.newDate),p.newTime].filter(Boolean).join(" · ")};
@@ -3828,7 +3960,7 @@ function paintSide(){
   if(el._html===html||sbDrag)return;el._html=html;el.innerHTML=html;
 }
 /* saved lists in the order the owner arranged them (drag in the sidebar); ones never moved keep their saved order */
-function sbViews(){return S.views.map((v,i)=>[v,i]).sort((a,b)=>((a[0].order??1e15)-(b[0].order??1e15))||a[1]-b[1]).map(x=>x[0])}
+function sbViews(){return S.views.filter(v=>!v.lens&&!v.dg).map((v,i)=>[v,i]).sort((a,b)=>((a[0].order??1e15)-(b[0].order??1e15))||a[1]-b[1]).map(x=>x[0])}
 /* ---------- Views and pins (docs/DESIGN.md › Sidebar): the Views section holds saved searches and anything pinned. A saved view is a
    `views` record with filters and rules; a pin is a `views` record with pin:{k,id} (k: item, person, org or page). Tags and
    collections pin through their own "Show in the sidebar" setting, so there is one place for each. The row opens the thing; the
@@ -4267,6 +4399,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="psort"){S.pf=S.pf||{};S.pf.sort=t.value;paintContent();return}
   if(!a)return;
   const vk=t.closest("[data-vk]"),key=vk&&vk.dataset.vk;
+  if(a==="lensspan"||a==="lensdetail"||a==="lensment"){const c=lensCur(key);if(c){c.spec[({lensspan:"span",lensdetail:"detail",lensment:"mentions"})[a]]=t.value;if(S.tlLim)delete S.tlLim[key];paintContent()}return}
   if(a==='pfield'){const pid=t.closest('[data-pid]').dataset.pid,p=S.props.find(x=>x.id===pid);if(p&&p.item){const f=t.dataset.f;p.item[f]=t.value;p.edited=true;if(f==='due'){delete p.item.dueKind;delete p.item.monthly}if(f==='date')p.date=t.value||p.date;if(f==='kind'&&t.value==='task'&&!p.item.status)p.item.status='open';if(f==='kind')noteCorrection(p,t.value);if(f==='sphere')p.item.sphereSet=true;save('props',p);paintContent()}return}
   if(a==="isel"){const pid=t.closest("[data-pid]").dataset.pid;(S.inboxSel=S.inboxSel||{})[pid]=t.checked;paintContent();return}
   if(a==="tsall"){const sh=tselShown();sh.forEach(i=>{if(t.checked)S.tsel.ids[i.id]=true;else delete S.tsel.ids[i.id]});paintContent();return}
@@ -4309,7 +4442,10 @@ document.addEventListener("click",async e=>{
     case"showrange":{const v=el.dataset.v;S.range=v;if(v==="day"&&S.date!==today())location.hash="#day:"+today();else paintContent();break}
     case"tab":S.tabs[key]=el.dataset.v;paintContent();break;
     case"mode":S.modes[key]=el.dataset.v;paintContent();break;
-    case"tlshow":(S.tlShow=S.tlShow||{})[key]=el.dataset.v;paintContent();break;
+    case"lensmenu":lensMenu(key,el);break;
+    case"lens":{const l=lensList(key).find(x=>x.id===el.dataset.v);if(l){lensUse(key,l);paintContent()}break}
+    case"facet":{const A=S.adv[key]=S.adv[key]||{m:"all",c:[]};if(!advLive(A).length)A.m="all";A.c.push({f:el.dataset.f,o:"is",v:el.dataset.v});paintContent();break}
+    case"dgfold":{const O=(S.dgOpen=S.dgOpen||{})[key]=((S.dgOpen||{})[key]||new Set()),id=el.dataset.id;if(O.has(id))O.delete(id);else O.add(id);paintContent();break}
     case"tlmore":(S.tlLim=S.tlLim||{})[key]=(((S.tlLim||{})[key])||60)+200;paintContent();break;
     case"tllink":{const t=S.items.find(i=>i.id===el.dataset.id),pid=((S.tlx||{})[key]||{}).pid;if(t&&pid&&!(t.people||[]).includes(pid)){t.people=[...(t.people||[]),pid];await saveItem(t);toastUndo("Linked to "+pname(pid)+".",async()=>{t.people=(t.people||[]).filter(p=>p!==pid);await saveItem(t)})}break}
     case"sortdir":{const s=S.sorts[key]||{f:"date",d:1};S.sorts[key]={f:s.f,d:-s.d};paintContent();break}
@@ -6946,7 +7082,7 @@ document.addEventListener("click",e=>{
 /* the app's functions, for the assistant's commands (src/commands.ts) */
 window.tabulaBridge={S,V:()=>V(),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
   saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,
-  get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,
+  get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,lensOpen,lensFields,
   openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};
 /* once, on an iPhone or iPad in Safari (not installed): how to install the app to the home screen */
 setTimeout(()=>{try{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),inst=navigator.standalone||matchMedia("(display-mode: standalone)").matches;

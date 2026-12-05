@@ -22,8 +22,8 @@ export interface TLOrg {
 }
 
 export type TLEntry =
-  | { type: "item"; item: TLItem; day: string; mention?: boolean }
-  | { type: "milestone"; id: string; day: string; prec: "year" | "day"; text: string };
+  | { type: "item"; item: TLItem; day: string; mention?: boolean; hl?: boolean; sub?: boolean }
+  | { type: "milestone"; id: string; day: string; prec: "year" | "day"; text: string; sub?: boolean; hl?: boolean; mention?: undefined };
 
 export type TLRow = { type: "year"; label: string } | { type: "month"; label: string } | { type: "today" } | TLEntry;
 
@@ -48,24 +48,23 @@ export interface TLResult {
   more: number;
 }
 
-const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY = /^\d{4}-\d\d-\d\d/;
 
 const defDay = (it: TLItem) => (DAY.test(String(it.date || "")) ? String(it.date).slice(0, 10) : "");
 
 /** what is still ahead: events today or later, and every open task (an overdue one is still owed, so it stays on top) */
-function isUpcoming(it: TLItem, day: string, today: string, isOpen: (it: TLItem) => boolean): boolean {
+export function isUpcoming(it: TLItem, day: string, today: string, isOpen: (it: TLItem) => boolean): boolean {
   if (it.kind === "task") return isOpen(it);
   if (it.kind === "event") return !!day && day >= today;
   return false;
 }
 
-/** the rail for one page: Coming up (soonest first), a Today line, then the past with year and month headings */
-export function buildTimeline(items: TLItem[], o: TLOptions): TLResult {
+/** every entry for one page, split into what is coming up (soonest first) and the past (in the asked order, undated last) */
+export function splitEntries(items: TLItem[], o: TLOptions): { up: TLEntry[]; past: TLEntry[] } {
   const dayOf = o.dayOf || defDay;
   const isOpen = o.isOpen || ((it: TLItem) => it.kind === "task" && !it.status);
   const newest = o.order !== "oldest";
-  const limit = o.limit ?? 60;
   const up: TLEntry[] = [];
   const past: TLEntry[] = [];
   const seen = new Set<string>();
@@ -89,6 +88,13 @@ export function buildTimeline(items: TLItem[], o: TLOptions): TLResult {
     if (!a.day || !b.day) return a.day ? -1 : b.day ? 1 : 0;
     return newest ? b.day.localeCompare(a.day) : a.day.localeCompare(b.day);
   });
+  return { up, past };
+}
+
+/** the rail for one page: Coming up (soonest first), a Today line, then the past with year and month headings */
+export function buildTimeline(items: TLItem[], o: TLOptions): TLResult {
+  const limit = o.limit ?? 60;
+  const { up, past } = splitEntries(items, o);
 
   const rows: TLRow[] = [];
   if (up.length) rows.push({ type: "month", label: "Coming up" }, ...up);

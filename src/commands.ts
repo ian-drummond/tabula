@@ -16,6 +16,7 @@ import { tagsOf, pathOf, findTag, hasTag, moveProblem, descendants, type Catalog
 import { convertItem, kindWord } from "./convert";
 import { newDocument, parseLink } from "./documents";
 import { normDue, periodLabel, fmtMinutes } from "./dates";
+import { builtins, cleanSpec, lensOfRecord, type Lens, type PageKind } from "./lens";
 export type Kind = "read" | "navigate" | "change" | "risky";
 export type Bridge = Record<string, any>;
 export type Snap = { coll: string; id: string; data: Record<string, unknown> | null };
@@ -217,6 +218,48 @@ export const COMMANDS: Command[] = [
         .map((c: any) => ({ id: c.id, name: c.name, items: V.filter((i: any) => (i.colls || []).includes(c.id)).length, definition: c.definition || undefined }))
         .sort((x: any, y: any) => String(x.name).localeCompare(String(y.name)));
       return { summary: L.length + " found", data: { total: L.length, collections: L.slice(0, 100) } };
+    },
+  },
+  /* ---------- lenses: how a page shows its connected items (src/lens.ts) ---------- */
+  {
+    id: "set_page_lens", title: "Set how a page shows its connected items", kind: "change",
+    description: "Open a person, organization, tag or collection page on a lens: a way to look at the items connected to it. Name a lens (recent, between, highlights, notes, sphere, all, or a saved lens by its name), or give settings for a new one. With keep, the settings are saved as a lens for that page, for people with a relationship, or for every page of the kind; with open_on_it, those pages open on it from now on. It never writes text about the page.",
+    input: { type: "object", properties: {
+      page_kind: str("What kind of page.", { enum: ["person", "org", "tag", "coll"] }), page_id: str("The id of the person, organization, tag or collection."),
+      lens: str("A built-in lens id or a saved lens's name. Leave out to give settings instead."), name: str("A short name for a new lens."),
+      kinds: { type: "array", items: { type: "string", enum: ["task", "event", "note", "document"] }, description: "Kinds to show; leave out for all." },
+      span: str("How far back.", { enum: ["30d", "90d", "year", "all"] }), detail: str("all: every row. digest: repeated things and earlier years fold into single lines. highlights: only main events and starred things.", { enum: ["all", "digest", "highlights"] }),
+      scope: str("open keeps only open tasks and events to come.", { enum: ["all", "open"] }), group: str("Group by.", { enum: ["", "sphere", "kinds", "person", "coll", "status"] }),
+      match: str("Match all or any of the rules.", { enum: ["all", "any"] }),
+      rules: { type: "array", description: "Rules on the items.", items: { type: "object", properties: { f: str("Field: text, coll, sphere, person, kind, list, status, source."), o: str("is, not, has, nothas, empty or set."), v: str("Value.") }, required: ["f", "o"] } },
+      keep: str("Save it as a lens: for this page, for people with a relationship, or for every page of this kind.", { enum: ["page", "relationship", "all"] }), relationship: str("With keep relationship: which one, for example Child or Colleague."),
+      open_on_it: { type: "boolean", description: "With keep: those pages open on this lens." },
+    }, required: ["page_kind", "page_id"] },
+    async run(a, app) {
+      const kind = a.page_kind as PageKind, S = app.S, fields: string[] = app.lensFields();
+      const page = kind === "person" ? (S.people || []).find((x: any) => x.id === a.page_id) : kind === "org" ? (S.orgs || []).find((x: any) => x.id === a.page_id) : catOf(app)?.byId.get(a.page_id);
+      if (!page) throw new Error("No " + kind + " with id " + a.page_id);
+      const saved = (S.views || []).map((v: any) => lensOfRecord(v, fields)).filter(Boolean) as Lens[];
+      let lens: Lens | undefined;
+      if (a.lens) {
+        const want = String(a.lens).toLowerCase();
+        lens = builtins(kind).find((l) => l.id === want || l.name.toLowerCase() === want) || saved.find((l) => l.pageKind === kind && l.name.toLowerCase() === want);
+        if (!lens) throw new Error("No lens called " + a.lens + ". Built in: " + builtins(kind).map((l) => l.id).join(", "));
+      } else {
+        const spec = cleanSpec({ mode: "timeline", ...a, adv: { m: a.match, c: Array.isArray(a.rules) ? a.rules : [] } }, fields);
+        lens = { id: "described", name: String(a.name || "Described View").slice(0, 40), spec };
+      }
+      const created: [string, string][] = [];
+      if (a.keep) {
+        const rec: any = { id: app.uid("v"), order: (S.views || []).length, lens: { name: String(a.name || lens.name).slice(0, 40), pageKind: kind, def: !!a.open_on_it, spec: lens.spec } };
+        if (a.keep === "page") rec.lens.page = a.page_id;
+        else if (a.keep === "relationship") { if (!a.relationship) throw new Error("Give the relationship"); rec.lens.where = { f: "rel", v: String(a.relationship) }; }
+        app.upsertLocal("views", rec); await app.save("views", rec);
+        created.push(["views", rec.id]);
+        lens = { ...lens, id: rec.id, name: rec.lens.name };
+      }
+      app.lensOpen(kind, a.page_id, lens);
+      return { summary: "Showing " + String(page.name || "the page") + " through " + lens.name + (a.keep ? ", saved as a lens" : ""), created };
     },
   },
   /* ---------- navigate ---------- */

@@ -2,6 +2,20 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-05.
 
 ## Where we are
+- **Built 2026-12-05, newest (owner: "I like this plan… build the entire thing and check it yourself at each stage"; plan
+  `docs/product/plan-connected-views.md`):** connected items on person, organization, tag and collection pages now have **lenses**
+  and a **Digest**. The Show row is the page's lenses with counts (Recent, Between Us, Highlights, Notes, By Sphere, Everything,
+  then saved ones) and a … menu; a line of suggested chips adds a rule in one tap; Span, Detail and Mentions sit in the View row.
+  A person's page opens on Recent as a digest: routine folds into one line each ("Soccer practice · 6 times", "3 tasks done",
+  trips with what happened during them, thin things that recur through the year, busy earlier years), each opening in place, with
+  one counted summary line above. From the … menu: **Describe a View…** (the AI turns words into the ordinary settings, shown to
+  check, nothing saved until Save as a Lens), **Save as a Lens…** (this page, pages a rule picks such as Relationship is Child, or
+  every page of the kind; can be what those pages open on), and **Groupings…** (the AI proposes titles that are one thread, the
+  owner ticks them; the Digest then counts them as one run). The assistant can do it too ("show Nora's page by sphere",
+  `set_page_lens`). Logic in `src/lens.ts` and `src/digest.ts` (tested). Checked in demo mode (new person Nora Hale, about 410
+  items) at 1440×900 and on an emulated iPhone 13: each lens, chips, folds opening, saving for a kind of page and as default,
+  Describe a View, Groupings. Not checked: the real AI's answers for Describe a View and Groupings (demo has stand-ins), Safari, a
+  real phone, real data.
 - **Built 2026-12-05, newest (owner: "do one through three"):** (1) an open task with a start date now shows on each day from its
   start to its due in the **Month** calendar, and counts in every month of its span on the **Year** page (and in its open tasks),
   through `spanDaysIn` in `src/dates.ts`. (2) **People** (List and Board), **Library › Tags** and **Captures** rows swipe like

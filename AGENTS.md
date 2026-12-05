@@ -29,6 +29,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 
 ## Code
 
+- Connected items on object pages: what a lens is and how it filters lives in `src/lens.ts`; what the Digest folds lives in
+  `src/digest.ts` (both tested; `app.js` only draws). A page gets lenses by registering itself in `S.lensPg`. Saved lenses and
+  the groupings record (`dg-groups`) are `views` records and stay out of the sidebar's Views. The AI may only return lens
+  settings or title groups, passed through `cleanSpec` / `parseGroups`; it never writes what the page shows.
 - Appearance settings (theme, mode, accent, font, text size, surface, density) live in `src/appearance.ts`,
   with a small inline script in `index.html` that applies them before first paint.
 - Sign-in, password reset and the Account panel live in `src/auth.ts`. Messages there must never reveal whether
