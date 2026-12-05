@@ -1285,7 +1285,7 @@ const pbar=rows=>`<div class="pbar">${rows.map(r=>`<div class="pbr"><span class=
 function sweptAgo(){if(S.busy)return esc(S.busy);if(!S.lastSweep)return"Not swept yet";const m=Math.max(0,Math.round((Date.now()-S.lastSweep.at)/6e4));return"Swept "+(m<1?"just now":m<60?m+"m ago":m<1440?Math.round(m/60)+"h ago":Math.round(m/1440)+"d ago")+(S.lastSweep.n!=null?" · "+S.lastSweep.n+" new":"")}
 const sweepBtn=()=>`<button class="tbi" data-act="isweep" ${S.busy?"disabled":""} title="Sweep now: check calendars, mail and duplicates for new proposals" aria-label="Sweep now">${ic("refresh")}</button>`;
 /* Today's stepper (docs/DESIGN.md › Page header bar): earlier or later by a day or by a week. It is not the toolbar's back and forward,
-   which walk your history. In the week views one step is a week. A swipe on a phone is its twin (see "swipe the day"). */
+   which walk your history. In the week views one step is a week. A swipe across the page (phone), a trackpad swipe or ← → (desktop) are its twins (src/gestures.ts). */
 function dayStepper(range,cls,d,title){
   const day=range==="day",b=(n,l,i,f)=>`<button data-act="day" data-n="${n}" title="${l}" aria-label="${l}">${ic(i,f)}</button>`;
   /* « ‹ [date] › »: the date picker sits between the arrows (the week views show their range there) */
@@ -6681,19 +6681,6 @@ const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_)
   document.addEventListener("click",e=>{if(!window.matchMedia("(max-width:700px)").matches)return;const row=e.target.closest&&e.target.closest("#content .it.prow");
     if(!row||e.target.closest("button,select,input,a,[data-act],.menu"))return;S.pOpen=S.pOpen===row.dataset.pid?null:row.dataset.pid;
     document.querySelectorAll("#content .it.prow.qopen").forEach(x=>{if(x!==row)x.classList.remove("qopen")});row.classList.toggle("qopen",S.pOpen===row.dataset.pid)});
-})();
-/* ---------- swipe the day (docs/DESIGN.md, Phone): on Today, a swipe across the page that does not start on a row steps one day
-   (a week in the week views): right for earlier, left for later. Rows keep their own swipes. The day bar's stepper is the visible twin,
-   and More (…) › Swipe Actions turns this off with the others. ---------- */
-(function(){
-  let s=null;
-  const scrolls=t=>{for(let n=t;n&&n!==document.body;n=n.parentElement){if(n.scrollWidth>n.clientWidth+2){const o=getComputedStyle(n).overflowX;if(o==="auto"||o==="scroll")return true}}return false};
-  document.addEventListener("touchstart",e=>{s=null;if(S.view!=="daily"||!swipesOn()||e.touches.length>1)return;const t=e.target;
-    if(!t.closest||!t.closest("#content")||t.closest(".it,input,select,textarea,button,a,.menu,#modal,dialog")||scrolls(t))return;
-    const p=e.touches[0];s={x:p.clientX,y:p.clientY,t:Date.now()}},{passive:true});
-  document.addEventListener("touchend",e=>{if(!s||TD.used){s=null;return}const p=e.changedTouches[0],dx=p.clientX-s.x,dy=p.clientY-s.y,dt=Date.now()-s.t;s=null;
-    if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.6||dt>900||S.view!=="daily")return;
-    location.hash="#day:"+addDays(S.date,(dx>0?-1:1)*(S.range==="day"?1:7))},{passive:true});
 })();
 function paintBnav(){
   /* Phone tab bar (docs/DESIGN.md): Today, Tasks, New, Inbox, More. */

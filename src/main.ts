@@ -17,6 +17,7 @@ import * as documents from "./documents";
 import * as docText from "./docText";
 import * as docAi from "./docAi";
 import { Conversation } from "./assistant";
+import { installGestures } from "./gestures";
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
 (window as unknown as { tabulaAssistant: unknown }).tabulaAssistant = { ...commands, Conversation };
@@ -33,6 +34,9 @@ import { Conversation } from "./assistant";
 (window as unknown as { tabulaDates: unknown }).tabulaDates = dates;
 // documents: reading a link or a drop, the new record, and the text read from a page or file (src/documents.ts, src/docText.ts)
 (window as unknown as { tabulaDocuments: unknown }).tabulaDocuments = { ...documents, ...docText, ...docAi };
+
+// sheets close by dragging down, the left edge goes back, Today, Month and Year swipe (src/gestures.ts)
+installGestures();
 
 // development only: /?demo opens the app on made-up sample data, with no sign-in (see src/demo.ts)
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");
