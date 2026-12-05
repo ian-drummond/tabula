@@ -9,8 +9,9 @@ Remove a line when fixed.
 - Edit mode (people, collections, organizations): a draft kept after leaving the page lives only in memory; it is gone after a reload (the browser asks first).
 - `npm run lint` passes with warnings, all in the legacy `public/legacy/app.js` (and one in `src/importZip.ts`).
 - A failed save is retried once, then the screen reloads that record.
-- The priority cap and the Inbox "new since you looked" count are kept per device: on a fresh device the Inbox tile starts at "Nothing
-  new since you looked" even when entries are waiting (the total still shows).
+- Synced settings (`meta/prefs`, `src/prefs.ts`: priority cap, Inbox last looked, Today blocks, Needs a look Leave, swipe actions):
+  the later change wins per setting, by each device's clock, so a device whose clock runs far ahead can win a race it shouldn't.
+  The Inbox "last looked" time is sent at most once a minute. Tested with stand-ins only, not two real devices.
 - Phone (iOS look): row hairlines start at one fixed indent (`--lead`), so on rows with a wide left column (event times) the line
   starts before the text. Sheets and dialogs keep their own headers (no centred title with Cancel / Done yet). The Inbox and Today
   cards are not yet inset-grouped. Only the Classic theme takes Apple's colours.
@@ -88,7 +89,7 @@ Remove a line when fixed.
 - Fixed (2026-11-30): the Settings menu fix in PR 15 lost a pair of braces, so every click closed the menu and Settings could not be opened. Lesson: after editing event handlers, test the click in a browser, not only syntax.
 - A calendar's events take the sphere you last confirmed for that calendar (`meta/maint` calSphere), else a sphere named like the calendar. Proposals already in the Inbox keep the sphere they were made with.
 - The fit and slip sweep is untested in a browser. Month placement uses the task's `monthly` flag and the first of the month as its due date; it relies on the AI's reading of the next 14 days of events.
-- Today blocks are untested in a browser. The block layout is saved per device. Minimized and hidden blocks both stay off the page; By Sphere and Timeline layouts do not use blocks.
+- Today blocks are untested in a browser. The block layout follows the owner across devices. Minimized and hidden blocks both stay off the page; By Sphere and Timeline layouts do not use blocks.
 - The shared header bar is untested in a browser. Notes, Events, Images and other pages that build their own control rows may not match yet; check them and move them onto `pbar()`.
 - Mentions, the hover card, formatting every capture and the note re-sync are untested in a browser. The `@` picker only opens in note and description boxes. A capture's formatting adds one AI call per capture. Existing items made from notes before this change keep thin descriptions until you run Update Linked Items from This Note or the sweep.
 - Items are stored without `colls` (tags step 5b). A device still running code from before 2026-12-02 would drop collections from any item it saves: reload the app on each device (phone home-screen app included).
@@ -97,7 +98,6 @@ Remove a line when fixed.
 - The daily backup (`second-thoughts-data`) was tested only against a stand-in for Supabase; its first real run is when the owner adds the secrets. It doesn't back up image and attachment files in Storage. A scheduled GitHub job pauses after 60 days without repository activity; the daily commit (the manifest's date changes) keeps it active.
 - Converting a calendar event to a task or note keeps its title and day, so the next calendar pull still recognises it and doesn't re-propose it. A task converted from an event has no time (the time is kept aside in `was.event`).
 - Two devices: settings records (`meta/…`) are still last-write-wins, and a field both devices changed keeps the later save's value (the toast's Undo restores the other). The catch-up after waking fetches at most 10,000 changed records.
-- "Needs a look" Leave is stored per device (localStorage), so another device may show the same suggestion again.
 - Streaming answers are untested against the live function (it needs redeploying). If streaming fails before any text arrives, the plain retry counts against the daily cap a second time.
 - Deleting a tag leaves its id on items that had it (harmless; it no longer shows).
 - Tags redesign (2026-12-02): groups in Spheres that hold no sphere (Family, Friends, Church) show among the tags because the catalog moves them when it's built; their stored records still say Spheres until one is moved with Move To…. Spheres take no image (their emoji is part of the name). The backup's `files/` copy doesn't know which image belongs to a tag beyond the tag record's `img` id.

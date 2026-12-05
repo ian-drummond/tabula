@@ -4,6 +4,7 @@
   The rules here are pure; src/rowSwipe.ts draws the buttons and the settings sheet, and the legacy app runs each action through the
   same code as the row's buttons and right-click menu (`window.tabulaRows.run` in app.js). Kept on the device, like Mail.
 */
+import { setPref } from "./prefs";
 
 export type RowKind = "task" | "item" | "inbox";
 export type Side = "right" | "left"; // the way the finger moves: right shows the actions on the left edge
@@ -102,7 +103,8 @@ const KEY = "bj_swipe_cfg";
 export function loadCfg(store: Pick<Storage, "getItem"> | null = safeStore()): SwipeCfg {
   try { return normalize(JSON.parse((store && store.getItem(KEY)) || "null")); } catch { return normalize(null); }
 }
-export function saveCfg(cfg: SwipeCfg, store: Pick<Storage, "setItem"> | null = safeStore()) {
+/* saved through src/prefs.ts, so the choice follows the owner to their other devices */
+export function saveCfg(cfg: SwipeCfg, store: Pick<Storage, "setItem"> | null = { setItem: (k, v) => setPref(k, v) }) {
   try { store?.setItem(KEY, JSON.stringify(normalize(cfg))); } catch { /* private mode: keep the defaults */ }
 }
 function safeStore(): Storage | null { try { return typeof localStorage === "undefined" ? null : localStorage; } catch { return null; } }

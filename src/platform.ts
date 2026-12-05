@@ -7,6 +7,7 @@ import { instrument } from "./busy";
 import { supabase, supabaseUrl, supabaseKey } from "./supabase";
 import { merge3, type Conflict } from "./merge";
 import { readTurn, type StreamError } from "./assistantStream";
+import { installPrefs } from "./prefs";
 
 type Data = Record<string, unknown>;
 type Doc = { id: string; exists: boolean; data: () => Data };
@@ -28,6 +29,10 @@ const seen = (coll: string, id: string, at?: string | null) => { if (!at) return
 /* the app is told when a save met another device's edit, so it can say so (and offer the other version) */
 const tell = (detail: { coll: string; id: string; conflicts?: Conflict[]; deleted?: boolean }) => window.dispatchEvent(new CustomEvent("tabula:conflict", { detail }));
 const listeners = new Map<string, Set<(s: Snap) => void>>();
+/* one record watched without loading its whole collection (synced settings, src/prefs.ts): told of each change from another
+   device, with null when it was deleted */
+const watchers = new Map<string, Set<(d: Data | null) => void>>();
+const tellWatchers = (coll: string, id: string, d: Data | null) => (watchers.get(vkey(coll, id)) || new Set()).forEach((cb) => cb(d));
 const emitTimers = new Map<string, number>();
 
 function snapshot(coll: string): Snap {
@@ -63,9 +68,11 @@ function startRealtime() {
       const row = (p.new && Object.keys(p.new).length ? p.new : p.old) as { coll?: string; id?: string; data?: Data; deleted_at?: string | null; updated_at?: string };
       if (!row || !row.coll || !row.id) return;
       seen(row.coll, row.id, row.updated_at);
+      const gone = p.eventType === "DELETE" || !!(p.new as { deleted_at?: string | null }).deleted_at;
+      tellWatchers(row.coll, row.id, gone ? null : row.data || null);
       const m = cache.get(row.coll);
       if (!m) return;
-      if (p.eventType === "DELETE" || (p.new as { deleted_at?: string | null }).deleted_at) m.delete(row.id);
+      if (gone) m.delete(row.id);
       else if (row.data) m.set(row.id, row.data);
       emit(row.coll);
     })
@@ -83,6 +90,7 @@ async function catchUp() {
       const touched = new Set<string>();
       for (const r of data as { coll: string; id: string; data: Data; updated_at: string; deleted_at: string | null }[]) {
         seen(r.coll, r.id, r.updated_at);
+        tellWatchers(r.coll, r.id, r.deleted_at ? null : r.data);
         const m = cache.get(r.coll);
         if (!m) continue;
         if (r.deleted_at) m.delete(r.id); else m.set(r.id, r.data);
@@ -101,6 +109,13 @@ if (typeof document !== "undefined") {
 const db = {
   /* pull to refresh on a phone: fetch whatever changed since this device last looked */
   refresh: () => catchUp(),
+  watch(coll: string, id: string, cb: (d: Data | null) => void) {
+    const k = vkey(coll, id);
+    if (!watchers.has(k)) watchers.set(k, new Set());
+    watchers.get(k)!.add(cb);
+    startRealtime();
+    return () => watchers.get(k)!.delete(cb);
+  },
   collection(coll: string) {
     return {
       onSnapshot(cb: (s: Snap) => void, onErr?: (e: { code?: string; message?: string }) => void) {
@@ -538,6 +553,8 @@ export async function installPlatform() {
     dictation: makeDictation(),
     mcp: googleMcp, // Google Calendar and Gmail through the `google` Edge Function; Evernote not connected yet
   };
+  // settings that follow the owner across devices (src/prefs.ts); the raw db, so these quiet saves show no progress pill
+  installPrefs(db);
   const wrapped = instrument(caps); // tap feedback and progress (src/busy.ts) count saves, deletes and AI calls
   (window as unknown as { claude: { use: (n: string) => Promise<unknown> } }).claude = {
     use: async (n: string) => wrapped[n] ?? null,
