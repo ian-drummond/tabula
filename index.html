@@ -1709,8 +1709,23 @@ select{border-radius:999px;box-shadow:none}
  #content .wr-acts>button:not(.tbi),#content .panel .row>button:not(.pri):not(.tbi),#content .panel .stk>button.lnk{align-self:flex-start;padding:3px 10px;border-radius:var(--r1);background:var(--surface);box-shadow:0 0 0 .5px var(--sep),0 1px 1px var(--fill);color:var(--ink);font-weight:400;text-decoration:none}
  #content .wr-acts>button.pri{color:var(--accent);font-weight:500}
  #content .panel .row>button:not(.pri):not(.tbi),#content .panel .stk>button.lnk{margin:0}
+ #content .panel .row>button:not(.pri):not(.tbi){align-self:center}
  /* Today's Show / Sweeps panel is a quiet toolbar strip, like the list pages' */
  #content>.pbar{background:none;border:0;border-bottom:1px solid var(--sep);border-radius:0;box-shadow:none;padding:0;margin-top:0}
+ /* Pop-up menus are macOS pop-up buttons: a white rounded rectangle with a hairline, not a tinted capsule */
+ select{border-radius:var(--r1);background-color:var(--surface);box-shadow:0 0 0 .5px var(--sep),0 1px 1px var(--fill)}
+ select:disabled{background-color:var(--fill2);box-shadow:none}
+ /* Report: the totals are a quiet line of numbers, not six boxes */
+ #content>.row>.panel:has(>.t-title){background:none;box-shadow:none;border:0;padding:var(--s1) 0}
+ #content>.row>.panel>.t-title{font-size:var(--t-head);font-weight:600}
+ /* Segmented controls are macOS rounded rectangles, not capsules (the list pages' scope bar has its own rule) */
+ .seg,.pwb{border-radius:var(--r1)}
+ .seg button,.pwb button,.seg a{border-radius:calc(var(--r1) - 2px)}
+ /* Sheets: a macOS sheet's corner and a grey close button, not an accent one */
+ #modal .box{border-radius:var(--r3)}
+ #modal .box>.row:first-child>button.lnk:last-child{color:var(--ink2)}
+ #modal .box>.row:first-child>button.lnk:last-child:hover{color:var(--ink)}
+ #insp .insp-k .kchip{background:none;padding:0;color:var(--ink2);font-weight:500}
  #content .wr-acts>button:not(.tbi):hover,#content .panel .row>button:not(.pri):not(.tbi):hover,#content .panel .stk>button.lnk:hover{background:var(--surface2)}
 }
 </style>
