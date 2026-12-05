@@ -164,7 +164,14 @@ export function installDemo() {
   /* a scripted stand-in for the AI reading of a capture: a short line is one task it is sure about; a longer one is split
      into two pieces it is less sure of. Anything else gets the text back unchanged. */
   const read = (prompt: string) => {
-    const text = (prompt.split("TEXT:\n")[1] || "").trim(), words = text.split(/\s+/).filter(Boolean).length;
+    const all = (prompt.split("TEXT:\n")[1] || "").trim(), fix = all.match(/\n---\nThe owner looked at my first reading and says: (.*)/);
+    const text = all.split("\n\n---\n")[0].trim(), words = text.split(/\s+/).filter(Boolean).length;
+    /* a correction asking for N tasks: split the entry at its "and"s and commas, as the real AI would */
+    const n = fix && ({ two: 2, three: 3, four: 4 } as Record<string, number>)[(fix[1].match(/\b(two|three|four)\s+tasks\b/i) || [])[1]?.toLowerCase() || ""];
+    if (n) {
+      const parts = text.split(/,\s*|\s+and also\s+|\s+and\s+/i).map((s) => s.trim()).filter(Boolean).slice(0, n);
+      return { title: text.slice(0, 40), outputs: parts.map((s) => ({ kind: "task", text: s[0].toUpperCase() + s.slice(1), confidence: 0.9, date: null })) };
+    }
     if (words <= 25) return { title: text.slice(0, 40), outputs: [{ kind: "task", text, confidence: 0.92, date: null }] };
     const half = text.split(/(?<=[.!?])\s+/);
     return { title: "Long capture", outputs: [{ kind: "task", text: half[0] || text, confidence: 0.6 }, { kind: "note", text: half[1] || "More", detail: half.slice(1).join(" "), confidence: 0.55 }] };
