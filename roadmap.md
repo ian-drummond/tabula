@@ -13,10 +13,12 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Try the assistant (deployed 2026-12-02 with streaming; the `ai_usage` migration is run). Optional Supabase function secrets: `ASSISTANT_DAILY_CAP` (default 200), `AI_DAILY_CAP` (default 1000), `ASSISTANT_MODEL`, `ASSISTANT_EFFORT`.
 - For the iPhone Shortcut: set `CAPTURE_TOKEN` and `CAPTURE_OWNER`, then build the Shortcut (`docs/product/guide-iphone-shortcut.md`).
 - On the iPhone: Share › Add to Home Screen, so the app opens full screen.
+- Turn on tracked migrations (`supabase/README.md` › One-time setup): add the secrets `SUPABASE_DB_PASSWORD` and
+  `BACKUP_PASSPHRASE`, then Actions › Database migrations › Run workflow: `check`, then `baseline` once, then `check` again.
+- **(confirm)** Dependabot's first weekly pull requests appear (Mondays) and pass CI.
 
 ## 2. Next product work (in order)
 1. Phase 0: the README's preview URL still names the old Vercel project (`tabula-git-…`); rename the Vercel project, then the URL.
-4. 2.3 migrations tracked with `supabase/config.toml`; 2.4 Dependabot.
 5. Assistant: commands for Find More and meeting summaries; server-side
    transcription if Safari dictation stays unreliable (needs a speech service and key: owner's call).
 6. Phase 4: offline editing (local copy, queued edits, reconnect). The app shell and captures already work offline. 1.4 (two devices) is done, so this can start.

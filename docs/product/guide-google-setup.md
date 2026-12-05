@@ -52,7 +52,7 @@ Google shows this when you sign in.
 
 ## Part 6: Put the sign-in code on Supabase (after the code is merged)
 Do these in the Supabase dashboard (no command line needed).
-1. **Database:** SQL Editor > New query. Paste the contents of `supabase/migrations/20261130000000_google_tokens.sql` and Run.
+1. **Database:** the `google_tokens` table comes from `supabase/migrations/20261130000000_google_tokens.sql`, applied by the Database migrations workflow (`supabase/README.md`). Already done on the live project.
 2. **Function `google`:** Edge Functions > Deploy a new function > Via Editor. Name it exactly `google`. Paste `supabase/functions/google/index.ts` and Deploy.
    Turn "Verify JWT with legacy secret" OFF after deploying (Settings tab, then Save changes). The function checks the signed-in user itself.
 3. **Function `google-callback`:** same way, name it exactly `google-callback`, paste `supabase/functions/google-callback/index.ts`.

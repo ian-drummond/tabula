@@ -62,7 +62,10 @@ Remove a line when fixed.
 
 ## Process
 - CI runs on pull requests (`.github/workflows/ci.yml`); requiring it before merge is a GitHub setting for the owner.
-- The database schema is applied by hand in the Supabase SQL editor (`supabase/config.toml` holds only function settings).
+- Tracked migrations (2026-12-05): the live-database runs of the Database migrations workflow (`check`, `baseline`, `apply`) have never run;
+  they need `SUPABASE_DB_PASSWORD` and `BACKUP_PASSPHRASE`. Until `baseline` has run, `apply` would try to re-run the first three
+  migrations and fail on the existing tables. Only the pull-request check (a throwaway database) was tried, locally. The `check`
+  step's schema diff may list Supabase-managed grants as noise.
 - Connectors (Google Mail, Calendar, Evernote) cannot be set up in the app yet; the settings status shows "connectors off". Needs an OAuth edge function.
 - Compact density only changes rows, panels and tiles; some pages may still look unchanged.
 - Weekly review "Pick date…" asks for typed YYYY-MM-DD, not a date picker.
