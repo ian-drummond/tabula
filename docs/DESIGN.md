@@ -146,7 +146,7 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   go past half of them and the row stays open on them (a tap elsewhere, a scroll or Esc closes it). A long swipe, past half the row
   and past the buttons, runs the first one: its button fills the gap as you cross the line. **Settings › Swipe Actions…** chooses,
   for tasks, for notes and events, and for Inbox suggestions, the actions for swipe right and swipe left (Long swipe, Second, Third,
-  or None), with a preview row; kept on the device. Defaults keep the old behaviour: a task swipes right to Done (and Priority) and
+  or None), with a preview row; follows the owner to every device (the on/off switch stays per device). Defaults keep the old behaviour: a task swipes right to Done (and Priority) and
   left to Move On (and More); an Inbox suggestion right to Confirm, left to Dismiss, Snooze, Edit; a note or event right to Pin,
   left to Archive and More. Actions that don't fit a row are left out (Done on a done task is Reopen, Priority on a starred one is
   Not Priority, Move On only on open tasks). Every action is also a button, the row's right-click menu (More opens it) or its …
@@ -396,7 +396,7 @@ one catalog (`src/tags.ts`); collections are stored as tags.
   be filed. Filters and counts include everything inside a tag. People and organizations carry tags the same way.
 - **Needs a look** (a text link with a count, only when there's something): tags stored as collections that are empty a week or
   more (Archive), names that differ only in case, spacing or a plural (Merge…), and tags with nothing in or inside them (Delete…).
-  Leave is remembered on this device.
+  Leave is remembered on every device.
 - **"How tags work"** is a short box at the top of Library › Tags until Got It; the subtitle then offers it again.
 - **Sidebar:** each tag set to Show in the sidebar sits in **Views** (after saved views and pins), with the tags inside it one
   step in. Lists don't show tag labels on rows (owner, 2026-12-02). An item's expanded chips and its panel's detail line list

@@ -28,7 +28,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   collection row to file it there.
 - Start dates in the Month and Year calendars, the Due today list and filters (today they use the due day only).
 - Editing overhaul, the rest: approximate "About" (circa) for organization dates.
-- Today blocks: more block types (people to see, meetings summary, priorities), three-column width, saving the block layout to the account instead of the device,.
+- Today blocks: more block types (people to see, meetings summary, priorities), three-column width.
 - Interface leftovers (2026-12-04): the task row hover bar still has several icons (fold most into the … menu); the person and Images pages still have labelled buttons beside fields.
 - Kind emoji leftovers (2026-12-04): the sidebar and task rows keep line icons and the check circle on purpose; kind tiles in the search results, the Week and Year pages and the Timeline layout.
 - Style review of the rest of the app against the new "Icons over buttons" rule (Images and the person page still have labelled buttons; Collections done 2026-12-02; some pages still use emoji such as the people-type pills).
@@ -48,8 +48,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Evernote connection follows the same pattern as Google.
 - Smart capture leftovers: suggest new spheres from a capture; smarter sweep suggestions from the AI (today they are fixed rules); other pop-ups that keep their open state only in the page.
 - Search using the database full-text index (only if search feels slow).
-- Leftovers from the work-tracker ideas (2026-12-02): sync the priority cap and the Inbox "last looked" time across devices
-  (both are device-only now); attention tiles in the Timeline and By Sphere layouts; Export This View on a phone and on the Tags
+- Leftovers from the work-tracker ideas (2026-12-02): attention tiles in the Timeline and By Sphere layouts; Export This View on a phone and on the Tags
   page; due periods in the AI's capture output and in exports; the priority advice should count by `tday()` (due periods);
   Timeline shows a week-long task on its last day only.
 - Moving `public/legacy/app.js` into typed modules in `src/`, each piece with a test first.

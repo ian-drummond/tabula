@@ -9,7 +9,11 @@ const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","De
 const FIELDS=[["person","People"],["coll","Collection"],["event","Event"],["sphere","Sphere"],["kind","Kind"],["list","List"],["status","Status"],["star","Priority"],["carried","Migrated"],["month","Month"],["date","Logged"],["due","Due / day"],["source","Source"]];
 const SORTS=[["date","Due / day"],["logged","Logged"],["text","Title"],["star","Priority"],["status","Status"],["created","Added"]];
 const ATN=window.tabulaAttention;
-/* the daily priority cap is a setting (bj_prio_cap, kept on the device); 3 by default */
+/* settings that follow the owner across devices (src/prefs.ts): read from localStorage as before, changed only through PREF.set.
+   When another device's settings arrive, the cached ones are dropped and the page redrawn. */
+const PREF=window.tabulaPrefs||{set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}},event:"tabula:prefs"};
+window.addEventListener(PREF.event,()=>{CAP=ATN.priorityCap(localStorage.getItem("bj_prio_cap"));S._dash=null;if(S.ready)bgRender()});
+/* the daily priority cap is a setting (bj_prio_cap, synced); 3 by default */
 let CAP=ATN.priorityCap(localStorage.getItem("bj_prio_cap"));
 /* due periods, durations and capacity (src/dates.ts): a task due within a week or a month, `minutes` on a task */
 const DT=window.tabulaDates;
@@ -3372,7 +3376,7 @@ function dash(){if(S._dash)return S._dash;let d=null;try{d=JSON.parse(localStora
   const ids=Object.keys(DASH_BLOCKS),b=(d&&Array.isArray(d.blocks)?d.blocks:[]).filter(x=>ids.includes(x.id)).map(x=>({id:x.id,on:!!x.on,w:x.w===2?2:1,min:!!x.min}));
   DASH_DEF.forEach(x=>{if(!b.some(y=>y.id===x.id)){if(x.id==="attention")b.unshift({...x,min:false});else b.push({...x,min:false})}});
   S._dash={blocks:b,small:!!(d&&d.small),more:!!(d&&d.more)};if(S._dash.more)S.detailMode="all";return S._dash}
-function saveDash(){try{localStorage.setItem("bj_dash",JSON.stringify(S._dash))}catch(e){}paintTop();paintContent()}
+function saveDash(){PREF.set("bj_dash",JSON.stringify(S._dash));paintTop();paintContent()}
 function moveSec(a,b){const L=dash().blocks,from=L.findIndex(x=>x.id===a),to=L.findIndex(x=>x.id===b);if(from<0||to<0||from===to)return;const[x]=L.splice(from,1);L.splice(to,0,x);saveDash()}
 /* "Needs your attention" tiles for Today (rules in src/attention.ts) */
 function attnTiles(){
@@ -3642,10 +3646,10 @@ function propRow(p,tab,sel,inCard){
   else if(tab==="Added for you")acts=`<span class="mute dsm">Added directly: ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute dsm">(removed)</span>`}`;
   else acts=`<span class="mute dsm">Added</span>`;
   return`<div class="it prow${S.pOpen===p.id?" qopen":""}${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}">${tab==="New"?`<input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select">`:""}<div class="mid">${propTitleLine(p)}${metaBits||srcLink?`<div class="mute dsm">${esc(metaBits)}${srcLink}</div>`:""}${propExtras(p)}</div>${tab==="New"?propQuick(p):""}<div class="pact">${acts}</div></div>`}
-/* when the Inbox was last opened (device-local); the attention tile counts what arrived after it */
+/* when the Inbox was last opened (synced, at most once a minute); the attention tile counts what arrived after it */
 const inboxSeenAt=()=>Number(localStorage.getItem("bj_inbox_seen")||0);
 function pageReview(){
-  setTimeout(()=>{try{localStorage.setItem("bj_inbox_seen",String(Date.now()))}catch(e){}},0);
+  setTimeout(()=>{if(Date.now()-inboxSeenAt()>6e4)PREF.set("bj_inbox_seen",String(Date.now()))},0);
   let tab=S.inboxTab||"New";const sel=S.inboxSel=S.inboxSel||{},td=today();
   const sets={New:inboxNew(),Snoozed:S.props.filter(p=>p.status==="snoozed"&&(p.snoozeUntil||"")>td),Dismissed:S.props.filter(p=>p.status==="rejected"),Confirmed:S.props.filter(p=>p.status==="accepted"&&!p.auto),"Added for you":S.props.filter(p=>p.status==="accepted"&&p.auto)};
   if(!sets[tab])tab=S.inboxTab="New";
@@ -4202,7 +4206,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="evfsel"){setEvf(t.dataset.k,t.value);return}
   if(t.dataset.act==="evsel"||t.dataset.act==="evin"){S.ev=S.ev||{};S.ev[t.dataset.k]=t.value.trim();paintContent();return}
   if(t.dataset.act==="dgroup"){S.dgroup=t.value;paintContent();return}
-  if(t.dataset.act==="prioCap"){CAP=ATN.priorityCap(t.value);try{localStorage.setItem("bj_prio_cap",String(CAP))}catch(e){}paintTop();paintContent();return}
+  if(t.dataset.act==="prioCap"){CAP=ATN.priorityCap(t.value);PREF.set("bj_prio_cap",String(CAP));paintTop();paintContent();return}
   if(t.dataset.act==="dsort"){S.sorts.daily={f:t.value,d:(S.sorts.daily||{d:1}).d};paintContent();return}
   if(t.dataset.act==="pgroup"){S.pf=S.pf||{};S.pf.group=t.value;paintContent();return}
   if(t.dataset.act==="pfsel"){S.pf=S.pf||{};S.pf[t.dataset.k]=t.value;paintContent();return}
@@ -4366,7 +4370,7 @@ document.addEventListener("click",async e=>{
     case"tgimgrm":await tgSave([{id:el.dataset.id,img:""}],"Image removed.");break;
     case"tghelpno":localStorage.setItem("bj_tghelp_no","1");paintContent();break;
     case"tghelp":localStorage.removeItem("bj_tghelp_no");paintContent();break;
-    case"tglookok":{const s=tgLookOk();s.add(el.dataset.k);localStorage.setItem("bj_tglook_ok",JSON.stringify([...s]));paintContent();break}
+    case"tglookok":{const s=tgLookOk();s.add(el.dataset.k);PREF.set("bj_tglook_ok",JSON.stringify([...s]));paintContent();break}
     case"tglookmerge":{const L=String(el.dataset.ids||"").split(",").map(id=>S.colls.find(x=>x.id===id)).filter(Boolean);if(L.length>1)openCollMerge(L);break}
     case"tgbulk":{const ids=Object.keys((S.tgsel&&S.tgsel.ids)||{});if(!ids.length)break;if(el.dataset.v==="move")openTagMove(ids);else if(el.dataset.v==="merge")openCollMerge(ids.map(id=>S.colls.find(c=>c.id===id)).filter(Boolean));break}
     case"cselect":S.csel=cselOn()?null:{on:true,ids:{}};paintContent();break;
@@ -4454,7 +4458,7 @@ document.addEventListener("click",async e=>{
     case"stale":S.filt["list-tasks"]={carried:"3+ times"};S.tabs["list-tasks"]="Open";location.hash="#list:tasks";break;
     case"blksize":{const b=dash().blocks.find(x=>x.id===el.dataset.id);if(b){b.w=b.w===2?1:2;saveDash()}break}
     case"blkmin":{const b=dash().blocks.find(x=>x.id===el.dataset.id);if(b){b.min=!b.min;saveDash()}break}
-    case"dashreset":{S._dash=null;try{localStorage.removeItem("bj_dash")}catch(e){}dash();saveDash();break}
+    case"dashreset":{S._dash=null;PREF.set("bj_dash",null);dash();saveDash();break}
     case"tsort":S.tsortOpen=!S.tsortOpen;paintContent();break;
     case"attopen":S.attOpen=!S.attOpen;paintContent();break;
     case"dayview":{S.copen=S.copen||{};const st=S.copen.daily=S.copen.daily||{};st.v=!st.v;const pp=document.querySelector('.ctlp[data-vk="daily"]');if(pp)pp.classList.toggle("vopen",st.v);el.classList.toggle("on",st.v);el.setAttribute("aria-expanded",String(st.v));break}
