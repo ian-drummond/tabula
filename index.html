@@ -1074,6 +1074,7 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
  dialog.sheet{max-height:92dvh;padding-bottom:calc(var(--s4) + env(safe-area-inset-bottom))}
  #insp{max-height:88dvh}
  /* menus are sheets too: pinned to the bottom, full width, over a scrim */
+ .bulkbar:has(.menu.open){z-index:var(--z-sheet)} /* the sticky selection bar is its own layer: lift it so its menu sheet sits above the tab bar */
  #mmenu.open,.menu.open{position:fixed!important;left:var(--s2)!important;right:var(--s2)!important;top:auto!important;bottom:calc(var(--s2) + env(safe-area-inset-bottom))!important;min-width:0!important;max-height:70vh;max-height:70dvh;overflow:auto;z-index:var(--z-sheet)!important;box-shadow:0 0 0 100vmax var(--scrim),var(--sh2)!important;border-radius:var(--r4)!important;padding:var(--s1)!important;border:0!important}
  #mmenu.open button,.menu.open>button,.menu.open>a{min-height:var(--tap);font-size:var(--t-body);display:flex;align-items:center}
  #top:has(.menu.open){z-index:var(--z-sheet)}
