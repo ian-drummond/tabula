@@ -28,6 +28,8 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
     the chosen one on a grey fill, counts in grey), then a filled search field and borderless Select, Filter and View, then one
     hairline. Rows have no box: a hairline that starts where the text does (`--lead`), none under the last. People are
     Contacts-style rows, not cards.
+  - **Month and Year** read like Calendar: totals as one quiet line (a number, then its word in grey), plain ‹ › beside the
+    month, today marked only by the accent badge on its number (no row fill or bar), a day's ▾ toggle and quick add shown on hover.
   - **Hubs** (Today, Inbox, Review, Data, Month) keep the grouped grey background; their boxes are flat (one hairline, no drop
     shadow) on the Soft surface.
   - The Classic theme takes macOS colours (system blue, label greys, 10% separators); Codex and Dusk keep theirs.

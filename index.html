@@ -1667,6 +1667,24 @@ select{border-radius:999px;box-shadow:none}
  /* People: Contacts-style rows (the avatar, then the name; the hairline starts at the name), not cards */
  #content .ctlp:has(>.ctlh)~.pcard,#content .ctlp:has(>.ctlh)~* .pcard{margin:0;padding:var(--s2) var(--s1);border:0;border-radius:0;box-shadow:none;background:linear-gradient(var(--sep),var(--sep)) left 46px bottom 0/calc(100% - 46px) 1px no-repeat}
  #content .ctlp:has(>.ctlh)~.pcard:hover,#content .ctlp:has(>.ctlh)~* .pcard:hover{box-shadow:none;border:0;background-color:var(--fill2)}
+ /* Month: like Calendar's list. One quiet line of totals (no boxes), plain ‹ ›, today marked by the badge on its number only (no
+    row fill or bar), the ▾ day toggle only on hover or focus, one hairline under the column heads */
+ body[data-view=month] #content>.row:first-of-type a>button,body[data-view=year] #content>.row:first-of-type a>button{width:28px;height:28px;min-height:28px;padding:0;border:0;border-radius:var(--r1);background:none;box-shadow:none;color:var(--ink2);font-size:var(--t-head)}
+ body[data-view=month] #content>.row:first-of-type a>button:hover,body[data-view=year] #content>.row:first-of-type a>button:hover{background:var(--fill);color:var(--ink)}
+ body[data-view=month] #content>.row:first-of-type .chip-acc,body[data-view=year] #content>.row:first-of-type .chip-acc{background:none;padding:0;color:var(--ink2);font-size:var(--t-small)}
+ #content .msum{gap:var(--s1) var(--s5);align-items:baseline;margin:var(--s2) 0 var(--s1)}
+ #content .msb{display:flex;align-items:baseline;gap:5px;min-width:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
+ #content .msb b{display:inline;font-size:var(--t-head);font-weight:600;line-height:1.2}
+ #content .msb span{font-size:var(--t-small);color:var(--ink2)}
+ #content .mg.mgh{border-bottom:1px solid var(--sep)}
+ #content .mg{border-bottom-color:var(--sep)}
+ #content .mg.t{background:none;box-shadow:none;border-radius:0}
+ #content .mgd{position:relative}
+ #content .mcn .mq{display:flex;justify-content:flex-end;gap:5px;white-space:nowrap}
+ #content .mgd b{font-size:var(--t-head);font-weight:600}
+ #content .mg.t .mgd b{width:1.8em;height:1.8em}
+ #content .mgd [data-act=mday]{position:absolute;top:2px;right:0;opacity:0;color:var(--ink3);font-size:var(--t-label);transition:opacity .15s}
+ #content .mg:hover .mgd [data-act=mday],#content .mgd [data-act=mday]:focus-visible,#content .mg.open .mgd [data-act=mday]{opacity:1}
 }
 </style>
 </head>
