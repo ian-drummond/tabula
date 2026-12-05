@@ -5637,6 +5637,14 @@ const CAP_MADE=[["event","🗓️ Events"],["task","✅ Tasks"],["note","📝 No
 function pageCaptures(){
   const F=S.capf=S.capf||{};F.view=F.view||"all";F.sort=F.sort||"new";F.group=F.group==null?"day":F.group;
   const all=(S.caps||[]).filter(k=>capProps(k.id).length||capMoves(k.id).length||capFound(k).people.length||capFound(k).orgs.length).map(k=>({k,st:capStats(k),day:k.at?ymd(new Date(k.at)):""}));
+  /* long notes captured before captures had a record of their own: the note in the Journal collection is the capture, and what was
+     made from it is found by its `parent`. Read-only (nothing is written); a click opens the note. */
+  const seenNote=new Set((S.caps||[]).map(k=>k.noteId).filter(Boolean));
+  S.items.filter(i=>i.journal&&i.kind==="note"&&i.src&&i.src.name==="Capture"&&!i.archivedAt&&!seenNote.has(i.id)).forEach(n=>{
+    const made=S.items.filter(i=>i.parent===n.id&&!i.archivedAt),waiting=S.props.filter(p=>p.parent===n.id&&p.kind==="add"&&p.status==="pending").length,c={event:0,task:0,note:0,change:0,person:0,org:0};
+    made.forEach(i=>{const k=i.kind||"note";c[k]=(c[k]||0)+1});const total=made.length;if(!total&&!waiting)return;
+    const at=n.created||(n.date?new Date(n.date+"T12:00:00").getTime():0);
+    all.push({k:{id:"note:"+n.id,title:n.text,at,type:"journal",legacy:n.id},st:{c,total,waiting,kind:"note"},day:at?ymd(new Date(at)):n.date||""})});
   const t=today(),w0=weekStart(t),w1=addDays(w0,6),q=(F.q||"").toLowerCase();
   const VIEWS=[["all","All",()=>true],["wait","Waiting",x=>x.st.waiting>0],["today","Today",x=>x.day===t],["week","This week",x=>x.day>=w0&&x.day<=w1]];
   const cnt=Object.fromEntries(VIEWS.map(([v,,f])=>[v,all.filter(f).length]));
@@ -5653,7 +5661,7 @@ function pageCaptures(){
   if(!arr.length)return h+`<p class="mute">No captures match.</p>`;
   const row=({k,st})=>{const tt=String(k.title||k.text||"").trim().split("\n")[0].slice(0,90),tm=k.at?new Date(k.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
     const counts=CAP_CHIPS.filter(([key])=>st.c[key]).map(([key,e,wd])=>`<span title="${st.c[key]} ${wd}${st.c[key]===1?"":"s"}">${e} ${st.c[key]}</span>`).join("");
-    return`<div class="it crow cprow" data-act="opencap" data-id="${esc(k.id)}" role="button" tabindex="0"><span class="gl">${kindTile(st.kind,"sm")}</span><div class="mid"><div class="ttl">${esc(tt)}</div><div class="mute dsm">${[tm,k.type==="journal"?"long note":"",st.total?"":"nothing added"].filter(Boolean).map(esc).join(" · ")}${st.waiting?`${tm?" · ":""}<span class="cl-w">${st.waiting} waiting</span>`:""}</div></div><div class="rt mute dsm">${counts}</div></div>`};
+    return`<div class="it crow cprow" ${k.legacy?`data-go="item:${esc(k.legacy)}"`:`data-act="opencap" data-id="${esc(k.id)}"`} role="button" tabindex="0"><span class="gl">${kindTile(st.kind,"sm")}</span><div class="mid"><div class="ttl">${esc(tt)}</div><div class="mute dsm">${[tm,k.type==="journal"?"long note":"",st.total?"":"nothing added"].filter(Boolean).map(esc).join(" · ")}${st.waiting?`${tm?" · ":""}<span class="cl-w">${st.waiting} waiting</span>`:""}</div></div><div class="rt mute dsm">${counts}</div></div>`};
   const GK={day:x=>x.day?rel(x.day):"Earlier",month:x=>x.day?groupLabel(x.day.slice(0,7)):"Earlier",kind:x=>({event:"Events",task:"Tasks",note:"Notes"})[x.st.kind]||"Notes"};
   if(!F.group||!GK[F.group])return h+arr.map(row).join("");
   const m=new Map();arr.forEach(x=>{const g=GK[F.group](x);if(!m.has(g))m.set(g,[]);m.get(g).push(x)});

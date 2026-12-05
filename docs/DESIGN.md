@@ -130,7 +130,8 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   what it was; Sort newest, oldest or most items; reverse), with Filter and View opening from the panel's buttons and active filters
   as chips. Rows are standard list rows, not cards: a small kind tile (a long note is 📝, a quick line is the kind it was read as), the
   first words, one quiet line (time, "long note", "N waiting") and the counts at the right (🗓️ 2 ✅ 2 📝 1 🔁 1 👤 3 🏢 2). A click opens the From your note card over the page; closing it
-  returns to the list. The capture sheet's **History** link goes to this page. People and organizations found are kept on the capture record (`cap.found`) until decided.
+  returns to the list. Long notes captured before captures had their own record appear too, read-only, found from the Journal note
+  and the items whose `parent` is that note; a click opens the note, and the counts cover events, tasks and notes only. The capture sheet's **History** link goes to this page. People and organizations found are kept on the capture record (`cap.found`) until decided.
 - "Journal" exists only as a collection. Never call a capture, entry, note or source a journal in the interface.
 
 ## Quiet counts
