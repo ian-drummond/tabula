@@ -75,6 +75,9 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Views and pins (2026-12-03), on the live data and in Safari: Library › All items, Filter, add two rules, Match any, Save as a View, reload
   and open it from Views; pin a person from their … menu, a task by dragging its row onto the sidebar, a collection from its … menu;
   drag to reorder; × and Undo; Library › Tags › Spheres still reachable. Today: the day stepper and swiping the day on the iPhone.
+- Swipe actions (2026-12-05), on the iPhone: swipe a task a little (buttons), tap one; swipe all the way (Done); Settings › Swipe Actions…,
+  change Tasks' swipe left, check a task; swipe an Inbox card both ways. On the Mac: two-finger swipe on a task row. Say which actions are missing.
+- Swipe actions on more rows: people, tags, collections and Captures rows (open question: which actions each should offer).
 - Swipes (2026-12-05), on the iPhone home-screen app: open a task and drag its sheet down by the handle; open From your note on Captures and
   drag it down (it should say what is still waiting); open an event from Tasks and swipe in from the left edge; swipe Today, Month and Year.
   On the Mac: two-finger swipe across Today and Month, and ← →.

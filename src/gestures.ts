@@ -269,6 +269,7 @@ export function installGestures() {
     if (e.ctrlKey || !calPage() || anySheet()) return;
     const t = e.target as Element;
     if (!(t instanceof Element) || !t.closest("#content") || scrollsX(t)) return;
+    if (swipesOn() && t.closest("#content .it, #content .ibcard")) return; // a row's own swipe actions (src/rowSwipe.ts)
     if (e.timeStamp - wh.last > 250) wh = { acc: 0, last: 0, fired: false };
     wh.last = e.timeStamp;
     if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) && !wh.acc) return;

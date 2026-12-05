@@ -4,6 +4,13 @@ The one living status file. Rewrite at the end of every session that changes cod
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
+- **Built 2026-12-05, newest (owner: "customize those swipe menus like Outlook and Mail… for anything where I get icons to edit"):**
+  rows swipe the Mail way (`src/rowSwipe.ts`, choices in `src/swipeActions.ts`): a short swipe shows up to three buttons, a long one
+  runs the first. **Settings › Swipe Actions…** picks them for tasks, notes and events, and Inbox suggestions, each direction, with a
+  preview. A two-finger trackpad swipe on a row does the same on a desktop. Inbox cards swipe again (since the card redesign they
+  had not). Checked in demo mode (emulated iPhone 13: open and tap Move On, long swipe Done, tap away closes; Inbox card Snooze and
+  long-swipe Confirm; the settings sheet saves) and at 1440×900 (trackpad open, click Move On, click away closes). Not checked: a
+  real iPhone, Safari, other row lists (people, tags, captures rows have no swipe actions yet).
 - **Built 2026-12-05 (owner: "swipe down to dismiss from the little draggy bar… swipe to go back, to change days… follow Apple"):**
   `src/gestures.ts`: drag any sheet down to close it (the #modal sheet, From your note, Capture, the phone inspector, which now has a
   grab handle, menus shown as sheets); swipe in from the left edge to go back on pages with the back chevron; Today's day swipe moved

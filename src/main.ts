@@ -18,6 +18,7 @@ import * as docText from "./docText";
 import * as docAi from "./docAi";
 import { Conversation } from "./assistant";
 import { installGestures } from "./gestures";
+import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
 (window as unknown as { tabulaAssistant: unknown }).tabulaAssistant = { ...commands, Conversation };
@@ -37,6 +38,9 @@ import { installGestures } from "./gestures";
 
 // sheets close by dragging down, the left edge goes back, Today, Month and Year swipe (src/gestures.ts)
 installGestures();
+// swipe actions on rows, chosen in Settings › Swipe Actions… (src/rowSwipe.ts, src/swipeActions.ts)
+installRowSwipes();
+(window as unknown as { tabulaSwipe: unknown }).tabulaSwipe = { openSettings: openSwipeSettings };
 
 // development only: /?demo opens the app on made-up sample data, with no sign-in (see src/demo.ts)
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");
