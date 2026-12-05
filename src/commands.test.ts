@@ -30,6 +30,18 @@ describe("commands", () => {
   let app: Bridge;
   beforeEach(() => { app = fakeApp(); });
 
+  it("opens a page on a named lens, and keeps a described one as a saved lens", async () => {
+    const opened: unknown[] = [];
+    Object.assign(app, { lensFields: () => ["coll", "sphere"], lensOpen: (...x: unknown[]) => opened.push(x) });
+    Object.assign(app.S, { views: [], people: [{ id: "p1", name: "Jen" }] });
+    const r1 = await exec("set_page_lens", { page_kind: "person", page_id: "p1", lens: "highlights" }, app);
+    expect(r1.summary).toBe("Showing Jen through Highlights");
+    expect((opened[0] as [string, string, { id: string }])[2].id).toBe("highlights");
+    await exec("set_page_lens", { page_kind: "person", page_id: "p1", name: "By Sphere Lately", span: "90d", group: "sphere", detail: "digest", rules: [{ f: "sphere", o: "not", v: "Work" }, { f: "nope", o: "is", v: "x" }], keep: "relationship", relationship: "Spouse", open_on_it: true }, app);
+    expect((app.S.views as unknown[])[0]).toEqual({ id: "v1", order: 0, lens: { name: "By Sphere Lately", pageKind: "person", def: true, where: { f: "rel", v: "Spouse" }, spec: { span: "90d", detail: "digest", group: "sphere", mode: "timeline", adv: { m: "all", c: [{ f: "sphere", o: "not", v: "Work" }] } } } });
+    await expect(exec("set_page_lens", { page_kind: "person", page_id: "p1", lens: "zebra" }, app)).rejects.toThrow(/No lens called zebra/);
+  });
+
   it("every command has a name, a description and an object schema the API accepts", () => {
     for (const c of COMMANDS) { expect(c.id).toMatch(/^[a-z_]+$/); expect(c.description.length).toBeGreaterThan(10); expect(c.input.type).toBe("object"); }
     expect(tools().length).toBe(COMMANDS.length);

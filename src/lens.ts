@@ -244,3 +244,88 @@ export function sameSpec(a: LensSpec, b: LensSpec): boolean {
     ]);
   return n(a) === n(b);
 }
+
+/* ---------- describing a view in words: the AI answers with a lens, never with prose about the page ---------- */
+
+export interface DescribeContext {
+  /** "person", and the page's name */
+  kind: PageKind;
+  name: string;
+  /** a person's relationships ("Child", "Colleague") */
+  rel?: string[];
+  /** the values on this page the rules can use, most common first: field → [value, count][] */
+  values: Record<string, [string, number][]>;
+  /** field → its label in the interface ("coll" → "Collection") */
+  labels: Record<string, string>;
+  today: string;
+}
+
+export interface Described {
+  name: string;
+  spec: LensSpec;
+  /** where the owner seems to want it: this page, people with this page's relationship, or every page of the kind */
+  applies: "page" | "relationship" | "all";
+}
+
+/** the prompt for Describe a View; the owner's words go last, marked as a request to turn into settings */
+export function describePrompt(text: string, c: DescribeContext): string {
+  const noun = { person: "person", org: "organization", coll: "collection", tag: "tag" }[c.kind];
+  const vals = Object.entries(c.values)
+    .filter(([, v]) => v.length)
+    .map(([f, v]) => `- ${f} (${c.labels[f] || f}): ${v.slice(0, 30).map(([x, n]) => JSON.stringify(x) + " ×" + n).join(", ")}`)
+    .join("\n");
+  return `You set up how one page of a personal planner shows the items connected to it (tasks, events, notes, documents). The owner says in plain words how they want to see them. Answer with settings as JSON and nothing else. Never write a summary or a story; the app draws the page from the settings.
+
+PAGE: the ${noun} "${c.name}"${c.rel && c.rel.length ? " (relationship: " + c.rel.join(", ") + ")" : ""}. Today is ${c.today}.
+VALUES ON THIS PAGE (use these exact spellings as rule values):
+${vals || "(none)"}
+
+Return JSON:
+{"name": "2 to 4 words in Title Case that name this view",
+ "kinds": [] for every kind, or any of "task", "event", "note", "document",
+ "span": "30d" | "90d" | "year" | "all",
+ "detail": "all" (every row) | "digest" (repeated things, finished tasks and earlier years fold into single lines) | "highlights" (only main events and starred things; the rest is counted),
+ "scope": "all" | "open" (only open tasks and events still to come),
+ "mentions": "with" | "only" | "no" (items that name the person without being linked),
+ "group": "" | "sphere" | "kinds" | "person" | "coll" | "status",
+ "mode": "timeline" | "list" | "board" | "cards",
+ "match": "all" | "any",
+ "rules": [{"f": "a field from the list above, or text", "o": "is" | "not" | "has" | "nothas" | "empty" | "set", "v": "value"}],
+ "applies": "page" | "relationship" | "all"}
+
+How to choose:
+- "leave out", "hide" or "without" something: a rule with "not", and match "all". "Only A or B": rules with "is", and match "any".
+- "fold", "condense", "summarize", "don't list every": detail "digest". "Just the big things": detail "highlights".
+- A period ("this year", "lately", "the last month") sets span; otherwise "all".
+- "by sphere", "by kind", "by collection" sets group. Keep mode "timeline" unless they ask for a list, board or cards.
+- "what's open", "what I owe", "between us": scope "open".
+- applies: "relationship" when they speak of a group of people like this one ("my kids", "colleagues"), "all" for everyone or every ${noun}, otherwise "page".
+- Leave out any setting they did not ask about; never invent a rule value that is not in the list unless they named it.
+
+REQUEST:
+${text.trim().slice(0, 1200)}`;
+}
+
+/** the AI's answer as a lens: unknown settings are dropped (cleanSpec), so a bad answer can only give a plainer view */
+export function parseDescribed(x: unknown, fields: string[]): Described | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  const spec = cleanSpec({ ...o, adv: { m: o.match, c: Array.isArray(o.rules) ? o.rules : [] } }, fields);
+  if (!spec.mode) spec.mode = "timeline";
+  const name = String(o.name || "").replace(/\s+/g, " ").trim().slice(0, 40) || "Described View";
+  const applies = o.applies === "relationship" || o.applies === "all" ? o.applies : "page";
+  return { name, spec, applies };
+}
+
+/** Rule values the AI spelled a little differently ("personal" for "🏠 Personal") take the spelling the page has. */
+export function resolveValues(spec: LensSpec, values: Record<string, string[]>, plain: (v: string) => string = (v) => v): LensSpec {
+  if (!spec.adv) return spec;
+  const c = spec.adv.c.map((r) => {
+    const opts = values[r.f];
+    if (!opts || (r.o !== "is" && r.o !== "not") || !r.v) return r;
+    const v = lc(r.v);
+    const hit = opts.find((x) => lc(x) === v) || opts.find((x) => lc(plain(x)) === v) || opts.find((x) => lc(plain(x)).includes(v) || v.includes(lc(plain(x))));
+    return hit ? { ...r, v: hit } : { ...r, o: r.o === "is" ? "has" : "nothas" };
+  });
+  return { ...spec, adv: { ...spec.adv, c } };
+}

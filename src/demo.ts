@@ -171,6 +171,25 @@ export function installDemo() {
         const first = (body.split("\n").find((l) => l.trim()) || "").replace(/^#+\s*/, "").trim();
         return { title: first.slice(0, 60) || "Saved document", summary: "A saved document: " + body.replace(/\s+/g, " ").trim().slice(0, 80) + "." };
       }
+      if (prompt.includes("\nREQUEST:\n")) { // Describe a View (src/lens.ts): a stand-in that knows a few plain words
+        await new Promise((r) => setTimeout(r, 1200));
+        const q = (prompt.split("\nREQUEST:\n")[1] || "").toLowerCase(), rules: Data[] = [], shown: string[] = [];
+        for (const line of prompt.split("\n").filter((l) => /^- \w+ \(/.test(l))) {
+          const f = line.slice(2).split(" ")[0];
+          for (const m of line.matchAll(/"([^"]+)" ×\d+/g)) {
+            const plain = m[1].replace(/^[^A-Za-z]+/, "").toLowerCase();
+            if (!plain || !q.includes(plain)) continue;
+            const hide = new RegExp("(leave out|hide|without|no) (the )?" + plain).test(q);
+            rules.push({ f, o: hide ? "not" : "is", v: m[1] });
+            if (!hide) shown.push(m[1].replace(/^[^A-Za-z]+/, ""));
+          }
+        }
+        return {
+          name: shown.length ? shown.slice(0, 2).join(" and ") : "Described View", rules, match: rules.filter((r) => r.o === "is").length > 1 ? "any" : "all",
+          detail: /fold|condense|summar/.test(q) ? "digest" : /big things|highlights/.test(q) ? "highlights" : "all", span: /this year/.test(q) ? "year" : /lately|recent/.test(q) ? "90d" : "all",
+          group: /by sphere/.test(q) ? "sphere" : "", scope: /open|owe/.test(q) ? "open" : "all", applies: /kids|children|colleagues/.test(q) ? "relationship" : /every/.test(q) ? "all" : "page",
+        };
+      }
       if (prompt.includes("TEXT:\n")) { await new Promise((r) => setTimeout(r, 2500)); return read(prompt); } // the real AI takes seconds
       return null;
     }, limits: async () => ({ images: false }) });

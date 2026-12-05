@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { builtins, cleanSpec, defaultLens, facets, lensFits, lensOfRecord, lensPass, lensesFor, sameSpec, spanStart, type Lens, type LensItem, type PageInfo } from "./lens";
+import { builtins, cleanSpec, defaultLens, describePrompt, facets, lensFits, lensOfRecord, lensPass, lensesFor, parseDescribed, resolveValues, sameSpec, spanStart, type Lens, type LensItem, type PageInfo } from "./lens";
 
 const T = "2026-12-05";
 const jen: PageInfo = { kind: "person", id: "p1", attrs: { rel: ["wife", "family"], area: ["Family"] } };
@@ -86,5 +86,29 @@ describe("cleaning a spec", () => {
     expect(sameSpec({ span: "all", kinds: [] }, {})).toBe(true);
     expect(sameSpec({ adv: { m: "all", c: [{ f: "sphere", o: "is", v: "Family" }] } }, { adv: { m: "all", c: [{ f: "sphere", o: "is", v: "family " }] } })).toBe(true);
     expect(sameSpec({ detail: "digest" }, { detail: "all" })).toBe(false);
+  });
+});
+
+describe("describing a view", () => {
+  const ctx = { kind: "person" as const, name: "Nora Hale", rel: ["Child"], today: T, labels: { coll: "Collection", sphere: "Sphere" }, values: { coll: [["Soccer", 139], ["School", 47]] as [string, number][], sphere: [["👪 Family", 392]] as [string, number][] } };
+
+  it("gives the AI the page, its values and the request, and asks for settings only", () => {
+    const p = describePrompt("lead with school, fold the practices", ctx);
+    expect(p).toContain('the person "Nora Hale" (relationship: Child)');
+    expect(p).toContain('- coll (Collection): "Soccer" ×139, "School" ×47');
+    expect(p).toContain("Never write a summary or a story");
+    expect(p.endsWith("REQUEST:\nlead with school, fold the practices")).toBe(true);
+  });
+
+  it("reads the answer as a lens and drops what it does not know", () => {
+    const d = parseDescribed({ name: "School and  Activities", detail: "digest", span: "year", match: "any", rules: [{ f: "coll", o: "is", v: "School" }, { f: "coll", o: "is", v: "Soccer" }, { f: "magic", o: "is", v: "x" }], applies: "relationship", story: "Once upon a time" }, ["coll", "sphere"]);
+    expect(d).toEqual({ name: "School and Activities", applies: "relationship", spec: { detail: "digest", span: "year", mode: "timeline", adv: { m: "any", c: [{ f: "coll", o: "is", v: "School" }, { f: "coll", o: "is", v: "Soccer" }] } } });
+    expect(parseDescribed(null, [])).toBeNull();
+    expect(parseDescribed({}, [])).toEqual({ name: "Described View", applies: "page", spec: { mode: "timeline" } });
+  });
+
+  it("takes the page's own spelling for a rule value, or falls back to contains", () => {
+    const s = resolveValues({ adv: { m: "all", c: [{ f: "sphere", o: "is", v: "family" }, { f: "coll", o: "not", v: "errands" }, { f: "text", o: "has", v: "x" }] } }, { sphere: ["👪 Family", "🏠 Personal"], coll: ["Soccer"] }, (v) => v.replace(/^\S+\s/, ""));
+    expect(s.adv!.c).toEqual([{ f: "sphere", o: "is", v: "👪 Family" }, { f: "coll", o: "nothas", v: "errands" }, { f: "text", o: "has", v: "x" }]);
   });
 });

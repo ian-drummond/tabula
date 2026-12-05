@@ -748,6 +748,7 @@ function lensUse(key,l){const s=JSON.parse(JSON.stringify(l.spec||{}));(S.lens=S
   if(S.dgOpen)delete S.dgOpen[key];if(S.tlLim)delete S.tlLim[key]}
 /* the lens a page is on; a first visit opens on its default (a tag or organization page keeps its own layout until a lens is picked) */
 function lensCur(key){const p=(S.lensPg||{})[key];if(!p)return null;
+  const w=S.lensWant;if(w&&w.id===p.id){S.lensWant=null;lensUse(key,w.lens)}
   if(!(S.lens||{})[key]){const d=LNS.defaultLens(lensList(key),p);if(d.builtin&&d.id==="all"&&p.kind!=="person")(S.lens=S.lens||{})[key]={id:d.id,name:d.name,spec:{}};else lensUse(key,d)}
   return S.lens[key]}
 const lensUp=i=>TLN.isUpcoming(i,tday(i)||"",today(),isOpen);
@@ -756,13 +757,30 @@ const lensPassOf=(items,spec)=>LNS.lensPass(items,spec,{today:today(),dayOf:i=>t
 function lensSpecNow(key){const c=lensCur(key)||{spec:{}},A=JSON.parse(JSON.stringify(S.adv[key]||{m:"all",c:[]}));A.c=advLive(A);
   Object.entries(S.filt[key]||{}).forEach(([f,v])=>{if(v&&lensFields().includes(f))A.c.push({f,o:"is",v})});
   return LNS.cleanSpec({...c.spec,adv:A,group:S.groups[key]!=null?S.groups[key]:c.spec.group,mode:S.modes[key]||c.spec.mode},lensFields())}
-function lensRow(key,items,mentions){const c=lensCur(key),L=lensList(key);
+/* the assistant opens a page on a lens (src/commands.ts `set_page_lens`) */
+function lensOpen(kind,id,l){S.lensWant={id,lens:l};const h="#"+(kind==="person"?"person:":kind==="org"?"org:":"tag:")+id;if(location.hash===h)paintContent();else location.hash=h}
+/* Describe a View: the owner's words become a lens. The AI runs once, here; the page then draws from the settings it gave,
+   shown in the ordinary controls to check. Nothing is saved until the owner saves it as a lens. */
+function openLensDescribe(key){const p=S.lensPg[key];
+  openModal(`<h3 style="margin-top:0">Describe a View</h3><textarea id="ld_t" style="min-height:96px;width:100%" aria-label="How this page should show what is connected" placeholder="How should this page show what is connected to ${esc(p.name)}? For example: lead with school and activities, fold the practices, and leave out errands."></textarea><p class="mute">The page is set up from what you write and shown for you to check. Nothing is saved until you save it as a lens.</p><div class="row"><button class="pri" id="ld_ok">Show It</button><button id="ld_c">Cancel</button></div>`);
+  g("ld_c").onclick=closeModal;g("ld_t").focus();
+  g("ld_ok").onclick=async()=>{const text=g("ld_t").value.trim();if(!text){g("ld_t").focus();return}
+    if(!S.sample||!S.sample.json){toast("The AI isn't available right now. Set the view with Filter and View instead.");return}
+    const items=S.base[key]||[],vals={},opts={};
+    ["coll","sphere","person","list","status","source"].forEach(f=>{const m=new Map();items.forEach(i=>fieldVals(i,f).forEach(v=>{if(v!=="—")m.set(v,(m.get(v)||0)+1)}));vals[f]=[...m.entries()].sort((a,b)=>b[1]-a[1]);opts[f]=vals[f].map(x=>x[0])});
+    let r=null;try{r=await S.sample.json(LNS.describePrompt(text,{kind:p.kind,name:p.name,rel:(p.attrs||{}).rel,values:vals,labels:Object.fromEntries(ADVF),today:today()}),{modelTier:"quick"})}catch(e){r=null}
+    const d=LNS.parseDescribed(r,lensFields());
+    if(!d){toast("That didn't work. Try again, or set the view with Filter and View.");return}
+    closeModal();lensUse(key,{id:"described",name:d.name,spec:LNS.resolveValues(d.spec,opts,sphName)});S.lens[key].applies=d.applies;paintContent();
+    toast("Showing “"+d.name+"”. Check it, then save it as a lens from the … menu.",7000)}}
+function lensRow(key,items,mentions){const c=lensCur(key),L0=lensList(key),L=L0.some(l=>l.id===c.id)?L0:[{id:c.id,name:c.name,spec:c.spec},...L0];
   const n=l=>{const s=l.spec,A=s.adv;let a=s.mentions==="only"?[]:lensPassOf(items,s);if(s.mentions&&s.mentions!=="no"&&mentions)a=a.concat(lensPassOf(mentions,s));if(A)a=a.filter(i=>advMatch(i,A));return s.detail==="highlights"?a.filter(isHl).length:a.length};
   return`<div class="seg lensseg" role="radiogroup" aria-label="Lens">${L.map(l=>`<button data-act="lens" data-v="${esc(l.id)}" role="radio" aria-checked="${c.id===l.id}" class="${c.id===l.id?"on":""}">${esc(l.name)} <span class="c">${n(l)}</span></button>`).join("")}</div><button class="lensm" data-act="lensmenu" title="Lens options" aria-label="Lens options" aria-haspopup="menu">${ic("more")}</button>`}
 /* the lens menu: save what the page shows as a lens, for this page, the pages a rule picks, or every page of the kind */
 function lensMenu(key,el){const c=lensCur(key),cur=lensList(key).find(l=>l.id===c.id),mine=cur&&!cur.builtin,changed=cur&&!LNS.sameSpec(lensSpecNow(key),cur.spec);
-  chipPop(el,(mine&&changed?copt("update","Save Changes to “"+esc(cur.name)+"”"):"")+copt("save","Save as a Lens…")+(mine?copt("edit","Rename or Move “"+esc(cur.name)+"”…")+copt("del","Delete “"+esc(cur.name)+"”",0,"red"):""),v=>lensMenuDo(key,v))}
+  chipPop(el,copt("describe","Describe a View…")+(mine&&changed?copt("update","Save Changes to “"+esc(cur.name)+"”"):"")+copt("save","Save as a Lens…")+(mine?copt("edit","Rename or Move “"+esc(cur.name)+"”…")+copt("del","Delete “"+esc(cur.name)+"”",0,"red"):""),v=>lensMenuDo(key,v))}
 async function lensMenuDo(key,v){const c=lensCur(key),rec=S.views.find(x=>x.id===c.id&&x.lens);
+  if(v==="describe")return openLensDescribe(key);
   if(v==="save")return openLensSave(key,null);
   if(!rec)return;
   if(v==="edit")return openLensSave(key,rec);
@@ -774,9 +792,11 @@ function openLensSave(key,rec){const p=S.lensPg[key],L=rec&&rec.lens,noun=({pers
   const opts=[["page","Only "+p.name]],A=p.attrs||{};
   if(p.kind==="person"){(A.rel||[]).forEach(v=>opts.push(["w:rel:"+v,"People Whose Relationship Is "+v]));(A.type||[]).forEach(v=>opts.push(["w:type:"+v,"People of Type "+v]));(A.org||[]).forEach(v=>opts.push(["w:org:"+v,"People at "+v]));(A.area||[]).forEach(v=>opts.push(["w:area:"+v,"People in "+v]))}
   opts.push(["all","Every "+noun]);
-  const cur=L?(L.page?"page":L.where?"w:"+L.where.f+":"+L.where.v:"all"):"page";
+  /* a described view arrives with a name and a guess at where it belongs ("my kids": people with this relationship) */
+  const tmp=!rec&&S.lens[key]&&S.lens[key].id==="described"?S.lens[key]:null,relOpt=opts.find(o=>o[0].startsWith("w:rel:"));
+  const cur=L?(L.page?"page":L.where?"w:"+L.where.f+":"+L.where.v:"all"):tmp&&tmp.applies==="all"?"all":tmp&&tmp.applies==="relationship"&&relOpt?relOpt[0]:"page";
   if(!opts.some(o=>o[0]===cur))opts.push([cur,"People Where "+L.where.f+" Is "+L.where.v]);
-  openModal(`<h3 style="margin-top:0">${rec?"Rename or Move the Lens":"Save as a Lens"}</h3><div class="f"><label for="ls_n">Name</label><input id="ls_n" value="${esc(L?L.name:"")}" placeholder="For example School and activities" maxlength="40"><label for="ls_w">Use it on</label><select id="ls_w">${opts.map(([v,l])=>`<option value="${esc(v)}"${v===cur?" selected":""}>${esc(l)}</option>`).join("")}</select></div><p><label><input type="checkbox" id="ls_d"${L&&L.def?" checked":""}> Open those pages on this lens</label></p><p class="mute">${rec?"The lens keeps what it shows; this changes its name and where it appears.":"Saves what this page shows now: its rules, grouping, layout, span and detail. It appears in the Show row."}</p><div class="row"><button class="pri" id="ls_ok">Save</button><button id="ls_c">Cancel</button></div>`);
+  openModal(`<h3 style="margin-top:0">${rec?"Rename or Move the Lens":"Save as a Lens"}</h3><div class="f"><label for="ls_n">Name</label><input id="ls_n" value="${esc(L?L.name:tmp?tmp.name:"")}" placeholder="For example School and activities" maxlength="40"><label for="ls_w">Use it on</label><select id="ls_w">${opts.map(([v,l])=>`<option value="${esc(v)}"${v===cur?" selected":""}>${esc(l)}</option>`).join("")}</select></div><p><label><input type="checkbox" id="ls_d"${L&&L.def?" checked":""}> Open those pages on this lens</label></p><p class="mute">${rec?"The lens keeps what it shows; this changes its name and where it appears.":"Saves what this page shows now: its rules, grouping, layout, span and detail. It appears in the Show row."}</p><div class="row"><button class="pri" id="ls_ok">Save</button><button id="ls_c">Cancel</button></div>`);
   g("ls_c").onclick=closeModal;g("ls_n").focus();g("ls_n").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();g("ls_ok").click()}};
   g("ls_ok").onclick=async()=>{const name=g("ls_n").value.trim(),w=g("ls_w").value,def=g("ls_d").checked;if(!name){g("ls_n").focus();return}
     const lens={name,pageKind:p.kind,def,spec:L?L.spec:lensSpecNow(key)};
@@ -7020,7 +7040,7 @@ document.addEventListener("click",e=>{
 /* the app's functions, for the assistant's commands (src/commands.ts) */
 window.tabulaBridge={S,V:()=>V(),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
   saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,
-  get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,
+  get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,lensOpen,lensFields,
   openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};
 /* once, on an iPhone or iPad in Safari (not installed): how to install the app to the home screen */
 setTimeout(()=>{try{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),inst=navigator.standalone||matchMedia("(display-mode: standalone)").matches;
