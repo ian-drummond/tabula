@@ -1805,6 +1805,14 @@ select{border-radius:999px;box-shadow:none}
  .it .ttl.eg .etb .dot{margin-right:0;width:10px;height:10px}
  .ibcard .pc-sum{flex-wrap:wrap;column-gap:var(--s3);row-gap:0}
  .ibcard .pc-sum .sum-item{display:inline}
+ /* an Inbox card's actions are one row: Confirm and Edit keep their words; Already Done, Merge Into, Snooze and Dismiss are 44 pt icon
+    buttons named by their tooltips (Dismiss is also the swipe left, docs/DESIGN.md › Phone › Gestures) */
+ .ibcard .pc-acts{flex-wrap:nowrap;gap:0;align-items:center}
+ .ibcard .pc-acts>button:not(.pri):not(.lnk)>span,.ibcard .pc-acts>.mwrap>button>span,.ibcard .pc-acts>.mwrap>button>svg:last-child:not(:first-child){display:none}
+ .ibcard .pc-acts>button:not(.pri):not(.lnk),.ibcard .pc-acts>.mwrap>button{width:var(--tap);padding:0;justify-content:center;background:none;box-shadow:none;color:var(--accent)}
+ .ibcard .pc-acts>button.pri{margin-right:var(--s1);white-space:nowrap}
+ /* a task row's chips wrap as whole chips, never mid-date */
+ .it .ttl .cb{white-space:nowrap;display:inline-block}
 }
 </style>
 </head>
