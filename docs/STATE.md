@@ -4,6 +4,7 @@ The one living status file. Rewrite at the end of every session that changes cod
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
+- **Changed 2026-12-05 (owner: finish the rename):** exports no longer say Tabula: the backup file's label is `second-thoughts-backup` and Markdown headers use `second-thoughts:`. Older backups still import. No visible "Tabula" is left in the app; the deliberate internal leftovers are listed in `docs/decisions.md`.
 - **Fixed 2026-12-05 (owner: clicking an event opened an empty page saying "Tag not found"):** since the tag pages went in
   (2026-12-02), a person's or an event's full page was sent to the tag page. Both open again. Checked in demo mode.
 - **Built 2026-12-05, newest (owner: "reapply the notion of apple app to the desktop version"):** a macOS layer for the desktop:
