@@ -1685,6 +1685,33 @@ select{border-radius:999px;box-shadow:none}
  #content .mg.t .mgd b{width:1.8em;height:1.8em}
  #content .mgd [data-act=mday]{position:absolute;top:2px;right:0;opacity:0;color:var(--ink3);font-size:var(--t-label);transition:opacity .15s}
  #content .mg:hover .mgd [data-act=mday],#content .mgd [data-act=mday]:focus-visible,#content .mg.open .mgd [data-act=mday]{opacity:1}
+ /* Inbox: proposals read like Mail. A flat box each; no "Why it's here:" or "Source:" labels and no pills (the kind, the AI's
+    confidence and the fields are plain text, the source a link); details are one quiet line; Confirm is the one filled button */
+ #content .ibcard{gap:6px;padding:var(--s3) var(--s4)}
+ #content .ibcard .pc-kind{background:none;padding:0;color:var(--ink2);font-size:var(--t-small)}
+ #content .ibcard .pc-title{font-size:var(--t-body)}
+ #content .ibcard .pc-conf{padding:0;background:none;font-size:var(--t-small)}
+ #content .ibcard .pc-conf.medium{color:var(--ink3)}
+ #content .ibcard .pc-why b,#content .ibcard .pc-src>.sum-lab{display:none}
+ #content .ibcard .pc-src .srcc{padding:0;border:0;background:none;box-shadow:none;color:var(--accent)}
+ #content .ibcard .pc-src .srcc:hover{text-decoration:underline}
+ #content .ibcard .pc-sum{padding:0;background:none;border-radius:0}
+ #content .ibcard .pc-sum:hover{background:none}
+ #content .ibcard .pc-sum:hover .pc-tog{text-decoration:underline}
+ #content .ibcard .pc-acts{margin-top:var(--s1);padding-top:var(--s2);border-top:1px solid var(--sep)}
+ #content .ibcard .pc-acts button.pri,#content .ibcard .pc-acts button.pri:hover{padding:4px 12px;background:var(--accent);color:var(--on-accent);font-weight:500}
+ #content .ibx-gh button{font-size:var(--t-small);font-weight:600;color:var(--ink)}
+ /* Grouped pages (Review, Data, Today's blocks) look like System Settings: each box a hairline, no shadow, the heading body-sized;
+    secondary actions are bordered push buttons, not tinted pills or bare links */
+ #content>.panel,#content .daysecs .panel{border:0;border-radius:var(--r2);box-shadow:0 0 0 .5px var(--sep);background:var(--surface)}
+ #content>.panel>h2{font-size:var(--t-body);font-weight:600}
+ #content .wr-acts{border-top:0;padding-top:var(--s1)}
+ #content .wr-acts>button:not(.tbi),#content .panel .row>button:not(.pri):not(.tbi),#content .panel .stk>button.lnk{align-self:flex-start;padding:3px 10px;border-radius:var(--r1);background:var(--surface);box-shadow:0 0 0 .5px var(--sep),0 1px 1px var(--fill);color:var(--ink);font-weight:400;text-decoration:none}
+ #content .wr-acts>button.pri{color:var(--accent);font-weight:500}
+ #content .panel .row>button:not(.pri):not(.tbi),#content .panel .stk>button.lnk{margin:0}
+ /* Today's Show / Sweeps panel is a quiet toolbar strip, like the list pages' */
+ #content>.pbar{background:none;border:0;border-bottom:1px solid var(--sep);border-radius:0;box-shadow:none;padding:0;margin-top:0}
+ #content .wr-acts>button:not(.tbi):hover,#content .panel .row>button:not(.pri):not(.tbi):hover,#content .panel .stk>button.lnk:hover{background:var(--surface2)}
 }
 </style>
 </head>
