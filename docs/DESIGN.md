@@ -31,7 +31,10 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   - **Month and Year** read like Calendar: totals as one quiet line (a number, then its word in grey), plain ‹ › beside the
     month, today marked only by the accent badge on its number (no row fill or bar), a day's ▾ toggle and quick add shown on hover.
   - **Hubs** (Today, Inbox, Review, Data, Month) keep the grouped grey background; their boxes are flat (one hairline, no drop
-    shadow) on the Soft surface.
+    shadow, `--r2`) like System Settings, headings at body size. Today's Show / Sweeps panel is a toolbar strip over one hairline.
+    Secondary actions in a box (Complete, Chased, Without Images, Not Now) are bordered push buttons; the main one is tinted or filled.
+  - **Inbox** cards read like Mail: no "Why it's here:" or "Source:" labels and no pills (kind, confidence and fields are plain
+    text, the source an accent link), details on one quiet line, and Confirm the one filled button.
   - The Classic theme takes macOS colours (system blue, label greys, 10% separators); Codex and Dusk keep theirs.
 
 - **Sidebar** has four sections: Today, Inbox and Review at the top; Lists (Tasks, Next actions, Waiting for, Someday);

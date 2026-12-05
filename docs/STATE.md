@@ -8,7 +8,9 @@ The one living status file. Rewrite at the end of every session that changes cod
   Finder-style sidebar, quiet toolbar, list pages without the boxed panel (scope bar, filled search, inset hairlines), People as rows,
   flat boxes on hubs, macOS colours on Classic. Checked in Chromium at 1440×900, light and dark, on demo data: Today, Tasks, Events,
   People, Tags, Captures, Notes, Inbox, a row's hover bar; the phone is unchanged. Second pass: Month and Year read like Calendar (one
-  line of totals, today's badge only, ▾ on hover). Next passes: the Inbox cards, then Review and Data, then drawers and dialogs.
+  line of totals, today's badge only, ▾ on hover). Third pass: Inbox cards like Mail (no labels or pills, one filled Confirm); Review,
+  Data, Today's blocks and Tags as System Settings boxes (hairline, push buttons); Today's Show strip flat. Next: object pages
+  (person, tag, event), Images, Archived, Report, Sweeps, Search; then drawers, dialogs and menus.
 - **Built 2026-12-05 (owner: no pull to refresh, stilted scrolling, no drag and drop on the phone):** the page itself scrolls
   again (native momentum, bounce, Safari's toolbar); pull down at the top of a page to fetch changes from other devices and check for a
   new version; hold anything draggable until it lifts, then move it: task onto task (Merge or Link), Views on the More page, tags,
