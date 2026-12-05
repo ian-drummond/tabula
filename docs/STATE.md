@@ -9,7 +9,12 @@ The one living status file. Rewrite at the end of every session that changes cod
   Names I caught, Not a Name words, and people's aliases. AI suggestions now keep what the AI proposed (`ai` on the proposal and the
   item). Checked in demo mode: a dismissal and a retitle show up in the next reading's prompt. Not checked: whether the real AI's
   suggestions get better; items made before today have no `ai` copy, so learning starts from now.
-- **Built 2026-12-05 (owner: "every object should have a fairly short descriptive title… move the main content to the
+- **Built 2026-12-05, newest (owner: yes to syncing the device-only settings):** the priority cap, the Inbox "new since you looked"
+  time, Today's block layout, Leave in Needs a look and Settings › Swipe Actions now follow the owner across devices, through one
+  record `meta/prefs` (`src/prefs.ts`; the later change wins per setting). A change on one device arrives live on the other and
+  redraws. Existing per-device values are offered once, and the first device to sync wins where two disagree. Checked: unit tests
+  with two stand-in devices; demo mode loads and saves locally. Not checked: two real devices on the live app.
+- **Built 2026-12-05, newest (owner: "every object should have a fairly short descriptive title… move the main content to the
   description field… I don't see a processed or not tag on captures"):** the AI now gives every task, event and note a 2 to 8 word
   title (tasks start with their verb; a note on several topics reads "Note about A, B and C") with the full wording in the body; a
   title still too long, or a long quick line typed with a chosen kind, is split locally (`src/titles.ts`). Quick captures are listed
