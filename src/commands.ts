@@ -236,6 +236,17 @@ export const COMMANDS: Command[] = [
     input: { type: "object", properties: { text: str("Text to start with."), listen: { type: "boolean", description: "Start dictation at once." }, kind: str("auto, task, event or note.", { enum: ["auto", "task", "event", "note"] }) } },
     async run(a, app) { app.openCapture({ text: a.text, listen: !!a.listen, kind: a.kind }); return { summary: "Capture is open" + (a.listen ? " and listening" : "") }; },
   },
+  {
+    id: "process_note", title: "Process a note", kind: "navigate",
+    description: "Have the AI read a note (a dictated or typed capture, or any note) again, or for the first time if processing failed or it was saved without processing, and open the From your note card with the events, tasks, notes and people it found. Nothing is added until the owner decides on the card (unless their capture setting adds sure things).",
+    input: { type: "object", properties: { id: str("Note id.") }, required: ["id"] },
+    async run(a, app) {
+      const it = app.itemById(a.id);
+      if (!it || it.kind !== "note") throw new Error("No note with that id.");
+      await app.processNote(a.id);
+      return { summary: "Processing: " + label(it) };
+    },
+  },
   /* ---------- change: one reversible change ---------- */
   {
     id: "complete_task", title: "Complete a task", kind: "change", description: "Mark a task done.",
