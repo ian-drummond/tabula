@@ -64,6 +64,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 
 ## 5. Verification backlog (things Claude cannot check itself)
 - Tap feedback (2026-12-05): on the iPhone, tap Accept all on a From your note card and a few row buttons; each should dim at once, show a small ring while it saves, ignore repeat taps, and say "Saved". Capture a long note: the pill at the top should count down while the AI reads it. Say if the countdown runs far off.
+- Capture processing status (2026-12-05), on the iPhone: open Library › Captures; your Cabot Street dictation should read **Not processed** (under Waiting). Open it, tap **Process now**, and decide on the card. Also try a note's … menu › Process This Note. If a dictation fails again, tell Claude the reason the toast gives.
 - Documents (2026-12-03): drag a file from Drive's own list into the app, and drag a link from the address bar and from a page; the
   app reads `text/uri-list`, `text/x-moz-url` and `text/html`, but what Drive puts in its drag was not checked. If nothing is made,
   paste the address on Documents instead and tell Claude what happened.
@@ -76,6 +77,12 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Views and pins (2026-12-03), on the live data and in Safari: Library › All items, Filter, add two rules, Match any, Save as a View, reload
   and open it from Views; pin a person from their … menu, a task by dragging its row onto the sidebar, a collection from its … menu;
   drag to reorder; × and Undo; Library › Tags › Spheres still reachable. Today: the day stepper and swiping the day on the iPhone.
+- Swipe actions (2026-12-05), on the iPhone: swipe a task a little (buttons), tap one; swipe all the way (Done); Settings › Swipe Actions…,
+  change Tasks' swipe left, check a task; swipe an Inbox card both ways. On the Mac: two-finger swipe on a task row. Say which actions are missing.
+- Swipe actions on more rows: people, tags, collections and Captures rows (open question: which actions each should offer).
+- Swipes (2026-12-05), on the iPhone home-screen app: open a task and drag its sheet down by the handle; open From your note on Captures and
+  drag it down (it should say what is still waiting); open an event from Tasks and swipe in from the left edge; swipe Today, Month and Year.
+  On the Mac: two-finger swipe across Today and Month, and ← →.
 - Phone gestures (2026-12-05), on the iPhone home-screen app: pull down at the top of Tasks to refresh; scroll a long list (momentum,
   bounce); hold a task until it lifts and drop it on another (Merge or Link sheet); hold and let go (… menu); reorder pins on More.
 - Round two of the finish (2026-12-04), in Safari and on the iPhone: capsule buttons and the Month icon toggles, today's badge on a month page, Guess Main Events then Confirm one and Not main the rest (the guess bar should vanish without Clear), kind tiles in Inbox and Today, a theme's own accent under Settings › Appearance › Accent › Theme (pick Theme if you had chosen Blue).

@@ -256,7 +256,17 @@ type SampleOpts = { modelTier?: "quick" | "default" | "deep"; images?: Blob[]; c
 async function callAI(prompt: string, o: SampleOpts = {}) {
   const images = o.images ? await Promise.all(o.images.map(blobToB64)) : undefined;
   const { data, error } = await supabase.functions.invoke("ai", { body: { prompt, tier: o.modelTier || "default", images, json: !!o.json } });
-  if (error) { const e = new Error(error.message || "AI call failed") as Error & { code?: string }; e.code = "ai_error"; throw e; }
+  if (error) {
+    /* say why, so a failed capture can tell the owner (app.js aiWhy): offline, network, timeout, or the function's own code (rate, upstream) */
+    let msg = error.message || "AI call failed", code = "ai_error";
+    const ctx = (error as { context?: Response }).context;
+    if ((error as { name?: string }).name === "FunctionsFetchError") code = typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "network";
+    else if (ctx && (ctx.status === 504 || ctx.status === 546)) code = "timeout";
+    else if (ctx && typeof ctx.json === "function") {
+      try { const b = (await ctx.json()) as { error?: string; code?: string }; if (b?.error) msg = String(b.error); if (b?.code) code = String(b.code); } catch { /* not JSON */ }
+    }
+    const e = new Error(msg) as Error & { code?: string }; e.code = code; throw e;
+  }
   return { text: String((data as { text?: string })?.text || "") };
 }
 export function firstJson(t: string): unknown {

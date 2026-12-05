@@ -21,6 +21,8 @@ import { installTapFeedback } from "./busy";
 
 // every tap shows it was felt; work it starts locks the control and shows progress (src/busy.ts)
 installTapFeedback();
+import { installGestures } from "./gestures";
+import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
 (window as unknown as { tabulaAssistant: unknown }).tabulaAssistant = { ...commands, Conversation };
@@ -37,6 +39,12 @@ installTapFeedback();
 (window as unknown as { tabulaDates: unknown }).tabulaDates = dates;
 // documents: reading a link or a drop, the new record, and the text read from a page or file (src/documents.ts, src/docText.ts)
 (window as unknown as { tabulaDocuments: unknown }).tabulaDocuments = { ...documents, ...docText, ...docAi };
+
+// sheets close by dragging down, the left edge goes back, Today, Month and Year swipe (src/gestures.ts)
+installGestures();
+// swipe actions on rows, chosen in Settings › Swipe Actions… (src/rowSwipe.ts, src/swipeActions.ts)
+installRowSwipes();
+(window as unknown as { tabulaSwipe: unknown }).tabulaSwipe = { openSettings: openSwipeSettings };
 
 // development only: /?demo opens the app on made-up sample data, with no sign-in (see src/demo.ts)
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has("demo");
