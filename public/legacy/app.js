@@ -5566,7 +5566,9 @@ function capCardHtml(cap){
   const row=(tile,main,sub,acts)=>`<div class="cc-row"><span class="cc-t">${tile}</span><div class="cc-b"><div class="cc-x">${main}</div>${sub?`<div class="cc-m">${sub}</div>`:""}</div><div class="cc-a">${acts}</div></div>`;
   const mv=capMoves(cap.id),stM=p=>p.status==="pending"?lk("add",p.id,p.cancel?"Cancel it":"Move it")+lk("skip",p.id,"Skip"):p.status==="accepted"?`<span class="cc-st">${p.cancel?"Cancelled":"Moved"}</span>`+lk("undo",p.id,"Undo"):`<span class="cc-st">${p.undone?"Put back":"Skipped"}</span>`;
   const mvRow=p=>{const ev=S.items.find(i=>i.id===p.targetId),was=p.status==="accepted"&&p.prev?p.prev:ev;return row(kindTile("event","sm"),esc(moveText(p)),was?esc("was "+shortDate(was.date)+(was.time?" · "+was.time:"")):"",stM(p))};
-  const group=(label,k)=>{const a=ps.filter(p=>(p.item.kind||"note")===k),m=k==="event"?mv:[];return a.length||m.length?`<div class="cc-g">${label}</div>`+a.map(p=>row(kindTile(k,"sm"),esc(p.item.text),esc(detail(p)),stP(p))).join("")+m.map(mvRow).join(""):""};
+  /* the sphere is read for each thing (no choice on the capture sheet) and can be changed here, like any other field */
+  const sphSel=p=>{if(p.status==="rejected")return"";const it=p.status==="accepted"&&p.createdId&&itemById(p.createdId);return`<select class="sphsel cc-sph" data-cc-sph="${esc(p.id)}" aria-label="Sphere">${sphereOpts((it&&it.sphere)||p.item.sphere||DEFAULT_SPHERE)}</select>`};
+  const group=(label,k)=>{const a=ps.filter(p=>(p.item.kind||"note")===k),m=k==="event"?mv:[];return a.length||m.length?`<div class="cc-g">${label}</div>`+a.map(p=>row(kindTile(k,"sm"),esc(p.item.text),[esc(detail(p)),sphSel(p)].filter(Boolean).join(" · "),stP(p))).join("")+m.map(mvRow).join(""):""};
   const orgPend=F.orgs.filter(o=>o.status==="pending"),orgOf=f=>f.org&&orgPend.find(o=>o.name.toLowerCase()===f.org.toLowerCase());
   const stF=(i,kind,f,addLabel)=>f.status==="pending"?lk(kind+"add",i,addLabel||"Add")+lk(kind+"skip",i,"Skip"):f.status==="added"?`<span class="cc-st">Added</span>`:`<span class="cc-st">${f.status==="undone"?"Removed":"Skipped"}</span>`;
   const people=F.people.map((f,i)=>{const o=orgOf(f),sub=[f.rel,f.org&&(f.org+(o?" (new organization)":"")),f.role,f.how].filter(Boolean).join(" · ");return row(`<span class="ktile sm k-person" aria-hidden="true">👤</span>`,esc(f.name),esc(sub),stF(i,"p",f,o?"Add both":"Add"))}).join("");
@@ -5585,6 +5587,8 @@ function openCapCard(capId,o){
   o=o||{};const cap=(S.caps||[]).find(k=>k.id===capId);if(!cap)return;
   if(!S.capCard||S.capCard.id!==capId)S.capCard={id:capId,skipped:false,dup:o.dup||0};
   openModal(capCardHtml(cap),true);g("mbox").onclick=capCardClick;
+  g("mbox").onchange=async e=>{const s=e.target.closest&&e.target.closest("[data-cc-sph]");if(!s)return;const p=S.props.find(x=>x.id===s.dataset.ccSph);if(!p||!p.item)return;
+    p.item.sphere=s.value;p.item.sphereSet=true;await save("props",p);const it=p.createdId&&itemById(p.createdId);if(it){it.sphere=s.value;await saveItem(it)}};
   g("mbox").onkeydown=e=>{if(e.key==="Enter"&&e.target&&e.target.id==="cc_fix"&&!e.isComposing){e.preventDefault();const b=g("mbox").querySelector('[data-cc="fix"]');if(b)b.click()}}}
 /* repaint the open card (after the AI has read it again) */
 function paintCapCard(){const C=S.capCard,cap=C&&(S.caps||[]).find(k=>k.id===C.id),m=g("mbox");
@@ -6277,7 +6281,6 @@ function openNew(kind,day,draftId){
   <div class="cap-tool">
    <div class="cap-tl">${S.dict?`<button type="button" id="cap_m" class="tbi cap-mic" title="Dictate" aria-label="Dictate">${ic("mic")}</button>`:""}${attachMode()!=="link"?`<button type="button" id="cap_att" class="tbi" title="Attach a file" aria-label="Attach a file">${ic("clip")}</button><input type="file" id="cap_fi" multiple hidden>`:""}<button type="button" id="cap_lk" class="tbi" title="Add a link" aria-label="Add a link">${ic("chain")}</button>
     <span class="cap-opt"><span>Day</span><input type="date" id="n_d" aria-label="Day" value="${esc(D.day||d0)}"></span>
-    <span class="cap-opt"><span>Sphere</span><select id="n_s" aria-label="Sphere"><option value="">Auto</option>${SPHERES.map(x=>`<option ${D.sphereSet&&D.sphere===x?"selected":""}>${esc(x)}</option>`).join("")}</select></span>
     <span class="mwrap"><button type="button" class="tbi" data-act="imenu" aria-haspopup="menu" title="Capture options" aria-label="Capture options">${ic("more")}</button><div class="menu imenu cap-menu" role="menu"><button type="button" id="cap_fmt" role="menuitemcheckbox" aria-checked="${capFmtOn()}">${ic("check","mic")}<span>Format and Light Edit</span></button><button type="button" id="cap_ent" role="menuitemcheckbox" aria-checked="${capEnterOn()}" title="Off: Enter adds a new line, and ⌘↩ or Ctrl+↩ saves. On: Enter saves, and Shift+Enter adds a new line.">${ic("check","mic")}<span>Enter to Submit</span></button></div></span></div>
    <div class="cap-go"><button type="button" id="cap_raw" class="lnk" title="Save the text exactly as a note, without processing it">Save Only</button><button class="pri" id="cap_ok">Add</button></div>
   </div>`,1);
@@ -6289,7 +6292,7 @@ function openNew(kind,day,draftId){
   const ta=g("cap_t"),ui=S.capUi={rec:false,dictated:!!D.dictated,ta,files:(D.files||[]).slice(),when:D.when||null};
   /* autosave: the device copy right away, the account copy after a short pause */
   let tl=null,tr=null,saved=false;
-  const sync=()=>{D.text=ta.value;D.pill=pill;if(ui.when)D.when=ui.when;else delete D.when;D.day=g("n_d").value||d0;D.sphere=g("n_s").value;D.sphereSet=!!g("n_s").dataset.set||!!D.sphereSet;D.dictated=ui.dictated;D.files=ui.files.slice()};
+  const sync=()=>{D.text=ta.value;D.pill=pill;if(ui.when)D.when=ui.when;else delete D.when;D.day=g("n_d").value||d0;D.dictated=ui.dictated;D.files=ui.files.slice()};
   const autosave=()=>{sync();clearTimeout(tl);clearTimeout(tr);if(!D.text.trim())return;
     tl=setTimeout(()=>{D.updated=Date.now();draftPutLocal(D);if(!saved){saved=true;refresh()}},250);
     tr=setTimeout(()=>draftSave(D),1500)};
@@ -6309,11 +6312,11 @@ function openNew(kind,day,draftId){
     /* the quick-add preview, when the parser decides: a short entry, and no AI reading it (a type picked, or no AI here) */
     clearTimeout(ui.pvT);ui.pvT=setTimeout(()=>{const pv=g("cap_pv");if(!pv)return;const on=t.trim()&&!jr&&!(S.sample&&pill==="auto");if(!t.trim())ui.when=null;
       pv._toggle=v=>{ui.when=ui.when===v?null:v;refresh();autosave();ta.focus()};
-      pv.innerHTML=on?qaPreviewHtml(t,pill==="auto"?undefined:pill,g("n_s").value||undefined,ui.when||undefined,g("n_d").value||d0):(t.trim()&&(jr||(S.sample&&pill==="auto"))?heardHtml(t):"")},120)};
+      pv.innerHTML=on?qaPreviewHtml(t,pill==="auto"?undefined:pill,D.sphereSet&&D.sphere||undefined,ui.when||undefined,g("n_d").value||d0):(t.trim()&&(jr||(S.sample&&pill==="auto"))?heardHtml(t):"")},120)};
   if(D.text){ta.value=D.text;saved=true}
   refresh();
   ta.addEventListener("input",()=>{refresh();autosave()});
-  g("n_d").onchange=()=>{autosave();refresh()};g("n_s").onchange=()=>{g("n_s").dataset.set=1;autosave();refresh()};
+  g("n_d").onchange=()=>{autosave();refresh()};
   g("cap_p").onclick=e=>{const b=e.target.closest("button[data-p]");if(!b)return;pill=b.dataset.p;[...g("cap_p").children].forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-checked",String(x===b))});refresh();autosave();ta.focus()};
   const submit=async raw=>{if(ui.rec&&S.dict)S.dict.stop();sync();if(!D.text.trim())return;clearTimeout(tl);clearTimeout(tr);
     D.raw=raw;S.capDraft=null;closeModal();
