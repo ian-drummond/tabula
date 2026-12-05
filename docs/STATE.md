@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-05.
 
 ## Where we are
+- **Built 2026-12-05, newest (owner: "every object should have a fairly short descriptive title… move the main content to the
+  description field… I don't see a processed or not tag on captures"):** the AI now gives every task, event and note a 2 to 8 word
+  title (tasks start with their verb; a note on several topics reads "Note about A, B and C") with the full wording in the body; a
+  title still too long, or a long quick line typed with a chosen kind, is split locally (`src/titles.ts`). Quick captures are listed
+  in Captures by that title. Every Captures row now says **Processed** or **Not processed**. The sweep **Titles that hold the whole
+  text** (was "Notes that are only a title") covers tasks and events, for older items. Checked in demo mode (iPhone 13): a long
+  quick task, the Captures row, the sweep on a long task. Not checked: the real AI's titles (demo has a stub).
 - **Fixed 2026-12-05 (owner: edits lost when leaving a person or collection page while editing):** a changed draft is now kept when
   you leave by a link or Back, with a toast offering Go Back, and reopens in edit mode when you return; closing or reloading the tab
   asks first. Checked in demo mode (Chromium): person and collection, Go Back, switching between two drafts, Done after returning, an

@@ -16,6 +16,7 @@ import * as dates from "./dates";
 import * as documents from "./documents";
 import * as docText from "./docText";
 import * as docAi from "./docAi";
+import * as titles from "./titles";
 import { Conversation } from "./assistant";
 import { installTapFeedback } from "./busy";
 
@@ -37,6 +38,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaExport: unknown }).tabulaExport = exportView;
 // due periods (a week or a month), durations and the day's capacity (src/dates.ts)
 (window as unknown as { tabulaDates: unknown }).tabulaDates = dates;
+// short descriptive titles: the full text moves into the body (src/titles.ts)
+(window as unknown as { tabulaTitles: unknown }).tabulaTitles = titles;
 // documents: reading a link or a drop, the new record, and the text read from a page or file (src/documents.ts, src/docText.ts)
 (window as unknown as { tabulaDocuments: unknown }).tabulaDocuments = { ...documents, ...docText, ...docAi };
 
