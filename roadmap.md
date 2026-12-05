@@ -22,7 +22,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 6. Phase 4: offline editing (local copy, queued edits, reconnect). The app shell and captures already work offline. 1.4 (two devices) is done, so this can start.
 
 ## 3. Not built yet
-- Denser phone layouts, what is left (owner, 2026-12-05): the Inbox card's action row (Merge Into and Snooze into its … menu, as the guide says), a task row's due and Moved line wrapping under the title, the Source chip that repeats the reason ("From your capture" · Capture).
+- Denser phone layouts, what is left (owner, 2026-12-05): the Inbox card's Source chip that repeats the reason ("From your capture" · Capture).
 - **Dictate a note about your day** (plan: `docs/product/plan-dictation-capture.md`): all of A–G built; what is left is checking it on the live app with real dictation and the real AI (§5), then tuning from what it gets wrong.
 - Select mode in the Cards and Table layouts (checkboxes show in List and Board only). Drag a task, note or event onto a
   collection row to file it there.

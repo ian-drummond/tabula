@@ -8,7 +8,11 @@ The one living status file. Rewrite at the end of every session that changes cod
   unchanged draft not kept. Not checked: Safari, a real phone.
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
-- **Built 2026-12-05, newest (owner: "too spaced out… be more strategic in what is shown", phone first, then the desktop):** on the
+- **Built 2026-12-05, newest (owner: yes to the leftovers of the denser phone pass):** on the phone an Inbox card's actions are one
+  row (Confirm, four 44 pt icons for Already Done, Merge Into, Snooze, Dismiss, then Edit…), where they took two; a task row's due and
+  Moved chips wrap as whole chips, so titles no longer break early. CSS only. Checked in demo mode on an emulated iPhone 13. Not
+  checked: a real iPhone. Left: the Source chip that repeats the reason (roadmap §3).
+- **Built 2026-12-05, earlier (owner: "too spaced out… be more strategic in what is shown", phone first, then the desktop):** on the
   phone, Needs your attention is one row of tiles (count over name), each Today event is one line (time, title, whose, a sphere dot), and
   an Inbox card's quick fields run on as one paragraph; on every screen an Inbox card's reason is one line. Today's first screen now
   shows the attention tiles and all three events where it showed the tiles only. CSS only. Checked in demo mode on an emulated
