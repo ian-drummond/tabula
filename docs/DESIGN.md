@@ -124,9 +124,12 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 - **Sphere** is not asked on the capture sheet. The AI reads it for each thing (and a quick line is guessed by the parser); each row on
   the card shows it as a quiet dropdown beside the day and people, changeable there (it also changes the item once added). Changing it marks
   it as chosen, so later guesses leave it alone.
-- **Library › Captures** (sidebar, under Images; also on the phone's More page; `#captures`): one card per capture, newest first under Today / Yesterday /
-  date headings. Each card has a tile for what it was (a long note is 📝, a quick line is the kind it was read as), its first words, time, typed or dictated,
-  "N items" and "M waiting", and one chip per kind it became with the count (🗓️ 2 ✅ 2 📝 1 🔁 1 👤 3 🏢 2). A click opens the From your note card over the page; closing it
+- **Library › Captures** (sidebar, under Images; also on the phone's More page; `#captures`) is a standard list page, built like Tasks, Events
+  and Collections: a subtitle line, then the standard panel with **Show** (All, Waiting, Today, This week, each with a count), **Filter**
+  (search, Made: event, task, note, change, person, organization; Length: quick line or long note) and **View** (Group by day, month or
+  what it was; Sort newest, oldest or most items; reverse), with Filter and View opening from the panel's buttons and active filters
+  as chips. Rows are standard list rows, not cards: a small kind tile (a long note is 📝, a quick line is the kind it was read as), the
+  first words, one quiet line (time, "long note", "N waiting") and the counts at the right (🗓️ 2 ✅ 2 📝 1 🔁 1 👤 3 🏢 2). A click opens the From your note card over the page; closing it
   returns to the list. The capture sheet's **History** link goes to this page. People and organizations found are kept on the capture record (`cap.found`) until decided.
 - "Journal" exists only as a collection. Never call a capture, entry, note or source a journal in the interface.
 
