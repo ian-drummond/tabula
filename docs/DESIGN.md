@@ -35,6 +35,9 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
     Secondary actions in a box (Complete, Chased, Without Images, Not Now) are bordered push buttons; the main one is tinted or filled.
   - **Inbox** cards read like Mail: no "Why it's here:" or "Source:" labels and no pills (kind, confidence and fields are plain
     text, the source an accent link), details on one quiet line, and Confirm the one filled button.
+  - **Controls**: pop-up menus (`select`) are white rounded rectangles with a hairline, segmented controls rounded rectangles
+    (`--r1`), sheets have a `--r3` corner and a grey ×; the inspector names the kind in plain grey text. Report totals are one quiet
+    line of numbers, like Month's.
   - The Classic theme takes macOS colours (system blue, label greys, 10% separators); Codex and Dusk keep theirs.
 
 - **Sidebar** has four sections: Today, Inbox and Review at the top; Lists (Tasks, Next actions, Waiting for, Someday);
