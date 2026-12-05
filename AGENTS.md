@@ -79,4 +79,5 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   merge or to go to GitHub. If CI fails, fix it first; if a merge is refused, say so once and what is needed.
   (`.claude/settings.json` allows these commands.)
 - Nothing touches existing user data without a backup first.
+- Every list page (Tasks, Events, Collections, Captures, and any new one) uses the shared `.ctlp` panel: Show (the standard views, with counts), Filter (search and pills), View (group, sort, reverse), and standard `.it` rows. No card rows or one-off list styles for a list page.
 - Words: "process" is the AI reading a capture and proposing items ("Save and Process"); "sort" is only for ordering a list. See `docs/DESIGN.md` Copy.

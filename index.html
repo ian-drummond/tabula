@@ -1458,18 +1458,17 @@ select{border-radius:999px;box-shadow:none}
 .cc-fix .capfix{flex:1;min-width:0}
 .heard{gap:var(--s1) var(--s2);flex-wrap:wrap;align-items:center;margin-top:var(--s1)}
 .chip.heard-new{background:none;box-shadow:inset 0 0 0 1px var(--sep);color:var(--ink2)}
-/* Library › Captures: one card per capture, a tile for what it was, a chip per kind of thing it became with its count */
-.cl-day{margin:var(--s5) 0 var(--s2);color:var(--ink3);font-size:var(--t-label);font-weight:600}
-.cl-day:first-of-type{margin-top:var(--s3)}
-.cl-row{display:flex;align-items:center;gap:var(--s3);width:100%;margin:0 0 var(--s2);padding:var(--s3) var(--s4);text-align:left;font-weight:400;color:inherit;background:var(--surface);border-radius:var(--r3);box-shadow:0 0 0 1px var(--sep)}
-.cl-row:hover{background:var(--fill2)}
-.cl-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.cl-t{font-size:var(--t-body);font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cl-m{font-size:var(--t-small);color:var(--ink2)}
+/* Library › Captures: the standard list panel, then standard rows (a small kind tile, the first words, a quiet line, counts at the right) */
+.ctlr.cshow .seg .vw{background:var(--fill2);border-radius:var(--r1);padding:3px 10px;font-weight:500;box-shadow:none}
+.ctlr.cshow .seg .vw.on{background:var(--accent-bg);color:var(--accent)}
+.ctlr.cshow .seg .vw .mute{font-size:var(--t-label)}
+.cprow{cursor:pointer;align-items:center}
+.cprow:hover{background:var(--fill2)}
+.cprow .gl{width:auto;margin-top:0;cursor:inherit}
+.cprow .mid{flex:1;min-width:0}
+.cprow .ttl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cprow .rt{display:flex;gap:var(--s2);flex:none;white-space:nowrap}
 .cl-w{color:var(--accent);font-weight:600}
-.cl-k{display:flex;flex-wrap:wrap;gap:var(--s1);justify-content:flex-end;flex:none;max-width:45%}
-.cl-c{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:var(--t-label);font-weight:600;color:var(--ink);background:var(--fill2)}
-@media(max-width:600px){.cl-row{flex-wrap:wrap}.cl-k{max-width:none;width:100%;justify-content:flex-start;padding-left:calc(34px + var(--s3))}}
 @media(max-width:600px){.cc-row{flex-wrap:wrap}.cc-a{width:100%;padding-left:calc(20px + var(--s3));padding-top:0}}
 /* a little motion, never more */
 .panel,.ecard,.pcard,.tile,.atn,.ibcard{transition:box-shadow .18s var(--ease),background-color .18s var(--ease),border-color .18s var(--ease)}

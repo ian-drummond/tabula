@@ -4048,6 +4048,7 @@ document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.pick
   if(t.dataset.act==="pq"){S.pf=S.pf||{};S.pf.q=t.value;clearTimeout(S.pqt);S.pqt=setTimeout(()=>{const pos=t.selectionStart;paintContent();const n=document.querySelector("[data-act=pq]");if(n){n.focus();n.setSelectionRange(pos,pos)}},200);return}
   if(t.dataset.act==="tgq"){S.tgf=S.tgf||{};S.tgf.q=t.value;clearTimeout(S.tgqt);S.tgqt=setTimeout(()=>{const pos=t.selectionStart;paintContent();const n=document.querySelector("[data-act=tgq]");if(n){n.focus();n.setSelectionRange(pos,pos)}},200);return}
   if(t.dataset.act==="cq"){S.cf=S.cf||{};S.cf.q=t.value;clearTimeout(S.cqt);S.cqt=setTimeout(()=>{const pos=t.selectionStart;paintContent();const n=document.querySelector("[data-act=cq]");if(n){n.focus();n.setSelectionRange(pos,pos)}},200);return}
+  if(t.dataset.act==="cpq"){S.capf=S.capf||{};S.capf.q=t.value;clearTimeout(S.cpqt);S.cpqt=setTimeout(()=>{const pos=t.selectionStart;paintContent();const n=document.querySelector("[data-act=cpq]");if(n){n.focus();n.setSelectionRange(pos,pos)}},200);return}
   if(t.dataset.act==="evq"){S.ev=S.ev||{};S.ev.q=t.value;paintContent();const n=document.querySelector('[data-act="evq"]');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}return}
   if(t.dataset.act==="fq"){const key=t.closest("[data-vk]").dataset.vk;S.fq[key]=t.value;refreshBody(key)}
 });
@@ -4111,6 +4112,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="pgroup"){S.pf=S.pf||{};S.pf.group=t.value;paintContent();return}
   if(t.dataset.act==="pfsel"){S.pf=S.pf||{};S.pf[t.dataset.k]=t.value;paintContent();return}
   if(t.dataset.act==="cf"){S.cf=S.cf||{};S.cf[t.dataset.k]=t.value;paintContent();return}
+  if(t.dataset.act==="cpf"){S.capf=S.capf||{};S.capf[t.dataset.k]=t.value;paintContent();return}
   if(t.dataset.act==="tgf"){const id=t.dataset.id,k=t.dataset.k,v=t.type==="checkbox"?t.checked:t.value;(async()=>{const c=tagCat(),x=c.byId.get(id);if(!x)return;
       /* a tag's settings: stored as `rules` on its record, merged with what's there, read back through src/tags.ts (cleanRules) */
       if(/^(rsidebar|rai|rule)$/.test(k)&&TG.rootOf(id,c)!==TG.ROOT_SPHERES){const rec=(S.tags||[]).find(y=>y.id===id)||{},R={...(rec.rules||{})},sh={...(R.show||{})};
@@ -4344,6 +4346,8 @@ document.addEventListener("click",async e=>{
     case"pdir":S.pf=S.pf||{};S.pf.dir=S.pf.dir<0?1:-1;paintContent();break;
     case"imdir":S.imf=S.imf||{};S.imf.rev=!S.imf.rev;paintContent();break;
     case"cfdir":S.cf=S.cf||{};S.cf.rev=!S.cf.rev;paintContent();break;
+    case"cpdir":S.capf=S.capf||{};S.capf.rev=!S.capf.rev;paintContent();break;
+    case"cpv":S.capf=S.capf||{};S.capf.view=el.dataset.v;paintContent();break;
     case"setthumb":{const it2=S.items.find(i=>i.id===el.dataset.id);if(it2){it2.thumb=el.dataset.iid;await saveItem(it2);paintContent()}break}
     case"mq":{e.stopPropagation();const d=el.dataset.d,k=el.dataset.k;const t=await askText("New "+k+" on "+shortDate(d)+":","");if(t){if(S.db)await captureToInbox(t,d,undefined,false,k);else await addQuick(t,d,undefined,k)}break}
     case"evai":aiTypes();break;
@@ -5625,16 +5629,35 @@ function capStats(cap){
   const total=Object.values(c).reduce((a,b)=>a+b,0),first=capProps(cap.id)[0];
   return{c,total,waiting:capPending(cap),kind:cap.type==="journal"?"note":(first&&first.item.kind)||"note"}}
 const CAP_CHIPS=[["event","🗓️","event"],["task","✅","task"],["note","📝","note"],["change","🔁","event change"],["person","👤","person"],["org","🏢","organization"]];
+/* the standard list panel (docs/DESIGN.md › Lists): Show (the standard views, with counts), Filter (search and pills) and View
+   (group, sort, direction), exactly as Events and Collections have them; rows are standard `.it` rows. */
+const CAP_SORTS=[["new","Newest first"],["old","Oldest first"],["most","Most items"]];
+const CAP_GROUPS=[["day","Day"],["month","Month"],["kind","What it was"],["","None"]];
+const CAP_MADE=[["event","🗓️ Events"],["task","✅ Tasks"],["note","📝 Notes"],["change","🔁 Event changes"],["person","👤 People"],["org","🏢 Organizations"]];
 function pageCaptures(){
-  const L=(S.caps||[]).filter(k=>capProps(k.id).length||capMoves(k.id).length||capFound(k).people.length||capFound(k).orgs.length).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,200);
-  let h=`<p class="mute lsub">Everything you’ve captured and what it became. Open one to look again, change it or undo it.</p>`;
-  if(!L.length)return h+`<div class="panel"><p class="mute" style="margin:0">Nothing yet. Notes the AI reads show up here.</p></div>`;
-  let day=null;
-  L.forEach(k=>{const d=k.at?ymd(new Date(k.at)):"";if(d!==day){day=d;h+=`<div class="cl-day">${esc(d?rel(d):"Earlier")}</div>`}
-    const st=capStats(k),t=String(k.title||k.text||"").trim().split("\n")[0].slice(0,90),tm=k.at?new Date(k.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
-    const chips=CAP_CHIPS.filter(([key])=>st.c[key]).map(([key,e,w])=>`<span class="cl-c" title="${st.c[key]} ${w}${st.c[key]===1?"":"s"}">${e} ${st.c[key]}</span>`).join("");
-    h+=`<button type="button" class="cl-row" data-act="opencap" data-id="${esc(k.id)}">${kindTile(st.kind,"lg")}<span class="cl-b"><span class="cl-t">${esc(t)}</span><span class="cl-m">${[tm,k.src&&k.src.loc,st.total?st.total+(st.total===1?" item":" items"):"nothing added"].filter(Boolean).map(esc).join(" · ")}${st.waiting?` · <span class="cl-w">${st.waiting} waiting</span>`:""}</span></span><span class="cl-k">${chips}</span></button>`});
-  return h}
+  const F=S.capf=S.capf||{};F.view=F.view||"all";F.sort=F.sort||"new";F.group=F.group==null?"day":F.group;
+  const all=(S.caps||[]).filter(k=>capProps(k.id).length||capMoves(k.id).length||capFound(k).people.length||capFound(k).orgs.length).map(k=>({k,st:capStats(k),day:k.at?ymd(new Date(k.at)):""}));
+  const t=today(),w0=weekStart(t),w1=addDays(w0,6),q=(F.q||"").toLowerCase();
+  const VIEWS=[["all","All",()=>true],["wait","Waiting",x=>x.st.waiting>0],["today","Today",x=>x.day===t],["week","This week",x=>x.day>=w0&&x.day<=w1]];
+  const cnt=Object.fromEntries(VIEWS.map(([v,,f])=>[v,all.filter(f).length]));
+  const vf=(VIEWS.find(v=>v[0]===F.view)||VIEWS[0])[2];
+  const arr=all.filter(x=>vf(x)&&(!q||String(x.k.title||x.k.text||"").toLowerCase().includes(q))&&(!F.made||x.st.c[F.made]>0)&&(!F.len||(F.len==="long")===(x.k.type==="journal")));
+  const by={new:(a,b)=>(b.k.at||0)-(a.k.at||0),old:(a,b)=>(a.k.at||0)-(b.k.at||0),most:(a,b)=>b.st.total-a.st.total||(b.k.at||0)-(a.k.at||0)};
+  arr.sort(by[F.sort]||by.new);if(F.rev)arr.reverse();
+  const pick=(k,label,opts)=>`<select class="pillsel ${F[k]?"on":""}" data-act="cpf" data-k="${k}"><option value="">${label}</option>${opts.map(([v,l])=>`<option value="${esc(v)}" ${F[k]===v?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
+  const sel=(k,opts)=>`<select data-act="cpf" data-k="${k}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${(F[k]||"")===v?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
+  const h=`<p class="mute lsub" style="margin:0 0 4px">Everything you’ve captured and what each became. Open one to look again, change it or undo it. · ${all.length} capture${all.length===1?"":"s"}</p><div class="ctlp" data-vk="captures"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><div class="seg">${VIEWS.map(([v,l])=>`<button type="button" class="vw ${F.view===v?"on":""}" data-act="cpv" data-v="${v}">${l} <span class="mute">${cnt[v]}</span></button>`).join("")}</div></div></div>
+  <div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="cpq" data-q placeholder="Search captures" value="${esc(F.q||"")}" style="width:190px">${pick("made","Made",CAP_MADE)}${pick("len","Length",[["quick","Quick line"],["long","Long note"]])}</div></div>
+  <div class="ctlr"><div class="ctll">View</div><div class="ctlc"><span class="mute">Group</span>${sel("group",CAP_GROUPS)}<span class="mute">Sort</span>${sel("sort",CAP_SORTS)}<button type="button" data-act="cpdir" title="Reverse the order" aria-label="Reverse the order">${F.rev?"↓":"↑"}</button><span class="sp"></span><span class="mute">${arr.length} of ${all.length}</span></div></div></div>`;
+  if(!all.length)return h+`<p class="mute">Nothing yet. Notes the AI reads show up here, with what each became.</p>`;
+  if(!arr.length)return h+`<p class="mute">No captures match.</p>`;
+  const row=({k,st})=>{const tt=String(k.title||k.text||"").trim().split("\n")[0].slice(0,90),tm=k.at?new Date(k.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
+    const counts=CAP_CHIPS.filter(([key])=>st.c[key]).map(([key,e,wd])=>`<span title="${st.c[key]} ${wd}${st.c[key]===1?"":"s"}">${e} ${st.c[key]}</span>`).join("");
+    return`<div class="it crow cprow" data-act="opencap" data-id="${esc(k.id)}" role="button" tabindex="0"><span class="gl">${kindTile(st.kind,"sm")}</span><div class="mid"><div class="ttl">${esc(tt)}</div><div class="mute dsm">${[tm,k.type==="journal"?"long note":"",st.total?"":"nothing added"].filter(Boolean).map(esc).join(" · ")}${st.waiting?`${tm?" · ":""}<span class="cl-w">${st.waiting} waiting</span>`:""}</div></div><div class="rt mute dsm">${counts}</div></div>`};
+  const GK={day:x=>x.day?rel(x.day):"Earlier",month:x=>x.day?groupLabel(x.day.slice(0,7)):"Earlier",kind:x=>({event:"Events",task:"Tasks",note:"Notes"})[x.st.kind]||"Notes"};
+  if(!F.group||!GK[F.group])return h+arr.map(row).join("");
+  const m=new Map();arr.forEach(x=>{const g=GK[F.group](x);if(!m.has(g))m.set(g,[]);m.get(g).push(x)});
+  return h+[...m].map(([g,a])=>`<div class="gt">${esc(g)} <span class="c">${a.length}</span></div>`+a.map(row).join("")).join("")}
 /* ---------- adding directly: learned from what the owner does ----------
    Each kind of thing from each source ("a task from a quick capture") has a confidence bar. Something the AI is at least that
    sure about is added at once, with Undo; anything less goes to the Inbox. Confirming a proposal unchanged lowers the bar a
