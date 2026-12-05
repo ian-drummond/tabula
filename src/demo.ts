@@ -38,7 +38,7 @@ function seed(): Record<string, Data[]> {
     ],
     people: [
       { id: "p1", name: "Sam Rivera", first: "Sam", last: "Rivera", rel: "friend", area: "Friends" },
-      { id: "p2", name: "Priya Shah", first: "Priya", last: "Shah", rel: "colleague", company: "Gordon College", org: "o1", area: "Gordon College" },
+      { id: "p2", name: "Priya Shah", first: "Priya", last: "Shah", rel: "colleague", company: "Gordon College", org: "o1", area: "Gordon College", orgs: [{ id: "po1", org: "o1", name: "Gordon College", rel: "Employee", role: "Professor", start: "2015", end: "", notes: "" }] },
       { id: "p3", name: "Jordan Lee", first: "Jordan", last: "Lee", ignored: true },
     ],
     colls: [{ id: "c1", name: "Garden" }, { id: "c2", name: "Reading" }, { id: "c3", name: "Summer trip" }, { id: "c4", name: "Camping" }],
@@ -50,7 +50,7 @@ function seed(): Record<string, Data[]> {
       { id: "pr3", status: "rejected", kind: "add", date: day(-2), item: { kind: "task", text: "Something dismissed", date: day(-2), sphere: P } },
       { id: "pr4", status: "accepted", kind: "add", date: day(-2), item: { kind: "task", text: "Something confirmed", date: day(-2), sphere: P } },
     ],
-    caps: [], imgs: [], orgs: [{ id: "o1", name: "Gordon College", type: "College" }], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }],
+    caps: [], imgs: [], orgs: [{ id: "o1", name: "Gordon College", type: "College", created: now }], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }],
   };
 }
 

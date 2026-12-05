@@ -7,7 +7,6 @@ Remove a line when fixed.
 
 ## Code
 - Edit mode (people, collections): leaving the page by a link or Back while editing drops the unsaved changes without asking.
-- The New person and New collection dialogs still use the old two-column form; the people-review form is still its own layout.
 - `npm run lint` passes with warnings, all in the legacy `public/legacy/app.js` (and one in `src/importZip.ts`).
 - A failed save is retried once, then the screen reloads that record.
 - The priority cap and the Inbox "new since you looked" count are kept per device: on a fresh device the Inbox tile starts at "Nothing

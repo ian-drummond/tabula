@@ -32,6 +32,9 @@ The one living status file. Rewrite at the end of every session that changes cod
   blocks Shake to Undo (`makeDictation` in `src/platform.ts`); People › Select › More › Merge… with Undo, and same-name records
   under Possible duplicates. When auto-confirm adds everything from a capture, an Added N items sheet lists it (`addedSheet`) instead of a toast. Checked in
   demo mode at phone size; not on a real phone.
+- **Landed 2026-12-05 (from the 2026-12-02 editing overhaul):** organizations have the edit mode (Name, Type, Notes; replaces
+  Set Type… and Rename…; a rename also updates people's organization history); New person and New collection are short sheets that
+  open the new page; the People review form uses the stacked fields. Demo data has an organization (Gordon College).
 - **Built 2026-12-05, newest (owner: "reapply the notion of apple app to the desktop version"):** a macOS layer for the desktop:
   Finder-style sidebar, quiet toolbar, list pages without the boxed panel (scope bar, filled search, inset hairlines), People as rows,
   flat boxes on hubs, macOS colours on Classic. Checked in Chromium at 1440×900, light and dark, on demo data: Today, Tasks, Events,
