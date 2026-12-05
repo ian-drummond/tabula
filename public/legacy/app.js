@@ -1531,7 +1531,7 @@ window.addEventListener("scroll",closeCtx,true);window.addEventListener("resize"
 function closeRowCtx(){const m=document.getElementById("rowctx");if(m)m.remove()}
 function openRowMenu(id,x,y){
   closeRowCtx();closeCtx();const it=itemById(id);if(!it||it.sensitive)return;
-  const L=tselOn()&&S.tsel.ids[id]?tselItems():[it],tasks=L.every(i=>i.kind==="task"),open=L.every(isOpen),one=L.length===1;
+  const L=tselOn()&&S.tsel.ids[id]?tselItems():[it],tasks=L.every(i=>i.kind==="task"),open=L.every(isOpen);
   const b=(a,l,cls,v)=>`<button data-rm="${a}"${v!=null?` data-v="${esc(v)}"`:""}${cls?` class="${cls}"`:""} role="menuitem">${l}</button>`;
   let h="";
   if(tasks&&open)h+=b("move","Move to Today",0,today())+b("move","Move to Tomorrow",0,addDays(today(),1))+b("move","Move to Next Week",0,addDays(weekStart(today()),7))+b("day","Pick a Day…")+`<hr>`
@@ -1547,13 +1547,15 @@ function openRowMenu(id,x,y){
   m.addEventListener("keydown",e=>{const B=btns(),i=B.indexOf(document.activeElement);
     if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();e.stopPropagation();B[(i+(e.key==="ArrowDown"?1:-1)+B.length)%B.length].focus()}
     else if(e.key==="Escape"||e.key==="Tab"){e.preventDefault();e.stopPropagation();closeRowCtx()}});
-  m.addEventListener("click",async e=>{const o=e.target.closest("[data-rm]");if(!o)return;closeRowCtx();const k=o.dataset.rm,v=o.dataset.v;
-    if(k==="move"||k==="star"||k==="unstar"||k==="list"||k==="done"||k==="drop"||k==="archive")await bulkOn(L,k,v);
-    else if(k==="conv")await bulkOn(L,"convert",v);
-    else if(k==="pin")await pinMany(L.map(i=>["item",i.id]));
-    else if(k==="day")openBulkDay(L);
-    else if(k==="reopen"){for(const i of L)await reopenTask(i);paintContent()}
-    else if(k==="tag"){if(one)openTagPick(it,x,y);else await bulkOn(L,"addcoll")}})}
+  m.addEventListener("click",async e=>{const o=e.target.closest("[data-rm]");if(!o)return;closeRowCtx();await rowAct(L,o.dataset.rm,o.dataset.v,x,y)})}
+/* one row action on the given items: the row menu's and the row swipes' (src/rowSwipe.ts) shared code, through the selection bar's */
+async function rowAct(L,k,v,x,y){const it=L[0];
+  if(k==="move"||k==="star"||k==="unstar"||k==="list"||k==="done"||k==="drop"||k==="archive")await bulkOn(L,k,v);
+  else if(k==="conv")await bulkOn(L,"convert",v);
+  else if(k==="pin")await pinMany(L.map(i=>["item",i.id]));
+  else if(k==="day")openBulkDay(L);
+  else if(k==="reopen"){for(const i of L)await reopenTask(i);paintContent()}
+  else if(k==="tag"){if(L.length===1)openTagPick(it,x,y);else await bulkOn(L,"addcoll")}}
 document.addEventListener("contextmenu",e=>{const t=e.target;if(!t||!t.closest)return;
   if(t.closest(".mev"))return;
   const r=t.closest(".it[data-id]");if(!r){closeRowCtx();return}
@@ -3863,12 +3865,13 @@ function navHtml(page){
       h+=sbViews().map(vrow).join("")+picked.map(id=>row(sbc.byId.get(id),0)+(sbc.children.get(id)||[]).map(k=>{const t=sbc.byId.get(k);return t&&!t.archived&&!picked.includes(k)?row(t,1):""}).join("")).join("");
       if(!S.views.length&&!picked.length)h+=`<p class="sbhint">${DRAGOK?"Drag anything here to pin it, or use ":"Use "}Pin to Sidebar in a … menu. + saves a search.</p>`}}
   if(page){const nb=(act,l)=>`<button class="navb" data-act="${act}">${l}</button>`;
-    return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("planset","Planning…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
+    return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("planset","Planning…")+nb("swipeset","Swipe Actions…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
       +lk("#data","","Data &amp; export")+lk("#archived","","Archived",archCount())+lk("#report","","Task report")+`</div>`}
   h+=`</div><div class="sfoot"><button class="sfb" data-act="smenu" aria-label="Settings" aria-expanded="${!!S.smenuOpen}">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu${S.smenuOpen?" open":""}" role="menu">
     <button data-act="theme" role="menuitem">Appearance…</button>
     <button data-act="capset" role="menuitem">Capture…</button>
     <button data-act="planset" role="menuitem">Planning…</button>
+    <button data-act="swipeset" role="menuitem">Swipe Actions…</button>
     <button data-act="asstset" role="menuitem">Assistant…</button>
     ${window.tabulaAccount?`<button data-act="account" role="menuitem">Account…</button>`:""}
     <a href="#data" role="menuitem">Data &amp; export</a>
@@ -4194,7 +4197,7 @@ document.addEventListener("click",async e=>{
       if(k==="day"){setDue(it,"day",pr?(pr.kind==="day"?pr.start:(pr.start<=t&&t<=pr.end?t:pr.start)):null)}
       else setDue(it,k,pr?(pr.start<=t&&t<=pr.end?t:pr.start):t);
       await saveItem(it)}break;
-    case"planset":openPlanSettings();break;
+    case"swipeset":if(window.tabulaSwipe)window.tabulaSwipe.openSettings();break;case"planset":openPlanSettings();break;
     case"mdtog":mdToggle(el);break;
     case"capture":e.preventDefault();openNew(undefined,S.view==="daily"?S.date:today());break;
     case"day":{const n=+el.dataset.n;location.hash="#day:"+(n===0?today():addDays(S.date,n));break}
@@ -6652,10 +6655,9 @@ const TD={on:null,armed:false,drag:false,used:false};
       .finally(()=>{busy=false;s.classList.remove("spin");set(0,true);render()})};
   document.addEventListener("touchend",end);document.addEventListener("touchcancel",end);
 })();
-/* ---------- touch gestures on rows (docs/DESIGN.md, Phone): each has a visible twin in the row or its … menu ----------
-   Task rows: swipe right completes, swipe left moves it on (the row's migrate button), hold opens it.
-   Inbox rows: swipe right confirms, swipe left dismisses, hold opens the … menu, a tap shows the quick fields.
-   More (…) › Swipe Actions turns swipes off on this device. */
+/* ---------- touch on rows (docs/DESIGN.md, Phone): hold opens a task, or an Inbox row's … menu; a tap on an Inbox row shows its quick
+   fields. The swipes, and the actions they show, are in src/rowSwipe.ts (chosen in Settings › Swipe Actions…); each action runs here,
+   through window.tabulaRows below. More (…) › Swipe Actions on Rows turns swipes off on this device. */
 const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_){return true}};
 (function(){
   let st=null,lp=null;
@@ -6664,19 +6666,26 @@ const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_)
   const hold=r=>{if(!act(r,"[data-act=imenu]"))act(r,"[data-act=edit]")};
   /* a row that can be dragged: the touch-drag code above times the hold, and tells us (tdhold) when it ended without a move */
   document.addEventListener("tdhold",e=>{const t=e.target,r=rowOf(t)||(t.querySelector&&t.querySelector(".it[data-id]"));if(r&&r.closest("#content"))hold(r)});
-  document.addEventListener("touchstart",e=>{const row=rowOf(e.target);if(!row||e.touches.length>1||e.target.closest("input,select,textarea,.menu"))return;
-    const t=e.touches[0];st={row,x:t.clientX,y:t.clientY,dx:0,on:false};clearTimeout(lp);if(row.closest("[data-tdrag],[draggable=true]"))return;
-    lp=setTimeout(()=>{if(!st||st.on)return;const r=st.row;st=null;if(navigator.vibrate)navigator.vibrate(10);hold(r)},550)},{passive:true});
-  document.addEventListener("touchmove",e=>{if(!st)return;if(TD.armed){st=null;return}const t=e.touches[0],dx=t.clientX-st.x,dy=t.clientY-st.y;
-    if(!st.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){clearTimeout(lp);st=null;return}if(Math.abs(dx)<12)return;clearTimeout(lp);if(!swipesOn()){st=null;return}st.on=true}
-    st.dx=dx;st.row.classList.add("swiping");st.row.classList.toggle("sw-r",dx>0);st.row.classList.toggle("sw-l",dx<0);
-    st.row.style.transform=`translateX(${Math.max(-140,Math.min(140,dx))}px)`},{passive:true});
-  const end=()=>{clearTimeout(lp);if(!st)return;const{row,dx,on}=st;st=null;if(!on)return;
-    row.style.transform="";row.classList.remove("swiping","sw-r","sw-l");
-    const inbox=row.classList.contains("prow");
-    if(dx>90){inbox?act(row,"[data-act=pacc]"):act(row,"[data-act=cycle]")}
-    else if(dx<-90){inbox?act(row,"[data-act=prej]"):(act(row,"[data-act=qmig]")||act(row,"[data-act=edit]"))}};
+  document.addEventListener("touchstart",e=>{const row=rowOf(e.target);if(!row||e.touches.length>1||e.target.closest("input,select,textarea,.menu,.swtray"))return;
+    const t=e.touches[0];st={row,x:t.clientX,y:t.clientY};clearTimeout(lp);if(row.closest("[data-tdrag],[draggable=true]"))return;
+    lp=setTimeout(()=>{if(!st)return;const r=st.row;st=null;if(navigator.vibrate)navigator.vibrate(10);hold(r)},550)},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!st)return;const t=e.touches[0];if(Math.hypot(t.clientX-st.x,t.clientY-st.y)>10){clearTimeout(lp);st=null}},{passive:true});
+  const end=()=>{clearTimeout(lp);st=null};
   document.addEventListener("touchend",end);document.addEventListener("touchcancel",end);
+  /* what a row is, for its swipe actions, and running one through the row's own buttons and menus (never a second copy) */
+  window.tabulaRows={
+    info:row=>{if(row.classList.contains("prow")||row.classList.contains("ibcard"))return row.querySelector("[data-act=pacc]")?{kind:"inbox"}:null;
+      const it=itemById(row.dataset.id);if(!it||it.sensitive||it.archivedAt)return null;
+      return{kind:it.kind==="task"?"task":"item",open:isOpen(it),star:!!it.star,pinned:!!pinOf("item",it.id),list:it.list||"next",moveOn:!!row.querySelector("[data-act=qmig]")}},
+    run:async(row,a,x,y)=>{
+      if(row.classList.contains("prow")||row.classList.contains("ibcard")){const sel={confirm:"[data-act=pacc]",dismiss:"[data-act=prej]",edit:"[data-act=pedit]",snooze:'[data-act=psnzgo][data-v="tom"]',more:"[data-act=imenu]"}[a];if(sel)act(row,sel);return}
+      const it=itemById(row.dataset.id);if(!it)return;
+      if(a==="open"){act(row,"[data-act=edit]");return}
+      if(a==="moveon"){if(!act(row,"[data-act=qmig]"))await rowAct([it],"move",addDays(today(),1));return}
+      if(a==="more"){openRowMenu(it.id,x,y);return}
+      const m={done:["done"],reopen:["reopen"],today:["move",today()],tomorrow:["move",addDays(today(),1)],nextweek:["move",addDays(weekStart(today()),7)],pickday:["day"],
+        star:[it.star?"unstar":"star"],next:["list","next"],waiting:["list","waiting"],someday:["list","someday"],tag:["tag"],pin:["pin"],drop:["drop"],archive:["archive"]}[a];
+      if(m)await rowAct([it],m[0],m[1],x,y)}};
   /* a tap on an Inbox row (not on a control) shows or hides its quick fields */
   document.addEventListener("click",e=>{if(!window.matchMedia("(max-width:700px)").matches)return;const row=e.target.closest&&e.target.closest("#content .it.prow");
     if(!row||e.target.closest("button,select,input,a,[data-act],.menu"))return;S.pOpen=S.pOpen===row.dataset.pid?null:row.dataset.pid;
