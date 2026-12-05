@@ -65,6 +65,10 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 Short version for the work of 2026-12-03 to 12-05: `docs/iphone-test.md` (about 15 minutes on the iPhone, then Safari). Tick items
 here off once it has been run.
 - Capture processing status (2026-12-05), on the iPhone: open Library › Captures; your Cabot Street dictation should read **Not processed** (under Waiting). Open it, tap **Process now**, and decide on the card. Also try a note's … menu › Process This Note. If a dictation fails again, tell Claude the reason the toast gives.
+- Phone test fixes (2026-12-03, landed 2026-12-05): with auto-confirm on, capture two things the AI is sure of and check the Added sheet; Notes and
+  People filter dropdowns keep working after more than one tap; People › Select two people › More › Merge… and Undo; two records
+  with the same name show under Possible duplicates; dictate with the screen kept awake, then lock and unlock (expect a message or
+  a resume, not lost text), and shake the phone while dictating.
 - Documents (2026-12-03): drag a file from Drive's own list into the app, and drag a link from the address bar and from a page; the
   app reads `text/uri-list`, `text/x-moz-url` and `text/html`, but what Drive puts in its drag was not checked. If nothing is made,
   paste the address on Documents instead and tell Claude what happened.

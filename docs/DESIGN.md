@@ -208,6 +208,9 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 - **Processing status** (2026-12-05): every capture is listed, processed or not. A capture whose processing failed reads **Not processed** (in `--bad`) and the reason in words ("no connection", "the connection dropped", "it took too long", "the AI service was busy"), and counts under Waiting; one kept with Save Only reads "Saved without processing". The From your note card has a status line under the source: "Processed Sat, Dec 5 at 3:42 PM" with text links **Process again** and **Open note**, or "Not processed. Processing didn't work (…) on … Your note is safe." with **Process now** as the primary button. Processing again reads the note as it is now and replaces only what isn't added yet. Any note's … menu has **Process This Note** (Process Again once processed). A failed capture's toast has **Try Again**. People and organizations found are kept on the capture record (`cap.found`) until decided.
 - "Journal" exists only as a collection. Never call a capture, entry, note or source a journal in the interface.
 
+- **When everything was added without asking** (auto-confirm), the From your note card has nothing to ask, so an **Added N items**
+  sheet lists what was made (kind and day under each title; a tap opens it). Done is the one primary button; Undo All is a text link.
+
 ## Quiet counts
 
 Anything set aside (done, dropped, dismissed, snoozed, confirmed, filed for you, ignored, archived) never gets a tab, a section or
@@ -326,6 +329,10 @@ controls per organization). Applies to people and collections now, and to organi
   events, details from both, day, sphere). A note dropped on an event offers **Move Note into Event**, which adds the note's text to
   the event's details and archives the note. Merge or Link With… is in every task, note and event's … menu.
 - All of it is available as commands (`link_items`, `merge_tasks`, `merge_items`), so the assistant can do the same.
+- **People** has Select too (header bar and More › Select People). The sticky bar holds Select all, a count, More ▾ (Merge N
+  People…, once two are picked) and Cancel. Merge opens a sheet listing them with the most-mentioned one chosen to keep; Merge
+  People is the one primary button, and Undo restores every person and every item they were on. Two records with the same full
+  name also appear under Possible duplicates with a one-tap Merge (with Undo).
 
 ## Tags (Library › Tags) and Spheres
 

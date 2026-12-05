@@ -1075,6 +1075,7 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
  #insp{max-height:88dvh}
  #insp:not([hidden])::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:var(--sep);margin:var(--s2) auto 0}
  /* menus are sheets too: pinned to the bottom, full width, over a scrim */
+ .bulkbar:has(.menu.open){z-index:var(--z-sheet)} /* the sticky selection bar is its own layer: lift it so its menu sheet sits above the tab bar */
  #mmenu.open,.menu.open{position:fixed!important;left:var(--s2)!important;right:var(--s2)!important;top:auto!important;bottom:calc(var(--s2) + env(safe-area-inset-bottom))!important;min-width:0!important;max-height:70vh;max-height:70dvh;overflow:auto;z-index:var(--z-sheet)!important;box-shadow:0 0 0 100vmax var(--scrim),var(--sh2)!important;border-radius:var(--r4)!important;padding:var(--s1)!important;border:0!important}
  #mmenu.open button,.menu.open>button,.menu.open>a{min-height:var(--tap);font-size:var(--t-body);display:flex;align-items:center}
  #top:has(.menu.open){z-index:var(--z-sheet)}
@@ -1257,7 +1258,7 @@ select{-webkit-appearance:none;appearance:none;padding:5px 28px 5px 10px;border:
 .mlr{padding:var(--s2) 0;border-bottom:1px solid var(--line)}
 .mpk{display:flex;flex-direction:column;margin:var(--s2) 0;max-height:40vh;overflow:auto}.mpk button{text-align:left;border:0;background:none;padding:var(--s2) var(--s3);border-radius:var(--r2);color:var(--ink)}.mpk button:hover{background:var(--fill2)}
 /* select tasks: the checkbox replaces the complete button; the whole row toggles */
-.it.picked{background:var(--accent-bg);border-radius:var(--r3)}.it.selrow{cursor:pointer}.it.selrow .ac,.it.selrow .rt button{display:none}.it .tsb{flex:none;margin-right:var(--s2)}
+.pcard.picked{background:var(--accent-bg)}.pcard .tsb{flex:none}.pcard.selrow{cursor:pointer}.it.picked{background:var(--accent-bg);border-radius:var(--r3)}.it.selrow{cursor:pointer}.it.selrow .ac,.it.selrow .rt button{display:none}.it .tsb{flex:none;margin-right:var(--s2)}
 .tselbar .row{flex-wrap:wrap}
 /* ===== Apple polish (docs/DESIGN.md, Depth and Controls). Same components, finer finish. Tokens only. ===== */
 /* depth: pages made of cards sit on the canvas; the toolbar is frosted glass over whatever scrolls under it */

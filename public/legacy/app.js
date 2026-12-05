@@ -123,7 +123,7 @@ function subscribe(){
       if(c==="tags"||c==="colls")rehydrateItems();
       got.add(c);
       if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>googleReturn()).then(()=>{render();fixSpheresOnce();bgEnrich();bgMine();bgFit()}).catch(()=>{})}
-      render();
+      bgRender();
     },err=>{S.loadErr="Database error: "+(err.code||err.message);render()});
   });
 }
@@ -224,15 +224,44 @@ function personStats(p){
 function mergeSuggest(){
   const out=[];S.people.forEach(a=>{if(String(a.name).trim().split(/\s+/).length!==1)return;
     const m=S.people.filter(b=>b.id!==a.id&&String(b.name).trim().split(/\s+/).length>1&&firstName(b)===a.name.toLowerCase());
-    if(m.length===1)out.push([a,m[0]])});return out;
+    if(m.length===1)out.push([a,m[0]])});
+  /* two records with the same full name are the same person far more often than not (owner, 2026-12-03: two "Mike Agostino"s) */
+  const by=new Map(),norm=p=>String(p.name).trim().toLowerCase().replace(/\s+/g," ");
+  S.people.filter(p=>!p.ignored&&norm(p)&&p.kind!=="group").forEach(p=>{const k=norm(p);if(!by.has(k))by.set(k,[]);by.get(k).push(p)});
+  by.forEach(L=>{if(L.length<2)return;const w=L.slice().sort((x,y)=>cntFor("person",y.id)-cntFor("person",x.id));w.slice(1).forEach(o=>out.push([o,w[0]]))});
+  return out;
 }
-async function mergePeople(fromId,toId){
+async function mergePeople(fromId,toId,o){
   const from=S.people.find(p=>p.id===fromId),to=S.people.find(p=>p.id===toId);if(!from||!to||from===to)return;
   for(const it of S.items.filter(i=>(i.people||[]).includes(fromId))){it.people=[...new Set(it.people.map(x=>x===fromId?toId:x))];it.updated=Date.now();await save("items",it)}
   to.akas=[...new Set([...(to.akas||[]),from.name,...(from.akas||[])])];to.edited=true;
   for(const f of["email","phone","company","org","orgRel","role","rel","rels","context","nick","photo","photoImg"])if((!to[f]||(Array.isArray(to[f])&&!to[f].length))&&from[f])to[f]=from[f];
-  await save("people",to);S.people=S.people.filter(p=>p.id!==fromId);await del("people",fromId);toast(from.name+" merged into "+to.name);render();
+  await save("people",to);S.people=S.people.filter(p=>p.id!==fromId);await del("people",fromId);if(o&&o.quiet)return;toast(from.name+" merged into "+to.name);render();
 }
+/* merge any number of people into one, with Undo (their records and every item that named them are put back) */
+async function mergePeopleSet(ids,keepId){
+  const keep=S.people.find(p=>p.id===keepId),others=ids.filter(id=>id!==keepId).map(id=>S.people.find(p=>p.id===id)).filter(Boolean);
+  if(!keep||!others.length)return;
+  const oids=new Set(others.map(p=>p.id)),its=S.items.filter(i=>(i.people||[]).some(x=>oids.has(x))),cp=L=>L.map(x=>JSON.parse(JSON.stringify(x)));
+  const snapP=cp([keep,...others]),snapI=cp(its);
+  for(const o of others)await mergePeople(o.id,keep.id,{quiet:true});
+  if(S.psel)S.psel.ids={};
+  toastUndo((others.length>1?others.length+" people":others[0].name)+" merged into "+keep.name+".",async()=>{
+    for(const s of snapP){upsertLocal("people",s);await save("people",s)}for(const s of snapI){upsertLocal("items",s);await save("items",s)}render()});
+  render();
+}
+/* People page: Select, then More › Merge… (owner, 2026-12-03: "an easy way to select duplicates and merge them") */
+const pselOn=()=>!!(S.psel&&S.psel.on&&S.view==="people");
+function pselBar(){const ids=Object.keys(S.psel.ids).filter(id=>S.people.some(p=>p.id===id)),n=ids.length,sh=S.pshown||[],all=sh.length&&sh.every(id=>S.psel.ids[id]);
+  return`<div class="panel bulkbar tselbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="psall" ${all?"checked":""}> Select all</label><span class="mute">${n?n+" selected":sh.length+" shown"}</span><span class="sp"></span>${n>1?`<span class="mwrap"><button class="lnk" data-act="imenu" aria-haspopup="menu">More ▾</button><div class="menu imenu" role="menu"><button data-act="pbulk" data-v="merge" role="menuitem">Merge ${n} People…</button></div></span>`:""}<button class="lnk" data-act="pselect">Cancel</button></div></div>`}
+document.addEventListener("click",e=>{if(!pselOn())return;const r=e.target.closest&&e.target.closest("#content .pcrow");if(!r||e.target.closest("a,.menu"))return;
+  e.preventDefault();e.stopPropagation();const id=r.dataset.pid;if(S.psel.ids[id])delete S.psel.ids[id];else S.psel.ids[id]=true;paintContent()},true);
+function openPeopleMerge(L){
+  L=L.slice().sort((a,b)=>cntFor("person",b.id)-cntFor("person",a.id));
+  openModal(`<h3 style="margin-top:0">Merge people</h3><p class="mute dsm">Pick the one to keep. Everything the others are tagged in moves to it, and their names are kept as “also appears as”. Undo puts everything back.</p>${L.map((p,i)=>`<label class="mlr" style="display:flex;gap:var(--s2);align-items:center"><input type="radio" name="pm_keep" value="${esc(p.id)}" ${i?"":"checked"}> <span class="ttl">${esc(dispName(p))}</span> <span class="mute dsm">${esc([p.rel,p.company,cntFor("person",p.id)+(cntFor("person",p.id)===1?" item":" items")].filter(Boolean).join(" · "))}</span></label>`).join("")}
+  <div class="row"><button class="pri" id="pm_ok">Merge People</button><button id="pm_c">Cancel</button></div>`);
+  g("pm_c").onclick=closeModal;
+  g("pm_ok").onclick=async()=>{const k=(document.querySelector('input[name="pm_keep"]:checked')||{}).value;closeModal();await mergePeopleSet(L.map(p=>p.id),k)}}
 function prioAdvice(date){
   const open=V().filter(i=>isOpen(i)&&(i.date===date||i.due===date||(date===today()&&overdue(i))));
   const starred=open.filter(i=>i.star);
@@ -1045,6 +1074,17 @@ function addedToast(pids){const ps=pids.map(id=>S.props.find(x=>x.id===id)).filt
   const one=its[0],where=one.kind==="task"?(tday(one)===today()?" to Today":" for "+shortDate(tday(one))):one.kind==="event"?" on "+shortDate(one.date):"";
   const m=its.length===1?"Added "+(one.kind==="note"?"a note":"a"+(one.kind==="event"?"n event":" task"))+where+": "+String(one.text).slice(0,60):"Added "+its.length+" items";
   toastUndo(m,async()=>{for(const p of ps)await undoAuto(p.id,1);toast("Undone.")},()=>openItem(one.id))}
+/* Everything in a capture was added without asking (auto-confirm), so the From your note card does not open: list what was made,
+   so nothing has to be hunted for (owner, 2026-12-03 and 2026-12-05). Done is the one primary button; Undo All is a text link. */
+function addedSheet(pids,lead){const ps=pids.map(id=>S.props.find(x=>x.id===id)).filter(Boolean),its=ps.map(p=>itemById(p.createdId)).filter(Boolean);if(!its.length)return;
+  {const t=document.getElementById("toast");if(t)t.style.display="none"}
+  const kw={task:"Task",event:"Event",note:"Note"},when=x=>x.kind==="task"?(tday(x)?"Due "+shortDate(tday(x)):""):x.date?shortDate(x.date)+(x.time&&x.kind==="event"?" · "+x.time:""):"";
+  openModal(`<h3 style="margin-top:0">Added ${its.length===1?"1 item":its.length+" items"}</h3>${lead?`<p class="mute dsm">${esc(lead)}</p>`:""}
+  <div id="as_l" style="max-height:50vh;overflow:auto">${its.map(x=>`<div class="mlr" data-id="${esc(x.id)}" style="cursor:pointer"><span class="ttl">${esc(String(x.text||"Untitled").slice(0,120))}</span><div class="mute dsm">${kw[x.kind]||"Item"}${when(x)?" · "+esc(when(x)):""}</div></div>`).join("")}</div>
+  <div class="row"><button class="pri" id="as_ok">Done</button><span class="sp"></span><button class="lnk" id="as_undo">Undo All</button></div>`);
+  g("as_ok").onclick=closeModal;
+  g("as_l").onclick=e=>{const r=e.target.closest("[data-id]");if(!r)return;closeModal();openItem(r.dataset.id)};
+  g("as_undo").onclick=async()=>{closeModal();for(const p of ps)await undoAuto(p.id,1);toast("Undone.");render()}}
 /* the AI reads a capture again (optionally with the owner's correction) and replaces its pending proposals */
 async function reviseCapture(capId,fix,o){
   o=o||{};const cap=(S.caps||[]).find(k=>k.id===capId);if(!cap||!S.sample){if(!o.quiet)toast("AI is not available here.");return}
@@ -3432,17 +3472,19 @@ function personList(){
   const counts={Work:0,Personal:0,_none:0};S.people.forEach(p=>{const l=ptList(p);if(!l.length)counts._none++;l.forEach(a=>counts[a]++)});
   const hidden=S.people.filter(p=>p.ignored).length;
   const tail=quietLine([["Not tracked",hidden,`data-go="data"`],["Archived",(S.arch_people||[]).length,`data-go="archived"`]]);
-  let h=`<div class="row"><span class="mute lsub">${arr.length} of ${S.people.length-hidden} people</span><span class="sp"></span><button class="lnk" data-go="cleanup">Review People</button></div>
-  <div class="ctlp"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><button class="pillsel ${P.ptype?"":"on"}" data-act="ptfilt" data-v="">All <span class="mute">${S.people.length-hidden}</span></button>${[["Work","💼 Work"],["Personal","🏠 Personal"],["_none","Untyped"]].filter(([v])=>counts[v]).map(([v,l])=>`<button class="pillsel ${P.ptype===v?"on":""}" data-act="ptfilt" data-v="${v}">${l} <span class="mute">${counts[v]}</span></button>`).join("")}</div></div><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="pq" data-q placeholder="Search people" value="${esc(P.q)}" style="width:190px"><select class="pillsel ${P.rel?"on":""}" data-act="pfsel" data-k="rel"><option value="">Relationship</option>${allRels().map(x=>`<option ${P.rel===x?"selected":""}>${esc(x)}</option>`).join("")}</select><select class="pillsel ${P.org?"on":""}" data-act="pfsel" data-k="org"><option value="">Organization</option>${[...new Set(S.people.map(p=>p.company).filter(Boolean))].sort().map(x=>`<option ${P.org===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["list","table","board"].map(m=>`<button class="${P.mode===m?"on":""}" data-act="pmode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
+  S.pshown=arr.map(p=>p.id);const sel=pselOn()?S.psel.ids:null;
+  let h=(sel?pselBar():"")+`<div class="row"><span class="mute lsub">${arr.length} of ${S.people.length-hidden} people</span><span class="sp"></span><button class="lnk" data-go="cleanup">Review People</button></div>
+  <div class="ctlp" data-vk="people"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><button class="pillsel ${P.ptype?"":"on"}" data-act="ptfilt" data-v="">All <span class="mute">${S.people.length-hidden}</span></button>${[["Work","💼 Work"],["Personal","🏠 Personal"],["_none","Untyped"]].filter(([v])=>counts[v]).map(([v,l])=>`<button class="pillsel ${P.ptype===v?"on":""}" data-act="ptfilt" data-v="${v}">${l} <span class="mute">${counts[v]}</span></button>`).join("")}</div></div><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="pq" data-q placeholder="Search people" value="${esc(P.q)}" style="width:190px"><select class="pillsel ${P.rel?"on":""}" data-act="pfsel" data-k="rel"><option value="">Relationship</option>${allRels().map(x=>`<option ${P.rel===x?"selected":""}>${esc(x)}</option>`).join("")}</select><select class="pillsel ${P.org?"on":""}" data-act="pfsel" data-k="org"><option value="">Organization</option>${[...new Set(S.people.map(p=>p.company).filter(Boolean))].sort().map(x=>`<option ${P.org===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["list","table","board"].map(m=>`<button class="${P.mode===m?"on":""}" data-act="pmode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
    <span class="mute">Group</span><select data-act="pgroup">${[["","None"],["type","Type"],["rel","Relationship"],["company","Organization"],["letter","Last-name letter"],["open","Open tasks"]].map(([v,l])=>`<option value="${v}" ${(P.group||"")===v?"selected":""}>${l}</option>`).join("")}</select><span class="mute">Sort</span><select data-act="psort">${[["name","Last name"],["type","Type"],["items","Most mentioned"],["company","Organization"]].map(([v,l])=>`<option value="${v}" ${P.sort===v?"selected":""}>${l}</option>`).join("")}</select><button data-act="pdir">${P.dir<0?"↓":"↑"}</button><span class="sp"></span><span class="mute">${arr.length} of ${S.people.length}</span></div></div></div>`;
   const ms=mergeSuggest();
   if(ms.length&&!P.q)h+=`<div class="panel"><h2>Possible duplicates <span class="c">${ms.length}</span></h2>${ms.map(([a,b])=>`<div class="row" style="margin:3px 0"><span>${esc(a.name)} <span class="mute">→</span> <b>${esc(b.name)}</b></span><span class="sp"></span><button data-act="pmerge" data-from="${esc(a.id)}" data-to="${esc(b.id)}">Merge</button></div>`).join("")}</div>`;
   if(!arr.length)return h+`<p class="mute">No one matches.</p>`+tail;
   const sub=p=>p.context?p.context:[p.rel,p.role,p.company].filter(Boolean).join(" · ");
   const info=p=>{const st=personStats(p);const bits=[];if(st.open.length)bits.push(st.open.length+" open");if(st.last)bits.push("last "+shortDate(st.last));if(st.open[0])bits.push("next: "+st.open[0].text.slice(0,40));return bits.join(" · ")};
-  const card=p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b> <span class="mute">${n(p)}</span>${p.kind==="group"?` <span class="chip mu">group</span>`:""}<div class="mute" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(sub(p))||"&nbsp;"}${p.areaGuess&&p.area!=="Unsorted"?" <span title='Area guessed from where they appear'>~</span>":""}</div><div class="x">${esc(info(p))}</div></div></div>`;
+  const lead=p=>sel?`<input type="checkbox" class="tsb" data-act="psel" ${sel[p.id]?"checked":""} aria-label="Select ${esc(dispName(p))}">`:"";
+  const card=p=>`<div class="pcard${sel?" pcrow selrow"+(sel[p.id]?" picked":""):""}" ${sel?`data-pid="${esc(p.id)}"`:`data-go="person:${esc(p.id)}"`}>${lead(p)}${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b> <span class="mute">${n(p)}</span>${p.kind==="group"?` <span class="chip mu">group</span>`:""}<div class="mute" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(sub(p))||"&nbsp;"}${p.areaGuess&&p.area!=="Unsorted"?" <span title='Area guessed from where they appear'>~</span>":""}</div><div class="x">${esc(info(p))}</div></div></div>`;
   if(P.mode==="board"){const gf=GK[P.group||"type"];P.group=P.group||"type";return h+`<div class="board">${gkeys(arr,gf).map(([k,a])=>`<div class="col"><h3>${esc(k)} <span class="mute">${a.length}</span></h3>${a.map(card).join("")}</div>`).join("")}</div>`+tail}
-  if(P.mode==="table"){const row=p=>`<tr data-go="person:${esc(p.id)}" style="cursor:pointer"><td>${avatar(p.name)} ${esc(dispName(p))}</td><td>${esc(ptList(p).join(" + "))}</td><td>${esc(p.rel||"")}</td><td>${esc(p.company||"")}${p.role?` <span class='mute'>· ${esc(p.role)}</span>`:""}</td><td>${esc(p.email||"")}</td><td>${personStats(p).open.length||""}</td><td>${personStats(p).n}</td></tr>`;
+  if(P.mode==="table"){const row=p=>`<tr class="${sel?"pcrow selrow"+(sel[p.id]?" picked":""):""}" ${sel?`data-pid="${esc(p.id)}"`:`data-go="person:${esc(p.id)}"`} style="cursor:pointer"><td>${lead(p)}${avatar(p.name)} ${esc(dispName(p))}</td><td>${esc(ptList(p).join(" + "))}</td><td>${esc(p.rel||"")}</td><td>${esc(p.company||"")}${p.role?` <span class='mute'>· ${esc(p.role)}</span>`:""}</td><td>${esc(p.email||"")}</td><td>${personStats(p).open.length||""}</td><td>${personStats(p).n}</td></tr>`;
     const body=P.group&&GK[P.group]?gkeys(arr,GK[P.group]).map(([k,a])=>`<tr><td class="bg2" colspan="8" ><b>${esc(k)}</b> <span class="mute">${a.length}</span></td></tr>`+a.map(row).join("")).join(""):arr.map(row).join("");
     return h+`<div class="tw"><table><thead><tr><th>Name</th><th>Type</th><th>Relationship</th><th>Org · role</th><th>Email</th><th>Open</th><th>Items</th></tr></thead><tbody>${body}</tbody></table></div>`+tail}
   if(P.group&&GK[P.group])return h+gkeys(arr,GK[P.group]).map(([k,a])=>`<div class="gt">${esc(k)} <span class="c">${a.length}</span></div>`+a.map(card).join("")).join("")+tail;
@@ -3984,7 +4026,7 @@ function paintTop0(){
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
-    +(tselOk()?mi("tselect","Select "+tselWord(),tselOn()):"")+(S.view==="colls"?mi("cselect","Select Collections",cselOn()):"")+(S.view==="tags"?mi("tgselect","Select Tags",tgselOn()):"")
+    +(tselOk()?mi("tselect","Select "+tselWord(),tselOn()):"")+(S.view==="colls"?mi("cselect","Select Collections",cselOn()):"")+(S.view==="people"?mi("pselect","Select People",pselOn()):"")+(S.view==="tags"?mi("tgselect","Select Tags",tgselOn()):"")
     +mi("mdmode","Show raw Markdown",S.mdMode==="markdown")
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
@@ -3992,8 +4034,17 @@ function paintTop0(){
     +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(S.view==="coll"?mi("cmergewith","Merge With…"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+(S.view==="list"&&S.arg==="documents"?mi("docfile","Add Document From File…"):"")+(["list","tag","coll","person","events"].includes(S.view)&&!edOn()?mi("exportview","Export This View…"):"")+(()=>{const pt=pinTarget();return pt?mi("pin",pinOf(pt.k,pt.id)?"Unpin from Sidebar":"Pin to Sidebar",null,` data-k="${esc(pt.k)}" data-id="${esc(pt.id)}"`):""})()+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
   paintBnav();
 }
+/* a redraw caused by a background update (live sync, saves from sweeps) must never replace the page under a finger or an open
+   dropdown: on a phone that closes the native picker or loses the tap ("I can only tap once"). It waits until the touch is over
+   and no dropdown has focus. Redraws the person asked for (a tap's own result) still call render() directly. */
+document.addEventListener("pointerdown",()=>{S.touchAt=Date.now()},true);
+function bgRender(){
+  const a=document.activeElement;
+  if(Date.now()-(S.touchAt||0)<600||(a&&a.tagName==="SELECT")){clearTimeout(S.bgT);S.bgT=setTimeout(bgRender,700);return}
+  render();
+}
 function route(){
-  S.reveal={};S.sel=null;S.panel=null;S.tsel=null;S.items.forEach(i=>{if(i.sensitive)delete S.expanded[i.id]});
+  S.reveal={};S.sel=null;S.panel=null;S.tsel=null;S.psel=null;S.items.forEach(i=>{if(i.sensitive)delete S.expanded[i.id]});
   {const hh=location.hash||"";if(!S.ptabs.some(t=>t.h===hh))S.mainHash=hh||"#day:"+today()}
   const h=location.hash.slice(1);const i=h.indexOf(":");const v=i<0?h:h.slice(0,i),a=i<0?"":h.slice(i+1);
   S.arg=a;
@@ -4160,6 +4211,7 @@ document.addEventListener("change",e=>{
       else if(k.startsWith("sig:")){const kind=k.slice(4),list=[...new Set(v.split(",").map(s=>s.trim()).filter(Boolean))];await tgSave([{id,signals:{...(x.signals||{}),[kind]:list}}],"Signals saved for “"+x.name+"”.")}
       else if(k==="definition"){const co=S.colls.find(y=>y.id===id);if(co){co.definition=v.trim();co.dynamic=!!co.definition;upsertLocal("colls",co);await save("colls",co);render();toast("Definition saved.")}}})();return}
   if(t.dataset.act==="tgsall"&&S.tgsel){(S.tgshown||[]).forEach(id=>{if(t.checked)S.tgsel.ids[id]=true;else delete S.tgsel.ids[id]});paintContent();return}
+  if(t.dataset.act==="psall"&&S.psel){(S.pshown||[]).forEach(id=>{if(t.checked)S.psel.ids[id]=true;else delete S.psel.ids[id]});paintContent();return}
   if(t.dataset.act==="csall"&&S.csel){(S.cshown||[]).forEach(id=>{if(t.checked)S.csel.ids[id]=true;else delete S.csel.ids[id]});paintContent();return}
   if(t.dataset.act==="psort"){S.pf=S.pf||{};S.pf.sort=t.value;paintContent();return}
   if(!a)return;
@@ -4244,7 +4296,7 @@ document.addEventListener("click",async e=>{
     case"dsortdir":{const s0=S.sorts.daily||{f:"star",d:1};S.sorts.daily={f:s0.f,d:-s0.d};paintContent();break}
     case"pdismiss":{const pid=el.closest("[data-pid]").dataset.pid;S.props=S.props.filter(x=>x.id!==pid);await del("props",pid);render();break}
     case"dismissall":{const ps=S.props.filter(p=>p.status==="pending");for(const p of ps)await del("props",p.id);S.props=S.props.filter(p=>p.status!=="pending");toast("Dismissed "+ps.length);render();break}
-    case"pmerge":mergePeople(el.dataset.from,el.dataset.to);break;
+    case"pmerge":mergePeopleSet([el.dataset.from,el.dataset.to],el.dataset.to);break;
     case"mergeinto":openMergeInto(S.arg);break;
     case"newnote":if(it){const n=await newNoteFor(it);openFull(n.id);setTimeout(()=>{const ta=document.querySelector('.doc .nedit textarea');if(ta)ta.focus()},300)}break;
     case"ed":{const box=el.closest(".nedit"),ta=box.querySelector("textarea");edCmd(ta,el.dataset.v);break}
@@ -4308,6 +4360,8 @@ document.addEventListener("click",async e=>{
     case"tglookmerge":{const L=String(el.dataset.ids||"").split(",").map(id=>S.colls.find(x=>x.id===id)).filter(Boolean);if(L.length>1)openCollMerge(L);break}
     case"tgbulk":{const ids=Object.keys((S.tgsel&&S.tgsel.ids)||{});if(!ids.length)break;if(el.dataset.v==="move")openTagMove(ids);else if(el.dataset.v==="merge")openCollMerge(ids.map(id=>S.colls.find(c=>c.id===id)).filter(Boolean));break}
     case"cselect":S.csel=cselOn()?null:{on:true,ids:{}};paintContent();break;
+    case"pselect":S.psel=pselOn()?null:{on:true,ids:{}};paintContent();break;
+    case"pbulk":{const L=Object.keys((S.psel&&S.psel.ids)||{}).map(id=>S.people.find(p=>p.id===id)).filter(Boolean);if(el.dataset.v==="merge"){if(L.length<2){toast("Select at least two people.");break}openPeopleMerge(L)}break}
     case"cbulk":await cselBulk(el.dataset.v);break;
     case"cmode":S.cf=S.cf||{};S.cf.mode=el.dataset.v;paintContent();break;
     case"cmergewith":openCollMergePick(el.dataset.id||S.arg);break;
@@ -5592,8 +5646,8 @@ async function capAfterRead(cap,res,r,lead){
   S.inboxTab="New";const t=document.getElementById("toast");if(t)t.style.display="none";
   await save("caps",cap);
   if(capPending(cap)){S.capCard=null;render();openCapCard(cap.id,{lead,dup:r.dup});return}
-  if(ids.length)addedToast(ids);else engToast({n:0,auto:0,dup:r.dup},lead);
-  render()}
+  render();
+  if(ids.length)addedSheet(ids,lead);else engToast({n:0,auto:0,dup:r.dup},lead)}
 async function capAddOrg(cap,name){
   const had=orgByName(name),oid=await ensureOrg(name);if(!oid)return null;const o=S.orgs.find(x=>x.id===oid),fo=capFound(cap).orgs.find(z=>z.name.toLowerCase()===String(name).toLowerCase());
   if(fo){if(!had)fo.created=true;fo.status="added";fo.id=oid;if(fo.type&&!o.type)o.type=fo.type;if(fo.about&&!o.note)o.note=fo.about;upsertLocal("orgs",o);await save("orgs",o)}
@@ -6318,8 +6372,12 @@ function wireDict(){
     :code==="audio-capture"?"No microphone was found."
     :code==="network"?"Dictation needs a connection. Your words so far are kept."
     :code==="language-not-supported"?"Dictation doesn't support this language."
+    :code==="interrupted"?"Dictation paused when the screen locked or you left the app. A web page can't listen while the phone is locked. Your words so far are kept; tap Dictate to carry on."
     :"Dictation stopped ("+code+"). Your words so far are kept.";toast(m,8000)});
-  S.dict.onState(({state})=>{const u=S.capUi;if(!u)return;u.rec=state==="listening";const m=g("cap_m");if(m){m.classList.toggle("live",u.rec);m.innerHTML=u.rec?ic("mic")+"<span>Stop</span>":ic("mic");const lb=u.rec?"Stop dictating":"Dictate";m.title=lb;m.setAttribute("aria-label",lb)}if(!u.rec){const l=g("cap_l");if(l)l.textContent=""}});
+  /* Shake to Undo (iPhone) would undo the dictated text and its alert stops the listening. While dictating, the box is read-only
+     and not focused, so there is nothing for a shake to undo, and any undo that still arrives is cancelled. */
+  document.addEventListener("beforeinput",e=>{if(S.capUi&&S.capUi.rec&&(e.inputType==="historyUndo"||e.inputType==="historyRedo"))e.preventDefault()},true);
+  S.dict.onState(({state})=>{const u=S.capUi;if(!u)return;u.rec=state==="listening";if(u.ta){u.ta.readOnly=u.rec;if(u.rec)u.ta.blur()}const m=g("cap_m");if(m){m.classList.toggle("live",u.rec);m.innerHTML=u.rec?ic("mic")+"<span>Stop</span>":ic("mic");const lb=u.rec?"Stop dictating":"Dictate";m.title=lb;m.setAttribute("aria-label",lb)}if(!u.rec){const l=g("cap_l");if(l)l.textContent=""}});
 }
 /* ---------- capture drafts: every capture autosaves; several can wait; they follow you between devices ----------
    Stored as records in the "drafts" collection, with a copy on the device (bj_drafts) for when there is no signal.
@@ -6767,8 +6825,8 @@ document.addEventListener("click",e=>{
     const fields=fr?[...fr.querySelectorAll("select.pillsel,input.pillsel")]:[];
     const on=fields.filter(x=>x.value),rules=[...p.querySelectorAll(".advrow")].filter(r=>{const v=r.querySelector('[data-act="advv"]');return!v||v.value.trim()!==""});
     /* Select sits beside Filter and View on the page's main list (its twin is More › Select …) */
-    const selAct=S.view==="colls"&&vk==="colls"?"cselect":S.view==="tags"&&vk==="tags"?"tgselect":tselOk()&&S.view!=="daily"&&vk===(S.view==="list"?"list-"+S.arg:S.view+S.arg)?"tselect":null;
-    if(selAct){const on=selAct==="cselect"?cselOn():selAct==="tgselect"?tgselOn():tselOn(),b=document.createElement("button");b.className="tbtn"+(on?" on":"");b.dataset.act=selAct;b.setAttribute("aria-pressed",String(on));b.title=on?"Stop selecting":"Select several to act on them together";b.setAttribute("aria-label","Select");b.innerHTML=`${ic("selbox")}<span>Select</span>`;head.appendChild(b)}
+    const selAct=S.view==="colls"&&vk==="colls"?"cselect":S.view==="people"&&vk==="people"?"pselect":S.view==="tags"&&vk==="tags"?"tgselect":tselOk()&&S.view!=="daily"&&vk===(S.view==="list"?"list-"+S.arg:S.view+S.arg)?"tselect":null;
+    if(selAct){const on=selAct==="cselect"?cselOn():selAct==="pselect"?pselOn():selAct==="tgselect"?tgselOn():tselOn(),b=document.createElement("button");b.className="tbtn"+(on?" on":"");b.dataset.act=selAct;b.setAttribute("aria-pressed",String(on));b.title=on?"Stop selecting":"Select several to act on them together";b.setAttribute("aria-label","Select");b.innerHTML=`${ic("selbox")}<span>Select</span>`;head.appendChild(b)}
     if(fr){const b=document.createElement("button");b.className="tbtn"+(st.f?" on":"");b.dataset.act="ctlf";b.setAttribute("aria-expanded",String(!!st.f));b.setAttribute("aria-label","Filter");b.title="Filter";b.innerHTML=`${ic("filter")}<span>Filter${on.length+rules.length?" · "+(on.length+rules.length):""}</span>`;head.appendChild(b)}
     if(vr){const b=document.createElement("button");b.className="tbtn"+(st.v?" on":"");b.dataset.act="ctlv";b.setAttribute("aria-expanded",String(!!st.v));b.setAttribute("aria-label","View");b.title="View";b.innerHTML=`${ic("viewopts")}<span>View</span>`;head.appendChild(b)}
     p.insertBefore(head,p.querySelector(":scope>.ctlr:not(.cshow)"));

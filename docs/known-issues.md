@@ -46,6 +46,13 @@ Remove a line when fixed.
 - Nothing from that day has run on a real iPhone or against the live data; it was checked in a phone-sized browser on demo data.
 - Dictation: iPhone Safari rarely marks results final; the app now keeps interim text at Stop. If it still fails, the fallback is
   server-side transcription with a separate speech service (needs the owner's go-ahead and a key).
+- Dictation (2026-12-03): the screen wake lock, the pause and resume across a lock and the Shake to Undo guard follow how iOS Safari
+  is documented to behave and are untested on a phone. A web page cannot listen while the phone is locked, so words stop at the lock
+  and listening restarts when the app is shown; if Safari refuses to restart without a tap, a message says to tap Dictate. Wake lock
+  on a home-screen app needs iOS 18.4 or later.
+- Background redraws (2026-12-03): live sync waits while a finger is down or a dropdown has focus (`bgRender`). A best guess at why
+  the Notes filter dropdowns worked once and then stopped on the phone; unconfirmed.
+- People merge has no assistant command yet (`mergePeopleSet` in `app.js`).
 - On a phone the Inbox row's quick fields appear inline after a tap, not yet in a half sheet.
 - Hover-only row actions (pop out, edit, unlink) are still hover-only on a desktop; on touch, hold a row or open it instead.
 - The service worker serves the cached app when offline; after a deploy the first load fetches the new version (network first).
