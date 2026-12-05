@@ -17,6 +17,10 @@ import * as documents from "./documents";
 import * as docText from "./docText";
 import * as docAi from "./docAi";
 import { Conversation } from "./assistant";
+import { installTapFeedback } from "./busy";
+
+// every tap shows it was felt; work it starts locks the control and shows progress (src/busy.ts)
+installTapFeedback();
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
 (window as unknown as { tabulaAssistant: unknown }).tabulaAssistant = { ...commands, Conversation };

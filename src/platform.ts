@@ -1,3 +1,4 @@
+import { instrument } from "./busy";
 /*
   Platform adapter: gives the app the same capabilities it had as a claude.ai artifact
   (window.claude.use("db" | "sample" | "assets" | "downloads" | "dictation" | "mcp")),
@@ -489,8 +490,9 @@ export async function installPlatform() {
     dictation: makeDictation(),
     mcp: googleMcp, // Google Calendar and Gmail through the `google` Edge Function; Evernote not connected yet
   };
+  const wrapped = instrument(caps); // tap feedback and progress (src/busy.ts) count saves, deletes and AI calls
   (window as unknown as { claude: { use: (n: string) => Promise<unknown> } }).claude = {
-    use: async (n: string) => caps[n] ?? null,
+    use: async (n: string) => wrapped[n] ?? null,
   };
   // pre-sign image URLs once the images collection is known
   db.collection("imgs").onSnapshot((s) => {

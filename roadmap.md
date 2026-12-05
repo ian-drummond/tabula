@@ -22,6 +22,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 6. Phase 4: offline editing (local copy, queued edits, reconnect). The app shell and captures already work offline. 1.4 (two devices) is done, so this can start.
 
 ## 3. Not built yet
+- Denser phone layouts (owner, 2026-12-05: "too spaced out… be more strategic in what is shown"): Today's Needs your attention as a row of three tiles, event rows on one line, Inbox cards that show the quick fields and quote only on tap (as the guide already says). Then the same on the desktop.
 - **Dictate a note about your day** (plan: `docs/product/plan-dictation-capture.md`): all of A–G built; what is left is checking it on the live app with real dictation and the real AI (§5), then tuning from what it gets wrong.
 - Select mode in the Cards and Table layouts (checkboxes show in List and Board only). Drag a task, note or event onto a
   collection row to file it there.
@@ -62,6 +63,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 4. App Store distribution (Option B) or home-screen install (Option A, now built).
 
 ## 5. Verification backlog (things Claude cannot check itself)
+- Tap feedback (2026-12-05): on the iPhone, tap Accept all on a From your note card and a few row buttons; each should dim at once, show a small ring while it saves, ignore repeat taps, and say "Saved". Capture a long note: the pill at the top should count down while the AI reads it. Say if the countdown runs far off.
 - Documents (2026-12-03): drag a file from Drive's own list into the app, and drag a link from the address bar and from a page; the
   app reads `text/uri-list`, `text/x-moz-url` and `text/html`, but what Drive puts in its drag was not checked. If nothing is made,
   paste the address on Documents instead and tell Claude what happened.
