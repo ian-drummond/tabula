@@ -37,7 +37,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Desktop Mac look: check it in Safari.
 - Phone: the Inbox's quick fields as a proper half sheet; Notes and the note editor on a phone; spoken replies (owner said maybe later); reminders and notifications (needs the installed app).
 - Fuzzy dates in more places: daily log pages and filters still treat an approximate date as its middle day; sorting by exact time ignores them.
-- People as a story over time (see section 8 of `docs/product/smart-capture-and-sweeps.md`): the interview is just a journal note that is read and linked; make the person page lead with a timeline by default; show derived items on the original note's page; Find more for Gmail mentions.
+- People as a story over time (see section 8 of `docs/product/smart-capture-and-sweeps.md`): the interview is just a journal note that is read and linked; show derived items on the original note's page; Find more for Gmail mentions.
+- Person timeline leftovers (`docs/product/plan-person-timeline.md`): sticky year headings (they would sit under the sticky top bar), photos on the rail, a capture row that folds the items made from it, the Show scopes on organization and collection pages.
 - LinkedIn Connections export import, and paste-a-profile, to enrich people (no logging in to LinkedIn or Facebook: against their terms and a security risk).
 - **Documents** (plan: `docs/product/plan-documents.md`): a `document` item kind that keeps a link and the stripped text. Drop or
   paste a link (Google Doc or any page) or a file; upload to a "Second Thoughts" Drive folder. Five pull requests, in that file.

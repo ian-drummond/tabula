@@ -1,6 +1,7 @@
 # Plan: a person's page opens on their timeline
 
-Status: **proposed 2026-12-05**, waiting for the owner's yes. Roadmap §"People as a story over time" ("make the person page lead
+Status: **built 2026-12-05** (owner chose newest first). Differences from the proposal: year headings are not sticky (the top bar
+already is, and they would slide under it); the capture link is the row's usual one. Leftovers are in `roadmap.md`. Roadmap §"People as a story over time" ("make the person page lead
 with a timeline by default"); idea in `smart-capture-and-sweeps.md` §8 (Person timeline).
 
 ## The idea
@@ -20,7 +21,7 @@ Top to bottom, on both phone and desktop:
    Mentions**. Filter and View are unchanged (the layout control still offers List, Cards, Board, Timeline).
 4. The timeline:
    - **Coming up** first: future events and open tasks with a date, soonest first. Then a thin **Today** marker.
-   - Then the past, **newest first**, under sticky **year** headings and quiet **month** labels. The Sort direction button
+   - Then the past, **newest first**, under **year** headings and quiet **month** labels. The Sort direction button
      flips it to oldest first ("read from the start"), and the choice is kept per device like every other View choice.
    - Each entry is a standard `.it` row (swipe, select, right-click and drag all work as anywhere else) hanging from one rail with
      a dot. Dots use the kind colour already used by the kind tiles; no new colours.
@@ -33,8 +34,7 @@ Top to bottom, on both phone and desktop:
    - Items made from a capture show the existing "from your note" link, so the story keeps its source.
    - A long history shows the newest 60 entries (plus everything coming up) and a **Show Earlier (N)** link at the end.
 
-**Phone (iOS layer):** one column. The rail runs down the left inset; the date is a small mute line above each row's title;
-year headings stick under the collapsed large title. Swipe actions are the row's usual ones.
+**Phone (iOS layer):** one column. The rail runs down the left inset; the date is a small mute line above each row's title. Swipe actions are the row's usual ones.
 
 **Desktop (macOS layer):** the date sits in a fixed left gutter beside the rail (about 7 em), so the eye can scan dates down the
 page, with the row to its right; the inspector opens beside it as now. No cards or shadows.
