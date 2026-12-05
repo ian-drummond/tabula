@@ -28,6 +28,7 @@ Remove a line when fixed.
   stay inside their branch (Spheres or Collections).
 
 ## Capture card
+- Library › Captures lists older long notes by matching the Journal note to the items whose `parent` is it. Items filed before `parent` was kept, people and organizations, and anything declined aren't counted, so an old row can show fewer things than were made. A long note with nothing left linked to it is left out.
 - "Names I caught" is a local guess: a capitalised word in the middle of a sentence that is not a person or organization you have
   shows as a dashed "new?" chip, so a surname or product ("Hartley") can appear. The AI's own reading, not this line, decides what the card offers.
 - A move or cancellation is only found for events near the note's day (a long note: 10 days back to 45 ahead; a short one: about a year).
