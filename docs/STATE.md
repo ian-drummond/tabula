@@ -11,6 +11,13 @@ The one living status file. Rewrite at the end of every session that changes cod
   captures, one failed. Checked in demo mode on an emulated iPhone 13: Month days 4 to 7 Dec for the demo's spanning task, the
   Year page, the Inbox chips, each new swipe and its first action (Open went to the person, Pin pinned them, Rename opened its
   box, Process Now showed on the failed capture), the settings sheet fits. Not checked: a real iPhone, the trackpad on these rows.
+- **Built 2026-12-05, newest (owner: "make the person page open on a timeline"; plan `docs/product/plan-person-timeline.md`, owner
+  chose newest first):** a person's page opens on the Timeline layout: Coming up (future events, open tasks), a Today line, then the
+  past by year and month, newest first. The rail also shows notes that name them without a link (Mentioned, one tap to link, Undo) and
+  their organization changes as milestones; Show filters Everything, Events, Notes, Tasks, Mentions; 60 past entries, then Show
+  Earlier. Ordering lives in `src/timeline.ts` (tested). Checked in demo mode (Sam Rivera now has a story) at 1440×1000 and on an
+  emulated iPhone 13: the rail, linking a mention, the Events scope. Not checked: a real iPhone, a person with hundreds of items on real
+  data, how noisy mentions are for common first names (only names unique among people are matched).
 - **Built 2026-12-05, newest (owner: yes to "have the AI learn from my Dismiss reasons and corrections"):** every AI reading (quick and
   long captures, meetings, emails, imports) now gets a short block of lessons from the last 120 days (`src/lessons.ts`, `aiLessons` in
   `app.js`): Inbox Dismiss reasons from the same source (and a "be stricter" line when the owner dismisses most of a kind, e.g. tasks

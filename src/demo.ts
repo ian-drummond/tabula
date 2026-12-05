@@ -35,10 +35,15 @@ function seed(): Record<string, Data[]> {
       task("t9", "Write the parish newsletter", day(-2), { due: periodFrom("week", t), dueKind: "week", minutes: 60 }),
       task("t10", "Renew the passport", day(-10), { due: periodFrom("month", t), dueKind: "month", monthly: true }),
       { id: "n1", kind: "note", text: "Ideas for the garden", detail: "- Raised beds along the fence\n- Tomatoes and basil", date: t, sphere: P, people: [], events: [], colls: ["c1"], created: now },
+      // Sam's story for the person timeline: coming up, the past, a fuzzy date, and a note that names Sam without a link
+      { id: "e4", kind: "event", text: "Hike with Sam", date: day(9), time: "08:00", sphere: P, people: ["p1"], events: [], colls: [], created: now },
+      { id: "e5", kind: "event", text: "Dinner at Sam's", date: day(-61), time: "18:30", sphere: P, people: ["p1"], events: [], colls: [], created: now },
+      { id: "n3", kind: "note", text: "Book ideas", detail: "Sam recommended The Overstory.", date: day(-20), sphere: P, people: [], events: [], colls: [], created: now },
+      { id: "n4", kind: "note", text: "How Sam and I met", detail: "At the Asbury Grove summer retreat.", date: "2016-07-01", datePrec: "year", sphere: P, people: ["p1"], events: [], colls: [], created: now },
       { id: "n2", kind: "note", text: "A quiet morning walk", detail: "Walked to the pond before anyone was up. I want more mornings like this.", date: day(-1), sphere: P, people: [], events: [], colls: [], created: now, journal: true },
     ],
     people: [
-      { id: "p1", name: "Sam Rivera", first: "Sam", last: "Rivera", rel: "friend", area: "Friends" },
+      { id: "p1", name: "Sam Rivera", first: "Sam", last: "Rivera", rel: "friend", area: "Friends", orgs: [{ id: "po2", org: null, name: "Northshore Library", rel: "Employee", role: "Librarian", start: "2019", end: "2023-08-31", notes: "" }] },
       { id: "p2", name: "Priya Shah", first: "Priya", last: "Shah", rel: "colleague", company: "Gordon College", org: "o1", area: "Gordon College", orgs: [{ id: "po1", org: "o1", name: "Gordon College", rel: "Employee", role: "Professor", start: "2015", end: "", notes: "" }] },
       { id: "p3", name: "Jordan Lee", first: "Jordan", last: "Lee", ignored: true },
     ],

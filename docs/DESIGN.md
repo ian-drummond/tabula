@@ -234,6 +234,12 @@ Added with the people, organization and sweep work. Same components, no new cont
 - **Related items** on any object page (person, organization, collection, event) use the one standard item view, with one
   segmented control for layout: List, Cards, Board, Timeline (four, never more). Cards and Timeline are layouts of the
   same rows, not new components.
+- **A person's page opens on Timeline** (2026-12-05; `src/timeline.ts`). One rail on the left with a dot per entry in its kind colour
+  (`--k-*`; a hollow dot for a milestone): **Coming up** (future events and open tasks, soonest first), a **Today** line in the accent,
+  then the past under year headings and quiet month labels, newest first (the sort button flips it). Entries are standard `.it` rows. On
+  the desktop the date sits in a left gutter; on the phone it is a small line above the row. Mentions (named, not linked) are dimmed
+  with "Mentioned" and a chain icon that links them. Organization changes are one-line milestones with no actions. The Show row offers
+  Everything, Events, Notes, Tasks, Mentions with counts. Long histories show 60 past entries and **Show Earlier (N)**.
 - **Rare actions for an object live in the More (…) menu**, not on the page: Find More About This… on person,
   organization, event and collection pages; Set Type…, Add a Group of People…, Rename… and Don't Track on organization
   pages. A type shows as a chip next to the name. In people review, Merge, Look Up in Google, Don't Track and Archive are in

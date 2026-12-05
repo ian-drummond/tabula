@@ -20,6 +20,8 @@ const DT=window.tabulaDates;
 /* short descriptive titles (src/titles.ts): needsTitle, localTitle, splitTitle */
 const TT=window.tabulaTitles;
 const TL=window.tabulaLessons;
+/* the Timeline layout (src/timeline.ts): coming up, a Today line, then the past by year and month */
+const TLN=window.tabulaTimeline;
 /* ---------- interface icons: one 16-pt line set (docs/DESIGN.md: no emoji in the interface) ---------- */
 const ICON={
  today:'<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3"/><circle cx="8" cy="10.2" r="1.3" fill="currentColor" stroke="none"/>',
@@ -116,7 +118,7 @@ window.addEventListener("tabula:conflict",e=>{const d=e.detail||{},L=S[d.coll],o
   toastUndo(nm+" was also changed on another device. Kept your "+words+"; Undo keeps the other.",async()=>{const x=Array.isArray(S[d.coll])?S[d.coll].find(y=>y.id===d.id):null;if(!x)return;
     cs.forEach(c=>{if(c.theirs===undefined)delete x[c.field];else x[c.field]=c.theirs});upsertLocal(d.coll,x);await save(d.coll,x);render()})});
 async function del(c,id){try{await ref(c,id).delete()}catch(e){toast("Delete failed ("+(navigator.onLine===false?"no connection":"error")+")")}}
-function upsertLocal(c,obj){if(c==="items"){S._m=null;if(obj.colls===undefined)hydrateItem(obj)}if(c==="colls"||c==="tags")S._tc=null;if(!S[c])S[c]=[];if((c==="people"||c==="colls")){const ak="arch_"+c;S[ak]=(S[ak]||[]).filter(x=>x.id!==obj.id);if(obj.archivedAt){S[c]=S[c].filter(x=>x.id!==obj.id);S[ak].push(obj);return}}const a=S[c];const i=a.findIndex(x=>x.id===obj.id);if(i<0)a.push(obj);else a[i]=obj}
+function upsertLocal(c,obj){if(c==="items"){S._m=null;S._tlv=(S._tlv||0)+1;if(obj.colls===undefined)hydrateItem(obj)}if(c==="colls"||c==="tags")S._tc=null;if(!S[c])S[c]=[];if((c==="people"||c==="colls")){const ak="arch_"+c;S[ak]=(S[ak]||[]).filter(x=>x.id!==obj.id);if(obj.archivedAt){S[c]=S[c].filter(x=>x.id!==obj.id);S[ak].push(obj);return}}const a=S[c];const i=a.findIndex(x=>x.id===obj.id);if(i<0)a.push(obj);else a[i]=obj}
 async function saveItem(it){fixTime(it);if(!it.loggedAt&&!it.logged&&it.created&&Date.now()-it.created<60000)it.loggedAt=localIso();it.people=it.people||[];it.events=it.events||[];it.colls=it.colls||[];it.updated=Date.now();upsertLocal("items",it);await save("items",it);render()}
 function subscribe(){
   const timer=setTimeout(()=>{if(!S.ready){S.loadErr="Still waiting for the database… your data may be out of date.";render()}},10000);
@@ -723,12 +725,28 @@ function groupOf(list,group,key){
   else if(group==="carried")ks.sort().reverse();else ks.sort();
   return ks.map(k=>[k,sortItems(m.get(k),key)]);
 }
+/* Timeline layout (src/timeline.ts; docs/product/plan-person-timeline.md): coming up, a Today line, then the past by year and month.
+   On a person's page S.tlx[key] adds mentions (named but not linked) and their organization changes as milestones. */
+const TL_SCOPES=[["all","Everything"],["event","Events"],["note","Notes"],["task","Tasks"],["mention","Mentions"]];
+function tlShowRow(key,linked,mentions){const cur=(S.tlShow||{})[key]||"all",n=k=>k==="all"?linked.length+mentions.length:k==="mention"?mentions.length:linked.concat(mentions).filter(i=>i.kind===k).length;
+  return`<div class="seg" role="radiogroup" aria-label="Show">${TL_SCOPES.filter(([k])=>k==="all"||n(k)).map(([k,l])=>`<button data-act="tlshow" data-v="${k}" role="radio" aria-checked="${cur===k}" class="${cur===k?"on":""}">${l} <span class="c">${n(k)}</span></button>`).join("")}</div>`}
+function tlBody(list,key){
+  const x=(S.tlx||{})[key]||{},scope=(S.tlShow||{})[key]||"all",s=S.sorts[key]||{f:"date",d:1};
+  let items=list,men=x.mentions?applyFilters(x.mentions,key):[];
+  if(scope==="mention")items=[];else if(scope!=="all"){items=items.filter(i=>i.kind===scope);men=men.filter(i=>i.kind===scope)}
+  const r=TLN.buildTimeline(items,{today:today(),dayOf:i=>tday(i)||"",isOpen,order:s.d<0?"newest":"oldest",limit:((S.tlLim||{})[key])||60,mentions:men,milestones:scope==="all"?(x.milestones||[]):[]});
+  if(!r.rows.length)return`<p class="mute">Nothing matches.</p>`;
+  const when=e=>e.type==="milestone"?(e.prec==="year"?e.day.slice(0,4):shortDate(e.day)):e.item.datePrec&&e.item.datePrec!=="day"?dateLabel(e.item):e.day?shortDate(e.day):"";
+  const row=e=>{if(e.type==="year")return`<h3 class="tly">${esc(e.label)}</h3>`;if(e.type==="month")return`<div class="tlm">${esc(e.label)}</div>`;if(e.type==="today")return`<div class="tlnow"><span>Today</span></div>`;
+    if(e.type==="milestone")return`<div class="tle tlms"><span class="tld"></span><div class="tlt">${esc(when(e))}</div><div class="tlmt">${esc(e.text)}</div></div>`;
+    const i=e.item,k=i.kind||"task";
+    return`<div class="tle k-${esc(k)}${e.mention?" tlx":""}"><span class="tld"></span><div class="tlt">${esc(when(e))}${e.mention?` · Mentioned <button class="lnk tlln" data-act="tllink" data-id="${esc(i.id)}" title="Link to ${esc(x.name||"this person")}" aria-label="Link to ${esc(x.name||"this person")}">${ic("chain")}</button>`:""}</div>${itemRow(i,{showDate:0})}</div>`};
+  return`<div class="tlv" data-vk="${esc(key)}">${r.rows.map(row).join("")}${r.more?`<button class="lnk tlmore" data-act="tlmore">Show Earlier (${r.more})</button>`:""}</div>`}
 function itemsBody(list,mode,group,key){
-  if(!list.length)return`<p class="mute">Nothing matches.</p>`;
+  if(!list.length&&!(mode==="timeline"&&((S.tlx||{})[key]||{}).pid))return`<p class="mute">Nothing matches.</p>`;
   const gs=groupOf(list,group,key);
   if(mode==="cards"){const a=sortItems(list.slice(),key);return`<div class="cardgrid">${a.map(i=>`<div class="panel card" data-id="${esc(i.id)}">${keyThumb(i,"mkt")}<div class="mute dsm">${esc(({task:"Task",event:"Event",note:"Note"})[i.kind]||"")} · ${esc(dateLabel(i)||shortDate(tday(i)))}</div><b data-act="edit" style="cursor:pointer">${esc(safeTitle(i))}</b>${(i.people||[]).length?`<div class="mute dsm">${esc((i.people||[]).slice(0,4).map(pname).join(", "))}</div>`:""}</div>`).join("")}</div>`}
-  if(mode==="timeline"){const a=list.slice().sort((x,y)=>(x.date||"").localeCompare(y.date||"")),yrs=[...new Set(a.map(i=>(i.date||"").slice(0,4)))];
-    return`<div class="tlv">${yrs.map(y=>`<h3 class="t-body">${esc(y||"No date")}</h3>`+a.filter(i=>(i.date||"").slice(0,4)===y).map(i=>`<div class="tle"><span class="tld"></span><div class="mute dsm">${esc(isFuzzy(i)?dateLabel(i):(i.date?shortDate(i.date):""))}</div>${itemRow(i)}</div>`).join("")).join("")}</div>`}
+  if(mode==="timeline")return tlBody(list,key);
   if(mode==="board"){const g=group?gs:groupOf(list,"status",key);
     return`<div class="board">${g.map(([k,a])=>`<div class="col"><h3>${esc(groupLabel(k))} <span class="mute">${a.length}</span></h3>${a.map(i=>itemRow(i,{showDate:1})).join("")}</div>`).join("")}</div>`}
   if(mode==="table"){
@@ -3529,8 +3547,13 @@ function pageEntity(kind){
   if(kind==="person"){
     /* On your list / Waiting on them: open tasks on the Waiting for list that name this person are theirs to deliver */
     const sp=ATN.splitPersonTasks(V().filter(i=>i.kind==="task"),x.id),wid=new Set(sp.waitingOnThem.map(i=>i.id)),rest=items.filter(i=>!wid.has(i.id));
+    /* the page opens on the Timeline layout, newest first (owner, 2026-12-05); mentions and organization changes join the rail */
+    const key=kind+x.id;if(!S.modes[key])S.modes[key]="timeline";if(!S.sorts[key])S.sorts[key]={f:"date",d:-1};
+    const terms=nameTerms().filter(a=>a[1]===x.id).map(a=>a[0]).concat([x.name]);
+    const men=TLN.mentionsCached(x.id+"|"+S.items.length+"|"+(S._tlv||0)+"|"+terms.join(","),()=>TLN.findMentions(V().filter(i=>!i.sensitive&&!wid.has(i.id)),x.id,terms,i=>cleanTitle(i).t+" "+(i.detail||""))).filter(i=>!(i.people||[]).includes(x.id));
+    (S.tlx=S.tlx||{})[key]={pid:x.id,name:dispName(x),mentions:men,milestones:TLN.orgMilestones(orgsOf(x).map(o=>({name:o.name||(o.org&&((S.orgs||[]).find(g=>g.id===o.org)||{}).name)||"",role:o.role,rel:o.rel,start:o.start,end:o.end})))};
     if(wid.size)h+=`<div class="panel"><h2>Waiting on them <span class="c">${sp.waitingOnThem.length}</span><span class="sp"></span><button class="lnk" data-go="list:lwait">Waiting for</button></h2>${sp.waitingOnThem.map(i=>itemRow(i,{showDate:1})).join("")}</div><div class="sub">On your list</div>`;
-    h+=(tselOn()?tselBar(kind+x.id):"")+itemsView(rest,kind+x.id,"month");return h;
+    h+=(tselOn()?tselBar(key):"")+itemsView(rest,key,"month",S.modes[key]==="timeline"?{pre:tlShowRow(key,rest,men)}:undefined);return h;
   }
   h+=(tselOn()?tselBar(kind+x.id):"")+itemsView(items,kind+x.id,"month");return h;
 }
@@ -4286,6 +4309,9 @@ document.addEventListener("click",async e=>{
     case"showrange":{const v=el.dataset.v;S.range=v;if(v==="day"&&S.date!==today())location.hash="#day:"+today();else paintContent();break}
     case"tab":S.tabs[key]=el.dataset.v;paintContent();break;
     case"mode":S.modes[key]=el.dataset.v;paintContent();break;
+    case"tlshow":(S.tlShow=S.tlShow||{})[key]=el.dataset.v;paintContent();break;
+    case"tlmore":(S.tlLim=S.tlLim||{})[key]=(((S.tlLim||{})[key])||60)+200;paintContent();break;
+    case"tllink":{const t=S.items.find(i=>i.id===el.dataset.id),pid=((S.tlx||{})[key]||{}).pid;if(t&&pid&&!(t.people||[]).includes(pid)){t.people=[...(t.people||[]),pid];await saveItem(t);toastUndo("Linked to "+pname(pid)+".",async()=>{t.people=(t.people||[]).filter(p=>p!==pid);await saveItem(t)})}break}
     case"sortdir":{const s=S.sorts[key]||{f:"date",d:1};S.sorts[key]={f:s.f,d:-s.d};paintContent();break}
     case"cycle":if(it&&it.kind==="task"){if(it.status==="done")await reopenTask(it);else await completeTask(it)}break;
     case"undone":if(it)await reopenTask(it);break;

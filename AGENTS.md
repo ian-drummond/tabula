@@ -98,5 +98,7 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Anything draggable is marked with `DRAGA` in `app.js`, never `draggable="true"` by hand, and its drop code listens for the ordinary
   drag events, so it works by mouse and by touch (hold, then move) with one copy. On a phone the page itself scrolls: never make
   `body` or a wrapper its own scroll box, and never turn off overscroll (it kills pull to refresh).
+- The Timeline layout decides what goes on the rail and its order only in `src/timeline.ts` (`window.tabulaTimeline`, `TLN` in
+  `app.js`); `tlBody` in `app.js` only draws it.
 - Every list page (Tasks, Events, Collections, Captures, and any new one) uses the shared `.ctlp` panel: Show (the standard views, with counts), Filter (search and pills), View (group, sort, reverse), and standard `.it` rows. No card rows or one-off list styles for a list page.
 - Words: "process" is the AI reading a capture and proposing items ("Save and Process"); "sort" is only for ordering a list. See `docs/DESIGN.md` Copy.
