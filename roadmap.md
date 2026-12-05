@@ -62,6 +62,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 4. App Store distribution (Option B) or home-screen install (Option A, now built).
 
 ## 5. Verification backlog (things Claude cannot check itself)
+- Capture processing status (2026-12-05), on the iPhone: open Library › Captures; your Cabot Street dictation should read **Not processed** (under Waiting). Open it, tap **Process now**, and decide on the card. Also try a note's … menu › Process This Note. If a dictation fails again, tell Claude the reason the toast gives.
 - Documents (2026-12-03): drag a file from Drive's own list into the app, and drag a link from the address bar and from a page; the
   app reads `text/uri-list`, `text/x-moz-url` and `text/html`, but what Drive puts in its drag was not checked. If nothing is made,
   paste the address on Documents instead and tell Claude what happened.
