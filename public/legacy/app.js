@@ -44,6 +44,7 @@ const ICON={
  fwd:'<path d="M3 8h10M8.5 3.5 13 8l-4.5 4.5"/>',
  ask:'<path d="M3 3h10a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5H8.5l-3 2.5V11.5H3A1.5 1.5 0 0 1 1.5 10V4.5A1.5 1.5 0 0 1 3 3z"/>',
  chevd:'<path d="m4 6 4 4 4-4"/>',
+ chevl:'<path d="M10 2.5 4.5 8l5.5 5.5"/>',
  mic:'<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.6a4.5 4.5 0 0 0 9 0M8 12.1v2.1"/>'
 };
 Object.assign(ICON,{clip:'<path d="M12.6 7.6 8 12.2a3.1 3.1 0 0 1-4.4-4.4l5-5a2.1 2.1 0 0 1 3 3l-5 5a1 1 0 0 1-1.5-1.4l4.4-4.4"/>',chain:'<path d="M6.8 9.2a2.3 2.3 0 0 0 3.2 0l2.4-2.4a2.3 2.3 0 0 0-3.2-3.2l-.8.8M9.2 6.8a2.3 2.3 0 0 0-3.2 0L3.6 9.2a2.3 2.3 0 0 0 3.2 3.2l.8-.8"/>'});
@@ -3960,7 +3961,7 @@ function paintTop0(){
   /* Toolbar order (docs/DESIGN.md): back/forward, title, calendar range, More, New. Density lives in More. */
   {const c=document.getElementById("content");if(c){c.dataset.w=S.pw||"m";c.dataset.density=dens();c.dataset.dash=dash().small?"small":""}}
   const pw=S.pw||"m",dc=dens()==="compact";
-  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("back")}</button>`}<h1>${(S.view==="event"||S.view==="obj")&&itemById(S.arg)?kindTile(kindKey(itemById(S.arg)),"lg")+" ":""}${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edOn()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edOn()?`<button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Done</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
+  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("chevl")}</button>`}<h1>${(S.view==="event"||S.view==="obj")&&itemById(S.arg)?kindTile(kindKey(itemById(S.arg)),"lg")+" ":""}${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edOn()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edOn()?`<button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Done</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
@@ -4004,10 +4005,24 @@ function paintContent(){
   const st=window.scrollY;
   {const tb=document.getElementById("tabbar");if(tb)tb.innerHTML=tabBar()}
   c.innerHTML=(S.loadErr?`<p class="mute">${esc(S.loadErr)}</p>`:"")+(S.busy&&S.view!=="daily"&&S.view!=="coll"?`<p class="mute">⏳ ${esc(S.busy)}</p>`:"")+body;
+  iosTitle(c);
   if(arguments.length===0)window.scrollTo(0,st);
   const af=c.querySelector("[data-autofocus]");if(af&&!af.value)af.focus();
-  paintTop();paintInsp();
+  paintTop();paintInsp();iosScroll();
 }
+/* Phone, the iOS way (docs/DESIGN.md › Phone): a list or hub page opens with a large title at the top of the content; as it
+   scrolls under the bar, the bar's own small title fades in (body.lts) and the bar gets its hairline (body.scrl). The CSS shows
+   .ltitle only on a phone. Detail pages (an item, a person, a tag) keep the small title, as iOS does. */
+const LT_VIEWS=new Set(["daily","month","year","list","review","weekly","captures","more","people","events","colls","tags","images","search","archived","data","report","sweeps","cleanup"]);
+function iosTitle(c){
+  const on=LT_VIEWS.has(S.view)&&!edOn()&&!S.loadErr&&S.ready;document.body.classList.toggle("lt",on);if(!on)return;
+  const cal=["daily","month","year"].includes(S.view);
+  c.insertAdjacentHTML("afterbegin",`<h1 class="ltitle"${cal?' data-act="daysheet" role="button" tabindex="0" aria-label="Choose a day or view"':""}>${esc(pageTitle())}${cal?ic("chevd"):""}</h1>`)}
+function iosScroll(){const b=document.body,t=document.querySelector("#content>.ltitle"),top=document.getElementById("top");
+  b.classList.toggle("scrl",Math.max(window.scrollY,b.scrollTop)>2);
+  b.classList.toggle("lts",!!(t&&top&&t.getBoundingClientRect().bottom<=top.getBoundingClientRect().bottom+4))}
+/* on a phone the body is what scrolls (html and body clip sideways), so listen in the capture phase for any scroll */
+document.addEventListener("scroll",iosScroll,{passive:true,capture:true});
 loadTabs();loadPw();
 window.addEventListener("hashchange",route);
 document.addEventListener("focusout",()=>{if(S.dirty){setTimeout(()=>{if(!typing()&&S.dirty){S.dirty=false;render()}},80)}});
@@ -5660,8 +5675,10 @@ function pageCaptures(){
   if(!all.length)return h+`<p class="mute">Nothing yet. Notes the AI reads show up here, with what each became.</p>`;
   if(!arr.length)return h+`<p class="mute">No captures match.</p>`;
   const row=({k,st})=>{const tt=String(k.title||k.text||"").trim().split("\n")[0].slice(0,90),tm=k.at?new Date(k.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
-    const counts=CAP_CHIPS.filter(([key])=>st.c[key]).map(([key,e,wd])=>`<span title="${st.c[key]} ${wd}${st.c[key]===1?"":"s"}">${e} ${st.c[key]}</span>`).join("");
-    return`<div class="it crow cprow" ${k.legacy?`data-go="item:${esc(k.legacy)}"`:`data-act="opencap" data-id="${esc(k.id)}"`} role="button" tabindex="0"><span class="gl">${kindTile(st.kind,"sm")}</span><div class="mid"><div class="ttl">${esc(tt)}</div><div class="mute dsm">${[tm,k.type==="journal"?"long note":"",st.total?"":"nothing added"].filter(Boolean).map(esc).join(" · ")}${st.waiting?`${tm?" · ":""}<span class="cl-w">${st.waiting} waiting</span>`:""}</div></div><div class="rt mute dsm">${counts}</div></div>`};
+    /* like a Mail row: the first words with the time at the right, then one line in words saying what it became */
+    const when=F.group==="day"||!k.at?tm:shortDate(ymd(new Date(k.at)));
+    const made=CAP_CHIPS.filter(([key])=>st.c[key]).map(([key,,wd])=>st.c[key]+" "+(st.c[key]===1?wd:key==="person"?"people":wd+"s")).join(", ");
+    return`<div class="it crow cprow" ${k.legacy?`data-go="item:${esc(k.legacy)}"`:`data-act="opencap" data-id="${esc(k.id)}"`} role="button" tabindex="0"><span class="gl">${kindTile(st.kind,"sm")}</span><div class="mid"><div class="cpl"><span class="ttl">${esc(tt)}</span><span class="cpt">${esc(when)}</span></div><div class="cps">${st.waiting?`<span class="cl-w">${st.waiting} waiting</span>${made?" · ":""}`:""}${esc(made||"Nothing added")}${k.type==="journal"?" · long note":""}</div></div></div>`};
   const GK={day:x=>x.day?rel(x.day):"Earlier",month:x=>x.day?groupLabel(x.day.slice(0,7)):"Earlier",kind:x=>({event:"Events",task:"Tasks",note:"Notes"})[x.st.kind]||"Notes"};
   if(!F.group||!GK[F.group])return h+arr.map(row).join("");
   const m=new Map();arr.forEach(x=>{const g=GK[F.group](x);if(!m.has(g))m.set(g,[]);m.get(g).push(x)});

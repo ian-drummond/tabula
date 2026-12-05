@@ -1466,8 +1466,10 @@ select{border-radius:999px;box-shadow:none}
 .cprow:hover{background:var(--fill2)}
 .cprow .gl{width:auto;margin-top:0;cursor:inherit}
 .cprow .mid{flex:1;min-width:0}
-.cprow .ttl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cprow .rt{display:flex;gap:var(--s2);flex:none;white-space:nowrap}
+.cprow .cpl{display:flex;align-items:baseline;gap:var(--s2)}
+.cprow .ttl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cprow .cpt{flex:none;color:var(--ink2);font-size:var(--t-small)}
+.cprow .cps{color:var(--ink2);font-size:var(--t-small);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cl-w{color:var(--accent);font-weight:600}
 @media(max-width:600px){.cc-row{flex-wrap:wrap}.cc-a{width:100%;padding-left:calc(20px + var(--s3));padding-top:0}}
 /* a little motion, never more */
@@ -1476,6 +1478,122 @@ select{border-radius:999px;box-shadow:none}
 .menu.open,.pickmenu,.selmenu{animation:pop .14s var(--ease)}
 @keyframes pop{from{opacity:0;transform:translateY(-3px) scale(.98)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* ===== Phone: the iOS look (docs/DESIGN.md › Phone › Looks like an iPhone app). Same components and markup; on a phone they take
+   Apple's type sizes, large titles, chevron back, accent bar buttons, inset hairlines, segmented controls, a search field, a flat
+   frosted tab bar and Settings-style grouped rows. The Classic theme also takes Apple's system colours. Tokens only. ===== */
+.ltitle{display:none}
+@media (max-width:700px){
+ :root{--t-display:34px;--t-title:22px;--t-head:17px;--t-body:17px;--t-small:15px;--t-label:13px;--t-foot:12px;--lead:34px;--plain:var(--surface);--seg-on:var(--surface);--seg-sh:0 3px 8px var(--shade),0 0 0 .5px var(--sep);
+  --mag:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='4.6' fill='none' stroke='%238e8e93' stroke-width='1.7'/%3E%3Cpath d='m10.5 10.5 3.3 3.3' stroke='%238e8e93' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E");
+  --chevr:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 13'%3E%3Cpath d='M1.5 1.5 6.5 6.5l-5 5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+ /* Classic theme: Apple's system colours (grouped background, cells, labels, separators, fills, system blue) */
+ :root:not([data-palette=codex]):not([data-palette=dusk]){--canvas:#f2f2f7;--surface:#ffffff;--surface2:#f2f2f7;--sidebar:#f2f2f7;--ink:#000000;--ink2:rgba(60,60,67,.6);--ink3:rgba(60,60,67,.3);--sep:rgba(60,60,67,.29);--fill:rgba(118,118,128,.12);--fill2:rgba(118,118,128,.08);--accent:#007aff;--red:#ff3b30;--orange:#ff9500;--green:#34c759;--purple:#af52de;--teal:#30b0c7;--brown:#a2845e;--plain:#ffffff;--seg-on:#ffffff;--shade:rgba(0,0,0,.1)}
+ :root[data-theme=dark]:not([data-palette=codex]):not([data-palette=dusk]){--canvas:#000000;--surface:#1c1c1e;--surface2:#2c2c2e;--sidebar:#1c1c1e;--ink:#ffffff;--ink2:rgba(235,235,245,.6);--ink3:rgba(235,235,245,.3);--sep:rgba(84,84,88,.65);--fill:rgba(118,118,128,.24);--fill2:rgba(118,118,128,.16);--accent:#0a84ff;--red:#ff453a;--orange:#ff9f0a;--green:#30d158;--purple:#bf5af2;--teal:#40c8e0;--brown:#ac8e68;--plain:#000000;--seg-on:#636366;--shade:rgba(0,0,0,.3)}
+}
+@media (max-width:700px) and (prefers-color-scheme:dark){
+ :root:not([data-theme=light]):not([data-palette=codex]):not([data-palette=dusk]){--canvas:#000000;--surface:#1c1c1e;--surface2:#2c2c2e;--sidebar:#1c1c1e;--ink:#ffffff;--ink2:rgba(235,235,245,.6);--ink3:rgba(235,235,245,.3);--sep:rgba(84,84,88,.65);--fill:rgba(118,118,128,.24);--fill2:rgba(118,118,128,.16);--accent:#0a84ff;--red:#ff453a;--orange:#ff9f0a;--green:#30d158;--purple:#bf5af2;--teal:#40c8e0;--brown:#ac8e68;--plain:#000000;--seg-on:#636366;--shade:rgba(0,0,0,.3)}
+}
+@media (max-width:700px){
+ body{background:var(--plain)}
+ #main{--page:var(--plain)}
+ #main:has(.morepage){--page:var(--canvas)}
+ #content{padding:0 var(--s4) calc(96px + env(safe-area-inset-bottom))!important}
+ /* the navigation bar: 44 tall, chevron back and accent buttons, a hairline only once something scrolls under it */
+ #top{min-height:calc(44px + env(safe-area-inset-top));padding:env(safe-area-inset-top) var(--s1) 0;gap:0;border-bottom:.5px solid transparent;background:color-mix(in srgb,var(--page) 80%,transparent)}
+ body.scrl #top{border-bottom-color:var(--sep)}
+ /* frosted glass makes the bar the frame for anything fixed inside it, so the … menu would open at the top: no frost while it is open */
+ #top:has(.menu.open),#top:has(#mmenu.open){-webkit-backdrop-filter:none;backdrop-filter:none}
+ #mmenu.open>.mob,.menu.open>.mob{justify-content:flex-start}
+ #top h1{font-size:var(--t-head);font-weight:600;letter-spacing:-.01em;text-align:center;padding:0 var(--s1);transition:opacity .18s var(--ease)}
+ body.lt:not(.lts) #top h1{opacity:0}
+ body.lt:not(.lts) #top [data-act=daysheet]{visibility:hidden}
+ #top .tbi{width:var(--tap);height:var(--tap);color:var(--accent)}
+ #top .tbi:hover{background:none;color:var(--accent)}
+ #top .tbi svg{width:22px;height:22px}
+ #top .tbi.mob[data-act=back]{justify-content:start;width:36px}
+ #top .tbi.mob[data-act=back] svg{width:24px;height:24px;stroke-width:2}
+ #top .pri:not(.gen){background:none;box-shadow:none;color:var(--accent);font-weight:400;font-size:var(--t-body);padding:0 var(--s2);min-height:var(--tap)}
+ /* the large title: bold, at the top of the content; on Today it is also the button that opens the day sheet */
+ .ltitle{display:flex;align-items:center;gap:var(--s1);margin:var(--s1) 0 var(--s3);font:700 var(--t-display)/1.15 var(--font-ui);letter-spacing:.005em;color:var(--ink)}
+ .ltitle[data-act]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+ .ltitle .ic{width:22px;height:22px;color:var(--accent);stroke-width:2.2}
+ /* rows: 44 high at least, a hairline that starts where the text does, no line under the last one */
+ #content .it{border-bottom:0;padding-top:11px;padding-bottom:11px;min-height:var(--tap);background-image:linear-gradient(var(--sep),var(--sep));background-repeat:no-repeat;background-position:left var(--lead) bottom 0;background-size:calc(100% - var(--lead)) .5px}
+ #content .it:last-child{background-image:none}
+ #content .gt,#content .dh{margin:var(--s5) 0 var(--s1);padding:0;border:0;font-size:var(--t-head);font-weight:600}
+ #content .gt .c,#content .dh .c{color:var(--ink3);font-weight:400;font-size:var(--t-small)}
+ /* the standard views: a segmented control when there are four or fewer, small capsules that scroll sideways when more */
+ #content .ctlr.cshow .seg{gap:var(--s2);background:none;padding:0;scrollbar-width:none}
+ #content .ctlr.cshow .seg::-webkit-scrollbar{display:none}
+ #content .ctlr.cshow .ctlc>*:not(.seg),#content .ctlr.cshow .seg>*{flex:none;display:inline-flex;align-items:center;gap:var(--s1);height:32px;min-height:32px!important;padding:0 14px;border:0;border-radius:999px;background:var(--fill);box-shadow:none;color:var(--ink);font-size:var(--t-small);font-weight:500;white-space:nowrap}
+ #content .ctlr.cshow .ctlc>.on:not(.seg),#content .ctlr.cshow .seg>.on{background:var(--accent);color:var(--on-accent)}
+ #content .ctlr.cshow .seg>* .mute{color:var(--ink2);font-size:var(--t-label)}
+ #content .ctlr.cshow .seg>.on .mute{color:inherit;opacity:.75}
+ #content .ctlr.cshow .ctlc:has(>.seg>:last-child:nth-child(-n+4)){flex-wrap:wrap;row-gap:var(--s2);overflow:visible}
+ #content .ctlr.cshow .ctlc>.seg:has(>:last-child:nth-child(-n+4)){flex:1 1 100%}
+ #content .seg:not(.stepper):has(>:last-child:nth-child(-n+4)),.dsheet .seg,.capbox .capkind{width:100%;min-width:0;display:flex;gap:0;padding:2px;border-radius:var(--r2);background:var(--fill);box-shadow:none}
+ #content .seg:not(.stepper):has(>:last-child:nth-child(-n+4))>*,.dsheet .seg>*,.capbox .capkind>*{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:var(--s1);height:30px;min-height:30px!important;padding:0 var(--s1);border:0;border-radius:var(--r1);background:none;box-shadow:none;color:var(--ink);font-size:var(--t-label);font-weight:500;white-space:nowrap}
+ #content .seg:not(.stepper):has(>:last-child:nth-child(-n+4))>.on,.dsheet .seg>.on,.capbox .capkind>.on{background:var(--seg-on);color:var(--ink);box-shadow:var(--seg-sh)}
+ #content .seg:not(.stepper):has(>:last-child:nth-child(-n+4))>* .mute{color:var(--ink2);opacity:1}
+ /* search: a filled field with a magnifier, full width; Filter, View and Select are accent icons beside it */
+ #content .ctlh{gap:var(--s1);margin:var(--s3) 0 var(--s1)}
+ #content .ctlh:has(.ctlq) .sp{display:none}
+ #content .ctlh .ctlq,.morepage .mobq{flex:1;height:36px;min-height:36px;border:0;border-radius:var(--r3);background:var(--fill) var(--mag) 9px center/16px no-repeat;padding:0 var(--s2) 0 32px;box-shadow:none;color:var(--ink)}
+ #content .ctlh .ctlq::placeholder,.morepage .mobq::placeholder{color:var(--ink2)}
+ #content .ctlh .tbtn{width:36px;height:36px;min-height:36px;padding:0;justify-content:center;border-radius:50%;color:var(--accent)}
+ #content .ctlh .tbtn .ic{width:21px;height:21px}
+ #content .ctlh .tbtn.on{background:var(--accent-bg)}
+ /* the tab bar: frosted, flat, one hairline; New is an accent circle in line with the others (hold it to Ask) */
+ #bnav{background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border-top:.5px solid var(--sep);padding:2px 0 calc(2px + env(safe-area-inset-bottom))}
+ #bnav a{gap:2px;padding:5px 0 3px;font-size:var(--t-micro);font-weight:500;color:var(--ink2)}
+ #bnav a .i{height:28px;display:flex;align-items:center;justify-content:center;filter:none;opacity:1;line-height:1}
+ #bnav a .i .ic{width:26px;height:26px;stroke-width:1.5}
+ #bnav a.on{color:var(--accent);font-weight:500}
+ #bnav a.capb{color:var(--accent)}
+ #bnav a.capb .i{width:28px;height:28px;margin:0;border-radius:50%;background:var(--accent);color:var(--on-accent);box-shadow:none}
+ #bnav a.capb .i .ic{width:17px;height:17px;stroke-width:2.4}
+ #bnav .n{min-width:18px;height:18px;line-height:18px;padding:0 5px;margin-left:16px;margin-top:-1px;text-align:center;background:var(--red);color:var(--on-color);font-size:var(--t-label);font-weight:500}
+ /* More: Settings-style groups of rows on the grouped background, each with a coloured tile, a count and a chevron */
+ .morepage .mobq{margin:var(--s1) 0 var(--s2)}
+ .morepage .nav{display:flex;flex-direction:column}
+ .morepage .nav>a,.morepage .nav>.navb{min-height:var(--tap);gap:var(--s3);padding:0 var(--s4) 0 var(--s3);border:0;border-radius:0;background:linear-gradient(var(--sep),var(--sep)) left 54px bottom 0/calc(100% - 54px) .5px no-repeat var(--surface);font-size:var(--t-body);font-weight:400;color:var(--ink)}
+ .morepage .nav>a.on{background-color:var(--surface);color:var(--ink);font-weight:400}
+ .morepage .nav>a:not(:has(>svg)),.morepage .nav>.navb{padding-left:var(--s4);background-position:left var(--s4) bottom 0;background-size:calc(100% - var(--s4)) .5px}
+ .morepage .nav>:first-child,.morepage .nav>.gh+*{border-top-left-radius:var(--r3);border-top-right-radius:var(--r3)}
+ .morepage .nav>a:has(+.gh),.morepage .nav>a:has(+.sbhint),.morepage .nav>a:last-child,.morepage .nav>.navb:has(+.gh){border-bottom-left-radius:var(--r3);border-bottom-right-radius:var(--r3);background-image:none}
+ .morepage .nav>a>.lbl{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .morepage .nav>a>.n{color:var(--ink2);font-size:var(--t-body);background:none;padding:0}
+ .morepage .nav>a::after{content:"";flex:none;width:8px;height:13px;background:var(--ink3);-webkit-mask:var(--chevr) center/contain no-repeat;mask:var(--chevr) center/contain no-repeat}
+ .morepage .nav>a>svg.ic{flex:none;box-sizing:border-box;width:29px;height:29px;padding:6px;border-radius:var(--r1);background:var(--tc,var(--accent));color:var(--on-color);stroke-width:1.8}
+ .morepage .nav>a[href="#weekly"]{--tc:var(--purple)}
+ .morepage .nav>a[href="#list:today"]{--tc:var(--green)}
+ .morepage .nav>a[href="#list:lwait"]{--tc:var(--orange)}
+ .morepage .nav>a[href="#list:lsome"]{--tc:var(--teal)}
+ .morepage .nav>a[href="#list:all"]{--tc:var(--ink2)}
+ .morepage .nav>a[href="#list:notes"]{--tc:var(--orange)}
+ .morepage .nav>a[href="#list:documents"]{--tc:var(--teal)}
+ .morepage .nav>a[href="#events"]{--tc:var(--red)}
+ .morepage .nav>a[href="#tags"]{--tc:var(--purple)}
+ .morepage .nav>a[href="#images"]{--tc:var(--green)}
+ .morepage .nav>a[href="#captures"]{--tc:var(--brown)}
+ .morepage .gh{padding:var(--s5) var(--s4) var(--s2);margin:0;font-size:var(--t-label);font-weight:400;color:var(--ink2)}
+ .morepage .gh .ghl{font-size:var(--t-label);font-weight:400;color:var(--ink2)}
+ .morepage .sbhint{margin:0;padding:var(--s3) var(--s4);border-radius:var(--r3);background:var(--surface);font-size:var(--t-small)}
+ /* Today's chip row: ‹ › as one small capsule (the large title opens the day sheet, which has the date picker and the week
+    jumps), then Review and View as capsules */
+ body[data-view=daily] #content .pbar{gap:var(--s2);margin:0 0 var(--s3)}
+ body[data-view=daily] #content .stepm{display:inline-flex;align-items:center;gap:0;height:32px;padding:0;border-radius:999px;background:var(--fill);box-shadow:none}
+ body[data-view=daily] #content .stepm>button{width:40px;height:32px;min-height:32px!important;padding:0;border-radius:999px;background:none;box-shadow:none;color:var(--accent)}
+ body[data-view=daily] #content .stepm .ic{width:16px;height:16px;stroke-width:2.2}
+ body[data-view=daily] #content .stepm:has(.dpick)>button[data-n="7"],body[data-view=daily] #content .stepm:has(.dpick)>button[data-n="-7"],body[data-view=daily] #content .stepm .dpick{display:none}
+ body[data-view=daily] #content .stepm .drange{padding:0 var(--s1);font-size:var(--t-small);font-weight:500;white-space:nowrap}
+ body[data-view=daily] #content .pbar .tbtn{display:inline-flex;align-items:center;gap:var(--s1);height:32px;min-height:32px;padding:0 14px;border-radius:999px;background:var(--fill);color:var(--ink);font-size:var(--t-small);font-weight:500}
+ body[data-view=daily] #content .pbar .tbtn.on{background:var(--accent);color:var(--on-accent)}
+ body[data-view=daily] #content .pbar .tbtn .ic{width:16px;height:16px}
+ /* Captures: a Mail row, with a larger tile */
+ #content .cprow{--lead:42px;align-items:center}
+ #content .cprow .ktile{width:30px;height:30px;border-radius:var(--r2);font-size:var(--t-head)}
+}
 </style>
 </head>
 <body>
