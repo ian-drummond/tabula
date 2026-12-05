@@ -3,7 +3,8 @@
   - A finger moves a row sideways: the actions for that direction show behind it, the first at the edge. Let go past half of them
     and the row stays open on its buttons; a long swipe (more than half the row) runs the first action. Tap elsewhere or scroll to close.
   - On a desktop a two-finger trackpad swipe on a row does the same (as in Mail on a Mac); a click runs a shown button.
-  - Settings › Swipe Actions… chooses, for tasks, notes and events, and the Inbox, up to three actions a side; the first is the full swipe.
+  - Settings › Swipe Actions… chooses, for tasks, notes and events, the Inbox, People, Tags and Captures, up to three actions a side;
+    the first is the full swipe.
   Every action is also a button or a right-click / … menu item on the row, and runs through the same code (`window.tabulaRows.run`).
 */
 import { ACTIONS, DEFAULTS, MAX_PER_SIDE, ROW_KINDS, actionsFor, loadCfg, saveCfg, shownActions } from "./swipeActions";
@@ -16,7 +17,8 @@ const w = () => window as W;
 const icon = (n: string) => w().ic?.(n) || "";
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-const ROW_SEL = "#content .it.prow, #content .it[data-id], #content .ibcard";
+/* tasks, notes, events and Inbox rows; People (list cards), Library › Tags and Captures rows */
+const ROW_SEL = "#content .it.prow, #content .it[data-id], #content .ibcard, #content .pcard[data-go], #content .tgrow[data-tid], #content .cprow";
 const BTN = 74; // one button's width when a row is open
 const SKIP = "input, select, textarea, [contenteditable=true], .menu, .swtray";
 
@@ -193,6 +195,7 @@ export function installRowSwipes() {
 // ---------- Settings › Swipe Actions… ----------
 
 let kind: RowKind = "task";
+const PREVIEW: Record<RowKind, string> = { task: "A task", item: "A note or an event", inbox: "A suggestion in the Inbox", person: "A person", tag: "A tag", capture: "A capture" };
 const SIDES: [Side, string, string][] = [
   ["right", "Swipe right", "The actions show on the left; a long swipe does the first."],
   ["left", "Swipe left", "The actions show on the right; a long swipe does the first."],
@@ -205,14 +208,14 @@ function sheetHtml(cfg: SwipeCfg): string {
     const sel = (i: number) => `<select data-sw="pick" data-side="${s}" data-i="${i}" id="sw_${s}${i}" aria-label="${title}: ${SLOT[i]}"><option value="">None</option>${all.map((a) => `<option value="${a.id}" ${ids[i] === a.id ? "selected" : ""} ${ids.includes(a.id) && ids[i] !== a.id ? "disabled" : ""}>${esc(a.label)}</option>`).join("")}</select>`;
     const prev = shownActions(cfg, { kind, open: true, list: "none" }, s);
     return `<section class="swside"><h4>${title}</h4>
-      <div class="swprev swprev-${s}" style="--n:${Math.max(prev.length, 0)}" aria-hidden="true">${prev.length ? `<span class="swtray swtray-${s}">${trayHtml(prev)}</span>` : ""}<span class="swrow">${kind === "inbox" ? "A suggestion in the Inbox" : kind === "task" ? "A task" : "A note or an event"}</span></div>
+      <div class="swprev swprev-${s}" style="--n:${Math.max(prev.length, 0)}" aria-hidden="true">${prev.length ? `<span class="swtray swtray-${s}">${trayHtml(prev)}</span>` : ""}<span class="swrow">${PREVIEW[kind]}</span></div>
       <div class="f">${Array.from({ length: n }, (_, i) => `<label for="sw_${s}${i}">${SLOT[i]}</label>${sel(i)}`).join("")}</div>
       <p class="mute dsm">${help}</p></section>`;
   };
   return `<div class="row" style="gap:var(--s3)"><h3 style="margin:0;flex:1">Swipe Actions</h3><button type="button" class="tbi" data-sw="close" aria-label="Close">${icon("close")}</button></div>
   <label class="swon"><input type="checkbox" data-sw="on" ${on ? "checked" : ""}> Swipe on rows and pages on this device</label>
-  <p class="mute dsm">Swipe a row a little to show its buttons, or all the way to do the first one. On a Mac, swipe with two fingers on the trackpad. Every action is also in the row's … menu.</p>
-  <div class="seg" role="radiogroup" aria-label="Which rows">${ROW_KINDS.map(([k, l]) => `<button type="button" role="radio" data-sw="kind" data-v="${k}" aria-checked="${k === kind}" class="${k === kind ? "on" : ""}">${l}</button>`).join("")}</div>
+  <p class="mute dsm">Swipe a row a little to show its buttons, or all the way to do the first one. On a Mac, swipe with two fingers on the trackpad. Every action is also on the row, its … menu or its page.</p>
+  <div class="f"><label for="sw_kind">Rows</label><select id="sw_kind" data-sw="kind">${ROW_KINDS.map(([k, l]) => `<option value="${k}" ${k === kind ? "selected" : ""}>${l}</option>`).join("")}</select></div>
   ${on ? SIDES.map(side).join("") : ""}
   <div class="row"><button type="button" class="lnk" data-sw="reset">Restore Defaults</button><span class="sp"></span><button type="button" class="pri" data-sw="close">Done</button></div>`;
 }
@@ -228,11 +231,11 @@ export function openSwipeSettings() {
     if (!t) return;
     const a = t.dataset.sw;
     if (a === "close") { W.closeModal?.(); return; }
-    if (a === "kind") { kind = t.dataset.v as RowKind; paint(); return; }
     if (a === "reset") { const c = loadCfg(); c[kind] = { right: [...DEFAULTS[kind].right], left: [...DEFAULTS[kind].left] }; saveCfg(c); paint(); }
   };
   b.onchange = (e) => {
     const t = e.target as HTMLInputElement | HTMLSelectElement;
+    if (t.dataset.sw === "kind") { kind = t.value as RowKind; paint(); return; } // six kinds of rows: a list, where a segmented control would not fit a phone
     if (t.dataset.sw === "on") { try { localStorage.setItem("bj_swipe", (t as HTMLInputElement).checked ? "on" : "off"); } catch { /* keep as is */ } paint(); return; }
     if (t.dataset.sw !== "pick") return;
     const side = t.dataset.side as Side, c = loadCfg();

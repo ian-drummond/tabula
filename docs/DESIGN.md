@@ -145,10 +145,11 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   and Mail"). A short swipe slides the row and shows up to three coloured buttons on the side it uncovers, the first at the edge; let
   go past half of them and the row stays open on them (a tap elsewhere, a scroll or Esc closes it). A long swipe, past half the row
   and past the buttons, runs the first one: its button fills the gap as you cross the line. **Settings › Swipe Actions…** chooses,
-  for tasks, for notes and events, and for Inbox suggestions, the actions for swipe right and swipe left (Long swipe, Second, Third,
-  or None), with a preview row; follows the owner to every device (the on/off switch stays per device). Defaults keep the old behaviour: a task swipes right to Done (and Priority) and
+  for tasks, for notes and events, for Inbox suggestions, and for People, Tags and Captures rows (a Rows list, since six won't fit
+  a segmented control on a phone), the actions for swipe right and swipe left (Long swipe, Second, Third, or None), with a preview row; follows the owner to every device (the on/off switch stays per device). Defaults keep the old behaviour: a task swipes right to Done (and Priority) and
   left to Move On (and More); an Inbox suggestion right to Confirm, left to Dismiss, Snooze, Edit; a note or event right to Pin,
-  left to Archive and More. Actions that don't fit a row are left out (Done on a done task is Reopen, Priority on a starred one is
+  left to Archive and More; a person right to Pin, left to Open; a tag right to Pin, left to More and Rename; a capture right to
+  Process Again (Process Now when it failed; left out when the AI isn't available), left to Open. Actions that don't fit a row are left out (Done on a done task is Reopen, Priority on a starred one is
   Not Priority, Move On only on open tasks). Every action is also a button, the row's right-click menu (More opens it) or its …
   menu, and runs the same code (`window.tabulaRows.run` in `app.js`). Hold opens a task, or an Inbox row's … menu. On an Inbox row, a tap shows the quick fields
   (type, day, time, sphere) and the quote, which are hidden otherwise. Confirm, Edit and Dismiss are always visible buttons under
@@ -254,7 +255,9 @@ Added with the people, organization and sweep work. Same components, no new cont
      in green, Medium, Low in orange) at the right.
   2. **Why it's here:** the reason in one sentence (left out inside an entry's card, where it would only say "read from your
      entry").
-  3. **Source:** a chip ("Calendar: Gordon", "Email: Re: …", linking to it when there's a link) and "Found 2h ago".
+  3. **Source:** a chip ("Calendar: Gordon", "Email: Re: …", linking to it when there's a link) and "Found 2h ago". The chip is left
+     out when it would only repeat the reason ("From your capture" beside "Capture" or "Your entry"); a link or a name the reason
+     doesn't give keeps it (owner, 2026-12-05).
   4. The quote, in a tinted block.
   5. A **read-only summary** on a tinted strip: Due (with "guess", red when late, "Needs a date" when a task has none) or Day,
      Time, List, Sphere, People, Tags, Attached. **Edit details ▾** at its right opens the details under it: Title, Due or Day
@@ -494,7 +497,8 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
 ## Start and due
 
 - A task can have an optional **start date** (the task's When section: "+ Start Date" next to Due; empty, it stays hidden). An open
-  task with a start shows on every day from its start to its due day, on Today and in the week and list ranges.
+  task with a start shows on every day from its start to its due day, on Today and in the week and list ranges, in the Month
+  calendar's days, and in the Year page's month counts and open tasks (`spanDaysIn` in `src/dates.ts`).
 - So the days don't look alike, the row says **"Due Fri, Dec 11"** on the days before; on the due day the same words are orange
   (needs attention), and "Due today" when that day is today. After the due day it is Overdue, as any task.
 - Command: `set_start_date`.

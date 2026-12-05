@@ -49,14 +49,19 @@ function seed(): Record<string, Data[]> {
     ],
     colls: [{ id: "c1", name: "Garden" }, { id: "c2", name: "Reading" }, { id: "c3", name: "Summer trip" }, { id: "c4", name: "Camping" }],
     props: [
-      { id: "pr1", status: "pending", kind: "add", date: t, item: { kind: "task", text: "Order seeds for the garden", date: t, sphere: P }, reason: "From your capture", confidence: 0.8, srcType: "quick", src: { name: "Capture" } },
+      { id: "pr1", status: "pending", kind: "add", date: t, item: { kind: "task", text: "Order seeds for the garden", date: t, sphere: P }, reason: "From your capture", confidence: 0.8, srcType: "quick", src: { name: "Capture" }, capture: "k1" },
       { id: "pr2", status: "pending", kind: "add", date: t, item: { kind: "event", text: "Dentist", date: day(3), time: "10:00", sphere: P }, reason: "From your capture", confidence: 0.9, srcType: "quick", src: { name: "Capture" } },
       { id: "pr5", status: "pending", kind: "add", date: t, item: { kind: "event", text: "Case Sweeper", date: t, time: "14:30", sphere: G }, reason: "From calendar “Gordon”", sphereWhy: ["calendar name", "wording like your other items"], calName: "Gordon", confidence: 0.6, srcType: "calendar", src: { name: "Calendar", link: "https://example.com/event" } },
       { id: "pr6", status: "pending", kind: "add", date: day(3), item: { kind: "task", text: "Return the original paintings (bring to breakfast if Alex is there)", date: day(3), due: day(3), sphere: P }, dueGuess: true, reason: "From an email from Priya Shah: “Re: Folder shared with you”", tagPeople: ["Priya Shah", "Alex"], quote: "I’d say that you could return the originals for now as I work through my next steps.", confidence: 0.6, srcType: "gmail", src: { name: "Gmail", link: "https://example.com/mail" } },
       { id: "pr3", status: "rejected", kind: "add", date: day(-2), item: { kind: "task", text: "Something dismissed", date: day(-2), sphere: P } },
       { id: "pr4", status: "accepted", kind: "add", date: day(-2), item: { kind: "task", text: "Something confirmed", date: day(-2), sphere: P } },
     ],
-    caps: [], imgs: [], orgs: [{ id: "o1", name: "Gordon College", type: "College", created: now }], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }],
+    /* two quick captures for Library › Captures: one processed, one that failed (so Process Now and its swipe show) */
+    caps: [
+      { id: "k1", type: "quick", text: "Order seeds for the garden", title: "Order seeds", at: now - 3600e3, proc: { status: "ok", at: now - 3600e3, runs: 1 } },
+      { id: "k2", type: "quick", text: "Call the plumber about the kitchen tap on Monday", title: "Call the plumber", at: now - 600e3, proc: { status: "failed", at: now - 600e3, runs: 0, why: "the connection dropped" } },
+    ],
+    imgs: [], orgs: [{ id: "o1", name: "Gordon College", type: "College", created: now }], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }],
   };
 }
 
