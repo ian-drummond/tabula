@@ -74,6 +74,26 @@ jobs:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - name: Link the project
         run: supabase link --project-ref "$PROJECT_REF"
+      - name: Connect through the IPv4 pooler
+        # GitHub runners have no IPv6, so the direct database host can't be reached; the CLI then needs the project's
+        # connection pooler address in supabase/.temp/pooler-url. `link` doesn't always save it (run #4 failed with
+        # "IPv6 is not supported"), so fetch it here. Session mode (port 5432), which migrations need.
+        run: |
+          if [ -s supabase/.temp/pooler-url ]; then echo "Pooler address saved by link."; exit 0; fi
+          code=$(curl -sS -o pooler.json -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            "https://api.supabase.com/v1/projects/$PROJECT_REF/config/database/pooler")
+          if [ "$code" != 200 ]; then
+            echo "::error::Couldn't read the pooler address (HTTP $code). Make SUPABASE_ACCESS_TOKEN a classic token (supabase.com › Account › Access Tokens), or give it read access to database settings. Nothing was changed."
+            exit 1
+          fi
+          url=$(jq -r '[.[] | select(.database_type == "PRIMARY")][0].connection_string // empty' pooler.json)
+          rm -f pooler.json
+          if [ -z "$url" ]; then echo "::error::The project has no pooler address. Nothing was changed."; exit 1; fi
+          # Drop the password placeholder and use session mode.
+          url=$(printf '%s' "$url" | sed -E 's#:\[YOUR-PASSWORD\]@#@#; s#:6543/#:5432/#')
+          mkdir -p supabase/.temp
+          printf '%s' "$url" > supabase/.temp/pooler-url
+          echo "Pooler address saved (session mode)."
 
       - name: Migrations recorded in the live database
         run: supabase migration list --remote -p "$SUPABASE_DB_PASSWORD"
