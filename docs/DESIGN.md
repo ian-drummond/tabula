@@ -238,8 +238,33 @@ Added with the people, organization and sweep work. Same components, no new cont
   (`--k-*`; a hollow dot for a milestone): **Coming up** (future events and open tasks, soonest first), a **Today** line in the accent,
   then the past under year headings and quiet month labels, newest first (the sort button flips it). Entries are standard `.it` rows. On
   the desktop the date sits in a left gutter; on the phone it is a small line above the row. Mentions (named, not linked) are dimmed
-  with "Mentioned" and a chain icon that links them. Organization changes are one-line milestones with no actions. The Show row offers
-  Everything, Events, Notes, Tasks, Mentions with counts. Long histories show 60 past entries and **Show Earlier (N)**.
+  with "Mentioned" and a chain icon that links them. Organization changes are one-line milestones with no actions. Long histories
+  show 60 past entries and **Show Earlier (N)**.
+- **Lenses** (2026-12-05; `src/lens.ts`, `docs/product/plan-connected-views.md`). On a person, organization, tag or collection page
+  the Show row is the page's lenses, with counts: **Recent, Between Us** (people only)**, Highlights, Notes, By Sphere, Everything**,
+  with the owner's saved ones first. A lens is a saved setting of the ordinary controls (kinds, rules, group, layout) plus a
+  **Span** (Last 30 Days, Last 90 Days, This Year, All Time), a **Detail** level and how mentions show; choosing one sets those
+  controls, so Filter and View always say what the page is doing, and they can be changed from there. Span, Detail and Mentions are
+  pop-ups in the View row. What is coming up is kept whatever the span. A person's page opens on Recent; the other pages keep their
+  own layout until a lens is picked. Under the lenses one line of small quiet **suggested chips** (`.lfc`) lists what most often
+  appears on the items shown (collections, spheres, other people, kinds) with counts; a tap adds it as a rule, which then shows as
+  a removable filter chip like any other. Never add a second row of scopes or a page-specific filter bar; a new way to look at a
+  page is a lens.
+- **Digest** (2026-12-05; `src/digest.ts`) is a Detail level of the Timeline layout: Everything (every row), **Digest**, or
+  **Highlights**. Digest folds routine into one line each, by rule and with no AI: three or more of the same thing in a month
+  ("Soccer practice · 9 times", two in a week), finished tasks ("5 tasks done"), mentions, and a multi-day event with what happened
+  during it. This week and last week are shown by week, the rest of the year by month, and a busy earlier year is one line ("122
+  other things · mostly Soccer practice") under its highlights. Highlights (main events, starred notes and events, milestones)
+  never fold. A folded line is a quiet button on the rail with a chevron and a hollow dot in the kind's colour; it opens in place
+  to standard rows, indented one step. One counted summary line sits above the rail (since when, what is next, open tasks, where
+  most of it sits). Nothing is ever hidden without a line that says how much and opens it. A thing that recurs through a year
+  but too thinly to fold in any month is one line under **Through the year**, above the months.
+- **The lens menu** (… at the end of the Show row; on a phone it stays in reach while the lenses scroll under it) holds
+  **Describe a View…**, **Save as a Lens…** (with Save Changes, Rename or Move and Delete for a saved lens) and **Groupings…**.
+  Each opens the standard sheet. Save as a Lens asks for a name, where to use it (only this page, pages a rule picks, every page
+  of the kind) and whether those pages open on it. Describe a View is one text box; the result is applied as a temporary lens
+  named for what was asked, to check before saving. Groupings lists saved and suggested groups with a tick each. The AI answers
+  with settings or groups only, never with text shown on the page, and never runs when a page opens.
 - **Rare actions for an object live in the More (…) menu**, not on the page: Find More About This… on person,
   organization, event and collection pages; Set Type…, Add a Group of People…, Rename… and Don't Track on organization
   pages. A type shows as a chip next to the name. In people review, Merge, Look Up in Google, Don't Track and Archive are in

@@ -374,6 +374,15 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 .tlv .tlx>.it{opacity:.7}.tlv .tlms .tld{background:var(--bg);box-shadow:0 0 0 1.5px var(--ink3)}.tlv .tlmt{font-size:var(--t-small);color:var(--ink2);padding:var(--s1) 0 var(--s2)}
 .tlv .tlnow{display:flex;align-items:center;gap:var(--s2);margin:var(--s4) 0 var(--s2) calc(-1*var(--s5));font-size:var(--t-label);font-weight:700;color:var(--accent)}.tlv .tlnow::after{content:"";flex:1;height:1px;background:var(--accent)}
 .tlv .tlmore{margin:var(--s3) 0}
+/* Digest (src/digest.ts): a folded line on the rail is a button that opens its rows in place; its dot is hollow, in the kind's colour.
+   The lenses sit in the Show row and the suggested chips in a Narrow row (src/lens.ts). */
+.tlv .dgb{display:flex;align-items:baseline;gap:var(--s2);flex-wrap:wrap;width:100%;text-align:left;background:none;border:0;box-shadow:none;border-radius:var(--r2);padding:var(--s2) var(--s1);margin:0;color:var(--ink);font:inherit;font-size:var(--t-body);font-weight:400;cursor:pointer;min-height:0}
+.tlv .dgb:hover{background:var(--fill)}.tlv .dgb .ic{align-self:center;color:var(--ink3);flex:none}
+.tlv .dgt{font-weight:500}.tlv .dgm{color:var(--ink3);font-size:var(--t-small)}
+.tlv .dgf .tld{background:var(--bg);box-shadow:0 0 0 1.5px var(--k-c,var(--ink3))}
+.tlv .dgsub{margin-left:var(--s4)}
+.dgs{color:var(--ink2);font-size:var(--t-small);margin:var(--s2) 0 0}
+.lensch{display:flex;flex-wrap:wrap;gap:var(--s1);align-items:center;margin:var(--s1) 0 var(--s2)}.lfc{display:inline-flex;align-items:center;gap:var(--s1);padding:0 var(--s2);border-radius:var(--r1);background:var(--fill2);box-shadow:inset 0 0 0 var(--bw) var(--edge);font-size:var(--t-label);line-height:1.75;color:var(--ink2);cursor:pointer;white-space:nowrap}.lfc:hover{color:var(--ink)}.lnw{display:inline-flex;align-items:center;gap:var(--s2);white-space:nowrap}.lfc .c{color:var(--ink3)}
 @media(min-width:701px){.tlv .tle{display:grid;grid-template-columns:8em minmax(0,1fr);column-gap:var(--s3);align-items:start}.tlv .tle>.tlt{padding-top:var(--s3)}.tlv .tlms>.tlmt{padding-top:var(--s3)}}
 .prow{align-items:center;flex-wrap:wrap}.prow>input[type=checkbox]{flex:none}.prow .mid{flex:1 1 260px}.prow .pq{flex:0 1 auto}.prow .pact{display:flex;gap:var(--s1);align-items:center;flex:none}.prow .pedit-b{display:none}.prow .pq select,.prow .pq input{font-size:var(--t-small);border:0;background:transparent;box-shadow:none;color:var(--mute);padding:0 var(--s1);width:auto;min-width:0}.prow .pq input[type=date]{width:8.5em}.prow .pq input[data-f=time]{width:5.5em}.prow .pq select:hover,.prow .pq input:hover{color:var(--ink);text-decoration:underline}.sphsel{border:1px solid var(--sep);border-radius:999px;font-size:var(--t-label);padding:0 var(--s2);background:var(--surface2);max-width:100%;width:auto}.ctlp[data-vk=daily]{margin:0}.ctlp[data-vk=daily]>.ctlh{display:none}.ctlp[data-vk=daily]:not(.fopen):not(.vopen):not(.mopen){display:none}.prow.hl{background:var(--accent-bg);border-radius:var(--r3)}
 /* Inbox (2026-12-02): an entry's card holds the owner's words once and what the AI made of it; each proposal is a title, one
@@ -1609,6 +1618,8 @@ select{border-radius:999px;box-shadow:none}
  #content .ctlr.cshow .seg>.on .mute{color:inherit;opacity:.75}
  #content .ctlr.cshow .ctlc:has(>.seg>:last-child:nth-child(-n+4)){flex-wrap:wrap;row-gap:var(--s2);overflow:visible}
  #content .ctlr.cshow .ctlc>.seg:has(>:last-child:nth-child(-n+4)){flex:1 1 100%}
+ /* the lens menu stays in reach at the end of the row while the lenses scroll under it */
+ #content .ctlr.cshow .ctlc>.lensm{position:sticky;right:0;background-color:var(--page);background-image:linear-gradient(var(--fill),var(--fill));box-shadow:calc(-1*var(--s2)) 0 0 var(--page)}
  #content .seg:not(.stepper):has(>:last-child:nth-child(-n+4)),.dsheet .seg,.capbox .capkind{width:100%;min-width:0;display:flex;gap:0;padding:2px;border-radius:var(--r2);background:var(--fill);box-shadow:none}
  #content .seg:not(.stepper):has(>:last-child:nth-child(-n+4))>*,.dsheet .seg>*,.capbox .capkind>*{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:var(--s1);height:30px;min-height:30px!important;padding:0 var(--s1);border:0;border-radius:var(--r1);background:none;box-shadow:none;color:var(--ink);font-size:var(--t-label);font-weight:500;white-space:nowrap}
  #content .seg:not(.stepper):has(>:last-child:nth-child(-n+4))>.on,.dsheet .seg>.on,.capbox .capkind>.on{background:var(--seg-on);color:var(--ink);box-shadow:var(--seg-sh)}
