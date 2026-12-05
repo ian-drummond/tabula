@@ -75,9 +75,29 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 - **Layers** come from tokens, bottom to top: `--z-in --z-bulk --z-sticky --z-pop --z-float --z-bar --z-drawer --z-scrim
   --z-panel --z-sheet --z-toast --z-card --z-over --z-top`. A literal `z-index` is a bug (`npm run check:design` fails).
   Sheets and menus are always above the tab bar and the side panel; opening one closes the side panel.
+- **Looks like an iPhone app** (owner, 2026-12-05: "make it and the whole mobile app look like an Apple app"). The phone layer at the
+  end of the stylesheet restyles the same markup the iOS way:
+  - **Type** follows iOS: 17 body, 15 secondary, 13 labels, 12 footnote, 34 large title (the `--t-*` tokens take these values under
+    700 px). Tab-bar labels use `--t-micro`.
+  - **Colour:** the Classic theme takes Apple's system colours on a phone: grouped background `#f2f2f7` / black, cells white /
+    `#1c1c1e`, labels black or white with 60% and 30% secondary and tertiary, hairline separators, system blue. List pages sit on the
+    plain background (`--plain`: white or black). Codex and Dusk keep their own colours and take only the layout.
+  - **Navigation bar:** 44 tall, a chevron back button and accent icon buttons, a page-specific New as accent text, no fill. List and
+    hub pages (Today, Tasks, Inbox, Captures, More, People, Events, Tags…) open with a **large title** at the top of the content; when
+    it scrolls under the bar, the bar's small title fades in and the bar gets its hairline. On Today the large title is also the button
+    that opens the day sheet. Detail pages (an item, a person, a tag) keep the small centred title.
+  - **Rows:** at least 44 high, a 0.5 px hairline that starts where the text starts (`--lead`), none under the last row. Group headings
+    are 17 semibold with a grey count.
+  - **Choices:** four or fewer options are one **segmented control** (grey track, raised white or grey thumb), full width; five or more
+    are small capsules that scroll sideways, the chosen one filled with the accent. Today's chip row is ‹ › as one capsule (the week
+    jumps and date picker are in the day sheet), then Review and View.
+  - **Search** is a filled, rounded field with a magnifier, as wide as the row allows; Filter, View and Select are accent icons beside it.
+  - **Tab bar:** frosted glass with one hairline; New is an accent circle in line with the other tabs, not raised; badges are red.
+  - **More** looks like Settings: rounded groups of rows on the grouped background, each with a coloured icon tile, a grey count and a
+    chevron.
 - **Tab bar:** Today, Tasks, New (centre), Inbox, More. **More opens a page** listing what the sidebar lists (search, Review,
   Lists, Library, Views, Settings) as full-width rows. Pinning is by the … menus on a phone (no drag). There is no side drawer on a phone.
-- **Top bar:** title, then … (and Ask, once built). The generic New is hidden: the tab bar's New does the same. Page-specific
+- **Top bar:** back (a chevron) or nothing, title (small; the large title sits in the content, see above), then Ask and …. The generic New is hidden: the tab bar's New does the same. Page-specific
   ones (New person, New collection, Add images) stay.
 - **The sheet:** every dialog rises from the bottom with a grab handle; Capture fills the screen. Menus (…, item menus) are
   sheets too: full width at the bottom over a scrim, rows at least 44 tall; a tap outside only closes them.
@@ -125,11 +145,12 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   the card shows it as a quiet dropdown beside the day and people, changeable there (it also changes the item once added). Changing it marks
   it as chosen, so later guesses leave it alone.
 - **Library › Captures** (sidebar, under Images; also on the phone's More page; `#captures`) is a standard list page, built like Tasks, Events
-  and Collections: a subtitle line, then the standard panel with **Show** (All, Waiting, Today, This week, each with a count), **Filter**
+  and Collections (on a phone: a segmented control for the four views, a search field, Mail-style rows): a subtitle line, then the standard panel with **Show** (All, Waiting, Today, This week, each with a count), **Filter**
   (search, Made: event, task, note, change, person, organization; Length: quick line or long note) and **View** (Group by day, month or
   what it was; Sort newest, oldest or most items; reverse), with Filter and View opening from the panel's buttons and active filters
-  as chips. Rows are standard list rows, not cards: a small kind tile (a long note is 📝, a quick line is the kind it was read as), the
-  first words, one quiet line (time, "long note", "N waiting") and the counts at the right (🗓️ 2 ✅ 2 📝 1 🔁 1 👤 3 🏢 2). A click opens the From your note card over the page; closing it
+  as chips. Rows are standard list rows, not cards, read like Mail: a kind tile (a long note is 📝, a quick line is the kind it was read
+  as), the first words with the time at the right (the date when not grouped by day), then one line in words: "N waiting" in the
+  accent, then what it became ("2 events, 2 tasks, 1 note, 3 people") and "long note". A click opens the From your note card over the page; closing it
   returns to the list. Long notes captured before captures had their own record appear too, read-only, found from the Journal note
   and the items whose `parent` is that note; a click opens the note, and the counts cover events, tasks and notes only. The capture sheet's **History** link goes to this page. People and organizations found are kept on the capture record (`cap.found`) until decided.
 - "Journal" exists only as a collection. Never call a capture, entry, note or source a journal in the interface.
@@ -551,8 +572,11 @@ All defined at the top of the stylesheet in `index.html`. Components use tokens 
   uses `--on-accent`, never `#fff`. A literal colour may only appear as the value of a token. The exceptions are
   colours computed from data: sphere colours and avatar colours.
 - **Type:** UI font is the system font. Sizes: 30 display (full-page titles), 22 title, 17 heading, 15 body,
-  13 secondary, 12 label, 11.5 footnote, 10 micro (avatar initials only): `--t-display --t-title --t-head --t-body
-  --t-small --t-label --t-foot --t-micro`, plus `--t-brand` (28, the logo wordmark only). Classes `.t-title
+  13 secondary, 12 label, 11.5 footnote, 10 micro (avatar initials and the phone's tab-bar labels only): `--t-display --t-title --t-head --t-body
+  --t-small --t-label --t-foot --t-micro`, plus `--t-brand` (28, the logo wordmark only). On a phone the same tokens take iOS
+  values: 34, 22, 17, 17, 15, 13, 12 (see Phone › Looks like an iPhone app). Phone-only tokens: `--plain` (the plain list
+  background), `--lead` (where a row's hairline starts), `--seg-on --seg-sh` (the segmented control's thumb), `--mag` and `--chevr`
+  (the search magnifier and the row chevron, drawn marks like `--chev`). Classes `.t-title
   .t-head .t-body .t-small .t-foot` apply them in markup.
   The only literal size is 16px on phone form fields, which stops iOS zooming in. Weights 400, 500, 600, 700
   only. No all-caps labels.

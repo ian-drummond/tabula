@@ -12,6 +12,9 @@ Remove a line when fixed.
 - A failed save is retried once, then the screen reloads that record.
 - The priority cap and the Inbox "new since you looked" count are kept per device: on a fresh device the Inbox tile starts at "Nothing
   new since you looked" even when entries are waiting (the total still shows).
+- Phone (iOS look): row hairlines start at one fixed indent (`--lead`), so on rows with a wide left column (event times) the line
+  starts before the text. Sheets and dialogs keep their own headers (no centred title with Cancel / Done yet). The Inbox and Today
+  cards are not yet inset-grouped. Only the Classic theme takes Apple's colours.
 - No Export This View on a phone yet. The Timeline layout shows a week-long task only on its last day.
 - The hover bar on a row covers the right-hand due pill; it carries its own copy of the pill to click.
 - Offline: the app's own files and new captures work without a connection; the data itself does not load offline yet.
