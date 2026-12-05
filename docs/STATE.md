@@ -4,7 +4,12 @@ The one living status file. Rewrite at the end of every session that changes cod
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
-- **Built 2026-12-05, newest (owner: "make the type clearer on From your note… when I tapped Accept all nothing happened, so I tapped it
+- **Built 2026-12-05, newest (owner: "too spaced out… be more strategic in what is shown", phone first, then the desktop):** on the
+  phone, Needs your attention is one row of tiles (count over name), each Today event is one line (time, title, whose, a sphere dot), and
+  an Inbox card's quick fields run on as one paragraph; on every screen an Inbox card's reason is one line. Today's first screen now
+  shows the attention tiles and all three events where it showed the tiles only. CSS only. Checked in demo mode on an emulated
+  iPhone 13 and at 1440×900. Not checked: a real iPhone, Safari's line clamp. Left (roadmap §3): the Inbox action row, task row wrapping.
+- **Built 2026-12-05, earlier (owner: "make the type clearer on From your note… when I tapped Accept all nothing happened, so I tapped it
   three or four times… every tap should show something is happening, disable the button, a little toast; a countdown or filling wheel
   for anything over a second"):** every tap app-wide dims at once; a tap that starts a save, delete or AI call locks its control with a
   small ring until the work ends (repeat taps are ignored); slow work shows a progress pill at the top with a filling ring, Saving… /
