@@ -56,6 +56,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   `applyFilters`, so Select, Export and saved views all agree.
 - The owner runs nothing on their Mac. Anything they must do is a browser step (Supabase dashboard, GitHub settings or Actions);
   deploys go through GitHub Actions.
+- A setting that should follow the owner to every device is listed in `SYNCED_KEYS` in `src/prefs.ts` and changed only through
+  `PREF.set` in `app.js` (`setPref` in `src/`); it is still read from localStorage. Appearance and layout choices stay per device.
 - Records are written only through `save()` (`db.doc().set` in `src/platform.ts`), which checks the version and merges edits
   from another device. Never write to the `records` table another way from the app.
 - Items are written only through `save("items", …)`: it stores them without `colls` (the collections live in `tags`), and

@@ -2,6 +2,11 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-05.
 
 ## Where we are
+- **Built 2026-12-05, newest (owner: yes to syncing the device-only settings):** the priority cap, the Inbox "new since you looked"
+  time, Today's block layout, Leave in Needs a look and Settings › Swipe Actions now follow the owner across devices, through one
+  record `meta/prefs` (`src/prefs.ts`; the later change wins per setting). A change on one device arrives live on the other and
+  redraws. Existing per-device values are offered once, and the first device to sync wins where two disagree. Checked: unit tests
+  with two stand-in devices; demo mode loads and saves locally. Not checked: two real devices on the live app.
 - **Built 2026-12-05, newest (owner: "every object should have a fairly short descriptive title… move the main content to the
   description field… I don't see a processed or not tag on captures"):** the AI now gives every task, event and note a 2 to 8 word
   title (tasks start with their verb; a note on several topics reads "Note about A, B and C") with the full wording in the body; a
