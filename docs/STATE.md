@@ -7,10 +7,10 @@ The one living status file. Rewrite at the end of every session that changes cod
 - **Changed 2026-12-05 (owner: finish the rename):** exports no longer say Tabula: the backup file's label is `second-thoughts-backup` and Markdown headers use `second-thoughts:`. Older backups still import. No visible "Tabula" is left in the app; the deliberate internal leftovers are listed in `docs/decisions.md`.
 - **Fixed 2026-12-05 (owner: clicking an event opened an empty page saying "Tag not found"):** since the tag pages went in
   (2026-12-02), a person's or an event's full page was sent to the tag page. Both open again. Checked in demo mode.
-- **Landed 2026-12-05 (phone test fixes from 2026-12-03):** previous and next day arrows in the phone Today top bar; live-sync
+- **Landed 2026-12-05 (phone test fixes from 2026-12-03):** live-sync
   redraws (`bgRender`) wait while a finger is down or a dropdown is open; dictation keeps the screen awake, resumes after a lock and
   blocks Shake to Undo (`makeDictation` in `src/platform.ts`); People › Select › More › Merge… with Undo, and same-name records
-  under Possible duplicates. The capture result sheet from that round was left out (the From your note card covers it). Checked in
+  under Possible duplicates. When auto-confirm adds everything from a capture, an Added N items sheet lists it (`addedSheet`) instead of a toast. Checked in
   demo mode at phone size; not on a real phone.
 - **Built 2026-12-05, newest (owner: "reapply the notion of apple app to the desktop version"):** a macOS layer for the desktop:
   Finder-style sidebar, quiet toolbar, list pages without the boxed panel (scope bar, filled search, inset hairlines), People as rows,

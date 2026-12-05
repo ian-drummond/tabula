@@ -62,7 +62,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 4. App Store distribution (Option B) or home-screen install (Option A, now built).
 
 ## 5. Verification backlog (things Claude cannot check itself)
-- Phone test fixes (2026-12-03, landed 2026-12-05): Today on the phone has previous and next day arrows in the top bar; Notes and
+- Phone test fixes (2026-12-03, landed 2026-12-05): with auto-confirm on, capture two things the AI is sure of and check the Added sheet; Notes and
   People filter dropdowns keep working after more than one tap; People › Select two people › More › Merge… and Undo; two records
   with the same name show under Possible duplicates; dictate with the screen kept awake, then lock and unlock (expect a message or
   a resume, not lost text), and shake the phone while dictating.

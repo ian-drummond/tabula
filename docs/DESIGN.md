@@ -97,8 +97,6 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 - **Layers** come from tokens, bottom to top: `--z-in --z-bulk --z-sticky --z-pop --z-float --z-bar --z-drawer --z-scrim
   --z-panel --z-sheet --z-toast --z-card --z-over --z-top`. A literal `z-index` is a bug (`npm run check:design` fails).
   Sheets and menus are always above the tab bar and the side panel; opening one closes the side panel.
-- **Today's top bar** on a phone carries previous-day and next-day chevrons beside the title (the day bar's twins, which are
-  hidden on a phone), then the Go to chevron.
 - **Looks like an iPhone app** (owner, 2026-12-05: "make it and the whole mobile app look like an Apple app"). The phone layer at the
   end of the stylesheet restyles the same markup the iOS way:
   - **Type** follows iOS: 17 body, 15 secondary, 13 labels, 12 footnote, 34 large title (the `--t-*` tokens take these values under
@@ -187,6 +185,9 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   returns to the list. Long notes captured before captures had their own record appear too, read-only, found from the Journal note
   and the items whose `parent` is that note; a click opens the note, and the counts cover events, tasks and notes only. The capture sheet's **History** link goes to this page. People and organizations found are kept on the capture record (`cap.found`) until decided.
 - "Journal" exists only as a collection. Never call a capture, entry, note or source a journal in the interface.
+
+- **When everything was added without asking** (auto-confirm), the From your note card has nothing to ask, so an **Added N items**
+  sheet lists what was made (kind and day under each title; a tap opens it). Done is the one primary button; Undo All is a text link.
 
 ## Quiet counts
 

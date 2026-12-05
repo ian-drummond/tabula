@@ -1073,6 +1073,17 @@ function addedToast(pids){const ps=pids.map(id=>S.props.find(x=>x.id===id)).filt
   const one=its[0],where=one.kind==="task"?(tday(one)===today()?" to Today":" for "+shortDate(tday(one))):one.kind==="event"?" on "+shortDate(one.date):"";
   const m=its.length===1?"Added "+(one.kind==="note"?"a note":"a"+(one.kind==="event"?"n event":" task"))+where+": "+String(one.text).slice(0,60):"Added "+its.length+" items";
   toastUndo(m,async()=>{for(const p of ps)await undoAuto(p.id,1);toast("Undone.")},()=>openItem(one.id))}
+/* Everything in a capture was added without asking (auto-confirm), so the From your note card does not open: list what was made,
+   so nothing has to be hunted for (owner, 2026-12-03 and 2026-12-05). Done is the one primary button; Undo All is a text link. */
+function addedSheet(pids,lead){const ps=pids.map(id=>S.props.find(x=>x.id===id)).filter(Boolean),its=ps.map(p=>itemById(p.createdId)).filter(Boolean);if(!its.length)return;
+  {const t=document.getElementById("toast");if(t)t.style.display="none"}
+  const kw={task:"Task",event:"Event",note:"Note"},when=x=>x.kind==="task"?(tday(x)?"Due "+shortDate(tday(x)):""):x.date?shortDate(x.date)+(x.time&&x.kind==="event"?" · "+x.time:""):"";
+  openModal(`<h3 style="margin-top:0">Added ${its.length===1?"1 item":its.length+" items"}</h3>${lead?`<p class="mute dsm">${esc(lead)}</p>`:""}
+  <div id="as_l" style="max-height:50vh;overflow:auto">${its.map(x=>`<div class="mlr" data-id="${esc(x.id)}" style="cursor:pointer"><span class="ttl">${esc(String(x.text||"Untitled").slice(0,120))}</span><div class="mute dsm">${kw[x.kind]||"Item"}${when(x)?" · "+esc(when(x)):""}</div></div>`).join("")}</div>
+  <div class="row"><button class="pri" id="as_ok">Done</button><span class="sp"></span><button class="lnk" id="as_undo">Undo All</button></div>`);
+  g("as_ok").onclick=closeModal;
+  g("as_l").onclick=e=>{const r=e.target.closest("[data-id]");if(!r)return;closeModal();openItem(r.dataset.id)};
+  g("as_undo").onclick=async()=>{closeModal();for(const p of ps)await undoAuto(p.id,1);toast("Undone.");render()}}
 /* the AI reads a capture again (optionally with the owner's correction) and replaces its pending proposals */
 async function reviseCapture(capId,fix,o){
   o=o||{};const cap=(S.caps||[]).find(k=>k.id===capId);if(!cap||!S.sample){if(!o.quiet)toast("AI is not available here.");return}
@@ -3996,7 +4007,7 @@ function paintTop0(){
   /* Toolbar order (docs/DESIGN.md): back/forward, title, calendar range, More, New. Density lives in More. */
   {const c=document.getElementById("content");if(c){c.dataset.w=S.pw||"m";c.dataset.density=dens();c.dataset.dash=dash().small?"small":""}}
   const pw=S.pw||"m",dc=dens()==="compact";
-  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("chevl")}</button>`}<h1>${(S.view==="event"||S.view==="obj")&&itemById(S.arg)?kindTile(kindKey(itemById(S.arg)),"lg")+" ":""}${esc(pageTitle())}</h1>${S.view==="daily"&&S.range==="day"?`<button class="tbi mob" data-act="day" data-n="-1" title="Previous day" aria-label="Previous day">${ic("chev","flip")}</button><button class="tbi mob" data-act="day" data-n="1" title="Next day" aria-label="Next day">${ic("chev")}</button>`:""}${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edOn()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edOn()?`<button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Done</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
+  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("chevl")}</button>`}<h1>${(S.view==="event"||S.view==="obj")&&itemById(S.arg)?kindTile(kindKey(itemById(S.arg)),"lg")+" ":""}${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edOn()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edOn()?`<button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Done</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
@@ -5593,8 +5604,8 @@ async function capAfterRead(cap,res,r,lead){
   S.inboxTab="New";const t=document.getElementById("toast");if(t)t.style.display="none";
   await save("caps",cap);
   if(capPending(cap)){S.capCard=null;render();openCapCard(cap.id,{lead,dup:r.dup});return}
-  if(ids.length)addedToast(ids);else engToast({n:0,auto:0,dup:r.dup},lead);
-  render()}
+  render();
+  if(ids.length)addedSheet(ids,lead);else engToast({n:0,auto:0,dup:r.dup},lead)}
 async function capAddOrg(cap,name){
   const had=orgByName(name),oid=await ensureOrg(name);if(!oid)return null;const o=S.orgs.find(x=>x.id===oid),fo=capFound(cap).orgs.find(z=>z.name.toLowerCase()===String(name).toLowerCase());
   if(fo){if(!had)fo.created=true;fo.status="added";fo.id=oid;if(fo.type&&!o.type)o.type=fo.type;if(fo.about&&!o.note)o.note=fo.about;upsertLocal("orgs",o);await save("orgs",o)}
