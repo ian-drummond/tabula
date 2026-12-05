@@ -50,6 +50,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Spheres and collections are read through the tags layer (`src/tags.ts`, handed to the legacy app as `window.tabulaTags`):
   in `app.js` use `tagCat()`, `tagsOfIt(it)`, `sphereOfIt(it)` and `collsOfIt(it)`, not `it.sphere` or `it.colls`, in new code. The
   plan is `docs/product/plan-tags.md`.
+- The AI learns from the owner's corrections only through `aiLessons` (`src/lessons.ts`, `window.tabulaLessons`, `TL` in `app.js`),
+  which every AI reading of text puts in its prompt. A new place where the AI proposes items keeps what it proposed as `ai`
+  (`TL.snapOf`) on the proposal, and a new way to dismiss one sets `dismissReason`, so the owner's choice there teaches it too.
 - Anything the owner puts in the sidebar lives in **Views** (docs/DESIGN.md): saved searches and pins are `views` records, pinned
   through `pinMany` (menu items and drag-to-sidebar call it); tags and collections pin through their Show in the sidebar setting.
   Don't add a new sidebar section for user items. A list's search (text, filters, rules in `S.adv`) is read only through

@@ -17,6 +17,7 @@ import * as documents from "./documents";
 import * as docText from "./docText";
 import * as docAi from "./docAi";
 import * as titles from "./titles";
+import * as lessons from "./lessons";
 import { Conversation } from "./assistant";
 import { installTapFeedback } from "./busy";
 
@@ -40,6 +41,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaDates: unknown }).tabulaDates = dates;
 // short descriptive titles: the full text moves into the body (src/titles.ts)
 (window as unknown as { tabulaTitles: unknown }).tabulaTitles = titles;
+// what the AI learns from the owner's Dismiss reasons and corrections (src/lessons.ts)
+(window as unknown as { tabulaLessons: unknown }).tabulaLessons = lessons;
 // documents: reading a link or a drop, the new record, and the text read from a page or file (src/documents.ts, src/docText.ts)
 (window as unknown as { tabulaDocuments: unknown }).tabulaDocuments = { ...documents, ...docText, ...docAi };
 
