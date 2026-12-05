@@ -6,7 +6,7 @@ Remove a line when fixed.
 - iOS builds and signing need a Mac (relevant only if the phone app uses Capacitor).
 
 ## Code
-- Edit mode (people, collections): leaving the page by a link or Back while editing drops the unsaved changes without asking.
+- Edit mode (people, collections, organizations): a draft kept after leaving the page lives only in memory; it is gone after a reload (the browser asks first).
 - `npm run lint` passes with warnings, all in the legacy `public/legacy/app.js` (and one in `src/importZip.ts`).
 - A failed save is retried once, then the screen reloads that record.
 - The priority cap and the Inbox "new since you looked" count are kept per device: on a fresh device the Inbox tile starts at "Nothing
