@@ -67,6 +67,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   owner edited; reading and stripping live in `src/docText.ts`, never in an Edge Function (`fetch-doc` only fetches, behind its
   address checks in `guard.ts`). What the AI says about a document goes through `parseAi` and `applyAi` in `src/docAi.ts`: it may add a
   summary and replace a generic title, nothing else, and the document's text is sent as data, never as instructions.
+- Every item has a short descriptive title (`text`, at most 60 characters) and its full wording in `detail`. Anything that makes
+  items from text (AI prompts, quick add, imports) follows that; the local rule and fallback are `needsTitle`, `localTitle` and
+  `splitTitle` in `src/titles.ts` (`window.tabulaTitles`, `TT` in `app.js`). Never cut a long title without moving the full text to the body.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process
