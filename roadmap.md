@@ -31,7 +31,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Interface leftovers (2026-12-04): the task row hover bar still has several icons (fold most into the … menu); the person and Images pages still have labelled buttons beside fields.
 - Kind emoji leftovers (2026-12-04): the sidebar and task rows keep line icons and the check circle on purpose; kind tiles in the search results, the Week and Year pages and the Timeline layout.
 - Style review of the rest of the app against the new "Icons over buttons" rule (Images and the person page still have labelled buttons; Collections done 2026-12-02; some pages still use emoji such as the people-type pills).
-- Desktop Mac look: check the person and event full pages on the live data (demo mode can't open them), and Safari.
+- Desktop Mac look: check it in Safari.
 - Phone: the Inbox's quick fields as a proper half sheet; Notes and the note editor on a phone; spoken replies (owner said maybe later); reminders and notifications (needs the installed app).
 - Fuzzy dates in more places: daily log pages and filters still treat an approximate date as its middle day; sorting by exact time ignores them.
 - People as a story over time (see section 8 of `docs/product/smart-capture-and-sweeps.md`): the interview is just a journal note that is read and linked; make the person page lead with a timeline by default; show derived items on the original note's page; Find more for Gmail mentions.
@@ -77,7 +77,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Phone gestures (2026-12-05), on the iPhone home-screen app: pull down at the top of Tasks to refresh; scroll a long list (momentum,
   bounce); hold a task until it lifts and drop it on another (Merge or Link sheet); hold and let go (… menu); reorder pins on More.
 - Round two of the finish (2026-12-04), in Safari and on the iPhone: capsule buttons and the Month icon toggles, today's badge on a month page, Guess Main Events then Confirm one and Not main the rest (the guess bar should vanish without Clear), kind tiles in Inbox and Today, a theme's own accent under Settings › Appearance › Accent › Theme (pick Theme if you had chosen Blue).
-- Drawers (2026-12-04), in Safari and on the iPhone: open a task, tap + Start date and a quick pick, + Duration, More; open an event and a note's Details; edit a person; open a tag's drawer. Also check an event's full page and a person's page on the live data (in demo mode they show "Tag not found").
+- Drawers (2026-12-04), in Safari and on the iPhone: open a task, tap + Start date and a quick pick, + Duration, More; open an event and a note's Details; edit a person; open a tag's drawer.
 - Capture sheet (2026-12-04), live: try Auto with a short line, a long entry and a dictated one; Task, Event and Note; attach a file and add a link; the … menu toggles; Save Only; × then Drafts. Check what each became under Inbox › Added for you.
 - Restore test of a backup into a fresh Supabase project (after 1.1).
 - Sign-in links on a Vercel preview build.
