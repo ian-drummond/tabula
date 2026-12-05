@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   normDue, dueKindOf, duePeriod, effDay, dueFrom, isOverdue, dueCovers, periodLabel, dueLabel, dueGroupKey, groupKeyLabel,
-  parsePeriod, parseDuration, parseDurationInput, fmtMinutes, timeRange, freeMinutes, capacity, capacityLine, periodFrom,
+  parsePeriod, parseDuration, parseDurationInput, fmtMinutes, timeRange, freeMinutes, capacity, capacityLine, periodFrom, spanDaysIn,
 } from "./dates";
 
 const T = "2026-12-02"; // a Wednesday
@@ -154,5 +154,23 @@ describe("capacity", () => {
     expect(capacity([], [30], { start: "09:00", end: "17:00" }).line).toBe("8h free in working hours · 30m of tasks planned");
     expect(capacityLine(0, 45, true)).toBe("No free time between events · 45m of tasks planned");
     expect(capacity([], [30], { start: "18:00", end: "08:00" }).free).toBe(480); // a backwards setting falls back to 9 to 5
+  });
+});
+
+describe("start-to-due spans (Month and Year calendars)", () => {
+  it("lists each day from the start date to the due day inside the range", () => {
+    const t = { kind: "task", start: "2026-11-29", due: "2026-12-02" };
+    expect(spanDaysIn(t, "2026-12-01", "2026-12-31")).toEqual(["2026-12-01", "2026-12-02"]);
+    expect(spanDaysIn(t, "2026-11-01", "2026-11-30")).toEqual(["2026-11-29", "2026-11-30"]);
+    expect(spanDaysIn(t, "2027-01-01", "2027-01-31")).toEqual([]);
+  });
+  it("is empty without a start date, or when the start isn't before the due day", () => {
+    expect(spanDaysIn({ kind: "task", due: "2026-12-02" }, "2026-12-01", "2026-12-31")).toEqual([]);
+    expect(spanDaysIn({ kind: "task", start: "2026-12-02", due: "2026-12-02" }, "2026-12-01", "2026-12-31")).toEqual([]);
+    expect(spanDaysIn({ kind: "event", start: "2026-12-01", date: "2026-12-03" }, "2026-12-01", "2026-12-31")).toEqual([]);
+  });
+  it("runs to the end of a week or month period", () => {
+    const t = { kind: "task", start: "2026-12-03", due: "2026-11-29", dueKind: "week" };
+    expect(spanDaysIn(t, "2026-12-01", "2026-12-31")).toEqual(["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]);
   });
 });

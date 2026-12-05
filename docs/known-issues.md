@@ -26,8 +26,8 @@ Remove a line when fixed.
 - Deleted records stay in the database for 30 days (soft delete), then the app removes them in the background when it opens.
 
 - Select mode shows checkboxes only in the List and Board layouts; in Cards and Table, Select all still works.
-- A task's start date shows it on each day only on Today and in the week and list ranges; the Month and Year calendars still
-  place it on its due day.
+- Swipe actions on Library › Tags skip a branch's top row and shortcut rows; People swipe in the List and Board layouts, not Table;
+  Collections rows have none. A swiped Captures row has no … menu, so More is not offered there.
 - Collection types were removed from the interface; old `ctype` values stay in stored collections, unused.
 - A collection row's … menu (Merge With…, Archive) appears on hover; on a phone use Select Collections or the collection
   page's More menu.

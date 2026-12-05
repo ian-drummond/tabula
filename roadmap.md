@@ -24,11 +24,10 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 6. Phase 4: offline editing (local copy, queued edits, reconnect). The app shell and captures already work offline. 1.4 (two devices) is done, so this can start.
 
 ## 3. Not built yet
-- Denser phone layouts, what is left (owner, 2026-12-05): the Inbox card's Source chip that repeats the reason ("From your capture" · Capture).
 - **Dictate a note about your day** (plan: `docs/product/plan-dictation-capture.md`): all of A–G built; what is left is checking it on the live app with real dictation and the real AI (§5), then tuning from what it gets wrong.
 - Select mode in the Cards and Table layouts (checkboxes show in List and Board only). Drag a task, note or event onto a
   collection row to file it there.
-- Start dates in the Month and Year calendars, the Due today list and filters (today they use the due day only).
+- Start dates in the Due today list and filters (they use the due day only; Today, the week views, Month and Year show the span).
 - Editing overhaul, the rest: approximate "About" (circa) for organization dates.
 - Today blocks: more block types (people to see, meetings summary, priorities), three-column width.
 - Interface leftovers (2026-12-04): the task row hover bar still has several icons (fold most into the … menu); the person and Images pages still have labelled buttons beside fields.
@@ -90,7 +89,8 @@ here off once it has been run.
   drag to reorder; × and Undo; Library › Tags › Spheres still reachable. Today: the day stepper and swiping the day on the iPhone.
 - Swipe actions (2026-12-05), on the iPhone: swipe a task a little (buttons), tap one; swipe all the way (Done); Settings › Swipe Actions…,
   change Tasks' swipe left, check a task; swipe an Inbox card both ways. On the Mac: two-finger swipe on a task row. Say which actions are missing.
-- Swipe actions on more rows: people, tags, collections and Captures rows (open question: which actions each should offer).
+- Swipe actions on more rows (2026-12-05), on the iPhone: swipe a person (Pin, Open), a tag in Library › Tags (Pin, More, Rename) and a
+  capture (Process Now on a failed one, Open). Say which actions those rows should have. Collections rows have none yet.
 - Swipes (2026-12-05), on the iPhone home-screen app: open a task and drag its sheet down by the handle; open From your note on Captures and
   drag it down (it should say what is still waiting); open an event from Tasks and swipe in from the left edge; swipe Today, Month and Year.
   On the Mac: two-finger swipe across Today and Month, and ← →.

@@ -6,20 +6,21 @@
 */
 import { setPref } from "./prefs";
 
-export type RowKind = "task" | "item" | "inbox";
+export type RowKind = "task" | "item" | "inbox" | "person" | "tag" | "capture";
 export type Side = "right" | "left"; // the way the finger moves: right shows the actions on the left edge
 export type Tone = "green" | "accent" | "orange" | "purple" | "red" | "teal" | "grey";
 export type Action = { id: string; label: string; icon: string; tone: Tone; kinds: RowKind[] };
 /** What the row is right now, so actions can be skipped or relabelled (Done on a done task is Reopen). */
-export type RowInfo = { kind: RowKind; open?: boolean; star?: boolean; pinned?: boolean; list?: string; moveOn?: boolean };
+/** `processed` and `canProcess` are for Captures rows (Process Now on one that failed; nothing when the AI is not available); `menu: false`, a row without a … menu; `canPin: false`, one the sidebar can't hold (a sphere). */
+export type RowInfo = { kind: RowKind; open?: boolean; star?: boolean; pinned?: boolean; list?: string; moveOn?: boolean; processed?: boolean; canProcess?: boolean; menu?: boolean; canPin?: boolean };
 export type SideCfg = string[];
 export type KindCfg = { right: SideCfg; left: SideCfg };
 export type SwipeCfg = Record<RowKind, KindCfg>;
 
-export const ROW_KINDS: [RowKind, string][] = [["task", "Tasks"], ["item", "Notes and events"], ["inbox", "Inbox"]];
+export const ROW_KINDS: [RowKind, string][] = [["task", "Tasks"], ["item", "Notes and events"], ["inbox", "Inbox"], ["person", "People"], ["tag", "Tags"], ["capture", "Captures"]];
 export const MAX_PER_SIDE = 3;
 
-const T: RowKind[] = ["task"], TI: RowKind[] = ["task", "item"], ALL: RowKind[] = ["task", "item", "inbox"];
+const T: RowKind[] = ["task"], TI: RowKind[] = ["task", "item"];
 /** Every action a swipe can show. Each one is also a button or menu item on the row (the visible twin). */
 export const ACTIONS: Action[] = [
   { id: "done", label: "Done", icon: "check", tone: "green", kinds: T },
@@ -36,10 +37,12 @@ export const ACTIONS: Action[] = [
   { id: "edit", label: "Edit", icon: "edit", tone: "accent", kinds: ["inbox"] },
   { id: "snooze", label: "Snooze", icon: "clock", tone: "purple", kinds: ["inbox"] },
   { id: "dismiss", label: "Dismiss", icon: "close", tone: "red", kinds: ["inbox"] },
-  { id: "open", label: "Open", icon: "edit", tone: "accent", kinds: TI },
+  { id: "process", label: "Process Again", icon: "refresh", tone: "teal", kinds: ["capture"] },
+  { id: "open", label: "Open", icon: "edit", tone: "accent", kinds: ["task", "item", "person", "tag", "capture"] },
   { id: "tag", label: "Tag", icon: "tag", tone: "teal", kinds: TI },
-  { id: "pin", label: "Pin", icon: "pin", tone: "orange", kinds: TI },
-  { id: "more", label: "More", icon: "more", tone: "grey", kinds: ALL },
+  { id: "pin", label: "Pin", icon: "pin", tone: "orange", kinds: ["task", "item", "person", "tag"] },
+  { id: "rename", label: "Rename", icon: "edit", tone: "teal", kinds: ["tag"] },
+  { id: "more", label: "More", icon: "more", tone: "grey", kinds: ["task", "item", "inbox", "tag"] },
   { id: "drop", label: "Drop", icon: "close", tone: "red", kinds: T },
   { id: "archive", label: "Archive", icon: "inbox", tone: "red", kinds: TI },
 ];
@@ -50,6 +53,9 @@ export const DEFAULTS: SwipeCfg = {
   task: { right: ["done", "star"], left: ["moveon", "more"] },
   item: { right: ["pin"], left: ["archive", "more"] },
   inbox: { right: ["confirm"], left: ["dismiss", "snooze", "edit"] },
+  person: { right: ["pin"], left: ["open"] },
+  tag: { right: ["pin"], left: ["more", "rename"] },
+  capture: { right: ["process"], left: ["open"] },
 };
 
 export const actionsFor = (kind: RowKind) => ACTIONS.filter((a) => a.kinds.includes(kind));
@@ -95,7 +101,10 @@ function resolve(a: Action, i: RowInfo): Shown | null {
     if (a.id === "star" && i.star) return { ...s, label: "Not Priority", tone: "grey" };
     if ((a.id === "next" || a.id === "waiting" || a.id === "someday") && (i.list || "next") === a.id) return null;
   }
+  if (a.id === "pin" && i.canPin === false) return null;
   if (a.id === "pin" && i.pinned) return { ...s, label: "Unpin", tone: "grey" };
+  if (a.id === "process") { if (i.canProcess === false) return null; if (i.processed === false) return { ...s, label: "Process Now" }; }
+  if (a.id === "more" && i.menu === false) return null;
   return s;
 }
 

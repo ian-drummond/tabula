@@ -16,6 +16,15 @@ The one living status file. Rewrite at the end of every session that changes cod
   items) at 1440×900 and on an emulated iPhone 13: each lens, chips, folds opening, saving for a kind of page and as default,
   Describe a View, Groupings. Not checked: the real AI's answers for Describe a View and Groupings (demo has stand-ins), Safari, a
   real phone, real data.
+- **Built 2026-12-05, newest (owner: "do one through three"):** (1) an open task with a start date now shows on each day from its
+  start to its due in the **Month** calendar, and counts in every month of its span on the **Year** page (and in its open tasks),
+  through `spanDaysIn` in `src/dates.ts`. (2) **People** (List and Board), **Library › Tags** and **Captures** rows swipe like
+  tasks: a person Pin / Open, a tag Pin / More, Rename, a capture Process Again (Process Now when it failed) / Open; Settings ›
+  Swipe Actions picks them from a **Rows** list (six kinds no longer fit a segmented control). (3) An Inbox card drops its Source
+  chip when it only repeats the reason ("From your capture" · Capture); calendar and email chips stay. The demo now has two
+  captures, one failed. Checked in demo mode on an emulated iPhone 13: Month days 4 to 7 Dec for the demo's spanning task, the
+  Year page, the Inbox chips, each new swipe and its first action (Open went to the person, Pin pinned them, Rename opened its
+  box, Process Now showed on the failed capture), the settings sheet fits. Not checked: a real iPhone, the trackpad on these rows.
 - **Built 2026-12-05, newest (owner: "make the person page open on a timeline"; plan `docs/product/plan-person-timeline.md`, owner
   chose newest first):** a person's page opens on the Timeline layout: Coming up (future events, open tasks), a Today line, then the
   past by year and month, newest first. The rail also shows notes that name them without a link (Mentioned, one tap to link, Undo) and
@@ -57,7 +66,7 @@ The one living status file. Rewrite at the end of every session that changes cod
 - **Built 2026-12-05, newest (owner: yes to the leftovers of the denser phone pass):** on the phone an Inbox card's actions are one
   row (Confirm, four 44 pt icons for Already Done, Merge Into, Snooze, Dismiss, then Edit…), where they took two; a task row's due and
   Moved chips wrap as whole chips, so titles no longer break early. CSS only. Checked in demo mode on an emulated iPhone 13. Not
-  checked: a real iPhone. Left: the Source chip that repeats the reason (roadmap §3).
+  checked: a real iPhone. The Source chip that repeated the reason went later the same day.
 - **Built 2026-12-05, earlier (owner: "too spaced out… be more strategic in what is shown", phone first, then the desktop):** on the
   phone, Needs your attention is one row of tiles (count over name), each Today event is one line (time, title, whose, a sphere dot), and
   an Inbox card's quick fields run on as one paragraph; on every screen an Inbox card's reason is one line. Today's first screen now
@@ -84,7 +93,7 @@ The one living status file. Rewrite at the end of every session that changes cod
   preview. A two-finger trackpad swipe on a row does the same on a desktop. Inbox cards swipe again (since the card redesign they
   had not). Checked in demo mode (emulated iPhone 13: open and tap Move On, long swipe Done, tap away closes; Inbox card Snooze and
   long-swipe Confirm; the settings sheet saves) and at 1440×900 (trackpad open, click Move On, click away closes). Not checked: a
-  real iPhone, Safari, other row lists (people, tags, captures rows have no swipe actions yet).
+  real iPhone, Safari. People, tags and captures rows got swipe actions later the same day.
 - **Built 2026-12-05 (owner: "swipe down to dismiss from the little draggy bar… swipe to go back, to change days… follow Apple"):**
   `src/gestures.ts`: drag any sheet down to close it (the #modal sheet, From your note, Capture, the phone inspector, which now has a
   grab handle, menus shown as sheets); swipe in from the left edge to go back on pages with the back chevron; Today's day swipe moved

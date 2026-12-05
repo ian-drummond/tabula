@@ -1672,6 +1672,8 @@ function pageMonth(){
   const prev=ymd(new Date(y,m-2,1)).slice(0,7),next=ymd(new Date(y,m,1)).slice(0,7);
   const mi=dedupeShow(V().filter(i=>monthOf(i.date)===ym&&!isFuzzy(i))),byD=new Map();const apxM=dedupeShow(V().filter(i=>monthOf(i.date)===ym&&(i.datePrec==="month"||i.datePrec==="week")));
   mi.forEach(i=>{if(!byD.has(i.date))byD.set(i.date,[]);byD.get(i.date).push(i)});
+  /* an open task with a start date also shows on each day from its start to its due, as on Today and in the week views */
+  dedupeShow(V().filter(i=>i.kind==="task"&&i.start&&isOpen(i)&&!isFuzzy(i))).forEach(i=>DT.spanDaysIn(i,ym+"-01",last).forEach(d=>{const a=byD.get(d)||[];if(!a.includes(i))a.push(i);byD.set(d,a)}));
   const evM=mi.filter(i=>i.kind==="event"),mC=evM.filter(i=>i.main),mG=evM.filter(i=>!i.main&&i.mainGuess&&!i.mainNo);
   const nOpen=mi.filter(i=>i.kind==="task"&&isOpen(i)).length,nDone=mi.filter(i=>i.kind==="task"&&i.status==="done"&&!heldDone(i)).length,nNote=mi.filter(i=>i.kind==="note").length;
   const box=(n,l)=>`<div class="msb"><b>${n}</b><span>${l}</span></div>`;
@@ -2441,8 +2443,11 @@ function pageYear(){
   const all=dedupeShow(V().filter(i=>(i.date||"").startsWith(y)));
   const evs=all.filter(i=>i.kind==="event"),tks=all.filter(i=>i.kind==="task"),nts=all.filter(i=>i.kind==="note");
   const mains=evs.filter(e=>e.main).sort((a,b)=>a.date.localeCompare(b.date)),done=tks.filter(i=>i.status==="done");
-  const openY=V().filter(i=>isOpen(i)&&String(tday(i)).startsWith(y)).sort((a,b)=>tday(a).localeCompare(tday(b)));
+  const spanY=i=>i.kind==="task"&&i.start&&isOpen(i)?DT.spanDaysIn(i,y+"-01-01",y+"-12-31"):[];
+  const openY=V().filter(i=>isOpen(i)&&(String(tday(i)).startsWith(y)||spanY(i).length)).sort((a,b)=>tday(a).localeCompare(tday(b)));
   const byM={};all.forEach(i=>{const k=monthOf(i.date);(byM[k]=byM[k]||[]).push(i)});
+  /* an open task with a start date counts in every month from its start to its due, as it shows on each of those days */
+  dedupeShow(V().filter(i=>i.kind==="task"&&i.start&&isOpen(i))).forEach(i=>new Set(spanY(i).map(d=>d.slice(0,7))).forEach(k=>{const a=byM[k]=byM[k]||[];if(!a.includes(i))a.push(i)}));
   const maxN=Math.max(1,...Object.values(byM).map(a=>a.length));
   const box=(n,l)=>`<div class="msb"><b>${n}</b><span>${l}</span></div>`,pl=(n,w)=>n+" "+w+(n===1?"":"s");
   let h=`<div class="row"><a href="#year:${yn-1}"><button>‹</button></a><b class="t-head" >${y} Yearly log</b>${String(yn)===today().slice(0,4)?`<span class="chip chip-acc" >This year</span>`:""}<a href="#year:${yn+1}"><button>›</button></a></div>`;
@@ -3761,8 +3766,16 @@ function openPropMerge(p){const it=p.item;
 /* ---------- Inbox cards (owner, 2026-12-02, after their other app's inbox): what it is, why it's here, where it came from, a
    read-only summary with Edit details, and one row of actions along the bottom ---------- */
 const PDISMISS=[["notmine","Not mine to do"],["handled","Already handled"],["notaction","Not something to act on"],["wrong","Wrong details"]];
-function propSrc(p){const cp=p.capture&&(S.caps||[]).find(x=>x.id===p.capture),s=p.src||{},link=/^(https:|evernote:)/.test(s.link||"")?s.link:"";
+function propSrcOf(p){const cp=p.capture&&(S.caps||[]).find(x=>x.id===p.capture),s=p.src||{},link=/^(https:|evernote:)/.test(s.link||"")?s.link:"";
   const lab=cp?"Your entry"+(cp.src&&cp.src.loc?" ("+cp.src.loc+")":""):p.calName?"Calendar: "+p.calName:/gmail|mail/i.test(s.name||p.srcType||"")?"Email"+((p.reason||"").match(/“([^”]+)”/)?": "+(p.reason.match(/“([^”]+)”/)[1]).slice(0,60):""):(s.name||"Sweep");
+  return{lab,link}}
+/* the Source chip only when it adds something to the reason line: a link to open, or a name the reason doesn't already say
+   ("From your capture" beside a "Capture" or "Your entry" chip says it twice; owner, 2026-12-05) */
+function propSrcSays(p){const{lab,link}=propSrcOf(p);if(link)return true;const r=String(p.reason||"").toLowerCase();if(!r)return true;
+  const m=lab.match(/^Your entry(?: \((.*)\))?$/);
+  if(m)return!(/your (capture|entry)|revised with your correction/.test(r)&&(!m[1]||r.includes(m[1].toLowerCase())));
+  return!r.includes(lab.toLowerCase())}
+function propSrc(p){const{lab,link}=propSrcOf(p);
   return link?`<a class="chip srcc" href="${esc(link)}" target="_blank" rel="noopener" title="Open the source">${esc(lab)} ${ic("fwd")}</a>`:`<span class="chip srcc">${esc(lab)}</span>`}
 function propGroup(p){if(p.kind!=="add"||!p.item)return"Suggested changes";if(p.capture&&(S.caps||[]).some(k=>k.id===p.capture&&k.type==="quick"))return"Your entries";
   if(p.calName||/calendar/i.test((p.src&&p.src.name)||p.srcType||""))return"Calendar";if(/gmail|mail/i.test((p.src&&p.src.name)||p.srcType||""))return"Email";return"Sweeps and other"}
@@ -3787,7 +3800,7 @@ function propCard(p,sel,inCard){const it=p.item,k=it.kind||"note",open=S.pOpen==
   return`<article class="ibcard${sel[p.id]?" picked":""}${open?" open":""}${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}" data-g="${esc(propGroup(p))}">
    <div class="pc-top"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><span class="kchip pc-kind k-${k}" title="${esc(({task:"Task",event:"Event",note:"Note"})[k])}">${kindTile(k)}${esc(({task:"Task",event:"Event",note:"Note"})[k])}</span><span class="pc-title" data-act="pdet" title="Edit details">${esc(k==="event"&&it.time?c.t:it.text)}</span>${conf?`<span class="pc-conf ${conf.toLowerCase()}" title="How sure the AI is">${conf}</span>`:""}</div>
    ${p.reason&&!(inCard&&/^Read by AI|^From your capture/i.test(p.reason))?`<div class="pc-why"><b>Why it's here:</b> ${esc(p.reason)}${/[.!?”"]$/.test(p.reason)?"":"."}${p.sphereWhy&&p.sphereWhy.length?` <span class="mute">Sphere from ${esc(p.sphereWhy.join(", "))}.</span>`:""}</div>`:""}
-   ${inCard?"":`<div class="pc-src"><span class="sum-lab">Source:</span>${propSrc(p)}${p.created?`<span class="mute dsm">Found ${esc(agoText(p.created))}</span>`:""}</div>`}
+   ${inCard||!(propSrcSays(p)||p.created)?"":`<div class="pc-src">${propSrcSays(p)?`<span class="sum-lab">Source:</span>${propSrc(p)}`:""}${p.created?`<span class="mute dsm">Found ${esc(agoText(p.created))}</span>`:""}</div>`}
    ${p.quote&&!inCard?`<blockquote class="pc-quote">${esc(p.quote)}</blockquote>`:""}
    ${propExtras(p,true)}${sum}${det}${acts}</article>`}
 const agoText=t=>{if(!t)return"";const m=Math.round((Date.now()-t)/6e4);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+"h ago":shortDate(new Date(t).toISOString().slice(0,10))};
@@ -6987,10 +7000,19 @@ const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_)
   /* what a row is, for its swipe actions, and running one through the row's own buttons and menus (never a second copy) */
   window.tabulaRows={
     info:row=>{if(row.classList.contains("prow")||row.classList.contains("ibcard"))return row.querySelector("[data-act=pacc]")?{kind:"inbox"}:null;
+      /* People cards, Library › Tags rows and Captures rows (not in Select mode, not a branch's root or a shortcut) */
+      if(row.classList.contains("pcard")){const id=(row.dataset.go||"").replace(/^person:/,"");return S.people.some(p=>p.id===id)?{kind:"person",pinned:!!pinOf("person",id)}:null}
+      if(row.classList.contains("tgrow")){const id=row.dataset.tid,c=tagCat();if(row.dataset.via||!row.querySelector(".ac")||!c.byId.has(id))return null;
+        return{kind:"tag",pinned:!!pinOf("tag",id),canPin:TG.rootOf(id,c)!==TG.ROOT_SPHERES}}
+      if(row.classList.contains("cprow"))return{kind:"capture",menu:false,canProcess:!!S.sample&&!row.querySelector(".cps .cl-w:first-child"),processed:!row.querySelector(".cl-bad")};
       const it=itemById(row.dataset.id);if(!it||it.sensitive||it.archivedAt)return null;
       return{kind:it.kind==="task"?"task":"item",open:isOpen(it),star:!!it.star,pinned:!!pinOf("item",it.id),list:it.list||"next",moveOn:!!row.querySelector("[data-act=qmig]")}},
     run:async(row,a,x,y)=>{
       if(row.classList.contains("prow")||row.classList.contains("ibcard")){const sel={confirm:"[data-act=pacc]",dismiss:"[data-act=prej]",edit:"[data-act=pedit]",snooze:'[data-act=psnzgo][data-v="tom"]',more:"[data-act=imenu]"}[a];if(sel)act(row,sel);return}
+      if(row.classList.contains("pcard")){const id=(row.dataset.go||"").replace(/^person:/,"");if(a==="open")row.click();else if(a==="pin")await pinMany([["person",id]]);return}
+      if(row.classList.contains("tgrow")){const id=row.dataset.tid,sel={open:"[data-act=tgopen]",rename:"[data-act=tgrename]",more:".ac [data-act=imenu]"}[a];
+        if(sel)act(row,sel);else if(a==="pin")await pinMany([["tag",id]]);return}
+      if(row.classList.contains("cprow")){if(a==="open")row.click();else if(a==="process"){const g=(row.dataset.go||"").match(/^item:(.+)$/);if(g)await processNote(g[1]);else await processCapture(row.dataset.id)}return}
       const it=itemById(row.dataset.id);if(!it)return;
       if(a==="open"){act(row,"[data-act=edit]");return}
       if(a==="moveon"){if(!act(row,"[data-act=qmig]"))await rowAct([it],"move",addDays(today(),1));return}
