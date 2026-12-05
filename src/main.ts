@@ -17,6 +17,10 @@ import * as documents from "./documents";
 import * as docText from "./docText";
 import * as docAi from "./docAi";
 import { Conversation } from "./assistant";
+import { installTapFeedback } from "./busy";
+
+// every tap shows it was felt; work it starts locks the control and shows progress (src/busy.ts)
+installTapFeedback();
 import { installGestures } from "./gestures";
 import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 
