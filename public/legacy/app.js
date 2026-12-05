@@ -778,9 +778,10 @@ function lensRow(key,items,mentions){const c=lensCur(key),L0=lensList(key),L=L0.
   return`<div class="seg lensseg" role="radiogroup" aria-label="Lens">${L.map(l=>`<button data-act="lens" data-v="${esc(l.id)}" role="radio" aria-checked="${c.id===l.id}" class="${c.id===l.id?"on":""}">${esc(l.name)} <span class="c">${n(l)}</span></button>`).join("")}</div><button class="lensm" data-act="lensmenu" title="Lens options" aria-label="Lens options" aria-haspopup="menu">${ic("more")}</button>`}
 /* the lens menu: save what the page shows as a lens, for this page, the pages a rule picks, or every page of the kind */
 function lensMenu(key,el){const c=lensCur(key),cur=lensList(key).find(l=>l.id===c.id),mine=cur&&!cur.builtin,changed=cur&&!LNS.sameSpec(lensSpecNow(key),cur.spec);
-  chipPop(el,copt("describe","Describe a View…")+(mine&&changed?copt("update","Save Changes to “"+esc(cur.name)+"”"):"")+copt("save","Save as a Lens…")+(mine?copt("edit","Rename or Move “"+esc(cur.name)+"”…")+copt("del","Delete “"+esc(cur.name)+"”",0,"red"):""),v=>lensMenuDo(key,v))}
+  chipPop(el,copt("describe","Describe a View…")+(mine&&changed?copt("update","Save Changes to “"+esc(cur.name)+"”"):"")+copt("save","Save as a Lens…")+(mine?copt("edit","Rename or Move “"+esc(cur.name)+"”…")+copt("del","Delete “"+esc(cur.name)+"”",0,"red"):"")+copt("groups","Groupings…"),v=>lensMenuDo(key,v))}
 async function lensMenuDo(key,v){const c=lensCur(key),rec=S.views.find(x=>x.id===c.id&&x.lens);
   if(v==="describe")return openLensDescribe(key);
+  if(v==="groups")return openGroupings(key);
   if(v==="save")return openLensSave(key,null);
   if(!rec)return;
   if(v==="edit")return openLensSave(key,rec);
@@ -813,7 +814,26 @@ function lensChips(key,shown){const p=S.lensPg[key],A=S.adv[key]||{c:[]},has=(f,
   return F.length?`<div class="lensch" role="group" aria-label="Narrow to">${F.map(x=>`<span class="lfc" role="button" tabindex="0" data-act="facet" data-f="${esc(x.f)}" data-v="${esc(x.v)}" title="Show only these">${esc(lab(x))} <span class="c">${x.n}</span></span>`).join("")}</div>`:""}
 const isHl=i=>!!(i.main||i.hl||(i.kind!=="task"&&i.star));
 /* names the owner gave to titles that are one thread ("ortho appt" is Orthodontist), read by the Digest's runs */
-const dgGroups=()=>({});
+const DG_ID="dg-groups",dgGroups=()=>(((S.views||[]).find(v=>v.id===DG_ID)||{}).dg||{}).groups||{};
+/* Groupings: the owner confirms which titles are one thread; the AI may suggest some, from the titles on this page. Kept in one
+   `views` record (dg-groups), so they follow the owner to every device and every page's Digest reads them. */
+function openGroupings(key,st){const G=st?st.G:{...dgGroups()},props=st?st.props:[],off=st?st.off:new Set(),by={};
+  Object.entries(G).forEach(([t,n])=>(by[n]=by[n]||[]).push(t));
+  const cur=Object.entries(by).map(([n,ts])=>`<div class="setrow"><div><b>${esc(n)}</b><div class="mute dsm">${esc(ts.join(" · "))}</div></div><button class="lnk" data-gx="${esc(n)}" title="Stop grouping these" aria-label="Stop grouping ${esc(n)}">${ic("close")}</button></div>`).join("");
+  const pr=props.map((g,i)=>`<label class="setrow"><div><b>${esc(g.name)}</b><div class="mute dsm">${esc(g.shown.join(" · "))}</div></div><input type="checkbox" data-gp="${i}"${off.has(i)?"":" checked"} aria-label="Group these as ${esc(g.name)}"></label>`).join("");
+  openModal(`<h3 style="margin-top:0">Groupings</h3><p class="mute">Things with different titles that are one thread. The Digest counts each group as one run, on every page.</p>${cur||pr?"":`<p class="mute">None yet. Suggest Groupings looks through the titles on this page.</p>`}${cur}${pr?`<div class="sub">Suggested</div>${pr}`:""}<div class="row"><button class="pri" id="gg_ok">Save</button><button id="gg_ai">Suggest Groupings</button><button id="gg_c">Cancel</button></div>`);
+  const b=g("mbox"),state=()=>({G,props,off});
+  g("gg_c").onclick=closeModal;
+  b.querySelectorAll("[data-gx]").forEach(x=>x.onclick=()=>{Object.keys(G).forEach(t=>{if(G[t]===x.dataset.gx)delete G[t]});openGroupings(key,state())});
+  b.querySelectorAll("[data-gp]").forEach(x=>x.onchange=()=>{if(x.checked)off.delete(+x.dataset.gp);else off.add(+x.dataset.gp)});
+  g("gg_ai").onclick=async()=>{if(!S.sample||!S.sample.json){toast("The AI isn't available right now.");return}
+    const tc=DG.titleCounts((S.base[key]||[]).filter(i=>!isHl(i)),i=>cleanTitle(i).t||i.text||"");let r=null;
+    try{r=await S.sample.json(DG.groupPrompt(tc,G),{modelTier:"quick"})}catch(e){r=null}
+    const found=DG.parseGroups(r,tc,G);if(!found.length){toast(r?"Nothing here looks like one thing under two names.":"That didn't work. Try again.");return}
+    openGroupings(key,{G,props:found,off:new Set()})};
+  g("gg_ok").onclick=async()=>{const groups={...G};props.forEach((p,i)=>{if(!off.has(i))p.titles.forEach(t=>groups[t]=p.name)});
+    const was=(S.views||[]).find(v=>v.id===DG_ID),rec={id:DG_ID,dg:{groups}};closeModal();upsertLocal("views",rec);await save("views",rec);paintContent();
+    toastUndo("Saved the groupings.",async()=>{const back=was||{id:DG_ID,dg:{groups:{}}};upsertLocal("views",back);await save("views",back);paintContent()})}}
 function dgSummary(s){const p=[];if(s.since&&s.since<today().slice(0,4))p.push("Since "+s.since);
   if(s.next)p.push("Next: "+(s.next.type==="item"?cleanTitle(s.next.item).t||s.next.item.text:s.next.text)+", "+shortDate(s.next.day));
   if(s.open)p.push(s.open+" open task"+(s.open===1?"":"s"));if(s.mostly.length)p.push("Mostly "+s.mostly.join(", "));
@@ -3927,7 +3947,7 @@ function paintSide(){
   if(el._html===html||sbDrag)return;el._html=html;el.innerHTML=html;
 }
 /* saved lists in the order the owner arranged them (drag in the sidebar); ones never moved keep their saved order */
-function sbViews(){return S.views.filter(v=>!v.lens).map((v,i)=>[v,i]).sort((a,b)=>((a[0].order??1e15)-(b[0].order??1e15))||a[1]-b[1]).map(x=>x[0])}
+function sbViews(){return S.views.filter(v=>!v.lens&&!v.dg).map((v,i)=>[v,i]).sort((a,b)=>((a[0].order??1e15)-(b[0].order??1e15))||a[1]-b[1]).map(x=>x[0])}
 /* ---------- Views and pins (docs/DESIGN.md › Sidebar): the Views section holds saved searches and anything pinned. A saved view is a
    `views` record with filters and rules; a pin is a `views` record with pin:{k,id} (k: item, person, org or page). Tags and
    collections pin through their own "Show in the sidebar" setting, so there is one place for each. The row opens the thing; the

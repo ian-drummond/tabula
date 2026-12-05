@@ -267,7 +267,28 @@ export function buildDigest(items: TLItem[], o: DgOptions): DgResult {
       if (!buckets.has(k)) buckets.set(k, { label, es: [], tight });
       buckets.get(k)!.es.push(e);
     }
+    // a thing that recurs through the year but too thinly to be a run in any one month ("Orthodontist" every other month)
+    // is one line for the year, above the months
+    const thin = new Map<string, Item[]>();
+    for (const b of buckets.values()) {
+      if (!b.tight) continue;
+      const per = new Map<string, Item[]>();
+      for (const e of b.es) if (isItem(e) && !e.mention && !isHl(e) && !isDone(e.item) && !inTrip.has(e) && !trips.has(e)) { const k = keyOf(e); per.set(k, [...(per.get(k) || []), e]); }
+      for (const [k, es2] of per) if (es2.length < minRun && k.split("|")[1]) thin.set(k, [...(thin.get(k) || []), ...es2]);
+    }
+    const yearRuns: { day: string; rows: DgRow[] }[] = [];
+    for (const [k, es2] of thin) {
+      if (es2.length < minRun) continue;
+      for (const b of buckets.values()) b.es = b.es.filter((e) => !es2.includes(e as Item));
+      put(yearRuns, { id: "y|" + y + "|run|" + k, what: "run", kind: es2[0].item.kind || "task", title: runTitle(es2), n: es2.length }, es2);
+    }
+    if (yearRuns.length) {
+      rows.push({ type: "month", label: "Through the year" });
+      yearRuns.sort((a, b) => (b.rows[0] as DgFold).n - (a.rows[0] as DgFold).n);
+      for (const x of yearRuns) rows.push(...x.rows);
+    }
     for (const [k, b] of buckets) {
+      if (!b.es.length) continue;
       if (b.label) rows.push({ type: "month", label: b.label });
       rows.push(...foldBucket(k, b.es, b.tight));
     }
@@ -294,4 +315,70 @@ export function buildDigest(items: TLItem[], o: DgOptions): DgResult {
     rows.push({ type: "fold", id, what: "year", kind: "", title: "", n: plain.length, open: false, mostly: top, hl: hls.length, parts: kindsOf(plain), ...span(plain) });
   }
   return { rows, upcoming: up.length, past: past.length, more: 0 };
+}
+
+/* ---------- groupings: titles the owner agreed are one thread ("Ortho appt", "Braces check" → Orthodontist). The AI may
+   propose them once; what is confirmed is saved and read by the runs above, so the page stays rule-driven. ---------- */
+
+export interface TitleCount {
+  /** the normalized title (the key a grouping is stored under) */
+  norm: string;
+  /** the title as most items carry it */
+  title: string;
+  n: number;
+}
+
+/** the distinct titles on a page's events and tasks, most common first */
+export function titleCounts(items: TLItem[], titleOf: (it: TLItem) => string = (it) => String(it.text || "")): TitleCount[] {
+  const m = new Map<string, { n: number; t: Map<string, number> }>();
+  for (const it of items) {
+    if (it.kind !== "event" && it.kind !== "task") continue;
+    const t = titleOf(it).replace(/\s+/g, " ").trim(), k = normTitle(t);
+    if (!k) continue;
+    const e = m.get(k) || { n: 0, t: new Map<string, number>() };
+    e.n++;
+    e.t.set(t, (e.t.get(t) || 0) + 1);
+    m.set(k, e);
+  }
+  return [...m.entries()]
+    .map(([norm, e]) => ({ norm, n: e.n, title: [...e.t.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0][0] }))
+    .sort((a, b) => b.n - a.n || a.norm.localeCompare(b.norm));
+}
+
+/** the prompt that asks which titles are the same recurring thing; titles are data, sent as a numbered list */
+export function groupPrompt(titles: TitleCount[], already: Record<string, string>): string {
+  const list = titles.filter((t) => !already[t.norm]).slice(0, 150);
+  return `These are titles of events and tasks in a personal planner, with how often each appears. Some are the same recurring thing written differently (for example "Ortho appt", "Braces check" and "Orthodontist"). Find those. Only group titles you are confident are the same activity, appointment or errand; different things that merely share a word stay apart, and most titles belong to no group. Give each group a short plain name in Title Case.
+
+Return JSON {"groups":[{"name":"short name","titles":[numbers of the titles in the group]}]} and nothing else. A group has at least two titles; a title is in at most one group.
+
+TITLES:
+${list.map((t, i) => `${i + 1}. ${t.title} ×${t.n}`).join("\n")}`;
+}
+
+export interface GroupProposal {
+  name: string;
+  /** normalized titles */
+  titles: string[];
+  /** the titles as written, for showing */
+  shown: string[];
+}
+
+/** the AI's answer as proposals: numbers outside the list, single-title groups and repeats are dropped */
+export function parseGroups(x: unknown, titles: TitleCount[], already: Record<string, string>): GroupProposal[] {
+  const list = titles.filter((t) => !already[t.norm]).slice(0, 150);
+  const gs = (x as { groups?: unknown } | null)?.groups;
+  if (!Array.isArray(gs)) return [];
+  const used = new Set<string>();
+  const out: GroupProposal[] = [];
+  for (const g of gs as { name?: unknown; titles?: unknown }[]) {
+    const name = String(g?.name || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    if (!name || !Array.isArray(g.titles)) continue;
+    const ts = [...new Set(g.titles.map((n) => list[Number(n) - 1]).filter((t): t is TitleCount => !!t && !used.has(t.norm)))];
+    if (ts.length < 2) continue;
+    ts.forEach((t) => used.add(t.norm));
+    out.push({ name, titles: ts.map((t) => t.norm), shown: ts.map((t) => t.title) });
+    if (out.length >= 20) break;
+  }
+  return out;
 }

@@ -1618,6 +1618,8 @@ select{border-radius:999px;box-shadow:none}
  #content .ctlr.cshow .seg>.on .mute{color:inherit;opacity:.75}
  #content .ctlr.cshow .ctlc:has(>.seg>:last-child:nth-child(-n+4)){flex-wrap:wrap;row-gap:var(--s2);overflow:visible}
  #content .ctlr.cshow .ctlc>.seg:has(>:last-child:nth-child(-n+4)){flex:1 1 100%}
+ /* the lens menu stays in reach at the end of the row while the lenses scroll under it */
+ #content .ctlr.cshow .ctlc>.lensm{position:sticky;right:0;background-color:var(--page);background-image:linear-gradient(var(--fill),var(--fill));box-shadow:calc(-1*var(--s2)) 0 0 var(--page)}
  #content .seg:not(.stepper):has(>:last-child:nth-child(-n+4)),.dsheet .seg,.capbox .capkind{width:100%;min-width:0;display:flex;gap:0;padding:2px;border-radius:var(--r2);background:var(--fill);box-shadow:none}
  #content .seg:not(.stepper):has(>:last-child:nth-child(-n+4))>*,.dsheet .seg>*,.capbox .capkind>*{flex:1 1 0;display:inline-flex;align-items:center;justify-content:center;gap:var(--s1);height:30px;min-height:30px!important;padding:0 var(--s1);border:0;border-radius:var(--r1);background:none;box-shadow:none;color:var(--ink);font-size:var(--t-label);font-weight:500;white-space:nowrap}
  #content .seg:not(.stepper):has(>:last-child:nth-child(-n+4))>.on,.dsheet .seg>.on,.capbox .capkind>.on{background:var(--seg-on);color:var(--ink);box-shadow:var(--seg-sh)}

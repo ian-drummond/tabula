@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDigest, normTitle, rangeLabel, type DgRow } from "./digest";
+import { buildDigest, groupPrompt, normTitle, parseGroups, rangeLabel, titleCounts, type DgRow } from "./digest";
 import type { TLItem } from "./timeline";
 
 const T = "2026-12-05"; // a Saturday
@@ -73,6 +73,11 @@ describe("buildDigest", () => {
     expect(open).toContain("month:Jun");
   });
 
+  it("gives a thing that recurs thinly through the year one line above the months", () => {
+    const r = rows([ev("a", "2026-01-12", "Ortho appt"), ev("b", "2026-03-12", "Ortho appt"), ev("c", "2026-05-12", "Ortho appt"), note("n", "2026-03-20", "A note")]);
+    expect(r).toEqual(["summary", "year:2026", "month:Through the year", "fold:run:Ortho appt:3", "month:Mar", "n"]);
+  });
+
   it("leaves a quiet earlier year alone", () => {
     expect(rows([note("a", "2021-05-01"), note("b", "2021-08-01")])).toEqual(["summary", "year:2021", "month:Aug", "b", "month:May", "a"]);
   });
@@ -106,5 +111,25 @@ describe("rangeLabel", () => {
   it("names a week", () => {
     expect(rangeLabel("2026-11-08", "2026-11-14")).toBe("Nov 8 to 14");
     expect(rangeLabel("2026-11-29", "2026-12-05")).toBe("Nov 29 to Dec 5");
+  });
+});
+
+describe("groupings", () => {
+  const items = [ev("a", "2026-01-12", "Ortho appt"), ev("b", "2026-03-12", "Braces check"), ev("c", "2026-05-12", "Braces check (bring retainer)"), ev("d", "2026-05-14", "Soccer practice"), note("n", "2026-05-15", "Ortho appt")];
+  const tc = titleCounts(items);
+
+  it("counts the distinct titles of events and tasks", () => {
+    expect(tc).toEqual([{ norm: "braces check", title: "Braces check", n: 2 }, { norm: "ortho appt", title: "Ortho appt", n: 1 }, { norm: "soccer practice", title: "Soccer practice", n: 1 }]);
+  });
+
+  it("asks about titles not grouped yet, as a numbered list", () => {
+    const p = groupPrompt(tc, { "soccer practice": "Soccer" });
+    expect(p.endsWith("TITLES:\n1. Braces check ×2\n2. Ortho appt ×1")).toBe(true);
+  });
+
+  it("keeps only groups of two or more known titles, each title once", () => {
+    const g = parseGroups({ groups: [{ name: "Orthodontist", titles: [1, 2, 9] }, { name: "Alone", titles: [3] }, { name: "Again", titles: [1, 3] }, { titles: [1, 2] }] }, tc, {});
+    expect(g).toEqual([{ name: "Orthodontist", titles: ["braces check", "ortho appt"], shown: ["Braces check", "Ortho appt"] }]);
+    expect(parseGroups("no", tc, {})).toEqual([]);
   });
 });

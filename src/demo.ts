@@ -171,6 +171,11 @@ export function installDemo() {
         const first = (body.split("\n").find((l) => l.trim()) || "").replace(/^#+\s*/, "").trim();
         return { title: first.slice(0, 60) || "Saved document", summary: "A saved document: " + body.replace(/\s+/g, " ").trim().slice(0, 80) + "." };
       }
+      if (prompt.includes("\nTITLES:\n")) { // groupings (src/digest.ts): a stand-in that knows the orthodontist by three names
+        await new Promise((r) => setTimeout(r, 1200));
+        const hit = (prompt.split("\nTITLES:\n")[1] || "").split("\n").filter((l) => /ortho|braces/i.test(l)).map((l) => parseInt(l, 10));
+        return { groups: hit.length > 1 ? [{ name: "Orthodontist", titles: hit }] : [] };
+      }
       if (prompt.includes("\nREQUEST:\n")) { // Describe a View (src/lens.ts): a stand-in that knows a few plain words
         await new Promise((r) => setTimeout(r, 1200));
         const q = (prompt.split("\nREQUEST:\n")[1] || "").toLowerCase(), rules: Data[] = [], shown: string[] = [];
