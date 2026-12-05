@@ -117,6 +117,11 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   - **Tab bar:** frosted glass with one hairline; New is an accent circle in line with the other tabs, not raised; badges are red.
   - **More** looks like Settings: rounded groups of rows on the grouped background, each with a coloured icon tile, a grey count and a
     chevron.
+- **Dense by choice, not by squeezing** (owner, 2026-12-05: "too spaced out… be more strategic in what is shown"). Type sizes and tap
+  targets stay; fewer lines show. Needs your attention is a row of tiles, count over name (the detail line is what the tile opens); an
+  event row on Today is one line: time, title, whose, and the sphere as a dot; an Inbox card's reason is one line on every screen and
+  its quick fields run on as one paragraph, and its actions are one row (Confirm and Edit in words; Already Done, Merge Into, Snooze
+  and Dismiss as 44 pt icons with tooltips). A task row's chips wrap as whole chips, never mid-date. A new screen asks the same: what here can be a dot, a count or one line?
 - **Tab bar:** Today, Tasks, New (centre), Inbox, More. **More opens a page** listing what the sidebar lists (search, Review,
   Lists, Library, Views, Settings) as full-width rows. Pinning is by the … menus on a phone; Views on the More page reorder by
   hold-and-drag, like the sidebar. There is no side drawer on a phone.

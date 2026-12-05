@@ -1787,6 +1787,34 @@ select{border-radius:999px;box-shadow:none}
  #insp .insp-k .kchip{background:none;padding:0;color:var(--ink2);font-weight:500}
  #content .wr-acts>button:not(.tbi):hover,#content .panel .row>button:not(.pri):not(.tbi):hover,#content .panel .stk>button.lnk:hover{background:var(--surface2)}
 }
+/* An Inbox card explains itself in one short line, on every screen (docs/DESIGN.md › Phone: the guesswork is never printed at length) */
+.ibcard .pc-why{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+.ibcard .pc-why>b{display:none}
+/* ===== Phone: denser, by choosing what shows (owner, 2026-12-05: "too spaced out… be more strategic in what is shown"). Not smaller
+   type or tighter tap targets: fewer lines. Needs your attention is a row of tiles (count over name; the detail line is what the tile
+   opens), an event row is one line (time, title, a sphere dot), an Inbox card's reason is one line and its quick fields run on. */
+@media (max-width:700px){
+ .atns{grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:var(--s2)}
+ .atn{flex-direction:column;align-items:flex-start;gap:2px;padding:var(--s2) var(--s3)}
+ .atn-t .mute{display:none}
+ .atn-t b{line-height:1.2}
+ .atn-t{max-width:100%}
+ .it .ttl.eg{grid-template-columns:4.6em minmax(0,1fr) auto}
+ .it .ttl.eg .bd{grid-column:3;grid-row:1;gap:var(--s2);align-items:center}
+ .it .ttl.eg .tcol{overflow:visible}
+ .it .ttl.eg .etb{background:none;box-shadow:none;padding:0;display:inline-block;width:10px;overflow:hidden;white-space:nowrap;vertical-align:middle;line-height:1}
+ .it .ttl.eg .etb .dot{margin-right:0;width:10px;height:10px}
+ .ibcard .pc-sum{flex-wrap:wrap;column-gap:var(--s3);row-gap:0}
+ .ibcard .pc-sum .sum-item{display:inline}
+ /* an Inbox card's actions are one row: Confirm and Edit keep their words; Already Done, Merge Into, Snooze and Dismiss are 44 pt icon
+    buttons named by their tooltips (Dismiss is also the swipe left, docs/DESIGN.md › Phone › Gestures) */
+ .ibcard .pc-acts{flex-wrap:nowrap;gap:0;align-items:center}
+ .ibcard .pc-acts>button:not(.pri):not(.lnk)>span,.ibcard .pc-acts>.mwrap>button>span,.ibcard .pc-acts>.mwrap>button>svg:last-child:not(:first-child){display:none}
+ .ibcard .pc-acts>button:not(.pri):not(.lnk),.ibcard .pc-acts>.mwrap>button{width:var(--tap);padding:0;justify-content:center;background:none;box-shadow:none;color:var(--accent)}
+ .ibcard .pc-acts>button.pri{margin-right:var(--s1);white-space:nowrap}
+ /* a task row's chips wrap as whole chips, never mid-date */
+ .it .ttl .cb{white-space:nowrap;display:inline-block}
+}
 </style>
 </head>
 <body>
