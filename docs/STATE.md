@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-05.
 
 ## Where we are
+- **Built 2026-12-05, newest (owner: yes to "have the AI learn from my Dismiss reasons and corrections"):** every AI reading (quick and
+  long captures, meetings, emails, imports) now gets a short block of lessons from the last 120 days (`src/lessons.ts`, `aiLessons` in
+  `app.js`): Inbox Dismiss reasons from the same source (and a "be stricter" line when the owner dismisses most of a kind, e.g. tasks
+  from emails), edits to what the AI made (kind, title, due, list, sphere, people; in the Inbox or later), the wrong person swapped on
+  Names I caught, Not a Name words, and people's aliases. AI suggestions now keep what the AI proposed (`ai` on the proposal and the
+  item). Checked in demo mode: a dismissal and a retitle show up in the next reading's prompt. Not checked: whether the real AI's
+  suggestions get better; items made before today have no `ai` copy, so learning starts from now.
 - **Built 2026-12-05, newest (owner: yes to tracking database changes as migrations):** database changes now go only in
   `supabase/migrations` and are applied by the **Database migrations** workflow (Actions › Run workflow: `check`, `baseline` once,
   `apply`, which saves an encrypted backup first); pull requests that touch migrations build a throwaway database from all of them.
@@ -213,7 +220,6 @@ so don't bring it up again unless they ask.
    - Left: Inbox suggestions of people, tags and sphere for a document, OCR for scans, a "changed in Drive since" hint.
    - Also done 2026-12-03: Data page › Not tracked folds until opened.
 5. People as a story (roadmap §3), LinkedIn export import.
-6. Offered, not asked for yet: have the AI learn from the owner's Dismiss reasons in the Inbox.
 
 ## Known issues
 See docs/known-issues.md. Most important: the daily backup isn't running (parked by the owner); nothing built on

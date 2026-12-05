@@ -17,6 +17,7 @@ import * as documents from "./documents";
 import * as docText from "./docText";
 import * as docAi from "./docAi";
 import * as titles from "./titles";
+import * as lessons from "./lessons";
 import { Conversation } from "./assistant";
 import { installTapFeedback } from "./busy";
 import { setPref, EVENT as PREFS_EVENT } from "./prefs";
@@ -41,6 +42,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaDates: unknown }).tabulaDates = dates;
 // short descriptive titles: the full text moves into the body (src/titles.ts)
 (window as unknown as { tabulaTitles: unknown }).tabulaTitles = titles;
+// what the AI learns from the owner's Dismiss reasons and corrections (src/lessons.ts)
+(window as unknown as { tabulaLessons: unknown }).tabulaLessons = lessons;
 // settings that follow the owner across devices (src/prefs.ts): the app saves them with set and redraws on the event
 (window as unknown as { tabulaPrefs: unknown }).tabulaPrefs = { set: setPref, event: PREFS_EVENT };
 // documents: reading a link or a drop, the new record, and the text read from a page or file (src/documents.ts, src/docText.ts)

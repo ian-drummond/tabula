@@ -71,7 +71,11 @@ Remove a line when fixed.
 - Weekly review "Pick date…" asks for typed YYYY-MM-DD, not a date picker.
 - Smart capture step 1 is untested in a browser; check quick add, the Review link, Edit, and Confirm on a real session.
 - Smart capture step 2 is untested in a browser, and the AI re-read depends on the `ai` edge function being deployed.
-- The correction box does not yet learn from corrections or link and merge with existing items.
+- The correction box does not link or merge with existing items. What the owner types in it is not itself a lesson; the edits and
+  dismissals that follow are.
+- Learning from corrections (`src/lessons.ts`) only covers AI suggestions made from 2026-12-05 on (older ones have no `ai` copy), reads
+  the last 120 days, and only lives in the prompt: nothing is fine-tuned. Plain Dismiss (no reason) counts toward "suggest fewer" but
+  gives no example line.
 - Attachments and similar-item suggestions are untested in a browser. File uploads reuse the `images` bucket (no size limit set server-side; the app caps files at 25 MB). Deleting an item does not delete its uploaded files.
 - Ignored people are only filtered from suggestions and review; an ignored person's record still shows in pickers and keeps existing tags. Not built for events, tasks or organizations.
 - Sweeps page, custom sweeps and ignore for tasks, events and organizations are untested in a browser. "Add to person's notes" appends to the person's context line.
@@ -101,5 +105,5 @@ Remove a line when fixed.
 - Streaming answers are untested against the live function (it needs redeploying). If streaming fails before any text arrives, the plain retry counts against the daily cap a second time.
 - Deleting a tag leaves its id on items that had it (harmless; it no longer shows).
 - Tags redesign (2026-12-02): groups in Spheres that hold no sphere (Family, Friends, Church) show among the tags because the catalog moves them when it's built; their stored records still say Spheres until one is moved with Move To…. Spheres take no image (their emoji is part of the name). The backup's `files/` copy doesn't know which image belongs to a tag beyond the tag record's `img` id.
-- Inbox Dismiss reasons are stored on the proposal (`dismissReason`) but the AI doesn't read them yet; "Never Suggest This Again" is the one that changes future sweeps. Merge Into… adds the proposal's title and notes to the chosen item's notes and its people to the item; it doesn't move dates.
+- Inbox Dismiss reasons teach the AI reader (`src/lessons.ts`), but non-AI sweeps (calendar, migrations) don't read them; "Never Suggest This Again" also blocks the same title outright. Merge Into… adds the proposal's title and notes to the chosen item's notes and its people to the item; it doesn't move dates.
 - Views and rules (2026-12-04): a rule's value is applied when the field loses focus or Enter is pressed (the list redraws then), not on every key. Pins and saved views are device-synced `views` records but their order is only as fresh as the last save; two devices reordering at once can interleave. A pin to a deleted item keeps its saved name and opens Today. A chip dragged to the sidebar becomes draggable only after a mouse first moves over it, and a chip inside a task row never does (the row's drag merges). Rules on pages other than the list pages (People, Tags…) filter but can't be saved.

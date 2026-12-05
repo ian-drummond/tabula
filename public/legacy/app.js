@@ -19,6 +19,7 @@ let CAP=ATN.priorityCap(localStorage.getItem("bj_prio_cap"));
 const DT=window.tabulaDates;
 /* short descriptive titles (src/titles.ts): needsTitle, localTitle, splitTitle */
 const TT=window.tabulaTitles;
+const TL=window.tabulaLessons;
 /* ---------- interface icons: one 16-pt line set (docs/DESIGN.md: no emoji in the interface) ---------- */
 const ICON={
  today:'<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3"/><circle cx="8" cy="10.2" r="1.3" fill="currentColor" stroke="none"/>',
@@ -4508,7 +4509,7 @@ document.addEventListener("click",async e=>{
     case"pdone":{const pid=el.closest("[data-pid]").dataset.pid;await acceptProp(pid,true);const p=S.props.find(x=>x.id===pid),x=p&&itemById(p.createdId);
       if(x&&x.kind==="task"){x.status="done";x.doneAt=localIso();await saveItem(x);toastUndo("Logged as done: “"+String(x.text).slice(0,40)+"”.",async()=>{x.status="open";delete x.doneAt;await saveItem(x);render()})}render();break}
     case"pmerge":{const p=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid);if(p&&p.item)openPropMerge(p);break}
-    case"prejr":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){p.dismissReason=el.dataset.v;await rejectProp(pid);toast("Dismissed: "+((PDISMISS.find(r=>r[0]===el.dataset.v)||[])[1]||"").toLowerCase()+". The next sweep learns from it.")}break}
+    case"prejr":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){p.dismissReason=el.dataset.v;await rejectProp(pid);toast("Dismissed: "+((PDISMISS.find(r=>r[0]===el.dataset.v)||[])[1]||"").toLowerCase()+". The AI learns from it.")}break}
     case"ibxg":{const s=ibxShut(),gname=el.dataset.g;if(s.has(gname))s.delete(gname);else s.add(gname);localStorage.setItem("bj_ibx_shut",JSON.stringify([...s]));paintContent();break}
     case"prej":rejectProp(el.closest("[data-pid]").dataset.pid);break;
     case"pedit":editProp(el.closest("[data-pid]").dataset.pid);break;
@@ -4539,7 +4540,7 @@ document.addEventListener("click",async e=>{
     case"filerm":{const fid=el.dataset.fid;if(el.dataset.cap){const cp=(S.caps||[]).find(k=>k.id===el.dataset.cap);if(cp){cp.files=(cp.files||[]).filter(x=>x.id!==fid);await save("caps",cp);render()}}
       else if(it){it.files=(it.files||[]).filter(x=>x.id!==fid);await saveItem(it)}break}
     case"pign":{await ignorePerson(el.dataset.n);toast(el.dataset.n+" won't be suggested again. Undo in Data, Not tracked.",5000);render();break}
-    case"prejign":{const pr=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid);if(pr&&pr.item){await ignoreItem(pr.item);await rejectProp(pr.id,1)}toast("Dismissed. It won't be suggested again. Undo in Data, Not tracked.",5000);render();break}
+    case"prejign":{const pr=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid);if(pr&&pr.item){await ignoreItem(pr.item);pr.dismissReason="never";await rejectProp(pr.id,1)}toast("Dismissed. It won't be suggested again. Undo in Data, Not tracked.",5000);render();break}
     case"unigni":{delete S.ign.items[el.dataset.k];await saveIgn();render();break}
     case"unigno":{delete S.ign.orgs[el.dataset.k];await saveIgn();render();break}
     case"unignw":{delete(S.ign.words||{})[el.dataset.k];await saveIgn();render();break}
@@ -4841,7 +4842,7 @@ async function acceptProp(id,quiet,opts){
       it.colls.push(await ensureEntity("colls",n))}
     if(it.kind==="task"){if(it.list==="someday")it.due=null;else if(it.list==="waiting"&&!it.due)it.due=addDays(it.date>today()?it.date:today(),7);if(it.list==="next")delete it.list}
     it.people=[...new Set(it.people)];it.events=[...new Set(it.events)];it.colls=[...new Set(it.colls)];
-    if(p.linkEvents&&p.linkEvents.length)it.events=[...new Set([...(it.events||[]),...p.linkEvents])];if(opts.auto)it.autoFiled=true;if(p.quote&&!it.quote)it.quote=p.quote;if(p.capture){it.capture=p.capture;const cp=(S.caps||[]).find(k=>k.id===p.capture);if(cp&&cp.files&&cp.files.length&&!it.files)it.files=cp.files.map(f=>({...f}))}
+    if(p.linkEvents&&p.linkEvents.length)it.events=[...new Set([...(it.events||[]),...p.linkEvents])];if(opts.auto)it.autoFiled=true;if(p.quote&&!it.quote)it.quote=p.quote;if(p.ai)it.ai={...p.ai,src:p.srcType||"",at:Date.now()};if(p.capture){it.capture=p.capture;const cp=(S.caps||[]).find(k=>k.id===p.capture);if(cp&&cp.files&&cp.files.length&&!it.files)it.files=cp.files.map(f=>({...f}))}
     await saveItem(it);p.createdId=it.id;
     if(it.sphere&&SPHERES.includes(it.sphere)){let ch=false;if(p.calName&&S.maint.calSphere[p.calName]!==it.sphere){S.maint.calSphere[p.calName]=it.sphere;ch=true}
       (p.attendees||[]).forEach(a=>{const em=typeof a==="string"?(a.includes("@")?a:""):(a.email||""),dom=(em.split("@")[1]||"").toLowerCase();if(dom&&!CONSUMER_DOM.test(dom)&&S.maint.domSphere[dom]!==it.sphere){S.maint.domSphere[dom]=it.sphere;ch=true}});if(ch)saveMaint();
@@ -4859,7 +4860,7 @@ async function acceptProp(id,quiet,opts){
   else if(p.kind==="collAdd"){const it=S.items.find(i=>i.id===p.targetId);if(it){it.colls=[...new Set([...(it.colls||[]),p.collId])];await saveItem(it)}}
   p.status="accepted";p.accepted=Date.now();if(opts.auto)p.auto=true;await save("props",p);if(!opts.auto)await trustNote(p,"accept");if(!quiet)render();
 }
-async function rejectProp(id,quiet){const p=S.props.find(x=>x.id===id);if(!p)return;p.status="rejected";await save("props",p);await trustNote(p,"reject");if(!quiet)render()}
+async function rejectProp(id,quiet){const p=S.props.find(x=>x.id===id);if(!p)return;p.status="rejected";p.rejected=Date.now();await save("props",p);await trustNote(p,"reject");if(!quiet)render()}
 async function acceptAll(){const ps=S.props.filter(p=>p.status==="pending");S.busy="Accepting "+ps.length+"…";render();for(const p of ps)await acceptProp(p.id,1);S.busy="";toast("Accepted "+ps.length);render()}
 function editProp(id){const p=S.props.find(x=>x.id===id);if(!p||!p.item)return;const it=p.item;S.peNames=[...(p.tagPeople||[])];S.peColls=[...(p.tagColls||[])];
   openModal(`<h3 style="margin-top:0">Edit proposal</h3><div class="f"><label>Title</label><textarea id="pe_t" style="min-height:56px">${esc(it.text)}</textarea><label>Details</label>${mdField("pe_d",it.detail,80)}
@@ -5523,11 +5524,20 @@ ENG_GUIDE.email="This is one email the owner received. Be strict. Create a task 
 ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. A task is something to DO, even when it mentions an event: \"Edit photos from the holiday pops show\" is a task about an event, never the event itself. An event is something that happens at a time. If a task or note refers to a specific event, put that event's id from the existing events list in \"events\"; if it names a specific event that is not in the list, set \"mentionsEvent\" to the event's name. Put everything relevant that the text says about an output into its \"detail\" (repetition is fine). Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. When the entry is one short line, \"text\" is that line (without its date words) and \"detail\" may be empty; when it says more, \"text\" is a short title and \"detail\" holds the full wording.";
 /* extra things asked of the reader for captures: new people (with where they are from and how they relate) and new organizations */
 const entSpec=()=>`,"contacts":[{"name":"full name as spoken, only for someone NOT in Known people","org":"their organization, school, church or company if said, else empty","role":"their role if said, else empty","rel":"how they relate to the writer or to someone else, e.g. Maria's husband, a neighbour, new colleague; else empty","how":"a short phrase on how or where the writer met them or why they matter, else empty"}],"orgs":[{"name":"an organization, school, church, company or group mentioned that is NOT in Known organizations","type":"one of ${ORG_TYPES.join(", ")}, or empty","about":"a short phrase, or empty"}],"moves":[{"event":"id of an EXISTING event from the list above that the writer says moved, was rescheduled or was cancelled (never a new event)","date":"YYYY-MM-DD the new day, or empty","time":"the new time, or empty","cancel":false,"confidence":0.8}]`;
+/* what the owner taught the AI by dismissing and correcting its suggestions: Dismiss reasons, edits to what it made (in the Inbox or
+   after Confirm), the wrong person swapped on the capture sheet, and Not a Name. Built fresh for every reading (src/lessons.ts). */
+function aiLessons(type){
+  const pn=id=>{const p=S.people.find(x=>x.id===id);return p?p.name:""};
+  const suggestions=(S.props||[]).filter(p=>p.kind==="add"&&p.item&&p.srcType&&(p.status==="rejected"||p.status==="accepted")&&!p.auto)
+    .map(p=>({srcType:p.srcType,kind:p.item.kind,title:(p.ai&&p.ai.text)||p.item.text,status:p.status,reason:p.dismissReason,at:p.rejected||p.accepted||p.created||0}));
+  const edits=V().filter(i=>i.ai&&i.ai.kind).map(i=>({srcType:i.ai.src||"",ai:i.ai,now:TL.snapOf({kind:i.kind,text:i.text,due:i.due,sphere:sphereOfIt(i),list:i.list},(i.people||[]).map(pn)),at:i.ai.at||i.created||0}));
+  return TL.lessonsText({type,now:Date.now(),suggestions,edits,nameFixes:(S.trust&&S.trust.names)||[],notNames:Object.values((S.ign&&S.ign.words)||{}).map(w=>w&&w.name).filter(Boolean)})}
 async function engineRun(o){
   if(!S.sample)return null;
   const type=ENG_GUIDE[o.type]?o.type:"import",day=o.day||null,me=selfName();
   const dow=day?new Date(day+"T12:00:00").toLocaleDateString("en-US",{weekday:"long"}):"";
-  const ppl=S.people.slice(0,250).map(p=>p.name+(p.rel?" ("+p.rel+")":"")).join("; ");
+  const ppl=S.people.slice(0,250).map(p=>p.name+(p.rel?" ("+p.rel+")":"")+((p.akas||[]).length?" [also heard as "+p.akas.slice(0,4).join(", ")+"]":"")).join("; ");
+  const learned=aiLessons(type);
   const evl=(o.events||[]).map(e=>e.id+"|"+e.date+"|"+(e.time||"")+"|"+cleanTitle(e).t.slice(0,70)).join("\n");
   const colls=aiCollText();
   const fixEx=o.type==="quick"?((S.trust&&S.trust.fixes)||[]).filter(f=>f.text).slice(-12).map(f=>"- \""+f.text+"\" was read as "+f.from+" but the owner changed it to "+f.to).join("\n"):"";
@@ -5541,7 +5551,7 @@ Existing events near that date (id|date|time|title):
 ${evl||"(none)"}
 Existing tags (return a tag's exact name in "collections"; where it sits and what belongs in it where known): ${colls||"(none)"}${aiTagText()?`
 Other tags you may add the same way, by name in "collections", only when one clearly fits (at most one from a branch marked one per item): ${aiTagText()}`:""}
-${ENG_GUIDE[type]}${fixEx?"\nHow the owner corrected earlier readings of similar entries (learn from these):\n"+fixEx:""}
+${ENG_GUIDE[type]}${fixEx?"\nHow the owner corrected earlier readings of similar entries (learn from these):\n"+fixEx:""}${learned?"\n"+learned:""}
 Rules for every output: link an existing event (\"match\" or \"events\") only when the text is clearly about that same occasion; never link because of a shared topic, word or person alone; when unsure, leave it unlinked. When the writer is vague about when something happened (a year, a season, a month, \"around 2011\"), set \"date\" to YYYY or YYYY-MM and add \"datePrec\":\"year|month|season\", \"dateText\":\"their words\" and \"dateApprox\":true when they say around; copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; a title never repeats its date or time (the date is its own field: "Call the plumber", not "Call the plumber tomorrow"); every "text" is a short descriptive title, 2 to 8 words and at most 60 characters, that says what the output is about (a task starts with its verb: "Ask Sam about the lease renewal"; an event names the occasion: "Lunch with Maria"; a note names its topic, and a note that covers several topics reads "Note about A, B and C"); "text" is never the whole passage or a long sentence: everything else goes in "detail", in the writer's words;${o.entities?" when the writer says an existing event moved or was cancelled, put that in \"moves\" and do not also output a new event for it;":""} "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted.
 Return JSON {"title":"short descriptive title for the whole text, max 8 words, never its first words copied; when it covers several unrelated topics, 'Note about A, B and C'","sphere":"best sphere or null","people":["people mentioned, full name if known"],"outputs":[{"kind":"task|event|note","list":"next|waiting|someday or empty","text":"short descriptive title, max 60 characters","detail":"Markdown, verbatim where it comes from the text, or empty","date":"YYYY-MM-DD or null","due":"YYYY-MM-DD or null","dueGuess":true,"time":"e.g. 7:00 AM-12:00 PM, or empty","sphere":"one of the spheres or null","people":["names"],"who":"for waiting tasks the owner's name as spoken, else empty","uncertain":false,"match":"id of an existing event when this output IS that event, else empty","events":["ids of existing events it relates to"],"collections":["existing or sensible new collection names"],"quote":"…","confidence":0.8}]${o.entities?entSpec():""}}. If there is nothing, return an empty outputs list.\n\nTEXT:\n${chunks[ci]}`);
     if(!out)continue;
@@ -5590,7 +5600,7 @@ async function engineFile(outs,o){
     const why=engDup(item,quote,o.src,o.parent);if(why){r.dup++;continue}
     const key=engKey(o.type,kind,item.list),conf=Math.max(0,Math.min(1,Number(x.confidence)||0.5));
     const newPeople=people.filter(n=>!engKnown(n));
-    const p=await addProp({kind:"add",date,src:o.src,parent:o.parent||null,capture:o.capture||null,...(o.origText?{original:o.origText,guessKind:kind}:{}),srcType:o.type,ruleKey:key,quote,confidence:conf,dueGuess:kind==="task"&&!!item.due&&x.dueGuess!==false,
+    const p=await addProp({kind:"add",date,src:o.src,parent:o.parent||null,capture:o.capture||null,...(o.origText?{original:o.origText,guessKind:kind}:{}),srcType:o.type,ruleKey:key,ai:TL.snapOf(item,people),quote,confidence:conf,dueGuess:kind==="task"&&!!item.due&&x.dueGuess!==false,
       reason:(o.reason||"From "+((o.src&&o.src.name)||"text"))+(kind==="task"&&x.list==="waiting"?" · waiting on "+(x.who||"someone"):"")+(x.uncertain?" · owner unclear, check":"")+(okDate(x.date)||kind!=="note"||o.day?"":" · day not found, check it"),
       ignoreGuess:(o.type==='meeting'||o.type==='evernote')?people.filter(n=>!engKnown(n)):[],...(kind!=="event"&&(item.events||[]).length?{linkEvents:item.events}:{}),...(kind!=="event"&&!(item.events||[]).length&&x.mentionsEvent?{eventOffer:{title:String(x.mentionsEvent).slice(0,100)}}:{}),tagPeople:people,tagEvents:[],tagColls:(Array.isArray(x.collections)?x.collections:[]).map(String).filter(Boolean).slice(0,4),item});
     /* added directly when the AI is sure enough for this kind of thing; how sure is learned from what the owner does (learnFrom) */
@@ -5851,8 +5861,8 @@ async function learnFrom(key,what){if(!key||!S.trust)return;S.trust.learn=S.trus
   else if(what==="no"){L.no++;L.th=Math.min(1,L.th+.05)}else if(what==="undo"){L.undo++;L.th=Math.min(1,L.th+.1)}
   L.th=Math.round(L.th*100)/100;await saveTrust()}
 /* ---------- trust: review by default, auto-file only what Ian turns on ---------- */
-S.trust={rules:{},streak:{},declined:{},fixes:[],learn:{},cardOk:0};
-async function loadTrust(){try{const d=await S.db.doc("meta/trust").get();if(d.exists){const x=d.data()||{};S.trust={rules:x.rules||{},streak:x.streak||{},declined:x.declined||{},fixes:x.fixes||[],learn:x.learn||{},cardOk:x.cardOk||0}}}catch(e){}}
+S.trust={rules:{},streak:{},declined:{},fixes:[],names:[],learn:{},cardOk:0};
+async function loadTrust(){try{const d=await S.db.doc("meta/trust").get();if(d.exists){const x=d.data()||{};S.trust={rules:x.rules||{},streak:x.streak||{},declined:x.declined||{},fixes:x.fixes||[],names:x.names||[],learn:x.learn||{},cardOk:x.cardOk||0}}}catch(e){}}
 /* ---------- ignored: tracked only so the app stops suggesting them ---------- */
 S.ign={people:{},items:{},orgs:{},words:{}};
 const ignKey=n=>String(n||"").trim().toLowerCase();
@@ -6483,10 +6493,13 @@ function heardMenu(el,ctx){const v=el.dataset.heard,k=v[0],id=v.slice(2);
     const q=picked(c);if(!q){toast("I couldn’t find that person.");return}
     /* the words in the note that matched the wrong person, longest first, replaced by the right person's full name */
     const was=ctx.ta.value,terms=[p.name,...(p.akas||[]),...nicksOf(p),p.preferred,pFirst(p)].filter(x=>x&&x.length>1).sort((a,b)=>b.length-a.length);
-    let done=false;for(const w of terms){const re=new RegExp("(^|[^A-Za-z])("+reEsc(w)+")(?![A-Za-z])","i");if(re.test(was)){ctx.ta.value=was.replace(re,(m,pre)=>pre+q.name);done=true;break}}
+    let done=false,heard="";for(const w of terms){const re=new RegExp("(^|[^A-Za-z])("+reEsc(w)+")(?![A-Za-z])","i"),m=was.match(re);if(m){ctx.ta.value=was.replace(re,(m,pre)=>pre+q.name);done=true;heard=m[2];break}}
     if(!done){toast("I couldn’t find "+p.name+" in the text. Edit the name there.");return}
     ctx.ok.add(q.id);ctx.ta.dispatchEvent(new Event("input"));
-    toastUndo("Changed to "+q.name+".",()=>{ctx.ta.value=was;ctx.ta.dispatchEvent(new Event("input"))})})}
+    /* the AI reader learns that this word meant this person, not that one (aiLessons, src/lessons.ts) */
+    const nf={heard,wrong:p.name,right:q.name,at:Date.now()};
+    S.trust.names=[...(S.trust.names||[]).filter(f=>!(String(f.heard).toLowerCase()===heard.toLowerCase()&&f.right===q.name)).slice(-39),nf];saveTrust();
+    toastUndo("Changed to "+q.name+".",()=>{ctx.ta.value=was;ctx.ta.dispatchEvent(new Event("input"));S.trust.names=(S.trust.names||[]).filter(f=>f!==nf);saveTrust()})})}
 const recentBtn=()=>(S.caps||[]).some(k=>capProps(k.id).length)?`<button type="button" class="lnk" data-act="recentcaps">History</button>`:"";
 function draftBtn(cur){const n=draftsAll().filter(d=>d.id!==cur).length;return n?`<button type="button" id="cap_dr" class="lnk" data-act="drafts">Drafts <span class="n">${n}</span></button>`:`<span id="cap_dr"></span>`}
 /* hand a capture to the Inbox: exactly what Save and Process (raw: Save Only) did before drafts existed */
