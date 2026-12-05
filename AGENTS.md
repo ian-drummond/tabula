@@ -42,6 +42,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   `setDue()`, never by comparing `it.due` directly.
 - A new action on one item or many goes through the selection bar's bulk actions (`bulkOn` in `app.js`); the row's right-click
   menu calls the same code. Never write a second copy for single items.
+- A row's swipe actions are listed in `src/swipeActions.ts` (`ACTIONS`, which rows each fits, `DEFAULTS`) and run through
+  `window.tabulaRows.run` in `app.js`, which clicks the row's own button or calls `rowAct` (the right-click menu's code). A new swipe
+  action is added there, never as its own copy. Gestures for pages and sheets live in `src/gestures.ts`.
 - Deletes are soft (`deleted_at`); never erase a row directly except the 30-day clean-up of deleted rows.
 - The app never connects to Veracross systems or apps. Veracross as a sphere is ordinary data: no special rules for it.
 - Spheres and collections are read through the tags layer (`src/tags.ts`, handed to the legacy app as `window.tabulaTags`):
