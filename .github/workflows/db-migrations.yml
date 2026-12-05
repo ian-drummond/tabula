@@ -1,0 +1,120 @@
+name: Database migrations
+# Database changes live in supabase/migrations, one numbered file per change (see supabase/README.md).
+#
+# On a pull request that touches supabase/: builds a throwaway Supabase database from every migration, in order,
+# and lints it. Nothing reaches the live database.
+#
+# By hand (Actions › Database migrations › Run workflow), against the live project:
+#   check    - lists which migrations the live database has recorded and which are pending, and shows any
+#              difference between the live schema and the repo. Changes nothing.
+#   baseline - one time only: records the three migrations that were pasted into the SQL editor by hand as
+#              already applied, so they are never run twice. Changes no tables.
+#   apply    - backs up the live database (encrypted), then applies the pending migrations.
+#
+# Live runs need repository secrets SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD; apply also needs
+# BACKUP_PASSPHRASE (any long phrase you keep; it unlocks the backup). The repository is public, so the backup is
+# only ever uploaded encrypted.
+on:
+  pull_request:
+    paths: ["supabase/migrations/**", "supabase/config.toml", ".github/workflows/db-migrations.yml"]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "check (changes nothing), baseline (one time), or apply"
+        type: choice
+        options: [check, baseline, apply]
+        default: check
+concurrency:
+  group: db-migrations
+  cancel-in-progress: false
+env:
+  # Pinned so command flags don't shift under us. Bump by hand after reading the CLI release notes.
+  SUPABASE_CLI_VERSION: 3.5.0
+  PROJECT_REF: tkhujafyhjfjuotyrzrz
+jobs:
+  verify:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Build a throwaway database from every migration
+        run: supabase db start
+      - name: Lint the result
+        run: supabase db lint --fail-on error
+      - name: List what was applied
+        run: supabase migration list
+
+  live:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      ACTION: ${{ inputs.action }}
+    steps:
+      - name: Check the secrets
+        run: |
+          missing=""
+          [ -n "$SUPABASE_ACCESS_TOKEN" ] || missing="$missing SUPABASE_ACCESS_TOKEN"
+          [ -n "$SUPABASE_DB_PASSWORD" ] || missing="$missing SUPABASE_DB_PASSWORD"
+          if [ "$ACTION" = apply ] && [ -z "$BACKUP_PASSPHRASE" ]; then missing="$missing BACKUP_PASSPHRASE"; fi
+          if [ -n "$missing" ]; then
+            echo "::error::Add these repository secrets first (Settings › Secrets and variables › Actions):$missing. Nothing was changed."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Link the project
+        run: supabase link --project-ref "$PROJECT_REF"
+
+      - name: Migrations recorded in the live database
+        run: supabase migration list --remote -p "$SUPABASE_DB_PASSWORD"
+      - name: Pending migrations (dry run)
+        if: env.ACTION != 'baseline'
+        run: supabase db push --remote -p "$SUPABASE_DB_PASSWORD" --dry-run
+      - name: Differences between the live schema and the repo
+        if: env.ACTION == 'check'
+        # Anything printed here exists in the live database but not in supabase/migrations (or the other way round):
+        # usually something pasted into the SQL editor by hand. Turn it into a new migration.
+        continue-on-error: true
+        run: supabase db diff --remote --schema public # reads the password from SUPABASE_DB_PASSWORD
+
+      - name: Record the hand-applied migrations as applied
+        if: env.ACTION == 'baseline'
+        # These three were pasted into the SQL editor before migrations were tracked. Running them again would fail.
+        run: |
+          supabase migration repair --remote -p "$SUPABASE_DB_PASSWORD" --status applied \
+            20261126000000 20261130000000 20261201000000 --yes
+          supabase migration list --remote -p "$SUPABASE_DB_PASSWORD"
+
+      - name: Back up the live database
+        if: env.ACTION == 'apply'
+        run: |
+          mkdir backup
+          supabase db dump --remote -p "$SUPABASE_DB_PASSWORD" -f backup/schema.sql
+          supabase db dump --remote -p "$SUPABASE_DB_PASSWORD" --data-only --use-copy -f backup/data.sql
+          tar -czf backup.tgz backup
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
+            --symmetric --cipher-algo AES256 -o backup.tgz.gpg backup.tgz
+          rm -rf backup backup.tgz
+      - name: Keep the encrypted backup for 30 days
+        if: env.ACTION == 'apply'
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: backup.tgz.gpg
+          retention-days: 30
+          if-no-files-found: error
+      - name: Apply pending migrations
+        if: env.ACTION == 'apply'
+        run: |
+          supabase db push --remote -p "$SUPABASE_DB_PASSWORD" --yes
+          supabase migration list --remote -p "$SUPABASE_DB_PASSWORD"

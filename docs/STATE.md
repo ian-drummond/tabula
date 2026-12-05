@@ -2,6 +2,12 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-05.
 
 ## Where we are
+- **Built 2026-12-05, newest (owner: yes to tracking database changes as migrations):** database changes now go only in
+  `supabase/migrations` and are applied by the **Database migrations** workflow (Actions › Run workflow: `check`, `baseline` once,
+  `apply`, which saves an encrypted backup first); pull requests that touch migrations build a throwaway database from all of them.
+  Workflow in `supabase/README.md`. Dependabot is on (weekly, grouped, npm and Actions). The three existing migrations built cleanly
+  in a local Supabase database with CLI 3.5.0. Not run yet: anything against the live database (owner adds two secrets, then
+  `check` and `baseline`; roadmap §1).
 - **Built 2026-12-05, newest (owner: "every object should have a fairly short descriptive title… move the main content to the
   description field… I don't see a processed or not tag on captures"):** the AI now gives every task, event and note a 2 to 8 word
   title (tasks start with their verb; a note on several topics reads "Note about A, B and C") with the full wording in the body; a
@@ -187,7 +193,7 @@ so don't bring it up again unless they ask.
 ## Next, in order
 1. Owner runs `docs/iphone-test.md` (15 minutes, iPhone then Safari, live data; written 2026-12-05 from roadmap §5). Fix what it finds.
 2. Small leftovers from today (roadmap §3): cap and Inbox-seen sync across devices, Export on a phone, due periods in AI capture.
-3. Migrations tracked (2.3), Dependabot (2.4); assistant commands for Find More and meeting summaries.
+3. Assistant commands for Find More and meeting summaries.
 4. **Documents** (plan: `docs/product/plan-documents.md`). Built 2026-12-03; steps 1 to 4 are merged (#62, #63):
    - The `document` kind, Library › Documents, add by button, drop anywhere or paste, Convert both ways, `add_document`.
    - Text from web pages (`fetch-doc` function; stripping in `src/docText.ts`), dropped or picked Word, PDF, HTML and text files, and
