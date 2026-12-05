@@ -56,3 +56,25 @@ describe("storage", () => {
     expect(loadCfg(store)).toEqual(DEFAULTS);
   });
 });
+
+describe("people, tags and captures rows", () => {
+  it("a setting saved before these rows existed gets their defaults", () => {
+    const c = normalize({ task: { right: ["done"], left: [] } });
+    expect(c.person).toEqual(DEFAULTS.person);
+    expect(c.tag).toEqual(DEFAULTS.tag);
+    expect(c.capture).toEqual(DEFAULTS.capture);
+  });
+  it("offers only actions that fit the row", () => {
+    const c = normalize({ person: { right: ["done", "pin", "rename"], left: ["open"] }, capture: { right: ["process", "pin"], left: [] } });
+    expect(c.person.right).toEqual(["pin"]);
+    expect(c.capture.right).toEqual(["process"]);
+  });
+  it("relabels Pin and Process, and leaves out what the row can't do", () => {
+    const cfg = normalize(null);
+    expect(shownActions(cfg, { kind: "person", pinned: true }, "right")[0].label).toBe("Unpin");
+    expect(ids(shownActions(cfg, { kind: "tag", canPin: false }, "right"))).toEqual([]);
+    expect(shownActions(cfg, { kind: "capture", processed: false }, "right")[0].label).toBe("Process Now");
+    expect(shownActions(cfg, { kind: "capture", processed: true }, "right")[0].label).toBe("Process Again");
+    expect(ids(shownActions(cfg, { kind: "capture", canProcess: false }, "right"))).toEqual([]);
+  });
+});

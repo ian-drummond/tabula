@@ -88,6 +88,21 @@ export function dueCovers(it: DueItem, d: string): boolean {
   return p ? p.start <= d && d <= p.end : effDay(it) === d;
 }
 
+/* The days, between `from` and `to`, that a task with a start date covers: from its start (or its period's first day, if earlier)
+   to its due day. Empty for a task without a start date, or one whose start isn't before its due day. The Month and Year calendars
+   use this so a task shows on each day of its span, as Today and the week views already do (the legacy tstart()..tday()). */
+export function spanDaysIn(it: DueItem, from: string, to: string): string[] {
+  if (it.kind !== "task" || !isYmd(it.start)) return [];
+  const end = effDay(it);
+  if (!isYmd(end)) return [];
+  const first = dueFrom(it);
+  const start = isYmd(first) && first < it.start ? first : it.start;
+  if (start >= end) return [];
+  const a = start > from ? start : from, b = end < to ? end : to, out: string[] = [];
+  for (let d = a; d <= b && out.length < 800; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
 const yr = (s: string, today: string) => (s.slice(0, 4) !== today.slice(0, 4) ? s.slice(0, 4) : "");
 
 export function periodLabel(kind: DueKind, start: string, today: string): string {
