@@ -1,3 +1,4 @@
+import { instrument } from "./busy";
 /*
   Demo mode, for development only: `npm run dev`, then open /?demo. It replaces Supabase with an in-memory store
   holding made-up sample data, so the interface can be opened (and screenshotted at phone size) without signing in.
@@ -38,7 +39,7 @@ function seed(): Record<string, Data[]> {
     ],
     people: [
       { id: "p1", name: "Sam Rivera", first: "Sam", last: "Rivera", rel: "friend", area: "Friends" },
-      { id: "p2", name: "Priya Shah", first: "Priya", last: "Shah", rel: "colleague", company: "Gordon College", org: "o1", area: "Gordon College" },
+      { id: "p2", name: "Priya Shah", first: "Priya", last: "Shah", rel: "colleague", company: "Gordon College", org: "o1", area: "Gordon College", orgs: [{ id: "po1", org: "o1", name: "Gordon College", rel: "Employee", role: "Professor", start: "2015", end: "", notes: "" }] },
       { id: "p3", name: "Jordan Lee", first: "Jordan", last: "Lee", ignored: true },
     ],
     colls: [{ id: "c1", name: "Garden" }, { id: "c2", name: "Reading" }, { id: "c3", name: "Summer trip" }, { id: "c4", name: "Camping" }],
@@ -50,7 +51,7 @@ function seed(): Record<string, Data[]> {
       { id: "pr3", status: "rejected", kind: "add", date: day(-2), item: { kind: "task", text: "Something dismissed", date: day(-2), sphere: P } },
       { id: "pr4", status: "accepted", kind: "add", date: day(-2), item: { kind: "task", text: "Something confirmed", date: day(-2), sphere: P } },
     ],
-    caps: [], imgs: [], orgs: [{ id: "o1", name: "Gordon College", type: "College" }], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }],
+    caps: [], imgs: [], orgs: [{ id: "o1", name: "Gordon College", type: "College", created: now }], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }],
   };
 }
 
@@ -127,11 +128,13 @@ export function installDemo() {
         const first = (body.split("\n").find((l) => l.trim()) || "").replace(/^#+\s*/, "").trim();
         return { title: first.slice(0, 60) || "Saved document", summary: "A saved document: " + body.replace(/\s+/g, " ").trim().slice(0, 80) + "." };
       }
-      return prompt.includes("TEXT:\n") ? read(prompt) : null;
+      if (prompt.includes("TEXT:\n")) { await new Promise((r) => setTimeout(r, 2500)); return read(prompt); } // the real AI takes seconds
+      return null;
     }, limits: async () => ({ images: false }) });
   const caps: Record<string, unknown> = { db, trash, assistant, sample, assets: null, downloads: null, dictation: null, mcp: null };
   const w = window as unknown as Record<string, unknown>;
-  w.claude = { use: async (n: string) => caps[n] ?? null };
+  const wrapped = instrument(caps); // tap feedback and progress count the demo's saves and AI too (src/busy.ts)
+  w.claude = { use: async (n: string) => wrapped[n] ?? null };
   /* a stand-in for the `fetch-doc` function: example.com has a small article, anything else is not found */
   w.tabulaFetchDoc = async (url: string) => {
     if (!/^https:\/\/(www\.)?example\.com(\/|$)/.test(url)) return { ok: false, reason: "status_404" };

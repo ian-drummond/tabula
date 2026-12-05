@@ -22,11 +22,12 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 6. Phase 4: offline editing (local copy, queued edits, reconnect). The app shell and captures already work offline. 1.4 (two devices) is done, so this can start.
 
 ## 3. Not built yet
+- Denser phone layouts (owner, 2026-12-05: "too spaced out… be more strategic in what is shown"): Today's Needs your attention as a row of three tiles, event rows on one line, Inbox cards that show the quick fields and quote only on tap (as the guide already says). Then the same on the desktop.
 - **Dictate a note about your day** (plan: `docs/product/plan-dictation-capture.md`): all of A–G built; what is left is checking it on the live app with real dictation and the real AI (§5), then tuning from what it gets wrong.
 - Select mode in the Cards and Table layouts (checkboxes show in List and Board only). Drag a task, note or event onto a
   collection row to file it there.
 - Start dates in the Month and Year calendars, the Due today list and filters (today they use the due day only).
-- Editing overhaul, the rest: organizations (fold Set Type… and Rename… into an Edit on the page), events as objects, and the people-review form using the same fields as the person edit mode. Approximate "About" (circa) for organization dates.
+- Editing overhaul, the rest: approximate "About" (circa) for organization dates.
 - Today blocks: more block types (people to see, meetings summary, priorities), three-column width, saving the block layout to the account instead of the device,.
 - Interface leftovers (2026-12-04): the task row hover bar still has several icons (fold most into the … menu); the person and Images pages still have labelled buttons beside fields.
 - Kind emoji leftovers (2026-12-04): the sidebar and task rows keep line icons and the check circle on purpose; kind tiles in the search results, the Week and Year pages and the Timeline layout.
@@ -64,6 +65,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 ## 5. Verification backlog (things Claude cannot check itself)
 Short version for the work of 2026-12-03 to 12-05: `docs/iphone-test.md` (about 15 minutes on the iPhone, then Safari). Tick items
 here off once it has been run.
+- Tap feedback (2026-12-05): on the iPhone, tap Accept all on a From your note card and a few row buttons; each should dim at once, show a small ring while it saves, ignore repeat taps, and say "Saved". Capture a long note: the pill at the top should count down while the AI reads it. Say if the countdown runs far off.
 - Capture processing status (2026-12-05), on the iPhone: open Library › Captures; your Cabot Street dictation should read **Not processed** (under Waiting). Open it, tap **Process now**, and decide on the card. Also try a note's … menu › Process This Note. If a dictation fails again, tell Claude the reason the toast gives.
 - Phone test fixes (2026-12-03, landed 2026-12-05): with auto-confirm on, capture two things the AI is sure of and check the Added sheet; Notes and
   People filter dropdowns keep working after more than one tap; People › Select two people › More › Merge… and Undo; two records

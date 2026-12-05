@@ -2961,10 +2961,16 @@ function pageCleanup(){
   const rels=[...new Set([...(p.rel&&!RELS.includes(p.rel)?[p.rel]:[]),...RELS])];
   const same=S.people.filter(x=>x.id!==p.id&&x.name.split(/\s+/)[0].toLowerCase()===p.name.split(/\s+/)[0].toLowerCase());
   const need=nd0;
-  return`<div class="panel"><b>What this review is for</b><p class="mute" style="margin:4px 0 0">I use these details to tell people apart (two Chrises, for example) and to guess who you mean when you write a first name. For each person, check the fields below, fix anything wrong, then press <b>Confirm and next</b>. Fields I filled in by guessing are marked. <span class="rvl">Highlighted</span> fields are the ones I think need a look; anything not highlighted looks complete. Skip anyone you can’t place right now.</p></div>
+  return`<div class="panel"><p class="mute" style="margin:0">Check each person so I can tell people apart and guess who you mean by a first name. <span class="rvl">Highlighted</span> fields need a look; the rest look complete. Skip anyone you can’t place.</p></div>
   <p class="mute">${S.cuTotal-q.length+1} of ${S.cuTotal} to review${inQ?"":" · reviewed earlier ✓"}${need.length?" · this one still needs: <b>"+esc(need.join(", "))+"</b>":""}</p>
   <div class="panel" data-cu="${esc(p.id)}"><div class="row" style="align-items:center">${pav(p,1)}<div style="flex:1"><b class="t-head" >${esc(dispName(p))}</b><div class="mute">${esc([p.rel,p.role,p.company].filter(Boolean).join(" · ")||"Nothing recorded yet")}</div></div></div>
-   <div class="f" style="margin-top:8px"><label class="${rv("name")}">First name</label><input class="${rv("name")}" id="cu_first" value="${esc(pFirst(p))}"><label class="${rv("name")}">Last name</label><input class="${rv("name")}" id="cu_last" value="${esc(pLast(p))}"><label>Preferred name</label><input id="cu_pref" value="${esc(p.preferred||"")}" placeholder="Shown instead of the first name, if different"><label>Other names</label><input id="cu_nick" value="${esc(p.nick||"")}" placeholder="Nicknames or other ways people refer to them, separated by commas"><span></span><span class="mute dsm">Other names only help the AI recognise this person in your writing. They may not be what the person calls themselves.</span><label class="${rv("rel")}">Relationship</label><div class="${rv("rel")}">${relMulti("cu_rel",relList(p))}</div><label class="${rv("type")}">Type</label><div class="${rv("type")}">${ptypeMulti("cu_type",ptList(p).length?ptList(p):guessPtype(p))}</div><label class="${rv("ctx")}">How I know them</label><textarea class="${rv("ctx")}" id="cu_ctx" style="min-height:50px" placeholder="e.g. I work with them at Veracross">${esc(p.context||"")}</textarea>${!p.context&&ctxSuggest(p)?`<span></span><span class="mute">Suggested: ${esc(ctxSuggest(p))} <button data-act="cuuse" data-v="${esc(ctxSuggest(p))}">Use</button></span>`:""}<label>Organization</label><div class="row"><select id="cu_co" data-addnew="organization"><option value="">—</option>${[...new Set([...(p.company?[p.company]:[]),...S.orgs.map(o=>o.name)])].sort().map(n=>`<option ${p.company===n?"selected":""}>${esc(n)}</option>`).join("")}</select><input id="cu_role" placeholder="Role / title there" value="${esc(p.role||"")}" style="flex:1;min-width:140px"></div><label>Email</label><input id="cu_email" value="${esc(p.email||"")}"></div>
+   <div class="edpg" style="margin-top:var(--s3)"><div class="ed2"><div class="edf"><label class="${rv("name")}" for="cu_first">First name</label><input class="${rv("name")}" id="cu_first" value="${esc(pFirst(p))}"></div><div class="edf"><label class="${rv("name")}" for="cu_last">Last name</label><input class="${rv("name")}" id="cu_last" value="${esc(pLast(p))}"></div></div>
+   <details class="edmore" ${p.preferred||p.nick?"open":""}><summary>+ Preferred Name and Other Names</summary><div class="edf"><label for="cu_pref">Preferred name</label><input id="cu_pref" value="${esc(p.preferred||"")}" placeholder="Shown instead of the first name"></div><div class="edf"><label for="cu_nick">Other names</label><input id="cu_nick" value="${esc(p.nick||"")}" placeholder="Nicknames, separated by commas"><div class="edhint">Only helps the AI recognise this person in your writing.</div></div></details>
+   <div class="edf"><label class="${rv("type")}">Type</label><div class="${rv("type")}">${ptypeMulti("cu_type",ptList(p).length?ptList(p):guessPtype(p))}</div></div>
+   <div class="edf"><label class="${rv("rel")}">Relationship</label><div class="${rv("rel")}">${relMulti("cu_rel",relList(p))}</div></div>
+   <div class="edf"><label class="${rv("ctx")}" for="cu_ctx">How I know them</label><textarea class="${rv("ctx")}" id="cu_ctx" placeholder="e.g. I work with them at Veracross">${esc(p.context||"")}</textarea>${!p.context&&ctxSuggest(p)?`<div class="edhint">Suggested: ${esc(ctxSuggest(p))} <button class="lnk" data-act="cuuse" data-v="${esc(ctxSuggest(p))}">Use</button></div>`:""}</div>
+   <div class="edf"><label for="cu_co">Organization</label><div class="ed2"><select id="cu_co" data-addnew="organization"><option value="">—</option>${[...new Set([...(p.company?[p.company]:[]),...S.orgs.map(o=>o.name)])].sort().map(n=>`<option ${p.company===n?"selected":""}>${esc(n)}</option>`).join("")}</select><input id="cu_role" placeholder="Title there" aria-label="Title there" value="${esc(p.role||"")}"></div></div>
+   <div class="edf"><label for="cu_email">Email</label><input id="cu_email" value="${esc(p.email||"")}"></div></div>
    <div class="mute" style="margin:var(--s2) 0 2px">Context${seen.length?" · often with "+seen.map(([id,n])=>`<a href="javascript:void 0" data-act="whyco" data-a="${esc(p.id)}" data-b="${esc(id)}" title="Why? See the ${n} shared entries">${esc(pname(id))} (${n})</a>`).join(", "):""}${p.email?" · "+esc(p.email):""}</div>${mine.length?mine.map(i=>`<div class="mute t-small" style="cursor:pointer" data-act="whyit" data-id="${esc(i.id)}" data-a="${esc(p.id)}" title="Open this entry to see or fix who is tagged">${esc(shortDate(i.date))} · ${i.sensitive?"🔒 Sensitive":esc(cleanTitle(i).t.slice(0,90))}</div>`).join(""):`<div class="mute t-small" >Not in any entries yet.</div>`}
    ${same.length?`<div class="mute" style="margin-top:var(--s2)">Others with this first name: ${same.map(x=>esc(x.name)).join(", ")}. If this is one of them, use Merge into.</div>`:""}
    <div class="row" style="margin-top:10px"><button data-act="cuback" ${(S.cuStack||[]).length?"":"disabled"}>← Back</button><button class="pri" data-act="cusave" data-id="${esc(p.id)}">Confirm and Next</button><button data-act="cuskip" data-id="${esc(p.id)}">Skip</button><span class="sp"></span><span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="mergeinto2" data-id="${esc(p.id)}" role="menuitem">Merge into…</button>${S.mcp?`<button data-act="glook" data-id="${esc(p.id)}" role="menuitem">Look Up in Google</button>`:""}<button data-act="cuign" data-id="${esc(p.id)}" role="menuitem">Don't Track</button><hr><button data-act="cuarch" data-id="${esc(p.id)}" role="menuitem" class="red">Archive</button></div></span></div></div>`}
@@ -2974,7 +2980,8 @@ const orgLink=p=>p.company?(p.org&&S.orgs.some(o=>o.id===p.org)?`<a class="tl" d
 function pageOrg(){
   const o=S.orgs.find(x=>x.id===S.arg);if(!o)return`<p>Organization not found. <a href="#people">Back to people</a></p>`;
   const ppl=S.people.filter(p=>p.org===o.id||(p.orgs||[]).some(e=>e.org===o.id)).sort((a,b)=>lastName(a).localeCompare(lastName(b)));const ent=p=>(p.orgs||[]).find(e=>e.org===o.id)||{};
-  return`<div class="row" style="align-items:center"><b class="t-head" >${esc(o.name)}</b><span class="sp"></span>${o.type?`<span class="chip">${esc(o.type)}</span>`:""}</div><p class="mute">${ppl.length} ${ppl.length===1?"person":"people"}</p><div class="row" style="align-items:center;gap:var(--s2);margin-bottom:var(--s3)"><span class="mute">Tags</span>${personTagsRow(o,"orgs")}</div>`+ppl.map(p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b><div class="mute">${esc([ent(p).rel,ent(p).role||p.role,orgRange(ent(p))||(p.org===o.id?"current":"")].filter(Boolean).join(" · "))}</div></div></div>`).join("")+(()=>{const ids=new Set(ppl.map(x=>x.id)),its=V().filter(i=>(i.people||[]).some(id=>ids.has(id)));return its.length?`<h2 class="t-body" style="margin-top:16px">Related items <span class="c">${its.length}</span></h2><p class="mute dsm">Items that tag anyone who has been here.</p>`+itemsView(its,"org"+o.id,""):""})()}
+  const head=edOn()?edForm(o)+`<div class="edrel"></div>`:`<div class="row" style="align-items:center"><b class="t-head" >${esc(o.name)}</b>${o.type?`<span class="chip">${esc(o.type)}</span>`:""}<span class="sp"></span><button data-act="editent">Edit</button></div>${o.note?`<div class="panel mkd">${inlineImgs(mdRender(null,o.note),1)}</div>`:""}`;
+  return head+`<p class="mute">${ppl.length} ${ppl.length===1?"person":"people"}</p><div class="row" style="align-items:center;gap:var(--s2);margin-bottom:var(--s3)"><span class="mute">Tags</span>${personTagsRow(o,"orgs")}</div>`+ppl.map(p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b><div class="mute">${esc([ent(p).rel,ent(p).role||p.role,orgRange(ent(p))||(p.org===o.id?"current":"")].filter(Boolean).join(" · "))}</div></div></div>`).join("")+(()=>{const ids=new Set(ppl.map(x=>x.id)),its=V().filter(i=>(i.people||[]).some(id=>ids.has(id)));return its.length?`<h2 class="t-body" style="margin-top:16px">Related items <span class="c">${its.length}</span></h2><p class="mute dsm">Items that tag anyone who has been here.</p>`+itemsView(its,"org"+o.id,""):""})()}
 function ctxSuggest(p){const b=[];if(p.company&&(p.area==="Veracross"||/veracross/i.test(p.company)))b.push("Works with me at "+p.company+(p.role?" ("+p.role+")":""));else if(p.company)b.push("Connected through "+p.company+(p.role?" ("+p.role+")":""));
   else if(p.area==="Gordon College")b.push("Gordon College");else if(p.area==="Asbury Grove")b.push("Asbury Grove neighbor or community");else if(p.area==="Church")b.push("From church");return b[0]||""}
 async function sweepPeople(){
@@ -3041,15 +3048,6 @@ const orgRange=e=>{const a=fmtOD(e.start),b=fmtOD(e.end);return a||b?(a||"?")+" 
 const validOD=v=>/^\d{4}(-\d\d(-\d\d)?)?$/.test(v||"")?v:"";
 function orgHist(x){return orgsOf(x).slice().sort((a,b)=>String(b.start||"9999").localeCompare(String(a.start||"9999"))).map(e=>{const nm=e.org&&S.orgs.some(o=>o.id===e.org)?`<a class="tl" data-go="org:${esc(e.org)}">${esc(e.name)}</a>`:esc(e.name);const r=orgRange(e);
   return`<div>${nm}${e.rel?" · "+esc(e.rel):""}${e.role?" · "+esc(e.role):""}${r?` <span class="mute dsm">${esc(r)}</span>`:""}${e.notes?`<div class="mute dsm">${esc(e.notes)}</div>`:""}</div>`}).join("")}
-function orgEditor(box,list){
-  const st=list.map(e=>({...e})),dv=v=>/^\d{4}-\d\d-\d\d$/.test(v||"")?v:"",yv=v=>/^\d{4}$/.test(v||"")?v:"";
-  const paint=()=>{box.innerHTML=st.map((e,i)=>`<div class="panel" data-i="${i}" style="margin:var(--s2) 0"><div class="row" style="gap:var(--s2);flex-wrap:wrap"><input data-f="name" list="orglist" placeholder="Organization" value="${esc(e.name||"")}" style="flex:2;min-width:160px"><input data-f="rel" list="orgrels" placeholder="Relationship (student, employee…)" value="${esc(e.rel||"")}" style="flex:2;min-width:150px"><input data-f="role" placeholder="Title (optional)" value="${esc(e.role||"")}" style="flex:2;min-width:130px"><button type="button" class="lnk" data-x="${i}">Remove</button></div>
-    <div class="row" style="gap:var(--s2);flex-wrap:wrap;margin-top:var(--s1);align-items:center"><span class="mute dsm">Start</span><input type="date" data-f="sd" value="${dv(e.start)}"><span class="mute dsm">or just a year</span><input type="number" data-f="sy" min="1900" max="2100" placeholder="Year" value="${yv(e.start)}" style="width:90px"></div>
-    <div class="row" style="gap:var(--s2);flex-wrap:wrap;margin-top:var(--s1);align-items:center"><span class="mute dsm">End</span><input type="date" data-f="ed" value="${dv(e.end)}"><span class="mute dsm">or just a year</span><input type="number" data-f="ey" min="1900" max="2100" placeholder="Year" value="${yv(e.end)}" style="width:90px"><span class="mute dsm">Leave the end empty if this is current.</span></div>
-    <textarea data-f="notes" placeholder="Notes about this role" style="min-height:40px;margin-top:var(--s1);width:100%">${esc(e.notes||"")}</textarea></div>`).join("")+`<datalist id="orglist">${S.orgs.map(o=>`<option value="${esc(o.name)}"></option>`).join("")}</datalist><datalist id="orgrels">${ORG_RELS.map(r=>`<option value="${r}"></option>`).join("")}</datalist><button type="button" class="lnk" data-add="1">+ Add Organization</button>`};
-  const sync=()=>{box.querySelectorAll("[data-i]").forEach(r=>{const e=st[+r.dataset.i],q=f=>r.querySelector('[data-f="'+f+'"]').value.trim();e.name=q("name");e.rel=q("rel");e.role=q("role");e.start=validOD(q("sd")||q("sy"));e.end=validOD(q("ed")||q("ey"));e.notes=q("notes")})};
-  box.onclick=ev=>{const x=ev.target.closest("button");if(!x)return;sync();if(x.dataset.add)st.push({id:uid("po"),name:"",role:"",start:"",end:"",notes:""});else if(x.dataset.x!==undefined)st.splice(+x.dataset.x,1);else return;paint()};
-  paint();return{get:()=>{sync();return st.filter(e=>e.name)}}}
 async function migratePeopleNames(){const todo=S.people.filter(p=>p.kind!=="group"&&(p.first===undefined||(p.company&&p.orgs===undefined)));if(!todo.length)return;
   for(const p of todo){if(p.first===undefined){const x=splitName(p.name);p.first=x.first;p.last=x.last}if(p.company&&p.orgs===undefined)p.orgs=[{id:uid("po"),org:p.org||null,name:p.company,role:p.role||"",start:"",end:"",notes:""}];upsertLocal("people",p);try{await save("people",p)}catch(e){}}}
 const ORGRELS=["Works at","Attends church at","Attended school at","Teaches at","Studies at","Volunteers at","Board member of","Client or partner of","Member of","Neighbor of"];
@@ -4031,7 +4029,7 @@ function paintTop0(){
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
     +(S.view==="daily"?`<hr>`+mi("setup","Review Today",null,` data-d="${S.date}"`):"")
-    +`<hr>`+(S.view==="org"?mi("orgtypeset","Set Type…")+mi("orggroup","Add a Group of People…")+mi("orgrename","Rename…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(S.view==="coll"?mi("cmergewith","Merge With…"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+(S.view==="list"&&S.arg==="documents"?mi("docfile","Add Document From File…"):"")+(["list","tag","coll","person","events"].includes(S.view)&&!edOn()?mi("exportview","Export This View…"):"")+(()=>{const pt=pinTarget();return pt?mi("pin",pinOf(pt.k,pt.id)?"Unpin from Sidebar":"Pin to Sidebar",null,` data-k="${esc(pt.k)}" data-id="${esc(pt.id)}"`):""})()+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
+    +`<hr>`+(S.view==="org"?mi("orggroup","Add a Group of People…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(S.view==="coll"?mi("cmergewith","Merge With…"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+(S.view==="list"&&S.arg==="documents"?mi("docfile","Add Document From File…"):"")+(["list","tag","coll","person","events"].includes(S.view)&&!edOn()?mi("exportview","Export This View…"):"")+(()=>{const pt=pinTarget();return pt?mi("pin",pinOf(pt.k,pt.id)?"Unpin from Sidebar":"Pin to Sidebar",null,` data-k="${esc(pt.k)}" data-id="${esc(pt.id)}"`):""})()+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
   paintBnav();
 }
 /* a redraw caused by a background update (live sync, saves from sweeps) must never replace the page under a finger or an open
@@ -4399,8 +4397,6 @@ document.addEventListener("click",async e=>{
     case"mclose":closeModal();break;
     case"cuuse":{const t=document.getElementById("cu_ctx");if(t)t.value=el.dataset.v;break}
     case"orggroup":openOrgGroup(el.dataset.id||S.arg);break;
-    case"orgtypeset":{const o=S.orgs.find(x=>x.id===S.arg);if(o){const v=await askText("Type of organization (School, College, Business, Nonprofit, Church, Government, Club or group, Restaurant, Medical, or your own):",o.type||"");if(v!==null){if(v.trim())o.type=v.trim();else delete o.type;upsertLocal("orgs",o);await save("orgs",o);render()}}break}
-    case"orgrename":{const o=S.orgs.find(x=>x.id===(el.dataset.id||S.arg));if(o){const nn=await askText("Rename organization",o.name);if(nn&&nn.trim()){o.name=nn.trim();upsertLocal("orgs",o);await save("orgs",o);for(const p of S.people.filter(p=>p.org===o.id)){p.company=o.name;upsertLocal("people",p);await save("people",p)}render()}}break}
     case"cuskip":S.cuSkip=[...(S.cuSkip||[]),el.dataset.id];(S.cuStack=S.cuStack||[]).push(el.dataset.id);S.cuCur=null;paintContent();break;
     case"cuback":{const b=(S.cuStack||[]).pop();if(b){S.cuSkip=(S.cuSkip||[]).filter(x=>x!==b);S.cuCur=b}paintContent();break}
     case"curesetskip":S.cuSkip=[];S.cuTotal=0;paintContent();break;
@@ -4463,8 +4459,8 @@ document.addEventListener("click",async e=>{
     case"docread":{const d=itemById(el.dataset.id);if(!d||d.kind!=="document")break;const was=JSON.stringify({t:d.text,dt:d.detail,doc:d.doc});toast("Reading its text…",20000);
       const r=await readDocument(d);
       toastUndo(r.edited?"Left your edited text as it is. "+docSay(r):"Read again · "+docSay(r),async()=>{const w=JSON.parse(was);d.text=w.t;if(w.dt===undefined)delete d.detail;else d.detail=w.dt;if(w.doc===undefined)delete d.doc;else d.doc=w.doc;await saveItem(d)});break}
-    case"newent":e.stopPropagation();if(el.dataset.k==="event")openNew("event");else openEntity(el.dataset.k);break;
-    case"editent":if(S.view==="person"||S.view==="coll")startEdit(S.view,S.arg);else openEntity(S.view,S.arg);break;
+    case"newent":e.stopPropagation();if(el.dataset.k==="event")openNew("event");else openNewEntity(el.dataset.k);break;
+    case"editent":startEdit(S.view,S.arg);break;
     case"edcancel":edCancel();break;
     case"eddone":await edDone();break;
     case"edshow":edSync();S.ed.open[el.dataset.k]=1;paintContent();{const k=el.dataset.k,f=g("ed_"+k)||document.querySelector('#edform [data-of="notes"]');if(f)f.focus()}break;
@@ -4606,8 +4602,8 @@ function newSpec(){const v=S.view,a=S.arg;
   if(v==="list"&&a==="documents")return{label:"+ New document",go:()=>openNewDocument()};
   if(v==="list")return{label:"+ New task",go:()=>openNew("task")};
   if(v==="events")return{label:"+ New event",go:()=>openNew("event")};
-  if(v==="people")return{label:"+ New person",go:()=>openEntity("person")};
-  if(v==="colls")return{label:"+ New collection",go:()=>openEntity("coll")};
+  if(v==="people")return{label:"+ New person",go:()=>openNewEntity("person")};
+  if(v==="colls")return{label:"+ New collection",go:()=>openNewEntity("coll")};
   if(v==="tags")return{label:"+ New tag",go:()=>openNewTag()};
   if(v==="images")return{label:"+ Add images",go:()=>{const i=document.createElement("input");i.type="file";i.accept="image/*";i.multiple=true;i.onchange=async()=>{for(const f of i.files)await addImage(f,"",{});paintContent()};i.click()}};
   if(v==="month"){const ym=a||monthOf(today());return{label:"+ New",go:()=>openNew(undefined,ym===monthOf(today())?today():ym+"-01")}}
@@ -4712,32 +4708,32 @@ function openMergeInto(id){
   openModal(`<h3 style="margin-top:0">Merge ${esc(me.name)} into…</h3><p class="mute">Every item tagged ${esc(me.name)} moves to the person you pick, and ${esc(me.name)} becomes an alias.</p><div class="f"><label>Person</label><input id="mg_to" list="mg_dl" placeholder="Type to search…"><datalist id="mg_dl">${S.people.filter(p=>p.id!==id).sort((a,b)=>lastName(a).localeCompare(lastName(b))).map(p=>`<option value="${esc(p.name)}"></option>`).join("")}</datalist></div><div class="row"><button class="pri" id="mg_go">Merge</button><button id="mg_c">Cancel</button></div>`);
   g("mg_c").onclick=closeModal;g("mg_go").onclick=async()=>{const v=g("mg_to").value.trim().toLowerCase();const t=S.people.find(p=>p.id!==id&&p.name.toLowerCase()===v)||S.people.find(p=>p.id!==id&&p.name.toLowerCase().includes(v));if(!t){toast("Pick a person from the list");return}closeModal();await mergePeople(id,t.id);location.hash="#person:"+t.id};
 }
-function openEntity(kind,id){
-  const c=kind==="person"?"people":kind==="event"?"events":"colls";const x=id?S[c].find(a=>a.id===id):{};
-  (id?openPanel:openModal)(`<h3 style="margin-top:0">${id?"Edit":"New"} ${kind==="coll"?"collection":kind}</h3><div class="f">${kind==="person"?`<label>First name</label><input id="n_first" value="${esc(x.first!==undefined?x.first:splitName(x.name).first)}"><label>Last name</label><input id="n_last" value="${esc(x.last!==undefined?x.last:splitName(x.name).last)}"><label>Preferred name</label><input id="n_pref" value="${esc(x.preferred||"")}" placeholder="Shown instead of the first name, if different">`:`<label>Name</label><input id="n_name" value="${esc(x.name||"")}">`}
-  ${kind==="person"?`<label>Type</label><div>${ptypeMulti("n_type",ptList(x).length?ptList(x):guessPtype(x))}</div><label>Other names</label><input id="n_nick" value="${esc(x.nick||"")}" placeholder="Nicknames or other ways people refer to them, separated by commas"><span></span><span class="mute dsm">Other names only help the AI recognise this person in your writing. They may not be what the person calls themselves.</span><label>Relationship</label>${relMulti("n_rel",relList(x))}<label>Email</label><input id="n_email" value="${esc(x.email||"")}"><label>Phone</label><input id="n_phone" value="${esc(x.phone||"")}"><label>How I know them</label><textarea id="n_ctx" style="min-height:50px" placeholder="e.g. I work with them at Veracross · We go to church together · YHS class of ’96">${esc(x.context||"")}</textarea><label>Organizations</label><div id="n_orgs"></div><label>Lives in</label><input id="n_place" value="${esc(x.place||"")}" placeholder="City or area"><label>This is me</label><label><input type="checkbox" id="n_self" ${x.isSelf?"checked":""}> This record is me (skipped in review, never auto-tagged in your entries)</label><label>Links</label><input id="n_links" placeholder="comma-separated URLs (LinkedIn, site…)" value="${esc((x.links||[]).join(", "))}"><label>Photo</label><div class="row">${id?pav(x)+`<button data-act="imgpick" data-id="${esc(id)}" data-person="1" type="button">Upload photo</button><input type="file" accept="image/*" hidden data-act="imgfile" data-id="${esc(id)}" data-person="1">`:`<span class="mute">Save first, then add a photo.</span>`}</div>`:""}
-  ${kind==="event"?`<label>Start</label><input type="date" id="n_start" value="${esc(x.start||"")}"><label>End</label><input type="date" id="n_end" value="${esc(x.end||"")}">`:""}
-  ${kind==="coll"?`<label>Dynamic</label><label><input type="checkbox" id="n_dyn" ${x.dynamic?"checked":""}> defined in plain language</label><label>Definition</label><textarea id="n_def" style="min-height:60px" placeholder="e.g. memories at home — moments with family at Asbury Grove">${esc(x.definition||"")}</textarea>`:""}
-  <label>Notes</label>${mdField("n_note",x.note,70)}</div>
-  <div class="row"><button class="pri" id="n_s">Save</button><button id="n_c">Cancel</button>${id&&kind!=="event"?`<span class="sp"></span><button class="warn" id="n_arch">Archive</button>`:""}</div>`);
-  let orgEd=null;if(kind==="person")orgEd=orgEditor(g("n_orgs"),orgsOf(x).map(e=>({...e})));
-  g("n_c").onclick=closeModal;if(g("n_arch"))g("n_arch").onclick=async()=>{closeModal();if(await ask("Archive "+x.name+"? "+ARCH_MSG,"Archive")){await archiveEnt(c,x);location.hash=kind==="person"?"#people":"#colls"}};
-  g("n_s").onclick=async()=>{const name=kind==="person"?[g("n_first").value.trim(),g("n_last").value.trim()].filter(Boolean).join(" "):g("n_name").value.trim();if(!name)return;
-    const o={...x,id:x.id||slug(name)+"-"+Math.random().toString(36).slice(2,5),name,note:g("n_note").value,created:x.created||Date.now()};
-    if(kind==="person"){o.first=g("n_first").value.trim();o.last=g("n_last").value.trim();o.preferred=g("n_pref").value.trim();o.nick=g("n_nick").value.trim();o.rels=relVals("n_rel");o.rel=o.rels.join(", ");o.ptype=ptVals("n_type");o.ptypeAuto=false;o.isSelf=g("n_self").checked;o.email=g("n_email").value;o.phone=g("n_phone").value;o.context=g("n_ctx").value.trim();o.place=g("n_place").value.trim();o.links=g("n_links").value.split(",").map(z=>z.trim()).filter(Boolean);o.edited=true}if(kind==="event"){o.start=g("n_start").value;o.end=g("n_end").value}
-    if(kind==="coll"){o.dynamic=g("n_dyn").checked;o.definition=g("n_def").value}
-    if(kind==="person"){const ents=orgEd.get();for(const e of ents){const oid=await ensureOrg(e.name);e.org=oid||null;if(oid)e.name=S.orgs.find(z=>z.id===oid).name;if(!e.id)e.id=uid("po")}o.orgs=ents;syncCurrentOrg(o)}
-    closeModal();upsertLocal(c,o);await save(c,o);render();if(!id)location.hash="#"+kind+":"+o.id};
-}
+/* New person or New collection: a short sheet. Everything else (organizations, photo, links, notes) is added afterwards with Edit
+   on the page it opens (docs/DESIGN.md › Editing objects). */
+function openNewEntity(kind){
+  const c=kind==="person"?"people":"colls";
+  openModal(`<h3 style="margin-top:0">New ${kind==="coll"?"collection":"person"}</h3><div class="f st">${kind==="person"?`<label for="n_first">First name</label><input id="n_first"><label for="n_last">Last name</label><input id="n_last">
+  <label>Type</label><div>${ptypeMulti("n_type",[])}</div><label>Relationship</label>${relMulti("n_rel",[])}
+  <label for="n_ctx">How I know them</label><textarea id="n_ctx" style="min-height:50px" placeholder="Where you met, or what you share"></textarea>
+  <label for="n_email">Email</label><input id="n_email" type="email"><label for="n_phone">Phone</label><input id="n_phone" type="tel">`
+  :`<label for="n_name">Name</label><input id="n_name"><label for="n_dyn">Definition</label><label><input type="checkbox" id="n_dyn"> Fill from a plain-language definition</label><textarea id="n_def" style="min-height:60px" placeholder="e.g. moments with family at Asbury Grove"></textarea><label>Notes</label>${mdField("n_note","",70)}`}</div>
+  <div class="row"><button class="pri" id="n_s">Save</button><button id="n_c">Cancel</button></div>`);
+  g("n_c").onclick=closeModal;const first=g(kind==="person"?"n_first":"n_name");if(first)first.focus();
+  g("n_s").onclick=async()=>{const v=i=>g(i).value.trim();
+    const name=kind==="person"?[v("n_first"),v("n_last")].filter(Boolean).join(" "):v("n_name");if(!name){toast(kind==="person"?"A person needs a first name.":"A collection needs a name.");return}
+    const o={id:slug(name)+"-"+Math.random().toString(36).slice(2,5),name,created:Date.now()};
+    if(kind==="person"){Object.assign(o,{first:v("n_first"),last:v("n_last"),rels:relVals("n_rel"),ptype:ptVals("n_type"),ptypeAuto:false,email:v("n_email"),phone:v("n_phone"),context:v("n_ctx"),note:"",edited:true});o.rel=o.rels.join(", ")}
+    else Object.assign(o,{dynamic:g("n_dyn").checked,definition:g("n_def").value,note:g("n_note").value});
+    closeModal();upsertLocal(c,o);await save(c,o);render();location.hash="#"+kind+":"+o.id}}
 /* ---------- edit mode: a person or collection is edited on its own page (docs/DESIGN.md › Editing objects) ----------
    S.ed = {kind, id, d: draft values, open: optional fields the owner revealed}. The draft is read back from the form before
    every repaint (edSync), so background redraws never lose what was typed. Done saves; Cancel or Esc discards. */
 const edOn=()=>!!(S.ed&&S.view===S.ed.kind&&S.arg===S.ed.id);
 const odPrec=v=>/^\d{4}-\d\d-\d\d$/.test(v||"")?"day":/^\d{4}-\d\d$/.test(v||"")?"month":"year";
 const odVal=(v,p)=>{v=String(v||"").trim();return(p==="day"?/^\d{4}-\d\d-\d\d$/:p==="month"?/^\d{4}-\d\d$/:/^\d{4}$/).test(v)?v:""};
-function startEdit(kind,id){const c=kind==="person"?"people":"colls",x=S[c].find(a=>a.id===id);if(!x)return;S.panel=null;
+function startEdit(kind,id){const c=kind==="person"?"people":kind==="org"?"orgs":"colls",x=S[c].find(a=>a.id===id);if(!x)return;S.panel=null;
   const sp=splitName(x.name);
-  const d=kind==="person"?{first:x.first!==undefined?x.first:sp.first,last:x.last!==undefined?x.last:sp.last,preferred:x.preferred||"",nick:x.nick||"",ptype:ptList(x).length?ptList(x):guessPtype(x),rels:relList(x),context:x.context||"",place:x.place||"",email:x.email||"",phone:x.phone||"",links:(x.links||[]).join(", "),orgs:orgsOf(x).map(e=>({...e,sp:odPrec(e.start),ep:odPrec(e.end)})),note:x.note||""}
+  const d=kind==="org"?{name:x.name||"",otype:x.type||"",note:x.note||""}:kind==="person"?{first:x.first!==undefined?x.first:sp.first,last:x.last!==undefined?x.last:sp.last,preferred:x.preferred||"",nick:x.nick||"",ptype:ptList(x).length?ptList(x):guessPtype(x),rels:relList(x),context:x.context||"",place:x.place||"",email:x.email||"",phone:x.phone||"",links:(x.links||[]).join(", "),orgs:orgsOf(x).map(e=>({...e,sp:odPrec(e.start),ep:odPrec(e.end)})),note:x.note||""}
     :{name:x.name||"",dynamic:!!x.dynamic,definition:x.definition||"",note:x.note||""};
   S.ed={kind,id,d,open:{}};paintContent();edSync();if(S.ed)S.ed.base=JSON.stringify(S.ed.d);const f=document.querySelector("#edform input");if(f)f.focus()}
 /* Leaving the page while editing keeps the draft (S.edKept, by kind:id) instead of dropping it; opening that page again
@@ -4748,7 +4744,7 @@ const edDirty=e=>!!e&&JSON.stringify(e.d)!==e.base;
 function edLeave(){edSync();const f=g("edform");if(f)f.removeAttribute("id");/* the old form is still on screen until the repaint; don't let a resumed draft read it */
   const e=S.ed;S.ed=null;if(!edDirty(e))return;
   (S.edKept=S.edKept||{})[edKey(e.kind,e.id)]=e;
-  const c=e.kind==="person"?"people":"colls",x=S[c].find(a=>a.id===e.id),nm=x?(e.kind==="person"?dispName(x):x.name):"this page";
+  const c=e.kind==="person"?"people":e.kind==="org"?"orgs":"colls",x=S[c].find(a=>a.id===e.id),nm=x?(e.kind==="person"?dispName(x):x.name):"this page";
   toastGo("Your unsaved edits to "+nm+" are kept.","Go Back",()=>{location.hash="#"+e.kind+":"+e.id},6000)}
 function edResume(){const k=edKey(S.view,S.arg),e=S.edKept&&S.edKept[k];if(!e)return;delete S.edKept[k];S.ed=e}
 window.addEventListener("beforeunload",e=>{edSync();if(edDirty(S.ed)||Object.values(S.edKept||{}).some(edDirty)){e.preventDefault();e.returnValue=""}});
@@ -4773,7 +4769,11 @@ function edForm(x){edSync();const{kind,d,open}=S.ed;
   const adds=(...a)=>{const h=a.filter(([k])=>!shown(k)).map(([k,l])=>`<button type="button" class="lnk" data-act="edshow" data-k="${k}">+ ${l}</button>`).join("");return h?`<div class="edadd">${h}</div>`:""};
   const sec=(t,b)=>`<section class="eds"><h4>${t}</h4>${b}</section>`;
   let h="";
-  if(kind==="person"){
+  if(kind==="org"){
+    h+=`<div class="edhead"><b class="t-title">${esc(x.name)}</b></div>`;
+    h+=sec("Name",fld("name","Name",d.name,"","","Renaming updates everyone who is listed here."));
+    h+=sec("About",`<div class="edf"><label for="ed_otype">Type</label><input id="ed_otype" data-ef="otype" list="orgtypes" value="${esc(d.otype)}" placeholder="School, Business, Church…"></div><datalist id="orgtypes">${ORG_TYPES.map(t=>`<option value="${esc(t)}"></option>`).join("")}</datalist>`);
+  }else if(kind==="person"){
     h+=`<div class="edhead"><span class="edav">${pav(x,1)}<button type="button" class="lnk" data-act="imgpick">${x.photoImg?"Change Photo":"Add Photo"}</button><input type="file" accept="image/*" hidden data-act="imgfile" data-id="${esc(x.id)}" data-person="1" data-set="1"></span><b class="t-title">${esc(dispName(x))}</b></div>`;
     h+=sec("Name",`<div class="ed2">${fld("first","First name",d.first)}${fld("last","Last name",d.last)}</div>`
       +(shown("preferred")?fld("preferred","Preferred name",d.preferred,"Shown instead of the first name"):"")
@@ -4792,9 +4792,13 @@ function edForm(x){edSync();const{kind,d,open}=S.ed;
   h+=sec("Notes",mdField("ed_note",d.note,90));
   return`<div id="edform" class="edpg">${h}</div>`}
 function edCancel(){S.ed=null;paintContent()}
-async function edDone(){if(!S.ed)return;edSync();const{kind,id,d}=S.ed,c=kind==="person"?"people":"colls",x=S[c].find(a=>a.id===id);if(!x){S.ed=null;render();return}
+async function edDone(){if(!S.ed)return;edSync();const{kind,id,d}=S.ed,c=kind==="person"?"people":kind==="org"?"orgs":"colls",x=S[c].find(a=>a.id===id);if(!x){S.ed=null;render();return}
   const o={...x,note:d.note};
-  if(kind==="person"){const first=String(d.first||"").trim(),last=String(d.last||"").trim(),name=[first,last].filter(Boolean).join(" ");
+  if(kind==="org"){const name=String(d.name||"").trim(),ty=String(d.otype||"").trim();
+    if(!name){toast("An organization needs a name.");const f=g("ed_name");if(f)f.focus();return}
+    o.name=name;if(ty)o.type=ty;else delete o.type;
+    if(name!==x.name)for(const p of S.people.filter(p=>p.org===x.id||(p.orgs||[]).some(e=>e.org===x.id))){if(p.org===x.id)p.company=name;(p.orgs||[]).forEach(e=>{if(e.org===x.id)e.name=name});upsertLocal("people",p);await save("people",p)}}
+  else if(kind==="person"){const first=String(d.first||"").trim(),last=String(d.last||"").trim(),name=[first,last].filter(Boolean).join(" ");
     if(!first){toast("A person needs a first name.");const f=g("ed_first");if(f)f.focus();return}
     Object.assign(o,{name,first,last,preferred:d.preferred.trim(),nick:d.nick.trim(),rels:d.rels,rel:d.rels.join(", "),ptype:d.ptype,ptypeAuto:false,email:d.email.trim(),phone:d.phone.trim(),context:d.context.trim(),place:d.place.trim(),links:d.links.split(",").map(z=>z.trim()).filter(Boolean),edited:true});
     const ents=[];for(const e of d.orgs||[]){const{sp,ep,...r}=e;const en={...r,name:String(r.name||"").trim(),rel:String(r.rel||"").trim(),role:String(r.role||"").trim(),notes:String(r.notes||"").trim(),start:odVal(r.start,sp),end:odVal(r.end,ep)};if(!en.name)continue;if(!en.id)en.id=uid("po");
@@ -5695,18 +5699,22 @@ function capCardHtml(cap){
     else if(k==="task"){if(it.due)b.push("due "+rel(it.due)+(p.dueGuess?" (guessed)":""));if(it.list==="waiting")b.push("waiting on someone");else if(it.list==="someday")b.push("someday")}
     else if(it.date&&it.date!==cap.day)b.push(shortDate(it.date));
     (p.tagPeople||[]).slice(0,3).forEach(n=>b.push(n));return b.join(" · ")};
-  const row=(tile,main,sub,acts)=>`<div class="cc-row"><span class="cc-t">${tile}</span><div class="cc-b"><div class="cc-x">${main}</div>${sub?`<div class="cc-m">${sub}</div>`:""}</div><div class="cc-a">${acts}</div></div>`;
+  /* one row: kind tile, title, then the details and the row's own actions on one line (they wrap only when they must) */
+  const row=(tile,main,sub,acts)=>`<div class="cc-row"><span class="cc-t">${tile}</span><div class="cc-b"><div class="cc-x">${main}</div><div class="cc-ml">${sub?`<span class="cc-m">${sub}</span>`:""}<span class="cc-a">${acts}</span></div></div></div>`;
+  /* each kind is its own block, edged and headed in its kind colour, so an event never reads like a note at a glance (owner, 2026-12-05) */
+  const block=(k,label,n,rows)=>`<section class="cc-gb k-${k}"><div class="cc-g">${label}<span class="cc-n">${n}</span></div>${rows}</section>`;
   const mv=capMoves(cap.id),stM=p=>p.status==="pending"?lk("add",p.id,p.cancel?"Cancel it":"Move it")+lk("skip",p.id,"Skip"):p.status==="accepted"?`<span class="cc-st">${p.cancel?"Cancelled":"Moved"}</span>`+lk("undo",p.id,"Undo"):`<span class="cc-st">${p.undone?"Put back":"Skipped"}</span>`;
-  const mvRow=p=>{const ev=S.items.find(i=>i.id===p.targetId),was=p.status==="accepted"&&p.prev?p.prev:ev;return row(kindTile("event","sm"),esc(moveText(p)),was?esc("was "+shortDate(was.date)+(was.time?" · "+was.time:"")):"",stM(p))};
+  const mvRow=p=>{const ev=S.items.find(i=>i.id===p.targetId),was=p.status==="accepted"&&p.prev?p.prev:ev;return row(kindTile("event"),esc(moveText(p)),was?esc("was "+shortDate(was.date)+(was.time?" · "+was.time:"")):"",stM(p))};
   /* the sphere is read for each thing (no choice on the capture sheet) and can be changed here, like any other field */
   const sphSel=p=>{if(p.status==="rejected")return"";const it=p.status==="accepted"&&p.createdId&&itemById(p.createdId);return`<select class="sphsel cc-sph" data-cc-sph="${esc(p.id)}" aria-label="Sphere">${sphereOpts((it&&it.sphere)||p.item.sphere||DEFAULT_SPHERE)}</select>`};
-  const group=(label,k)=>{const a=ps.filter(p=>(p.item.kind||"note")===k),m=k==="event"?mv:[];return a.length||m.length?`<div class="cc-g">${label}</div>`+a.map(p=>row(kindTile(k,"sm"),esc(p.item.text),[esc(detail(p)),sphSel(p)].filter(Boolean).join(" · "),stP(p))).join("")+m.map(mvRow).join(""):""};
+  const group=(label,k)=>{const a=ps.filter(p=>(p.item.kind||"note")===k),m=k==="event"?mv:[];return a.length||m.length?block(k,label,a.length+m.length,a.map(p=>row(kindTile(k),esc(p.item.text),[esc(detail(p)),sphSel(p)].filter(Boolean).join(" · "),stP(p))).join("")+m.map(mvRow).join("")):""};
   const orgPend=F.orgs.filter(o=>o.status==="pending"),orgOf=f=>f.org&&orgPend.find(o=>o.name.toLowerCase()===f.org.toLowerCase());
   const stF=(i,kind,f,addLabel)=>f.status==="pending"?lk(kind+"add",i,addLabel||"Add")+lk(kind+"skip",i,"Skip"):f.status==="added"?`<span class="cc-st">Added</span>`:`<span class="cc-st">${f.status==="undone"?"Removed":"Skipped"}</span>`;
-  const people=F.people.map((f,i)=>{const o=orgOf(f),sub=[f.rel,f.org&&(f.org+(o?" (new organization)":"")),f.role,f.how].filter(Boolean).join(" · ");return row(`<span class="ktile sm k-person" aria-hidden="true">👤</span>`,esc(f.name),esc(sub),stF(i,"p",f,o?"Add both":"Add"))}).join("");
-  const orgs=F.orgs.map((f,i)=>({f,i})).filter(({f})=>f.status!=="pending"||!F.people.some(p=>p.status==="pending"&&p.org&&p.org.toLowerCase()===f.name.toLowerCase())).map(({f,i})=>row(`<span class="ktile sm k-org" aria-hidden="true">🏢</span>`,esc(f.name),esc([f.type,f.about].filter(Boolean).join(" · ")),stF(i,"o",f))).join("");
+  const people=F.people.map((f,i)=>{const o=orgOf(f),sub=[f.rel,f.org&&(f.org+(o?" (new organization)":"")),f.role,f.how].filter(Boolean).join(" · ");return row(`<span class="ktile k-person" aria-hidden="true">👤</span>`,esc(f.name),esc(sub),stF(i,"p",f,o?"Add both":"Add"))}).join("");
+  const orgs=F.orgs.map((f,i)=>({f,i})).filter(({f})=>f.status!=="pending"||!F.people.some(p=>p.status==="pending"&&p.org&&p.org.toLowerCase()===f.name.toLowerCase())).map(({f,i})=>row(`<span class="ktile k-org" aria-hidden="true">🏢</span>`,esc(f.name),esc([f.type,f.about].filter(Boolean).join(" · ")),stF(i,"o",f))).join("");
   const nAcc=ps.filter(p=>p.status==="accepted").length+mv.filter(p=>p.status==="accepted").length+F.people.filter(f=>f.status==="added").length+F.orgs.filter(f=>f.status==="added").length;
-  const left=capPending(cap),modeLinks=CAP_MODES.map(([v,l])=>`<button type="button" class="lnk${mode===v?" on":""}" data-cc="mode" data-v="${v}" aria-pressed="${mode===v}">${l}</button>`).join("");
+  /* one pop-up, not three links in a row: the same choice in a line instead of three */
+  const left=capPending(cap),modeLinks=`<select class="cc-modesel" data-cc-mode aria-label="For next time">${CAP_MODES.map(([v,l])=>`<option value="${v}"${mode===v?" selected":""}>${l}</option>`).join("")}</select>`;
   /* how processing went, and when; Process Again and the note it was saved as (owner, 2026-12-05) */
   const pr=capProc(cap),busyP=S.capBusy===cap.id,unproc=pr.status!=="ok",note=capNoteOf(cap);
   const procTxt=busyP?"Processing…":pr.status==="failed"?`<span class="cl-bad">Not processed.</span> ${pr.why?"Processing didn’t work ("+esc(pr.why)+") on "+esc(capWhen(pr.at))+".":"Processing didn’t finish."}${note?" Your note is safe.":""}`
@@ -5716,16 +5724,17 @@ function capCardHtml(cap){
   return`<div class="row" style="gap:var(--s3);margin-bottom:var(--s2)"><h3 style="margin:0;flex:1">From your note</h3>${nAcc?lk("undoall",null,"Undo all"):""}<button type="button" class="lnk" data-cc="close" aria-label="Close">${ic("close")}</button></div>
   <div class="mute dsm cc-src">${esc(title)}${when?" · "+esc(when):""}</div>
   ${procLine}
-  <div class="cc-list">${group("Events","event")}${group("Tasks","task")}${group("Notes","note")}${people||orgs?`<div class="cc-g">New people and organizations</div>${people}${orgs}`:""}${!ps.length&&!mv.length&&!people&&!orgs?`<p class="mute">${unproc?"Nothing yet. Process it to see the events, tasks and notes in it.":"Nothing new to pull out of this one."}</p>`:""}</div>
+  <div class="cc-list">${group("Events","event")}${group("Tasks","task")}${group("Notes","note")}${people||orgs?block("person","New people and organizations",(people+orgs).split('class="cc-row"').length-1,people+orgs):""}${!ps.length&&!mv.length&&!people&&!orgs?`<p class="mute">${unproc?"Nothing yet. Process it to see the events, tasks and notes in it.":"Nothing new to pull out of this one."}</p>`:""}</div>
   ${C.dup||(cap.result&&cap.result.dup)?`<div class="mute dsm">${C.dup||cap.result.dup} already there, skipped.</div>`:""}
   ${S.sample&&!unproc?(()=>{const busy=S.capBusy===cap.id;return`<div class="row cc-fix"><input class="capfix" id="cc_fix" placeholder="${busy?"Reading it again…":"Tell me what to change, e.g. the dentist is Tuesday"}" ${busy?"disabled":""} autocomplete="off">${S.dict&&!busy?lk("mic",null,"Dictate"):""}<button type="button" data-cc="fix" ${busy?"disabled":""}>Revise</button></div>`})():""}
-  <div class="row cc-go">${unproc&&!left?`<button type="button" class="pri" data-cc="again" ${S.sample&&!busyP?"":"disabled"}>${busyP?"Processing…":"Process now"}</button>`:`<button type="button" class="pri" data-cc="all" ${left?"":"disabled"}>${left?"Accept all"+(left>1?" "+left:""):"All decided"}</button>${left?lk("later",null,"Decide later"):""}`}<span class="sp"></span></div>
+  <div class="row cc-go">${unproc&&!left?`<button type="button" class="pri" data-cc="again" ${S.sample&&!busyP?"":"disabled"}>${busyP?"Processing…":"Process now"}</button>`:left?`<button type="button" class="pri" data-cc="all">Accept all${left>1?" "+left:""}</button>`+lk("later",null,"Decide later"):`<button type="button" class="pri" data-cc="close">Done</button>`}<span class="sp"></span></div>
   <div class="cc-auto"><span class="mute dsm">${nudge?esc(nudge)+" ":"For next time: "}</span><span class="cc-modes">${modeLinks}</span></div>`}
 function openCapCard(capId,o){
   o=o||{};const cap=(S.caps||[]).find(k=>k.id===capId);if(!cap)return;
   if(!S.capCard||S.capCard.id!==capId)S.capCard={id:capId,skipped:false,dup:o.dup||0};
   openModal(capCardHtml(cap),true);g("mbox").onclick=capCardClick;
-  g("mbox").onchange=async e=>{const s=e.target.closest&&e.target.closest("[data-cc-sph]");if(!s)return;const p=S.props.find(x=>x.id===s.dataset.ccSph);if(!p||!p.item)return;
+  g("mbox").onchange=async e=>{const md=e.target.closest&&e.target.closest("[data-cc-mode]");if(md){const b={dataset:{cc:"mode",v:md.value}};return capCardClick({target:{closest:()=>b}})}
+    const s=e.target.closest&&e.target.closest("[data-cc-sph]");if(!s)return;const p=S.props.find(x=>x.id===s.dataset.ccSph);if(!p||!p.item)return;
     p.item.sphere=s.value;p.item.sphereSet=true;await save("props",p);const it=p.createdId&&itemById(p.createdId);if(it){it.sphere=s.value;await saveItem(it)}};
   g("mbox").onkeydown=e=>{if(e.key==="Enter"&&e.target&&e.target.id==="cc_fix"&&!e.isComposing){e.preventDefault();const b=g("mbox").querySelector('[data-cc="fix"]');if(b)b.click()}}}
 /* repaint the open card (after the AI has read it again) */

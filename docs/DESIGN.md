@@ -177,10 +177,12 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   Today: …" and Undo and Edit (Settings › Capture… "When I choose the type myself" turns this off). Email, meetings and imports go to the
   Inbox until confirmed unchanged a few times (learned per kind and source; edit, dismiss or Undo raises the bar).
 - **When the AI chooses the type** (Auto, and every long note), the result opens **From your note** (2026-12-04): events, tasks and
-  notes grouped, then **New people and organizations**, each row with text links Add · Skip · Edit (Added · Undo once done), one
-  primary **Accept all**, **Decide later**, and **Undo all** once anything was added. A new person at an organization is one row
+  notes grouped, then **New people and organizations**. Each group is a block with a 3 px edge and a heading ("Events 2") in its kind's
+  colour, so the kinds tell apart at a glance (owner, 2026-12-05); rows carry the full-size kind tile, the title, then one line with the
+  details and the sphere at the left and the row's text links Add · Skip · Edit (Added · Undo once done) at the right. One
+  primary **Accept all** (**Done**, which closes the card, once nothing is left), **Decide later**, and **Undo all** once anything was added. A new person at an organization is one row
   with **Add both**; spouses and children are offered like anyone else and Skip leaves no trace except removing the name from that
-  note's items. The footer's "For next time" links set how the AI is trusted (S.maint.capReview): **Ask me every time** (default),
+  note's items. The footer's "For next time" pop-up sets how the AI is trusted (S.maint.capReview): **Ask me every time** (default),
   **Add single items for me** (a capture that gave exactly one thing and no new person), **Add what's certain for me** (confidence
   98% or more, no guessed due date, no new person). The card opens only when something is left to decide; otherwise the usual
   Undo toast shows. After five Accept alls in a row without a Skip the footer asks "Tired of confirming?"
@@ -297,7 +299,8 @@ Sensitive and Archive.
 ## Editing objects
 
 Added after the owner found the person editor in the side panel too busy (labels beside fields in a narrow panel, nine
-controls per organization). Applies to people and collections now, and to organizations and events as they move over.
+controls per organization). Applies to people, organizations and collections. Tasks, notes and events keep their own editing
+(a side panel for tasks, inline properties on a full page for notes and events), so they have no edit mode.
 
 - **Edit happens on the object's own page.** Edit turns the page's details into a form in the same place; the related items
   stay below it. The top bar swaps New for **Cancel** and **Done** (Done is the one primary button). Esc cancels. Nothing saves
@@ -316,6 +319,12 @@ controls per organization). Applies to people and collections now, and to organi
   A remove icon (×, with a tooltip) sits at the right. "+ Add Organization" ends the list.
 - **Rare and destructive actions stay in the More (…) menu**, never in the form: Merge Into…, This Is Me, Archive… (red).
 - The photo is changed from the avatar at the top of the form (Add Photo or Change Photo under it).
+- **An organization** has Name, Type (free text with suggestions) and Notes. Edit replaces the old Set Type… and Rename… menu items.
+  Renaming updates the name wherever a person lists the organization, including their history.
+- **New person** and **New collection** are short sheets with the few fields you always know (a person: first and last name, type,
+  relationship, how I know them, email, phone). They open the new page, where Edit adds the rest.
+- **People review** uses the same stacked fields, with Preferred and Other Names folded behind one link; highlighted fields are the
+  ones that need a look.
 
 ## Merging and linking
 
@@ -649,6 +658,25 @@ All defined at the top of the stylesheet in `index.html`. Components use tokens 
   shadow does it). These come from the Surface setting.
 - **Finish:** `--btn --btn-hover` (button and pop-up fills, tinted by the accent), `--gloss` (the top highlight on a primary
   button), `--glass --blur` (frosted menus and the toolbar), `--ease` (the one easing curve), `--chev --tick` (drawn marks).
+
+## Feedback on every tap
+
+(Owner, 2026-12-05: "as soon as the tap happens on any interface element in the entire app, it should immediately update … and
+disable the button so it can't be repeatedly clicked, and a little message is always helpful; … if anything is going to take more
+than about a second, a little countdown or a spinning wheel that fills in.") One module does this for the whole app (`src/busy.ts`);
+nothing on a page adds its own.
+
+- **Pressed at once.** Any button, link or tappable row dims for a moment the instant it is touched, before the app has done anything.
+- **Locked while it works.** If the tap starts work (a save, a delete, the AI), that control shows a small ring in place of its first
+  glyph and is disabled until the work ends; a repeat tap does nothing except nudge the progress pill. Work is counted where it
+  happens (the database and AI handed to the legacy app), never guessed.
+- **Progress for anything slow.** Work that lasts past about a third of a second shows the **progress pill** at the top centre: a ring
+  that fills toward the expected time, the word for the work (Saving…, Deleting…, Processing…) and a countdown in seconds ("3s").
+  The expected time is learned on the device from how long the same kind of work took before. Past it, the ring spins and says
+  "Almost done". The AI always gets the countdown.
+- **A word when it's done.** When a tap's saves end and the app said nothing itself, a short "Saved" (or "Deleted") toast confirms
+  it. The app's own toasts (Undo, errors) always win.
+- Motion here follows Depth › Motion; reduced motion keeps the ring and the countdown but stops the spinning.
 
 ## Depth
 

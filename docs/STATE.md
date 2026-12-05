@@ -8,6 +8,16 @@ The one living status file. Rewrite at the end of every session that changes cod
   unchanged draft not kept. Not checked: Safari, a real phone.
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
+- **Built 2026-12-05, newest (owner: "make the type clearer on From your note… when I tapped Accept all nothing happened, so I tapped it
+  three or four times… every tap should show something is happening, disable the button, a little toast; a countdown or filling wheel
+  for anything over a second"):** every tap app-wide dims at once; a tap that starts a save, delete or AI call locks its control with a
+  small ring until the work ends (repeat taps are ignored); slow work shows a progress pill at the top with a filling ring, Saving… /
+  Processing…, and a seconds countdown learned on the device; "Saved" toasts when the app said nothing (`src/busy.ts`). From your note:
+  each kind is a block with a coloured edge and heading, details and Add · Skip · Edit share one line, Done replaces the greyed All
+  decided, For next time is one pop-up. Checked in demo mode (iPhone 13 and 1440×900): the card before and after Accept all, Revise
+  tapped four times (one AI call), a test button tapped three times during a 2.5 s AI call (one call, ring, countdown). The demo's AI
+  reading now waits 2.5 s like the real one. Not checked: a real iPhone, the real AI's timings, Safari. Still to do (roadmap §3):
+  denser Today and Inbox on the phone, then the desktop.
 - **Built 2026-12-05, newest (owner: let me fix detected names before saving):** the Names I caught chips on the capture sheet are
   buttons. A "new?" name: Add as a New Person or Organization, pick a similar or any person (saved as their alias), Not a Name, Don't
   Track. A known person: Yes (✓) or someone else (the name is swapped in the text). Each acts at once with Undo; Not a Name is restorable
@@ -36,6 +46,9 @@ The one living status file. Rewrite at the end of every session that changes cod
   blocks Shake to Undo (`makeDictation` in `src/platform.ts`); People › Select › More › Merge… with Undo, and same-name records
   under Possible duplicates. When auto-confirm adds everything from a capture, an Added N items sheet lists it (`addedSheet`) instead of a toast. Checked in
   demo mode at phone size; not on a real phone.
+- **Landed 2026-12-05 (from the 2026-12-02 editing overhaul):** organizations have the edit mode (Name, Type, Notes; replaces
+  Set Type… and Rename…; a rename also updates people's organization history); New person and New collection are short sheets that
+  open the new page; the People review form uses the stacked fields. Demo data has an organization (Gordon College).
 - **Built 2026-12-05, newest (owner: "reapply the notion of apple app to the desktop version"):** a macOS layer for the desktop:
   Finder-style sidebar, quiet toolbar, list pages without the boxed panel (scope bar, filled search, inset hairlines), People as rows,
   flat boxes on hubs, macOS colours on Classic. Checked in Chromium at 1440×900, light and dark, on demo data: Today, Tasks, Events,
