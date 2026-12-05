@@ -3998,7 +3998,8 @@ function render(){
 function paintContent(){
   S._tc=null;
   const c=document.getElementById("content");document.body.dataset.view=S.view;S.exView=null;
-  if(S.ed&&!edOn())S.ed=null;
+  if(S.ed&&!edOn())edLeave();
+  if(!S.ed)edResume();
   let body="";
   if(!S.ready&&!S.loadErr)body=`<p class="mute">Loading…</p>`;
   else{
@@ -4667,7 +4668,19 @@ function startEdit(kind,id){const c=kind==="person"?"people":"colls",x=S[c].find
   const sp=splitName(x.name);
   const d=kind==="person"?{first:x.first!==undefined?x.first:sp.first,last:x.last!==undefined?x.last:sp.last,preferred:x.preferred||"",nick:x.nick||"",ptype:ptList(x).length?ptList(x):guessPtype(x),rels:relList(x),context:x.context||"",place:x.place||"",email:x.email||"",phone:x.phone||"",links:(x.links||[]).join(", "),orgs:orgsOf(x).map(e=>({...e,sp:odPrec(e.start),ep:odPrec(e.end)})),note:x.note||""}
     :{name:x.name||"",dynamic:!!x.dynamic,definition:x.definition||"",note:x.note||""};
-  S.ed={kind,id,d,open:{}};paintContent();const f=document.querySelector("#edform input");if(f)f.focus()}
+  S.ed={kind,id,d,open:{}};paintContent();edSync();if(S.ed)S.ed.base=JSON.stringify(S.ed.d);const f=document.querySelector("#edform input");if(f)f.focus()}
+/* Leaving the page while editing keeps the draft (S.edKept, by kind:id) instead of dropping it; opening that page again
+   reopens edit mode with it. A draft with no changes is simply closed. Closing or reloading the tab warns while any changed
+   draft is unsaved, since drafts live only in memory. */
+const edKey=(k,id)=>k+":"+id;
+const edDirty=e=>!!e&&JSON.stringify(e.d)!==e.base;
+function edLeave(){edSync();const f=g("edform");if(f)f.removeAttribute("id");/* the old form is still on screen until the repaint; don't let a resumed draft read it */
+  const e=S.ed;S.ed=null;if(!edDirty(e))return;
+  (S.edKept=S.edKept||{})[edKey(e.kind,e.id)]=e;
+  const c=e.kind==="person"?"people":"colls",x=S[c].find(a=>a.id===e.id),nm=x?(e.kind==="person"?dispName(x):x.name):"this page";
+  toastGo("Your unsaved edits to "+nm+" are kept.","Go Back",()=>{location.hash="#"+e.kind+":"+e.id},6000)}
+function edResume(){const k=edKey(S.view,S.arg),e=S.edKept&&S.edKept[k];if(!e)return;delete S.edKept[k];S.ed=e}
+window.addEventListener("beforeunload",e=>{edSync();if(edDirty(S.ed)||Object.values(S.edKept||{}).some(edDirty)){e.preventDefault();e.returnValue=""}});
 function edSync(){const f=g("edform");if(!f||!S.ed)return;const d=S.ed.d;
   f.querySelectorAll("[data-ef]").forEach(e=>{d[e.dataset.ef]=e.type==="checkbox"?e.checked:e.value});
   const nt=g("ed_note");if(nt)d.note=nt.value;if(g("ed_type"))d.ptype=ptVals("ed_type");if(g("ed_rel"))d.rels=relVals("ed_rel");

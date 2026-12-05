@@ -6,7 +6,7 @@ Remove a line when fixed.
 - iOS builds and signing need a Mac (relevant only if the phone app uses Capacitor).
 
 ## Code
-- Edit mode (people, collections): leaving the page by a link or Back while editing drops the unsaved changes without asking.
+- Edit mode (people, collections): a draft kept after leaving the page lives only in memory; it is gone after a reload (the browser asks first).
 - The New person and New collection dialogs still use the old two-column form; the people-review form is still its own layout.
 - `npm run lint` passes with warnings, all in the legacy `public/legacy/app.js` (and one in `src/importZip.ts`).
 - A failed save is retried once, then the screen reloads that record.
