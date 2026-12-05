@@ -189,7 +189,10 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   2:00 PM, was Thu** (Move it · Skip; cancellation reads Cancel it) that edits the existing event, keeps its old day in its history
   and is undone by Undo; a move never adds itself, in any mode. A task's title never repeats its due day ("Call the plumber", due
   tomorrow). While typing or dictating a long note, the sheet shows **Names I caught**: people and organizations you have as solid
-  chips, other capitalised names as dashed "new?" chips (local guess, no AI).
+  chips, other capitalised names as dashed "new?" chips (local guess, no AI). Every chip opens the row-chip popover (owner, 2026-12-05:
+  fix names in the moment): a "new?" chip offers Add as a New Person, Add as a New Organization, people with a similar name, a
+  Someone else… field, Not a Name and Don’t Track This Person; a known person offers Yes (a ✓ on the chip), similar people and
+  Someone else… (which swaps the name in the text); a known organization offers Yes. Each choice acts at once, with Undo.
 - **Sphere** is not asked on the capture sheet. The AI reads it for each thing (and a quick line is guessed by the parser); each row on
   the card shows it as a quiet dropdown beside the day and people, changeable there (it also changes the item once added). Changing it marks
   it as chosen, so later guesses leave it alone.

@@ -4,6 +4,11 @@ The one living status file. Rewrite at the end of every session that changes cod
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
+- **Built 2026-12-05, newest (owner: let me fix detected names before saving):** the Names I caught chips on the capture sheet are
+  buttons. A "new?" name: Add as a New Person or Organization, pick a similar or any person (saved as their alias), Not a Name, Don't
+  Track. A known person: Yes (✓) or someone else (the name is swapped in the text). Each acts at once with Undo; Not a Name is restorable
+  in Data › Not tracked. Checked in demo mode on an emulated iPhone 13 and at 1440×900. Not checked: a real iPhone (datalist, keyboard
+  over the menu), the real AI's use of a new alias.
 - **Built 2026-12-05, newest (owner: "customize those swipe menus like Outlook and Mail… for anything where I get icons to edit"):**
   rows swipe the Mail way (`src/rowSwipe.ts`, choices in `src/swipeActions.ts`): a short swipe shows up to three buttons, a long one
   runs the first. **Settings › Swipe Actions…** picks them for tasks, notes and events, and Inbox suggestions, each direction, with a
