@@ -97,6 +97,8 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 - **Layers** come from tokens, bottom to top: `--z-in --z-bulk --z-sticky --z-pop --z-float --z-bar --z-drawer --z-scrim
   --z-panel --z-sheet --z-toast --z-card --z-over --z-top`. A literal `z-index` is a bug (`npm run check:design` fails).
   Sheets and menus are always above the tab bar and the side panel; opening one closes the side panel.
+- **Today's top bar** on a phone carries previous-day and next-day chevrons beside the title (the day bar's twins, which are
+  hidden on a phone), then the Go to chevron.
 - **Looks like an iPhone app** (owner, 2026-12-05: "make it and the whole mobile app look like an Apple app"). The phone layer at the
   end of the stylesheet restyles the same markup the iOS way:
   - **Type** follows iOS: 17 body, 15 secondary, 13 labels, 12 footnote, 34 large title (the `--t-*` tokens take these values under
@@ -304,6 +306,10 @@ controls per organization). Applies to people and collections now, and to organi
   events, details from both, day, sphere). A note dropped on an event offers **Move Note into Event**, which adds the note's text to
   the event's details and archives the note. Merge or Link With… is in every task, note and event's … menu.
 - All of it is available as commands (`link_items`, `merge_tasks`, `merge_items`), so the assistant can do the same.
+- **People** has Select too (header bar and More › Select People). The sticky bar holds Select all, a count, More ▾ (Merge N
+  People…, once two are picked) and Cancel. Merge opens a sheet listing them with the most-mentioned one chosen to keep; Merge
+  People is the one primary button, and Undo restores every person and every item they were on. Two records with the same full
+  name also appear under Possible duplicates with a one-tap Merge (with Undo).
 
 ## Tags (Library › Tags) and Spheres
 
