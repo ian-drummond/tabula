@@ -142,7 +142,7 @@ See roadmap.md §1. The daily backup's two secrets are parked: the owner said no
 so don't bring it up again unless they ask.
 
 ## Next, in order
-1. Owner tries today's work on the live app and the iPhone (roadmap §5). Fix what testing finds.
+1. Owner runs `docs/iphone-test.md` (15 minutes, iPhone then Safari, live data; written 2026-12-05 from roadmap §5). Fix what it finds.
 2. Small leftovers from today (roadmap §3): cap and Inbox-seen sync across devices, Export on a phone, due periods in AI capture.
 3. Migrations tracked (2.3), Dependabot (2.4); assistant commands for Find More and meeting summaries.
 4. **Documents** (plan: `docs/product/plan-documents.md`). Built 2026-12-03; steps 1 to 4 are merged (#62, #63):
