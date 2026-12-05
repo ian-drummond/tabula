@@ -758,7 +758,34 @@ function lensSpecNow(key){const c=lensCur(key)||{spec:{}},A=JSON.parse(JSON.stri
   return LNS.cleanSpec({...c.spec,adv:A,group:S.groups[key]!=null?S.groups[key]:c.spec.group,mode:S.modes[key]||c.spec.mode},lensFields())}
 function lensRow(key,items,mentions){const c=lensCur(key),L=lensList(key);
   const n=l=>{const s=l.spec,A=s.adv;let a=s.mentions==="only"?[]:lensPassOf(items,s);if(s.mentions&&s.mentions!=="no"&&mentions)a=a.concat(lensPassOf(mentions,s));if(A)a=a.filter(i=>advMatch(i,A));return s.detail==="highlights"?a.filter(isHl).length:a.length};
-  return`<div class="seg lensseg" role="radiogroup" aria-label="Lens">${L.map(l=>`<button data-act="lens" data-v="${esc(l.id)}" role="radio" aria-checked="${c.id===l.id}" class="${c.id===l.id?"on":""}">${esc(l.name)} <span class="c">${n(l)}</span></button>`).join("")}</div>`}
+  return`<div class="seg lensseg" role="radiogroup" aria-label="Lens">${L.map(l=>`<button data-act="lens" data-v="${esc(l.id)}" role="radio" aria-checked="${c.id===l.id}" class="${c.id===l.id?"on":""}">${esc(l.name)} <span class="c">${n(l)}</span></button>`).join("")}</div><button class="lensm" data-act="lensmenu" title="Lens options" aria-label="Lens options" aria-haspopup="menu">${ic("more")}</button>`}
+/* the lens menu: save what the page shows as a lens, for this page, the pages a rule picks, or every page of the kind */
+function lensMenu(key,el){const c=lensCur(key),cur=lensList(key).find(l=>l.id===c.id),mine=cur&&!cur.builtin,changed=cur&&!LNS.sameSpec(lensSpecNow(key),cur.spec);
+  chipPop(el,(mine&&changed?copt("update","Save Changes to “"+esc(cur.name)+"”"):"")+copt("save","Save as a Lens…")+(mine?copt("edit","Rename or Move “"+esc(cur.name)+"”…")+copt("del","Delete “"+esc(cur.name)+"”",0,"red"):""),v=>lensMenuDo(key,v))}
+async function lensMenuDo(key,v){const c=lensCur(key),rec=S.views.find(x=>x.id===c.id&&x.lens);
+  if(v==="save")return openLensSave(key,null);
+  if(!rec)return;
+  if(v==="edit")return openLensSave(key,rec);
+  if(v==="update"){const was=rec.lens.spec;rec.lens={...rec.lens,spec:lensSpecNow(key)};upsertLocal("views",rec);await save("views",rec);S.lens[key].spec=JSON.parse(JSON.stringify(rec.lens.spec));paintContent();
+    toastUndo("Saved the changes to “"+rec.lens.name+"”.",async()=>{rec.lens={...rec.lens,spec:was};upsertLocal("views",rec);await save("views",rec);paintContent()});return}
+  if(v==="del"){await del("views",rec.id);S.views=S.views.filter(x=>x!==rec);delete S.lens[key];paintContent();
+    toastUndo("Deleted the lens “"+rec.lens.name+"”.",async()=>{upsertLocal("views",rec);await save("views",rec);paintContent()})}}
+function openLensSave(key,rec){const p=S.lensPg[key],L=rec&&rec.lens,noun=({person:"Person",org:"Organization",coll:"Collection",tag:"Tag"})[p.kind];
+  const opts=[["page","Only "+p.name]],A=p.attrs||{};
+  if(p.kind==="person"){(A.rel||[]).forEach(v=>opts.push(["w:rel:"+v,"People Whose Relationship Is "+v]));(A.type||[]).forEach(v=>opts.push(["w:type:"+v,"People of Type "+v]));(A.org||[]).forEach(v=>opts.push(["w:org:"+v,"People at "+v]));(A.area||[]).forEach(v=>opts.push(["w:area:"+v,"People in "+v]))}
+  opts.push(["all","Every "+noun]);
+  const cur=L?(L.page?"page":L.where?"w:"+L.where.f+":"+L.where.v:"all"):"page";
+  if(!opts.some(o=>o[0]===cur))opts.push([cur,"People Where "+L.where.f+" Is "+L.where.v]);
+  openModal(`<h3 style="margin-top:0">${rec?"Rename or Move the Lens":"Save as a Lens"}</h3><div class="f"><label for="ls_n">Name</label><input id="ls_n" value="${esc(L?L.name:"")}" placeholder="For example School and activities" maxlength="40"><label for="ls_w">Use it on</label><select id="ls_w">${opts.map(([v,l])=>`<option value="${esc(v)}"${v===cur?" selected":""}>${esc(l)}</option>`).join("")}</select></div><p><label><input type="checkbox" id="ls_d"${L&&L.def?" checked":""}> Open those pages on this lens</label></p><p class="mute">${rec?"The lens keeps what it shows; this changes its name and where it appears.":"Saves what this page shows now: its rules, grouping, layout, span and detail. It appears in the Show row."}</p><div class="row"><button class="pri" id="ls_ok">Save</button><button id="ls_c">Cancel</button></div>`);
+  g("ls_c").onclick=closeModal;g("ls_n").focus();g("ls_n").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();g("ls_ok").click()}};
+  g("ls_ok").onclick=async()=>{const name=g("ls_n").value.trim(),w=g("ls_w").value,def=g("ls_d").checked;if(!name){g("ls_n").focus();return}
+    const lens={name,pageKind:p.kind,def,spec:L?L.spec:lensSpecNow(key)};
+    if(w==="page")lens.page=p.id;else if(w.startsWith("w:")){const i=w.indexOf(":",2);lens.where={f:w.slice(2,i),v:w.slice(i+1)}}
+    const v=rec?{...rec,lens}:{id:uid("v"),lens,order:S.views.length};closeModal();
+    /* one default per target: saving this lens as the one a page opens on takes that mark off its twins */
+    const same=o=>o.id!==v.id&&o.lens&&o.lens.def&&o.lens.pageKind===p.kind&&(o.lens.page||"")===(lens.page||"")&&JSON.stringify(o.lens.where||null)===JSON.stringify(lens.where||null);
+    if(def)for(const o of S.views.filter(same)){o.lens={...o.lens,def:false};upsertLocal("views",o);await save("views",o)}
+    upsertLocal("views",v);await save("views",v);S.lens[key]={id:v.id,name,spec:JSON.parse(JSON.stringify(lens.spec))};paintContent();toast(rec?"Saved.":"Saved the lens “"+name+"”.")}}
 /* suggested chips: what most often appears on the items shown (collections, spheres, other people, kinds); a tap adds it as a rule */
 function lensChips(key,shown){const p=S.lensPg[key],A=S.adv[key]||{c:[]},has=(f,v)=>A.c.some(r=>r.f===f&&r.o==="is"&&String(r.v||"").toLowerCase()===v.toLowerCase())||(S.filt[key]||{})[f]===v;
   const F=LNS.facets(shown,["coll","sphere","person","kind"],fieldVals,{skip:(f,v)=>has(f,v)||(f==="person"&&p.kind==="person"&&v===p.name)||(f==="coll"&&p.kind!=="person"&&p.kind!=="org"&&v===p.name)});
@@ -4362,6 +4389,7 @@ document.addEventListener("click",async e=>{
     case"showrange":{const v=el.dataset.v;S.range=v;if(v==="day"&&S.date!==today())location.hash="#day:"+today();else paintContent();break}
     case"tab":S.tabs[key]=el.dataset.v;paintContent();break;
     case"mode":S.modes[key]=el.dataset.v;paintContent();break;
+    case"lensmenu":lensMenu(key,el);break;
     case"lens":{const l=lensList(key).find(x=>x.id===el.dataset.v);if(l){lensUse(key,l);paintContent()}break}
     case"facet":{const A=S.adv[key]=S.adv[key]||{m:"all",c:[]};if(!advLive(A).length)A.m="all";A.c.push({f:el.dataset.f,o:"is",v:el.dataset.v});paintContent();break}
     case"dgfold":{const O=(S.dgOpen=S.dgOpen||{})[key]=((S.dgOpen||{})[key]||new Set()),id=el.dataset.id;if(O.has(id))O.delete(id);else O.add(id);paintContent();break}

@@ -83,7 +83,7 @@ function seed(): Record<string, Data[]> {
       { id: "p1", name: "Sam Rivera", first: "Sam", last: "Rivera", rel: "friend", area: "Friends", orgs: [{ id: "po2", org: null, name: "Northshore Library", rel: "Employee", role: "Librarian", start: "2019", end: "2023-08-31", notes: "" }] },
       { id: "p2", name: "Priya Shah", first: "Priya", last: "Shah", rel: "colleague", company: "Gordon College", org: "o1", area: "Gordon College", orgs: [{ id: "po1", org: "o1", name: "Gordon College", rel: "Employee", role: "Professor", start: "2015", end: "", notes: "" }] },
       { id: "p3", name: "Jordan Lee", first: "Jordan", last: "Lee", ignored: true },
-      { id: "p4", name: "Nora Hale", first: "Nora", last: "Hale", rel: "daughter", area: "Family" },
+      { id: "p4", name: "Nora Hale", first: "Nora", last: "Hale", rels: ["Child"], context: "daughter", area: "Family" },
     ],
     colls: [{ id: "c1", name: "Garden" }, { id: "c2", name: "Reading" }, { id: "c3", name: "Summer trip" }, { id: "c4", name: "Camping" }, { id: "c5", name: "Soccer" }, { id: "c6", name: "School" }],
     props: [
