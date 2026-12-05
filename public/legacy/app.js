@@ -889,7 +889,8 @@ function smartParse(txt,preset,hint){
   const fuzzy=(!when.date&&kind!=="task")?parseFuzzy(t):null;
   /* a period and a length belong to tasks; anything else keeps its words */
   let text=(kind==="event"&&(when.date||when.time)&&when.clean)?when.clean:t,minutes=null,dueKind=null,list2=list;
-  if(kind==="task"){if(period){text=period.clean||text;dueKind={kind:period.kind,due:period.due}}if(dur)minutes=dur.minutes}
+  /* the due day is its own field, so "tomorrow" or "by Friday" leaves the title ("Call the plumber", due tomorrow) */
+  if(kind==="task"){if(period){text=period.clean||text;dueKind={kind:period.kind,due:period.due}}else if(when.date&&when.clean&&when.clean.trim().length>=3)text=when.clean.trim();if(dur)minutes=dur.minutes}
   else if(dur&&dur.clean)text=(kind==="event"&&(when.date||when.time)&&when.clean)?when.clean:txt.trim();
   /* the one-tap chip */
   const wh={...when};
@@ -1045,22 +1046,31 @@ function addedToast(pids){const ps=pids.map(id=>S.props.find(x=>x.id===id)).filt
 /* the AI reads a capture again (optionally with the owner's correction) and replaces its pending proposals */
 async function reviseCapture(capId,fix,o){
   o=o||{};const cap=(S.caps||[]).find(k=>k.id===capId);if(!cap||!S.sample){if(!o.quiet)toast("AI is not available here.");return}
-  const old=S.props.filter(p=>p.capture===capId&&p.status==="pending"&&p.item);
+  const old=S.props.filter(p=>p.capture===capId&&p.status==="pending"&&p.item),jr=cap.type==="journal";
   S.capBusy=capId;render();
   let text=cap.formatted||cap.text;
-  if(fix&&fix.trim())text+="\n\n---\nThe owner looked at my first reading and says: "+fix.trim()+"\nMy current reading (JSON): "+JSON.stringify(old.map(p=>({kind:p.item.kind,text:p.item.text,date:p.item.date,due:p.item.due||null,list:p.item.list||null,people:p.tagPeople||[]})))+"\nRe-read the original text above the line and apply the correction. Output the full corrected set.";
+  if(fix&&fix.trim()){const F=capFound(cap),done=capProps(capId).filter(p=>p.status==="accepted");
+    text+="\n\n---\nThe owner looked at my first reading and says: "+fix.trim()+"\nMy current reading (JSON): "+JSON.stringify(old.map(p=>({kind:p.item.kind,text:p.item.text,date:p.item.date,due:p.item.due||null,list:p.item.list||null,people:p.tagPeople||[]})))
+      +(done.length?"\nAlready added by the owner (do not output these again unless the correction changes them): "+JSON.stringify(done.map(p=>({kind:p.item.kind,text:p.item.text}))):"")
+      +(F.people.some(f=>f.status==="pending")?"\nMy current reading of new people (JSON): "+JSON.stringify(F.people.filter(f=>f.status==="pending").map(f=>({name:f.name,org:f.org,role:f.role,rel:f.rel,how:f.how}))):"")
+      +"\nRe-read the original text above the line and apply the correction. Output the full corrected set.";}
   const day=cap.day||today(),lo=addDays(day,-400),hi=addDays(day,400),evs=V().filter(i=>i.kind==="event"&&!i.archivedAt&&i.date>=lo&&i.date<=hi).sort((a,b)=>Math.abs(pd(a.date)-pd(day))-Math.abs(pd(b.date)-pd(day))).slice(0,150);
   let res=null;
-  try{res=await engineRun({type:"quick",text,day,events:evs,what:"a quick entry typed or dictated into a planner",entities:true})}catch(e){res=null}
+  try{res=await engineRun({type:jr?"journal":"quick",text,day,events:evs,what:jr?"a spoken or typed journal entry":"a quick entry typed or dictated into a planner",entities:true})}catch(e){res=null}
   S.capBusy=null;
-  if(!res||!(res.outputs||[]).length){if(!o.quiet||fix)toast("I couldn't re-read that. Your first reading is still in the Inbox.",5000);render();return}
+  if(!res||!((res.outputs||[]).length||(res.moves||[]).length||(res.contacts||[]).length)){if(!o.quiet||fix)toast(jr?"I couldn't re-read that. Nothing was changed.":"I couldn't re-read that. Your first reading is still in the Inbox.",5000);render();if(o.inCard)paintCapCard();return}
+  capPrepare(res);
   const keepFocus=old.find(p=>p.id===S.inboxFocus);
   for(const p of old){S.props=S.props.filter(x=>x.id!==p.id);await del("props",p.id)}
+  for(const p of capMoves(capId).filter(p=>p.status!=="accepted")){S.props=S.props.filter(x=>x.id!==p.id);await del("props",p.id)}
   if(cap.found){cap.found.people=cap.found.people.filter(f=>f.status!=="pending");cap.found.orgs=cap.found.orgs.filter(f=>f.status!=="pending")}
-  const r=await engineFile(res.outputs,{type:"quick",day:cap.day,src:cap.src||{name:"Quick add"},capture:cap.id,sphere:null,reason:fix?"Revised with your correction":"Read by AI from your entry",origText:cap.text,evIds:new Set(evs.map(e=>e.id)),noDirect:!!fix||!!o.card,mapName:capMapName});
+  const note=jr&&cap.noteId&&S.items.find(i=>i.id===cap.noteId);
+  const r=await engineFile(res.outputs,jr?{type:"journal",day,taskOnDue:true,src:{name:"Capture",loc:cap.title||""},parent:cap.noteId,sphere:note&&note.sphere,evIds:new Set(evs.map(e=>e.id)),reason:fix?"Revised with your correction":"From your capture",capture:cap.id,noDirect:true,mapName:capMapName}
+    :{type:"quick",day:cap.day,src:cap.src||{name:"Quick add"},capture:cap.id,sphere:null,reason:fix?"Revised with your correction":"Read by AI from your entry",origText:cap.text,evIds:new Set(evs.map(e=>e.id)),noDirect:!!fix||!!o.card,mapName:capMapName});
   if(keepFocus){const np=S.props.find(p=>p.capture===capId&&p.status==="pending");if(np)S.inboxFocus=np.id}
   if(o.card&&!fix){S.capBusy=null;await capAfterRead(cap,res,r,"");return}
-  await capFindEntities(cap,res);
+  await capFileMoves(cap,res);await capFindEntities(cap,res);
+  if(o.inCard){toast("Updated.",3000);render();paintCapCard();return}
   if(!r.n&&!r.auto){toast("Everything in it is already there.",5000)}
   else if(r.auto&&!r.n)addedToast(r.autoIds||[]);
   else if(fix)toast("Updated.",4000);
@@ -3444,14 +3454,16 @@ function pageEntity(kind){
   }
   h+=(tselOn()?tselBar(kind+x.id):"")+itemsView(items,kind+x.id,"month");return h;
 }
-function propLabel(p){return({merge:"Merge",add:"Add",migrate:"Migrate to this day",collAdd:"Add to 📁 "+(p.collName||""),tag:"Tag"})[p.kind]||p.kind}
+const moveText=p=>{const ev=S.items.find(i=>i.id===p.targetId),t=ev?cleanTitle(ev).t:"an event";return p.cancel?"Cancel “"+t+"”":"Move “"+t+"” to "+[p.newDate&&shortDate(p.newDate),p.newTime].filter(Boolean).join(" · ")};
+function propLabel(p){return({merge:"Merge",moveEv:"Change event",add:"Add",migrate:"Migrate to this day",collAdd:"Add to 📁 "+(p.collName||""),tag:"Tag"})[p.kind]||p.kind}
 const isNew=p=>p.status==="pending"||(p.status==="snoozed"&&(p.snoozeUntil||"")<=today());
 const inboxNew=()=>S.props.filter(isNew);
 function propBody(p){
   const tgt=p.targetId&&S.items.find(i=>i.id===p.targetId);
   let body;
   if(p.kind==="merge"){const keep=S.items.find(i=>i.id===p.keepId);body=`<div><b>Merge duplicates</b> · ${esc(keep?cleanTitle(keep).t:p.item.text)}</div><div class="mute">Keeps the fullest copy and folds people, notes and tags from ${(p.dropIds||[]).length} other${(p.dropIds||[]).length>1?"s":""}: ${(p.dropIds||[]).map(x=>{const o=S.items.find(i=>i.id===x);return o?esc(o.text):""}).join(" · ")}</div>`}
-  else body=`<div><b>${esc(propLabel(p))}</b> ${p.item?`<span class="chip mu">${esc(p.item.kind||"note")}</span> ${esc(p.item.text)}`:""}</div>${p.item&&p.item.detail?`<div class="mute" style="white-space:pre-wrap">${esc(p.item.detail.slice(0,400))}${p.item.detail.length>400?"…":""}</div>`:""}${p.kind==="add"&&p.item&&p.status==="pending"?`<div class="row" style="gap:var(--s1);flex-wrap:wrap"><span class="mute">People</span>${ppChips(p.tagPeople,true)}${ppAddBox()}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}${(p.tagPeople||[]).filter(n=>!engKnown(n)).map(n=>`${(p.ignoreGuess||[]).includes(n)?'<span class="mute dsm">Probably not worth tracking (only named in a meeting).</span>':''}<button class="lnk" data-act="pign" data-n="${esc(n)}" title="Don't create a record for ${esc(n)}, and stop suggesting them">Don't track ${esc(n)}</button>`).join("")}</div><div class="row" style="gap:var(--s1);flex-wrap:wrap"><span class="mute">Collections</span>${ppChips(p.tagColls,true,"colls")}${ppAddBox("colls")}</div>`:(p.tagPeople||[]).length||(p.tagColls||[]).length||(p.tagEvents||[]).length?`<div>${(p.tagPeople||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join("")}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}${(p.tagColls||[]).map(x=>`<span class="chip">📁 ${esc(x)}</span>`).join("")}</div>`:""}`;
+  else if(p.kind==="moveEv"){const ev=S.items.find(i=>i.id===p.targetId);body=`<div><b>${esc(moveText(p))}</b></div>${ev?`<div class="mute">Now ${esc(shortDate(ev.date))}${ev.time?" · "+esc(ev.time):""}. Changes the existing event (no copy); Undo puts it back.</div>`:""}`}
+  else body=`<div><b>${esc(propLabel(p))}</b> ${p.item?`<span class="chip mu">${esc(p.item.kind||"note")}</span> ${esc(p.item.text)}`:""}</div>${p.item&&p.item.detail?`<div class="mute" style="white-space:pre-wrap">${esc(p.item.detail.slice(0,400))}${p.item.detail.length>400?"…":""}</div>`:""}${p.kind==="add"&&p.item&&p.status==="pending"?`<div class="row" style="gap:var(--s1);flex-wrap:wrap"><span class="mute">People</span>${ppChips(p.tagPeople,true)}${ppAddBox()}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}${(p.tagPeople||[]).filter(n=>!engKnown(n)).map(n=>`${(p.ignoreGuess||[]).includes(n)?'<span class="mute dsm">Probably not worth tracking (only named in a meeting).</span>':`<span class="mute dsm">${esc(n)} is new: added as a person with this.</span>`}<button class="lnk" data-act="pign" data-n="${esc(n)}" title="Don't create a record for ${esc(n)}, and stop suggesting them">Don't track ${esc(n)}</button>`).join("")}</div><div class="row" style="gap:var(--s1);flex-wrap:wrap"><span class="mute">Collections</span>${ppChips(p.tagColls,true,"colls")}${ppAddBox("colls")}</div>`:(p.tagPeople||[]).length||(p.tagColls||[]).length||(p.tagEvents||[]).length?`<div>${(p.tagPeople||[]).map(x=>`<span class="chip">${esc(x)}</span>`).join("")}${(p.tagEvents||[]).map(x=>`<span class="chip">🗓️ ${esc(x)}</span>`).join("")}${(p.tagColls||[]).map(x=>`<span class="chip">📁 ${esc(x)}</span>`).join("")}</div>`:""}`;
   const lk=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` <a class="chip src" href="${esc(p.src.link)}" target="_blank" rel="noopener">⎘ Source</a>`:"";
   body+=(p.item&&p.item.kind==="task"&&p.item.due?`<div class="mute dsm">Due ${esc(shortDate(p.item.due))}${p.dueGuess?` <span class="chip mu" title="The AI guessed this date">guess</span>`:""}${p.item.list==="waiting"?" · waiting for":""}</div>`:"")+(p.quote?`<div class="pquote">“${esc(p.quote)}”${lk}</div>`:lk?`<div>${lk}</div>`:"");
   if(p.item&&isFuzzy(p.item))body+=`<div class="mute dsm">Date: ${esc(dateLabel(p.item))} (approximate)</div>`;
@@ -4711,6 +4723,12 @@ async function acceptProp(id,quiet,opts){
       if(p.calName)tgLearnSignal("calendars",p.calName,it.sphere);(p.attendees||[]).forEach(a=>{const em=typeof a==="string"?(a.includes("@")?a:""):(a.email||""),dom=(em.split("@")[1]||"").toLowerCase();if(dom&&!CONSUMER_DOM.test(dom))tgLearnSignal("domains",dom,it.sphere)})}
     if(p.parent){const par=S.items.find(i=>i.id===p.parent);if(par&&par.id!==it.id){it.related=[...new Set([...(it.related||[]),par.id])];par.related=[...new Set([...(par.related||[]),it.id])];await saveItem(it);await saveItem(par)}}}
   else if(p.kind==="merge")await applyMerge(p);
+  else if(p.kind==="moveEv"){const ev=S.items.find(i=>i.id===p.targetId);
+    if(ev){p.prev={date:ev.date,time:ev.time===undefined?null:ev.time,archivedAt:ev.archivedAt==null?null:ev.archivedAt,history:[...(ev.history||[])]};
+      if(p.cancel)ev.archivedAt=Date.now();
+      else{if(p.newDate&&p.newDate!==ev.date){ev.history=[...new Set([...(ev.history||[]),ev.date])];ev.date=p.newDate}
+        if(p.newTime){const tm=normRange(p.newTime);if(tm)ev.time=tm}}
+      await saveItem(ev)}}
   else if(p.kind==="migrate"){const it=S.items.find(i=>i.id===p.targetId);if(it&&isOpen(it))await migrate(it,p.date)}
   else if(p.kind==="collAdd"){const it=S.items.find(i=>i.id===p.targetId);if(it){it.colls=[...new Set([...(it.colls||[]),p.collId])];await saveItem(it)}}
   p.status="accepted";p.accepted=Date.now();if(opts.auto)p.auto=true;await save("props",p);if(!opts.auto)await trustNote(p,"accept");if(!quiet)render();
@@ -5378,7 +5396,7 @@ ENG_GUIDE.evernote=ENG_GUIDE.import;
 ENG_GUIDE.email="This is one email the owner received. Be strict. Create a task only when the owner must do something or reply (list \"next\"), or when someone owes the owner something (list \"waiting\", text \"Name to ...\", \"who\" = that name). Create an event only for a meeting, appointment or deadline with a stated date. Skip newsletters, receipts, notifications, marketing, automated messages and anything that needs no action: return an empty outputs list. Never create a note. At most 3 outputs.";
 ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. A task is something to DO, even when it mentions an event: \"Edit photos from the holiday pops show\" is a task about an event, never the event itself. An event is something that happens at a time. If a task or note refers to a specific event, put that event's id from the existing events list in \"events\"; if it names a specific event that is not in the list, set \"mentionsEvent\" to the event's name. Put everything relevant that the text says about an output into its \"detail\" (repetition is fine). Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. Put in \"detail\" nothing that repeats \"text\".";
 /* extra things asked of the reader for captures: new people (with where they are from and how they relate) and new organizations */
-const entSpec=()=>`,"contacts":[{"name":"full name as spoken, only for someone NOT in Known people","org":"their organization, school, church or company if said, else empty","role":"their role if said, else empty","rel":"how they relate to the writer or to someone else, e.g. Maria's husband, a neighbour, new colleague; else empty","how":"a short phrase on how or where the writer met them or why they matter, else empty"}],"orgs":[{"name":"an organization, school, church, company or group mentioned that is NOT in Known organizations","type":"one of ${ORG_TYPES.join(", ")}, or empty","about":"a short phrase, or empty"}]`;
+const entSpec=()=>`,"contacts":[{"name":"full name as spoken, only for someone NOT in Known people","org":"their organization, school, church or company if said, else empty","role":"their role if said, else empty","rel":"how they relate to the writer or to someone else, e.g. Maria's husband, a neighbour, new colleague; else empty","how":"a short phrase on how or where the writer met them or why they matter, else empty"}],"orgs":[{"name":"an organization, school, church, company or group mentioned that is NOT in Known organizations","type":"one of ${ORG_TYPES.join(", ")}, or empty","about":"a short phrase, or empty"}],"moves":[{"event":"id of an EXISTING event from the list above that the writer says moved, was rescheduled or was cancelled (never a new event)","date":"YYYY-MM-DD the new day, or empty","time":"the new time, or empty","cancel":false,"confidence":0.8}]`;
 async function engineRun(o){
   if(!S.sample)return null;
   const type=ENG_GUIDE[o.type]?o.type:"import",day=o.day||null,me=selfName();
@@ -5398,12 +5416,14 @@ ${evl||"(none)"}
 Existing tags (return a tag's exact name in "collections"; where it sits and what belongs in it where known): ${colls||"(none)"}${aiTagText()?`
 Other tags you may add the same way, by name in "collections", only when one clearly fits (at most one from a branch marked one per item): ${aiTagText()}`:""}
 ${ENG_GUIDE[type]}${fixEx?"\nHow the owner corrected earlier readings of similar entries (learn from these):\n"+fixEx:""}
-Rules for every output: link an existing event (\"match\" or \"events\") only when the text is clearly about that same occasion; never link because of a shared topic, word or person alone; when unsure, leave it unlinked. When the writer is vague about when something happened (a year, a season, a month, \"around 2011\"), set \"date\" to YYYY or YYYY-MM and add \"datePrec\":\"year|month|season\", \"dateText\":\"their words\" and \"dateApprox\":true when they say around; copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted.
+Rules for every output: link an existing event (\"match\" or \"events\") only when the text is clearly about that same occasion; never link because of a shared topic, word or person alone; when unsure, leave it unlinked. When the writer is vague about when something happened (a year, a season, a month, \"around 2011\"), set \"date\" to YYYY or YYYY-MM and add \"datePrec\":\"year|month|season\", \"dateText\":\"their words\" and \"dateApprox\":true when they say around; copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; a title never repeats its date or time (the date is its own field: "Call the plumber", not "Call the plumber tomorrow");${o.entities?" when the writer says an existing event moved or was cancelled, put that in \"moves\" and do not also output a new event for it;":""} "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted.
 Return JSON {"title":"short descriptive title for the whole text, max 8 words","sphere":"best sphere or null","people":["people mentioned, full name if known"],"outputs":[{"kind":"task|event|note","list":"next|waiting|someday or empty","text":"title line","detail":"Markdown, verbatim where it comes from the text, or empty","date":"YYYY-MM-DD or null","due":"YYYY-MM-DD or null","dueGuess":true,"time":"e.g. 7:00 AM-12:00 PM, or empty","sphere":"one of the spheres or null","people":["names"],"who":"for waiting tasks the owner's name as spoken, else empty","uncertain":false,"match":"id of an existing event when this output IS that event, else empty","events":["ids of existing events it relates to"],"collections":["existing or sensible new collection names"],"quote":"…","confidence":0.8}]${o.entities?entSpec():""}}. If there is nothing, return an empty outputs list.\n\nTEXT:\n${chunks[ci]}`);
     if(!out)continue;
     if(ci===0){res.title=String(out.title||"").trim();res.sphere=aiSphere(out.sphere)}
     (Array.isArray(out.people)?out.people:[]).forEach(n=>{n=String(n||"").trim();if(n&&!res.people.includes(n))res.people.push(n)});
-    if(o.entities){res.contacts=res.contacts||[];res.orgs=res.orgs||[];
+    if(o.entities){res.contacts=res.contacts||[];res.orgs=res.orgs||[];res.moves=res.moves||[];
+      const evIds=new Set((o.events||[]).map(e=>e.id));
+      (Array.isArray(out.moves)?out.moves:[]).forEach(m=>{const id=String(m&&m.event||"");if(evIds.has(id)&&!res.moves.some(z=>z.event===id)&&(m.cancel||okDate(m.date)||String(m.time||"").trim()))res.moves.push({event:id,date:okDate(m.date)?m.date:"",time:String(m.time||"").trim(),cancel:!!m.cancel,confidence:Math.max(0,Math.min(1,Number(m.confidence)||.6))})});
       (Array.isArray(out.contacts)?out.contacts:[]).forEach(c=>{const n=String(c&&c.name||"").trim();if(n&&!res.contacts.some(z=>z.name.toLowerCase()===n.toLowerCase()))res.contacts.push({name:n,org:String(c.org||"").trim(),role:String(c.role||"").trim(),rel:String(c.rel||"").trim(),how:String(c.how||"").trim()})});
       (Array.isArray(out.orgs)?out.orgs:[]).forEach(c=>{const n=String(c&&c.name||"").trim();if(n&&!res.orgs.some(z=>z.name.toLowerCase()===n.toLowerCase()))res.orgs.push({name:n,type:ORG_TYPES.includes(c.type)?c.type:"",about:String(c.about||"").trim()})})}
     for(const x of Array.isArray(out.outputs)?out.outputs:[]){if(!x||!String(x.text||x.detail||"").trim())continue;const k=(x.kind||"")+"|"+nzT(x.text||x.detail);if(seen.has(k))continue;seen.add(k);res.outputs.push(x)}}
@@ -5467,8 +5487,19 @@ const CAP_MODES=[["ask","Ask me every time"],["single","Add single items for me"
 const capMode=()=>{const m=S.maint&&S.maint.capReview;return CAP_MODES.some(x=>x[0]===m)?m:"ask"};
 const CAP_SURE=.98;
 const capProps=id=>S.props.filter(p=>p.capture===id&&p.kind==="add"&&p.item);
+const capMoves=id=>S.props.filter(p=>p.capture===id&&p.kind==="moveEv");
 const capFound=c=>c.found||(c.found={people:[],orgs:[]});
-const capPending=c=>capProps(c.id).filter(p=>p.status==="pending").length+capFound(c).people.filter(f=>f.status==="pending").length+capFound(c).orgs.filter(f=>f.status==="pending").length;
+/* "the dentist moved to Tuesday": a change to an event already in the log, not a second event. It always waits for a tap (it edits existing data). */
+function capPrepare(res){const mv=(res&&res.moves)||[];if(!mv.length)return res;
+  const evs=mv.map(m=>S.items.find(i=>i.id===m.event)).filter(Boolean);
+  res.outputs=(res.outputs||[]).filter(x=>!(x.kind==="event"&&evs.some(ev=>sameEv(ev.text,x.text))));return res}
+async function capFileMoves(cap,res){
+  for(const m of(res&&res.moves)||[]){const ev=S.items.find(i=>i.id===m.event);if(!ev||ev.archivedAt)continue;
+    const nd=m.date&&m.date!==ev.date?m.date:"",nt=m.time&&normRange(m.time)!==ev.time?m.time:"";
+    if(!m.cancel&&!nd&&!nt)continue;
+    if(S.props.some(p=>p.kind==="moveEv"&&p.targetId===ev.id&&p.capture===cap.id&&p.status!=="rejected"))continue;
+    await addProp({kind:"moveEv",date:ev.date,capture:cap.id,targetId:ev.id,newDate:nd,newTime:nt,cancel:!!m.cancel,confidence:m.confidence,reason:"From your capture"})}}
+const capPending=c=>capMoves(c.id).filter(p=>p.status==="pending").length+capProps(c.id).filter(p=>p.status==="pending").length+capFound(c).people.filter(f=>f.status==="pending").length+capFound(c).orgs.filter(f=>f.status==="pending").length;
 /* a bare first name that matches exactly one known person means that person */
 function capMapName(n){const c=engCanon(n);if(c!==n)return c;n=String(n||"").trim();if(n&&!/\s/.test(n)){const m=S.people.filter(p=>!p.isSelf&&p.name.split(/\s+/)[0].toLowerCase()===n.toLowerCase());if(m.length===1)return m[0].name}return n}
 async function capFindEntities(cap,res){
@@ -5490,6 +5521,7 @@ async function capApplyMode(cap){
 /* after the AI has read a capture and its outputs are filed as proposals: add what the chosen setting allows, then open the card if anything is left to decide */
 async function capAfterRead(cap,res,r,lead){
   cap.result={n:r.n,auto:0,dup:r.dup};
+  await capFileMoves(cap,res);
   await capFindEntities(cap,res);
   const ids=await capApplyMode(cap);cap.result.auto=ids.length;
   S.inboxTab="New";const t=document.getElementById("toast");if(t)t.style.display="none";
@@ -5510,7 +5542,7 @@ async function capAddPerson(cap,f){
   if(p.company)reconcileCurrent(p);
   upsertLocal("people",p);await save("people",p);f.status="added";f.id=pid;await save("caps",cap)}
 async function capUndoAll(cap){
-  for(const p of capProps(cap.id).filter(p=>p.status==="accepted"))await undoAuto(p.id,1);
+  for(const p of[...capProps(cap.id),...capMoves(cap.id)].filter(p=>p.status==="accepted"))await undoAuto(p.id,1);
   const F=capFound(cap);
   for(const f of F.people.filter(f=>f.created&&f.status==="added")){if(!S.items.some(i=>(i.people||[]).includes(f.id))){S.people=S.people.filter(x=>x.id!==f.id);await del("people",f.id)}f.status="undone"}
   for(const f of F.orgs.filter(f=>f.created&&f.status==="added")){if(!S.people.some(p=>p.org===f.id||(p.orgs||[]).some(e=>e.org===f.id))){S.orgs=S.orgs.filter(x=>x.id!==f.id);await del("orgs",f.id)}f.status="undone"}
@@ -5519,7 +5551,7 @@ async function capAcceptAll(cap){
   const F=capFound(cap);
   for(const f of F.people.filter(f=>f.status==="pending"))await capAddPerson(cap,f);
   for(const f of F.orgs.filter(f=>f.status==="pending"))await capAddOrg(cap,f.name);
-  for(const p of capProps(cap.id).filter(p=>p.status==="pending"))await acceptProp(p.id,1);
+  for(const p of[...capProps(cap.id),...capMoves(cap.id)].filter(p=>p.status==="pending"))await acceptProp(p.id,1);
   await save("caps",cap)}
 function capCardHtml(cap){
   const ps=capProps(cap.id),F=capFound(cap),C=S.capCard||{},mode=capMode(),streak=(S.trust&&S.trust.cardOk)||0;
@@ -5532,24 +5564,31 @@ function capCardHtml(cap){
     else if(it.date&&it.date!==cap.day)b.push(shortDate(it.date));
     (p.tagPeople||[]).slice(0,3).forEach(n=>b.push(n));return b.join(" · ")};
   const row=(tile,main,sub,acts)=>`<div class="cc-row"><span class="cc-t">${tile}</span><div class="cc-b"><div class="cc-x">${main}</div>${sub?`<div class="cc-m">${sub}</div>`:""}</div><div class="cc-a">${acts}</div></div>`;
-  const group=(label,k)=>{const a=ps.filter(p=>(p.item.kind||"note")===k);return a.length?`<div class="cc-g">${label}</div>`+a.map(p=>row(kindTile(k,"sm"),esc(p.item.text),esc(detail(p)),stP(p))).join(""):""};
+  const mv=capMoves(cap.id),stM=p=>p.status==="pending"?lk("add",p.id,p.cancel?"Cancel it":"Move it")+lk("skip",p.id,"Skip"):p.status==="accepted"?`<span class="cc-st">${p.cancel?"Cancelled":"Moved"}</span>`+lk("undo",p.id,"Undo"):`<span class="cc-st">${p.undone?"Put back":"Skipped"}</span>`;
+  const mvRow=p=>{const ev=S.items.find(i=>i.id===p.targetId),was=p.status==="accepted"&&p.prev?p.prev:ev;return row(kindTile("event","sm"),esc(moveText(p)),was?esc("was "+shortDate(was.date)+(was.time?" · "+was.time:"")):"",stM(p))};
+  const group=(label,k)=>{const a=ps.filter(p=>(p.item.kind||"note")===k),m=k==="event"?mv:[];return a.length||m.length?`<div class="cc-g">${label}</div>`+a.map(p=>row(kindTile(k,"sm"),esc(p.item.text),esc(detail(p)),stP(p))).join("")+m.map(mvRow).join(""):""};
   const orgPend=F.orgs.filter(o=>o.status==="pending"),orgOf=f=>f.org&&orgPend.find(o=>o.name.toLowerCase()===f.org.toLowerCase());
   const stF=(i,kind,f,addLabel)=>f.status==="pending"?lk(kind+"add",i,addLabel||"Add")+lk(kind+"skip",i,"Skip"):f.status==="added"?`<span class="cc-st">Added</span>`:`<span class="cc-st">${f.status==="undone"?"Removed":"Skipped"}</span>`;
   const people=F.people.map((f,i)=>{const o=orgOf(f),sub=[f.rel,f.org&&(f.org+(o?" (new organization)":"")),f.role,f.how].filter(Boolean).join(" · ");return row(`<span class="ktile sm k-person" aria-hidden="true">👤</span>`,esc(f.name),esc(sub),stF(i,"p",f,o?"Add both":"Add"))}).join("");
   const orgs=F.orgs.map((f,i)=>({f,i})).filter(({f})=>f.status!=="pending"||!F.people.some(p=>p.status==="pending"&&p.org&&p.org.toLowerCase()===f.name.toLowerCase())).map(({f,i})=>row(`<span class="ktile sm k-org" aria-hidden="true">🏢</span>`,esc(f.name),esc([f.type,f.about].filter(Boolean).join(" · ")),stF(i,"o",f))).join("");
-  const nAcc=ps.filter(p=>p.status==="accepted").length+F.people.filter(f=>f.status==="added").length+F.orgs.filter(f=>f.status==="added").length;
+  const nAcc=ps.filter(p=>p.status==="accepted").length+mv.filter(p=>p.status==="accepted").length+F.people.filter(f=>f.status==="added").length+F.orgs.filter(f=>f.status==="added").length;
   const left=capPending(cap),modeLinks=CAP_MODES.map(([v,l])=>`<button type="button" class="lnk${mode===v?" on":""}" data-cc="mode" data-v="${v}" aria-pressed="${mode===v}">${l}</button>`).join("");
   const nudge=mode==="ask"&&streak>=5?`You’ve accepted the last ${streak} as read. Tired of confirming?`:mode==="single"&&streak>=8?`You’ve accepted the last ${streak} as read. Want it bolder?`:"";
   return`<div class="row" style="gap:var(--s3);margin-bottom:var(--s2)"><h3 style="margin:0;flex:1">From your note</h3>${nAcc?lk("undoall",null,"Undo all"):""}<button type="button" class="lnk" data-cc="close" aria-label="Close">${ic("close")}</button></div>
   <div class="mute dsm cc-src">${esc(title)}${when?" · "+esc(when):""}</div>
-  <div class="cc-list">${group("Events","event")}${group("Tasks","task")}${group("Notes","note")}${people||orgs?`<div class="cc-g">New people and organizations</div>${people}${orgs}`:""}${!ps.length&&!people&&!orgs?`<p class="mute">Nothing new to pull out of this one.</p>`:""}</div>
+  <div class="cc-list">${group("Events","event")}${group("Tasks","task")}${group("Notes","note")}${people||orgs?`<div class="cc-g">New people and organizations</div>${people}${orgs}`:""}${!ps.length&&!mv.length&&!people&&!orgs?`<p class="mute">Nothing new to pull out of this one.</p>`:""}</div>
   ${C.dup||(cap.result&&cap.result.dup)?`<div class="mute dsm">${C.dup||cap.result.dup} already there, skipped.</div>`:""}
+  ${S.sample?(()=>{const busy=S.capBusy===cap.id;return`<div class="row cc-fix"><input class="capfix" id="cc_fix" placeholder="${busy?"Reading it again…":"Tell me what to change, e.g. the dentist is Tuesday"}" ${busy?"disabled":""} autocomplete="off">${S.dict&&!busy?lk("mic",null,"Dictate"):""}<button type="button" data-cc="fix" ${busy?"disabled":""}>Revise</button></div>`})():""}
   <div class="row cc-go"><button type="button" class="pri" data-cc="all" ${left?"":"disabled"}>${left?"Accept all"+(left>1?" "+left:""):"All decided"}</button>${left?lk("later",null,"Decide later"):""}<span class="sp"></span></div>
   <div class="cc-auto"><span class="mute dsm">${nudge?esc(nudge)+" ":"For next time: "}</span><span class="cc-modes">${modeLinks}</span></div>`}
 function openCapCard(capId,o){
   o=o||{};const cap=(S.caps||[]).find(k=>k.id===capId);if(!cap)return;
   if(!S.capCard||S.capCard.id!==capId)S.capCard={id:capId,skipped:false,dup:o.dup||0};
-  openModal(capCardHtml(cap),true);g("mbox").onclick=capCardClick}
+  openModal(capCardHtml(cap),true);g("mbox").onclick=capCardClick;
+  g("mbox").onkeydown=e=>{if(e.key==="Enter"&&e.target&&e.target.id==="cc_fix"&&!e.isComposing){e.preventDefault();const b=g("mbox").querySelector('[data-cc="fix"]');if(b)b.click()}}}
+/* repaint the open card (after the AI has read it again) */
+function paintCapCard(){const C=S.capCard,cap=C&&(S.caps||[]).find(k=>k.id===C.id),m=g("mbox");
+  if(!cap||!m||!document.getElementById("modal").classList.contains("on")||!m.querySelector(".cc-list"))return;const st=m.scrollTop;m.innerHTML=capCardHtml(cap);m.scrollTop=st}
 async function capCardClick(e){
   const b=e.target.closest&&e.target.closest("[data-cc]");if(!b)return;const C=S.capCard;if(!C)return;const cap=(S.caps||[]).find(k=>k.id===C.id);if(!cap)return;
   const a=b.dataset.cc,id=b.dataset.id,F=capFound(cap),prop=id&&S.props.find(p=>p.id===id),i=+id;
@@ -5567,13 +5606,16 @@ async function capCardClick(e){
     case"oskip":{const f=F.orgs[i];if(f){f.status="skipped";await skipped()}return paint()}
     case"all":{await capAcceptAll(cap);if(S.trust){S.trust.cardOk=C.skipped?0:(S.trust.cardOk||0)+1;await saveTrust()}return paint()}
     case"undoall":await capUndoAll(cap);return paint();
+    case"fix":{const i=g("cc_fix"),v=i&&i.value.trim();if(!v){toast("Say or type what to change first.");return}
+      S.capBusy=cap.id;await paint();await reviseCapture(cap.id,v,{inCard:true});return}
+    case"mic":{const inp=g("cc_fix");if(!S.dict||!inp)return;if(S.capUi&&S.capUi.rec&&S.capUi.ta===inp){S.dict.stop();return}S.capUi={rec:false,dictated:false,ta:inp};inp.focus();S.dict.start().catch(()=>toast("Couldn't start dictation."));return}
     case"mode":{S.maint.capReview=b.dataset.v;await saveMaint();toast(b.dataset.v==="ask"?"I’ll ask every time.":b.dataset.v==="single"?"From the next capture, a single item is added for you.":"From the next capture, what the AI is certain of is added for you.",4000);return paint()}}}
 function capSummary(cap){
   const ps=capProps(cap.id),F=capFound(cap),n=(k)=>ps.filter(p=>(p.item.kind||"note")===k&&p.status!=="rejected").length,w=(c,s,pl)=>c?c+" "+(c===1?s:pl||s+"s"):"";
-  const bits=[w(n("event"),"event"),w(n("task"),"task"),w(n("note"),"note"),w(F.people.filter(f=>f.status==="added").length,"person","people"),w(F.orgs.filter(f=>f.status==="added").length,"organization")].filter(Boolean);
+  const bits=[w(n("event"),"event"),w(n("task"),"task"),w(n("note"),"note"),w(capMoves(cap.id).filter(p=>p.status==="accepted").length,"event change"),w(F.people.filter(f=>f.status==="added").length,"person","people"),w(F.orgs.filter(f=>f.status==="added").length,"organization")].filter(Boolean);
   const left=capPending(cap);return(bits.join(", ")||"nothing added")+(left?" · "+left+" waiting":"")}
 function openRecentCaps(){
-  const L=(S.caps||[]).filter(k=>capProps(k.id).length||capFound(k).people.length||capFound(k).orgs.length).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,40);
+  const L=(S.caps||[]).filter(k=>capProps(k.id).length||capMoves(k.id).length||capFound(k).people.length||capFound(k).orgs.length).sort((a,b)=>(b.at||0)-(a.at||0)).slice(0,40);
   const row=k=>{const t=String(k.title||k.text||"").trim().split("\n")[0].slice(0,80),d=k.at?new Date(k.at):null;
     return`<button type="button" class="drop-open cc-rc" data-capid="${esc(k.id)}"><span class="dt">${esc(t)}</span><span class="dm">${d?esc(rel(ymd(d)))+" · "+esc(d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))+" · ":""}${esc(capSummary(k))}</span></button>`};
   openModal(`<div class="row" style="margin-bottom:var(--s2)"><h3 style="margin:0;flex:1">Recent captures</h3><button type="button" class="lnk" id="rc_x" aria-label="Close">${ic("close")}</button></div>
@@ -5624,6 +5666,10 @@ function trustWarning(){return Object.keys(S.trust.rules).find(k=>S.trust.rules[
 async function setRule(k,on){S.trust.rules[k]={...(S.trust.rules[k]||{}),on,at:Date.now(),undos:0};if(on)delete S.trust.declined[k];S.trust.streak[k]=0;await saveTrust();render()}
 async function undoAuto(pid,quiet){
   const p=S.props.find(x=>x.id===pid);if(!p)return;
+  if(p.kind==="moveEv"){/* put the event back exactly as it was */
+    const ev=S.items.find(i=>i.id===p.targetId);
+    if(ev&&p.prev){ev.date=p.prev.date;if(p.prev.time==null)delete ev.time;else ev.time=p.prev.time;if(p.prev.archivedAt==null)delete ev.archivedAt;else ev.archivedAt=p.prev.archivedAt;ev.history=p.prev.history;await saveItem(ev)}
+    p.status="rejected";p.undone=true;await save("props",p);if(!quiet)toast("Undone.");render();return}
   const it=p.createdId&&S.items.find(i=>i.id===p.createdId);
   if(it){S.items=S.items.filter(i=>i.id!==it.id);S._m=null;await del("items",it.id)}
   p.status="rejected";p.undone=true;await save("props",p);
@@ -6172,6 +6218,18 @@ function subscribeDrafts(){if(!S.db)return;
     const ids=new Set(S.drafts.map(d=>d.id));draftsSetLocal(draftsLocal().filter(x=>ids.has(x.id)||!x.synced));
     const b=g("cap_dr");if(b&&S.capDraft)b.outerHTML=draftBtn(S.capDraft.id);
     sendWaiting()},()=>{})}
+/* while typing or dictating a long note: the names I can already see in it. People and organizations you have are solid chips;
+   a capitalised name I don't know is dashed ("new?"): the AI checks it when the note is read. Local only, no AI call. */
+const HEARD_STOP=new Set("Mon Tue Wed Thu Fri Sat Sun Monday Tuesday Wednesday Thursday Friday Saturday Sunday Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct Nov Dec January February March April June July August September October November December Today Tomorrow Tonight Yesterday Noon Midnight Christmas Easter Thanksgiving".split(" "));
+function heardHtml(t){
+  let ids=[];try{ids=[...new Set(findPeople(t)||[])].slice(0,6)}catch(_){}
+  const ppl=ids.map(id=>S.people.find(p=>p.id===id)).filter(Boolean),orgs=S.orgs.filter(o=>o.name.length>2&&new RegExp("\\b"+reEsc(o.name)+"\\b","i").test(t)).slice(0,4);
+  const known=new Set([...ppl.map(p=>p.name.toLowerCase()),...orgs.map(o=>o.name.toLowerCase())]),fresh=[];
+  for(const m of String(t).matchAll(/[a-z,;:]\s+([A-Z][a-z]{2,}(?:\s[A-Z][a-z]{2,}){0,2})/g)){
+    const n=m[1].split(" ").filter(w=>!HEARD_STOP.has(w)).join(" "),l=n.toLowerCase();
+    if(!n||known.has(l)||fresh.includes(n)||S.people.some(p=>p.name.toLowerCase()===l||p.name.split(/\s+/)[0].toLowerCase()===l)||S.orgs.some(o=>o.name.toLowerCase()===l))continue;fresh.push(n)}
+  if(!ppl.length&&!orgs.length&&!fresh.length)return"";
+  return`<div class="row heard"><span class="mute dsm">Names I caught</span>${ppl.map(p=>`<span class="chip">👤 ${esc(p.name)}</span>`).join("")}${orgs.map(o=>`<span class="chip">🏢 ${esc(o.name)}</span>`).join("")}${fresh.slice(0,5).map(n=>`<span class="chip heard-new" title="Not in your people or organizations yet. I check when I read the note.">${esc(n)} · new?</span>`).join("")}</div>`}
 const recentBtn=()=>(S.caps||[]).some(k=>capProps(k.id).length)?`<button type="button" class="lnk" data-act="recentcaps">Recent</button>`:"";
 function draftBtn(cur){const n=draftsAll().filter(d=>d.id!==cur).length;return n?`<button type="button" id="cap_dr" class="lnk" data-act="drafts">Drafts <span class="n">${n}</span></button>`:`<span id="cap_dr"></span>`}
 /* hand a capture to the Inbox: exactly what Save and Process (raw: Save Only) did before drafts existed */
@@ -6246,12 +6304,12 @@ function openNew(kind,day,draftId){
     ta.placeholder=PH[pill];const sk=matchMedia("(pointer:coarse)").matches?"":capEnterOn()?"Enter saves":/Mac|iPhone|iPad/.test(navigator.platform||"")?"⌘↩ saves":"Ctrl+↩ saves";
     g("cap_n").textContent=[w?w+" word"+(w===1?"":"s"):"",t.trim()&&saved?"Draft saved":"",sk].filter(Boolean).join(" · ");
     g("cap_ok").textContent=S.sample?"Save and Process":jr?"Save entry":"Add";
-    g("cap_h").textContent=!t.trim()?"You can also tap the microphone key on your keyboard to dictate.":jr?(S.sample?"Saved whole as a note (in the Journal collection), then processed: what I'm sure of is added, the rest goes to your Inbox.":"Saved whole as a note (in the Journal collection)."):pill==="auto"?"I'll work out whether it's a task, event or note. If I'm sure, it's added straight away, with Undo.":"";
+    g("cap_h").textContent=!t.trim()?"You can also tap the microphone key on your keyboard to dictate.":jr?(S.sample?"Saved whole as a note (in the Journal collection), then processed. You'll see everything I found and choose what to add.":"Saved whole as a note (in the Journal collection)."):pill==="auto"?(S.sample?"I'll work out what it is, then show you what I found to add.":"I'll work out whether it's a task, event or note."):"";
     g("cap_raw").style.display=(t.trim()&&jr&&S.sample)?"":"none";
     /* the quick-add preview, when the parser decides: a short entry, and no AI reading it (a type picked, or no AI here) */
     clearTimeout(ui.pvT);ui.pvT=setTimeout(()=>{const pv=g("cap_pv");if(!pv)return;const on=t.trim()&&!jr&&!(S.sample&&pill==="auto");if(!t.trim())ui.when=null;
       pv._toggle=v=>{ui.when=ui.when===v?null:v;refresh();autosave();ta.focus()};
-      pv.innerHTML=on?qaPreviewHtml(t,pill==="auto"?undefined:pill,g("n_s").value||undefined,ui.when||undefined,g("n_d").value||d0):""},120)};
+      pv.innerHTML=on?qaPreviewHtml(t,pill==="auto"?undefined:pill,g("n_s").value||undefined,ui.when||undefined,g("n_d").value||d0):(t.trim()&&(jr||(S.sample&&pill==="auto"))?heardHtml(t):"")},120)};
   if(D.text){ta.value=D.text;saved=true}
   refresh();
   ta.addEventListener("input",()=>{refresh();autosave()});
@@ -6290,7 +6348,7 @@ async function captureJournal(text,o){
   const cap=await saveCapture(raw,{type:"journal",src:{name:"Capture",loc:o.dictated?"dictated":"typed"},day});
   try{res=await engineRun({type:"journal",text,day,events:evs,what:"a spoken or typed journal entry",entities:true})}
   catch(e){toast("Saved. Processing didn't work ("+((e&&e.code)||"error")+"), but the note is safe.",6000);return}
-  res=res||{outputs:[]};
+  res=res||{outputs:[]};capPrepare(res);
   if(res.title)it.text=res.title.slice(0,100);
   if(!o.sphere&&aiSphere(res.sphere))it.sphere=aiSphere(res.sphere);
   const known=new Set(it.people||[]);(res.people||[]).forEach(n=>{const l=String(n).toLowerCase();const p=S.people.find(x=>x.name.toLowerCase()===l);if(p)known.add(p.id)});it.people=[...known];
