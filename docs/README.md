@@ -10,6 +10,7 @@
 | `docs/decisions.md` | What did the owner decide, and when? | When a decision is made |
 | `docs/known-issues.md` | What looks broken but is known? | When one appears or is fixed |
 | `docs/DESIGN.md` | Style and design guide (binding; kept in place because code comments link to it) | When the design changes |
+| `docs/iphone-test.md` | What should the owner try on the iPhone and in Safari after recent work? | When a batch of phone or Safari work lands |
 | `docs/product/` | One file per feature plan | When a plan is made or revised |
 | `docs/archive/` | Finished history | Never edited; files are moved in |
 | `CHANGELOG.md` | What shipped, in the users' words | At release time (not created yet) |

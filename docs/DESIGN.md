@@ -130,17 +130,35 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   touch screen the hold-then-move drag, which sends the same drag events, so one set of drop code serves both.
 - **Top bar:** back (a chevron) or nothing, title (small; the large title sits in the content, see above), then Ask and …. The generic New is hidden: the tab bar's New does the same. Page-specific
   ones (New person, New collection, Add images) stay.
-- **The sheet:** every dialog rises from the bottom with a grab handle; Capture fills the screen. Menus (…, item menus) are
-  sheets too: full width at the bottom over a scrim, rows at least 44 tall; a tap outside only closes them.
+- **The sheet:** every dialog rises from the bottom with a grab handle (the task inspector too); Capture fills the screen. Menus (…, item menus) are
+  sheets too: full width at the bottom over a scrim, rows at least 44 tall; a tap outside only closes them. **Drag a sheet down to
+  close it** (owner, 2026-12-05): from the grab handle, or from anywhere once its content is scrolled to the top; a short drag springs
+  back, a long one or a flick closes it. It does what the sheet's × does (or a tap outside when there is no ×), so a draft is kept and
+  the From your note card still says what is waiting. A drag that starts in a text field types, it never closes the sheet.
 - Use `100dvh`, not `100vh`, so sheets fit while Safari's bars show.
-- **Gestures** (each has a visible twin): on a task row, swipe right completes, swipe left moves it on (the migrate button), hold
-  opens it. On an Inbox row, swipe right confirms, swipe left dismisses, hold opens the … menu, and a tap shows the quick fields
+- **Gestures** (each has a visible twin): **rows swipe the Mail way** (owner, 2026-12-05: "customize those swipe menus like Outlook
+  and Mail"). A short swipe slides the row and shows up to three coloured buttons on the side it uncovers, the first at the edge; let
+  go past half of them and the row stays open on them (a tap elsewhere, a scroll or Esc closes it). A long swipe, past half the row
+  and past the buttons, runs the first one: its button fills the gap as you cross the line. **Settings › Swipe Actions…** chooses,
+  for tasks, for notes and events, and for Inbox suggestions, the actions for swipe right and swipe left (Long swipe, Second, Third,
+  or None), with a preview row; kept on the device. Defaults keep the old behaviour: a task swipes right to Done (and Priority) and
+  left to Move On (and More); an Inbox suggestion right to Confirm, left to Dismiss, Snooze, Edit; a note or event right to Pin,
+  left to Archive and More. Actions that don't fit a row are left out (Done on a done task is Reopen, Priority on a starred one is
+  Not Priority, Move On only on open tasks). Every action is also a button, the row's right-click menu (More opens it) or its …
+  menu, and runs the same code (`window.tabulaRows.run` in `app.js`). Hold opens a task, or an Inbox row's … menu. On an Inbox row, a tap shows the quick fields
   (type, day, time, sphere) and the quote, which are hidden otherwise. Confirm, Edit and Dismiss are always visible buttons under
   the row (the swipes are their twins); Snooze and Dismiss and Ignore are in the … menu. **On Today, a swipe across the page that does not start
   on a row steps one day** (a week in the week views): right for earlier, left for later; its twin is the day stepper, which has its
-  own copy at the start of the phone's chip row because the Show row is folded into the day sheet. Rows keep their swipes; a swipe
-  on a scrolling strip scrolls it. A row explains itself in one short line
-  (where it came from); the guesswork behind a sphere is never printed. More (…) › Swipe Actions on Rows turns swipes off on that device.
+  own copy at the start of the phone's chip row because the Show row is folded into the day sheet. **Month and Year swipe the same
+  way** (a month, a year). The page follows the finger and the next one slides in from the side it came from. Rows keep their swipes; a swipe
+  on a scrolling strip scrolls it. **Swipe in from the left edge to go back** on any page with the back chevron: the page follows the
+  finger, and letting go past a third of the way (or a flick) does what the chevron does. The edge belongs to Back, so a row swipe
+  never starts there. All of these live in `src/gestures.ts`. A row explains itself in one short line
+  (where it came from); the guesswork behind a sphere is never printed. More (…) › Swipe Actions on Rows turns row and page swipes off on
+  that device; closing a sheet and going back by the edge always work.
+- **On a desktop, the same moves** (like Calendar and Mail on a Mac): a two-finger trackpad swipe on a row shows its swipe actions
+  and a click runs one; across Today, Month or Year it steps the day, month or year, and so do ← and → when no field, menu or sheet has the keys. Esc closes a sheet; the toolbar's ‹ › and the
+  browser's own Back cover going back.
 
 ## Assistant (Ask)
 
@@ -171,7 +189,10 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   2:00 PM, was Thu** (Move it · Skip; cancellation reads Cancel it) that edits the existing event, keeps its old day in its history
   and is undone by Undo; a move never adds itself, in any mode. A task's title never repeats its due day ("Call the plumber", due
   tomorrow). While typing or dictating a long note, the sheet shows **Names I caught**: people and organizations you have as solid
-  chips, other capitalised names as dashed "new?" chips (local guess, no AI).
+  chips, other capitalised names as dashed "new?" chips (local guess, no AI). Every chip opens the row-chip popover (owner, 2026-12-05:
+  fix names in the moment): a "new?" chip offers Add as a New Person, Add as a New Organization, people with a similar name, a
+  Someone else… field, Not a Name and Don’t Track This Person; a known person offers Yes (a ✓ on the chip), similar people and
+  Someone else… (which swaps the name in the text); a known organization offers Yes. Each choice acts at once, with Undo.
 - **Sphere** is not asked on the capture sheet. The AI reads it for each thing (and a quick line is guessed by the parser); each row on
   the card shows it as a quiet dropdown beside the day and people, changeable there (it also changes the item once added). Changing it marks
   it as chosen, so later guesses leave it alone.
@@ -183,8 +204,12 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   as), the first words with the time at the right (the date when not grouped by day), then one line in words: "N waiting" in the
   accent, then what it became ("2 events, 2 tasks, 1 note, 3 people") and "long note". A click opens the From your note card over the page; closing it
   returns to the list. Long notes captured before captures had their own record appear too, read-only, found from the Journal note
-  and the items whose `parent` is that note; a click opens the note, and the counts cover events, tasks and notes only. The capture sheet's **History** link goes to this page. People and organizations found are kept on the capture record (`cap.found`) until decided.
+  and the items whose `parent` is that note; a click opens the note, and the counts cover events, tasks and notes only. The capture sheet's **History** link goes to this page.
+- **Processing status** (2026-12-05): every capture is listed, processed or not. A capture whose processing failed reads **Not processed** (in `--bad`) and the reason in words ("no connection", "the connection dropped", "it took too long", "the AI service was busy"), and counts under Waiting; one kept with Save Only reads "Saved without processing". The From your note card has a status line under the source: "Processed Sat, Dec 5 at 3:42 PM" with text links **Process again** and **Open note**, or "Not processed. Processing didn't work (…) on … Your note is safe." with **Process now** as the primary button. Processing again reads the note as it is now and replaces only what isn't added yet. Any note's … menu has **Process This Note** (Process Again once processed). A failed capture's toast has **Try Again**. People and organizations found are kept on the capture record (`cap.found`) until decided.
 - "Journal" exists only as a collection. Never call a capture, entry, note or source a journal in the interface.
+
+- **When everything was added without asking** (auto-confirm), the From your note card has nothing to ask, so an **Added N items**
+  sheet lists what was made (kind and day under each title; a tap opens it). Done is the one primary button; Undo All is a text link.
 
 ## Quiet counts
 
@@ -311,6 +336,10 @@ controls per organization). Applies to people, organizations and collections. Ta
   events, details from both, day, sphere). A note dropped on an event offers **Move Note into Event**, which adds the note's text to
   the event's details and archives the note. Merge or Link With… is in every task, note and event's … menu.
 - All of it is available as commands (`link_items`, `merge_tasks`, `merge_items`), so the assistant can do the same.
+- **People** has Select too (header bar and More › Select People). The sticky bar holds Select all, a count, More ▾ (Merge N
+  People…, once two are picked) and Cancel. Merge opens a sheet listing them with the most-mentioned one chosen to keep; Merge
+  People is the one primary button, and Undo restores every person and every item they were on. Two records with the same full
+  name also appear under Possible duplicates with a one-tap Merge (with Undo).
 
 ## Tags (Library › Tags) and Spheres
 

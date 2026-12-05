@@ -255,7 +255,17 @@ type SampleOpts = { modelTier?: "quick" | "default" | "deep"; images?: Blob[]; c
 async function callAI(prompt: string, o: SampleOpts = {}) {
   const images = o.images ? await Promise.all(o.images.map(blobToB64)) : undefined;
   const { data, error } = await supabase.functions.invoke("ai", { body: { prompt, tier: o.modelTier || "default", images, json: !!o.json } });
-  if (error) { const e = new Error(error.message || "AI call failed") as Error & { code?: string }; e.code = "ai_error"; throw e; }
+  if (error) {
+    /* say why, so a failed capture can tell the owner (app.js aiWhy): offline, network, timeout, or the function's own code (rate, upstream) */
+    let msg = error.message || "AI call failed", code = "ai_error";
+    const ctx = (error as { context?: Response }).context;
+    if ((error as { name?: string }).name === "FunctionsFetchError") code = typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "network";
+    else if (ctx && (ctx.status === 504 || ctx.status === 546)) code = "timeout";
+    else if (ctx && typeof ctx.json === "function") {
+      try { const b = (await ctx.json()) as { error?: string; code?: string }; if (b?.error) msg = String(b.error); if (b?.code) code = String(b.code); } catch { /* not JSON */ }
+    }
+    const e = new Error(msg) as Error & { code?: string }; e.code = code; throw e;
+  }
   return { text: String((data as { text?: string })?.text || "") };
 }
 export function firstJson(t: string): unknown {
@@ -347,6 +357,7 @@ export function makeDictation() {
   const W = window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
   const Ctor = W.SpeechRecognition || W.webkitSpeechRecognition;
   if (!Ctor) return null;
+  const Make = Ctor;
   type Res = { isFinal: boolean; 0: { transcript: string } };
   type SpeechRec = { continuous: boolean; interimResults: boolean; lang: string; start(): void; stop(): void;
     onresult: ((e: { resultIndex: number; results: ArrayLike<Res> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null };
@@ -366,41 +377,78 @@ export function makeDictation() {
     }
     commit(t);
   };
+  /* Keep the screen awake while listening, so the phone does not lock mid-sentence. A web page cannot listen once the phone is
+     locked (the browser stops the microphone), so when the page is hidden we keep what was said, wait, and listen again when it
+     is shown; if the browser will not restart on its own, the person is told and taps Dictate again. */
+  type Lock = { release(): Promise<void> };
+  let lock: Lock | null = null, sleeping = false, resuming = false, watching = false;
+  const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+  const holdAwake = async () => {
+    try {
+      const wl = (navigator as unknown as { wakeLock?: { request(t: "screen"): Promise<Lock> } }).wakeLock;
+      if (wl && !lock) lock = await wl.request("screen");
+    } catch { lock = null; }
+  };
+  const letGo = () => { const l = lock; lock = null; try { l?.release().catch(() => {}); } catch { /* ignore */ } };
+  const onVisibility = () => {
+    if (!want || !rec) return;
+    if (hidden()) {
+      // the screen locked or the app went away: hand on the words so far and stop quietly
+      stopped = true; flushed = flush(); sleeping = true; lock = null;
+      try { rec.stop(); } catch { /* ignore */ }
+    } else {
+      holdAwake();
+      if (sleeping) { sleeping = false; resuming = true; stopped = false; flushed = ""; try { begin(); } catch { want = false; stopped = true; setState("idle"); fail("interrupted"); } }
+    }
+  };
+  function begin() {
+    const r = new Make();
+    rec = r;
+    r.continuous = true; r.interimResults = true; r.lang = navigator.language || "en-US";
+    done = 0;
+    r.onresult = (e) => {
+      let interim = "";
+      for (let i = 0; i < e.results.length; i++) {
+        const x = e.results[i];
+        if (i < done) continue;
+        if (x.isFinal && i === done) { commitResult(x[0].transcript); done = i + 1; }
+        else if (!x.isFinal) interim += x[0].transcript;
+      }
+      if (stopped) return;
+      resuming = false;
+      pending = interim;
+      cbs.partial.forEach((f) => f({ text: interim }));
+    };
+    r.onerror = (e) => {
+      // "no-speech" and "aborted" are normal pauses; everything else the person should hear about
+      if (e.error === "no-speech" || e.error === "aborted") return;
+      // the browser refusing to restart by itself after the screen came back is not a blocked microphone
+      const code = resuming && e.error === "not-allowed" ? "interrupted" : e.error;
+      want = false; stopped = true; sleeping = false; flush(); letGo(); setState("idle"); fail(code);
+    };
+    r.onend = () => {
+      if (!stopped) flush();
+      done = 0;
+      if (want && rec) {
+        if (sleeping) return; // the screen is off or the app is away: listen again when it is shown
+        try { rec.start(); } catch { want = false; letGo(); setState("idle"); }
+      } else { letGo(); setState("idle"); }
+    };
+    r.start();
+  }
   return {
     onPartial(f: (x: { text: string }) => void) { cbs.partial.push(f); return () => {}; },
     onFinal(f: (x: { text: string }) => void) { cbs.final.push(f); return () => {}; },
     onState(f: (x: { state: string }) => void) { cbs.state.push(f); return () => {}; },
     onError(f: (x: { code: string }) => void) { cbs.error.push(f); return () => {}; },
     async start() {
-      want = true; stopped = false; flushed = ""; done = 0; pending = "";
-      rec = new Ctor();
-      rec.continuous = true; rec.interimResults = true; rec.lang = navigator.language || "en-US";
-      rec.onresult = (e) => {
-        let interim = "";
-        for (let i = 0; i < e.results.length; i++) {
-          const r = e.results[i];
-          if (i < done) continue;
-          if (r.isFinal && i === done) { commitResult(r[0].transcript); done = i + 1; }
-          else if (!r.isFinal) interim += r[0].transcript;
-        }
-        if (stopped) return;
-        pending = interim;
-        cbs.partial.forEach((f) => f({ text: interim }));
-      };
-      rec.onerror = (e) => {
-        // "no-speech" and "aborted" are normal pauses; everything else the person should hear about
-        if (e.error === "no-speech" || e.error === "aborted") return;
-        want = false; stopped = true; flush(); setState("idle"); fail(e.error);
-      };
-      rec.onend = () => {
-        if (!stopped) flush();
-        done = 0;
-        if (want && rec) { try { rec.start(); } catch { want = false; setState("idle"); } } else setState("idle");
-      };
-      rec.start();
+      want = true; stopped = false; flushed = ""; done = 0; pending = ""; sleeping = false; resuming = false;
+      if (!watching && typeof document !== "undefined") { watching = true; document.addEventListener("visibilitychange", onVisibility); }
+      begin();
+      holdAwake();
       setState("listening");
     },
-    async stop() { want = false; stopped = true; flushed = flush(); try { rec?.stop(); } catch { /* ignore */ } setState("idle"); },
+    async stop() { want = false; stopped = true; sleeping = false; flushed = flush(); letGo(); try { rec?.stop(); } catch { /* ignore */ } setState("idle"); },
   };
 }
 

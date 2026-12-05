@@ -1076,7 +1076,9 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
  #modal .box.capbox{min-height:100dvh;max-height:none}
  dialog.sheet{max-height:92dvh;padding-bottom:calc(var(--s4) + env(safe-area-inset-bottom))}
  #insp{max-height:88dvh}
+ #insp:not([hidden])::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:var(--sep);margin:var(--s2) auto 0}
  /* menus are sheets too: pinned to the bottom, full width, over a scrim */
+ .bulkbar:has(.menu.open){z-index:var(--z-sheet)} /* the sticky selection bar is its own layer: lift it so its menu sheet sits above the tab bar */
  #mmenu.open,.menu.open{position:fixed!important;left:var(--s2)!important;right:var(--s2)!important;top:auto!important;bottom:calc(var(--s2) + env(safe-area-inset-bottom))!important;min-width:0!important;max-height:70vh;max-height:70dvh;overflow:auto;z-index:var(--z-sheet)!important;box-shadow:0 0 0 100vmax var(--scrim),var(--sh2)!important;border-radius:var(--r4)!important;padding:var(--s1)!important;border:0!important}
  #mmenu.open button,.menu.open>button,.menu.open>a{min-height:var(--tap);font-size:var(--t-body);display:flex;align-items:center}
  #top:has(.menu.open){z-index:var(--z-sheet)}
@@ -1100,10 +1102,34 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
 #ptr.spin{opacity:1;animation:ptrspin .8s linear infinite}
 @keyframes ptrspin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){#ptr.spin{animation-duration:2.4s}}
-#content .it.swiping{position:relative;transition:none;z-index:var(--z-in)}
-#content .it.sw-r{background:color-mix(in srgb,var(--green) 16%,var(--surface))}
-#content .it.sw-l{background:var(--fill)}
-#content .it{transition:transform .18s}
+/* swipe actions on rows (src/rowSwipe.ts), the Mail way: the row's contents slide by --sx and the tray of buttons fills the gap,
+   the first action at the edge; past half the row the first one takes the whole tray (a long swipe runs it) */
+#content .swiping{position:relative;overflow:hidden}
+#content .swiping>:not(.swtray){transform:translateX(var(--sx,0))}
+#content .swiping .ac{visibility:hidden}
+#content .swsettle>:not(.swtray){transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+#content .swsettle>.swtray{transition:width .22s cubic-bezier(.2,.8,.2,1)}
+.swtray{position:absolute;top:0;bottom:0;display:flex;overflow:hidden;margin:0;padding:0}
+.swtray-right{left:0}.swtray-left{right:0;flex-direction:row-reverse}
+.swtray button{flex:1 1 0;min-width:0;min-height:0;margin:0;padding:0 var(--s1);border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s1);color:var(--on-color);font-size:var(--t-micro);font-weight:600;white-space:nowrap;overflow:hidden;transition:flex-grow .18s}
+.swtray button .ic{width:20px;height:20px;flex:none}
+.swtray.full button:not(:first-child){flex-grow:0;flex-basis:0;padding:0}
+.swtray .t-green{background:var(--green)}.swtray .t-accent{background:var(--accent)}.swtray .t-orange{background:var(--orange)}
+.swtray .t-purple{background:var(--purple)}.swtray .t-red{background:var(--red)}.swtray .t-teal{background:var(--teal)}.swtray .t-grey{background:var(--ink3)}
+@media (prefers-reduced-motion:reduce){#content .swsettle>*{transition:none}}
+/* Settings › Swipe Actions…: a preview row per side, then the choices */
+.swsheet .swon{display:flex;align-items:center;gap:var(--s2);margin:var(--s3) 0 var(--s1)}
+.swsheet .seg{margin:var(--s3) 0}
+.swsheet .swside{margin-top:var(--s4)}
+.swsheet .swside h4{margin:0 0 var(--s2)}
+.swprev{position:relative;height:56px;border-radius:var(--r3);overflow:hidden;background:var(--surface);border:1px solid var(--sep);margin-bottom:var(--s2)}
+.swprev .swtray{width:calc(74px * var(--n,1));pointer-events:none}
+.swprev .swrow{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding:0 var(--s3);color:var(--ink2);white-space:nowrap}
+.swprev-right .swrow{left:calc(74px * var(--n,1))}.swprev-left .swrow{right:calc(74px * var(--n,1))}
+/* page and sheet gestures (src/gestures.ts): the page being swiped back casts a shadow on the left; a calendar page keeps a sideways
+   trackpad swipe for itself instead of the browser's history swipe */
+#main.tg-edge{position:relative;z-index:var(--z-in);box-shadow:var(--sh2)}
+html:has(body[data-view=daily]),html:has(body[data-view=month]),html:has(body[data-view=year]){overscroll-behavior-x:none}
 @media (max-width:700px){
  #content .it.prow:not(.qopen) .pq,#content .it.prow:not(.qopen) .tcol{display:none}
  /* every row shows Confirm, Edit and Dismiss; the line of explanation and the quote wait for a tap */
@@ -1235,7 +1261,7 @@ select{-webkit-appearance:none;appearance:none;padding:5px 28px 5px 10px;border:
 .mlr{padding:var(--s2) 0;border-bottom:1px solid var(--line)}
 .mpk{display:flex;flex-direction:column;margin:var(--s2) 0;max-height:40vh;overflow:auto}.mpk button{text-align:left;border:0;background:none;padding:var(--s2) var(--s3);border-radius:var(--r2);color:var(--ink)}.mpk button:hover{background:var(--fill2)}
 /* select tasks: the checkbox replaces the complete button; the whole row toggles */
-.it.picked{background:var(--accent-bg);border-radius:var(--r3)}.it.selrow{cursor:pointer}.it.selrow .ac,.it.selrow .rt button{display:none}.it .tsb{flex:none;margin-right:var(--s2)}
+.pcard.picked{background:var(--accent-bg)}.pcard .tsb{flex:none}.pcard.selrow{cursor:pointer}.it.picked{background:var(--accent-bg);border-radius:var(--r3)}.it.selrow{cursor:pointer}.it.selrow .ac,.it.selrow .rt button{display:none}.it .tsb{flex:none;margin-right:var(--s2)}
 .tselbar .row{flex-wrap:wrap}
 /* ===== Apple polish (docs/DESIGN.md, Depth and Controls). Same components, finer finish. Tokens only. ===== */
 /* depth: pages made of cards sit on the canvas; the toolbar is frosted glass over whatever scrolls under it */
@@ -1484,6 +1510,7 @@ select{border-radius:999px;box-shadow:none}
 .cprow .cpt{flex:none;color:var(--ink2);font-size:var(--t-small)}
 .cprow .cps{color:var(--ink2);font-size:var(--t-small);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cl-w{color:var(--accent);font-weight:600}
+.cl-bad{color:var(--bad);font-weight:600}
 @media(max-width:600px){.cc-row{flex-wrap:wrap}.cc-a{width:100%;padding-left:calc(20px + var(--s3));padding-top:0}}
 /* a little motion, never more */
 .panel,.ecard,.pcard,.tile,.atn,.ibcard{transition:box-shadow .18s var(--ease),background-color .18s var(--ease),border-color .18s var(--ease)}
