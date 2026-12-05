@@ -80,6 +80,7 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   (`.claude/settings.json` allows these commands.)
 - Nothing touches existing user data without a backup first.
 - On a phone the app follows iOS (docs/DESIGN.md › Phone › Looks like an iPhone app). Phone styling goes in the iOS layer at the end of the stylesheet, reuses its patterns (large title, segmented control, search field, inset hairlines, grouped rows), and never adds a raised or Android-style control. A new list or hub page is added to `LT_VIEWS` so it gets the large title.
+- On a desktop the app follows macOS (docs/DESIGN.md › Layout and navigation › Looks like a Mac app). Desktop styling goes in the macOS layer at the end of the stylesheet and reuses its patterns (scope bar, filled search field, inset hairlines, flat grouped boxes, Finder-style sidebar); no capsule buttons or drop-shadowed cards on a list page.
 - Anything draggable is marked with `DRAGA` in `app.js`, never `draggable="true"` by hand, and its drop code listens for the ordinary
   drag events, so it works by mouse and by touch (hold, then move) with one copy. On a phone the page itself scrolls: never make
   `body` or a wrapper its own scroll box, and never turn off overscroll (it kills pull to refresh).

@@ -19,6 +19,7 @@ Remove a line when fixed.
   touch emulation, not on a real iPhone. Pull to refresh fetches changes since the device last looked (it does nothing in demo mode).
   The drop marker can sit under the lifted copy. Safari before 16 has no `overflow:clip`, so there the old inner scroll box comes back.
   A finger can't drag a chip (only a mouse can), and on a phone there is no sidebar to drop on, so pinning stays in the … menus.
+- Desktop (Mac look, 2026-12-05): row hairlines start at one fixed indent, so on event rows (tile and time first) the line starts before the title; People rows keep a line under the last one. Checked in Chromium on demo data only, not Safari. Only the Classic theme takes the macOS colours.
 - No Export This View on a phone yet. The Timeline layout shows a week-long task only on its last day.
 - The hover bar on a row covers the right-hand due pill; it carries its own copy of the pill to click.
 - Offline: the app's own files and new captures work without a connection; the data itself does not load offline yet.
