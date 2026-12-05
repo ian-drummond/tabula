@@ -31,6 +31,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Interface leftovers (2026-12-04): the task row hover bar still has several icons (fold most into the … menu); the person and Images pages still have labelled buttons beside fields.
 - Kind emoji leftovers (2026-12-04): the sidebar and task rows keep line icons and the check circle on purpose; kind tiles in the search results, the Week and Year pages and the Timeline layout.
 - Style review of the rest of the app against the new "Icons over buttons" rule (Images and the person page still have labelled buttons; Collections done 2026-12-02; some pages still use emoji such as the people-type pills).
+- Desktop Mac look, next passes (survey 2026-12-05): the Month page (stat boxes, ▾ arrows, the heavy blue today row), the Inbox cards (fewer boxes and labels), Review and Data (flat groups, push buttons), the item drawer and dialogs (macOS sheet headers).
 - Phone: the Inbox's quick fields as a proper half sheet; Notes and the note editor on a phone; spoken replies (owner said maybe later); reminders and notifications (needs the installed app).
 - Fuzzy dates in more places: daily log pages and filters still treat an approximate date as its middle day; sorting by exact time ignores them.
 - People as a story over time (see section 8 of `docs/product/smart-capture-and-sweeps.md`): the interview is just a journal note that is read and linked; make the person page lead with a timeline by default; show derived items on the original note's page; Find more for Gmail mentions.

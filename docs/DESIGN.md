@@ -18,6 +18,20 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
 
 ## Layout and navigation
 
+- **Looks like a Mac app** (owner, 2026-12-05: "reapply the notion of apple app to the desktop version"). A desktop layer at the
+  end of the stylesheet (`@media (min-width:701px)`, next to the phone's iOS layer) gives the same markup a Mac app's manners:
+  - **Sidebar** like Finder's: a filled search field with a magnifier, 28-point rows at 13 points, accent-coloured icons, the
+    selected row a grey rounded fill (not accent), small bold grey section heads.
+  - **Toolbar**: back and forward as plain icons (no capsule), borderless Ask and …, New as a rounded rectangle (`--r1`), and a
+    hairline under the bar only once the page scrolls.
+  - **List pages** (any `.ctlp` with a search row) sit on the plain window colour: the standard views as a scope bar (plain text,
+    the chosen one on a grey fill, counts in grey), then a filled search field and borderless Select, Filter and View, then one
+    hairline. Rows have no box: a hairline that starts where the text does (`--lead`), none under the last. People are
+    Contacts-style rows, not cards.
+  - **Hubs** (Today, Inbox, Review, Data, Month) keep the grouped grey background; their boxes are flat (one hairline, no drop
+    shadow) on the Soft surface.
+  - The Classic theme takes macOS colours (system blue, label greys, 10% separators); Codex and Dusk keep theirs.
+
 - **Sidebar** has four sections: Today, Inbox and Review at the top; Lists (Tasks, Next actions, Waiting for, Someday);
   Library (All items, Notes, Documents, People, Events, Tags, Images); **Views**, the one place that is yours (see Views below).
   The first three don't grow with your data; Views holds only what you put there. Spheres are not in the sidebar (owner,
@@ -582,7 +596,7 @@ All defined at the top of the stylesheet in `index.html`. Components use tokens 
 - **Type:** UI font is the system font. Sizes: 30 display (full-page titles), 22 title, 17 heading, 15 body,
   13 secondary, 12 label, 11.5 footnote, 10 micro (avatar initials and the phone's tab-bar labels only): `--t-display --t-title --t-head --t-body
   --t-small --t-label --t-foot --t-micro`, plus `--t-brand` (28, the logo wordmark only). On a phone the same tokens take iOS
-  values: 34, 22, 17, 17, 15, 13, 12 (see Phone › Looks like an iPhone app). Phone-only tokens: `--plain` (the plain list
+  values: 34, 22, 17, 17, 15, 13, 12 (see Phone › Looks like an iPhone app). Phone and desktop layer tokens: `--plain` (the plain list
   background), `--lead` (where a row's hairline starts), `--seg-on --seg-sh` (the segmented control's thumb), `--mag` and `--chevr`
   (the search magnifier and the row chevron, drawn marks like `--chev`). Classes `.t-title
   .t-head .t-body .t-small .t-foot` apply them in markup.
