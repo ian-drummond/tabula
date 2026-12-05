@@ -14,6 +14,42 @@ const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const ymd = (d: Date) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
 
+/* A person with years of routine, so the lenses and the Digest have something to fold (docs/product/plan-connected-views.md):
+   practices and games every season, orthodontist visits, finished errands, a trip with what happened on it, a few highlights,
+   notes that name her, and things still to come. Dates are relative to today, so the demo always looks current. */
+function nora(now: number): Data[] {
+  const F = "👪 Family", P = "🏠 Personal", out: Data[] = [];
+  const base = { people: ["p4"], events: [], created: now };
+  let n = 0;
+  const add = (kind: string, text: string, date: string, extra: Data = {}) => out.push({ id: "x" + ++n, kind, text, date, sphere: F, colls: [], ...base, ...extra });
+  const errands = ["Sign the permission slip", "Order new cleats", "Pay the lunch account", "Return her library books", "Email the coach about Saturday", "Buy poster board", "Book the dentist"];
+  for (let d = -1150; d <= 40; d++) {
+    const dt = new Date(); dt.setDate(dt.getDate() + d);
+    const date = ymd(dt), dow = dt.getDay(), mon = dt.getMonth();
+    const fall = mon >= 8 && mon <= 10, summer = mon === 6;
+    if (fall && (dow === 2 || dow === 4)) add("event", d % 3 === 0 ? "Soccer practice (field 3)" : "Soccer practice", date, { time: "16:30", colls: ["c5"] });
+    if (fall && dow === 6) add("event", "Soccer game", date, { time: "10:00", colls: ["c5"] });
+    if (summer && (dow === 1 || dow === 3) && dt.getDate() < 29) add("event", "Swim lessons", date, { time: "09:00" });
+    if (dt.getDate() === 12 && mon % 2 === 0) add("event", ["Orthodontist", "Ortho appt", "Braces check"][mon % 3], date, { time: "15:15", sphere: P });
+    if (dow === 5 && d < 0) add("task", errands[Math.floor(Math.abs(d) / 7) % errands.length], date, { status: "done", history: [] });
+    if (dt.getDate() === 20 && d < 0) add("note", "Nora this month", date, { detail: "What she is reading and what she is into.", colls: ["c6"] });
+    if (mon === 8 && dt.getDate() === 3) add("event", "First day of school", date, { main: true, colls: ["c6"] });
+    if (mon === 10 && dt.getDate() === 12 && d < 0) add("event", "Parent conference", date, { main: true, time: "17:00", colls: ["c6"] });
+    if (mon === 6 && dt.getDate() === 3) {
+      add("event", "Trip to Maine", date, { end: ymd(new Date(dt.getFullYear(), 6, 9)), sphere: F });
+      const at = (k: number) => ymd(new Date(dt.getFullYear(), 6, 3 + k));
+      add("event", "Lobster dinner in Portland", at(1)); add("event", "Whale watch", at(2)); add("note", "Nora's first time on a kayak", at(3), { detail: "She paddled the whole cove." }); add("event", "Acadia hike", at(4));
+    }
+  }
+  add("event", "Winter recital", day(6), { time: "18:00", main: true, colls: ["c6"] });
+  add("task", "Order a birthday cake", day(9), { status: "open", history: [] });
+  add("task", "Find a summer camp", day(20), { status: "open", history: [], colls: ["c6"] });
+  add("note", "The day Nora was born", "2014-03-22", { journal: true, detail: "Early on a Saturday." });
+  out.push({ id: "xm1", kind: "note", text: "Weekend plans", detail: "Nora wants to see the tide pools again.", date: day(-12), sphere: F, people: [], events: [], colls: [], created: now });
+  out.push({ id: "xm2", kind: "note", text: "Gift ideas", detail: "A field guide for Nora, maybe binoculars.", date: day(-16), sphere: F, people: [], events: [], colls: [], created: now });
+  return out;
+}
+
 function seed(): Record<string, Data[]> {
   const t = day(0), now = Date.now();
   const P = "🏠 Personal", G = "🎓 Gordon College", A = "🏕️ Asbury Grove";
@@ -40,14 +76,16 @@ function seed(): Record<string, Data[]> {
       { id: "e5", kind: "event", text: "Dinner at Sam's", date: day(-61), time: "18:30", sphere: P, people: ["p1"], events: [], colls: [], created: now },
       { id: "n3", kind: "note", text: "Book ideas", detail: "Sam recommended The Overstory.", date: day(-20), sphere: P, people: [], events: [], colls: [], created: now },
       { id: "n4", kind: "note", text: "How Sam and I met", detail: "At the Asbury Grove summer retreat.", date: "2016-07-01", datePrec: "year", sphere: P, people: ["p1"], events: [], colls: [], created: now },
+      ...nora(now),
       { id: "n2", kind: "note", text: "A quiet morning walk", detail: "Walked to the pond before anyone was up. I want more mornings like this.", date: day(-1), sphere: P, people: [], events: [], colls: [], created: now, journal: true },
     ],
     people: [
       { id: "p1", name: "Sam Rivera", first: "Sam", last: "Rivera", rel: "friend", area: "Friends", orgs: [{ id: "po2", org: null, name: "Northshore Library", rel: "Employee", role: "Librarian", start: "2019", end: "2023-08-31", notes: "" }] },
       { id: "p2", name: "Priya Shah", first: "Priya", last: "Shah", rel: "colleague", company: "Gordon College", org: "o1", area: "Gordon College", orgs: [{ id: "po1", org: "o1", name: "Gordon College", rel: "Employee", role: "Professor", start: "2015", end: "", notes: "" }] },
       { id: "p3", name: "Jordan Lee", first: "Jordan", last: "Lee", ignored: true },
+      { id: "p4", name: "Nora Hale", first: "Nora", last: "Hale", rel: "daughter", area: "Family" },
     ],
-    colls: [{ id: "c1", name: "Garden" }, { id: "c2", name: "Reading" }, { id: "c3", name: "Summer trip" }, { id: "c4", name: "Camping" }],
+    colls: [{ id: "c1", name: "Garden" }, { id: "c2", name: "Reading" }, { id: "c3", name: "Summer trip" }, { id: "c4", name: "Camping" }, { id: "c5", name: "Soccer" }, { id: "c6", name: "School" }],
     props: [
       { id: "pr1", status: "pending", kind: "add", date: t, item: { kind: "task", text: "Order seeds for the garden", date: t, sphere: P }, reason: "From your capture", confidence: 0.8, srcType: "quick", src: { name: "Capture" } },
       { id: "pr2", status: "pending", kind: "add", date: t, item: { kind: "event", text: "Dentist", date: day(3), time: "10:00", sphere: P }, reason: "From your capture", confidence: 0.9, srcType: "quick", src: { name: "Capture" } },
