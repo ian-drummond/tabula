@@ -988,7 +988,9 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
 .mob,#bnav{display:none}
 @media (max-width:700px){
  html,body{overflow-x:hidden;max-width:100%;-webkit-text-size-adjust:100%}
- body{overscroll-behavior-y:none}
+ /* clip, not hidden: hidden turns body into its own scroll box, which loses the page's momentum, bounce, pull to refresh and
+    Safari's collapsing toolbar. The page itself scrolls. */
+ @supports (overflow:clip){html,body{overflow-x:clip}}
  .dsk,#burger,#rs{display:none!important}
  .mob{display:inline-flex;align-items:center;justify-content:center}
  #shell,#main,#content{min-width:0;max-width:100vw}
@@ -1086,7 +1088,15 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
 }
 .mobq{display:none}
 /* touch rows: swipe feedback; no text-selection callout on a long press */
-@media (pointer:coarse){#content .it{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
+@media (pointer:coarse){#content .it,[data-tdrag],[draggable=true]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
+/* touch drag (hold, then move): the lifted row, the copy under the finger, and the pull-to-refresh spinner */
+.tdlift{opacity:.55;transition:opacity .15s}
+.tdghost,#content .it.tdghost,#content .tdghost{position:fixed;left:0;top:0;margin:0;pointer-events:none;z-index:var(--z-over);opacity:.96;background:var(--surface);background-image:none;border-radius:var(--r3);box-shadow:var(--sh2);will-change:transform}
+.morepage [data-sbd].tgbefore{box-shadow:inset 0 2px 0 var(--accent)}.morepage [data-sbd].tgafter{box-shadow:inset 0 -2px 0 var(--accent)}.morepage [data-sbd].dragging{opacity:.4}
+#ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 52px);width:28px;height:28px;margin-left:-14px;border-radius:50%;border:2.5px solid var(--sep);border-top-color:var(--ink2);opacity:0;pointer-events:none;z-index:var(--z-in)}
+#ptr.spin{opacity:1;animation:ptrspin .8s linear infinite}
+@keyframes ptrspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#ptr.spin{animation-duration:2.4s}}
 #content .it.swiping{position:relative;transition:none;z-index:var(--z-in)}
 #content .it.sw-r{background:color-mix(in srgb,var(--green) 16%,var(--surface))}
 #content .it.sw-l{background:var(--fill)}

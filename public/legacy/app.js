@@ -650,7 +650,7 @@ function itemRow(it,o){
   const acs0=`<span class="ac"><button class="lnk" data-act="popout" title="Open full page" aria-label="Open full page">${ic("expand")}</button><button class="lnk" data-act="edit" title="Open" aria-label="Open">${ic("edit")}</button></span>`;
   if(it.sensitive&&!(open&&S.reveal[it.id]))return maskRow(it,lead,acs0);
   const sr=tselOn()&&tselRowOk(it);
-  return`<div class="it ${k==="task"?st:""}${S.sel===it.id?" sel":""}${sr?" selrow"+(S.tsel.ids[it.id]?" picked":""):""}" data-id="${esc(it.id)}"${DRAGOK&&!it.sensitive&&!o.noDrag&&!sr?' draggable="true"':""}>${sr?`<input type="checkbox" class="tsb" data-act="tsel" ${S.tsel.ids[it.id]?"checked":""} aria-label="Select this ${k==="task"?"task":k==="event"?"event":"note"}">`:lead}
+  return`<div class="it ${k==="task"?st:""}${S.sel===it.id?" sel":""}${sr?" selrow"+(S.tsel.ids[it.id]?" picked":""):""}" data-id="${esc(it.id)}"${!it.sensitive&&!o.noDrag&&!sr?DRAGA:""}>${sr?`<input type="checkbox" class="tsb" data-act="tsel" ${S.tsel.ids[it.id]?"checked":""} aria-label="Select this ${k==="task"?"task":k==="event"?"event":"note"}">`:lead}
    <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">🔒 </span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${durPill(it)}${left}${car}${lbadge(it)}${onEv}${docChip(it)}</div>
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
@@ -1117,7 +1117,7 @@ function evRow(it,o){o=o||{};
   if(it.sensitive&&!(open&&S.reveal[it.id]))return maskRow(it,glyph,acs);
   const ims=o.imgs?imgsOf(it.id):[],th=ims.length?(ims.find(m=>m.id===it.thumb)||ims[0]):null;
   const full=dl==="full"&&!open;
-  return`<div class="it ${it.main?"ismain":""} ${whoseOf(it)==="other"?"other":""}" data-id="${esc(it.id)}"${DRAGOK&&!o.noDrag?' draggable="true"':""}>${glyph}
+  return`<div class="it ${it.main?"ismain":""} ${whoseOf(it)==="other"?"other":""}" data-id="${esc(it.id)}"${!o.noDrag?DRAGA:""}>${glyph}
    <div class="mid">${evTtl(it,c,dl,o)}
     ${show?detailHtml(it):""}${full?`<div>${chips(it)}</div>`:""}</div>
    ${th?`<img class="evthumb" data-act="imgview" data-iid="${esc(th.id)}" src="${esc(imgSrc(th))}" alt="" title="${esc(th.desc||"")}">`:""}${acs}</div>`;
@@ -1439,9 +1439,9 @@ const shortOf=it=>it.sensitive?safeTitle(it):((it.shortTitle||"").trim()||autoSh
 function mevChip(e,zone){
   const c=cleanTitle(e),t=safeTitle(e),tm=(c.time||"").split(" – ")[0];
   const st=e.main?"main":e.mainGuess?"guess":"none",oth=whoseOf(e)==="other";
-  if(zone==="main")return`<div class="mev mm ${st==="guess"?"guess":""} ${oth?"oth":""}" draggable="true" data-id="${esc(e.id)}">${keyThumb(e,"mkt")}<span class="mt" data-go="event:${esc(e.id)}">${st==="guess"?"✨":"★"} ${esc(shortOf(e))}</span>${st==="guess"?`<span class="mbt"><button data-act="mshort" title="Edit short title">✎</button><button class="mok" data-act="mainOk" title="Confirm as a main event">✓</button><button class="mno" data-act="mainNo" title="Not a main event">✕</button></span>`:`<span class="mbt"><button data-act="mshort" title="Edit short title">✎</button><button class="mno" data-act="mainTog" title="Remove from main events">×</button></span>`}</div>`;
+  if(zone==="main")return`<div class="mev mm ${st==="guess"?"guess":""} ${oth?"oth":""}"${DRAGA} data-id="${esc(e.id)}">${keyThumb(e,"mkt")}<span class="mt" data-go="event:${esc(e.id)}">${st==="guess"?"✨":"★"} ${esc(shortOf(e))}</span>${st==="guess"?`<span class="mbt"><button data-act="mshort" title="Edit short title">✎</button><button class="mok" data-act="mainOk" title="Confirm as a main event">✓</button><button class="mno" data-act="mainNo" title="Not a main event">✕</button></span>`:`<span class="mbt"><button data-act="mshort" title="Edit short title">✎</button><button class="mno" data-act="mainTog" title="Remove from main events">×</button></span>`}</div>`;
   const star=st==="main"?`<button class="mst on" data-act="mainTog" title="Main event. Click to remove">★</button>`:st==="guess"?`<button class="mst gs" data-act="mainOk" title="Guessed main event. Click to confirm">✨</button>`:`<button class="mst" data-act="mainTog" title="Set as a main event">☆</button>`;
-  return`<div class="mev ${st==="main"?"ism":""} ${st==="guess"?"guess":""} ${oth?"oth":""}" draggable="true" data-id="${esc(e.id)}">${star}${keyThumb(e,"mkt")}<span class="mt" data-go="event:${esc(e.id)}">${tm?`<span class="mtm">${esc(tm)}</span> `:""}${e.etype?etE(e.etype)+" ":""}${esc(t)}</span></div>`;
+  return`<div class="mev ${st==="main"?"ism":""} ${st==="guess"?"guess":""} ${oth?"oth":""}"${DRAGA} data-id="${esc(e.id)}">${star}${keyThumb(e,"mkt")}<span class="mt" data-go="event:${esc(e.id)}">${tm?`<span class="mtm">${esc(tm)}</span> `:""}${e.etype?etE(e.etype)+" ":""}${esc(t)}</span></div>`;
 }
 function monthRow(ds,d,dow,its,openDay){
   const evs=evSortList(its.filter(i=>i.kind==="event")),rest=its.filter(i=>i.kind!=="event");
@@ -1795,6 +1795,10 @@ function lkFind(){
    offers Link or Merge; Merge shows the merged task to edit before anything changes. The task dropped ON is kept; the
    other is archived, and Undo restores both (docs/DESIGN.md › Merging and linking). */
 const DRAGOK=window.matchMedia&&matchMedia("(pointer:fine)").matches;
+/* What makes something draggable. A mouse gets the browser's own drag (draggable); a touch screen gets data-tdrag, which the
+   hold-then-move code below turns into the same drag events, so every drop target works by touch too. Touch screens never get
+   draggable itself, because iOS would start its own drag and cancel the touch. */
+const DRAGA=DRAGOK?' draggable="true"':' data-tdrag="1"';
 function unlinkPair(a,b){for(const[x,y]of[[a,b],[b,a]]){x.events=(x.events||[]).filter(i=>i!==y.id);x.related=(x.related||[]).filter(i=>i!==y.id)}}
 async function linkTasks(a,b){const was=mLinked(a,b);await linkItems(a,b);
   toastUndo("Linked.",async()=>{if(!was){unlinkPair(a,b);await saveItem(a);await saveItem(b)}})}
@@ -2286,7 +2290,7 @@ function collList(){
   if(!arr.length)return h+`<p class="mute">No collections match.</p>`+tail;
   const meta=c=>{const s=sOf(c);return[s.n?collMix(s):"Empty",s.last?"latest "+shortDate(s.last):"",c.dynamic?"Dynamic":""].filter(Boolean).join(" · ")};
   const menu=c=>`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(c.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="tgemoji" data-id="${esc(c.id)}" role="menuitem">Set Emoji…</button><button data-act="pin" data-k="coll" data-id="${esc(c.id)}" role="menuitem">${pinOf("coll",c.id)?"Unpin from Sidebar":"Pin to Sidebar"}</button><button data-act="cmergewith" data-id="${esc(c.id)}" role="menuitem">Merge With…</button><hr><button data-act="carch" data-id="${esc(c.id)}" role="menuitem" class="red">Archive</button></div></span>`;
-  const attrs=c=>`data-cid="${esc(c.id)}"${sel?"":` data-go="coll:${esc(c.id)}"`}${DRAGOK&&!sel?' draggable="true"':""}`;
+  const attrs=c=>`data-cid="${esc(c.id)}"${sel?"":` data-go="coll:${esc(c.id)}"`}${!sel?DRAGA:""}`;
   const lead=c=>sel?`<input type="checkbox" class="tsb" data-act="csel" ${sel[c.id]?"checked":""} aria-label="Select ${esc(c.name)}">`:`<span class="gl">${collMark(c.id,"colls")}</span>`;
   const row=c=>`<div class="it crow${sel?" selrow"+(sel[c.id]?" picked":""):""}" ${attrs(c)}>${lead(c)}<div class="mid"><div class="ttl">${esc(c.name)} <span class="mute">${sOf(c).n}</span></div><div class="mute dsm">${esc(meta(c))}</div></div>${sel?"":`<span class="ac">${menu(c)}</span>`}</div>`;
   const card=c=>{const l=V().filter(i=>(i.colls||[]).includes(c.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];
@@ -2475,7 +2479,7 @@ function pageTags(){
     return h+`<div class="tgmap"><div class="tgtiles">${(c.children.get(base)||[]).map(x=>tile(x,1)).join("")}</div></div>`+tail}
   const row=([t,d,via])=>{const root=!t.parent,kids=via?0:(c.children.get(t.id)||[]).filter(k=>!c.byId.get(k).archived).length,op=isOpen_(t.id);
     if(via)return`<div class="it tgrow tgshort${S.tgCur===t.id?" cur":""}" data-tid="${esc(t.id)}" data-via="${esc(via)}" tabindex="0" style="padding-left:calc(var(--s5) * ${d})"><span class="tgchev"></span><span class="gl" title="Shortcut">${ic("next")}</span><div class="mid" data-act="tgpick" data-id="${esc(t.id)}" style="cursor:pointer"><div class="ttl">${esc(t.name)} <span class="mute">${n.get(t.id)||0}</span></div><div class="mute dsm">Shortcut · lives in ${esc(TG.pathOf(t.parent,c))}</div></div>${sel?"":`<span class="ac"><span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for this shortcut" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="tgpick" data-id="${esc(t.id)}" role="menuitem">Show the Tag</button><button data-act="tgunshort" data-id="${esc(t.id)}" data-via="${esc(via)}" role="menuitem" class="red">Remove Shortcut</button></div></span></span>`}</div>`;
-    return`<div class="it tgrow${sel&&!root?" selrow"+(sel[t.id]?" picked":""):""}${S.tgCur===t.id?" cur":""}" data-tid="${esc(t.id)}" tabindex="0"${DRAGOK&&!sel&&!root?' draggable="true"':""} style="padding-left:calc(var(--s5) * ${d})">${kids?`<button class="lnk tgchev${op?" open":""}" data-act="tgtog" data-id="${esc(t.id)}" aria-label="${op?"Collapse":"Expand"} ${esc(t.name)}" aria-expanded="${op}">${ic("chev")}</button>`:`<span class="tgchev"></span>`}${sel&&!root?chk(t):tgLead(t)}<div class="mid" data-act="tgopen" data-id="${esc(t.id)}" style="cursor:pointer"><div class="ttl">${root?`<b>${esc(t.name)}</b>`:esc(t.name)} <span class="mute">${n.get(t.id)||0}</span></div><div class="mute dsm">${esc(meta(t))}</div></div>${sel||root?"":`<span class="ac">${tgMenu(t)}</span>`}</div>`};
+    return`<div class="it tgrow${sel&&!root?" selrow"+(sel[t.id]?" picked":""):""}${S.tgCur===t.id?" cur":""}" data-tid="${esc(t.id)}" tabindex="0"${!sel&&!root?DRAGA:""} style="padding-left:calc(var(--s5) * ${d})">${kids?`<button class="lnk tgchev${op?" open":""}" data-act="tgtog" data-id="${esc(t.id)}" aria-label="${op?"Collapse":"Expand"} ${esc(t.name)}" aria-expanded="${op}">${ic("chev")}</button>`:`<span class="tgchev"></span>`}${sel&&!root?chk(t):tgLead(t)}<div class="mid" data-act="tgopen" data-id="${esc(t.id)}" style="cursor:pointer"><div class="ttl">${root?`<b>${esc(t.name)}</b>`:esc(t.name)} <span class="mute">${n.get(t.id)||0}</span></div><div class="mute dsm">${esc(meta(t))}</div></div>${sel||root?"":`<span class="ac">${tgMenu(t)}</span>`}</div>`};
   return h+`<div class="tgtree">${rows.map(row).join("")}</div>`+tail;
 }
 /* the details panel beside the tag manager: name, place, shortcuts, color, AI definition, what it holds */
@@ -3249,7 +3253,7 @@ function defOrd(i,day){
 const effOrd=(i,day)=>i.ord!=null?i.ord:defOrd(i,day);
 function flowList(items,day){
   const arr=items.slice().sort((a,b)=>effOrd(a,day)-effOrd(b,day)||(a.created||0)-(b.created||0));
-  return`<div class="flowlist" data-day="${day}">`+arr.map(i=>`<div class="flowrow" draggable="true" data-fid="${esc(i.id)}"><span class="grip" title="Drag to reorder">⋮⋮</span><div class="fr">${i.kind==="event"?evRow(i,{noDetail:0,noDrag:1}):itemRow(i,{noDrag:1})}</div></div>`).join("")+`</div>`;
+  return`<div class="flowlist" data-day="${day}">`+arr.map(i=>`<div class="flowrow"${DRAGA} data-fid="${esc(i.id)}"><span class="grip" title="Drag to reorder">⋮⋮</span><div class="fr">${i.kind==="event"?evRow(i,{noDetail:0,noDrag:1}):itemRow(i,{noDrag:1})}</div></div>`).join("")+`</div>`;
 }
 function layoutBody(c){
   const{evs,evsAll,tasks,done,notes,days}=c;const addBtn=k=>`<button class="lnk" data-act="addin" data-k="${k}">Add</button>`;
@@ -3319,7 +3323,7 @@ function layoutBlocks(c){
   /* one … menu per block head (owner, 2026-12-04: the heads mixed outlined chips, icons and text links); the block's own extras
      (sort, "All Tasks") come first, then resize and minimize, which stay off phones */
   const ctlb=(id,more)=>`<span class="mwrap blkm${more?"":" only"}"><button class="tbi" data-act="imenu" aria-haspopup="menu" title="More" aria-label="More for ${DASH_BLOCKS[id]}">${ic("more")}</button><div class="menu imenu" role="menu">${more||""}<button data-act="blksize" data-id="${id}" role="menuitem">${(D.blocks.find(x=>x.id===id)||{}).w===2?"Make Narrower":"Make Wider"}</button><button data-act="blkmin" data-id="${id}" role="menuitem">Minimize to the Bottom</button></div></span>`;
-  const grip=k=>`<span class="grip" draggable="true" tabindex="0" role="button" data-sec="${k}" title="Drag to rearrange (or use the arrow keys)" aria-label="Rearrange ${DASH_BLOCKS[k]}">${ic("grip")}</span>`;
+  const grip=k=>`<span class="grip"${DRAGA} tabindex="0" role="button" data-sec="${k}" title="Drag to rearrange (or use the arrow keys)" aria-label="Rearrange ${DASH_BLOCKS[k]}">${ic("grip")}</span>`;
   const BK={events:"event",tasks:"task",notes:"note"};
   const head=(k,title,n,extra,more)=>`<h2>${grip(k)}${BK[k]?kindTile(BK[k],"sm")+" ":""}${title} <span class="c">${n}</span><span class="sp"></span>${extra||""}${ctlb(k,more)}</h2>`;
   let nh="";if(notes.length){bySphere(notes).forEach((arr,s)=>{if(arr.length)nh+=`<div class="sub">${sphLabel(s)} · ${arr.length}</div>`+arr.map(i=>itemRow(i,{showDate:S.range!=="day"})).join("")})}
@@ -3792,10 +3796,10 @@ async function tagPin(id,on){const c=tagCat(),x=c.byId.get(id);if(!x||TG.rootOf(
    spheres reorder through the same code as Library › Tags (tagMove), so the two always agree; moving one inside another
    group stays in the tag manager. */
 let sbDrag=null;
-(function(){const rowOf=n=>n&&n.closest?n.closest("#side [data-sbd]"):null;
+(function(){const rowOf=n=>n&&n.closest?n.closest("#side [data-sbd],.morepage [data-sbd]"):null;
   const half=(r,e)=>{const b=r.getBoundingClientRect();return e.clientY-b.top<b.height/2?"before":"after"};
-  const clear=()=>document.querySelectorAll("#side .tgbefore,#side .tgafter").forEach(x=>x.classList.remove("tgbefore","tgafter"));
-  const end=()=>{sbDrag=null;clear();document.querySelectorAll("#side .dragging").forEach(x=>x.classList.remove("dragging"));paintSide()};
+  const clear=()=>document.querySelectorAll("#side .tgbefore,#side .tgafter,.morepage .tgbefore,.morepage .tgafter").forEach(x=>x.classList.remove("tgbefore","tgafter"));
+  const end=()=>{sbDrag=null;clear();document.querySelectorAll("#side .dragging,.morepage .dragging").forEach(x=>x.classList.remove("dragging"));paintSide()};
   document.addEventListener("dragstart",e=>{const r=rowOf(e.target);if(!r)return;sbDrag=r.dataset.sbd;e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",sbDrag)}catch(x){}r.classList.add("dragging")},true);
   document.addEventListener("dragover",e=>{if(!sbDrag)return;const r=rowOf(e.target);if(!r||r.dataset.sbd===sbDrag||r.dataset.sbd.split(":")[0]!==sbDrag.split(":")[0]){clear();return}
     e.preventDefault();const cls=half(r,e)==="before"?"tgbefore":"tgafter";if(!r.classList.contains(cls)){clear();r.classList.add(cls)}},true);
@@ -3808,7 +3812,7 @@ let sbDrag=null;
 function navHtml(page){
   const T=V(),open=T.filter(isOpen),td=today(),pend=inboxNew().length;
   const on=(v,a)=>S.view===v&&(a==null||S.arg===a)?"on":"";
-  const sbd=(kind,id)=>DRAGOK?` draggable="true" data-sbd="${kind}:${esc(id)}"`:"";
+  const sbd=(kind,id)=>` data-sbd="${kind}:${esc(id)}"${DRAGA}`;
   const lk=(h,icon,l,n,cls,attrs)=>`<a href="${h}" class="${cls}"${attrs||""}>${icon}<span class="lbl">${l}</span>${n!=null&&n!==0?`<span class="n">${n}</span>`:""}</a>`;
   let h=`<div class="nav">`;
   h+=(page?"":lk("#day:"+td,ic("today"),"Today",open.filter(i=>dueOn(i,td)).length,["daily","month","year"].includes(S.view)?"on":"")
@@ -4022,7 +4026,7 @@ function iosScroll(){const b=document.body,t=document.querySelector("#content>.l
   b.classList.toggle("scrl",Math.max(window.scrollY,b.scrollTop)>2);
   b.classList.toggle("lts",!!(t&&top&&t.getBoundingClientRect().bottom<=top.getBoundingClientRect().bottom+4))}
 /* on a phone the body is what scrolls (html and body clip sideways), so listen in the capture phase for any scroll */
-document.addEventListener("scroll",iosScroll,{passive:true,capture:true});
+let iosRaf=0;document.addEventListener("scroll",()=>{if(!iosRaf)iosRaf=requestAnimationFrame(()=>{iosRaf=0;iosScroll()})},{passive:true,capture:true});
 loadTabs();loadPw();
 window.addEventListener("hashchange",route);
 document.addEventListener("focusout",()=>{if(S.dirty){setTimeout(()=>{if(!typing()&&S.dirty){S.dirty=false;render()}},80)}});
@@ -6519,6 +6523,78 @@ document.addEventListener("keydown",e=>{
   document.addEventListener("click",e=>{if(S.capHeld&&e.target.closest&&e.target.closest("#bnav .capb")){S.capHeld=false;e.preventDefault();e.stopImmediatePropagation()}},true);
   document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#bnav .capb"))e.preventDefault()});
 })();
+/* ---------- touch drag (docs/DESIGN.md, Phone): hold anything draggable until it lifts (a short buzz), then move it. This sends the
+   same dragstart, dragover, drop and dragend events a mouse drag does, so every drop target (task on task, the More page's Views,
+   Today's blocks, tags, the month grid) works by touch with no second copy. Hold and let go without moving does the row's hold
+   action instead (its … menu or editor). ---------- */
+const TD={on:null,armed:false,drag:false,used:false};
+(function(){
+  if(!("ontouchstart" in window))return;
+  const HOLD=420;
+  let tm=0,x0=0,y0=0,x=0,y=0,ghost=null,over=null,ok=false,dt=null,raf=0,ptr="";
+  const fake=()=>{const d={};return{dropEffect:"move",effectAllowed:"all",files:[],items:[],types:[],
+    setData(k,v){d[k]=String(v);if(!this.types.includes(k))this.types.push(k)},getData:k=>d[k]||"",clearData(){},setDragImage(){}}};
+  const fire=(type,el,cx,cy)=>{const ev=new Event(type,{bubbles:true,cancelable:true});
+    Object.defineProperties(ev,{dataTransfer:{value:dt},clientX:{value:cx},clientY:{value:cy},pageX:{value:cx+scrollX},pageY:{value:cy+scrollY},relatedTarget:{value:null}});
+    (el.isConnected?el:document.body).dispatchEvent(ev);return ev};
+  const reset=()=>{clearTimeout(tm);cancelAnimationFrame(raf);raf=0;if(TD.on)TD.on.classList.remove("tdlift");if(ghost)ghost.remove();
+    ghost=null;over=null;ok=false;TD.on=null;TD.armed=false;TD.drag=false};
+  const move=()=>{if(ghost)ghost.style.transform=`translate(${x-ghost.dx}px,${y-ghost.dy}px) scale(1.02)`;
+    const el=document.elementFromPoint(x,y);over=el;ok=!!el&&fire("dragover",el,x,y).defaultPrevented};
+  /* near the top bar or the tab bar the page scrolls under the finger */
+  const loop=()=>{raf=requestAnimationFrame(()=>{if(!TD.drag)return;const tb=document.getElementById("top"),nb=document.getElementById("bnav");
+    const top=(tb?tb.getBoundingClientRect().bottom:0)+48,bot=(nb&&nb.offsetParent?nb.getBoundingClientRect().top:innerHeight)-48;
+    const v=y<top?-(top-y)/3:y>bot?(y-bot)/3:0;if(v){scrollBy(0,v);move()}loop()})};
+  const start=()=>{const s=TD.on;TD.drag=true;dt=fake();
+    const tmp=!s.draggable;if(tmp)s.draggable=true;fire("dragstart",s,x0,y0);if(tmp)s.removeAttribute("draggable");
+    const box=(s.matches(".grip")&&s.closest(".sec"))||s,b=box.getBoundingClientRect();
+    ghost=box.cloneNode(true);ghost.removeAttribute("id");ghost.classList.remove("tdlift","dragging");ghost.classList.add("tdghost");
+    ghost.style.width=b.width+"px";ghost.style.height=b.height+"px";ghost.dx=x0-b.left;ghost.dy=y0-b.top;box.parentNode.appendChild(ghost);loop()};
+  /* the browser's own drag never starts from a finger (iOS would cancel the touch); a mouse or pencil-free trackpad keeps it */
+  window.addEventListener("pointerdown",e=>{ptr=e.pointerType},true);
+  window.addEventListener("dragstart",e=>{if(e.isTrusted&&ptr==="touch"){e.preventDefault();e.stopImmediatePropagation()}},true);
+  window.addEventListener("contextmenu",e=>{if(TD.on){e.preventDefault();e.stopImmediatePropagation()}},true);
+  document.addEventListener("touchstart",e=>{reset();TD.used=false;if(e.touches.length!==1)return;const t=e.target;
+    const s=t.closest&&t.closest("[data-tdrag],[draggable=true]");if(!s||t.closest("input,select,textarea,[contenteditable=true],.menu"))return;
+    const p=e.touches[0];x0=x=p.clientX;y0=y=p.clientY;TD.on=s;
+    tm=setTimeout(()=>{if(TD.on!==s)return;TD.armed=true;s.classList.add("tdlift");if(navigator.vibrate)navigator.vibrate(10)},HOLD)},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!TD.on)return;const p=e.touches[0];x=p.clientX;y=p.clientY;
+    if(!TD.armed){if(Math.hypot(x-x0,y-y0)>10)reset();return}
+    if(e.cancelable)e.preventDefault();
+    if(!TD.drag){if(Math.hypot(x-x0,y-y0)<6)return;start()}
+    move()},{passive:false});
+  const end=e=>{if(!TD.on)return;const s=TD.on;
+    if(TD.drag){if(e.cancelable)e.preventDefault();TD.used=true;const o=over,k=ok;reset();if(k&&o&&e.type==="touchend")fire("drop",o,x,y);fire("dragend",s,x,y);return}
+    if(TD.armed){if(e.cancelable)e.preventDefault();TD.used=true;reset();if(e.type==="touchend")s.dispatchEvent(new CustomEvent("tdhold",{bubbles:true}));return}
+    reset()};
+  document.addEventListener("touchend",end,{passive:false});document.addEventListener("touchcancel",end,{passive:false});
+})();
+/* ---------- pull to refresh (docs/DESIGN.md, Phone): at the top of a page, pull down and let go to fetch what changed on your other
+   devices and check for a new version of the app. ---------- */
+(function(){
+  if(!("ontouchstart" in window))return;
+  const GO=64,MAX=110,REST=48;let p=null,busy=false;
+  const content=()=>document.getElementById("content");
+  const spin=()=>{let s=document.getElementById("ptr");if(!s){s=document.createElement("div");s.id="ptr";s.setAttribute("aria-hidden","true");document.body.appendChild(s)}return s};
+  const set=(d,anim)=>{const c=content();if(c){c.style.transition=anim?"transform .25s ease":"none";c.style.transform=d?`translateY(${d}px)`:""}
+    const s=spin();s.style.opacity=s.classList.contains("spin")?"":String(Math.min(1,d/GO));s.style.transform=s.classList.contains("spin")?"":`rotate(${d*5}deg)`};
+  const inner=t=>{for(let n=t;n&&n!==document.body;n=n.parentElement){if(n.scrollTop>0){const o=getComputedStyle(n).overflowY;if(o==="auto"||o==="scroll")return true}}return false};
+  const blocked=t=>busy||!window.matchMedia("(max-width:700px)").matches||(typeof edOn==="function"&&edOn())||!t.closest||!t.closest("#main")
+    ||!!document.querySelector("#modal.on,dialog[open],.menu.open,#mmenu.open")||!!t.closest("input,textarea,select,[contenteditable=true]")||inner(t);
+  document.addEventListener("touchstart",e=>{p=null;if(e.touches.length!==1||window.scrollY>0||blocked(e.target))return;
+    const t=e.touches[0];p={x:t.clientX,y:t.clientY,d:0,on:false}},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!p||TD.armed)return;const t=e.touches[0],dx=t.clientX-p.x,dy=t.clientY-p.y;
+    if(!p.on){if(Math.abs(dx)>8&&Math.abs(dx)>dy||dy<-4||window.scrollY>0){p=null;return}if(dy<8)return;p.on=true}
+    if(e.cancelable)e.preventDefault();p.d=Math.min(MAX,Math.max(0,dy-8)*.55);set(p.d)},{passive:false});
+  const end=()=>{if(!p)return;const q=p;p=null;if(!q.on)return;
+    if(q.d<GO){set(0,true);return}
+    busy=true;const s=spin();s.classList.add("spin");set(REST,true);if(navigator.vibrate)navigator.vibrate(10);const t0=Date.now();
+    (async()=>{try{if(S.db&&S.db.refresh)await S.db.refresh();
+        if(navigator.serviceWorker&&navigator.serviceWorker.getRegistration){const r=await navigator.serviceWorker.getRegistration();if(r)r.update().catch(()=>{})}}catch(_){}
+      await new Promise(r=>setTimeout(r,Math.max(0,700-(Date.now()-t0))))})()
+      .finally(()=>{busy=false;s.classList.remove("spin");set(0,true);render()})};
+  document.addEventListener("touchend",end);document.addEventListener("touchcancel",end);
+})();
 /* ---------- touch gestures on rows (docs/DESIGN.md, Phone): each has a visible twin in the row or its … menu ----------
    Task rows: swipe right completes, swipe left moves it on (the row's migrate button), hold opens it.
    Inbox rows: swipe right confirms, swipe left dismisses, hold opens the … menu, a tap shows the quick fields.
@@ -6528,11 +6604,13 @@ const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_)
   let st=null,lp=null;
   const rowOf=t=>t.closest&&t.closest("#content .it.prow,#content .it[data-id]");
   const act=(row,sel)=>{const b=row.querySelector(sel);if(b){b.click();return true}return false};
+  const hold=r=>{if(!act(r,"[data-act=imenu]"))act(r,"[data-act=edit]")};
+  /* a row that can be dragged: the touch-drag code above times the hold, and tells us (tdhold) when it ended without a move */
+  document.addEventListener("tdhold",e=>{const t=e.target,r=rowOf(t)||(t.querySelector&&t.querySelector(".it[data-id]"));if(r&&r.closest("#content"))hold(r)});
   document.addEventListener("touchstart",e=>{const row=rowOf(e.target);if(!row||e.touches.length>1||e.target.closest("input,select,textarea,.menu"))return;
-    const t=e.touches[0];st={row,x:t.clientX,y:t.clientY,dx:0,on:false};
-    clearTimeout(lp);lp=setTimeout(()=>{if(!st||st.on)return;const r=st.row;st=null;if(navigator.vibrate)navigator.vibrate(10);
-      if(!act(r,"[data-act=imenu]"))act(r,"[data-act=edit]")},550)},{passive:true});
-  document.addEventListener("touchmove",e=>{if(!st)return;const t=e.touches[0],dx=t.clientX-st.x,dy=t.clientY-st.y;
+    const t=e.touches[0];st={row,x:t.clientX,y:t.clientY,dx:0,on:false};clearTimeout(lp);if(row.closest("[data-tdrag],[draggable=true]"))return;
+    lp=setTimeout(()=>{if(!st||st.on)return;const r=st.row;st=null;if(navigator.vibrate)navigator.vibrate(10);hold(r)},550)},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!st)return;if(TD.armed){st=null;return}const t=e.touches[0],dx=t.clientX-st.x,dy=t.clientY-st.y;
     if(!st.on){if(Math.abs(dy)>10&&Math.abs(dy)>Math.abs(dx)){clearTimeout(lp);st=null;return}if(Math.abs(dx)<12)return;clearTimeout(lp);if(!swipesOn()){st=null;return}st.on=true}
     st.dx=dx;st.row.classList.add("swiping");st.row.classList.toggle("sw-r",dx>0);st.row.classList.toggle("sw-l",dx<0);
     st.row.style.transform=`translateX(${Math.max(-140,Math.min(140,dx))}px)`},{passive:true});
@@ -6556,7 +6634,7 @@ const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_)
   document.addEventListener("touchstart",e=>{s=null;if(S.view!=="daily"||!swipesOn()||e.touches.length>1)return;const t=e.target;
     if(!t.closest||!t.closest("#content")||t.closest(".it,input,select,textarea,button,a,.menu,#modal,dialog")||scrolls(t))return;
     const p=e.touches[0];s={x:p.clientX,y:p.clientY,t:Date.now()}},{passive:true});
-  document.addEventListener("touchend",e=>{if(!s)return;const p=e.changedTouches[0],dx=p.clientX-s.x,dy=p.clientY-s.y,dt=Date.now()-s.t;s=null;
+  document.addEventListener("touchend",e=>{if(!s||TD.used){s=null;return}const p=e.changedTouches[0],dx=p.clientX-s.x,dy=p.clientY-s.y,dt=Date.now()-s.t;s=null;
     if(Math.abs(dx)<70||Math.abs(dx)<Math.abs(dy)*1.6||dt>900||S.view!=="daily")return;
     location.hash="#day:"+addDays(S.date,(dx>0?-1:1)*(S.range==="day"?1:7))},{passive:true});
 })();

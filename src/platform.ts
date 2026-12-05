@@ -98,6 +98,8 @@ if (typeof document !== "undefined") {
 }
 
 const db = {
+  /* pull to refresh on a phone: fetch whatever changed since this device last looked */
+  refresh: () => catchUp(),
   collection(coll: string) {
     return {
       onSnapshot(cb: (s: Snap) => void, onErr?: (e: { code?: string; message?: string }) => void) {

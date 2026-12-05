@@ -41,7 +41,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   the `google` function) and 4 (upload to a "Second Thoughts" Drive folder, `where: "drive"`) are built, and 5 in part (AI summary and clear title). Left: Inbox suggestions of people, tags and sphere for a document (only when the
   AI had to work something out), OCR for scans, a "changed in Drive since" hint, and the documents' summaries shown on list rows.
 - Views leftovers (2026-12-03): nested rule groups (rules are one level today); a Rules row on the People, Events and Tags pages' own
-  controls (their lists accept rules but only list pages can save a view); pin by touch (long press) and reorder pins on a phone;
+  controls (their lists accept rules but only list pages can save a view); pin by touch on a phone (there is no sidebar to drop on; pins reorder by touch on the More page);
   assistant commands `pin_item` and `save_view`; a saved view's own icon or emoji; "Tag is under…" in rules.
 - Evernote connection follows the same pattern as Google.
 - Smart capture leftovers: suggest new spheres from a capture; smarter sweep suggestions from the AI (today they are fixed rules); other pop-ups that keep their open state only in the page.
@@ -73,6 +73,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Views and pins (2026-12-03), on the live data and in Safari: Library › All items, Filter, add two rules, Match any, Save as a View, reload
   and open it from Views; pin a person from their … menu, a task by dragging its row onto the sidebar, a collection from its … menu;
   drag to reorder; × and Undo; Library › Tags › Spheres still reachable. Today: the day stepper and swiping the day on the iPhone.
+- Phone gestures (2026-12-05), on the iPhone home-screen app: pull down at the top of Tasks to refresh; scroll a long list (momentum,
+  bounce); hold a task until it lifts and drop it on another (Merge or Link sheet); hold and let go (… menu); reorder pins on More.
 - Round two of the finish (2026-12-04), in Safari and on the iPhone: capsule buttons and the Month icon toggles, today's badge on a month page, Guess Main Events then Confirm one and Not main the rest (the guess bar should vanish without Clear), kind tiles in Inbox and Today, a theme's own accent under Settings › Appearance › Accent › Theme (pick Theme if you had chosen Blue).
 - Drawers (2026-12-04), in Safari and on the iPhone: open a task, tap + Start date and a quick pick, + Duration, More; open an event and a note's Details; edit a person; open a tag's drawer. Also check an event's full page and a person's page on the live data (in demo mode they show "Tag not found").
 - Capture sheet (2026-12-04), live: try Auto with a short line, a long entry and a dictated one; Task, Event and Note; attach a file and add a link; the … menu toggles; Save Only; × then Drafts. Check what each became under Inbox › Added for you.
