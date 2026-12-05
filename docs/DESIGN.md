@@ -121,6 +121,9 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   and is undone by Undo; a move never adds itself, in any mode. A task's title never repeats its due day ("Call the plumber", due
   tomorrow). While typing or dictating a long note, the sheet shows **Names I caught**: people and organizations you have as solid
   chips, other capitalised names as dashed "new?" chips (local guess, no AI).
+- **Sphere** is not asked on the capture sheet. The AI reads it for each thing (and a quick line is guessed by the parser); each row on
+  the card shows it as a quiet dropdown beside the day and people, changeable there (it also changes the item once added). Changing it marks
+  it as chosen, so later guesses leave it alone.
 - **Recent captures** (the capture sheet's header, Recent): newest first, each with what it became (3 events, 2 tasks, 2 people
   · 1 waiting); a row reopens its card. People and organizations found are kept on the capture record (`cap.found`) until decided.
 - "Journal" exists only as a collection. Never call a capture, entry, note or source a journal in the interface.
@@ -497,7 +500,7 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   them. Enter adds a new line; ⌘↩ or Ctrl+↩ saves ("Enter to Submit" in the options menu switches this).
 - **The Capture sheet** (2026-12-04): Capture | Ask at the top, then a capsule switch for what it is (✨ Auto, ✅ Task, 🗓️ Event, 📝 Note), one
   soft text area, one quiet hint line (the quick-add preview chips replace it when they apply), then a single toolbar: dictate (when
-  available), attach, link, Day, Sphere and a … menu (Format and Light Edit, Enter to Submit) on the left, **Save and Process** (the one
+  available), attach, link, Day and a … menu (Format and Light Edit, Enter to Submit) on the left, **Save and Process** (the one
   primary) with **Save Only** as a text link on the right. No Close button: × keeps the text as a draft. Attached files show as chips above the toolbar.
 - The ✨ menu starts with **Format and light edit**; the Settings menu has **Capture…**, where formatting every capture is on by default.
 

@@ -4,6 +4,7 @@ The one living status file. Rewrite at the end of every session that changes cod
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
+- **Built 2026-12-05, last (owner: remove sphere from smart capture):** the capture sheet no longer has a Sphere choice; the From your note card shows each row's sphere as a dropdown. Checked in demo mode with a canned AI answer (no control on the sheet, dropdown present and saves). Not checked: the real AI's sphere guesses.
 - **Built 2026-12-05 (owner: "build everything" for the rest of the dictation plan, D to G):** the From your note card has a correction box
   (typed or dictated); a note saying an event moved or was cancelled gives a **Move it / Cancel it** row that edits the existing event
   (Undo restores it; never automatic); quick-add task titles drop "tomorrow" / "by Friday"; the capture sheet shows **Names I caught**
