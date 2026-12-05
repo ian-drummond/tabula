@@ -2,6 +2,8 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-05.
 
 ## Where we are
+- **Fixed 2026-12-05 (owner's first `check` run failed: "IPv6 is not supported"):** the Database migrations workflow now
+  connects through Supabase's IPv4 connection pooler, fetching its address when `link` doesn't save it. Next: run `check` again.
 - **Built 2026-12-05, newest (owner: "I like this plan… build the entire thing and check it yourself at each stage"; plan
   `docs/product/plan-connected-views.md`):** connected items on person, organization, tag and collection pages now have **lenses**
   and a **Digest**. The Show row is the page's lenses with counts (Recent, Between Us, Highlights, Notes, By Sphere, Everything,

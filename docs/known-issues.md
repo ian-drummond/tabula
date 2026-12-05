@@ -62,6 +62,9 @@ Remove a line when fixed.
 
 ## Process
 - CI runs on pull requests (`.github/workflows/ci.yml`); requiring it before merge is a GitHub setting for the owner.
+- Tracked migrations: GitHub runners have no IPv6, so live runs go through the connection pooler; the workflow fetches its
+  address itself when `supabase link` doesn't save it (first `check`, run #4, failed on this). That fetch needs an access token that
+  can read database settings.
 - Tracked migrations (2026-12-05): the live-database runs of the Database migrations workflow (`check`, `baseline`, `apply`) have never run;
   they need `SUPABASE_DB_PASSWORD` and `BACKUP_PASSPHRASE`. Until `baseline` has run, `apply` would try to re-run the first three
   migrations and fail on the existing tables. Only the pull-request check (a throwaway database) was tried, locally. The `check`
