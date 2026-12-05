@@ -96,7 +96,16 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   - **More** looks like Settings: rounded groups of rows on the grouped background, each with a coloured icon tile, a grey count and a
     chevron.
 - **Tab bar:** Today, Tasks, New (centre), Inbox, More. **More opens a page** listing what the sidebar lists (search, Review,
-  Lists, Library, Views, Settings) as full-width rows. Pinning is by the … menus on a phone (no drag). There is no side drawer on a phone.
+  Lists, Library, Views, Settings) as full-width rows. Pinning is by the … menus on a phone; Views on the More page reorder by
+  hold-and-drag, like the sidebar. There is no side drawer on a phone.
+- **Scrolling:** the page itself scrolls (never `body` or a wrapper as its own scroll box), so it keeps iOS momentum, the bounce
+  at the bottom and Safari's collapsing toolbar. Clip sideways overflow with `overflow-x:clip`, not `hidden`.
+- **Pull to refresh:** at the top of any page, pull down and let go: a spinner shows under the bar while the app fetches what
+  changed on your other devices and checks for a new version. Not while a sheet, menu or editor is open.
+- **Drag by touch:** anything a mouse can drag, a finger can: hold until it lifts (a short buzz), then move. The page scrolls when
+  the finger nears the top bar or the tab bar. Hold and let go without moving does the row's hold action (its … menu or editor).
+  Mark draggable things with `DRAGA` in `app.js` (never `draggable="true"` by hand): it gives a mouse the browser's drag and a
+  touch screen the hold-then-move drag, which sends the same drag events, so one set of drop code serves both.
 - **Top bar:** back (a chevron) or nothing, title (small; the large title sits in the content, see above), then Ask and …. The generic New is hidden: the tab bar's New does the same. Page-specific
   ones (New person, New collection, Add images) stay.
 - **The sheet:** every dialog rises from the bottom with a grab handle; Capture fills the screen. Menus (…, item menus) are
@@ -261,11 +270,10 @@ controls per organization). Applies to people and collections now, and to organi
 
 ## Merging and linking
 
-- **Drag a task onto another** (a mouse or trackpad; the whole row is the target) and a sheet asks: **Link Them** (both stay, each
+- **Drag a task onto another** (a mouse, or on a phone hold the row until it lifts and then move; the whole row is the target) and a sheet asks: **Link Them** (both stay, each
   shows on the other's page) or **Merge…**. In the Timeline layout only the middle half of a row is a target; the top and bottom
   quarters still reorder. The target row gets an accent outline while you hover.
-- **The twin** is **Merge or Link With…** in a task's … menu (a search sheet, with the most similar open tasks first). That is the
-  only way on a phone, where rows swipe and hold instead of dragging.
+- **The twin** is **Merge or Link With…** in a task's … menu (a search sheet, with the most similar open tasks first).
 - **Merge shows the result first**: a plain form with the proposed title, details (both, kept apart), day (the soonest of the open
   ones), sphere and priority. Confirm with **Merge Tasks** (the one primary button). The task dropped on is kept; the other is
   archived, so Undo brings both back. People, events, collections, links and history from both are kept.

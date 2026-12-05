@@ -15,6 +15,10 @@ Remove a line when fixed.
 - Phone (iOS look): row hairlines start at one fixed indent (`--lead`), so on rows with a wide left column (event times) the line
   starts before the text. Sheets and dialogs keep their own headers (no centred title with Cancel / Done yet). The Inbox and Today
   cards are not yet inset-grouped. Only the Classic theme takes Apple's colours.
+- Phone gestures (2026-12-05): pull to refresh, native page scrolling and hold-then-move drag were checked in a phone-sized Chromium with
+  touch emulation, not on a real iPhone. Pull to refresh fetches changes since the device last looked (it does nothing in demo mode).
+  The drop marker can sit under the lifted copy. Safari before 16 has no `overflow:clip`, so there the old inner scroll box comes back.
+  A finger can't drag a chip (only a mouse can), and on a phone there is no sidebar to drop on, so pinning stays in the … menus.
 - No Export This View on a phone yet. The Timeline layout shows a week-long task only on its last day.
 - The hover bar on a row covers the right-hand due pill; it carries its own copy of the pill to click.
 - Offline: the app's own files and new captures work without a connection; the data itself does not load offline yet.
@@ -88,4 +92,4 @@ Remove a line when fixed.
 - Deleting a tag leaves its id on items that had it (harmless; it no longer shows).
 - Tags redesign (2026-12-02): groups in Spheres that hold no sphere (Family, Friends, Church) show among the tags because the catalog moves them when it's built; their stored records still say Spheres until one is moved with Move To…. Spheres take no image (their emoji is part of the name). The backup's `files/` copy doesn't know which image belongs to a tag beyond the tag record's `img` id.
 - Inbox Dismiss reasons are stored on the proposal (`dismissReason`) but the AI doesn't read them yet; "Never Suggest This Again" is the one that changes future sweeps. Merge Into… adds the proposal's title and notes to the chosen item's notes and its people to the item; it doesn't move dates.
-- Views and rules (2026-12-04): a rule's value is applied when the field loses focus or Enter is pressed (the list redraws then), not on every key. Pins and saved views are device-synced `views` records but their order is only as fresh as the last save; two devices reordering at once can interleave. A pin to a deleted item keeps its saved name and opens Today. A chip dragged to the sidebar becomes draggable only after the pointer first moves over it (so a touch screen can't), and a chip inside a task row never does (the row's drag merges). Rules on pages other than the list pages (People, Tags…) filter but can't be saved.
+- Views and rules (2026-12-04): a rule's value is applied when the field loses focus or Enter is pressed (the list redraws then), not on every key. Pins and saved views are device-synced `views` records but their order is only as fresh as the last save; two devices reordering at once can interleave. A pin to a deleted item keeps its saved name and opens Today. A chip dragged to the sidebar becomes draggable only after a mouse first moves over it, and a chip inside a task row never does (the row's drag merges). Rules on pages other than the list pages (People, Tags…) filter but can't be saved.

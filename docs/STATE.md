@@ -1,10 +1,16 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-04.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-05.
 
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
-- **Built 2026-12-05, newest (owner: "still ugly on mobile; make it and the whole mobile app look like an Apple app"):** a phone layer
+- **Built 2026-12-05, newest (owner: no pull to refresh, stilted scrolling, no drag and drop on the phone):** the page itself scrolls
+  again (native momentum, bounce, Safari's toolbar); pull down at the top of a page to fetch changes from other devices and check for a
+  new version; hold anything draggable until it lifts, then move it: task onto task (Merge or Link), Views on the More page, tags,
+  collections, month events. Hold and let go still opens the … menu. Checked in demo mode on an emulated iPhone 13 with touch events:
+  pull and release, hold menu, tap, swipe to complete, scroll starting on a row, task-on-task merge sheet, reordering three pins on More,
+  a tag drag; desktop drag markup unchanged. Not checked: a real iPhone (haptics, Safari's handling of the hold), live data refresh.
+- **Built 2026-12-05 (owner: "still ugly on mobile; make it and the whole mobile app look like an Apple app"):** a phone layer
   restyles every screen the iOS way: iOS type sizes, Apple system colours on the Classic theme (black or white page, grouped grey,
   system blue), large titles that collapse into the bar on scroll, chevron back and accent bar buttons, inset hairlines, segmented
   controls (four or fewer choices) and capsules (more), a filled search field, a flat frosted tab bar with New in line, More as

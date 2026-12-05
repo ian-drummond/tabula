@@ -80,5 +80,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   (`.claude/settings.json` allows these commands.)
 - Nothing touches existing user data without a backup first.
 - On a phone the app follows iOS (docs/DESIGN.md › Phone › Looks like an iPhone app). Phone styling goes in the iOS layer at the end of the stylesheet, reuses its patterns (large title, segmented control, search field, inset hairlines, grouped rows), and never adds a raised or Android-style control. A new list or hub page is added to `LT_VIEWS` so it gets the large title.
+- Anything draggable is marked with `DRAGA` in `app.js`, never `draggable="true"` by hand, and its drop code listens for the ordinary
+  drag events, so it works by mouse and by touch (hold, then move) with one copy. On a phone the page itself scrolls: never make
+  `body` or a wrapper its own scroll box, and never turn off overscroll (it kills pull to refresh).
 - Every list page (Tasks, Events, Collections, Captures, and any new one) uses the shared `.ctlp` panel: Show (the standard views, with counts), Filter (search and pills), View (group, sort, reverse), and standard `.it` rows. No card rows or one-off list styles for a list page.
 - Words: "process" is the AI reading a capture and proposing items ("Save and Process"); "sort" is only for ordering a list. See `docs/DESIGN.md` Copy.
