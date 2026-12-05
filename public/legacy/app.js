@@ -612,7 +612,8 @@ function chipPop(el,html,onPick){closeDurMenu();const m=document.createElement("
   m.style.left=Math.max(4,Math.min(r.left,innerWidth-w.width-6))+"px";m.style.top=(r.bottom+2+w.height>innerHeight?Math.max(4,r.top-w.height-2):r.bottom+2)+"px";
   m.addEventListener("mousedown",e=>{if(!e.target.closest("input"))e.preventDefault()});
   m.addEventListener("click",e=>{const o=e.target.closest("[data-cv]");if(!o)return;closeDurMenu();onPick(o.dataset.cv)});
-  const di=m.querySelector("input[type=date]");if(di)di.addEventListener("change",()=>{if(!di.value)return;closeDurMenu();onPick("d:"+di.value)})}
+  const di=m.querySelector("input[type=date]");if(di)di.addEventListener("change",()=>{if(!di.value)return;closeDurMenu();onPick("d:"+di.value)});
+  const ti=m.querySelector("input[data-cvin]");if(ti){let fired=false;const go=()=>{if(fired||!ti.value.trim())return;fired=true;closeDurMenu();onPick("in:"+ti.value.trim())};ti.addEventListener("change",go);ti.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.stopPropagation();go()}})}}
 const copt=(v,l,cur,cls)=>`<div class="opt${cur?" cur":""}${cls?" "+cls:""}" role="menuitem" data-cv="${esc(v)}">${l}</div>`;
 function dueMenu(it,el){const t=today(),pk=DT.dueKindOf(it),cd=it.due||"";
   const wk0=DT.periodFrom("week",t,0),wk1=DT.periodFrom("week",t,1),mo0=DT.periodFrom("month",t,0);
@@ -635,7 +636,7 @@ function listMenu(it,el){const cur=listOf(it);
   chipPop(el,copt("next","Next Action",cur==="next")+copt("waiting","Waiting For",cur==="waiting")+copt("someday","Someday",cur==="someday"),async v=>{
     if(v===cur)return;const prev={list:it.list,due:it.due,date:it.date,dueKind:it.dueKind,monthly:it.monthly};setList(it,v);if(!it.due){delete it.dueKind;delete it.monthly}await saveItem(it);
     toastUndo((v==="next"?"Back to next actions":v==="waiting"?"Waiting for":"Someday")+": "+String(it.text||"").slice(0,40),async()=>{for(const f of ["list","due","date","dueKind","monthly"])if(prev[f]===undefined)delete it[f];else it[f]=prev[f];await saveItem(it)})})}
-document.addEventListener("mousedown",e=>{if(!(e.target.closest&&e.target.closest("#durm,[data-act=durpick],[data-act=chipdue],[data-act=chiplist],[data-act=wrmore],[data-act=chipfu]")))closeDurMenu()});
+document.addEventListener("mousedown",e=>{if(!(e.target.closest&&e.target.closest("#durm,[data-heard],[data-act=durpick],[data-act=chipdue],[data-act=chiplist],[data-act=wrmore],[data-act=chipfu]")))closeDurMenu()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDurMenu()});
 window.addEventListener("scroll",e=>{if(!(e.target&&e.target.closest&&e.target.closest("#durm")))closeDurMenu()},true);
 function itemRow(it,o){
@@ -3687,8 +3688,8 @@ function googleReturn(){try{const u=new URL(location.href),r=u.searchParams.get(
 function googlePanel(){if(S.gs===undefined){S.gs=null;loadGoogle()}const g=S.gs;
   const st=!g?`<span class="mute">Checking…</span>`:g.off?`<span class="mute">Not available here.</span>`:g.err?`<span class="mute">Couldn't check. The Google functions may not be deployed yet.</span>`:g.connected?`<span>Connected${g.email?" as "+esc(g.email):""}.</span> <button data-act="gdisc">Disconnect</button>`:`<button class="pri" data-act="gconnect">Connect Google</button>`;
   return`<div class="panel"><h2>Google</h2><p class="mute">Calendar, Gmail and Contacts (read only) and files the app creates in your Drive. They feed Review Today and fill in people's details; you confirm everything first.${S.gcErr==="scope_missing"?" <b>Contacts need one more permission: press Disconnect, then Connect again.</b>":""}</p><div class="row">${st}</div></div>`}
-function ignPanel(){const L=Object.entries(S.ign.people).sort((a,b)=>b[1].at-a[1].at),hid=S.people.filter(p=>p.ignored),LI=Object.entries(S.ign.items),LO=Object.entries(S.ign.orgs);
-  return`<details class="panel phpanel" data-ign="1"${ignOpen()?" open":""}><summary><span class="phh">Not tracked <span class="c">${L.length+LI.length+LO.length}</span></span><span class="sp"></span><span class="mute" aria-hidden="true">${ic("chevd")}</span></summary><p class="mute">People, organizations, tasks and events you chose not to track. The app keeps only their name so it stops suggesting them. Restore one and they can be suggested again.</p>${L.length?L.map(([k,v])=>`<div class="row"><span>${esc(v.name)}</span><span class="mute dsm">${esc(shortDate(ymd(new Date(v.at))))}</span><span class="sp"></span><button data-act="unign" data-k="${esc(k)}">Restore</button></div>`).join(""):`<p class="mute">Nothing yet. Use "Don't track" on a suggested person in the Inbox, or in people review.</p>`}${LO.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">organization</span></span><span class="sp"></span><button data-act="unigno" data-k="${esc(k)}">Restore</button></div>`).join("")}${LI.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">${esc(v.kind)}</span></span><span class="sp"></span><button data-act="unigni" data-k="${esc(k)}">Restore</button></div>`).join("")}${hid.length?`<p class="mute dsm">${hid.length} saved person record${hid.length>1?"s are":" is"} hidden from lists: ${esc(hid.map(x=>x.name).join(", "))}. Restoring unhides them.</p>`:""}</details>`}
+function ignPanel(){const L=Object.entries(S.ign.people).sort((a,b)=>b[1].at-a[1].at),hid=S.people.filter(p=>p.ignored),LI=Object.entries(S.ign.items),LO=Object.entries(S.ign.orgs),LW=Object.entries(S.ign.words||{});
+  return`<details class="panel phpanel" data-ign="1"${ignOpen()?" open":""}><summary><span class="phh">Not tracked <span class="c">${L.length+LI.length+LO.length+LW.length}</span></span><span class="sp"></span><span class="mute" aria-hidden="true">${ic("chevd")}</span></summary><p class="mute">People, organizations, tasks and events you chose not to track. The app keeps only their name so it stops suggesting them. Restore one and they can be suggested again.</p>${L.length?L.map(([k,v])=>`<div class="row"><span>${esc(v.name)}</span><span class="mute dsm">${esc(shortDate(ymd(new Date(v.at))))}</span><span class="sp"></span><button data-act="unign" data-k="${esc(k)}">Restore</button></div>`).join(""):`<p class="mute">Nothing yet. Use "Don't track" on a suggested person in the Inbox, or in people review.</p>`}${LO.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">organization</span></span><span class="sp"></span><button data-act="unigno" data-k="${esc(k)}">Restore</button></div>`).join("")}${LW.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">not a name</span></span><span class="sp"></span><button data-act="unignw" data-k="${esc(k)}">Restore</button></div>`).join("")}${LI.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">${esc(v.kind)}</span></span><span class="sp"></span><button data-act="unigni" data-k="${esc(k)}">Restore</button></div>`).join("")}${hid.length?`<p class="mute dsm">${hid.length} saved person record${hid.length>1?"s are":" is"} hidden from lists: ${esc(hid.map(x=>x.name).join(", "))}. Restoring unhides them.</p>`:""}</details>`}
 /* Not tracked stays folded until opened (owner, 2026-12-03); the choice is remembered on this device */
 function ignOpen(){try{return localStorage.getItem("bj_ign_open")==="1"}catch(_){return false}}
 document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.ign){try{localStorage.setItem("bj_ign_open",d.open?"1":"0")}catch(_){}}},true);
@@ -4460,6 +4461,7 @@ document.addEventListener("click",async e=>{
     case"prejign":{const pr=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid);if(pr&&pr.item){await ignoreItem(pr.item);await rejectProp(pr.id,1)}toast("Dismissed. It won't be suggested again. Undo in Data, Not tracked.",5000);render();break}
     case"unigni":{delete S.ign.items[el.dataset.k];await saveIgn();render();break}
     case"unigno":{delete S.ign.orgs[el.dataset.k];await saveIgn();render();break}
+    case"unignw":{delete(S.ign.words||{})[el.dataset.k];await saveIgn();render();break}
     case"orgign":{const o=S.orgs.find(x=>x.id===(el.dataset.id||S.arg));if(o&&await ask("Stop tracking "+o.name+"? The organization record is removed and people keep its name as plain text.","Don't track")){for(const pp of S.people.filter(x=>x.org===o.id)){pp.org=null;await save("people",pp)}await ignoreOrg(o.name);S.orgs=S.orgs.filter(x=>x.id!==o.id);await del("orgs",o.id);location.hash="#people"}break}
     case"swon":{const d=SWEEP_IDEAS.find(x=>x.id===el.dataset.id);if(d){S.maint.custom.push({id:d.id,title:d.title,why:d.why,filter:d.filter});registerCustomSweeps();await saveMaint()}render();break}
     case"swno":{S.maint.declined[el.dataset.id]=Date.now();await saveMaint();render();break}
@@ -5528,7 +5530,7 @@ function capMapName(n){const c=engCanon(n);if(c!==n)return c;n=String(n||"").tri
 async function capFindEntities(cap,res){
   const F=capFound(cap),has=(L,n)=>L.some(z=>z.name.toLowerCase()===String(n).toLowerCase()),cs=(res&&res.contacts)||[],os=(res&&res.orgs)||[];
   const add=n=>{n=String(n||"").trim();if(!n||engKnown(n)||capMapName(n)!==n||isIgnored(n)||has(F.people,n)||F.people.length>=10)return;const c=cs.find(z=>z.name.toLowerCase()===n.toLowerCase())||{};F.people.push({name:n,org:c.org||"",role:c.role||"",rel:c.rel||"",how:c.how||"",status:"pending"})};
-  const addOrg=(n,type,about)=>{n=String(n||"").trim();if(!n||orgByName(n)||(S.ign&&S.ign.orgs[ignKey(n)])||has(F.orgs,n)||F.orgs.length>=6)return;F.orgs.push({name:n,type:type||"",about:about||"",status:"pending"})};
+  const addOrg=(n,type,about)=>{n=String(n||"").trim();if(!n||orgByName(n)||(S.ign&&S.ign.orgs[ignKey(n)])||isIgnored(n)||has(F.orgs,n)||F.orgs.length>=6)return;F.orgs.push({name:n,type:type||"",about:about||"",status:"pending"})};
   cs.forEach(c=>add(c.name));
   capProps(cap.id).filter(p=>p.status==="pending").forEach(p=>(p.tagPeople||[]).forEach(add));
   os.forEach(o=>addOrg(o.name,o.type,o.about));
@@ -5704,14 +5706,17 @@ async function learnFrom(key,what){if(!key||!S.trust)return;S.trust.learn=S.trus
 S.trust={rules:{},streak:{},declined:{},fixes:[],learn:{},cardOk:0};
 async function loadTrust(){try{const d=await S.db.doc("meta/trust").get();if(d.exists){const x=d.data()||{};S.trust={rules:x.rules||{},streak:x.streak||{},declined:x.declined||{},fixes:x.fixes||[],learn:x.learn||{},cardOk:x.cardOk||0}}}catch(e){}}
 /* ---------- ignored: tracked only so the app stops suggesting them ---------- */
-S.ign={people:{},items:{},orgs:{}};
+S.ign={people:{},items:{},orgs:{},words:{}};
 const ignKey=n=>String(n||"").trim().toLowerCase();
-const isIgnored=n=>!!(S.ign&&S.ign.people[ignKey(n)]);
-async function loadIgn(){try{const d=await S.db.doc("meta/ignored").get();if(d.exists){const x=d.data()||{};S.ign={people:x.people||{},items:x.items||{},orgs:x.orgs||{}}}}catch(e){}}
+/* words: names the owner said are not a name at all (a town, a book, a shop) from the capture sheet's Names I caught; treated like an
+   ignored person everywhere a name is suggested, so the same filters cover both */
+const isIgnored=n=>!!(S.ign&&(S.ign.people[ignKey(n)]||(S.ign.words||{})[ignKey(n)]));
+async function loadIgn(){try{const d=await S.db.doc("meta/ignored").get();if(d.exists){const x=d.data()||{};S.ign={people:x.people||{},items:x.items||{},orgs:x.orgs||{},words:x.words||{}}}}catch(e){}}
 async function saveIgn(){try{await S.db.doc("meta/ignored").set(S.ign)}catch(e){}}
 async function ignorePerson(name){const k=ignKey(name);if(!k)return;S.ign.people[k]={name:String(name).trim(),at:Date.now(),n:((S.ign.people[k]||{}).n||0)+1};await saveIgn();
   for(const p of S.props.filter(x=>x.status==="pending"&&(x.tagPeople||[]).some(n=>ignKey(n)===k))){p.tagPeople=p.tagPeople.filter(n=>ignKey(n)!==k);await save("props",p)}}
 async function ignoreItem(item){const k=nzT(item.text);if(!k)return;S.ign.items[k]={name:String(item.text).slice(0,80),kind:item.kind||"note",at:Date.now()};await saveIgn()}
+async function ignoreWord(name){if(!S.ign.words)S.ign.words={};S.ign.words[ignKey(name)]={name:String(name).trim(),at:Date.now()};await saveIgn()}
 async function ignoreOrg(name){S.ign.orgs[ignKey(name)]={name:String(name).trim(),at:Date.now()};await saveIgn()}
 async function unignorePerson(k){const nm=(S.ign.people[k]||{}).name;delete S.ign.people[k];await saveIgn();for(const pp of S.people.filter(x=>x.ignored&&ignKey(x.name)===k)){delete pp.ignored;await save("people",pp)}}
 /* ---------- collection types: a name plus fields each collection of that type fills in ---------- */
@@ -6287,15 +6292,49 @@ function subscribeDrafts(){if(!S.db)return;
 /* while typing or dictating a long note: the names I can already see in it. People and organizations you have are solid chips;
    a capitalised name I don't know is dashed ("new?"): the AI checks it when the note is read. Local only, no AI call. */
 const HEARD_STOP=new Set("Mon Tue Wed Thu Fri Sat Sun Monday Tuesday Wednesday Thursday Friday Saturday Sunday Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct Nov Dec January February March April June July August September October November December Today Tomorrow Tonight Yesterday Noon Midnight Christmas Easter Thanksgiving".split(" "));
-function heardHtml(t){
+function heardHtml(t,ok){
   let ids=[];try{ids=[...new Set(findPeople(t)||[])].slice(0,6)}catch(_){}
   const ppl=ids.map(id=>S.people.find(p=>p.id===id)).filter(Boolean),orgs=S.orgs.filter(o=>o.name.length>2&&new RegExp("\\b"+reEsc(o.name)+"\\b","i").test(t)).slice(0,4);
   const known=new Set([...ppl.map(p=>p.name.toLowerCase()),...orgs.map(o=>o.name.toLowerCase())]),fresh=[];
   for(const m of String(t).matchAll(/[a-z,;:]\s+([A-Z][a-z]{2,}(?:\s[A-Z][a-z]{2,}){0,2})/g)){
     const n=m[1].split(" ").filter(w=>!HEARD_STOP.has(w)).join(" "),l=n.toLowerCase();
-    if(!n||known.has(l)||fresh.includes(n)||S.people.some(p=>p.name.toLowerCase()===l||p.name.split(/\s+/)[0].toLowerCase()===l)||S.orgs.some(o=>o.name.toLowerCase()===l))continue;fresh.push(n)}
+    if(!n||known.has(l)||fresh.includes(n)||isIgnored(n)||(S.ign&&S.ign.orgs[l])||S.people.some(p=>p.name.toLowerCase()===l||p.name.split(/\s+/)[0].toLowerCase()===l||(p.akas||[]).some(a=>String(a).toLowerCase()===l))||S.orgs.some(o=>o.name.toLowerCase()===l))continue;fresh.push(n)}
   if(!ppl.length&&!orgs.length&&!fresh.length)return"";
-  return`<div class="row heard"><span class="mute dsm">Names I caught</span>${ppl.map(p=>`<span class="chip">👤 ${esc(p.name)}</span>`).join("")}${orgs.map(o=>`<span class="chip">🏢 ${esc(o.name)}</span>`).join("")}${fresh.slice(0,5).map(n=>`<span class="chip heard-new" title="Not in your people or organizations yet. I check when I read the note.">${esc(n)} · new?</span>`).join("")}</div>`}
+  const okd=id=>ok&&ok.has(id)?" ✓":"";
+  return`<div class="row heard"><span class="mute dsm">Names I caught</span>${ppl.map(p=>`<button type="button" class="chip" data-heard="p:${esc(p.id)}" aria-haspopup="menu" title="Tap to confirm or change">👤 ${esc(p.name)}${okd(p.id)}</button>`).join("")}${orgs.map(o=>`<button type="button" class="chip" data-heard="o:${esc(o.id)}" aria-haspopup="menu" title="Tap to confirm">🏢 ${esc(o.name)}${okd(o.id)}</button>`).join("")}${fresh.slice(0,5).map(n=>`<button type="button" class="chip heard-new" data-heard="n:${esc(n)}" aria-haspopup="menu" title="Not in your people or organizations yet. Tap to say who or what it is.">${esc(n)} · new?</button>`).join("")}</div>`}
+/* tapping a Names I caught chip (owner, 2026-12-05: "if I see things that are wrong, I wanna fix it in the moment"). Every choice takes
+   effect now, with Undo, so the reading that follows already knows: a new person or organization is created; "someone I know" keeps the
+   heard spelling as that person's alias (dictation mishears the same name the same way); Don't Track and Not a Name go on the Not tracked
+   list. A known person who is the wrong one is swapped in the text for the right one's full name. */
+function heardPeopleLike(n,not){const ws=String(n).toLowerCase().split(/\s+/).filter(w=>w.length>2);
+  return S.people.filter(p=>!p.isSelf&&!p.ignored&&p.id!==not&&p.name.toLowerCase().split(/\s+/).some(w=>ws.some(x=>w===x||(w.length>3&&x.length>3&&w.slice(0,3)===x.slice(0,3))))).slice(0,4)}
+function heardPicker(n,not){
+  return heardPeopleLike(n,not).map(p=>copt("is:"+p.id,esc(p.name))).join("")+`<input type="search" data-cvin="1" list="heard_dl" placeholder="Someone else…" aria-label="Pick a person"><datalist id="heard_dl">${S.people.filter(p=>!p.isSelf&&!p.ignored&&p.id!==not).map(p=>`<option value="${esc(p.name)}">`).join("")}</datalist>`}
+function heardMenu(el,ctx){const v=el.dataset.heard,k=v[0],id=v.slice(2);
+  const back=(m,fn)=>{ctx.after();toastUndo(m,async()=>{await fn();ctx.after()})};
+  const byName=n=>S.people.find(p=>p.name.toLowerCase()===String(n).trim().toLowerCase());
+  const picked=c=>c.startsWith("is:")?S.people.find(x=>x.id===c.slice(3)):c.startsWith("in:")?byName(c.slice(3)):null;
+  if(k==="n"){const n=id;
+    chipPop(el,copt("np","Add as a New Person")+copt("no","Add as a New Organization")+heardPicker(n)+copt("nn","Not a Name",false,"ink2")+copt("ig","Don’t Track This Person",false,"ink2"),async c=>{
+      if(c==="np"){const pid=await ensureEntity("people",n);back("Added "+n+" to your people.",async()=>{S.people=S.people.filter(x=>x.id!==pid);await del("people",pid)});return}
+      if(c==="no"){const oid=await ensureOrg(n);if(oid)back("Added "+n+" to your organizations.",async()=>{S.orgs=S.orgs.filter(x=>x.id!==oid);await del("orgs",oid)});return}
+      if(c==="nn"){await ignoreWord(n);back(n+" won’t be caught as a name again.",async()=>{delete S.ign.words[ignKey(n)];await saveIgn()});return}
+      if(c==="ig"){await ignorePerson(n);back(n+" won’t be suggested again.",()=>unignorePerson(ignKey(n)));return}
+      const p=picked(c);if(!p){toast("I couldn’t find that person.");return}
+      p.akas=[...(p.akas||[]),n];await save("people",p);
+      back(n+" means "+p.name+" from now on.",async()=>{p.akas=(p.akas||[]).filter(a=>a!==n);await save("people",p)})});return}
+  if(k==="o"){const o=S.orgs.find(x=>x.id===id);if(!o)return;
+    chipPop(el,copt("ok","Yes, "+esc(o.name),ctx.ok.has(id)),c=>{if(c==="ok"){ctx.ok.add(id);ctx.after()}});return}
+  const p=S.people.find(x=>x.id===id);if(!p)return;
+  chipPop(el,copt("ok","Yes, "+esc(p.name),ctx.ok.has(id))+heardPicker(p.name,id),c=>{
+    if(c==="ok"){ctx.ok.add(id);ctx.after();return}
+    const q=picked(c);if(!q){toast("I couldn’t find that person.");return}
+    /* the words in the note that matched the wrong person, longest first, replaced by the right person's full name */
+    const was=ctx.ta.value,terms=[p.name,...(p.akas||[]),...nicksOf(p),p.preferred,pFirst(p)].filter(x=>x&&x.length>1).sort((a,b)=>b.length-a.length);
+    let done=false;for(const w of terms){const re=new RegExp("(^|[^A-Za-z])("+reEsc(w)+")(?![A-Za-z])","i");if(re.test(was)){ctx.ta.value=was.replace(re,(m,pre)=>pre+q.name);done=true;break}}
+    if(!done){toast("I couldn’t find "+p.name+" in the text. Edit the name there.");return}
+    ctx.ok.add(q.id);ctx.ta.dispatchEvent(new Event("input"));
+    toastUndo("Changed to "+q.name+".",()=>{ctx.ta.value=was;ctx.ta.dispatchEvent(new Event("input"))})})}
 const recentBtn=()=>(S.caps||[]).some(k=>capProps(k.id).length)?`<button type="button" class="lnk" data-act="recentcaps">History</button>`:"";
 function draftBtn(cur){const n=draftsAll().filter(d=>d.id!==cur).length;return n?`<button type="button" id="cap_dr" class="lnk" data-act="drafts">Drafts <span class="n">${n}</span></button>`:`<span id="cap_dr"></span>`}
 /* hand a capture to the Inbox: exactly what Save and Process (raw: Save Only) did before drafts existed */
@@ -6351,7 +6390,7 @@ function openNew(kind,day,draftId){
   const flip=(id,set)=>{const b=g(id);b.onclick=()=>{const v=b.getAttribute("aria-checked")!=="true";b.setAttribute("aria-checked",String(v));set(v)}};
   flip("cap_fmt",v=>{S.maint.capFmt=v;saveMaint()});
   flip("cap_ent",v=>{S.maint.capEnter=v;saveMaint();refresh();ta.focus()});
-  const ta=g("cap_t"),ui=S.capUi={rec:false,dictated:!!D.dictated,ta,files:(D.files||[]).slice(),when:D.when||null};
+  const ta=g("cap_t"),ui=S.capUi={rec:false,dictated:!!D.dictated,ta,files:(D.files||[]).slice(),when:D.when||null,ok:new Set()};
   /* autosave: the device copy right away, the account copy after a short pause */
   let tl=null,tr=null,saved=false;
   const sync=()=>{D.text=ta.value;D.pill=pill;if(ui.when)D.when=ui.when;else delete D.when;D.day=g("n_d").value||d0;D.dictated=ui.dictated;D.files=ui.files.slice()};
@@ -6374,9 +6413,10 @@ function openNew(kind,day,draftId){
     /* the quick-add preview, when the parser decides: a short entry, and no AI reading it (a type picked, or no AI here) */
     clearTimeout(ui.pvT);ui.pvT=setTimeout(()=>{const pv=g("cap_pv");if(!pv)return;const on=t.trim()&&!jr&&!(S.sample&&pill==="auto");if(!t.trim())ui.when=null;
       pv._toggle=v=>{ui.when=ui.when===v?null:v;refresh();autosave();ta.focus()};
-      pv.innerHTML=on?qaPreviewHtml(t,pill==="auto"?undefined:pill,D.sphereSet&&D.sphere||undefined,ui.when||undefined,g("n_d").value||d0):(t.trim()&&(jr||(S.sample&&pill==="auto"))?heardHtml(t):"")},120)};
+      pv.innerHTML=on?qaPreviewHtml(t,pill==="auto"?undefined:pill,D.sphereSet&&D.sphere||undefined,ui.when||undefined,g("n_d").value||d0):(t.trim()&&(jr||(S.sample&&pill==="auto"))?heardHtml(t,ui.ok):"")},120)};
   if(D.text){ta.value=D.text;saved=true}
   refresh();
+  g("cap_pv").addEventListener("click",e=>{const b=e.target.closest("[data-heard]");if(b)heardMenu(b,{ta,ok:ui.ok,after:refresh})});
   ta.addEventListener("input",()=>{refresh();autosave()});
   g("n_d").onchange=()=>{autosave();refresh()};
   g("cap_p").onclick=e=>{const b=e.target.closest("button[data-p]");if(!b)return;pill=b.dataset.p;[...g("cap_p").children].forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-checked",String(x===b))});refresh();autosave();ta.focus()};

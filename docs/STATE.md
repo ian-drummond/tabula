@@ -4,6 +4,11 @@ The one living status file. Rewrite at the end of every session that changes cod
 ## Where we are
 - Product: see docs/PRODUCT.md. Version: read it from `package.json`. Details of every feature are in `docs/decisions.md`
   and `docs/DESIGN.md`; this file only says what is new and what is open.
+- **Built 2026-12-05, newest (owner: let me fix detected names before saving):** the Names I caught chips on the capture sheet are
+  buttons. A "new?" name: Add as a New Person or Organization, pick a similar or any person (saved as their alias), Not a Name, Don't
+  Track. A known person: Yes (✓) or someone else (the name is swapped in the text). Each acts at once with Undo; Not a Name is restorable
+  in Data › Not tracked. Checked in demo mode on an emulated iPhone 13 and at 1440×900. Not checked: a real iPhone (datalist, keyboard
+  over the menu), the real AI's use of a new alias.
 - **Changed 2026-12-05 (owner: finish the rename):** exports no longer say Tabula: the backup file's label is `second-thoughts-backup` and Markdown headers use `second-thoughts:`. Older backups still import. No visible "Tabula" is left in the app; the deliberate internal leftovers are listed in `docs/decisions.md`.
 - **Fixed 2026-12-05 (owner: clicking an event opened an empty page saying "Tag not found"):** since the tag pages went in
   (2026-12-02), a person's or an event's full page was sent to the tag page. Both open again. Checked in demo mode.
