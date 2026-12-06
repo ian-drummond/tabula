@@ -94,6 +94,13 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
     range's days; the day in quiet grey, the accent only for today; hidden when there are none), Tasks, Notes. The Tasks block's head shows the priorities meter ("0 of 3
     priorities"; the cap is in Settings › Planning…).
   Never add panels above the content; new kinds of attention become chips in the banner.
+- **Start the Day** (`#morning`, the morning review; plan `docs/product/plan-morning-review.md`) is a hub, not a part of Today:
+  a quiet line (date, the day in one line, the sweep), then grouped boxes: Today, Due today, **New to bring in** (always shown;
+  one row per proposal, title over one quiet line, ✓ and ✕ as a matching pair, grouped Events, Tasks, Notes, Other; editing stays
+  in the Inbox), Top N for today (numbered accent circles, suggestions as outlined chips), Intention (one borderless line), Reflect
+  (one prompt open with its text box, the rest one line each with a chevron), and one filled button, Start the Day. Desktop has two
+  columns; a phone stacks them as see, bring in, choose, reflect. Which sections show is in Settings › Planning…. Today offers it
+  as an attention tile in the morning. Close the Day will be the same page's evening mode (owner chose one review page, two modes).
 - **Phone**: see the Phone chapter below.
 
 ## Phone

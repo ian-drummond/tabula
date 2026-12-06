@@ -9,7 +9,7 @@
   Appearance (theme, text size …) stays per device on purpose, like a phone's own display settings.
 */
 
-export const SYNCED_KEYS = ["bj_prio_cap", "bj_inbox_seen", "bj_dash", "bj_tglook_ok", "bj_swipe_cfg", "bj_done"] as const;
+export const SYNCED_KEYS = ["bj_prio_cap", "bj_inbox_seen", "bj_dash", "bj_tglook_ok", "bj_swipe_cfg", "bj_done", "bj_reflect", "bj_review"] as const;
 export type PrefKey = (typeof SYNCED_KEYS)[number];
 export type Prefs = { v: Record<string, string | null>; t: Record<string, number> };
 

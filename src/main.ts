@@ -47,6 +47,7 @@ import * as sensitive from "./sensitive";
 import * as calMatch from "./calMatch";
 import * as doneTasks from "./doneTasks";
 import * as personDupes from "./personDupes";
+import * as morning from "./morning";
 import * as keyDates from "./keyDates";
 import { installGestures } from "./gestures";
 import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
@@ -105,6 +106,10 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaCalMatch: unknown }).tabulaCalMatch = calMatch;
 // relationships between people, households and the suggestions that fill them in (src/ties.ts)
 (window as unknown as { tabulaTies: unknown }).tabulaTies = ties;
+// the morning review: reflection prompts and the summary line; open() is what the morning notification calls (src/morning.ts)
+(window as unknown as { tabulaMorning: unknown }).tabulaMorning = morning;
+// a tap on the morning notification opens /?open=morning-review: turn it into #morning before the app reads the address
+morning.takeOpenParam();
 // updates to records the owner has, read from what notes say (src/updates.ts)
 (window as unknown as { tabulaUpdates: unknown }).tabulaUpdates = updates;
 // birthdays, anniversaries and other key dates on people, and the upcoming ones Today shows (src/keyDates.ts)
