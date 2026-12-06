@@ -48,7 +48,8 @@ Deno.serve(async (req) => {
 /* Photos shared from the Photos app: { images: [{ data: base64 JPEG, taken?: ISO date }] }, already made small by the Shortcut
    (Resize Image). Each is stored in the private images bucket and gets an image record with `place: "ask"`: the app asks
    which event or item it belongs to the next time it opens, suggesting what is on the day it was taken. The app reads the
-   photo's own EXIF date when `taken` is missing. */
+   photo's own EXIF date when `taken` is missing. With `import: true` (a Shortcut sending a month of photos, one request
+   each) they wait in the Inbox's Photos to sort review instead, which keeps the best one or two of each day or event. */
 const MAX_PHOTOS = 20, MAX_BYTES = 2_000_000;
 // deno-lint-ignore no-explicit-any
 async function photos(admin: any, owner: string, body: any) {
@@ -72,7 +73,7 @@ async function photos(admin: any, owner: string, body: any) {
     const now = Date.now(), id = "im-" + crypto.randomUUID().slice(0, 8);
     const taken = typeof o.taken === "string" && /^\d{4}-\d{2}-\d{2}/.test(o.taken) ? o.taken.slice(0, 25) : undefined;
     const data: Record<string, unknown> = { id, aid, parent: "", src: String(body.source || "Shared from iPhone").slice(0, 60), name: "", desc: "",
-      people: [], w: 0, h: 0, at: new Date(now).toISOString().slice(0, 16), created: now, place: "ask", batch, ...(taken ? { taken } : {}), ...(note ? { note } : {}) };
+      people: [], w: 0, h: 0, at: new Date(now).toISOString().slice(0, 16), created: now, place: "ask", batch, bytes: bytes.length, ...(png ? { png: true } : {}), ...(body.import ? { imp: true } : {}), ...(taken ? { taken } : {}), ...(note ? { note } : {}) };
     const { error } = await admin.from("records").insert({ owner, coll: "imgs", id, data });
     if (error) return json({ error: "could not save an image record", saved: n }, 500);
     n++;

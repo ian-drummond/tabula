@@ -29,6 +29,7 @@ import { setPref, EVENT as PREFS_EVENT } from "./prefs";
 installTapFeedback();
 import * as inbound from "./inbound";
 import * as exif from "./exif";
+import * as photoPick from "./photoPick";
 import { installGestures } from "./gestures";
 import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 
@@ -61,6 +62,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 
 // capture from outside the app: the forwarding address, forwarded email as capture text, and /?capture links (src/inbound.ts)
 (window as unknown as { tabulaInbound: unknown }).tabulaInbound = { ...inbound, ...exif };
+// picking from a pile of imported photos: by day or event, the best one or two (src/photoPick.ts)
+(window as unknown as { tabulaPhotoPick: unknown }).tabulaPhotoPick = photoPick;
 
 // sheets close by dragging down, the left edge goes back, Today, Month and Year swipe (src/gestures.ts)
 installGestures();

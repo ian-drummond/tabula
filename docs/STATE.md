@@ -2,7 +2,18 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
-- **Built 2026-12-06, newest (owner: "share images directly to events and other objects… directly from photos… resize much
+- **Built 2026-12-06, newest (owner: "look at all my photos from the last month and pull in one shot per event or per day… ways
+  to tell it what to do or review the photos… which events… which people"):** **Photos to sort**, a review sheet for a pile of
+  photos. Two ways in: Data › **Import from Photos…** (the phone's photo picker; only kept photos are uploaded, at 1280 px), or a
+  Shortcut that finds a month of photos and sends them to `capture-in` with `import: true` (they wait in the Inbox under Photos to
+  sort). The sheet groups by day or by the event each was taken during, keeps One a Day, One per Event, Two a Day or All (best =
+  most detailed non-screenshot, two spread an hour apart), Skip screenshots, Only days with events; tap a photo to keep or drop it;
+  each group goes to its event or Just the day, with Find for any item or person to tag. Add keeps the picks and removes the rest
+  (after a confirm). Logic in `src/photoPick.ts` (tested). Checked in demo mode on an emulated iPhone 13: a seeded Shortcut pile
+  (7 photos, two days: grouped, rules, Find, a person tag, Add attached two to Coffee with Sam and removed four) and the picker with
+  four real JPEGs with EXIF dates. Not checked: the iPhone picker's EXIF on a real phone (if Safari strips the date, photos group
+  under the day picked), a real Shortcut run of hundreds of photos.
+- **Built 2026-12-06 (owner: "share images directly to events and other objects… directly from photos… resize much
   smaller"):** a second Shortcut sends photos from the Photos app, resized to 1280 px JPEG, to `capture-in`, which stores them
   with `place: "ask"`. When the app opens, a **Shared photos** sheet shows them by the day they were taken, suggests that day's
   events, tasks and notes, and has Find for any item or person; a tap attaches them (or tags the person), with Undo; Keep in Images
