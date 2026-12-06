@@ -110,6 +110,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   them only through `tieSave`, `tieDrop`, `hhJoin`, `hhLeave` and `hhStart`, with `relSnap`/`relRestore` for Undo. Ending a relationship
   sets `end` and `endWhy`; never delete a tie because it ended. A change read from text goes through `changeFrom` and `resolveChange`.
   The owner's own relationship to someone stays in `rels`. Any code that merges or removes people must carry their ties and household.
+- Whether someone is family comes only from `TI.familyTiers` (people, ties, today): never test `rels` for family words yourself. A
+  person's `fam` (immediate, extended, none) is the owner's override. Dates in edit mode use `odInput` (the calendar picker), never a
+  bare date, month or number input.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process
