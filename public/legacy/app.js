@@ -515,7 +515,9 @@ function expHtml(it,o){
     const noteR=d?`<div class="xnote mkd${longN&&!openN?" xclamp":""}">${inlineImgs(mdRender(it,d),1)}</div>${longN?`<button type="button" class="lnk xmorel" data-act="moretxt" data-id="${id}" aria-expanded="${openN}">${openN?"Less":"More"}</button>`:""}`:"";
     const thumbs=ms.length?`<div class="kst xthumbs">${ms.map(m=>`<div class="kth${kI&&kI.id===m.id?" key":""}"><img src="${esc(imgSrc(m))}" alt="${esc(m.desc||"")}" draggable="false" data-act="imgview" data-iid="${esc(m.id)}" title="${esc(m.desc||"Open the image")}"></div>`).join("")}</div>`:"";
     const filesR=fs.length?`<div class="xfiles">${fs.map(f=>`<a class="ch" href="${esc(fileHref(f))}" target="_blank" rel="noopener" data-aid="${esc(f.aid||"")}">${ic("clip")}${esc(f.name)}</a>`).join("")}</div>`:"";
-    const notesH=o.panel||!(noteR||thumbs||filesR)?"":`<div class="xs">${xh(k==="document"?"Saved text":"Notes")}<div class="xg xgv">${keyHero(it)}${noteR}${thumbs}${filesR}</div></div>`;
+    /* a task whose notes are a list of separate things offers to become one task per line */
+    const spl=splitList(it),splitR=spl?`<button type="button" class="lnk xsplit" data-act="splittask" data-id="${id}">Split into ${spl.items.length} Tasks</button>`:"";
+    const notesH=o.panel||!(noteR||thumbs||filesR)?"":`<div class="xs">${xh(k==="document"?"Saved text":"Notes")}<div class="xg xgv">${keyHero(it)}${noteR}${splitR}${thumbs}${filesR}</div></div>`;
     /* When */
     const ct=isEv?cleanTitle(it):null,late=k==="task"&&isOpen(it)&&!!it.due&&tday(it)<today();
     const relD=s=>{const r=rel(s);return r?` <span class="mute dsm">${esc(r)}</span>`:""};
@@ -1245,8 +1247,11 @@ async function addQuick(txt,date,sphereOverride,preset,hint){
    uses (smartParse): kind, title, day or period, time, length, sphere, #tags, @people. A task with no date gets one-tap date
    chips (Today, Tomorrow, This Week, Next Week, Someday); the one picked is sent with the add as a hint. */
 const QA_WHEN=[["today","Today"],["tomorrow","Tomorrow"],["week","This Week"],["next","Next Week"],["someday","Someday"]];
-function qaPreviewHtml(text,preset,sphere,hint,base){
+function qaPreviewHtml(text,preset,sphere,hint,base,bare){
   const t=String(text||"").trim();if(!t)return"";
+  /* a list becomes one item per line (captureToInbox): one chip line each, the When taps once at the end */
+  if(!bare&&preset!=="note"){const L=TT.listItems(t);if(L){const one=qaPreviewHtml(L.items[0],preset,sphere,hint,base),taps=(one.match(/<span class="pvtaps"[\s\S]*$/)||[""])[0];
+    return`<div class="pvlist mute dsm">${L.items.length} separate ${preset==="task"?"tasks":preset==="event"?"events":"items"}, one per line</div>`+L.items.map(x=>`<div class="pvrow">${qaPreviewHtml(x,preset,sphere,hint,base,1)}</div>`).join("")+taps}}
   let p,raw;try{p=smartParse(t,preset,hint);raw=hint?smartParse(t,preset):p}catch{return""}
   const ch=(l,cls,tip)=>`<span class="chip${cls?" "+cls:""}"${tip?` title="${esc(tip)}"`:""}>${l}</span>`;
   const b=base||today(),title=String(p.text||"");
@@ -1265,7 +1270,7 @@ function qaPreviewHtml(text,preset,sphere,hint,base){
   if(p.star)out.push(ch(ic("bang")+"Priority"));
   /* no hint yet: the day it would land on shows as picked */
   const dflt=!hint?(b===today()?"today":b===addDays(today(),1)?"tomorrow":""):hint;
-  return out.join("")+(taps?`<span class="pvtaps" role="group" aria-label="When">${QA_WHEN.map(([v,l])=>`<button type="button" class="chip${dflt===v?" chip-acc":""}" data-qaw="${v}" aria-pressed="${hint===v}">${l}</button>`).join("")}</span>`:"");
+  return out.join("")+(taps&&!bare?`<span class="pvtaps" role="group" aria-label="When">${QA_WHEN.map(([v,l])=>`<button type="button" class="chip${dflt===v?" chip-acc":""}" data-qaw="${v}" aria-pressed="${hint===v}">${l}</button>`).join("")}</span>`:"");
 }
 /* the preview line under a .qa box: made on first input, kept as the box's next sibling */
 function qaPaint(inp){const q=inp.closest(".quick");if(!q||!document.contains(inp))return;let pv=q.nextElementSibling;
@@ -1343,21 +1348,28 @@ function eventRefFor(text){
 async function captureToInbox(text,day,sphere,dictated,preset,files,hint){
   const raw0=text;if(capFmtOn()&&S.sample){toast("Formatting and saving…",4000);text=await formatLight(text)}
   const c=await saveCapture(raw0,{type:"quick",src:{name:"Quick add",loc:dictated?"dictated":"typed"},day});if(c&&(files&&files.length||text!==raw0)){if(files&&files.length)c.files=files;if(text!==raw0)c.formatted=text;await save("caps",c)}
-  const p=smartParse(text,preset,hint),base=day||today();
-  const item={kind:p.kind,text:p.text,sphere:sphere||p.sphere||(guessSphere({title:text})||{}).sphere||DEFAULT_SPHERE,star:p.star||undefined,date:base,created:Date.now(),history:[],src:{name:"Quick add"}};
+  /* a list ("Two tasks:\n- Send the photos to Lisa\n- Send the photos to the band") is one item per line, not one item with the
+     list in its body (owner, 2026-12-06; src/titles.ts listItems). A note keeps its list. */
+  const L=preset!=="note"?TT.listItems(text):null,parts=L?L.items:[text],base=day||today(),props=[];let newPpl=0;
+  for(const part of parts){
+  const p=smartParse(part,preset,hint);
+  const item={kind:p.kind,text:p.text,sphere:sphere||p.sphere||(guessSphere({title:part})||{}).sphere||DEFAULT_SPHERE,star:p.star||undefined,date:base,created:Date.now(),history:[],src:{name:"Quick add"}};
   /* a long quick line keeps a short title and its full wording in the body; the AI's reading, when it runs, gives a better title */
   {const st=TT.splitTitle(item.text,"");if(st.changed){item.text=st.text;item.detail=st.detail}}
-  if(c&&!c.title){c.title=item.text;c.titleAuto=true;await save("caps",c)}
+  /* a lead that says something ("For the AC/DC show:") stays with each item; "Two tasks:" only announced the list */
+  if(L&&!L.generic&&L.lead)item.detail=(item.detail?item.detail+"\n\n":"")+L.lead;
   if(p.kind==="task"){Object.assign(item,parsedDue(p,base));if(item.dueKind==="month")item.monthly=true;if(p.minutes)item.minutes=p.minutes;item.logged=base;if(p.list)item.list=p.list;if(p.list==="someday")item.due=null}
   else if(p.kind==="event"){item.date=p.when.date||base;if(p.when.time)item.time=p.when.time;item.etype=guessEtype(item);item.etypeAuto=true}
   else if(p.when.date)item.date=p.when.date;
   if(p.fuzzy&&item.kind!=="task"){item.date=p.fuzzy.date;item.datePrec=p.fuzzy.prec;item.dateText=p.fuzzy.label;if(p.fuzzy.approx)item.dateApprox=true}
   Object.keys(item).forEach(k=>item[k]===undefined&&delete item[k]);
-  const prop=await addProp({kind:"add",date:item.date,src:{name:"Quick add",loc:dictated?"dictated":"typed"},capture:c&&c.id,original:raw0,guessKind:p.kind,ruleKey:"quick:"+p.kind,item,tagPeople:[...p.people.map(pfull),...p.unknown.filter(n=>!isIgnored(n))],tagColls:p.colls.map(cname),...(p.kind!=="event"?(()=>{const r=eventRefFor(p.text);return r?(r.event?{linkEvents:[r.event.id]}:{eventOffer:{title:r.phrase}}):{}})():{}),reason:"I read this as "+(p.kind==="event"?"an event":"a "+p.kind)+" because "+p.why+"."});
-  S.inboxTab="New";S.inboxFocus=prop.id;
-  const worthAi=S.sample&&c&&!preset,newPpl=p.unknown.filter(n=>!isIgnored(n)).length;
+  props.push(await addProp({kind:"add",date:item.date,src:{name:"Quick add",loc:dictated?"dictated":"typed"},capture:c&&c.id,original:raw0,guessKind:p.kind,ruleKey:"quick:"+p.kind,item,tagPeople:[...p.people.map(pfull),...p.unknown.filter(n=>!isIgnored(n))],tagColls:p.colls.map(cname),...(p.kind!=="event"?(()=>{const r=eventRefFor(p.text);return r?(r.event?{linkEvents:[r.event.id]}:{eventOffer:{title:r.phrase}}):{}})():{}),reason:"I read this as "+(p.kind==="event"?"an event":"a "+p.kind)+" because "+p.why+"."+(L?" It is one of "+L.items.length+" lines in a list, so each line is its own item.":"")}));
+  newPpl+=p.unknown.filter(n=>!isIgnored(n)).length}
+  if(c&&!c.title){c.title=L?(L.lead||props[0].item.text):props[0].item.text;c.titleAuto=true;await save("caps",c)}
+  S.inboxTab="New";S.inboxFocus=props[0].id;
+  const worthAi=S.sample&&c&&!preset;
   /* you picked the type yourself: no reading needed, so it is added at once (with Undo) unless it names someone new */
-  if(!worthAi&&preset&&directOn()&&!newPpl){await acceptProp(prop.id,1,{auto:true});addedToast([prop.id]);render();return}
+  if(!worthAi&&preset&&directOn()&&!newPpl){for(const pr of props)await acceptProp(pr.id,1,{auto:true});addedToast(props.map(pr=>pr.id));render();return}
   if(worthAi)toast("Reading it…",8000);
   else toastGo("Saved to your Inbox for review.","Review",()=>{S.inboxFocus=prop.id;location.hash="#review"},12000);
   render();
@@ -1366,7 +1378,7 @@ async function captureToInbox(text,day,sphere,dictated,preset,files,hint){
 /* "Added: Call the plumber" with Undo and Edit, after something went straight in */
 function addedToast(pids){const ps=pids.map(id=>S.props.find(x=>x.id===id)).filter(Boolean),its=ps.map(p=>itemById(p.createdId)).filter(Boolean);if(!its.length)return;
   const one=its[0],where=one.kind==="task"?(tday(one)===today()?" to Today":" for "+shortDate(tday(one))):one.kind==="event"?" on "+shortDate(one.date):"";
-  const m=its.length===1?"Added "+(one.kind==="note"?"a note":"a"+(one.kind==="event"?"n event":" task"))+where+": "+String(one.text).slice(0,60):"Added "+its.length+" items";
+  const m=its.length===1?"Added "+(one.kind==="note"?"a note":"a"+(one.kind==="event"?"n event":" task"))+where+": "+String(one.text).slice(0,60):its.every(x=>x.kind===one.kind)?"Added "+its.length+" "+(one.kind==="event"?"events":one.kind==="note"?"notes":"tasks")+(its.every(x=>(x.kind==="task"?tday(x):x.date)===(one.kind==="task"?tday(one):one.date))?where:"")+": "+its.map(x=>String(x.text).slice(0,40)).join(" · ").slice(0,110):"Added "+its.length+" items";
   toastUndo(m,async()=>{for(const p of ps)await undoAuto(p.id,1);toast("Undone.")},()=>openItem(one.id))}
 /* Everything in a capture was added without asking (auto-confirm), so the From your note card does not open: list what was made,
    so nothing has to be hunted for (owner, 2026-12-03 and 2026-12-05). Done is the one primary button; Undo All is a text link. */
@@ -1412,6 +1424,10 @@ async function reviseCapture(capId,fix,o){
   if(jr&&note0&&cap.titleAuto&&res.title&&!fix){note0.text=res.title.slice(0,100);cap.title=note0.text;delete cap.titleAuto;await saveItem(note0)}
   /* a quick capture is listed in Captures by the AI's title too, not by its first words */
   if(!jr&&res.title&&!fix&&(!cap.title||cap.titleAuto)){cap.title=res.title.slice(0,100);delete cap.titleAuto}
+  /* a list is one item per line: when the reading folds lines together ("Two tasks:" as one task), the line-by-line reading
+     made first stands in for it (owner, 2026-12-06; src/titles.ts listItems) */
+  if(!jr&&!fix){const L=TT.listItems(cap.formatted||cap.text),outs=(res.outputs||[]).filter(Boolean);
+    if(L&&outs.length<L.items.length&&old.length>=L.items.length){if(L.lead)cap.title=L.lead;res.outputs=old.map(p=>({kind:p.item.kind,text:p.item.text,detail:p.item.detail||"",date:p.item.date||null,due:p.item.due||null,list:p.item.list||"",time:p.item.time||"",people:p.tagPeople||[],collections:p.tagColls||[],confidence:0.85}))}}
   capPrepare(res);
   const keepFocus=old.find(p=>p.id===S.inboxFocus);
   for(const p of old){S.props=S.props.filter(x=>x.id!==p.id);await del("props",p.id)}
@@ -3256,6 +3272,23 @@ const MONTHS_L=["January","February","March","April","May","June","July","August
 function monthLog(d){const[y,m]=String(d).split("-").map(Number);return MONTHS_L[m-1]+(y!==pd(today()).getFullYear()?" "+y:"")+" log"}
 function ask(msg,ok){return new Promise(res=>{let b=document.getElementById("ask");if(b)b.remove();b=document.createElement("div");b.id="ask";b.className="askbar";b.innerHTML=`<div style="margin-bottom:8px">${esc(msg)}</div><div class="row"><button class="pri" id="ask_ok">${ok||"OK"}</button><button id="ask_no">Cancel</button></div>`;document.body.appendChild(b);const done=v=>{b.remove();res(v)};b.querySelector("#ask_ok").onclick=()=>done(true);b.querySelector("#ask_no").onclick=()=>done(false)})}
 function askText(msg,val){return new Promise(res=>{let b=document.getElementById("ask");if(b)b.remove();b=document.createElement("div");b.id="ask";b.className="askbar";b.innerHTML=`<div style="margin-bottom:6px">${esc(msg)}</div><input id="ask_in" value="${esc(val||"")}" style="width:100%;margin-bottom:8px"><div class="row"><button class="pri" id="ask_ok">Save</button><button id="ask_no">Cancel</button></div>`;document.body.appendChild(b);const i=b.querySelector("#ask_in");i.focus();i.select();const done=v=>{b.remove();res(v)};b.querySelector("#ask_ok").onclick=()=>done(i.value);b.querySelector("#ask_no").onclick=()=>done(null);i.onkeydown=e=>{if(e.key==="Enter")done(i.value)}})}
+/* a task whose body is a list ("Two tasks:\n- Send the photos to Lisa\n- Send the photos to the band") becomes one task per line,
+   keeping its sphere, list, due day, tags and links; each names only the people its own line names. The old task is archived;
+   Undo puts it back (owner, 2026-12-06; src/titles.ts listItems) */
+const splitList=x=>x&&x.kind==="task"&&isOpen(x)?TT.listItems(x.detail):null;
+async function splitTask(x){const L=splitList(x);if(!L)return;const made=[];
+  for(const line of L.items){const p=smartParse(line,"task"),base=x.date||today();
+    const it={id:uid("i"),kind:"task",status:"open",text:p.text,sphere:x.sphere,people:findPeople(line),events:(x.events||[]).slice(),related:(x.related||[]).slice(),colls:[...new Set([...(x.colls||[]),...p.colls])],date:base,created:Date.now(),src:x.src||{name:"Split"},history:[],star:x.star||p.star||undefined};
+    {const st=TT.splitTitle(it.text,"");if(st.changed){it.text=st.text;it.detail=st.detail}}
+    if(!L.generic&&L.lead)it.detail=(it.detail?it.detail+"\n\n":"")+L.lead;
+    if(p.when.date||p.period)Object.assign(it,parsedDue(p,base));else{it.due=x.due;if(x.dueKind)it.dueKind=x.dueKind}
+    ["list","monthly","logged","minutes","parent"].forEach(k=>{if(x[k]!=null&&it[k]==null)it[k]=x[k]});
+    if(p.minutes)it.minutes=p.minutes;
+    Object.keys(it).forEach(k=>it[k]===undefined&&delete it[k]);
+    await saveItem(it);made.push(it)}
+  x.archivedAt=Date.now();delete S.expanded[x.id];if(S.sel===x.id)S.sel=made[0].id;await saveItem(x);
+  toastUndo("Split into "+made.length+" tasks: "+made.map(i=>i.text).join(" · ").slice(0,90),async()=>{for(const i of made){S.items=S.items.filter(y=>y.id!==i.id);await del("items",i.id)}S._m=null;delete x.archivedAt;await saveItem(x);if(made.some(i=>S.sel===i.id))S.sel=x.id;render()},()=>openItem(made[0].id));
+  render()}
 const ARCH_MSG="Archived items are kept for 30 days, then deleted for good. You can restore them from Archived in the sidebar.";
 async function archiveItem(it){it.archivedAt=Date.now();delete S.expanded[it.id];if(S.sel===it.id)S.sel=null;await saveItem(it);toastUndo("Archived (kept 30 days).",async()=>{delete it.archivedAt;await saveItem(it)});render()}
 async function archiveEnt(c,x){x.archivedAt=Date.now();upsertLocal(c,x);await save(c,x);toast("Archived. Restore it from Archived in the sidebar.",4000);render()}
@@ -4725,7 +4758,7 @@ function closePanel(){S.panel=null;paintInsp(true)}
 function itemMenu(x){const id=esc(x.id),open=isOpen(x);
   return`<span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">
    ${x.kind==="task"&&!isDocView()?`<button data-act="openfull" data-id="${id}" role="menuitem">Open Full Page<kbd>⌘↩</kbd></button>`:""}
-   ${x.kind==="note"&&S.sample&&String(x.detail||"").trim()?`<button data-act="procnote" data-id="${id}" role="menuitem">${derivedFrom(x).length||(noteCap(x)&&capProc(noteCap(x)).status==="ok")?"Process Again":"Process This Note"}</button>`:""}${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${JOINABLE.includes(x.kind)?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}
+   ${x.kind==="note"&&S.sample&&String(x.detail||"").trim()?`<button data-act="procnote" data-id="${id}" role="menuitem">${derivedFrom(x).length||(noteCap(x)&&capProc(noteCap(x)).status==="ok")?"Process Again":"Process This Note"}</button>`:""}${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${splitList(x)?`<button data-act="splittask" data-id="${id}" role="menuitem">Split into ${splitList(x).items.length} Tasks</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${JOINABLE.includes(x.kind)?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}
    ${JOINABLE.includes(x.kind)?JOINABLE.filter(k=>k!==x.kind).map(k=>`<button data-act="conv" data-id="${id}" data-v="${k}" role="menuitem">Convert to ${kindWord(k)}</button>`).join(""):""}
    ${x.sensitive?"":`<button data-act="pin" data-k="item" data-id="${id}" role="menuitem">${pinOf("item",x.id)?"Unpin from Sidebar":"Pin to Sidebar"}</button>`}
    <button data-act="sens" data-id="${id}" role="menuitem">${x.sensitive?"Not Sensitive":"Mark as Sensitive"}</button>
@@ -5178,6 +5211,7 @@ document.addEventListener("click",async e=>{
     case"mlink":{const x=itemById(el.dataset.id);if(x)openMergePick(x);break}
     case"tgunfile":{const x=itemById(el.dataset.id);if(x){const snap=JSON.parse(JSON.stringify(x));await tagUnfile(x,el.dataset.t);toastUndo("Removed the tag.",async()=>{upsertLocal("items",snap);await save("items",snap);render()});render()}break}
     case"conv":{const x=itemById(el.dataset.id);if(x)await convertItems([x],el.dataset.v);break}
+    case"splittask":{const x=itemById(el.dataset.id);if(x)await splitTask(x);break}
     case"cropphoto":cropModal(el.dataset.id);break;
     case"imgprofile":{const m=S.imgs.find(x=>x.id===el.dataset.iid),p=S.people.find(x=>x.id===el.dataset.eid);if(m&&p){p.photoImg=m.id;if(!m.people.includes(p.id)){m.people.push(p.id);upsertLocal("imgs",m);await save("imgs",m)}upsertLocal("people",p);await save("people",p);toast(p.name+": profile photo set");paintContent()}break}
     case"imgrm":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m&&await ask("Remove this image? It will be deleted for good.","Remove")){S.imgs=S.imgs.filter(x=>x.id!==m.id);S.people.filter(p=>p.photoImg===m.id).forEach(p=>{delete p.photoImg;save("people",p)});await del("imgs",m.id);try{S.assets&&S.assets.delete&&S.assets.delete(m.aid)}catch(x){}paintContent()}break}
@@ -6448,7 +6482,7 @@ const ENG_GUIDE={
   import:`This is imported journal text or notes. Split text that covers several days, topics or to-dos into separate outputs; every meaningful passage becomes exactly one output (a note unless it is clearly a task or an event). "text" = a short descriptive title for the passage (see the title rule); "detail" = the whole passage VERBATIM. Omit nothing meaningful. Infer each output's day from the text (dates, weekdays, "last week" relative to context); use null when it can't be determined.`};
 ENG_GUIDE.evernote=ENG_GUIDE.import;
 ENG_GUIDE.email="This is one email the owner received. Be strict. Create a task only when the owner must do something or reply (list \"next\"), or when someone owes the owner something (list \"waiting\", text \"Name to ...\", \"who\" = that name). Create an event only for a meeting, appointment or deadline with a stated date. Skip newsletters, receipts, notifications, marketing, automated messages and anything that needs no action: return an empty outputs list. Never create a note. At most 3 outputs.";
-ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. A task is something to DO, even when it mentions an event: \"Edit photos from the holiday pops show\" is a task about an event, never the event itself. An event is something that happens at a time. If a task or note refers to a specific event, put that event's id from the existing events list in \"events\"; if it names a specific event that is not in the list, set \"mentionsEvent\" to the event's name. Put everything relevant that the text says about an output into its \"detail\" (repetition is fine). Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. When the entry is one short line, \"text\" is that line (without its date words) and \"detail\" may be empty; when it says more, \"text\" is a short title and \"detail\" holds the full wording.";
+ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. A list (lines that start with -, *, • or a number, or short lines under a lead line ending in a colon) is one output per line: \"Two tasks:\\n- Send the photos to Lisa\\n- Send the photos to the band\" is two tasks; a lead line that only announces the list (\"Two tasks:\", \"To do:\") is never an output itself, and a lead that says more (\"For the AC/DC show:\") goes in each output's \"detail\". A task is something to DO, even when it mentions an event: \"Edit photos from the holiday pops show\" is a task about an event, never the event itself. An event is something that happens at a time. If a task or note refers to a specific event, put that event's id from the existing events list in \"events\"; if it names a specific event that is not in the list, set \"mentionsEvent\" to the event's name. Put everything relevant that the text says about an output into its \"detail\" (repetition is fine). Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. When the entry is one short line, \"text\" is that line (without its date words) and \"detail\" may be empty; when it says more, \"text\" is a short title and \"detail\" holds the full wording.";
 /* extra things asked of the reader for captures: new people (with where they are from and how they relate) and new organizations */
 const entSpec=()=>`,"contacts":[{"name":"full name as spoken, only for someone NOT in Known people","org":"their organization, school, church or company if said, else empty","role":"their role if said, else empty","rel":"how they relate to the writer or to someone else, e.g. Maria's husband, a neighbour, new colleague; else empty","how":"a short phrase on how or where the writer met them or why they matter, else empty"}],"orgs":[{"name":"an organization, school, church, company or group mentioned that is NOT in Known organizations","type":"one of ${ORG_TYPES.join(", ")}, or empty","about":"a short phrase, or empty"}],"moves":[{"event":"id of an EXISTING event from the list above that the writer says moved, was rescheduled or was cancelled (never a new event)","date":"YYYY-MM-DD the new day, or empty","time":"the new time, or empty","cancel":false,"confidence":0.8}],"ties":[{"person":"a name (known or new)","other":"another name (known or new)","relation":"what OTHER is to PERSON: spouse, ex-spouse, partner, child, parent, sibling, grandchild, grandparent, cousin, friend, colleague, neighbor","ended":"divorced, separated, widowed or ended when the text says it ended, else empty","start":"YYYY or YYYY-MM or YYYY-MM-DD when it began, if said","end":"when it ended, if said"}],"facts":[{"name":"a person named in the text","born":"their birth date if said (YYYY, YYYY-MM or YYYY-MM-DD; turned 40 last May gives a year), else empty","died":"their date of death if said, else empty","lives":"the town they live in now or moved to, if said, else empty"}]`;
 /* what the owner taught the AI by dismissing and correcting its suggestions: Dismiss reasons, edits to what it made (in the Inbox or
@@ -7393,7 +7427,8 @@ function mdToggle(el){
 /* ---------- capture: one box for a quick add or a long dictated journal entry ---------- */
 const CAPKEY="bj_capdraft";
 const wordsOf=t=>(String(t).trim().match(/\S+/g)||[]).length;
-const journalish=t=>{const w=wordsOf(t),ln=String(t).trim().split(/\n+/).length;return w>=40||(ln>=3&&w>=12)};
+/* a list of short lines is separate items, not an entry to keep whole (src/titles.ts listItems) */
+const journalish=t=>{if(TT.listItems(t))return false;const w=wordsOf(t),ln=String(t).trim().split(/\n+/).length;return w>=40||(ln>=3&&w>=12)};
 function toastGo(m,label,fn,ms){const t=document.getElementById("toast");t.innerHTML=esc(m)+' <button id="tgo" style="margin-left:8px">'+esc(label)+'</button>';t.style.display="block";clearTimeout(toast.t);document.getElementById("tgo").onclick=()=>{t.style.display="none";fn()};toast.t=setTimeout(()=>t.style.display="none",ms||10000)}
 function wireDict(){
   if(!S.dict||S.dictWired)return;S.dictWired=true;

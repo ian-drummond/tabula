@@ -53,6 +53,8 @@ Remove a line when fixed.
 - "Names I caught" is a local guess: a capitalised word in the middle of a sentence that is not a person or organization you have
   shows as a dashed "new?" chip, so a surname or product ("Hartley") can appear. The AI's own reading, not this line, decides what the card offers.
 - A move or cancellation is only found for events near the note's day (a long note: 10 days back to 45 ahead; a short one: about a year).
+- A list capture (one item per line) is split by a local rule: a list with any prose line, or a line over 160 characters, is
+  left whole for the AI. With Auto, the AI's reading wins unless it returns fewer items than lines.
 - Not checked with the real AI: how well it finds moves, relations and organizations, or applies a spoken correction.
 
 ## Phone and assistant (built 2026-12-01, `docs/product/plan-mobile-and-assistant.md`)

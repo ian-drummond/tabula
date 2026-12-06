@@ -724,6 +724,8 @@ input::placeholder,textarea::placeholder{color:var(--ink3)}
 .qapv .chip .ic{width:12px;height:12px}
 .qapv .dot{display:inline-block;width:8px;height:8px;border-radius:50%;flex:none}
 .qapv .pvtaps{display:inline-flex;flex-wrap:wrap;gap:var(--s1);margin-left:var(--s2)}
+.qapv .pvlist,.qapv .pvrow{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1)}
+.qapv .pvrow+.pvtaps{margin-left:0}
 .qapv .pvtaps .chip{cursor:pointer;color:var(--ink)}
 .qapv .pvtaps .chip.chip-acc{color:var(--accent)}
 #cap_pv{margin:var(--s1) 0 var(--s2)}
@@ -1562,6 +1564,8 @@ select{border-radius:999px;box-shadow:none}
 .xnote.xclamp{max-height:9.5em;overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,var(--ink) 65%,transparent);mask-image:linear-gradient(to bottom,var(--ink) 65%,transparent)}
 .xmorel{margin:4px 0 0 -8px;padding:2px 8px;font-size:var(--t-small);font-weight:500;color:var(--accent);background:none;border-radius:999px}
 .xmorel:hover{background:var(--accent-bg)}
+.xsplit{display:block;margin:4px 0 0 -8px;padding:2px 8px;font-size:var(--t-small);font-weight:500;color:var(--accent);background:none;border-radius:999px}
+.xsplit:hover{background:var(--accent-bg)}
 .exp .xthumbs{margin-top:10px}.exp .xgv>.xthumbs:first-child{margin-top:0}
 .exp .xthumbs .kth img{width:72px;height:54px}.exp .xthumbs .kth{width:72px}
 .exp .xfiles{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}.exp .xgv>.xfiles:first-child{margin-top:0}

@@ -12,6 +12,17 @@ The one living status file. Rewrite at the end of every session that changes cod
   « ‹ year › », months, then days, each optional. Date of Death moved behind a More menu. Checked in demo mode at 1440×900 and on
   an emulated iPhone 13: filter, segment, drag to another column, picker to a full date and back to month and year, saving.
   Not checked: Safari, a real phone's long-press drag.
+- **Fixed 2026-12-06, newest (owner, on a capture "Two tasks:\n- Send AC/DC photos to Lisa Crowell\n- Send AC/DC photos to the
+  band": "this should have been processed to two separate tasks"):** with the Task type picked, a capture skips the AI and was
+  added as one task, titled "Two tasks:" with the list in its notes. Now a capture that is a list (bullets, numbers, check boxes,
+  or short lines under a lead ending in a colon; `listItems` in `src/titles.ts`, tested) becomes one item per line in every path:
+  Task or Event picked (each added at once, "Added 2 tasks…" with Undo), and Auto, where it no longer counts as a journal entry and
+  the AI is told a list is one output per line; if the reading still folds lines together, the line-by-line reading stands in. A
+  lead like "Two tasks:" is dropped; one that says something ("For the AC/DC show:") goes in each item's notes. A Note keeps its
+  list. The New capture preview shows one line per item. An existing open task whose notes are such a list shows **Split into N
+  Tasks** under its notes (and in its … menu): each keeps the sphere, due day, list and tags, names only the people its own line
+  names, and the old task is archived (Undo). Checked in demo mode at 1280×900 and on an emulated iPhone 13: Task pill, Auto pill
+  (From your note card shows two tasks), splitting an existing task and Undo. Not checked: the real AI's reading, Safari.
 - **Built 2026-12-06, newest (owner: "provide context/rationale/additional info for merges. but nicely formatted."):** each entry under
   People › Possible duplicates now says why it matched (same full name, or a lone first name with one full-name match), which record
   is kept and why, shows both records side by side (only rows either has), flags a differing email, phone, birthday or organization
