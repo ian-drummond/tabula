@@ -360,31 +360,11 @@ function fieldVals(it,f){
     case"source":return[(it.src&&it.src.name)||"—"];
   }return["—"];
 }
-function matches(it,filt,q){
-  for(const[f,v]of Object.entries(filt||{})){if(!v)continue;if(!fieldVals(it,f).includes(v))return false}
-  if(q){const h=(it.text+" "+(it.detail||"")+" "+fieldVals(it,"person").join(" ")+" "+fieldVals(it,"event").join(" ")+" "+fieldVals(it,"coll").join(" ")+" "+((it.src&&it.src.name)||"")).toLowerCase();
-    if(!q.toLowerCase().split(/\s+/).every(w=>h.includes(w)))return false}
-  return true;
-}
-/* ---------- rules: the complex search (docs/DESIGN.md › Views). On top of the one-value filters, any number of rules, matched
-   all or any: Field · is / is not / contains / is empty / is set (dates: is before / is after / is on) · value. One level, no
-   nesting. The rules, like the filters, are what a saved view keeps (S.adv[key] = {m:"all"|"any", c:[{f,o,v}]}). ---------- */
+/* ---------- a list's search: filters, the words box and rules (docs/DESIGN.md › Views; src/rules.ts, tested). Rules are matched
+   all or any, one level; a saved view keeps them (S.adv[key] = {m:"all"|"any", c:[{f,o,v}]}). The fields stay here. ---------- */
+const RU=window.tabulaRules,RUX={fieldVals:(it,f)=>fieldVals(it,f),dayOf:it=>tday(it)},{advOps,advNoVal,advLive}=RU;
+const matches=(it,filt,q)=>RU.matches(it,filt,q,RUX),advTest=(it,c)=>RU.advTest(it,c,RUX),advMatch=(it,A)=>RU.advMatch(it,A,RUX);
 const ADVF=[["text","Text"],["tag","Tag"],["dueday","Due date"],...FIELDS.filter(([f])=>!["month","date","due"].includes(f))];
-const advOps=f=>f==="dueday"?[["before","is before"],["after","is after"],["on","is on"],["empty","has none"],["set","has a date"]]
-  :f==="text"?[["has","contains"],["nothas","doesn't contain"]]
-  :[["is","is"],["not","is not"],["has","contains"],["empty","is empty"],["set","is set"]];
-const advNoVal=o=>o==="empty"||o==="set";
-const advLive=A=>((A&&A.c)||[]).filter(c=>c.f&&(advNoVal(c.o)||(c.v!=null&&String(c.v).trim()!=="")));
-function advTest(it,c){
-  const o=c.o,v=String(c.v==null?"":c.v).trim().toLowerCase();
-  if(c.f==="text"){const h=(it.text+" "+(it.detail||"")).toLowerCase(),hit=v.split(/\s+/).every(w=>h.includes(w));return o==="nothas"?!hit:hit}
-  if(c.f==="dueday"){const d=tday(it)||"";if(o==="empty")return!d;if(o==="set")return!!d;if(!d)return false;return o==="before"?d<c.v:o==="after"?d>c.v:d===c.v}
-  const vals=fieldVals(it,c.f).map(x=>x.toLowerCase()),none=vals.length===1&&vals[0]==="—";
-  if(o==="empty")return none;if(o==="set")return!none;
-  if(o==="is")return vals.includes(v);if(o==="not")return!vals.includes(v);
-  const has=vals.some(x=>x.includes(v));return o==="has"?has:!has;
-}
-function advMatch(it,A){const cs=advLive(A);if(!cs.length)return true;return A.m==="any"?cs.some(c=>advTest(it,c)):cs.every(c=>advTest(it,c))}
 const advSum=(c,n)=>{const f=(ADVF.find(x=>x[0]===c.f)||[,c.f])[1],o=(advOps(c.f).find(x=>x[0]===c.o)||[,c.o])[1];return f+" "+o+(advNoVal(c.o)?"":" "+(c.v||"…"))};
 function advHtml(key,items){
   const A=S.adv[key]||{m:"all",c:[]},opt=f=>{if(f==="text"||f==="dueday")return[];const set=new Set();items.forEach(i=>fieldVals(i,f).forEach(v=>{if(v!=="—")set.add(v)}));return[...set].sort().slice(0,200)};
