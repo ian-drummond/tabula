@@ -22,6 +22,7 @@ import * as basics from "./basics";
 import * as roughDates from "./roughDates";
 import * as when from "./when";
 import * as names from "./names";
+import * as rules from "./rules";
 import * as documents from "./documents";
 import * as docText from "./docText";
 import * as docAi from "./docAi";
@@ -47,6 +48,7 @@ import * as sensitive from "./sensitive";
 import * as calMatch from "./calMatch";
 import * as doneTasks from "./doneTasks";
 import * as personDupes from "./personDupes";
+import * as morning from "./morning";
 import * as keyDates from "./keyDates";
 import { installGestures } from "./gestures";
 import * as notify from "./notify";
@@ -76,6 +78,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaWhen: unknown }).tabulaWhen = when;
 // is a word really someone's name, moved out of app.js (`NM` there)
 (window as unknown as { tabulaNames: unknown }).tabulaNames = names;
+// a list's filters, words box and rules, moved out of app.js (`RU` there)
+(window as unknown as { tabulaRules: unknown }).tabulaRules = rules;
 // short descriptive titles: the full text moves into the body (src/titles.ts)
 (window as unknown as { tabulaTitles: unknown }).tabulaTitles = titles;
 // what the AI learns from the owner's Dismiss reasons and corrections (src/lessons.ts)
@@ -107,6 +111,10 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaCalMatch: unknown }).tabulaCalMatch = calMatch;
 // relationships between people, households and the suggestions that fill them in (src/ties.ts)
 (window as unknown as { tabulaTies: unknown }).tabulaTies = ties;
+// the morning review: reflection prompts and the summary line; open() is what the morning notification calls (src/morning.ts)
+(window as unknown as { tabulaMorning: unknown }).tabulaMorning = morning;
+// a tap on the morning notification opens /?open=morning-review: turn it into #morning before the app reads the address
+morning.takeOpenParam();
 // updates to records the owner has, read from what notes say (src/updates.ts)
 (window as unknown as { tabulaUpdates: unknown }).tabulaUpdates = updates;
 // birthdays, anniversaries and other key dates on people, and the upcoming ones Today shows (src/keyDates.ts)

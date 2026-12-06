@@ -51,6 +51,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   capture and the AI's fallbacks all go through it. Add a new phrasing there, with a test.
 - Whether a word in text is really someone's name (`nameHit`, `nameClash`, `NAMEWORDS`, `NAMESKIP`) lives in `src/names.ts`
   (`window.tabulaNames`, `NM` in `app.js`); `findPeople` in `app.js` uses it. A wrong name match is fixed there, with a test.
+- How a list's filters, words box and rules match an item (`matches`, `advTest`, `advMatch`, `advLive`, `advOps`) lives in `src/rules.ts`
+  (`window.tabulaRules`, `RU` in `app.js`), which takes `fieldVals` and `tday` from `app.js` as its context. A new field goes in `fieldVals`
+  and `FIELDS`; a new condition goes in `src/rules.ts` with a test.
 - `render()` in `app.js` does nothing while a text box in the page has focus (it waits for focusout). A button beside a text box
   that starts work must blur the box first: Safari leaves focus in the box when a button is clicked.
 - Anything a person can do with a button should also be a command in `src/commands.ts` (name, plain description, input
@@ -135,6 +138,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Whether someone is family comes only from `TI.familyTiers` (people, ties, today): never test `rels` for family words yourself. A
   person's `fam` (immediate, extended, none) is the owner's override. Dates in edit mode use `odInput` (the calendar picker), never a
   bare date, month or number input.
+- The day reviews (Start the Day `#morning`, Close the Day `#evening`) work out what to show and ask only in `src/morning.ts`
+  (`window.tabulaMorning`, `MR` in `app.js`); `pageMorning` draws it. Their state is `meta/morning`; which sections show is the synced
+  `bj_review`, where reflection prompts show `bj_reflect`. New to bring in always shows. A notification opens them with
+  `/?open=morning-review` or `/?open=close-the-day`.
 - A change that text says about a record the owner already has (a new job, email or name, a task done or due another day, news) is
   an update: the AI returns it in `updates`, checked and worded only by `src/updates.ts` (`window.tabulaUpdates`, `TU` in `app.js`),
   filed by `fileUpdates` as an `upd` proposal and applied by `applyUpd` (with `undoUpd`). Never change a record from text without a

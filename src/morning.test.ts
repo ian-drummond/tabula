@@ -1,0 +1,98 @@
+import { describe, it, expect } from "vitest";
+import { reflectPrompts, whenWords, namesIn, appendReflection, summaryLine, whereOf, showsIn, reviewDue, patternTitle, type Item } from "./morning";
+
+const TD = "2026-12-06"; // a Sunday
+const people = [{ id: "jen", name: "Jen Drummond" }, { id: "dan", name: "Dan Moss" }, { id: "dan2", name: "Dan Price" }, { id: "me", name: "Ian Drummond", isSelf: true }];
+const ev = (id: string, text: string, date: string, x: Partial<Item> = {}): Item => ({ id, kind: "event", text, date, ...x });
+
+describe("whenWords", () => {
+  it("says yesterday, a weekday within the week, else the date", () => {
+    expect(whenWords("2026-12-05", TD)).toBe("yesterday");
+    expect(whenWords("2026-12-04", TD)).toBe("on Friday");
+    expect(whenWords("2026-11-28", TD)).toBe("on Nov 28");
+  });
+});
+
+describe("reflectPrompts", () => {
+  it("asks about recent events with nothing written, newest first", () => {
+    const p = reflectPrompts([ev("a", "DC show", "2026-12-04", { people: ["jen"] }), ev("b", "Starbucks", "2026-12-05")], { today: TD, people });
+    expect(p.map((x) => x.key)).toEqual(["ev:b", "ev:a"]);
+    expect(p[0].q).toBe("How was Starbucks yesterday, and who was there?");
+    expect(p[1].q).toBe("How was DC show with Jen on Friday?");
+  });
+  it("does not repeat a name the title already has", () => {
+    const p = reflectPrompts([ev("a", "Lunch with Jen", "2026-12-05", { people: ["jen"] })], { today: TD, people });
+    expect(p[0].q).toBe("How was Lunch with Jen yesterday?");
+  });
+  it("skips events with notes, with text, someone else's, sensitive, today's and older than a week", () => {
+    const items: Item[] = [
+      ev("n", "Noted", "2026-12-05"), { id: "note", kind: "note", text: "x", date: "2026-12-05", events: ["n"] },
+      ev("t", "Written", "2026-12-05", { detail: "We talked about the move for a long time." }),
+      ev("o", "Kate's recital", "2026-12-05", { whose: "other" }),
+      ev("s", "Therapy", "2026-12-04", { sensitive: true }),
+      ev("td", "Church", TD), ev("old", "Concert", "2026-11-20"),
+    ];
+    expect(reflectPrompts(items, { today: TD, people })).toEqual([]);
+  });
+  it("notices something that keeps happening, once, ahead of the rest", () => {
+    const items = ["2026-11-22", "2026-11-29", TD.replace("06", "06")].slice(0, 2).map((d, n) => ev("h" + n, "Honeycomb with Jen", d, { people: ["jen"] }));
+    items.push(ev("h2", "Honeycomb with Jen", "2026-11-15", { people: ["jen"] }), ev("x", "DC show", "2026-12-04"));
+    const p = reflectPrompts(items, { today: TD, people });
+    expect(p[0].type).toBe("pat");
+    expect(p[0].q).toBe("Honeycomb with Jen, the last 3 Sundays. What do you like most about it?");
+    expect(p[0].ids.sort()).toEqual(["h0", "h1", "h2"]);
+    expect(p[0].sub).toContain("Jen");
+    expect(p.map((x) => x.key)).toEqual(["pat:honeycomb with jen", "ev:x"]); // the visits themselves aren't asked about again
+  });
+  it("honours skips until their day, and the maximum", () => {
+    const items = [ev("a", "A", "2026-12-05"), ev("b", "B", "2026-12-04"), ev("c", "C", "2026-12-03"), ev("d", "D", "2026-12-02")];
+    expect(reflectPrompts(items, { today: TD, people }).length).toBe(3);
+    expect(reflectPrompts(items, { today: TD, people, skip: { "ev:a": "2026-12-07" } })[0].key).toBe("ev:b");
+    expect(reflectPrompts(items, { today: TD, people, skip: { "ev:a": TD } })[0].key).toBe("ev:a"); // asked again from that day
+    expect(reflectPrompts(items, { today: TD, people, max: 1 }).length).toBe(1);
+  });
+  it("asks about a finished priority task", () => {
+    const p = reflectPrompts([{ id: "t", kind: "task", text: "Submit the grant", date: "2026-12-04", status: "done", star: true }], { today: TD, people });
+    expect(p[0].q).toBe("You finished Submit the grant on Friday. How did it go?");
+  });
+});
+
+describe("namesIn", () => {
+  it("finds full names and first names only one person has", () => {
+    expect(namesIn("Jen and Dan Moss came", people).sort()).toEqual(["dan", "jen"]);
+    expect(namesIn("Dan came", people)).toEqual([]); // two Dans
+    expect(namesIn("Ian came", people)).toEqual([]); // not the owner
+  });
+});
+
+describe("helpers", () => {
+  it("appends an answer under what was there, dated", () => {
+    expect(appendReflection("", "Loud and great", TD)).toBe("*Reflection, Dec 6:* Loud and great");
+    expect(appendReflection("Tickets in Drive", "Great", TD)).toBe("Tickets in Drive\n\n*Reflection, Dec 6:* Great");
+    expect(appendReflection("Keep", "  ", TD)).toBe("Keep");
+  });
+  it("summarises the day in one line", () => {
+    expect(summaryLine({ events: 3, tasks: 1, inbox: 2 })).toBe("3 events · 1 task · 2 new in Inbox");
+    expect(summaryLine({ events: 0, tasks: 0, inbox: 0 })).toBe("A clear day");
+  });
+  it("reads the where setting, defaulting to the morning review", () => {
+    expect(whereOf("both")).toBe("both"); expect(whereOf("x")).toBe("morning");
+    expect(showsIn("both", "inbox")).toBe(true); expect(showsIn("morning", "inbox")).toBe(false); expect(showsIn("off", "morning")).toBe(false);
+  });
+  it("offers the review in the morning until it is done", () => {
+    expect(reviewDue(undefined, TD, 8)).toBe(true); expect(reviewDue(TD, TD, 8)).toBe(false); expect(reviewDue(undefined, TD, 15)).toBe(false);
+  });
+  it("keeps pattern note titles short", () => {
+    expect(patternTitle("Honeycomb with Jen")).toBe("What I like about Honeycomb with Jen");
+    expect(patternTitle("x".repeat(80)).length).toBeLessThanOrEqual(60);
+  });
+});
+
+import { reviewCfg } from "./morning";
+describe("reviewCfg", () => {
+  it("turns every section on unless switched off", () => {
+    expect(reviewCfg(null).start).toEqual({ today: true, due: true, prio: true, int: true });
+    expect(reviewCfg('{"start":{"int":false}}').start.int).toBe(false);
+    expect(reviewCfg("not json").start.prio).toBe(true);
+  });
+});

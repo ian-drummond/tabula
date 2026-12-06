@@ -90,6 +90,11 @@ function seed(): Record<string, Data[]> {
       { id: "d1", kind: "document", text: "Budget plan 2027", detail: "Budget plan 2027\n\nThe plan holds spending flat while adding two hires.", date: day(-2), sphere: P, people: [], events: [], colls: [], created: now, doc: { provider: "web", url: "https://example.com/budget", label: "example.com", textStatus: "ok", fetchedAt: now, summary: "A plan for 2027 that holds spending flat while adding two hires and cutting travel by a fifth." } },
       // Sam's story for the person timeline: coming up, the past, a fuzzy date, and a note that names Sam without a link
       { id: "e4", kind: "event", text: "Hike with Sam", date: day(9), time: "08:00", sphere: P, people: ["p1"], events: [], colls: [], created: now },
+      // recent things with nothing written, for the morning review's reflection prompts (src/morning.ts)
+      { id: "e6", kind: "event", text: "Jazz show at the Larcom", date: day(-2), time: "20:00", sphere: P, people: [], events: [], colls: [], created: now },
+      { id: "e7", kind: "event", text: "Bagels with Sam", date: day(-7), time: "08:30", sphere: P, people: ["p1"], events: [], colls: [], created: now },
+      { id: "e8", kind: "event", text: "Bagels with Sam", date: day(-14), time: "08:30", sphere: P, people: ["p1"], events: [], colls: [], created: now },
+      { id: "e9", kind: "event", text: "Bagels with Sam", date: day(-21), time: "08:30", sphere: P, people: ["p1"], events: [], colls: [], created: now },
       { id: "e5", kind: "event", text: "Dinner at Sam's", date: day(-61), time: "18:30", sphere: P, people: ["p1"], events: [], colls: [], created: now },
       { id: "n3", kind: "note", text: "Book ideas", detail: "Sam recommended The Overstory.", date: day(-20), sphere: P, people: [], events: [], colls: [], created: now },
       { id: "n4", kind: "note", text: "How Sam and I met", detail: "At the Asbury Grove summer retreat.", date: "2016-07-01", datePrec: "year", sphere: P, people: ["p1"], events: [], colls: [], created: now },
