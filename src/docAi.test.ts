@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isGenericTitle, docPrompt, parseAi, applyAi, AI_TEXT, MAX_AI_SUMMARY } from "./docAi";
+import { isGenericTitle, docPrompt, parseAi, applyAi, docSuggestions, worthAsking, AI_TEXT, MAX_AI_SUMMARY, MAX_SUG_PEOPLE } from "./docAi";
 
 describe("a title worth replacing", () => {
   it("knows names that say nothing", () => {
@@ -55,5 +55,57 @@ describe("putting it on a document", () => {
     expect(applyAi(d, { title: "", summary: "" })).toEqual({ titled: false, summarized: false });
     expect(d.text).toBe("Untitled");
     expect(applyAi({ text: "Untitled" }, { title: "T", summary: "S" })).toEqual({ titled: false, summarized: false });
+  });
+});
+
+describe("asking for people, tags and sphere", () => {
+  it("asks only when given the owner's lists, and keeps them out of the document part", () => {
+    expect(docPrompt("T", "body")).not.toContain("Known people");
+    const p = docPrompt("T", "body", { spheres: '"🏠 Personal"', people: "Sam Rivera", tags: "Garden", lessons: "LESSONS" });
+    expect(p).toContain('"people": [string]');
+    expect(p).toContain("Known people: Sam Rivera");
+    expect(p).toContain("Existing tags: Garden");
+    expect(p).toContain("LESSONS");
+    expect(p.indexOf("Known people")).toBeLessThan(p.indexOf("DOCUMENT:\n"));
+  });
+  it("reads lists of names, plain and capped", () => {
+    const r = parseAi({ title: "T", summary: "S", sphere: "🏠 Personal", people: ["Sam Rivera", "sam rivera", 4, "**Priya Shah**"], tags: "Garden" });
+    expect(r.sphere).toBe("🏠 Personal");
+    expect(r.people).toEqual(["Sam Rivera", "Priya Shah"]);
+    expect(r.tags).toBeUndefined();
+    expect(parseAi({ sphere: "null" }).sphere).toBeUndefined();
+    expect(parseAi({ people: Array.from({ length: 30 }, (_, i) => "P" + i) }).people!.length).toBe(MAX_SUG_PEOPLE * 2);
+  });
+});
+
+describe("what is worth an Inbox suggestion", () => {
+  const known = ["Sam Rivera", "Priya Shah", "Nora Hale"];
+  const opts = (over: Partial<Parameters<typeof docSuggestions>[1]> = {}) => ({
+    sphere: (v: string) => (["🏠 Personal", "🎓 Gordon"].includes(v) ? v : null),
+    person: (n: string) => known.find((k) => k.toLowerCase() === n.toLowerCase()) || null,
+    tag: (n: string) => (["Garden", "Reading"].find((k) => k.toLowerCase() === n.toLowerCase()) || null),
+    defaultSphere: "🏠 Personal",
+    current: { sphere: "🏠 Personal", people: [] as string[], tags: [] as string[] },
+    ...over,
+  });
+  it("keeps only known people and existing tags, by their own names", () => {
+    const s = docSuggestions({ title: "", summary: "", people: ["sam rivera", "Barack Obama"], tags: ["garden", "Brand new tag"] }, opts());
+    expect(s).toEqual({ sphere: null, people: ["Sam Rivera"], tags: ["Garden"] });
+    expect(worthAsking(s)).toBe(true);
+  });
+  it("leaves out what the document already has and what the owner turned down", () => {
+    const s = docSuggestions({ title: "", summary: "", sphere: "🎓 Gordon", people: ["Sam Rivera", "Priya Shah"], tags: ["Garden", "Reading"] },
+      opts({ current: { sphere: "🏠 Personal", people: ["Sam Rivera"], tags: ["Garden"] }, refused: { people: ["priya shah"], sphere: ["🎓 Gordon"] } }));
+    expect(s).toEqual({ sphere: null, people: [], tags: ["Reading"] });
+  });
+  it("suggests a sphere only while the document is in the default one, and never the same one", () => {
+    expect(docSuggestions({ title: "", summary: "", sphere: "🎓 Gordon" }, opts()).sphere).toBe("🎓 Gordon");
+    expect(docSuggestions({ title: "", summary: "", sphere: "🏠 Personal" }, opts()).sphere).toBeNull();
+    expect(docSuggestions({ title: "", summary: "", sphere: "Made up" }, opts()).sphere).toBeNull();
+    expect(docSuggestions({ title: "", summary: "", sphere: "🎓 Gordon" }, opts({ current: { sphere: "🎓 Other", people: [], tags: [] } })).sphere).toBeNull();
+  });
+  it("asks nothing when nothing was worked out", () => {
+    const s = docSuggestions({ title: "T", summary: "S" }, opts());
+    expect(worthAsking(s)).toBe(false);
   });
 });
