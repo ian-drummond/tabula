@@ -86,6 +86,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Every item has a short descriptive title (`text`, at most 60 characters) and its full wording in `detail`. Anything that makes
   items from text (AI prompts, quick add, imports) follows that; the local rule and fallback are `needsTitle`, `localTitle` and
   `splitTitle` in `src/titles.ts` (`window.tabulaTitles`, `TT` in `app.js`). Never cut a long title without moving the full text to the body.
+- Capture from outside the app arrives three ways, all as captures: the `capture-in` function (iPhone Shortcut, token), mail to the
+  owner's Gmail plus address (`pullForwarded`), and `/?capture` links (manifest shortcut and share target, `launchCapture`). Parsing
+  lives in `src/inbound.ts` (`window.tabulaInbound`). iPhone has no long-press menu or Share sheet for Home Screen web apps; don't
+  build for them there.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process

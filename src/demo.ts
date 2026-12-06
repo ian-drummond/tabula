@@ -232,7 +232,19 @@ export function installDemo() {
       if (prompt.includes("TEXT:\n")) { await new Promise((r) => setTimeout(r, 2500)); return read(prompt); } // the real AI takes seconds
       return null;
     }, limits: async () => ({ images: false }) });
-  const caps: Record<string, unknown> = { db, trash, assistant, sample, assets: null, downloads: null, dictation: null, mcp: null };
+  /* a stand-in for Gmail: one email forwarded to the owner's +capture address (src/inbound.ts); the regular pull finds nothing */
+  const mcp = {
+    async listTools() { return { servers: [{ server: "Gmail" }] }; },
+    async describeTool() { return null; },
+    async callTool(server: string, tool: string, input: Data) {
+      if (server === "Gmail" && tool === "search_messages" && String(input.q || "").startsWith("deliveredto:"))
+        return { payload: { messages: [{ id: "demo-fwd-1", threadId: "t1", from: "Owner", subject: "Fwd: Soccer schedule", date: "", snippet: "",
+          body: "Add the Saturday game to my calendar.\n\n---------- Forwarded message ---------\nFrom: Coach Dana\nDate: Fri, Dec 4, 2026\nSubject: Soccer schedule\nTo: Parents\n\nThe game is Saturday at 10 at Pingree Field." }] } };
+      if (server === "Gmail") return { payload: { messages: [] } };
+      throw { code: "server_not_connected", message: "demo" };
+    },
+  };
+  const caps: Record<string, unknown> = { db, trash, assistant, sample, assets: null, downloads: null, dictation: null, mcp };
   const w = window as unknown as Record<string, unknown>;
   const wrapped = instrument(caps); // tap feedback and progress count the demo's saves and AI too (src/busy.ts)
   w.claude = { use: async (n: string) => wrapped[n] ?? null };
@@ -255,5 +267,7 @@ export function installDemo() {
     const id = "1Demo" + btoa(f.name).replace(/[^A-Za-z0-9]/g, "").padEnd(24, "x").slice(0, 28);
     return { ok: true, fileId: id, name: f.name, link: "https://drive.google.com/file/d/" + id + "/view" };
   };
+  // the Google connection, signed in as a made-up address, so the forwarding address and forwarded mail can be tried
+  w.tabulaGoogle = { status: async () => ({ connected: true, email: ["owner", "example.com"].join("@") }), connect: async () => {}, disconnect: async () => {} };
   w.tabulaDemo = true;
 }

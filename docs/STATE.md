@@ -2,6 +2,16 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Built 2026-12-06, newest (owner: "long press action to the app icon… quick capture… share options… email forwarding"):**
+  iPhone gives a Home Screen web app no long-press menu and no Share sheet entry, so on iPhone the `capture-in` Shortcut is the route
+  (Share sheet, Control Center, Lock Screen, Action button, Home Screen); it now takes a shared title and link too. The manifest has a
+  Quick Capture shortcut and a share target for the Mac, Android and Chrome; both open `/?capture`, which opens a capture (with
+  `?capture=text`, or the shared title, text and link, filled in). **Email**: anything sent or forwarded to the owner's Gmail
+  plus address (tag `capture`) becomes a capture when the app opens or comes back (at most every 10 minutes); Data › Capture from
+  outside the app shows the address with Copy and links the Shortcut guide (`docs/product/guide-iphone-shortcut.md`). Logic in
+  `src/inbound.ts` (tested). Checked in demo mode on an emulated iPhone 13: `/?capture=…` and a share-target link open a filled
+  capture, a stand-in forwarded email was processed into the From your note card, the Data panel. Not checked: real Gmail (needs the
+  Google functions deployed and Google connected), the Shortcut on a real iPhone, the Mac's Dock menu.
 - **Built 2026-12-06, newest (owner: a calendar that shows each day's activity and Day One's photo calendar; chose all three
   proposals after calmer mockups; plan `docs/product/plan-day-calendar.md`):** **Month** opens as a grid: a day with photos shows its
   photo, other days one small grey mark for how full they were, the main event in grey on a desktop; choosing a day shows its photos

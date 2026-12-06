@@ -229,7 +229,7 @@ Deno.serve(async (req) => {
       for (const m of list.messages || []) {
         const j = await gget(tok, `https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=full`);
         const h = (n: string) => (j.payload?.headers || []).find((x: any) => x.name.toLowerCase() === n)?.value || "";
-        out.push({ id: j.id, threadId: j.threadId, from: h("from"), subject: h("subject"), date: h("date"), snippet: j.snippet || "", body: bodyText(j.payload).slice(0, 3000) });
+        out.push({ id: j.id, threadId: j.threadId, from: h("from"), subject: h("subject"), date: h("date"), snippet: j.snippet || "", body: bodyText(j.payload).slice(0, Math.min(Math.max(+body.bodyMax || 3000, 500), 20000)) });
       }
       return json({ messages: out });
     }

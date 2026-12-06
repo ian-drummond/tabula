@@ -135,7 +135,7 @@ function subscribe(){
       if(c==="people")S.people.filter(x=>x._fix).forEach(x=>{delete x._fix;save("people",x)});
       if(c==="tags"||c==="colls")rehydrateItems();
       got.add(c);
-      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>googleReturn()).then(()=>{render();fixSpheresOnce();bgEnrich();bgMine();bgFit()}).catch(()=>{})}
+      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>googleReturn()).then(()=>{render();launchCapture();fixSpheresOnce();bgEnrich();bgMine();bgFit();pullForwarded()}).catch(()=>{})}
       bgRender();
     },err=>{S.loadErr="Database error: "+(err.code||err.message);render()});
   });
@@ -4009,6 +4009,13 @@ function googleReturn(){try{const u=new URL(location.href),r=u.searchParams.get(
 function googlePanel(){if(S.gs===undefined){S.gs=null;loadGoogle()}const g=S.gs;
   const st=!g?`<span class="mute">Checking…</span>`:g.off?`<span class="mute">Not available here.</span>`:g.err?`<span class="mute">Couldn't check. The Google functions may not be deployed yet.</span>`:g.connected?`<span>Connected${g.email?" as "+esc(g.email):""}.</span> <button data-act="gdisc">Disconnect</button>`:`<button class="pri" data-act="gconnect">Connect Google</button>`;
   return`<div class="panel"><h2>Google</h2><p class="mute">Calendar, Gmail and Contacts (read only) and files the app creates in your Drive. They feed Review Today and fill in people's details; you confirm everything first.${S.gcErr==="scope_missing"?" <b>Contacts need one more permission: press Disconnect, then Connect again.</b>":""}</p><div class="row">${st}</div></div>`}
+/* capture from outside the app: the forwarding address (Google connected) and the iPhone Shortcut guide (src/inbound.ts) */
+const SHORTCUT_GUIDE="https://github.com/ian-drummond/tabula/blob/main/docs/product/guide-iphone-shortcut.md";
+function outsidePanel(){const g=S.gs,IB=window.tabulaInbound,a=IB&&g&&g.connected?IB.captureAddress(g.email):"";
+  return`<div class="panel"><h2>Capture from outside the app</h2>
+  <p class="mute">${a?`Send or forward any email to <b>${esc(a)}</b>. It becomes a capture and is processed the next time the app is open. It also stays in your Gmail.`:"Connect Google above to get an address you can forward email to."}</p>
+  ${a?`<div class="row"><button data-act="fwdcopy">Copy Address</button></div>`:""}
+  <p class="mute">On an iPhone, a Shortcut puts Capture in the Share sheet, Control Center, the Lock Screen and the Action button. iPhone doesn't give apps added to the Home Screen a long-press menu or a place in the Share sheet. <a href="${SHORTCUT_GUIDE}" target="_blank" rel="noopener">How to set up the Shortcut</a></p></div>`}
 function ignPanel(){const L=Object.entries(S.ign.people).sort((a,b)=>b[1].at-a[1].at),hid=S.people.filter(p=>p.ignored),LI=Object.entries(S.ign.items),LO=Object.entries(S.ign.orgs),LW=Object.entries(S.ign.words||{});
   return`<details class="panel phpanel" data-ign="1"${ignOpen()?" open":""}><summary><span class="phh">Not tracked <span class="c">${L.length+LI.length+LO.length+LW.length}</span></span><span class="sp"></span><span class="mute" aria-hidden="true">${ic("chevd")}</span></summary><p class="mute">People, organizations, tasks and events you chose not to track. The app keeps only their name so it stops suggesting them. Restore one and they can be suggested again.</p>${L.length?L.map(([k,v])=>`<div class="row"><span>${esc(v.name)}</span><span class="mute dsm">${esc(shortDate(ymd(new Date(v.at))))}</span><span class="sp"></span><button data-act="unign" data-k="${esc(k)}">Restore</button></div>`).join(""):`<p class="mute">Nothing yet. Use "Don't track" on a suggested person in the Inbox, or in people review.</p>`}${LO.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">organization</span></span><span class="sp"></span><button data-act="unigno" data-k="${esc(k)}">Restore</button></div>`).join("")}${LW.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">not a name</span></span><span class="sp"></span><button data-act="unignw" data-k="${esc(k)}">Restore</button></div>`).join("")}${LI.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">${esc(v.kind)}</span></span><span class="sp"></span><button data-act="unigni" data-k="${esc(k)}">Restore</button></div>`).join("")}${hid.length?`<p class="mute dsm">${hid.length} saved person record${hid.length>1?"s are":" is"} hidden from lists: ${esc(hid.map(x=>x.name).join(", "))}. Restoring unhides them.</p>`:""}</details>`}
 /* Not tracked stays folded until opened (owner, 2026-12-03); the choice is remembered on this device */
@@ -4016,7 +4023,7 @@ function ignOpen(){try{return localStorage.getItem("bj_ign_open")==="1"}catch(_)
 document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.ign){try{localStorage.setItem("bj_ign_open",d.open?"1":"0")}catch(_){}}},true);
 function pageData(){
   let le=0;try{le=+localStorage.getItem("tabula_lastexport")||0}catch(e){}
-  return googlePanel()+ignPanel()+`<div class="panel"><h2>Export everything</h2>
+  return googlePanel()+outsidePanel()+ignPanel()+`<div class="panel"><h2>Export everything</h2>
   <p class="mute">A folder you can open as an Obsidian vault or read in any editor: one Markdown file per day, task, event, note, person and collection, each with YAML frontmatter and [[links]], plus your images, the original text of every import, and a complete backup file for restoring. ${le?"Last full export: "+esc(fmtDT(new Date(le).toISOString()))+".":"No full export yet."}</p>
   <div class="row"><button class="pri" data-act="exportzip">⬇ Download All (.zip)</button><button class="lnk" data-act="exportzipt">Without Images</button><button class="lnk" data-act="exportmd">One Markdown File</button><button class="lnk" data-act="exportjson">Full Backup (.json)</button></div></div>
   <div class="panel"><h2>Evernote (manual, optional)</h2><p class="mute">Second Thoughts keeps its own data and never writes to Evernote on its own. Use these only when you want to.</p>
@@ -4816,6 +4823,7 @@ document.addEventListener("click",async e=>{
     case"swnew":{const t=(g("sw_t").value||"").trim();if(!t){toast("Give the sweep a name.");break}const f={kind:g("sw_k").value};const a=+g("sw_a").value;if(a)f.olderDays=a;if(g("sw_p").checked)f.noPeople=true;if(g("sw_c").checked)f.noColl=true;S.maint.custom.push({id:"u"+Date.now().toString(36),title:t,why:"A sweep you set up.",filter:f});registerCustomSweeps();await saveMaint();render();break}
     case"gundo":undoGAuto(el.dataset.id);break;
     case"glook":openGLook(el.dataset.id);break;
+    case"fwdcopy":{const a=window.tabulaInbound&&S.gs?window.tabulaInbound.captureAddress(S.gs.email):"";try{await navigator.clipboard.writeText(a);toast("Copied "+a+".")}catch(e){toast("Couldn't copy. The address is "+a+".",8000)}break}
     case"gconnect":{try{await window.tabulaGoogle.connect()}catch(e){toast("Couldn't start Google sign-in.")}break}
     case"gdisc":{if(await ask("Disconnect Google? Nothing in Second Thoughts changes.","Disconnect")){try{await window.tabulaGoogle.disconnect();S.gs={connected:false};render()}catch(e){toast("Couldn't disconnect.")}}break}
     case"unign":{await unignorePerson(el.dataset.k);render();break}
@@ -5418,7 +5426,8 @@ async function openGLook(id){
 async function loadMailSeen(){if(S.mailSeen)return;S.mailSeen=[];try{const d=await S.db.doc("meta/mailseen").get();if(d.exists)S.mailSeen=(d.data()||{}).ids||[]}catch(e){}}
 async function pullMail(){
   if(!S.sample)return 0;await loadMailSeen();
-  const r=(await S.mcp.callTool("Gmail","search_messages",{q:"newer_than:2d in:inbox -category:promotions -category:social -category:forums",max:10})).payload;
+  const IB=window.tabulaInbound,fa=IB&&S.gs&&S.gs.connected?IB.captureAddress(S.gs.email):"";
+  const r=(await S.mcp.callTool("Gmail","search_messages",{q:"newer_than:2d in:inbox -category:promotions -category:social -category:forums"+(IB?IB.notForwarded(fa):""),max:10})).payload;
   const msgs=((r&&r.messages)||[]).filter(m=>!S.mailSeen.includes(m.id)).slice(0,8);let n=0;
   for(const m of msgs){
     const from=String(m.from||"").replace(/<.*>/,"").replace(/"/g,"").trim()||"someone";
@@ -5428,6 +5437,32 @@ async function pullMail(){
     S.mailSeen.push(m.id)}
   S.mailSeen=S.mailSeen.slice(-300);try{await S.db.doc("meta/mailseen").set({ids:S.mailSeen})}catch(e){}
   return n}
+/* ---------- forwarded email: mail sent or forwarded to the owner's name+capture@ address becomes a capture (src/inbound.ts).
+   Checked when the app opens or comes back, at most every 10 minutes. Each email becomes an "incoming" draft, which
+   sendWaiting processes like a Shortcut capture. The seen list is read fresh first and saved before the drafts, so a second
+   open device doesn't make the same capture twice. ---------- */
+let FWD_AT=0;
+async function pullForwarded(force){
+  const IB=window.tabulaInbound,G=window.tabulaGoogle;
+  if(!IB||!G||!S.mcp||!S.ready||!S.db||document.hidden||navigator.onLine===false)return 0;
+  if(!force&&Date.now()-FWD_AT<10*60e3)return 0;FWD_AT=Date.now();
+  if(!S.gs||S.gs.connected===undefined){try{S.gs=await G.status()}catch(e){return 0}}
+  const addr=S.gs&&S.gs.connected?IB.captureAddress(S.gs.email):"";if(!addr)return 0;
+  let r;try{r=(await S.mcp.callTool("Gmail","search_messages",{q:IB.forwardedQuery(addr),max:10,bodyMax:20000})).payload}catch(e){return 0}
+  S.mailSeen=S.mailSeen||[];try{const d=await S.db.doc("meta/mailseen").get();if(d.exists)S.mailSeen=[...new Set([...S.mailSeen,...((d.data()||{}).ids||[])])]}catch(e){return 0}
+  const fresh=((r&&r.messages)||[]).filter(m=>m&&m.id&&!S.mailSeen.includes(m.id)).reverse();if(!fresh.length)return 0;
+  S.mailSeen=[...S.mailSeen,...fresh.map(m=>m.id)].slice(-300);try{await S.db.doc("meta/mailseen").set({ids:S.mailSeen})}catch(e){return 0}
+  let n=0;for(const m of fresh){const text=IB.forwardedText(m);if(!text)continue;const now=Date.now();
+    await draftSave({id:"dm"+String(m.id).replace(/[^A-Za-z0-9]/g,"").slice(0,40),text,pill:"auto",created:now,updated:now,src:"Email",status:"incoming"});n++}
+  if(n)sendWaiting();
+  return n}
+window.addEventListener("online",()=>pullForwarded());
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)pullForwarded()});
+/* /?capture, a long-press Quick Capture or something shared to the app (manifest share target): open a capture with that text */
+function launchCapture(){const IB=window.tabulaInbound;if(!IB)return;const L=IB.launchIntent(location.href);if(!L)return;
+  history.replaceState(null,"",L.clean);
+  if(!L.text){openNew();return}
+  const now=Date.now(),D={id:uid("d"),text:L.text,pill:"auto",created:now,updated:now,day:today()};draftPutLocal(D);openNew(undefined,undefined,D.id)}
 /* ---------- which sphere: the calendar, the people, past items and the wording all vote ---------- */
 const SPH_STOP=new Set("this that with from have they them then than were been will would could should about after before into over under your their there here what when where which while also just like some more most only very much many such each other another again still back down even well need needs make made going went come came take took want wants call called talk talked meeting meet email text send sent follow check update review plan prepare finish write work week today tomorrow yesterday morning afternoon evening night".split(" "));
 function sphIndex(){const n=S.items.length;if(S._sphIdx&&S._sphIdx.n===n)return S._sphIdx.m;const m=new Map();
@@ -6788,9 +6823,11 @@ async function sendWaiting(){if(SENDING||navigator.onLine===false||!S.ready)retu
   /* waiting: made here with no connection. incoming: sent from outside the app (capture-in) asking to be processed;
      claimed first (status "sending") so a second open device leaves it alone */
   const mine=new Set(draftsLocal().map(d=>d.id)),w=draftsAll().filter(d=>(d.status==="waiting"&&mine.has(d.id))||d.status==="incoming");if(!w.length)return;
-  SENDING=true;let n=0;
-  try{for(const d of w){try{if(d.status==="incoming"){d.status="sending";await draftSave(d)}await sendCapture(d);await draftDrop(d.id);n++}catch(_){}}}finally{SENDING=false}
-  if(n)toast(n===1?"Sent the capture that was waiting for a connection.":"Sent "+n+" captures that were waiting for a connection.",5000)}
+  SENDING=true;let n=0,o=0;
+  try{for(const d of w){try{const out=d.status==="incoming";if(out){d.status="sending";await draftSave(d)}await sendCapture(d);await draftDrop(d.id);if(out)o++;else n++}catch(_){}}}finally{SENDING=false}
+  if(n)toast(n===1?"Sent the capture that was waiting for a connection.":"Sent "+n+" captures that were waiting for a connection.",5000);
+  /* captures from a Shortcut or forwarded email */
+  if(o)toast(o===1?"Processed a capture sent from outside the app.":"Processed "+o+" captures sent from outside the app.",5000)}
 window.addEventListener("online",()=>sendWaiting());
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&S.capDraft&&String(S.capDraft.text||"").trim())draftSave(S.capDraft)});
 window.addEventListener("pagehide",()=>{if(S.capDraft&&String(S.capDraft.text||"").trim())draftPutLocal({...S.capDraft,updated:Date.now()})});

@@ -24,8 +24,16 @@ Deno.serve(async (req) => {
   if (token.length < 24 || !owner) return json({ error: "capture-in is not set up (CAPTURE_TOKEN of 24+ characters and CAPTURE_OWNER)" }, 500);
   if (!same(req.headers.get("x-capture-token") || "", token)) return json({ error: "wrong token" }, 401);
   const body = await req.json().catch(() => null);
-  const text = typeof body?.text === "string" ? body.text.trim() : "";
-  if (!text) return json({ error: "text required" }, 400);
+  // text, and optionally a shared page's title and link (the Share sheet hands a Shortcut either); no line twice
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+  const parts: string[] = [];
+  for (const s of [str(body?.title), str(body?.text), str(body?.url)]) {
+    if (!s || parts.some((x) => x.includes(s))) continue;
+    for (let i = parts.length - 1; i >= 0; i--) if (s.includes(parts[i])) parts.splice(i, 1);
+    parts.push(s);
+  }
+  const text = parts.join("\n");
+  if (!text) return json({ error: "text or url required" }, 400);
   if (text.length > 100_000) return json({ error: "text too long" }, 413);
   const now = Date.now(), id = "d" + now.toString(36) + Math.random().toString(36).slice(2, 6);
   const data: Record<string, unknown> = { id, text, pill: "auto", created: now, updated: now, src: String(body?.source || "Shortcut").slice(0, 60) };

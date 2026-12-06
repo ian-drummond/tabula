@@ -35,6 +35,11 @@ Remove a line when fixed.
 - Tags: group tags (Work, Hobbies…) only organize the tree until the migration; an item can't be filed under a group yet. Tags
   stay inside their branch (Spheres or Collections).
 
+## Capture from outside the app
+- Forwarded email is only read while the app is open somewhere (on open, on return, at most every 10 minutes); nothing runs on a
+  server. Each forwarded email opens the From your note card like any capture.
+- A Gmail body over 20,000 characters is cut; attachments in forwarded mail are not read.
+
 ## Capture card
 - Library › Captures lists older long notes by matching the Journal note to the items whose `parent` is it. Items filed before `parent` was kept, people and organizations, and anything declined aren't counted, so an old row can show fewer things than were made. A long note with nothing left linked to it is left out.
 - "Names I caught" is a local guess: a capitalised word in the middle of a sentence that is not a person or organization you have
