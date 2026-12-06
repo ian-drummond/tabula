@@ -476,3 +476,54 @@ export function parseOD(v: string): string {
   }
   return "";
 }
+
+/* ---------- the owner's family ---------- */
+/* Immediate family is a spouse or partner, a child, a parent or a sibling of the owner. Extended family is anyone else reached
+   through family ties within three steps (in-laws, nieces, cousins, grandparents), or marked with a family word such as
+   "Extended family" or "Cousin". `fam` on a person ("immediate", "extended" or "none") is the owner's own choice and wins. */
+export type FamTier = "immediate" | "extended";
+export interface FamPerson extends PersonLite {
+  fam?: string;
+}
+const NEAR = new Set(["spouse", "partner", "child", "parent", "sibling"]);
+const KIN = /\b(family|relative|cousin|aunt|uncle|niece|nephew|grand\w*|in-law|step\w*|godparent|godchild)\b/i;
+export function familyTiers(people: FamPerson[], ties: Tie[], today: string): Map<string, FamTier> {
+  const out = new Map<string, FamTier>();
+  const live = people.filter((p) => !p.isSelf && !p.ignored && p.kind !== "group" && !p.archivedAt);
+  const byId = new Map(live.map((p) => [p.id, p]));
+  const edges = new Map<string, { o: string; t: Tie }[]>();
+  const link = (x: string, y: string, t: Tie) => {
+    if (!edges.has(x)) edges.set(x, []);
+    edges.get(x)!.push({ o: y, t });
+  };
+  for (const t of [...meTies(live), ...ties]) {
+    if (!isFamily(t.type) || (isCouple(t.type) && !isActive(t, today))) continue;
+    link(t.a, t.b, t);
+    link(t.b, t.a, t);
+  }
+  const no = (id: string) => byId.get(id)?.fam === "none";
+  /* breadth first from the owner: one step on a near tie is immediate, the rest is extended */
+  let ring = [ME];
+  const seen = new Set([ME]);
+  for (let depth = 1; depth <= 3 && ring.length; depth++) {
+    const next: string[] = [];
+    for (const id of ring) {
+      for (const { o, t } of edges.get(id) || []) {
+        if (seen.has(o) || !byId.has(o)) continue;
+        seen.add(o);
+        const near = depth === 1 && (t.type === "spouse" || t.type === "partner" || t.type === "parent" || t.type === "sibling");
+        out.set(o, near ? "immediate" : "extended");
+        if (!no(o)) next.push(o);
+      }
+    }
+    ring = next;
+  }
+  for (const p of live) {
+    const r = relsOf(p).map((x) => x.toLowerCase());
+    if (r.some((x) => NEAR.has(x))) out.set(p.id, "immediate");
+    else if (!out.has(p.id) && r.some((x) => KIN.test(x))) out.set(p.id, "extended");
+    if (p.fam === "immediate" || p.fam === "extended") out.set(p.id, p.fam);
+    else if (p.fam === "none") out.delete(p.id);
+  }
+  return out;
+}

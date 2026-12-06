@@ -2,6 +2,16 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Built 2026-12-06, newest (owner: "add family as another filter at top of people… immediate family and extended… drag and
+  drop"; "a lot of dead space. Add more info"; birthday "an actual calendar picker but allow quick move by year… just year or
+  month/year"; date of death less prominent):** People has a **Family** filter (Immediate and Extended, worked out from
+  relationships by `TI.familyTiers`; `fam` on a person overrides). Its list has an All · Immediate · Extended segment, an Add to
+  family field and an Immediate | Extended | ✕ control per row; its board has Immediate, Extended and Not family columns to drag
+  between. Edit › About has a Family select. Wide People rows show Lives in, Born, how they fit the family and an email or phone;
+  the table gained Lives in. Every date in edit mode (born, died, organization and relationship spans) is now a calendar picker:
+  « ‹ year › », months, then days, each optional. Date of Death moved behind a More menu. Checked in demo mode at 1440×900 and on
+  an emulated iPhone 13: filter, segment, drag to another column, picker to a full date and back to month and year, saving.
+  Not checked: Safari, a real phone's long-press drag.
 - **Built 2026-12-06, newest (owner: "provide context/rationale/additional info for merges. but nicely formatted."):** each entry under
   People › Possible duplicates now says why it matched (same full name, or a lone first name with one full-name match), which record
   is kept and why, shows both records side by side (only rows either has), flags a differing email, phone, birthday or organization
@@ -22,7 +32,7 @@ The one living status file. Rewrite at the end of every session that changes cod
   relationships between people are their own records (`ties`: spouse, partner, parent, sibling, grandparent, relative, friend,
   colleague, neighbor, other; start, end and how it ended), and **households** hold a shared town and address. A person page shows
   Born or Lived, Biography and Lives in (with the household), then **Family and relationships** grouped by role with dates and up to
-  three suggestions. Edit has + Birthday, + Biography, + Date of Death, a Family and Relationships section (rows like
+  three suggestions. Edit has + Birthday, + Biography, Date of Death under More, a Family and Relationships section (rows like
   Organizations) and a Home section. Suggestions come from rules (`src/ties.ts`, tested): a spouse's children, siblings, a spouse's
   town, a child's home, who moved out after a divorce, widowed on a death, same last name. They show on the person page and in
   Review › **Suggested relationships**, which also lists what the background reading of notes found (relationships, birth and
