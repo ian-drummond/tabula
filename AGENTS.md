@@ -55,6 +55,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   applied, and never tell the owner to paste SQL into the dashboard. It reaches the live database only through the Database
   migrations workflow's `apply` run, which the owner starts.
 - Deletes are soft (`deleted_at`); never erase a row directly except the 30-day clean-up of deleted rows.
+- Stored values show as formatted text until Edit (`docs/DESIGN.md` › Reading and editing). An item's details have a read view and an
+  edit view in `expHtml`; a new field needs a line in both. Edit mode is kept per item in `S.xedit` (cleared on navigation).
 - The app never connects to Veracross systems or apps. Veracross as a sphere is ordinary data: no special rules for it.
 - Spheres and collections are read through the tags layer (`src/tags.ts`, handed to the legacy app as `window.tabulaTags`):
   in `app.js` use `tagCat()`, `tagsOfIt(it)`, `sphereOfIt(it)` and `collsOfIt(it)`, not `it.sphere` or `it.colls`, in new code. The

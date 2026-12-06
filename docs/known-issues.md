@@ -6,6 +6,9 @@ Remove a line when fixed.
 - iOS builds and signing need a Mac (relevant only if the phone app uses Capacitor).
 
 ## Code
+- An item's Edit mode (details panel) saves each field as it changes, like before; Done only switches back to reading. There is no
+  Cancel, unlike the person page's Edit. Edit and Done use `mousedown` preventDefault so a field being typed in isn't redrawn before
+  the click lands.
 - Edit mode (people, collections, organizations): a draft kept after leaving the page lives only in memory; it is gone after a reload (the browser asks first).
 - `npm run lint` passes with warnings, all in the legacy `public/legacy/app.js` (and one in `src/importZip.ts`).
 - A failed save is retried once, then the screen reloads that record.

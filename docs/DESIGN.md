@@ -364,6 +364,27 @@ Sensitive is shown with the lock icon (`ic("lock")`), never an emoji: in a row, 
 unmarks, with Undo), and in Details as a toggle under Priority. The app never marks an item sensitive by itself; it suggests in
 Review (Possibly sensitive), quoting the words and sentence that suggested it.
 
+## Reading and editing
+
+Owner, 2026-12-06: "most of the time I am just looking at info … looking at info in dropdowns or text fields is harder than nicely
+formatted text." So **anything a person can edit is shown first as formatted text, and editing is one tap away.** Applies everywhere.
+
+- **Read view:** a label at the left, the value as plain ink text at the right; dates written out ("Sunday, Dec 6" with a quiet "today"),
+  chips for people, tags and links (no ×, a tap opens them), and an empty optional value is left out rather than shown as an empty
+  field. Required values that are empty say so quietly ("No due date", "None yet").
+- **Long text** (notes, descriptions, definitions) is rendered Markdown clamped to about six lines with a soft fade and a **More** link
+  (Less once open). Never a text box just to show text.
+- **Edit control:** a small accent **Edit** link with a pencil at the right of each section heading (`.xedb`). On a panel with no
+  section headings it sits at the top right. Clicking the title of an item also starts editing it.
+- **Edit mode** swaps the same place into the existing fields, with an **Editing · Done** bar at the top (sticky in the side panel).
+  Fields save as they always did; Done (or leaving the page) goes back to reading. An untitled new item opens straight into edit mode.
+- Where: an item's details (side panel for tasks, Details beside a full page, expanded rows; `expHtml` in `app.js`), a tag's settings
+  (tag page and Tags › drawer, `tgDetails`), and an image's page (`pageImg`). People, organizations and collections already work this
+  way through their page's Edit mode (below). Inbox cards keep their read-only summary with Edit details ▾.
+- **Not changed on purpose:** the body of a note or event's full page is a writing surface, and Settings, sheets and filters are
+  controls, not information.
+- A new page that shows stored values follows this pattern; never show stored values in inputs by default.
+
 ## Editing objects
 
 Added after the owner found the person editor in the side panel too busy (labels beside fields in a narrow panel, nine
@@ -837,5 +858,6 @@ deliberately.
 - Does it add a control to a page? If so, does it replace one, or does it belong in a menu, View options or Settings?
 - Does it use only tokens (no new hex colors, font sizes, radii, shadows)? `npm run check:design` must pass.
 - Does it work in every theme, light and dark, every surface, both densities, and at phone width?
+- Does stored information read as formatted text until Edit (see Reading and editing)?
 - Is there still at most one primary button on the screen?
 - Would someone who learned the rest of the app find it where they expect?
