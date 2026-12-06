@@ -2,6 +2,15 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Built 2026-12-06, newest (owner: "add an icon for 'sensitive' and make it easy to mark/unmark… not sure why this note was tagged
+  sensitive"; then "the review process should tell me if it suggests marking something sensitive, with rationale and allow yes/no and
+  even a response for why"):** the note was hidden because capture processing hid any note matching one word on a list ("laid off").
+  That is gone: the app never hides an item by itself. Review › **Possibly sensitive** suggests instead, quoting the words and the
+  sentence, with Yes, No and a Why? box; a No stops those words being suggested (kept in `meta/maint` as `sensLearn`). Notes hidden
+  automatically before come back there as "hidden automatically, never asked" (No unhides). Sensitive now shows a lock icon (no
+  emoji), a Sensitive token on the open page that unmarks with one click, and a Sensitive toggle in Details; all with Undo. Logic
+  in `src/sensitive.ts` (tested). Checked in demo mode at 1440×900 and on an emulated iPhone 13: the auto-hidden note and a money
+  note in Review, No with a reason unhid and taught "laid off", the Details toggle marked a note. Not checked: Safari, real data.
 - **Fixed 2026-12-06, newest (owner: the "Sweep" alert in Needs your attention only opened the Sweeps page, and he had swept
   more recently):** the Sweep tile is gone from Needs your attention. Instead the refresh button on the Sweeps line turns orange
   when the last sweep is over a day old (or never ran); tapping it sweeps, as before (`sweepDue` in `src/attention.ts`). The last

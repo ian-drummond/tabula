@@ -69,6 +69,9 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 ## 5. Verification backlog (things Claude cannot check itself)
 Short version for the work of 2026-12-03 to 12-05: `docs/iphone-test.md` (about 15 minutes on the iPhone, then Safari). Tick items
 here off once it has been run.
+- Sensitive (2026-12-06), on the live app: Review › Possibly sensitive should list the Anchor breakfast note as "hidden automatically,
+  never asked". Tap No with a reason; it should show in lists again. Open any note: Details › Sensitive toggles it, and the Sensitive
+  token on the page unmarks it, each with Undo.
 - Connected views (2026-12-05), on the live app: open a person with a long history; it should open on Recent as a digest. Tap a folded line, a suggested chip, then … › Describe a View… and type "just notes and events this year, by sphere"; check the page matches and Save as a Lens for "every person". Then … › Groupings… › Suggest Groupings and check the proposals are sensible on real titles. Same on the iPhone and in Safari.
 - Short titles (2026-12-05), on the live app: dictate a long note about several things and a long one-line task; check the titles read like "Note about …" and "Call the insurance company about the claim" with the full wording in the body, and that every Captures row says Processed or Not processed. Then Sweeps › **Titles that hold the whole text**: try it on a few old auto-captured tasks (it rewrites the title and moves the text into the description). Tell Claude any title that reads badly.
 - Tap feedback (2026-12-05): on the iPhone, tap Accept all on a From your note card and a few row buttons; each should dim at once, show a small ring while it saves, ignore repeat taps, and say "Saved". Capture a long note: the pill at the top should count down while the AI reads it. Say if the countdown runs far off.

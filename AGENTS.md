@@ -96,6 +96,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   file over 10 MB reaches Drive by the resumable route (`drive_upload_start`), never through the function's body.
 - Every new image keeps `taken` (and `lat`/`lng`) from its EXIF, read with `readExif` (`src/exif.ts`) before shrinking. Place a photo
   on a day with `photoDay`, never by `at` alone.
+- Sensitive is set only by the owner (`setSensitive` in `app.js`: the item menu, the Details toggle, the page's Sensitive token, Yes in
+  Review). Finding what may be sensitive lives in `src/sensitive.ts` (`window.tabulaSensitive`, `TS` in `app.js`), which learns from the
+  owner's Yes and No. Never hide an item automatically.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process

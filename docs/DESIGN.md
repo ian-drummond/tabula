@@ -344,6 +344,10 @@ Keyboard: Esc closes the side panel (or goes back from a full page), ⌘↩ open
 ⌘I shows or hides Details on a full page. The item menu (…) holds Open Full Page, Migrate, Drop, Mark as
 Sensitive and Archive.
 
+Sensitive is shown with the lock icon (`ic("lock")`), never an emoji: in a row, on the open page as a Sensitive token (a click
+unmarks, with Undo), and in Details as a toggle under Priority. The app never marks an item sensitive by itself; it suggests in
+Review (Possibly sensitive), quoting the words and sentence that suggested it.
+
 ## Editing objects
 
 Added after the owner found the person editor in the side panel too busy (labels beside fields in a narrow panel, nine

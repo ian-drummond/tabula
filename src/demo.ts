@@ -93,6 +93,8 @@ function seed(): Record<string, Data[]> {
       { id: "e5", kind: "event", text: "Dinner at Sam's", date: day(-61), time: "18:30", sphere: P, people: ["p1"], events: [], colls: [], created: now },
       { id: "n3", kind: "note", text: "Book ideas", detail: "Sam recommended The Overstory.", date: day(-20), sphere: P, people: [], events: [], colls: [], created: now },
       { id: "n4", kind: "note", text: "How Sam and I met", detail: "At the Asbury Grove summer retreat.", date: "2016-07-01", datePrec: "year", sphere: P, people: ["p1"], events: [], colls: [], created: now },
+      { id: "n5", kind: "note", text: "Breakfast with the group", detail: "Sam was telling the table he was just laid off this week. He seemed upbeat about what comes next.", date: day(-1), sphere: P, people: ["p1"], events: [], colls: [], created: now, sensitive: true, sensWhy: "the text mentions conflict (flagged automatically)" },
+      { id: "n6", kind: "note", text: "Budget night", detail: "Went through the mortgage papers and the savings plan.", date: day(-2), sphere: P, people: [], events: [], colls: [], created: now },
       ...nora(now),
       { id: "n2", kind: "note", text: "A quiet morning walk", detail: "Walked to the pond before anyone was up. I want more mornings like this.", date: day(-1), sphere: P, people: [], events: [], colls: [], created: now, journal: true },
     ],
