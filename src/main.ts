@@ -32,6 +32,7 @@ import * as inbound from "./inbound";
 import * as exif from "./exif";
 import * as photoPick from "./photoPick";
 import * as drop from "./drop";
+import * as sensitive from "./sensitive";
 import { installGestures } from "./gestures";
 import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 
@@ -52,6 +53,7 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaTitles: unknown }).tabulaTitles = titles;
 // what the AI learns from the owner's Dismiss reasons and corrections (src/lessons.ts)
 (window as unknown as { tabulaLessons: unknown }).tabulaLessons = lessons;
+(window as unknown as { tabulaSensitive: unknown }).tabulaSensitive = sensitive;
 // the Timeline layout: what goes on a person's rail and in what order (src/timeline.ts)
 (window as unknown as { tabulaTimeline: unknown }).tabulaTimeline = timeline;
 // what each day held, for the Month grid, the Year in days and the photo strips on a timeline (src/dayActivity.ts)

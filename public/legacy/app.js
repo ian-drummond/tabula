@@ -20,6 +20,7 @@ const DT=window.tabulaDates;
 /* short descriptive titles (src/titles.ts): needsTitle, localTitle, splitTitle */
 const TT=window.tabulaTitles;
 const TL=window.tabulaLessons;
+const TS=window.tabulaSensitive;
 /* the Timeline layout (src/timeline.ts): coming up, a Today line, then the past by year and month */
 const TLN=window.tabulaTimeline;
 /* what each day held, for the Month grid, the Year in days and photos on a timeline (src/dayActivity.ts) */
@@ -61,7 +62,7 @@ const ICON={
  mic:'<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.6a4.5 4.5 0 0 0 9 0M8 12.1v2.1"/>'
 };
 Object.assign(ICON,{clip:'<path d="M12.6 7.6 8 12.2a3.1 3.1 0 0 1-4.4-4.4l5-5a2.1 2.1 0 0 1 3 3l-5 5a1 1 0 0 1-1.5-1.4l4.4-4.4"/>',chain:'<path d="M6.8 9.2a2.3 2.3 0 0 0 3.2 0l2.4-2.4a2.3 2.3 0 0 0-3.2-3.2l-.8.8M9.2 6.8a2.3 2.3 0 0 0-3.2 0L3.6 9.2a2.3 2.3 0 0 0 3.2 3.2l.8-.8"/>'});
-Object.assign(ICON,{pin:'<path d="M6 2.5h4l-.6 4.2 2.1 2H4.5l2.1-2z"/><path d="M8 8.7v4.8"/>',search:'<circle cx="7" cy="7" r="4.3"/><path d="m10.3 10.3 3.2 3.2"/>',chev2:'<path d="m3.5 4 4 4-4 4M8.5 4l4 4-4 4"/>',edit:'<path d="M2.5 13.5l.7-3.1L10.9 2.7a1.6 1.6 0 0 1 2.3 2.3L5.6 12.8z"/><path d="M9.6 4l2.4 2.4"/>',migrate:'<path d="M3 12.5V9.5a3 3 0 0 1 3-3h7M10 3.5l3 3-3 3"/>',clock:'<circle cx="8" cy="8.5" r="5.3"/><path d="M8 5.8v2.9l1.9 1.2"/>',tag:'<path d="M2.5 3.2v4.1l6.2 6.2a1 1 0 0 0 1.4 0l3.4-3.4a1 1 0 0 0 0-1.4L7.3 2.5H3.2a.7.7 0 0 0-.7.7z"/><circle cx="5.4" cy="5.4" r="1"/>',selbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/>',swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2 4h3.5M8.5 4H14M2 8h7.5M12.5 8H14M2 12h1.5M6.5 12H14"/><circle cx="7" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
+Object.assign(ICON,{pin:'<path d="M6 2.5h4l-.6 4.2 2.1 2H4.5l2.1-2z"/><path d="M8 8.7v4.8"/>',search:'<circle cx="7" cy="7" r="4.3"/><path d="m10.3 10.3 3.2 3.2"/>',chev2:'<path d="m3.5 4 4 4-4 4M8.5 4l4 4-4 4"/>',edit:'<path d="M2.5 13.5l.7-3.1L10.9 2.7a1.6 1.6 0 0 1 2.3 2.3L5.6 12.8z"/><path d="M9.6 4l2.4 2.4"/>',migrate:'<path d="M3 12.5V9.5a3 3 0 0 1 3-3h7M10 3.5l3 3-3 3"/>',clock:'<circle cx="8" cy="8.5" r="5.3"/><path d="M8 5.8v2.9l1.9 1.2"/>',tag:'<path d="M2.5 3.2v4.1l6.2 6.2a1 1 0 0 0 1.4 0l3.4-3.4a1 1 0 0 0 0-1.4L7.3 2.5H3.2a.7.7 0 0 0-.7.7z"/><circle cx="5.4" cy="5.4" r="1"/>',selbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/>',swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',lock:'<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2 4h3.5M8.5 4H14M2 8h7.5M12.5 8H14M2 12h1.5M6.5 12H14"/><circle cx="7" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
 function ic(n,c){return`<svg class="ic${c?" "+c:""}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]||""}</svg>`}
 function sphLabel(sp){return`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>${esc(sphName(sp))}`}
 function sphName(sp){return String(sp).replace(/^[\p{Extended_Pictographic}️‍\s]+/u,"")||String(sp)}
@@ -470,7 +471,7 @@ function expHtml(it,o){
   const meetH=isEv?`<details class="xs xmeet" data-mid="${id}" ${mOpen?"open":""}><summary><span class="xt">Meeting summary</span><span class="mute dsm">${esc(mStat)}</span></summary><div class="xg">${meetingSec(it)}</div></details>`:"";if(o.meetOnly)return meetH;
   return`<div class="exp${o.insp?" in-insp":""}${o.panel?" in-panel":""}" data-xid="${id}">
    <div class="xhead">${o.panel?"":`<div class="xtr"><textarea class="xtitle" data-f="text" rows="1" aria-label="Title">${esc(it.text)}</textarea></div>`}
-    <div class="xg xprops">${k==="document"?row("Link",`${docChip(it)||`<span class="mute dsm">No link yet.</span>`} <button class="lnk" data-act="doclink" data-id="${id}">${window.tabulaDocuments.docUrl(it)?"Change Link…":"Add Link…"}</button>`):""}${isEv?row("Kind",seg("sub",[["","Event"],["meeting","Meeting"]],it.sub||"")):""}${k==="task"?row("Status",seg("status",[["open","Open"],["done","Done"],["dropped","Dropped"]],st))+row("List",seg("list",[["next","Next"],["waiting","Waiting"],["someday","Someday"]],listOf(it))):""}${row("Priority",`<button class="tbi${it.star?" on":""}" data-act="star" data-id="${id}" title="${it.star?"Priority. Click to clear":"Mark as priority"}" aria-label="Priority" aria-pressed="${!!it.star}">${ic("bang")}</button>`)}${it.sensitive?row("Sensitive",`<span class="mute dsm">Hidden in lists until opened.</span> <button data-act="unreveal" data-id="${id}" class="lnk">Hide Again</button>`):""}</div></div>
+    <div class="xg xprops">${k==="document"?row("Link",`${docChip(it)||`<span class="mute dsm">No link yet.</span>`} <button class="lnk" data-act="doclink" data-id="${id}">${window.tabulaDocuments.docUrl(it)?"Change Link…":"Add Link…"}</button>`):""}${isEv?row("Kind",seg("sub",[["","Event"],["meeting","Meeting"]],it.sub||"")):""}${k==="task"?row("Status",seg("status",[["open","Open"],["done","Done"],["dropped","Dropped"]],st))+row("List",seg("list",[["next","Next"],["waiting","Waiting"],["someday","Someday"]],listOf(it))):""}${row("Priority",`<button class="tbi${it.star?" on":""}" data-act="star" data-id="${id}" title="${it.star?"Priority. Click to clear":"Mark as priority"}" aria-label="Priority" aria-pressed="${!!it.star}">${ic("bang")}</button>`)}${row("Sensitive",`<button class="tbi${it.sensitive?" on":""}" data-act="sens" data-id="${id}" title="${it.sensitive?sensTip(it):"Mark sensitive: hidden in lists until opened"}" aria-label="Sensitive" aria-pressed="${!!it.sensitive}">${ic("lock")}</button>${it.sensitive?` <span class="mute dsm">${it.sensWhy?esc("Why: "+it.sensWhy):"Hidden in lists until opened."}</span> <button data-act="unreveal" data-id="${id}" class="lnk">Hide Again</button>`:""}`)}</div></div>
    ${o.panel?"":`<div class="xs"><div class="xt">${k==="document"?"Saved text":"Notes"}</div><div class="kwrap">${keyHero(it)}<div class="kmain">${noteEditor(it)}</div></div><div class="xg">${`<div class="xr">${imagesRow(it)}</div><div class="xr">${filesRow(it)}</div>`}</div></div>`}
    ${o.panel?"":meetH}
    <div class="xs"><div class="xt">When</div><div class="xg">
@@ -729,7 +730,7 @@ function itemRow(it,o){
   if(it.sensitive&&!(open&&S.reveal[it.id]))return maskRow(it,lead,acs0);
   const sr=tselOn()&&tselRowOk(it);
   return`<div class="it ${k==="task"?st:""}${S.sel===it.id?" sel":""}${sr?" selrow"+(S.tsel.ids[it.id]?" picked":""):""}" data-id="${esc(it.id)}"${!it.sensitive&&!o.noDrag&&!sr?DRAGA:""}>${sr?`<input type="checkbox" class="tsb" data-act="tsel" ${S.tsel.ids[it.id]?"checked":""} aria-label="Select this ${k==="task"?"task":k==="event"?"event":"note"}">`:lead}
-   <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">🔒 </span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${durPill(it)}${left}${car}${lbadge(it)}${onEv}${docChip(it)}</div>
+   <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">${ic("lock")}</span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${durPill(it)}${left}${car}${lbadge(it)}${onEv}${docChip(it)}</div>
     ${k==="document"&&it.doc&&it.doc.summary?`<div class="dt dsum" title="${esc(it.doc.summary)}">${esc(it.doc.summary)}</div>`:""}
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
@@ -1355,7 +1356,7 @@ function guessEtype(it){const t=((it.text||"")+" "+(it.detail||"").slice(0,200))
   return"local"}
 function evTtl(it,c,dl,o){
   const wo=whoseOf(it)==="other",wp=whoPersonOf(it);
-  const sensH=it.sensitive?`<span class="sens" title="${sensTip(it)}">🔒 </span>`:"";
+  const sensH=it.sensitive?`<span class="sens" title="${sensTip(it)}">${ic("lock")}</span>`:"";
   const etbH=it.etype?`<span class="etb ${it.etypeAuto?"g":""}" title="${esc(etL(it.etype))}${it.etypeAuto?" (guessed)":""}">${esc(etL(it.etype))}</span>`:"";
   const notesH=!o.nonotes&&evNotes(it).length?`<span class="cb" data-act="edit" title="Notes attached to this event">✎ ${evNotes(it).length}</span>`:"";
   const dateH=o.showDate?` <span class="mute dsm">${esc(rel(it.date))}</span>`:"";
@@ -2384,7 +2385,16 @@ function ptFind(){
   return{rows};
 }
 function sxFind(){
-  const rows=V().filter(i=>i.sensitive===undefined&&!i.sensSet&&sensWhy(i)&&!mIgn("sx|"+i.id)).slice(0,500).map(i=>{const w=sensWhy(i);return{key:"sx|"+i.id,go:"item:"+i.id,dl:"Not sensitive",title:"“"+String(i.text||"").slice(0,70)+"”",sub:({event:"Event",task:"Task",note:"Note"})[i.kind]+" · "+shortDate(i.date)+" · the text mentions "+w,acts:[{id:"mark",label:"Mark sensitive",cls:"pri",run:async()=>{i.sensitive=true;i.sensSet=true;i.sensWhy="the text mentions "+w;await saveItem(i)}}]}});
+  /* each row says why (the words and the sentence around them), takes yes or no and an optional reason, and teaches TS.learnFrom.
+     Items an older version hid by itself ("flagged automatically") come back here to confirm. */
+  const auto=i=>i.sensitive===true&&!i.sensSet&&/flagged automatically/.test(i.sensWhy||"");
+  const learn=(f,yes,why)=>{if(f){S.maint.sensLearn=TS.learnFrom(S.maint.sensLearn,f,yes,why,Date.now())}};
+  const rows=V().filter(i=>!i.sensSet&&!mIgn("sx|"+i.id)&&(auto(i)||(i.sensitive===undefined&&sensFind(i)))).slice(0,500).map(i=>{const f=sensFind(i),was=auto(i);
+    const why=f?TS.rationale(f):String(i.sensWhy||"").replace(/^the text /,"").replace(/ \(flagged automatically\)/,"");
+    const no=async r=>{learn(f,false,r);if(was){i.sensitive=false;i.sensSet=true;delete i.sensWhy;await saveItem(i)}};
+    return{key:"sx|"+i.id,go:"item:"+i.id,dl:"No, Not Sensitive",no,input:"Why?",title:"“"+String(cleanTitle(i).t||i.text||"").slice(0,70)+"”",
+      sub:({event:"Event",task:"Task",note:"Note",document:"Document"})[i.kind]+" · "+shortDate(i.date)+(was?" · hidden automatically, never asked":"")+" · "+why+(f?": "+f.snippet:""),
+      acts:[{id:"mark",label:was?"Yes, Keep Sensitive":"Yes, Mark Sensitive",cls:"pri",run:async r=>{learn(f,true,r);await saveMaint();i.sensitive=true;i.sensSet=true;i.sensWhy=String(r||"").trim()||"it "+why;await saveItem(i)}}]}});
   return{rows};
 }
 function mgFind(){
@@ -2399,7 +2409,7 @@ Object.assign(MAINT,{
  ot:{em:"",title:"Titles that hold the whole text",sub:"A task, event or note whose title is a long passage.",intro:"Moving the text into the body and giving it a short descriptive title keeps it readable in lists. Nothing is lost.",run:otFind,bulk:true},
  im:{em:"🖼️",title:"Images with no description",sub:"Add a line so they can be found.",intro:"Type a short description and save. Nothing else changes.",run:imFind},
  pt:{em:"💤",title:"People not seen in a while",sub:"Regulars with nothing logged in 6+ months.",intro:"Maybe time to reach out, or they simply drifted. Open a person to see their history.",run:ptFind},
- sx:{em:"🔒",title:"Possibly sensitive, not marked",sub:"The text mentions health, money or similar.",intro:"Marking hides the item's text and images from lists until you reveal it.",run:sxFind},
+ sx:{em:"🔒",title:"Possibly sensitive",sub:"The text mentions health, money, faith or a conflict.",intro:"Each row says which words suggested it. Yes hides the item's text and images from lists until you open it. Add a reason if you like: a No stops those words being suggested again.",run:sxFind},
  mg:{em:"✨",title:"Main-event guesses to confirm",sub:"Guessed from the month; not yet decided.",intro:"Make main, or say it isn't. A \"not main\" is never guessed again.",run:mgFind}
 });
 MAINT.tm.tier="time";
@@ -2506,7 +2516,7 @@ function openMaint(id,full){
     if(ma==="open2"){closeModal();location.hash="#item:"+b.dataset.go;return}
     if(ma==="open"){closeModal();location.hash="#"+r.go;return}
     if(ma==="aifile"){const nm=r.aipick;const cid=await ensureEntity("colls",nm);const it2=S.items.find(x=>x.id===r.itemId);if(it2){it2.colls=[...new Set([...(it2.colls||[]),cid])];await saveItem(it2)}S._mm=null}
-    else if(ma==="dismiss"){S.maint.ign[r.key]=Date.now();sweepStat(id,"dismissed");await saveMaint()}
+    else if(ma==="dismiss"){if(r.no){const inp=b.closest(".trr").querySelector("input[data-mi]");await r.no(inp?inp.value:"")}S.maint.ign[r.key]=Date.now();sweepStat(id,"dismissed");await saveMaint()}
     else{const a=r.acts.find(x=>x.id===ma);if(!a)return;const inp=b.closest(".trr").querySelector("input[data-mi]");b.disabled=true;const ok=await a.run(inp?inp.value:"");if(ok===false){b.disabled=false;return}sweepStat(id,"acted");S._mm=null}
     const tr=b.closest(".trr");if(tr)tr.remove();const left=box.querySelectorAll(".trr").length,c=box.querySelector("#mcnt");if(c)c.textContent=left;if(!left)box.querySelector("#mrl").innerHTML="<p>All clear. 🎉</p>";
     render();
@@ -3105,7 +3115,6 @@ async function autoTag(it){
       const byPeople=e.date===it.date&&(e.people||[]).length&&(e.people||[]).some(p=>(it.people||[]).includes(p))&&hit>=1;
       if(byWords||byTime||byPeople){it.events=[...(it.events||[]),e.id];added.push(evLabel(e))}});
   }
-  if(it.sensitive===undefined&&!it.sensSet&&it.kind==="note"){const w=sensWhy(it);if(w){it.sensitive=true;it.sensWhy="the text mentions "+w+" (flagged automatically)";added.push("🔒 sensitive")}}
   if(pctx.unresolved.length)setTimeout(()=>resolveAmbig(it,pctx.unresolved),400);
   if(added.length){await saveItem(it);toast("Tagged: "+added.slice(0,4).join(", ")+(added.length>4?" +"+(added.length-4):""),4000);render()} /* render waits while you type */
 }
@@ -3128,7 +3137,7 @@ function pageArchived(){
   const row=(c,id,label,t)=>`<div class="it"><span class="gl">🗄</span><div class="mid"><div class="ttl">${label}</div><div class="mute dsm">Archived ${esc(shortDate(ymd(new Date(t))))} · ${left(t)}</div></div><span class="ac acs"><button data-act="restore" data-c="${c}" data-id="${esc(id)}">↩ Restore</button><button class="warn" data-act="purgeone" data-c="${c}" data-id="${esc(id)}">Delete now</button></span></div>`;
   setTimeout(fillTrash,0);
   return`<p class="mute">${ARCH_MSG}</p>`+(!its.length&&!pp.length&&!cc.length?`<p class="mute">Nothing archived.</p>`:"")+`<div id="trashbox"></div>`+
-   (its.length?`<h2 class="t-body" >Items <span class="c">${its.length}</span></h2>`+its.map(i=>row("items",i.id,(i.sensitive?"🔒 Sensitive "+i.kind:esc(cleanTitle(i).t))+` <span class="mute">${esc(i.kind)} · ${esc(shortDate(i.date))}</span>`,i.archivedAt)).join(""):"")+
+   (its.length?`<h2 class="t-body" >Items <span class="c">${its.length}</span></h2>`+its.map(i=>row("items",i.id,(i.sensitive?ic("lock","lk")+" Sensitive "+esc(i.kind):esc(cleanTitle(i).t))+` <span class="mute">${esc(i.kind)} · ${esc(shortDate(i.date))}</span>`,i.archivedAt)).join(""):"")+
    (pp.length?`<h2 class="t-body" >People <span class="c">${pp.length}</span></h2>`+pp.map(p=>row("people",p.id,esc(p.name),p.archivedAt)).join(""):"")+
    (cc.length?`<h2 class="t-body" >Collections <span class="c">${cc.length}</span></h2>`+cc.map(p=>row("colls",p.id,esc(p.name),p.archivedAt)).join(""):"");
 }
@@ -3146,7 +3155,7 @@ async function purgeOne(c,id){if(!await ask("Delete this for good? This can't be
   S._m=null;await del(c,id);render()}
 /* ---------- tabs ---------- */
 function hashTitle(h){const x=h.slice(1),i=x.indexOf(":"),v=i<0?x:x.slice(0,i),a=i<0?"":x.slice(i+1);
-  if(v==="obj"||v==="event"||v==="item"){const it=itemById(a);return it?(it.sensitive?"🔒 Sensitive":cleanTitle(it).t.slice(0,28)):"Item"}
+  if(v==="obj"||v==="event"||v==="item"){const it=itemById(a);return it?(it.sensitive?"Sensitive":cleanTitle(it).t.slice(0,28)):"Item"}
   if(v==="img")return"Image";if(v==="images")return"Images";
   if(v==="person"){const p=S.people.find(p=>p.id===a);return p?p.name:"Person"}
   if(v==="day")return a===today()?"Today":shortDate(a);if(v==="month")return a?monthLog(a+"-01"):"Month";
@@ -3168,10 +3177,16 @@ const tintSw=k=>`<input type="color" class="swatch" data-act="tint" data-k="${es
 async function loadColors(){try{const wk=await S.db.doc("meta/weekly").get();S.lastWeekly=wk.exists?wk.data():null}catch(e){}try{const sw=await S.db.doc("meta/sweep").get();S.lastSweep=sw.exists?sw.data():null}catch(e){}try{const m=await S.db.doc("meta/colors").get();S.colors=m.exists?(m.data().c||{}):{}}catch(e){S.colors={}}}
 async function setTint(k,v){S.colors=S.colors||{};S.colors[k]=v;try{await S.db.doc("meta/colors").set({c:S.colors})}catch(e){}paintContent()}
 /* ---------- sensitive ---------- */
-const SENSW=[["money",/\b(salary|paycheck|\$\s?\d|loan|mortgage|debt|owes?|owed|taxes|tax return|invoice|bonus|severance|credit card|tithe|net worth|savings|settlement)\b/i],["religion",/\b(prayer|prayed|praying|my faith|pastor|sermon|baptis|confession|spiritual direction|theolog)/i],["conflict",/\b(argument|argued|fight|fought|furious|resent|upset with|conflict|complained|complaint|fired|laid off|layoff|lawsuit|divorce|confront|betray)/i],["health",/\b(diagnos|therapy|therapist|medication|surgery|cancer|anxiety|depress)/i]];
-function sensWhy(it){const t=(it.text||"")+"\n"+(it.detail||"");const r=SENSW.find(([k,re])=>re.test(t));return r?r[0]:""}
-const sensTip=it=>esc((it.sensWhy?"Marked sensitive: "+it.sensWhy+". ":"You marked this sensitive. ")+"It stays hidden in lists until you open it. Click the lock in the open view to unmark.");
-function maskRow(it,lead,ac){const k=it.kind==="event"?"event":it.kind==="task"?"task":"note";return`<div class="it" data-id="${esc(it.id)}">${lead}<div class="mid"><div class="ttl"><span class="sensx" data-act="reveal" title="${sensTip(it)}">🔒 Sensitive ${k}</span> <span class="mute dsm">${esc(shortDate(it.date))}</span></div></div>${ac}</div>`}
+/* Possibly sensitive: src/sensitive.ts finds it, Review asks (sxFind); the app never hides an item by itself. */
+const sensFind=it=>TS.findSensitive((it.text||"")+"\n"+(it.detail||""),S.maint&&S.maint.sensLearn);
+function sensWhy(it){const f=sensFind(it);return f?TS.rationale(f):""}
+const sensTip=it=>esc((it.sensWhy?"Marked sensitive: "+it.sensWhy.replace(/\.$/,"")+". ":"You marked this sensitive. ")+"Hidden in lists until you open it. To unmark, open it and click Sensitive.");
+function maskRow(it,lead,ac){const k=it.kind==="event"?"event":it.kind==="task"?"task":"note";return`<div class="it" data-id="${esc(it.id)}">${lead}<div class="mid"><div class="ttl"><span class="sensx" data-act="reveal" title="${sensTip(it)}">${ic("lock")} Sensitive ${k}</span> <span class="mute dsm">${esc(shortDate(it.date))}</span></div></div>${ac}</div>`}
+/* mark or unmark one item, with Undo; `why` is the owner's reason or the Review rationale */
+async function setSensitive(it,on,why){const was={s:it.sensitive,set:it.sensSet,w:it.sensWhy};
+  it.sensitive=!!on;it.sensSet=true;if(on){it.sensWhy=why||it.sensWhy||"";if(!it.sensWhy)delete it.sensWhy;if(isDocView()&&S.arg===it.id)S.reveal[it.id]=true}else delete it.sensWhy;
+  await saveItem(it);paintContent();
+  toastUndo(on?"Marked sensitive. Hidden in lists until opened.":"No longer sensitive.",async()=>{it.sensitive=was.s;it.sensSet=was.set;if(was.w)it.sensWhy=was.w;else delete it.sensWhy;await saveItem(it);paintContent()})}
 /* ---------- picker ---------- */
 function closePick(){document.querySelectorAll(".pickmenu").forEach(m=>m.remove())}
 /* ---------- meeting section ---------- */
@@ -3213,7 +3228,7 @@ const rvOpt=()=>(S.maint&&S.maint.rv)||{last:false,rel:false,ctx:false,type:fals
 function cuNeeds(p){const o=rvOpt(),n=[];if(!pFirst(p))n.push("a first name");if(o.last&&!pLast(p))n.push("a last name");if(o.rel&&!relList(p).length)n.push("relationship");if(o.ctx&&!p.context)n.push("how you know them");if(o.type){if(!ptList(p).length)n.push("Work / Personal type");else if(p.ptypeAuto)n.push("confirm Work / Personal (I guessed)")}return n}
 function cuNeedsOld(p){const n=[];if(!p.name.trim().includes(" "))n.push("a full name");if(!relList(p).length)n.push("relationship");if(!p.context)n.push("how you know them");if(!ptList(p).length)n.push("Work / Personal type");else if(p.ptypeAuto)n.push("confirm Work / Personal (I guessed)");return n}
 function cuQueue(){return S.people.filter(p=>p.kind!=="group"&&!p.isSelf&&!p.ignored&&!p.reviewed&&cuNeeds(p).length&&!(S.cuSkip||[]).includes(p.id))}
-function whyRow(i,a,b){const ppl=(i.people||[]).filter(x=>x===a||x===b||!b);return`<div class="panel" style="margin:var(--s2) 0"><div class="mute">${esc(shortDate(i.date))} · ${esc(i.kind)}</div><div>${i.sensitive?"🔒 Sensitive entry":esc(cleanTitle(i).t.slice(0,160))}</div><div style="margin-top:var(--s1)">Tagged: ${(i.people||[]).map(x=>`<span class="chip">${esc(fname(x))} <button data-act="whyun" data-id="${esc(i.id)}" data-p="${esc(x)}" data-a="${esc(a)}" ${b?`data-b="${esc(b)}"`:""} title="Remove ${esc(fname(x))} from this entry" style="padding:0 4px">✕</button></span>`).join(" ")||"nobody"}</div></div>`}
+function whyRow(i,a,b){const ppl=(i.people||[]).filter(x=>x===a||x===b||!b);return`<div class="panel" style="margin:var(--s2) 0"><div class="mute">${esc(shortDate(i.date))} · ${esc(i.kind)}</div><div>${i.sensitive?ic("lock","lk")+" Sensitive entry":esc(cleanTitle(i).t.slice(0,160))}</div><div style="margin-top:var(--s1)">Tagged: ${(i.people||[]).map(x=>`<span class="chip">${esc(fname(x))} <button data-act="whyun" data-id="${esc(i.id)}" data-p="${esc(x)}" data-a="${esc(a)}" ${b?`data-b="${esc(b)}"`:""} title="Remove ${esc(fname(x))} from this entry" style="padding:0 4px">✕</button></span>`).join(" ")||"nobody"}</div></div>`}
 function whyCo(a,b){const its=V().filter(i=>(i.people||[]).includes(a)&&(i.people||[]).includes(b)).sort((x,y)=>y.date.localeCompare(x.date));
   openModal(`<h3 style="margin-top:0">Why “${esc(fname(a))}” is often with “${esc(fname(b))}”</h3><p class="mute">Only because ${its.length} ${its.length===1?"entry has":"entries have"} both of them tagged. Nothing else is inferred. If a tag is wrong, press ✕ on it; the list and the count update. The date and text are unchanged.</p>${its.map(i=>whyRow(i,a,b)).join("")||`<p>No shared entries any more. That link is gone.</p>`}<div class="row" style="margin-top:8px"><span class="sp"></span><button data-act="mclose">Done</button></div>`)}
 function whyIt(id,a){const i=S.items.find(x=>x.id===id);if(!i)return;openModal(`<h3 style="margin-top:0">Who is tagged on this entry</h3><p class="mute">Press ✕ to remove a wrong tag. To change the text, date or add people, open the entry from its day.</p>${whyRow(i,a,"")}<div class="row" style="margin-top:8px"><button data-act="whygo" data-k="day" data-id="${esc(i.date)}">Open day</button><span class="sp"></span><button data-act="mclose">Done</button></div>`)}
@@ -3237,7 +3252,7 @@ function pageCleanup(){
    <div class="edf"><label class="${rv("ctx")}" for="cu_ctx">How I know them</label><textarea class="${rv("ctx")}" id="cu_ctx" placeholder="e.g. I work with them at Veracross">${esc(p.context||"")}</textarea>${!p.context&&ctxSuggest(p)?`<div class="edhint">Suggested: ${esc(ctxSuggest(p))} <button class="lnk" data-act="cuuse" data-v="${esc(ctxSuggest(p))}">Use</button></div>`:""}</div>
    <div class="edf"><label for="cu_co">Organization</label><div class="ed2"><select id="cu_co" data-addnew="organization"><option value="">—</option>${[...new Set([...(p.company?[p.company]:[]),...S.orgs.map(o=>o.name)])].sort().map(n=>`<option ${p.company===n?"selected":""}>${esc(n)}</option>`).join("")}</select><input id="cu_role" placeholder="Title there" aria-label="Title there" value="${esc(p.role||"")}"></div></div>
    <div class="edf"><label for="cu_email">Email</label><input id="cu_email" value="${esc(p.email||"")}"></div></div>
-   <div class="mute" style="margin:var(--s2) 0 2px">Context${seen.length?" · often with "+seen.map(([id,n])=>`<a href="javascript:void 0" data-act="whyco" data-a="${esc(p.id)}" data-b="${esc(id)}" title="Why? See the ${n} shared entries">${esc(pname(id))} (${n})</a>`).join(", "):""}${p.email?" · "+esc(p.email):""}</div>${mine.length?mine.map(i=>`<div class="mute t-small" style="cursor:pointer" data-act="whyit" data-id="${esc(i.id)}" data-a="${esc(p.id)}" title="Open this entry to see or fix who is tagged">${esc(shortDate(i.date))} · ${i.sensitive?"🔒 Sensitive":esc(cleanTitle(i).t.slice(0,90))}</div>`).join(""):`<div class="mute t-small" >Not in any entries yet.</div>`}
+   <div class="mute" style="margin:var(--s2) 0 2px">Context${seen.length?" · often with "+seen.map(([id,n])=>`<a href="javascript:void 0" data-act="whyco" data-a="${esc(p.id)}" data-b="${esc(id)}" title="Why? See the ${n} shared entries">${esc(pname(id))} (${n})</a>`).join(", "):""}${p.email?" · "+esc(p.email):""}</div>${mine.length?mine.map(i=>`<div class="mute t-small" style="cursor:pointer" data-act="whyit" data-id="${esc(i.id)}" data-a="${esc(p.id)}" title="Open this entry to see or fix who is tagged">${esc(shortDate(i.date))} · ${i.sensitive?ic("lock","lk")+" Sensitive":esc(cleanTitle(i).t.slice(0,90))}</div>`).join(""):`<div class="mute t-small" >Not in any entries yet.</div>`}
    ${same.length?`<div class="mute" style="margin-top:var(--s2)">Others with this first name: ${same.map(x=>esc(x.name)).join(", ")}. If this is one of them, use Merge into.</div>`:""}
    <div class="row" style="margin-top:10px"><button data-act="cuback" ${(S.cuStack||[]).length?"":"disabled"}>← Back</button><button class="pri" data-act="cusave" data-id="${esc(p.id)}">Confirm and Next</button><button data-act="cuskip" data-id="${esc(p.id)}">Skip</button><span class="sp"></span><span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="mergeinto2" data-id="${esc(p.id)}" role="menuitem">Merge into…</button>${S.mcp?`<button data-act="glook" data-id="${esc(p.id)}" role="menuitem">Look Up in Google</button>`:""}<button data-act="cuign" data-id="${esc(p.id)}" role="menuitem">Don't Track</button><hr><button data-act="cuarch" data-id="${esc(p.id)}" role="menuitem" class="red">Archive</button></div></span></div></div>`}
 const orgByName=n=>S.orgs.find(o=>o.name.toLowerCase()===String(n||"").trim().toLowerCase());
@@ -3317,13 +3332,13 @@ function orgHist(x){return orgsOf(x).slice().sort((a,b)=>String(b.start||"9999")
 async function migratePeopleNames(){const todo=S.people.filter(p=>p.kind!=="group"&&(p.first===undefined||(p.company&&p.orgs===undefined)));if(!todo.length)return;
   for(const p of todo){if(p.first===undefined){const x=splitName(p.name);p.first=x.first;p.last=x.last}if(p.company&&p.orgs===undefined)p.orgs=[{id:uid("po"),org:p.org||null,name:p.company,role:p.role||"",start:"",end:"",notes:""}];upsertLocal("people",p);try{await save("people",p)}catch(e){}}}
 const ORGRELS=["Works at","Attends church at","Attended school at","Teaches at","Studies at","Volunteers at","Board member of","Client or partner of","Member of","Neighbor of"];
-const safeTitle=i=>i.sensitive?"🔒 Sensitive "+(i.kind||"item"):cleanTitle(i).t;
+const safeTitle=i=>i.sensitive?"Sensitive "+(i.kind||"item"):cleanTitle(i).t;
 const orgOfP=p=>p&&p.org?S.orgs.find(o=>o.id===p.org):null;
 function personLine(p){return[(p.role&&p.company?p.role+", "+p.company:p.company||p.role),p.rel].filter(Boolean).join(" · ")}
 function tipGo(go){
   const i=go.indexOf(":"),t=go.slice(0,i),id=go.slice(i+1);
   if(t==="person"){const p=S.people.find(x=>x.id===id);if(!p)return"";return[p.name+(nicksOf(p).length?" (“"+nicksOf(p).join("”, “")+"”)":""),personLine(p),p.context,p.area&&p.area!=="Unsorted"?p.area:""].filter(Boolean).join("\n")}
-  if(t==="event"||t==="item"||t==="obj"){const x=itemById(id);if(!x)return"";if(x.sensitive)return"🔒 Sensitive "+x.kind+" · hidden until opened";const c=cleanTitle(x);return[c.t,longDate(x.date)+(c.time?" · "+c.time:""),(x.sub==="meeting"?"Meeting · ":x.kind[0].toUpperCase()+x.kind.slice(1)+" · ")+(x.sphere||""),(x.people||[]).length?"With "+x.people.map(pname).join(", "):""].filter(Boolean).join("\n")}
+  if(t==="event"||t==="item"||t==="obj"){const x=itemById(id);if(!x)return"";if(x.sensitive)return"Sensitive "+x.kind+" · hidden until opened";const c=cleanTitle(x);return[c.t,longDate(x.date)+(c.time?" · "+c.time:""),(x.sub==="meeting"?"Meeting · ":x.kind[0].toUpperCase()+x.kind.slice(1)+" · ")+(x.sphere||""),(x.people||[]).length?"With "+x.people.map(pname).join(", "):""].filter(Boolean).join("\n")}
   if(t==="coll"){const c=S.colls.find(x=>x.id===id);return c?c.name+(c.definition?"\n"+c.definition:""):""}
   if(t==="org"){const o=S.orgs.find(x=>x.id===id);return o?o.name+"\n"+S.people.filter(p=>p.org===id).length+" people":""}
   return""}
@@ -4414,6 +4429,7 @@ function docTokens(x){
   (x.colls||[]).forEach(cid=>t.push(`<a class="tok" href="#coll:${esc(cid)}">${collEmoji(cid)?esc(collEmoji(cid))+" ":""}${esc(cname(cid))}</a>`));
   plainTagsOfIt(x).forEach(g=>t.push(`<a class="tok" href="#tag:${esc(g.id)}">${esc(g.name)}</a>`));
   if(x.star)t.push(`<span class="tok star prio" title="Priority">${ic("bang")}</span>`);
+  if(x.sensitive)t.push(`<button class="tok sens-tok" data-act="sens" data-id="${esc(x.id)}" title="${sensTip(x)}">${ic("lock")}Sensitive</button>`);
   return t.join('<span class="tsep">·</span>');
 }
 function docPage(x){
@@ -4830,7 +4846,7 @@ document.addEventListener("click",async e=>{
     case"evmuse":{const ev=S.items.find(i=>i.id===S.evmFor);if(!ev)break;const nid=el.dataset.nid,tt=el.dataset.t;closeModal();toast("Reading note…",8000);
       try{const x=await evNoteText(nid);if(!x||x.length<20){toast("That note looks empty");break}
         ev.transcript=cleanTr(x);ev.tlink="evernote://view-note/"+nid;ev.tname="Evernote: "+tt;ev.trSig=null;await saveItem(ev);await extractActions(ev,{force:1})}catch(e){toast("Evernote read failed: "+(e.code||e.message))}break}
-    case"sens":{const m=S.items.find(i=>i.id===el.dataset.id);if(m){m.sensitive=!m.sensitive;m.sensSet=true;if(!m.sensitive)delete m.sensWhy;else if(!m.sensWhy){const w=sensWhy(m);if(w)m.sensWhy=w}await saveItem(m);toast(m.sensitive?"Marked sensitive. Hidden in lists until opened.":"No longer sensitive")}break}
+    case"sens":{const m=S.items.find(i=>i.id===el.dataset.id);if(m)await setSensitive(m,!m.sensitive,"");break}
     case"lognow":{const m=S.items.find(i=>i.id===el.dataset.id);if(m){m.loggedAt=localIso();m.logged=m.loggedAt.slice(0,10);await saveItem(m)}break}
     case"sphadd":S.addIn=(S.addIn==="sph|"+el.dataset.s+"|"+el.dataset.k)?null:"sph|"+el.dataset.s+"|"+el.dataset.k;paintContent();break;
     case"cusave":{const p=S.people.find(x=>x.id===el.dataset.id);if(p){const v=i=>document.getElementById(i).value.trim();{const f=v("cu_first"),l=v("cu_last");p.first=f;p.last=l;if(f||l)p.name=[f,l].filter(Boolean).join(" ");p.preferred=v("cu_pref")}p.nick=v("cu_nick");p.rels=relVals("cu_rel");p.rel=p.rels.join(", ");p.ptype=ptVals("cu_type");p.ptypeAuto=false;p.reviewed=true;p.context=v("cu_ctx");p.company=v("cu_co");{const oid=await ensureOrg(p.company);p.org=oid||null;if(oid)p.company=S.orgs.find(z=>z.id===oid).name}p.role=v("cu_role");reconcileCurrent(p);p.email=v("cu_email");nicksOf(p).forEach(nk=>{if(nk!==pFirst(p))p.akas=[...new Set([...(p.akas||[]),nk])]});upsertLocal("people",p);await save("people",p);sweepStat("pc","acted");toast("Confirmed "+p.name);(S.cuStack=S.cuStack||[]).push(p.id);S.cuCur=null;paintContent()}break}
