@@ -1598,6 +1598,9 @@ async function wrApply(it,v){
   else if(day){if(listOf(it)==="someday")setList(it,"next");await migrate(it,day,true);msg="Moved to "+shortDate(day)}
   else if(v==="week"||v==="nextweek"){if(listOf(it)==="someday")setList(it,"next");const d=DT.periodFrom("week",t,v==="week"?0:1);setDue(it,"week",d);msg="Due "+DT.periodLabel("week",d,t).toLowerCase()}
   else return;
+  /* a choice made here settles the carries so far: without this a task moved 3+ times stayed in Loose ends after Tomorrow or
+     Do Today, since re-dating adds one more carry */
+  if(it.status!=="done"&&it.status!=="dropped")it.carryAck=carriedN(it);
   await saveItem(it);toastUndo(msg+": "+nm,back)}
 function pageWeekly(){
   const td=today(),open=V().filter(isOpen),nb=(v,l,c,tip)=>`<button type='button' data-act='wr' data-v='${v}'${c?` class='${c}'`:''}${tip?` title='${tip}'`:''}>${l}</button>`,

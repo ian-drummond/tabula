@@ -2,6 +2,11 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Fixed 2026-12-06, newest (owner: "I moved this John Rodgers item to tomorrow but it stayed on the page"):** on Review's
+  Loose ends, Tomorrow, This Week, Next Week, Pick a Date and Do Today left a task that had been moved 3+ times on the list,
+  because re-dating adds one more carry. Any choice made on a Review row now settles the carries so far (`carryAck`, as the
+  Migrated 3+ times triage already did); Undo puts it back. Checked in demo mode at 1440×1000: the row stayed before the fix
+  and leaves after Tomorrow and Do Today, and Undo brings it back.
 - **Fixed 2026-12-06, newest (owner's Database migrations run #9 failed after 12 s; the app's Send a Test said "push failed"):**
   the live workflow had never succeeded. Its access token is fine-grained, so reading the pooler settings returned 403; it now
   falls back to the project's region and tries the aws-0 and aws-1 pooler clusters with the database password. `apply` on a
