@@ -91,6 +91,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   lives in `src/inbound.ts` (`window.tabulaInbound`). iPhone has no long-press menu or Share sheet for Home Screen web apps; don't
   build for them there. Photos from `capture-in` arrive as images with `place: "ask"` and are placed only through `placePhotos`; an import
   (`imp`) is sorted only through `photoReview`, whose grouping and picks live in `src/photoPick.ts`.
+- Anything dragged in from outside the app is sorted only by `src/drop.ts` (`window.tabulaDrop`: `sortDrop` for files and their size
+  limits, `dropIntent` for a link or words); `captureDrop` in `app.js` adds it. Change a limit there, never with a new check elsewhere. A
+  file over 10 MB reaches Drive by the resumable route (`drive_upload_start`), never through the function's body.
 - Every new image keeps `taken` (and `lat`/`lng`) from its EXIF, read with `readExif` (`src/exif.ts`) before shrinking. Place a photo
   on a day with `photoDay`, never by `at` alone.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.

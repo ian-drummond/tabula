@@ -86,6 +86,10 @@ here off once it has been run.
   (allow "See and download all your Google Drive files"). Then drop a Google Doc link: expect its real name and text. Also try a
   PDF in Drive and a Sheet. Tell Claude what read badly. Then Settings › Appearance › Attachments › My Google Drive, drop a file on
   Documents: expect a "Second Thoughts" folder in Drive holding it; move the file elsewhere in Drive and check the link still opens.
+- Drag anything in (2026-12-06), after the merge deploys the `google` function, with Settings › Appearance › Attachments › My Google Drive:
+  drop a photo on Today (Shared photos sheet; the image's page links Original in Drive), a PDF (a document, its file in the Second Thoughts
+  folder), a file over 10 MB such as a video (it goes straight from the browser to Drive, not yet tried against real Drive), a text
+  selection from Mail or Safari (New capture opens filled in), and a PDF onto a task row (attached). In Safari too.
 - Views and pins (2026-12-03), on the live data and in Safari: Library › All items, Filter, add two rules, Match any, Save as a View, reload
   and open it from Views; pin a person from their … menu, a task by dragging its row onto the sidebar, a collection from its … menu;
   drag to reorder; × and Undo; Library › Tags › Spheres still reachable. Today: the day stepper and swiping the day on the iPhone.

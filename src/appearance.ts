@@ -167,7 +167,7 @@ function paintDialog() {
     <section class="apx-line"><h3>Surface</h3>${seg("surface", [["theme", "Theme (" + surfName[0].toUpperCase() + surfName.slice(1) + ")"], ["soft", "Soft"], ["paper", "Paper"], ["crisp", "Crisp"]], s.surface)}</section>
     <section class="apx-line"><h3>Density for new lists</h3>${seg("density", [["comfy", "Comfortable"], ["compact", "Compact"]], s.density)}</section>
     <section class="apx-line"><h3>Attachments</h3>${seg("attach", [["app", "Store in the app"], ["drive", "My Google Drive"], ["link", "Links only"]], s.attach)}</section>
-    <p class="apx-note">My Google Drive puts each file you add in a "Second Thoughts" folder in your Drive (up to 10 MB; bigger ones stay in the app); the app keeps the link, so you can move the file anywhere in Drive. Links only saves just a link, and no file.</p>
+    <p class="apx-note">My Google Drive puts each file you add in a "Second Thoughts" folder in your Drive (up to 500 MB), and the full-size original of each picture (the app keeps a small copy to show); the app keeps the link, so you can move the file anywhere in Drive. Store in the app takes files up to 25 MB. Links only saves just a link, and no file.</p>
     <p class="apx-note">Saved on this device. Switch density for a single list from its toolbar.</p>
   </form>`;
 }
