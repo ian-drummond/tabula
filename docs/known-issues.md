@@ -39,6 +39,9 @@ Remove a line when fixed.
 - Forwarded email is only read while the app is open somewhere (on open, on return, at most every 10 minutes); nothing runs on a
   server. Each forwarded email opens the From your note card like any capture.
 - A Gmail body over 20,000 characters is cut; attachments in forwarded mail are not read.
+- If a capture sent from outside is processed while the Shared photos sheet is open, its From your note card replaces the
+  sheet; the sheet comes back the next time the app returns to the front.
+- Shared photos have no AI description (it needs the image in the browser at upload); the Images sweep "no description" lists them.
 
 ## Capture card
 - Library › Captures lists older long notes by matching the Journal note to the items whose `parent` is it. Items filed before `parent` was kept, people and organizations, and anything declined aren't counted, so an old row can show fewer things than were made. A long note with nothing left linked to it is left out.

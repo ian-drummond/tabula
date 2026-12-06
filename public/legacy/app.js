@@ -133,7 +133,7 @@ function subscribe(){
       if(c==="people")S.people.filter(x=>x._fix).forEach(x=>{delete x._fix;save("people",x)});
       if(c==="tags"||c==="colls")rehydrateItems();
       got.add(c);
-      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>googleReturn()).then(()=>{render();launchCapture();fixSpheresOnce();bgEnrich();bgMine();bgFit();pullForwarded()}).catch(()=>{})}
+      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>googleReturn()).then(()=>{render();launchCapture();fixSpheresOnce();bgEnrich();bgMine();bgFit();pullForwarded();setTimeout(()=>placePhotos(),1500)}).catch(()=>{})}
       bgRender();
     },err=>{S.loadErr="Database error: "+(err.code||err.message);render()});
   });
@@ -3268,11 +3268,66 @@ async function shrinkOld(file,max){max=max||900;try{const bmp=await createImageB
 async function addImage(file,parentId,o){
   o=o||{};
   {const host=parentId&&itemById(parentId);if(host&&imgsOf(parentId).length>=MAXIMG){toast("Limit is "+MAXIMG+" images per item");return null}}
+  /* when and where it was taken, read before shrinking drops the EXIF (src/exif.ts): the calendar places photos by `taken` */
+  let fx={};try{if(window.tabulaInbound&&/jpe?g/i.test(file.type||file.name||""))fx=window.tabulaInbound.readExif(await file.slice(0,262144).arrayBuffer())}catch(e){}
   const{blob,w,h}=await shrink(file);if(blob.size>2000000){toast("Couldn't shrink "+(file.name||"that image")+" under 2 MB");return null}const up=await storeBlob(blob);if(!up){toast("Image too large to store");return null}
-  const m={id:"im-"+Math.random().toString(36).slice(2,9),aid:up.aid,data:up.data,parent:parentId,src:o.src||(file.name?"Computer upload":"Pasted"),name:file.name||"",desc:"",people:[...(o.people||[])],w,h,at:localIso(),created:Date.now()};
+  const m={id:"im-"+Math.random().toString(36).slice(2,9),aid:up.aid,data:up.data,parent:parentId,src:o.src||(file.name?"Computer upload":"Pasted"),name:file.name||"",desc:"",people:[...(o.people||[])],w,h,at:localIso(),created:Date.now(),...fx};
   upsertLocal("imgs",m);await save("imgs",m);
   {const host=parentId&&itemById(parentId);if(host&&!host.thumb&&imgsOf(parentId).filter(x=>x.id!==m.id).length===0){host.thumb=m.id;host.updated=Date.now();upsertLocal("items",host);await save("items",host)}}
   describeImage(m,blob);return m}
+/* ---------- photos shared from the Photos app (capture-in, docs/product/guide-iphone-shortcut.md) arrive with place:"ask".
+   When the app opens, a sheet shows them one day at a time and suggests what is on the day they were taken (events first);
+   Find covers any event, task, note or person. Placing a photo attaches it (a person is tagged instead), with Undo. Keep in
+   Images leaves it unattached; Decide Later asks again next time the app opens. ---------- */
+let PH_LATER=0;
+const photosToPlace=()=>S.imgs.filter(m=>m.place==="ask");
+async function photoDates(L){const IB=window.tabulaInbound;if(!IB||!S.assets||!S.assets.read)return;
+  for(const m of L){if(m.taken||m.exifTried||!m.aid||!/\.jpg$/i.test(m.aid))continue;m.exifTried=true;
+    try{const b=await S.assets.read(m.aid);Object.assign(m,IB.readExif(await b.slice(0,262144).arrayBuffer()));upsertLocal("imgs",m);await save("imgs",m)}catch(e){}}}
+function photoTargets(day,q){const IB=window.tabulaInbound;q=String(q||"").trim().toLowerCase();
+  const rank=i=>i.kind==="event"?0:i.kind==="task"?1:2;
+  /* "9:30 AM", "13:00" → minutes, for the day's order; no time sorts last */
+  const mins=t=>{const m=String(t||"").match(/(\d{1,2}):(\d{2})\s*([AP]M)?/i);if(!m)return 1e4;let h=+m[1]%(m[3]?12:24);if(m[3]&&/p/i.test(m[3]))h+=12;return h*60+ +m[2]};
+  if(!q)return V().filter(i=>!i.archivedAt&&(i.date===day||(i.kind==="task"&&tday(i)===day))).sort((a,b)=>rank(a)-rank(b)||mins(a.time)-mins(b.time)).slice(0,8);
+  const far=i=>Math.abs((pd(i.date||tday(i)||day)-pd(day))/864e5);
+  const its=V().filter(i=>!i.archivedAt&&safeTitle(i).toLowerCase().includes(q)).sort((a,b)=>far(a)-far(b)||rank(a)-rank(b)).slice(0,8);
+  const ppl=S.people.filter(p=>!p.ignored&&!p.isSelf&&p.name.toLowerCase().includes(q)).slice(0,4).map(p=>({person:p}));
+  return[...its,...ppl]}
+async function placePhotos(force){
+  const IB=window.tabulaInbound;if(!S.ready||!IB||document.hidden)return;
+  const all=photosToPlace();if(!all.length)return;
+  if(!force&&(PH_LATER>=all.length||document.getElementById("modal").classList.contains("on")))return;
+  await photoDates(all);
+  const day=IB.photoDay(all[0],"").slice(0,10)||today(),L=all.filter(m=>(IB.photoDay(m,"").slice(0,10)||today())===day),rest=all.length-L.length;
+  const n=L.length,them=n===1?"it":"them";
+  const row=x=>{if(x.person)return`<div class="drow"><button type="button" class="drop-open" data-phto="p:${esc(x.person.id)}"><span class="dt">${esc(x.person.name)}</span><span class="dm">Person · tag ${them}</span></button></div>`;
+    const i=x;return`<div class="drow"><button type="button" class="drop-open" data-phto="i:${esc(i.id)}"><span class="dt">${esc(safeTitle(i))}</span><span class="dm">${esc(i.kind==="event"?"Event":i.kind==="task"?"Task":i.kind==="document"?"Document":"Note")} · ${esc(shortDate(i.date||tday(i)))}${i.time?" · "+esc(i.time):""}</span></button></div>`};
+  const sugg=photoTargets(day);
+  openModal(`<div class="row" style="margin-bottom:6px;gap:var(--s3)"><h3 style="margin:0">Shared photos</h3><span class="sp"></span><button type="button" id="ph_x" class="lnk" aria-label="Decide later">${ic("close")}</button></div>
+  <p class="mute">${n} photo${n===1?"":"s"} from ${esc(shortDate(day))}${rest?` (${rest} more from other days next)`:""}. Where ${n===1?"does it":"do they"} go?</p>
+  <div class="kst">${L.slice(0,12).map(m=>`<div class="kth"><img src="${esc(imgSrc(m))}" data-aid="${esc(m.aid||"")}" alt="${esc(m.desc||"Shared photo")}"></div>`).join("")}</div>
+  <input type="search" id="ph_q" placeholder="Find an event, task, note or person…" aria-label="Find where the photos go" autocomplete="off" style="margin-top:var(--s3);width:100%">
+  <div class="drows" id="ph_r"></div>
+  ${sugg.length?`<p class="mute dsm" style="margin-top:var(--s3)">On that day</p><div class="drows">${sugg.map(row).join("")}</div>`:`<p class="mute dsm" style="margin-top:var(--s3)">Nothing on that day.</p>`}
+  <div class="row" style="margin-top:var(--s3)"><span class="sp"></span><button type="button" id="ph_keep" class="lnk">Keep in Images</button></div>`);
+  const done=async(fn,msg)=>{const snap=L.map(m=>({m,parent:m.parent,people:(m.people||[]).slice()}));
+    for(const m of L){delete m.place;fn(m);if(!m.desc&&m.note)m.desc=m.note;upsertLocal("imgs",m);await save("imgs",m)}
+    closeModal();render();
+    toastUndo(msg,async()=>{for(const s of snap){s.m.place="ask";s.m.parent=s.parent;s.m.people=s.people;upsertLocal("imgs",s.m);await save("imgs",s.m)}render()});
+    setTimeout(()=>placePhotos(),400)};
+  const box=g("mbox");
+  box.onclick=async e=>{const b=e.target.closest("[data-phto]");
+    if(b){const v=b.dataset.phto,id=v.slice(2);
+      if(v[0]==="p"){const p=S.people.find(x=>x.id===id);if(p)await done(m=>{m.people=[...new Set([...(m.people||[]),id])]},"Tagged "+p.name+" in "+n+" photo"+(n===1?"":"s")+".");return}
+      const it=itemById(id);if(!it)return;
+      if(imgsOf(id).length+n>MAXIMG){toast("Limit is "+MAXIMG+" images per item");return}
+      await done(m=>{m.parent=id},"Added "+n+" photo"+(n===1?"":"s")+" to “"+safeTitle(it).slice(0,40)+"”.");
+      if(!it.thumb&&L[0]){it.thumb=L[0].id;it.updated=Date.now();upsertLocal("items",it);await save("items",it)}
+      return}
+    if(e.target.closest("#ph_keep")){await done(()=>{},n===1?"Kept in Images.":"Kept "+n+" photos in Images.");return}
+    if(e.target.closest("#ph_x")){PH_LATER=photosToPlace().length;closeModal()}};
+  const q=g("ph_q");q.oninput=()=>{const r=photoTargets(day,q.value);g("ph_r").innerHTML=q.value.trim()?(r.length?r.map(row).join(""):`<p class="mute dsm">Nothing matches.</p>`):""}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>placePhotos(),800)});
 async function describeImage(m,blob){if(!S.sample)return;try{const lim=await S.sample.limits();if(!lim||!lim.images)return;const r=await S.sample("Describe this image in one or two plain sentences for a personal journal archive: the setting, the activity, notable objects and any visible text. Do not identify real people from their faces or guess names; just say how many people there are and what they are doing. Reply with the description only.",{images:[blob],modelTier:"quick"});m.desc=(r.text||"").trim();upsertLocal("imgs",m);await save("imgs",m);paintContent()}catch(e){}}
 
 function cropModal(pid){

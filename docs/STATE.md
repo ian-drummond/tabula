@@ -2,7 +2,15 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
-- **Built 2026-12-06, newest (owner: "long press action to the app icon… quick capture… share options… email forwarding"):**
+- **Built 2026-12-06, newest (owner: "share images directly to events and other objects… directly from photos… resize much
+  smaller"):** a second Shortcut sends photos from the Photos app, resized to 1280 px JPEG, to `capture-in`, which stores them
+  with `place: "ask"`. When the app opens, a **Shared photos** sheet shows them by the day they were taken, suggests that day's
+  events, tasks and notes, and has Find for any item or person; a tap attaches them (or tags the person), with Undo; Keep in Images
+  or × for later. Every image now keeps `taken` (and `lat`/`lng` when recorded) from its EXIF, read before shrinking
+  (`src/exif.ts`, tested), so the calendar thread can place photos on the day taken. Checked in demo mode on an emulated
+  iPhone 13 (two seeded shared photos: suggestions in time order, Find, attaching to an event set its key image). Not checked:
+  the Shortcut on a real iPhone, the function's upload against the live bucket.
+- **Built 2026-12-06 (owner: "long press action to the app icon… quick capture… share options… email forwarding"):**
   iPhone gives a Home Screen web app no long-press menu and no Share sheet entry, so on iPhone the `capture-in` Shortcut is the route
   (Share sheet, Control Center, Lock Screen, Action button, Home Screen); it now takes a shared title and link too. The manifest has a
   Quick Capture shortcut and a share target for the Mac, Android and Chrome; both open `/?capture`, which opens a capture (with

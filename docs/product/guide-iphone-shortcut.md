@@ -1,6 +1,6 @@
 # Capture from outside the app
 
-Three ways to get something into Second Thoughts without opening it first. Each lands as a capture and is processed
+Ways to get something into Second Thoughts without opening it first. Text and email land as a capture and are processed
 into Inbox proposals the next time the app is open (the From your note card shows what it found).
 
 ## Why a Shortcut on iPhone
@@ -44,7 +44,29 @@ Then put it where you want it:
 
 If the token ever leaks, change `CAPTURE_TOKEN`; the old one stops working at once.
 
-## 3. A link that opens a new capture
+## 3. Photos, from the Photos app
+A second Shortcut sends photos to the same `capture-in` function, made small first. The next time the app opens, a
+**Shared photos** sheet shows them, one day at a time, with what is on the day they were taken (events first, then tasks
+and notes) and a Find field for any event, task, note or person. Tap one: the photos are attached (a person is tagged
+instead), with Undo. Keep in Images leaves them unattached in Library › Images; × asks again next time.
+
+Make a shortcut named "Add to Second Thoughts":
+1. In its settings (ⓘ), turn on **Show in Share Sheet** and set it to receive **Images** only.
+2. **Repeat with Each** item in Shortcut Input:
+   - **Get Details of Images**: Date Taken. Then **Format Date**: ISO 8601, include time.
+   - **Resize Image**: Repeat Item to width 1280 (keeps the height in proportion). Smaller saves more space; 1280 is
+     sharp on a phone.
+   - **Convert Image** to JPEG, quality about 0.7.
+   - **Base64 Encode** the converted image (line breaks: None).
+   - **Dictionary**: `data` = Base64 Encoded, `taken` = Formatted Date.
+3. After the repeat: **Get Contents of URL**, the same URL, method and `x-capture-token` header as above. Request Body
+   JSON: `images` = Repeat Results (an array). Optional `text`: a caption, kept as the photos' description.
+4. Optional: **Show Notification** with the result.
+
+Up to 20 photos at a time, each under 2 MB after resizing. In Photos, select the photos, tap Share, then "Add to Second
+Thoughts". Photos added inside the app (an item's Add Images) also keep the date they were taken now.
+
+## 4. A link that opens a new capture
 `/?capture` opens the app with a new capture; `/?capture=some%20text` fills it in. The manifest's Quick Capture and
 share target use the same link. (On iPhone a Shortcut's Open URLs opens Safari, not the Home Screen app, so use the
 Shortcut above there instead.)
