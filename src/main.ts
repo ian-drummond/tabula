@@ -15,6 +15,7 @@ import * as attention from "./attention";
 import * as search from "./search";
 import * as exportView from "./exportView";
 import * as dates from "./dates";
+import * as eventTime from "./eventTime";
 import * as documents from "./documents";
 import * as docText from "./docText";
 import * as docAi from "./docAi";
@@ -55,6 +56,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaExport: unknown }).tabulaExport = exportView;
 // due periods (a week or a month), durations and the day's capacity (src/dates.ts)
 (window as unknown as { tabulaDates: unknown }).tabulaDates = dates;
+// clock times in titles and same-event matching, moved out of app.js (`TM` there)
+(window as unknown as { tabulaTime: unknown }).tabulaTime = eventTime;
 // short descriptive titles: the full text moves into the body (src/titles.ts)
 (window as unknown as { tabulaTitles: unknown }).tabulaTitles = titles;
 // what the AI learns from the owner's Dismiss reasons and corrections (src/lessons.ts)
