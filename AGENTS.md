@@ -38,11 +38,19 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Sign-in, password reset and the Account panel live in `src/auth.ts`. Messages there must never reveal whether
   an email has an account.
 - Over time, parts of `public/legacy/app.js` move into typed modules in `src/`. A moved piece keeps its old names in `app.js` as a
-  one-line `const {…}=window.tabulaX` so callers don't change, and gets tests in `src/`; change it only in `src/`.
+  one-line `const {…}=window.tabulaX` so callers don't change, and gets tests in `src/`; change it only in `src/`. That line must
+  sit above any code that runs on load and uses the names (a `function` was hoisted; a `const` is not), and no other top-level
+  `function` or `const` in `app.js` may reuse a moved name.
 - Clock times in titles (`normTime`, `normRange`, `cleanTitle`, `timeMin`, `fmtMin`, `TPAT`) and spotting the same task or event
   entered twice (`evKey`, `sameEv`, `dupGroups`) live in `src/eventTime.ts` (`window.tabulaTime`, `TM` in `app.js`).
 - Day strings and the basic helpers (`today`, `ymd`, `pd`, `addDays`, `weekStart`, `shortDate`, `longDate`, `rel`, `esc`, `uid`,
   `slug`, `hue`, `initials`) live in `src/basics.ts` (`window.tabulaBasics`, `BX` in `app.js`); new `src/` code imports them from there.
+- Rough dates (an item in a week, month, season or year: `datePrec`, `dateApprox`) are read, labelled and parsed only through
+  `src/roughDates.ts` (`window.tabulaRough`, `RD` in `app.js`: `isFuzzy`, `dateLabel`, `fuzzyNorm`, `parseFuzzy`, `fuzzyFromOutput`).
+- Reading a day and a time of day out of typed words is `parseWhen` in `src/when.ts` (`window.tabulaWhen`, `WH` in `app.js`); quick add,
+  capture and the AI's fallbacks all go through it. Add a new phrasing there, with a test.
+- Whether a word in text is really someone's name (`nameHit`, `nameClash`, `NAMEWORDS`, `NAMESKIP`) lives in `src/names.ts`
+  (`window.tabulaNames`, `NM` in `app.js`); `findPeople` in `app.js` uses it. A wrong name match is fixed there, with a test.
 - `render()` in `app.js` does nothing while a text box in the page has focus (it waits for focusout). A button beside a text box
   that starts work must blur the box first: Safari leaves focus in the box when a button is clicked.
 - Anything a person can do with a button should also be a command in `src/commands.ts` (name, plain description, input
@@ -84,6 +92,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   `PREF.set` in `app.js` (`setPref` in `src/`); it is still read from localStorage. Appearance and layout choices stay per device.
 - Records are written only through `save()` (`db.doc().set` in `src/platform.ts`), which checks the version and merges edits
   from another device. Never write to the `records` table another way from the app.
+- Offline (`src/offline.ts`): the db adapter keeps each loaded collection on the device and queues saves and deletes in an outbox
+  when the database can't be reached; `set` and `delete` then resolve without error. Any new way of reading or writing records must
+  go through the adapter so it works offline too, and a failure must be told apart with `isNetErr` (no connection: queue it) from a
+  refusal (throw). The local copy is per account and removed on sign-out (`forgetAll`).
 - Items are written only through `save("items", …)`: it stores them without `colls` (the collections live in `tags`), and
   `colls` is rebuilt on load. Never write an item record to the database any other way.
 - Documents are items with `kind: "document"` and a `doc` object (link, provider, file id). Read and build them only through
@@ -123,6 +135,14 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Whether someone is family comes only from `TI.familyTiers` (people, ties, today): never test `rels` for family words yourself. A
   person's `fam` (immediate, extended, none) is the owner's override. Dates in edit mode use `odInput` (the calendar picker), never a
   bare date, month or number input.
+- A change that text says about a record the owner already has (a new job, email or name, a task done or due another day, news) is
+  an update: the AI returns it in `updates`, checked and worded only by `src/updates.ts` (`window.tabulaUpdates`, `TU` in `app.js`),
+  filed by `fileUpdates` as an `upd` proposal and applied by `applyUpd` (with `undoUpd`). Never change a record from text without a
+  Yes; a new field the AI may update needs a line in `FIELDS`, `UPD_KEYS` and `applyUpd`.
+- Birthdays, anniversaries and other key dates are read only through `src/keyDates.ts` (`window.tabulaKeyDates`, `KD` in `app.js`):
+  `keyDatesOf` and `upcoming`. A birthday, anniversary of death or wedding anniversary is derived from `born`, `died` and a couple
+  tie's start, never copied into a person's `dates` list. A date may be `--MM-DD` (year unknown): show stored dates with `fmtOD`, and
+  fill in a birthday from new text with `KD.mergeOD`, never by overwriting a known year with a no-year date.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process

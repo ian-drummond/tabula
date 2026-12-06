@@ -2,6 +2,8 @@ import { installSheets } from "./sheet";
 import "./appearance";
 import { supabase, configured } from "./supabase";
 import { installPlatform } from "./platform";
+import { installNetStatus } from "./netStatus";
+import { isNetErr, storedUserId, forgetAll } from "./offline";
 import { importZip } from "./importZip";
 import { showGate, isResetLink } from "./auth";
 import { logoMarkSvg } from "./components/logo";
@@ -17,6 +19,9 @@ import * as exportView from "./exportView";
 import * as dates from "./dates";
 import * as eventTime from "./eventTime";
 import * as basics from "./basics";
+import * as roughDates from "./roughDates";
+import * as when from "./when";
+import * as names from "./names";
 import * as documents from "./documents";
 import * as docText from "./docText";
 import * as docAi from "./docAi";
@@ -37,10 +42,12 @@ import * as exif from "./exif";
 import * as photoPick from "./photoPick";
 import * as drop from "./drop";
 import * as ties from "./ties";
+import * as updates from "./updates";
 import * as sensitive from "./sensitive";
 import * as calMatch from "./calMatch";
 import * as doneTasks from "./doneTasks";
 import * as personDupes from "./personDupes";
+import * as keyDates from "./keyDates";
 import { installGestures } from "./gestures";
 import * as notify from "./notify";
 import * as reminders from "./reminders";
@@ -63,6 +70,12 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaTime: unknown }).tabulaTime = eventTime;
 // day strings, dates for people and text helpers, moved out of app.js (`BX` there)
 (window as unknown as { tabulaBasics: unknown }).tabulaBasics = basics;
+// rough dates ("summer 1998"), moved out of app.js (`RD` there)
+(window as unknown as { tabulaRough: unknown }).tabulaRough = roughDates;
+// a day and a time in typed words ("lunch Friday at noon"), moved out of app.js (`WH` there)
+(window as unknown as { tabulaWhen: unknown }).tabulaWhen = when;
+// is a word really someone's name, moved out of app.js (`NM` there)
+(window as unknown as { tabulaNames: unknown }).tabulaNames = names;
 // short descriptive titles: the full text moves into the body (src/titles.ts)
 (window as unknown as { tabulaTitles: unknown }).tabulaTitles = titles;
 // what the AI learns from the owner's Dismiss reasons and corrections (src/lessons.ts)
@@ -94,6 +107,10 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaCalMatch: unknown }).tabulaCalMatch = calMatch;
 // relationships between people, households and the suggestions that fill them in (src/ties.ts)
 (window as unknown as { tabulaTies: unknown }).tabulaTies = ties;
+// updates to records the owner has, read from what notes say (src/updates.ts)
+(window as unknown as { tabulaUpdates: unknown }).tabulaUpdates = updates;
+// birthdays, anniversaries and other key dates on people, and the upcoming ones Today shows (src/keyDates.ts)
+(window as unknown as { tabulaKeyDates: unknown }).tabulaKeyDates = keyDates;
 
 // notifications on this device, the app icon's badge and task reminders (src/notify.ts, src/reminders.ts, supabase/functions/push)
 (window as unknown as { tabulaNotify: unknown }).tabulaNotify = { ...notify, reminders };
@@ -117,7 +134,7 @@ async function start() {
   document.body.classList.remove("gate");
   const c = document.getElementById("content");
   if (c) c.innerHTML = `<p class="mute">Loading…</p>`;
-  if (DEMO) installDemo(); else await installPlatform();
+  if (DEMO) installDemo(); else { installNetStatus(); await installPlatform(); }
   const w = window as unknown as { tabulaApp: boolean; tabulaImportZip: (f: File) => Promise<void> };
   w.tabulaApp = true;
   (window as unknown as { tabulaBrand: unknown }).tabulaBrand = { name: APP_NAME, slug: APP_SLUG, tagline: TAGLINE, mark: (size: number) => logoMarkSvg({ size }) };
@@ -131,7 +148,10 @@ async function start() {
   if (DEMO) return start();
   if (!configured) return showGate("unconfigured");
   const resetting = isResetLink();
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
+  /* with no connection and a sign-in that has run out, the session can't be refreshed yet but is still on the device: open
+     the local copy (src/offline.ts); supabase-js refreshes it once the connection is back */
+  if (!data.session && !resetting && storedUserId() && (navigator.onLine === false || isNetErr(error))) return start();
   if (data.session && resetting) return showGate("reset", { email: data.session.user.email || "", onDone: start });
   if (data.session) return start();
   showGate(resetting ? "forgot" : "signin");
@@ -143,8 +163,14 @@ async function start() {
 
 // installed to the home screen: the service worker keeps the app's own files on the device (public/sw.js)
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    /* offline from the first visit: hand the worker the app files this page already loaded (public/sw.js keeps them) */
+    setTimeout(() => navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({
+      keep: performance.getEntriesByType("resource").map((r) => r.name).filter((n) => n.startsWith(location.origin)),
+    })).catch(() => {}), 4000);
+  });
 }
 
 // sign-out for the app's Data page
-(window as unknown as { tabulaSignOut: () => Promise<void> }).tabulaSignOut = async () => { await supabase.auth.signOut(); location.reload(); };
+(window as unknown as { tabulaSignOut: () => Promise<void> }).tabulaSignOut = async () => { await supabase.auth.signOut(); await forgetAll(); location.reload(); }; // and the local copy (src/offline.ts)

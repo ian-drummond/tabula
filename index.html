@@ -771,6 +771,11 @@ button.busy::before,.lnk.busy::before{content:"";display:inline-block;width:.9em
 .busy-fill{stroke:var(--surface);stroke-dasharray:100;stroke-dashoffset:100;stroke-linecap:round;transition:stroke-dashoffset 250ms linear}
 #busy.over .busy-fill{stroke-dashoffset:70!important;transform-box:fill-box;animation:busyspin .9s linear infinite;transform-origin:50% 50%}
 .busy-n{color:color-mix(in srgb,var(--surface) 70%,transparent);font-variant-numeric:tabular-nums}
+/* the connection status (src/netStatus.ts): the progress pill's place and shape, but quiet glass; it steps aside while the progress pill shows */
+#net{position:fixed;left:50%;white-space:nowrap;top:calc(env(safe-area-inset-top) + 6px);transform:translate(-50%,-8px);z-index:var(--z-toast);padding:5px 12px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--sep);color:var(--ink2);font-size:var(--t-small);font-weight:500;box-shadow:var(--sh1);opacity:0;pointer-events:none;transition:opacity 150ms var(--ease),transform 150ms var(--ease)}
+#net.on{opacity:1;transform:translate(-50%,0)}
+body:has(#busy.on) #net{opacity:0}
+@media (prefers-reduced-motion:reduce){#net,#net.on{transition:none;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){button.busy::before,.lnk.busy::before,#busy.over .busy-fill{animation:none}#busy,#busy.on{transition:none;transform:translate(-50%,0)}#busy.nudge{animation:none}}
 .tab{background:var(--surface2);border-color:var(--sep);border-radius:var(--r2) var(--r2) 0 0}
 .tab.on{background:var(--surface)}
@@ -1009,6 +1014,11 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
 .atn{display:flex;align-items:center;gap:var(--s3);text-align:left;padding:var(--s2) var(--s3);border-radius:var(--r3);background:var(--surface2);box-shadow:none;border:0;color:var(--ink);min-height:var(--tap,44px)}
 .atn:hover{background:var(--fill)}
 .atn-n{font-size:var(--t-title);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;min-width:1ch;text-align:center}
+/* Key dates on Today: the day on the left, the accent only for today (src/keyDates.ts) */
+.it.kdr{align-items:center;gap:var(--s3)}
+.kdw{flex:0 0 5.5em;font-size:var(--t-small);color:var(--mute);font-variant-numeric:tabular-nums}
+.kdw.now{color:var(--accent);font-weight:600}
+.kdn{color:inherit;text-decoration:none}@media(hover:hover){.kdn:hover{text-decoration:underline}}
 .atn-t{display:flex;flex-direction:column;min-width:0}.atn-t b{font-weight:600;font-size:var(--t-small)}.atn-t .mute{font-size:var(--t-label)}
 .atn.urgent .atn-n{color:var(--red)}.atn.warn .atn-n{color:var(--orange)}
 .cb.fu{color:var(--orange);background:color-mix(in srgb,var(--orange) 14%,transparent)}
