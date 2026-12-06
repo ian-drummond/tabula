@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Started 2026-12-06, newest (owner agreed to "splitting the giant file"):** `public/legacy/app.js` is being moved into typed,
+  tested modules one slice at a time, with no change in behaviour. Done so far: clock times in titles and same-event matching
+  (`src/eventTime.ts`, #132), day strings and basic helpers (`src/basics.ts`, #133), rough dates (`src/roughDates.ts`, #135). Each
+  slice was compared with the old code on thousands of random inputs before the old copy was deleted, and demo mode was opened on
+  every page at desktop and phone size with no errors. `app.js` keeps the old names in one line per slice, so nothing else changed.
+  Next candidates (pure, rarely edited): name finding (`nameTerms`/`findPeople`), `parseWhen`/`smartParse`, the advanced filter
+  (`advTest`/`matches`).
 - **Changed 2026-12-06, newest (owner: "'how it ended' is not the right name… 'current status'? and make 'still together' just
   'married'… only makes sense for spousal relationships"):** the relationship sheet and edit rows say **Current status** with
   Married (Together for a partner), Divorced, Separated, Widowed, Ended, shown only for a spouse or partner; switching to another

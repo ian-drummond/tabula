@@ -38,7 +38,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Sign-in, password reset and the Account panel live in `src/auth.ts`. Messages there must never reveal whether
   an email has an account.
 - Over time, parts of `public/legacy/app.js` move into typed modules in `src/`. A moved piece keeps its old names in `app.js` as a
-  one-line `const {…}=window.tabulaX` so callers don't change, and gets tests in `src/`; change it only in `src/`.
+  one-line `const {…}=window.tabulaX` so callers don't change, and gets tests in `src/`; change it only in `src/`. That line must
+  sit above any code that runs on load and uses the names (a `function` was hoisted; a `const` is not), and no other top-level
+  `function` or `const` in `app.js` may reuse a moved name.
 - Clock times in titles (`normTime`, `normRange`, `cleanTitle`, `timeMin`, `fmtMin`, `TPAT`) and spotting the same task or event
   entered twice (`evKey`, `sameEv`, `dupGroups`) live in `src/eventTime.ts` (`window.tabulaTime`, `TM` in `app.js`).
 - Day strings and the basic helpers (`today`, `ymd`, `pd`, `addDays`, `weekStart`, `shortDate`, `longDate`, `rel`, `esc`, `uid`,
