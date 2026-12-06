@@ -484,7 +484,72 @@ function expHtml(it,o){
   const opened=f=>!!(S.openF&&S.openF[it.id+":"+f]);
   const showStart=!!it.start||opened("start"),showDur=!!durV||opened("dur"),showRep=!!it.recur||opened("rep");
   const meetH=isEv?`<details class="xs xmeet" data-mid="${id}" ${mOpen?"open":""}><summary><span class="xt">Meeting summary</span><span class="mute dsm">${esc(mStat)}</span></summary><div class="xg">${meetingSec(it)}</div></details>`:"";if(o.meetOnly)return meetH;
-  return`<div class="exp${o.insp?" in-insp":""}${o.panel?" in-panel":""}" data-xid="${id}">
+  const ftH=`<div class="ft"><span>Originally logged ${esc(shortDate(carriedN(it)?it.history[0]:it.date))}${carriedN(it)?" · moved "+carriedN(it)+"× · now on "+esc(shortDate(it.date)):""}</span><span class="sp"></span>
+    ${o.insp||o.panel?"":`${canMig?`<button data-act="mig" data-id="${id}">Migrate to…</button><button data-act="drop" data-id="${id}">Drop</button>`:""}<button class="warn" data-act="delitem" data-id="${id}">Archive</button><button data-act="collapse" data-id="${id}">Close</button>`}</div>`;
+  /* Read first (owner, 2026-12-06: "most of the time I am just looking at info"): every field shows as formatted text, long notes
+     clamp with More, and each section's heading has an Edit pencil. Edit turns the whole item into the fields below; Done (in the
+     bar at the top) turns it back. An untitled item opens ready to edit. docs/DESIGN.md › Reading and editing. */
+  if(!xEditing(it)){
+    const xh=t=>`<div class="xt xth"><span>${t}</span><button type="button" class="xedb" data-act="xedit" data-id="${id}" title="Edit these details" aria-label="Edit ${esc(String(t).toLowerCase())}">${ic("edit")}Edit</button></div>`;
+    const vrow=(l,c)=>c?`<div class="xr xrv"><label>${l}</label><div class="xv">${c}</div></div>`:"";
+    const card=(t,rows)=>rows.trim()?`<div class="xs">${xh(t)}<div class="xg">${rows}</div></div>`:"";
+    const rch=(go,label,lead)=>`<span class="ch" data-go="${go}" role="link" tabindex="0">${lead||""}${esc(label)}</span>`;
+    const quiet=s=>`<span class="mute">${s}</span>`;
+    /* Notes, images and files */
+    const d=String(it.detail||"").trim(),ms=imgsOf(it.id).slice().sort((a,b)=>(a.created||0)-(b.created||0)),kI=keyImg(it),fs=it.files||[];
+    const longN=d.length>360||d.split("\n").length>7,openN=!!S.moreOpen[it.id];
+    const noteR=d?`<div class="xnote mkd${longN&&!openN?" xclamp":""}">${inlineImgs(mdRender(it,d),1)}</div>${longN?`<button type="button" class="lnk xmorel" data-act="moretxt" data-id="${id}" aria-expanded="${openN}">${openN?"Less":"More"}</button>`:""}`:"";
+    const thumbs=ms.length?`<div class="kst xthumbs">${ms.map(m=>`<div class="kth${kI&&kI.id===m.id?" key":""}"><img src="${esc(imgSrc(m))}" alt="${esc(m.desc||"")}" draggable="false" data-act="imgview" data-iid="${esc(m.id)}" title="${esc(m.desc||"Open the image")}"></div>`).join("")}</div>`:"";
+    const filesR=fs.length?`<div class="xfiles">${fs.map(f=>`<a class="ch" href="${esc(fileHref(f))}" target="_blank" rel="noopener" data-aid="${esc(f.aid||"")}">${ic("clip")}${esc(f.name)}</a>`).join("")}</div>`:"";
+    const notesH=o.panel||!(noteR||thumbs||filesR)?"":`<div class="xs">${xh(k==="document"?"Saved text":"Notes")}<div class="xg xgv">${keyHero(it)}${noteR}${thumbs}${filesR}</div></div>`;
+    /* When */
+    const ct=isEv?cleanTitle(it):null,late=k==="task"&&isOpen(it)&&!!it.due&&tday(it)<today();
+    const relD=s=>{const r=rel(s);return r?` <span class="mute dsm">${esc(r)}</span>`:""};
+    const whenR=(k==="task"?"":vrow(isEv?"Date":k==="document"?"Added":"Day",it.date?(isFuzzy(it)?`<b>${esc(dateLabel(it))}</b>`:esc(longDate(it.date))+relD(it.date)):quiet("No date")))
+      +(isEv&&((ct&&ct.time)||it.time||it.end)?vrow("Time",esc([(ct&&ct.time)||it.time||"",it.end?"through "+longDate(it.end):""].filter(Boolean).join(" "))):"")
+      +(k==="task"?vrow("Due",it.due?`<span class="${late?"xlate":""}">${esc(dueText(it,true))}</span>${late?` <span class="mute dsm">Overdue</span>`:""}`:quiet("No due date")):"")
+      +(k==="task"&&it.start?vrow("Starts",esc(longDate(it.start))+relD(it.start)):"")
+      +(k==="task"&&durV?vrow("Duration",esc(DT.fmtMinutes(durV))):"")
+      +(k==="task"&&it.recur?vrow("Repeats",esc(it.recur[0].toUpperCase()+it.recur.slice(1))):"");
+    /* Details */
+    const stT=st==="done"?"Done"+(it.doneAt?` <span class="mute dsm">${esc(fmtDT(it.doneAt))}</span>`:""):st==="dropped"?"Dropped":esc(({next:"Next action",waiting:"Waiting for",someday:"Someday"})[listOf(it)]||"Open");
+    const tagR=`<span class="ch"><i class="dot" style="background:${tintFor("sphere:"+sphereOfIt(it))}"></i>${esc(sphName(sphereOfIt(it)))}</span>${collsOfIt(it).map(c=>rch("coll:"+esc(c),cname(c))).join("")}${(()=>{const c=tagCat();return TG.tagsOf(it,c).filter(x=>{const t=c.byId.get(x);return t&&!t.legacy}).map(x=>rch("tag:"+esc(x),TG.pathOf(x,c,false))).join("")})()}`;
+    const wh=isEv&&whoseOf(it)==="other"?"Someone else's"+(whoPersonOf(it)?" ("+pname(whoPersonOf(it))+")":""):"";
+    const detR=(k==="task"?vrow("Status",stT):"")
+      +(k==="document"?vrow("Link",docChip(it)||quiet("No link yet")):"")
+      +(isEv&&it.sub==="meeting"?vrow("Kind","Meeting"):"")
+      +(it.star?vrow("Priority",`<span class="xprio">${ic("bang")}Priority</span>`):"")
+      +(it.sensitive?vrow("Sensitive",`${ic("lock")} ${it.sensWhy?esc("Why: "+it.sensWhy):"Hidden in lists until opened."} <button data-act="unreveal" data-id="${id}" class="lnk">Hide Again</button>`):"")
+      +vrow("Tags",tagR)
+      +(isEv&&it.etype?vrow("Type",esc(etE(it.etype)+" "+etL(it.etype))+(it.etypeAuto?` <span class="mute dsm">${it.etypeAI?"AI guess":"guessed"}</span>`:"")):"")
+      +(wh?vrow("Whose",esc(wh)):"")
+      +(isEv&&it.main?vrow("Highlight","★ Main event of the day"):"")
+      +(isEv&&it.shortTitle?vrow("Short title",esc(it.shortTitle)):"");
+    /* Connections */
+    const lkR=[];{const sc=srcChip(it);if(sc)lkR.push(sc)}(it.links||[]).forEach(l=>lkR.push(`<a class="ch" href="${esc(l.url)}" target="_blank" rel="noopener">${ic("chain")}${esc(l.label||linkLabel(l.url))}</a>`));
+    const relR=(it.events||[]).map(x=>rch("event:"+esc(x),ename(x))).join("")+(it.related||[]).map(x=>{const r=itemById(x);return rch("item:"+esc(x),r?itemLabel(r):x)}).join("");
+    const conR=vrow("People",(it.people||[]).map(p=>rch("person:"+esc(p),pname(p),avatarP(p))).join(""))
+      +vrow("Related",relR)
+      +(back.length?vrow(isEv?"Linked here":"Linked from",back.slice(0,16).map(b=>rch((b.kind==="event"?"event:":"item:")+esc(b.id),itemLabel(b))).join("")+(back.length>16?quiet(" and "+(back.length-16)+" more"):"")):"")
+      +vrow("Links",lkR.join(""));
+    /* More: rarely needed, folded */
+    const moreR=vrow("Type",esc(kindName(it)))
+      +(k!=="task"&&isFuzzy(it)?vrow("Date is",esc(({week:"Week only",month:"Month only",season:"Season only",year:"Year only"})[it.datePrec]||"Exact day")+(it.dateApprox?" (around)":"")):"")
+      +(it.loggedAt?vrow("Logged",esc(fmtDT(it.loggedAt))):"")
+      +(k==="task"&&nmig(it)?vrow("Migrated",`${nmig(it)}×${(it.migs||[]).length?` <span class="mute dsm">${(it.migs||[]).map(m=>esc(shortDate(m.from)+" → "+shortDate(m.to))).join(", ")}</span>`:""}`):"");
+    const titleR=o.panel?"":`<div class="xtr"><div class="xtitle xtitle-r" data-act="xedit" data-id="${id}" data-focus="text" role="button" tabindex="0" title="Click to edit the title">${esc(it.text)||quiet("Untitled")}</div></div>`;
+    return`<div class="exp xread${o.insp?" in-insp":""}${o.panel?" in-panel":""}" data-xid="${id}">
+   ${titleR?`<div class="xhead">${titleR}</div>`:""}
+   ${notesH}
+   ${o.panel?"":meetH}
+   ${card("When",whenR)}
+   ${card("Details",detR)}
+   ${card("Connections",conR)}
+   <details class="xs xadv" data-mid="${id}" ${S.xmore&&S.xmore[it.id]?"open":""}><summary><span class="xt">More</span><span class="mute dsm">Type, log times${k==="task"?", history":""}</span></summary><div class="xg">${moreR}</div></details>
+   ${ftH}</div>`;
+  }
+  return`<div class="exp xediting${o.insp?" in-insp":""}${o.panel?" in-panel":""}" data-xid="${id}">
+   <div class="xebar"><span>Editing</span><span class="sp"></span><button type="button" class="xedb xdone" data-act="xedit" data-id="${id}" title="Done editing">Done</button></div>
    <div class="xhead">${o.panel?"":`<div class="xtr"><textarea class="xtitle" data-f="text" rows="1" aria-label="Title">${esc(it.text)}</textarea></div>`}
     <div class="xg xprops">${k==="document"?row("Link",`${docChip(it)||`<span class="mute dsm">No link yet.</span>`} <button class="lnk" data-act="doclink" data-id="${id}">${window.tabulaDocuments.docUrl(it)?"Change Link…":"Add Link…"}</button>`):""}${isEv?row("Kind",seg("sub",[["","Event"],["meeting","Meeting"]],it.sub||"")):""}${k==="task"?row("Status",seg("status",[["open","Open"],["done","Done"],["dropped","Dropped"]],st))+row("List",seg("list",[["next","Next"],["waiting","Waiting"],["someday","Someday"]],listOf(it))):""}${row("Priority",`<button class="tbi${it.star?" on":""}" data-act="star" data-id="${id}" title="${it.star?"Priority. Click to clear":"Mark as priority"}" aria-label="Priority" aria-pressed="${!!it.star}">${ic("bang")}</button>`)}${row("Sensitive",`<button class="tbi${it.sensitive?" on":""}" data-act="sens" data-id="${id}" title="${it.sensitive?sensTip(it):"Mark sensitive: hidden in lists until opened"}" aria-label="Sensitive" aria-pressed="${!!it.sensitive}">${ic("lock")}</button>${it.sensitive?` <span class="mute dsm">${it.sensWhy?esc("Why: "+it.sensWhy):"Hidden in lists until opened."}</span> <button data-act="unreveal" data-id="${id}" class="lnk">Hide Again</button>`:""}`)}</div></div>
    ${o.panel?"":`<div class="xs"><div class="xt">${k==="document"?"Saved text":"Notes"}</div><div class="kwrap">${keyHero(it)}<div class="kmain">${noteEditor(it)}</div></div><div class="xg">${`<div class="xr">${imagesRow(it)}</div><div class="xr">${filesRow(it)}</div>`}</div></div>`}
@@ -516,9 +581,10 @@ function expHtml(it,o){
     ${row("Logged",`<div class="xdate"><input type="datetime-local" data-f="loggedAt" aria-label="Logged at" value="${esc((it.loggedAt||"").slice(0,16))}"> <button class="lnk" data-act="lognow" data-id="${id}">Now</button></div>`)}
     ${k==="task"?row("On day",`<div class="xdate"><input type="date" data-f="date" aria-label="The daily page this task sits on" title="The daily page this task sits on. It moves forward when the task is migrated." value="${esc(it.date||"")}"></div><div class="mute dsm">${it.status==="done"&&it.doneAt?"Completed "+esc(fmtDT(it.doneAt)):"Due "+esc(dueText(it))} · Migrated ${nmig(it)}×${(it.migs||[]).length?" ("+(it.migs||[]).map(m=>esc(shortDate(m.from)+"→"+shortDate(m.to))).join(", ")+")":""}</div>`):""}
    </div></details>
-   <div class="ft"><span>Originally logged ${esc(shortDate(carriedN(it)?it.history[0]:it.date))}${carriedN(it)?" · moved "+carriedN(it)+"× · now on "+esc(shortDate(it.date)):""}</span><span class="sp"></span>
-    ${o.insp||o.panel?"":`${canMig?`<button data-act="mig" data-id="${id}">Migrate to…</button><button data-act="drop" data-id="${id}">Drop</button>`:""}<button class="warn" data-act="delitem" data-id="${id}">Archive</button><button data-act="collapse" data-id="${id}">Close</button>`}</div></div>`;
+   ${ftH}</div>`;
 }
+/* An item's details read as text until Edit; S.xedit remembers the choice per item until the page changes */
+function xEditing(it){const v=S.xedit&&S.xedit[it.id];return v!==undefined?!!v:!String(it.text||"").trim()}
 function detailHtml(it){
   const d=(it.detail||"").trim();if(!d)return"";const mo=S.moreOpen[it.id],long=d.length>90||d.includes("\n");
   return`<div class="clamp1 ${mo?"open":""}">${mo?'<div class="mkd">'+inlineImgs(mdRender(it,d),1)+'</div>':inlineImgs(linkTerms(it,mdPlain(d).replace(/\s*\n\s*/g," · ")),0)}</div>${long?`<button class="lnk" data-act="moretxt" data-id="${esc(it.id)}">${mo?"show less ▴":"show more ▾"}</button>`:""}`;
@@ -2842,10 +2908,36 @@ function pageTags(){
 /* the details panel beside the tag manager: name, place, shortcuts, color, AI definition, what it holds */
 function tgDetails(t,c,o){const its=V().filter(i=>TG.hasTag(i,t.id,c)),k={task:0,note:0,event:0};its.forEach(i=>{k[i.kind]=(k[i.kind]||0)+1});
   const sph=t.legacy&&t.legacy.sphere,co=t.legacy&&t.legacy.coll&&S.colls.find(x=>x.id===t.id),id=esc(t.id),own=TG.ruleOwner(t.id,c),R=TG.rulesFor(t.id,c);
-  const f=(l,v,hint)=>`<div class="edf"><label>${l}</label>${v}${hint?`<div class="edhint">${hint}</div>`:""}</div>`;
   const rule=(R.perItem==="one"?"One per item: an item has one tag from ":"Many per item: an item can have any number of tags from ")+esc(own?c.byId.get(own).name:"this branch")+".";
   const what=["task","note","event"].filter(x=>k[x]).map(x=>k[x]+" "+x+(k[x]>1?"s":"")).join(", ")||"Nothing yet";
-  return`${o&&o.bare?"":`<div class="insp-h"><span class="insp-k">${ic("tag")}${esc(tgKind(t))}</span><span class="sp"></span>${t.parent?`<button class="tbi" data-act="tgdo" data-id="${id}" title="Open its page" aria-label="Open its page">${ic("expand")}</button>`:""}<button class="tbi" data-act="tgclose" title="Close (Esc)" aria-label="Close">${ic("close")}</button></div>`}
+  /* read first, like an item's details (docs/DESIGN.md › Reading and editing): Edit in the header turns the values into fields */
+  const ed=!!(S.tgEdit&&S.tgEdit[t.id]),canEd=!!(t.parent||sph||co);
+  const edB=canEd?`<button type="button" class="xedb${ed?" xdone":""}" data-act="tgedit" data-id="${id}" title="${ed?"Done editing":"Edit this tag"}">${ed?"Done":ic("edit")+"Edit"}</button>`:"";
+  const head=`${o&&o.bare?(edB?`<div class="tgedrow">${edB}</div>`:""):`<div class="insp-h"><span class="insp-k">${ic("tag")}${esc(tgKind(t))}</span><span class="sp"></span>${edB}${t.parent?`<button class="tbi" data-act="tgdo" data-id="${id}" title="Open its page" aria-label="Open its page">${ic("expand")}</button>`:""}<button class="tbi" data-act="tgclose" title="Close (Esc)" aria-label="Close">${ic("close")}</button></div>`}`;
+  if(!ed){
+    const f=(l,v)=>v?`<div class="edf"><label>${l}</label><div class="xv">${v}</div></div>`:"";
+    const none=s=>`<span class="mute">${s}</span>`;
+    const txt=(v,key)=>{const s=String(v||"").trim();if(!s)return"";const long=s.length>220,op=!!S.moreOpen["tg:"+key];return`<div class="xnote${long&&!op?" xclamp":""}">${esc(s).replace(/\n/g,"<br>")}</div>${long?`<button type="button" class="lnk xmorel" data-act="moretxt" data-id="tg:${esc(key)}">${op?"Less":"More"}</button>`:""}`};
+    const sg=t.signals||{},sgR=[["Words",sg.keywords],["Calendars",sph?sg.calendars:null],["Email domains",sph?sg.domains:null]].filter(x=>x[1]&&x[1].length).map(x=>`<div><span class="mute">${x[0]}:</span> ${esc(x[1].join(", "))}</div>`).join("");
+    const kidsN=(c.children.get(t.id)||[]).length,sh=(R.show||{});
+    const setR=t.parent&&TG.rootOf(t.id,c)!==TG.ROOT_SPHERES?[sh.sidebar?"Shows in the sidebar":"Not in the sidebar",R.ai!=="off"?"The AI may suggest it":"The AI doesn't suggest it",kidsN||R.perItem?"Tags inside it: "+(R.perItem==="one"?"one per item":R.perItem==="many"?"any number per item":"as above"):""].filter(Boolean).map(x=>`<div>${esc(x)}</div>`).join(""):"";
+    return`${head}
+  <div class="insp-b tgdet tgread">
+   ${f("Name",`<b>${esc(t.name)}</b>`)}
+   ${t.parent?f("Inside",esc(TG.isBuiltInRoot(t.parent)?"Top level":TG.pathOf(t.parent,c,false))):""}
+   ${t.parent&&(t.shortcuts||[]).length?f("Also shown in",(t.shortcuts||[]).map(p=>`<span class="ch" data-go="tag:${esc(p)}" role="link" tabindex="0">${esc(TG.pathOf(p,c,false))}</span>`).join("")):""}
+   ${sph?f("Color",tgIcon(t)):t.parent?f("Icon and color",t.img||t.icon||t.color?tgIcon(t,1):none("None")):""}
+   ${setR?f("Settings",setR):f("Rule",`<span>${TG.rootOf(t.id,c)===TG.ROOT_SPHERES?"Every item has exactly one sphere, like a field.":esc(rule)}</span>`)}
+   ${co?f("AI definition",txt(co.definition,t.id+":def")||none("None yet")):""}
+   ${sph?f("What it means",txt(t.definition,t.id+":sdef")||none("Not described yet")):""}
+   ${sph||co?f("Signals",sgR||none("None yet")):""}
+   ${(()=>{const set=new Set([t.id,...TG.descendants(t.id,c)]),has=x=>(x.tags||[]).some(id=>set.has(id));
+      const L=[...S.people.filter(p=>!p.ignored&&has(p)).map(p=>`<a class="tl" data-go="person:${esc(p.id)}">${esc(dispName(p))}</a>`),...S.orgs.filter(has).map(o=>`<a class="tl" data-go="org:${esc(o.id)}">${esc(o.name)}</a>`)];
+      return t.parent&&L.length?f("People and organizations",`<div>${L.slice(0,30).join(", ")}${L.length>30?" and "+(L.length-30)+" more":""}</div>`):""})()}
+   ${f("Holds",`<div class="row"><span>${esc(what)}${t.parent&&(c.children.get(t.id)||[]).length?" (with the tags inside)":""}</span><span class="sp"></span>${t.parent||t.id===TG.ROOT_COLLS?`<button class="lnk" data-act="tgdo" data-id="${id}">Open</button>`:""}</div>`)}
+  </div>`}
+  const f=(l,v,hint)=>`<div class="edf"><label>${l}</label>${v}${hint?`<div class="edhint">${hint}</div>`:""}</div>`;
+  return`${head}
   <div class="insp-b tgdet">
    ${f("Name",sph?`<div class="row"><b>${esc(t.name)}</b><span class="sp"></span><button class="lnk" data-act="tgrename" data-id="${id}">Rename…</button></div>`:t.parent?`<input data-act="tgf" data-k="name" data-id="${id}" value="${esc(t.name)}" aria-label="Name">`:`<b>${esc(t.name)}</b>`)}
    ${t.parent?f("Inside",`<div class="row"><span>${esc(TG.isBuiltInRoot(t.parent)?"Top level":TG.pathOf(t.parent,c,false))}</span><span class="sp"></span><button class="lnk" data-act="tgmove" data-id="${id}">Move To…</button></div>`):""}
@@ -3711,9 +3803,25 @@ function pageImg(){const m=S.imgs.find(x=>x.id===S.arg);if(!m)return`<p>Image no
   const ppl=(m.people||[]).map(id=>{const p=S.people.find(x=>x.id===id);if(!p)return"";const isP=p.photoImg===m.id;
     return`<div class="imp">${chip("person:"+id,avatarP(id)+esc(dispName(p)),["imgunperson",id])} ${isP?`<span class="chip">★ Profile photo</span>`:`<button class="lnk" data-act="imgprofile" data-iid="${esc(m.id)}" data-eid="${esc(id)}">Use as ${esc(p.name.split(" ")[0])}’s profile photo</button>`}</div>`}).join("");
   const lnk=imgLinks(m).map(id=>{const i=itemById(id);return chip((i.kind==="event"?"event:":"obj:")+id,`<span class="mute">${esc(i.kind)}</span> ${esc(safeTitle(i).slice(0,40))} <span class="mute">${esc(shortDate(i.date||tday(i)))}</span>`,["imglinkrm",id])}).join("");
+  /* read first (docs/DESIGN.md › Reading and editing): Edit turns description, people, attachments and source into fields */
+  const ed=!!(S.imgEdit&&S.imgEdit[m.id]),edB=`<div class="tgedrow"><button type="button" class="xedb${ed?" xdone":""}" data-act="imgedit" data-iid="${esc(m.id)}" title="${ed?"Done editing":"Edit the details"}">${ed?"Done":ic("edit")+"Edit"}</button></div>`;
+  if(!ed){const rch=(h,lab)=>`<span class="ch" data-go="${esc(h)}" role="link" tabindex="0">${lab}</span>`,d=String(m.desc||"").trim(),long=d.length>360||d.split("\n").length>7,op=!!S.moreOpen["img:"+m.id];
+    const pplR=(m.people||[]).map(id=>{const p=S.people.find(x=>x.id===id);return p?rch("person:"+id,avatarP(id)+esc(dispName(p))+(p.photoImg===m.id?` <span class="mute dsm">· profile photo</span>`:"")):""}).join("");
+    const lnkR=imgLinks(m).map(id=>{const i=itemById(id);return i?rch((i.kind==="event"?"event:":"obj:")+id,`${esc(safeTitle(i).slice(0,40))} <span class="mute">${esc(shortDate(i.date||tday(i)))}</span>`):""}).join("");
+    return`<p class="mute" style="margin:0 0 8px"><a href="#images">← All images</a></p><div class="imc imgpage imread" data-iid="${esc(m.id)}">
+   <div class="imgbig"><img src="${esc(imgSrc(m))}" alt="${esc(m.desc||"")}"></div>
+   <div class="imeta">${edB}
+    ${row("Description",d?`<div class="xnote mkd${long&&!op?" xclamp":""}">${mdRender(null,d)}</div>${long?`<button type="button" class="lnk xmorel" data-act="moretxt" data-id="img:${esc(m.id)}">${op?"Less":"More"}</button>`:""}`:`<div class="mute">No description yet.</div><div><button class="lnk" data-act="imgredesc" data-iid="${esc(m.id)}">↻ Generate description with AI</button></div>`)}
+    ${row("People in photo",`<div class="xv">${pplR||`<span class="mute">Nobody tagged yet.</span>`}</div>`)}
+    ${row("Attached to",`<div class="xv">${lnkR||`<span class="mute">Not attached to anything.</span>`}</div>`)}
+    ${row("Tags",imgTagsHtml(m))}
+    ${m.src?row("Source",`<div class="xv">${esc(m.src)}</div>`):""}
+    ${row("Added",`${esc(fmtDT(m.at))}${m.w?` · ${m.w}×${m.h}px`:""}`)}
+    ${row("File",`<button data-act="imgdl" data-iid="${esc(m.id)}">Download</button> ${m.orig&&m.orig.link?`<a class="lnk" href="${esc(m.orig.link)}" target="_blank" rel="noopener">Original in Drive</a> `:""}<button class="lnk warn" data-act="imgrm" data-iid="${esc(m.id)}">Remove image</button>`)}
+   </div></div>`}
   return`<p class="mute" style="margin:0 0 8px"><a href="#images">← All images</a></p><div class="imc imgpage" data-iid="${esc(m.id)}">
    <div class="imgbig"><img src="${esc(imgSrc(m))}" alt="${esc(m.desc||"")}"></div>
-   <div class="imeta">
+   <div class="imeta">${edB}
     ${row("Description",`${(()=>{const on=mdStart("img:"+m.id,m.desc,S.mdPrev);return`<div class="mdwrap" data-mdkey="img:${esc(m.id)}">${mdBar(on)}<textarea data-imgf="desc" ${on?"hidden":""} placeholder="What is in this image? (AI-written, editable; used for search; Markdown works)" style="min-height:70px;width:100%">${esc(m.desc||"")}</textarea><div class="mdp mkd" ${on?"":"hidden"}>${on?mdRender(null,m.desc):""}</div></div>`})()}<div><button class="lnk" data-act="imgredesc" data-iid="${esc(m.id)}">↻ Generate description with AI</button></div>`)}
     ${row("People in photo",(ppl||`<div class="mute dsm">Nobody tagged yet.</div>`)+`<span class="pw"><input class="add" data-pick="1" data-ent="imgperson" autocomplete="off" placeholder="+ Tag a person…"></span><div class="mute dsm">Tagging is manual; I don’t identify people from faces. A person’s profile photo is tagged with them automatically.</div>`)}
     ${row("Attached to",(lnk||`<div class="mute dsm">Not attached to any event, task or note.</div>`)+`<span class="pw"><input class="add" data-pick="1" data-ent="imglink" autocomplete="off" placeholder="+ Attach to event, task or note…"></span>`)}
@@ -4667,7 +4775,7 @@ function bgRender(){
   render();
 }
 function route(){
-  S.reveal={};S.sel=null;S.panel=null;S.tsel=null;S.psel=null;S.items.forEach(i=>{if(i.sensitive)delete S.expanded[i.id]});
+  S.reveal={};S.sel=null;S.panel=null;S.tsel=null;S.psel=null;S.xedit={};S.imgEdit={};S.items.forEach(i=>{if(i.sensitive)delete S.expanded[i.id]});
   {const hh=location.hash||"";if(!S.ptabs.some(t=>t.h===hh))S.mainHash=hh||"#day:"+today()}
   const h=location.hash.slice(1);const i=h.indexOf(":");const v=i<0?h:h.slice(0,i),a=i<0?"":h.slice(i+1);
   S.arg=a;
@@ -4856,6 +4964,10 @@ document.addEventListener("change",e=>{
   if(a==="trail"){S.trail=t.checked;paintContent()}
 });
 document.addEventListener("focusin",e=>{if(e.target.classList&&e.target.classList.contains("qa"))qaTarget=e.target});
+/* Edit and Done keep focus where it is on press, so the field being typed in isn't blurred (and the panel redrawn) before the click
+   lands; the click then lets go of the field itself, which saves it, and switches modes */
+document.addEventListener("mousedown",e=>{if(e.target.closest&&e.target.closest(".xedb,.xtitle-r"))e.preventDefault()});
+document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches(".xtitle-r,.xv .ch[role=link],.tgread .ch[role=link]")){e.preventDefault();e.target.click()}});
 document.addEventListener("click",async e=>{
   const go=e.target.closest("[data-go]");
   const acn=e.target.closest("[data-act]");
@@ -4957,6 +5069,15 @@ document.addEventListener("click",async e=>{
     case"imgdl":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m)imgDownload(m);break}
     case"tselect":S.tsel=tselOn()?null:{on:true,ids:{},key:S.view==="daily"?"daily":S.view==="list"?"list-"+S.arg:S.view+S.arg};paintContent();break;
     case"tbulk":await tselBulk(el.dataset.v,el.dataset.a);break;
+    case"xedit":{const x0=itemById(el.dataset.id||id);if(!x0)break;const on=!xEditing(x0),f=el.dataset.focus;
+      /* let a field being typed in save first (Safari leaves focus in it when a button is clicked) */
+      const a0=document.activeElement;if(a0&&a0.blur&&a0!==document.body)a0.blur();
+      S.xedit=S.xedit||{};S.xedit[x0.id]=on;paintContent();paintInsp(true);
+      if(on&&f)setTimeout(()=>{const n=document.querySelector('.exp[data-xid="'+x0.id+'"] [data-f="'+f+'"]');if(n){n.focus();if(f&&n.setSelectionRange){const L=n.value.length;n.setSelectionRange(L,L)}}},60);break}
+    case"imgedit":{const iid=el.dataset.iid;const a0=document.activeElement;if(a0&&a0.blur&&a0!==document.body)a0.blur();
+      S.imgEdit=S.imgEdit||{};S.imgEdit[iid]=!S.imgEdit[iid];paintContent();break}
+    case"tgedit":{const tid=el.dataset.id;const a0=document.activeElement;if(a0&&a0.blur&&a0!==document.body)a0.blur();
+      S.tgEdit=S.tgEdit||{};S.tgEdit[tid]=!S.tgEdit[tid];paintContent();paintInsp(true);break}
     case"showf":{const f=el.dataset.f;S.openF=S.openF||{};S.openF[el.dataset.id+":"+f]=true;paintContent();if(S.sel)render();setTimeout(()=>{const n=document.querySelector('.exp[data-xid="'+el.dataset.id+'"] '+({start:'input[data-f="start"]',dur:'input[data-f="minutes"]',rep:'select[data-f="recur"]'})[f]);if(n)n.focus()},50);break}
     case"startbtn":if(it){const v=el.dataset.v,t=today();if(v==="clear"){delete it.start;if(S.openF)delete S.openF[it.id+":start"]}else it.start=v==="today"?t:v==="tomorrow"?addDays(t,1):nextMon();await saveItem(it)}break;
     case"imgtgadd":case"imgtgsph":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(!m)break;const r=el.getBoundingClientRect();openImgTagPick(m,r.left,r.bottom+4,act==="imgtgsph");break}

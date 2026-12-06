@@ -1506,6 +1506,39 @@ select{border-radius:999px;box-shadow:none}
 #insp .insp-b{padding:20px 20px 28px}
 #insp .exp .xr{grid-template-columns:76px minmax(0,1fr)}
 .exp .xg .kdz .row{gap:0 2px}
+/* Read first, edit on request (owner, 2026-12-06): an item's details are formatted text with an Edit pencil on each section heading;
+   Edit swaps in the fields with an "Editing · Done" bar on top. Values are ink, labels quiet, nothing in the read view is a field. */
+.exp .xth{display:flex;align-items:center;gap:var(--s2)}
+.exp .xth>span{flex:1;min-width:0}
+:is(#content,#insp) button.xedb,button.xedb,.xedb{display:inline-flex;align-items:center;gap:4px;background:none;box-shadow:none;border:0;margin:0;padding:2px 8px;border-radius:999px;color:var(--accent);font-size:var(--t-small);font-weight:500}
+.xedb .ic{width:13px;height:13px}
+:is(#content,#insp) button.xedb:hover,button.xedb:hover,.xedb:hover{background:var(--accent-bg)}
+.xedb.xdone{font-weight:600}
+.exp .xth .xedb{opacity:.75}
+.exp .xth .xedb:hover,.exp .xth .xedb:focus-visible{opacity:1}
+.exp.xread .xr.xrv{padding:10px 0}
+.exp.xread .xr.xrv>label{padding-top:1px}
+.xv{font-size:var(--t-body);color:var(--ink);line-height:1.45;overflow-wrap:anywhere}
+.xv .ch{margin:0 4px 4px 0}
+.xv .ic{width:14px;height:14px;vertical-align:-2px}
+.xv .xlate{color:var(--red);font-weight:500}
+.xv .xprio{display:inline-flex;align-items:center;gap:2px;color:var(--orange);font-weight:500}
+.tgread .xv>div+div{margin-top:2px}
+.tgedrow{display:flex;justify-content:flex-end;margin-bottom:var(--s2)}
+.exp .xtitle-r{cursor:text;padding:.3em 0;border-bottom:1px solid transparent;overflow-wrap:anywhere}
+.exp .xtitle-r:hover{border-bottom-color:var(--sep)}
+.exp .xg.xgv{padding:12px 14px}
+.xnote{font-size:var(--t-body)}
+.xnote>:first-child{margin-top:0}.xnote>:last-child{margin-bottom:0}
+.xnote.xclamp{max-height:9.5em;overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,var(--ink) 65%,transparent);mask-image:linear-gradient(to bottom,var(--ink) 65%,transparent)}
+.xmorel{margin:4px 0 0 -8px;padding:2px 8px;font-size:var(--t-small);font-weight:500;color:var(--accent);background:none;border-radius:999px}
+.xmorel:hover{background:var(--accent-bg)}
+.exp .xthumbs{margin-top:10px}.exp .xgv>.xthumbs:first-child{margin-top:0}
+.exp .xthumbs .kth img{width:72px;height:54px}.exp .xthumbs .kth{width:72px}
+.exp .xfiles{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px}.exp .xgv>.xfiles:first-child{margin-top:0}
+.exp .xebar{display:flex;align-items:center;gap:var(--s2);font-size:var(--t-small);color:var(--ink2);font-weight:600;padding:0 0 10px;margin-bottom:6px;border-bottom:1px solid var(--sep)}
+.exp .xebar .xdone{font-weight:600}
+#insp .exp .xebar{position:sticky;top:-20px;z-index:var(--z-in);background:var(--surface);padding-top:10px;margin-top:-10px}
 /* Capture sheet, round five (owner: "a bunch of ugly buttons"): a type switch, one calm text area, a hint line, and one toolbar
    (dictate, attach, link, day, sphere, options) beside the one primary button; Save Only is a text link; no Close button (× keeps a draft) */
 .capbox .capkind{margin:6px 0 12px}

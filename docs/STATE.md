@@ -2,6 +2,15 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Built 2026-12-06, newest (owner: "show editable information as nicely formatted text (with 'more' for long text fields) with
+  an easy ability to switch into editing mode… throughout the app"):** an item's details (the task side panel, Details beside a
+  note, event or document page, expanded rows) now read as text: dates written out, chips for tags, people and links, empty optional
+  fields left out, notes rendered and clamped with More. Each section heading has an Edit pencil, and clicking the title edits it;
+  edit mode is the old fields under an Editing · Done bar. Untitled items open in edit mode. A tag's settings and an image's page
+  work the same way. People, organizations and collections already had read and Edit modes; the person page's new relationship
+  rows are the relationships thread's work. Checked in demo mode at 1440×1000 (light and dark) and on an emulated iPhone 13: task
+  panel read and edit, editing the title and notes then Done, More and Less on long notes, note and event Details, tag settings,
+  image page. Not checked: Safari, a real phone.
 - **Built 2026-12-06, newest (owner: "relationships among contacts, with suggestions… a full CRM"; dates for divorces, applied from
   what notes say; birth and death dates and a biography; mockups approved; plan `docs/product/plan-relationships.md`):**
   relationships between people are their own records (`ties`: spouse, partner, parent, sibling, grandparent, relative, friend,
