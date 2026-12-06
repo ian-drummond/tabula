@@ -2,6 +2,11 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Changed 2026-12-06, newest (owner: "'how it ended' is not the right name… 'current status'? and make 'still together' just
+  'married'… only makes sense for spousal relationships"):** the relationship sheet and edit rows say **Current status** with
+  Married (Together for a partner), Divorced, Separated, Widowed, Ended, shown only for a spouse or partner; switching to another
+  kind hides it and clears it on save. The sheet's Since and Until use the calendar date picker. Checked in demo mode at 1440×900
+  and on an emulated iPhone 13.
 - **Fixed 2026-12-06, newest (owner, on Inbox cards: the double arrow did nothing, Confirm a button but Dismiss a tiny icon, the
   clock unclear; "what's the date range for the sweeper?"; "Rich vacation" kept coming back after Never Suggest This Again):**
   - Card actions: **Confirm ✓ and Dismiss ✕** are a matching pair, one tap each (44 pt on a phone); **…** holds Already Done, Add to

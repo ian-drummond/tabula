@@ -3600,24 +3600,29 @@ function personHome(x){const h=hhOfP(x.id),pl=placeOfP(x);if(!h)return pl?esc(pl
   const others=h.members.filter(id=>id!==x.id&&S.people.some(p=>p.id===id));
   return[pl?esc(pl)+(h.address?` <span class="mute dsm">${esc(h.address)}</span>`:""):"",others.length?`<span class="mute">${esc(hhName(h))}, with ${others.map(id=>`<a href="#person:${esc(id)}">${esc(tfirst(id))}</a>`).join(", ")}</span>`:""].filter(Boolean).join(" · ")}
 /* Add or change one relationship: a short sheet, from the person page's edit mode or a suggestion's Other… */
+/* "Current status" of a couple: Married (or Together for partners) until it ends; then divorced, separated, widowed, ended */
+const tieStatusOpts=(role,v)=>`<option value="">${role==="Partner"?"Together":"Married"}</option>`+TI.END_WHY.map(([k,l])=>`<option value="${k}" ${v===k?"selected":""}>${l}</option>`).join("");
 function openTieSheet(pid,tieId,pre){
   const x=pAny(pid);if(!x)return;const t=tieId?tiesAll().find(z=>z.id===tieId):null,o=t?TI.other(t,pid):(pre&&pre.other)||"";
   const role=t?TI.roleKey(t,pid):(pre&&pre.role)||"",couple=r=>r==="Spouse"||r==="Partner";
   openModal(`<h3>${t?"Relationship":"Add Relationship"}</h3><div class="f"><label for="ti_o">Person</label><input id="ti_o" list="ti_dl" value="${esc(o?tnm(o):"")}" placeholder="Name"><datalist id="ti_dl">${S.people.filter(p=>p.id!==pid&&!p.ignored&&p.kind!=="group").map(p=>`<option value="${esc(dispName(p))}"></option>`).join("")}</datalist>
   <label for="ti_r">Who they are to ${esc(dispFirst(x))}</label><select id="ti_r">${TI.ROLES.map(r=>`<option ${r.role===role?"selected":""}>${r.role}</option>`).join("")}</select>
-  <label for="ti_s">Since</label><input id="ti_s" placeholder="Year, or YYYY-MM-DD" value="${esc(t&&t.start||"")}">
-  <label for="ti_e">Until</label><input id="ti_e" placeholder="Leave empty while it lasts" value="${esc(t&&t.end||"")}">
-  <label for="ti_w">How it ended</label><select id="ti_w"><option value="">${couple(role)||!t?"Still together":"It hasn’t"}</option>${TI.END_WHY.map(([k,l])=>`<option value="${k}" ${t&&t.endWhy===k?"selected":""}>${l}</option>`).join("")}</select></div>
+  <label>Since</label>${odInput("start",t&&t.start).replace('data-of="start"','id="ti_s"')}
+  <label>Until</label>${odInput("end",t&&t.end).replace('data-of="end"','id="ti_e"')}
+  <label for="ti_w">Current status</label><select id="ti_w">${tieStatusOpts(role||"Spouse",t&&t.endWhy)}</select></div>
   <p class="mute">A relationship shows on both people’s pages.</p>
   <div class="row"><button class="pri" id="ti_ok">Save</button><button id="ti_c">Cancel</button>${t?`<button class="red" id="ti_rm">Remove Relationship</button>`:""}</div>`);
   g("ti_c").onclick=closeModal;
+  /* current status only means something for a spouse or partner (owner, 2026-12-06) */
+  const setW=r=>{const on=couple(r);g("ti_w").hidden=!on;document.querySelector('#mbox label[for="ti_w"]').hidden=!on};setW(role||"Spouse");
+  g("ti_r").onchange=()=>{const r=g("ti_r").value,w=g("ti_w").value;setW(r);g("ti_w").innerHTML=tieStatusOpts(r,w)};
   if(t)g("ti_rm").onclick=async()=>{const snap=relSnap();await tieDrop(t.id);closeModal();toastUndo("Removed.",()=>relRestore(snap));render()};
   g("ti_ok").onclick=async()=>{const nm=g("ti_o").value.trim();if(!nm){toast("Name the person.");return}
-    const s=TI.parseOD(g("ti_s").value),e=TI.parseOD(g("ti_e").value);if(g("ti_s").value.trim()&&!s||g("ti_e").value.trim()&&!e){toast("Write a date as a year, or YYYY-MM-DD.");return}
+    const s=validOD(g("ti_s").value),e=validOD(g("ti_e").value);
     const snap=relSnap();let other=S.people.find(p=>p.id!==pid&&(dispName(p).toLowerCase()===nm.toLowerCase()||p.name.toLowerCase()===nm.toLowerCase()));
     if(!other){const sp=splitName(nm);other={id:slug(nm)+"-"+Math.random().toString(36).slice(2,5),name:nm,first:sp.first,last:sp.last,area:"Unsorted",areaGuess:true,created:Date.now()};upsertLocal("people",other);await save("people",other)}
     const shape=TI.fromRole(pid,other.id,g("ti_r").value);if(!shape)return;
-    const rec=t||{id:uid("ti"),src:{type:"you"}};Object.assign(rec,shape,{start:s,end:e,endWhy:g("ti_w").value});
+    const rec=t||{id:uid("ti"),src:{type:"you"}};Object.assign(rec,shape,{start:s,end:e,endWhy:couple(g("ti_r").value)?g("ti_w").value:""});
     if(rec.endWhy&&!rec.end)rec.end=today().slice(0,4);
     await tieSave(rec);closeModal();toastUndo(tieSays(rec,pid)+".",()=>relRestore(snap));render()}}
 function tipGo(go){
@@ -5624,7 +5629,9 @@ function edSync(){const f=g("edform");if(!f||!S.ed)return;const d=S.ed.d;
   f.querySelectorAll(".edtie").forEach(r=>{const e=(d.ties||[])[+r.dataset.i];if(!e)return;r.querySelectorAll("[data-tf]").forEach(z=>{e[z.dataset.tf]=z.value})});
   /* how exact a date is follows from the date itself */
   if("born" in d){d.bornP=odPrec(d.born);d.diedP=odPrec(d.died)}
-  [...(d.orgs||[]),...(d.ties||[])].forEach(e=>{e.sp=odPrec(e.start);e.ep=odPrec(e.end)})}
+  [...(d.orgs||[]),...(d.ties||[])].forEach(e=>{e.sp=odPrec(e.start);e.ep=odPrec(e.end)});
+  /* only a spouse or partner has a status; changing the kind drops it */
+  (d.ties||[]).forEach(e=>{if(e.role!=="Spouse"&&e.role!=="Partner")e.endWhy=""})}
 /* a date in edit mode: a button showing it as text, which opens a small calendar. The year moves by one or ten (or is typed),
    and a month and a day are optional, so a date holds only as much as is known: 1985, Mar 1985 or Mar 22, 1985 (owner,
    2026-12-06). The value lives in a hidden input; how exact it is follows from the value (edSync). */
@@ -5662,7 +5669,7 @@ const edOD=(k,label,v,p)=>`<div class="edf"><label>${label}</label><span class="
 /* one relationship in edit mode: who, what they are to this person, since and until, how it ended */
 function edTieRow(e,i){const tf=s=>s.replace(/data-of=/g,"data-tf="),couple=e.role==="Spouse"||e.role==="Partner";
   return`<div class="edorg edtie" data-i="${i}"><div class="edo1"><input data-tf="other" list="tiepl" placeholder="Name" aria-label="Person" value="${esc(e.other||"")}"><select data-tf="role" data-edrep="1" aria-label="Who they are">${TI.ROLES.map(r=>`<option ${r.role===e.role?"selected":""}>${r.role}</option>`).join("")}</select>${e.role==="Other"?`<input data-tf="label" placeholder="Godparent, Mentor…" aria-label="What to call it" value="${esc(e.label||"")}">`:""}</div>
-  ${/^(Child|Parent|Sibling|Grandchild|Grandparent|Relative)$/.test(e.role)&&!e.start&&!e.end?"":/* blood ties have no dates to ask for */`<div class="edo2"><span class="edod"><span class="mute">${e.role==="Spouse"?"Married":"Since"}</span>${tf(odInput("start",e.start,e.sp))}${tf(odSel("sp",e.sp))}</span><span class="edod"><span class="mute">to</span>${tf(odInput("end",e.end,e.ep))}${tf(odSel("ep",e.ep))}</span>${couple||e.endWhy?`<select data-tf="endWhy" aria-label="How it ended"><option value="">${couple?"Together":"Ongoing"}</option>${TI.END_WHY.map(([k,l])=>`<option value="${k}" ${e.endWhy===k?"selected":""}>${l}</option>`).join("")}</select>`:""}</div>`}
+  ${/^(Child|Parent|Sibling|Grandchild|Grandparent|Relative)$/.test(e.role)&&!e.start&&!e.end?"":/* blood ties have no dates to ask for */`<div class="edo2"><span class="edod"><span class="mute">${e.role==="Spouse"?"Married":"Since"}</span>${tf(odInput("start",e.start,e.sp))}${tf(odSel("sp",e.sp))}</span><span class="edod"><span class="mute">to</span>${tf(odInput("end",e.end,e.ep))}${tf(odSel("ep",e.ep))}</span>${couple?`<span class="edod"><span class="mute">Current status</span><select data-tf="endWhy" aria-label="Current status">${tieStatusOpts(e.role,e.endWhy)}</select></span>`:""}</div>`}
   <button type="button" class="tbi edx" data-act="edtierm" data-i="${i}" title="Remove" aria-label="Remove this relationship">${ic("close")}</button></div>`}
 function edForm(x){edSync();const{kind,d,open}=S.ed;
   const inp=(k,v,ph,type)=>`<input id="ed_${k}" data-ef="${k}"${type?` type="${type}"`:""} value="${esc(v||"")}" placeholder="${esc(ph||"")}">`;

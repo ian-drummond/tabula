@@ -329,7 +329,9 @@ Added with the people, organization and sweep work. Same components, no new cont
   dates in grey (married Jun 2009; 2009 – 2026 · divorced; an age for children). Under a hairline, at most three **Suggested** rows:
   one sentence, why in grey, then secondary buttons (Add, Other…) and a text Not Right. On a phone the Suggested label is dropped.
   The details show Born (or Lived, with the dates), Biography, and Lives in with the household and who shares it. Relationships are
-  edited in Edit as repeating rows like Organizations (dates only for couples, friends and the like, or once set); suggestions that
+  edited in Edit as repeating rows like Organizations (dates only for couples, friends and the like, or once set). Only a spouse or
+  partner has a **Current status** (Married, or Together for a partner, then Divorced, Separated, Widowed, Ended); any other kind hides
+  it and drops a stored one. Suggestions that
   need a kind picked open a short sheet. Review › Suggested relationships uses the standard review sheet; the From your note card
   lists them under Family and life.
 - **Family** (2026-12-06; `TI.familyTiers`): People has a Family filter beside Work and Personal. Immediate family is a spouse or
