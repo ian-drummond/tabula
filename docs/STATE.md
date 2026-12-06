@@ -11,6 +11,20 @@ The one living status file. Rewrite at the end of every session that changes cod
   rows are the relationships thread's work. Checked in demo mode at 1440×1000 (light and dark) and on an emulated iPhone 13: task
   panel read and edit, editing the title and notes then Done, More and Less on long notes, note and event Details, tag settings,
   image page. Not checked: Safari, a real phone.
+- **Built 2026-12-06, newest (owner: "relationships among contacts, with suggestions… a full CRM"; dates for divorces, applied from
+  what notes say; birth and death dates and a biography; mockups approved; plan `docs/product/plan-relationships.md`):**
+  relationships between people are their own records (`ties`: spouse, partner, parent, sibling, grandparent, relative, friend,
+  colleague, neighbor, other; start, end and how it ended), and **households** hold a shared town and address. A person page shows
+  Born or Lived, Biography and Lives in (with the household), then **Family and relationships** grouped by role with dates and up to
+  three suggestions. Edit has + Birthday, + Biography, + Date of Death, a Family and Relationships section (rows like
+  Organizations) and a Home section. Suggestions come from rules (`src/ties.ts`, tested): a spouse's children, siblings, a spouse's
+  town, a child's home, who moved out after a divorce, widowed on a death, same last name. They show on the person page and in
+  Review › **Suggested relationships**, which also lists what the background reading of notes found (relationships, birth and
+  death dates). The From your note card has a **Family and life** group: "Lisa and Dan Moss finalized the divorce in March, she moved
+  to Salem" ends their stored marriage (Mar 2026, divorced) and moves her out of their household. Merging people carries ties and
+  households. Assistant: `set_relationship`, `remove_relationship`; `get_person` includes them. Checked in demo mode at 1440×900
+  and on an emulated iPhone 13: Kate's page and a suggestion added with Undo, the Review sheet (six kinds), the divorce capture end
+  to end, edit mode adding a relationship. Not checked: the real AI's readings of notes (demo has a stand-in), Safari, real data.
 - **Built 2026-12-06, newest (owner: "Do for all!", after the From your note sheet was rebuilt the iOS way, PR 122):** every sheet now
   opens in the iOS layout: grouped grey background, a nav bar (Cancel · title · Save/Done, or a grey ×), forms as inset groups (label
   left, field right; text boxes under their label; check boxes as switches; radio choices with a ✓), lists as inset groups, help as

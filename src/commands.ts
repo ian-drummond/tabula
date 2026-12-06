@@ -20,6 +20,7 @@ import { normDue, periodLabel, fmtMinutes } from "./dates";
 import { builtins, cleanSpec, lensOfRecord, type Lens, type PageKind } from "./lens";
 import { DONE_KEY, DONE_MODES, doneModeOf } from "./doneTasks";
 import { setPref } from "./prefs";
+import { roleOf, fromRole, spanText, placeOf, householdOf, ROLES, END_WHY, parseOD, type Tie } from "./ties";
 export type Kind = "read" | "navigate" | "change" | "risky";
 export type Bridge = Record<string, any>;
 export type Snap = { coll: string; id: string; data: Record<string, unknown> | null };
@@ -82,6 +83,20 @@ const recent = (app: Bridge, f: (i: any) => boolean) => {
   return { total: L.length, items: L.slice(0, 15).map((i: any) => brief(app, i)) };
 };
 const needPerson = (app: Bridge, id: string) => { const p = (app.S.people || []).find((x: any) => x.id === id); if (!p) throw new Error("No person with id " + id); return p; };
+/* a person's relationships, birth and death, biography and home, for get_person */
+function lifeOf(app: Bridge, p: any) {
+  const today = app.today(), ties: Tie[] = (app.S.ties || []).filter((t: any) => t.a === p.id || t.b === p.id);
+  const name = (id: string) => ((app.S.people || []).find((x: any) => x.id === id) || {}).name;
+  const rels = ties.map((t) => ({ person_id: t.a === p.id ? t.b : t.a, name: name(t.a === p.id ? t.b : t.a), role: roleOf(t, p.id, today), dates: spanText(t, (v) => v) || undefined })).filter((r) => r.name);
+  const h = householdOf(app.S.households || [], p.id), lives = placeOf(p, app.S.households || []);
+  return { born: p.born || undefined, died: p.died || undefined, biography: p.bio || undefined, livesIn: lives || undefined,
+    household: h ? h.members.filter((id: string) => id !== p.id).map(name).filter(Boolean) : undefined, relationships: rels.length ? rels : undefined };
+}
+/* the stored ties between two people that a command means: the same kind (any kind when removing without a role) */
+function tieMatch(app: Bridge, a: any, any = false): any[] {
+  const shape = a.role ? fromRole(a.person_id, a.other_id, a.role) : null;
+  return (app.S.ties || []).filter((t: any) => ((t.a === a.person_id && t.b === a.other_id) || (t.a === a.other_id && t.b === a.person_id)) && (shape ? t.type === shape.type && (t.type !== "parent" && t.type !== "grandparent" || t.a === shape.a) : any));
+}
 const needOrg = (app: Bridge, id: string) => { const o = (app.S.orgs || []).find((x: any) => x.id === id); if (!o) throw new Error("No organization with id " + id); return o; };
 /* the person or organization a tag command is about, and where it is stored */
 const contactOf = (app: Bridge, a: any): [string, any] => (a.org_id ? ["orgs", needOrg(app, a.org_id)] : a.person_id ? ["people", needPerson(app, a.person_id)] : (() => { throw new Error("Give person_id or org_id"); })());
@@ -186,7 +201,39 @@ export const COMMANDS: Command[] = [
       const p = needPerson(app, a.id), its = recent(app, (i) => (i.people || []).includes(p.id));
       return { summary: p.name, data: { ...personBrief(app, p), aka: (p.akas || []).length ? p.akas : undefined, preferred: p.preferred || undefined, email: p.email || undefined, phone: p.phone || undefined,
         organizations: orgsOfPerson(app, p).map((o) => ({ id: o.id || undefined, name: o.name, role: o.role || undefined, from: o.start || undefined, to: o.end || undefined })),
-        mentions: its.total, recentItems: its.items } };
+        mentions: its.total, recentItems: its.items, ...lifeOf(app, p) } };
+    },
+  },
+  {
+    id: "set_relationship", title: "Record a relationship between two people", kind: "change",
+    description: "Add or change how two people are related (src/ties.ts). role is what OTHER is to PERSON: " + ROLES.map((r) => r.role).join(", ") + ". Give start and end as YYYY, YYYY-MM or YYYY-MM-DD, and ended_how (divorced, separated, widowed, ended) when it is over, e.g. a divorce: role Spouse, end 2026-03, ended_how divorced. An existing relationship of the same kind between them is updated, so the history stays.",
+    input: { type: "object", properties: { person_id: str("One person's id."), other_id: str("The other person's id."), role: str("What the other person is to the first: Spouse, Child, Parent, Sibling…"), start: str("When it began."), end: str("When it ended."), ended_how: str("divorced, separated, widowed or ended.") }, required: ["person_id", "other_id", "role"] },
+    touches: (a, app) => tieMatch(app, a).map((t: any): [string, string] => ["ties", t.id]),
+    async run(a, app) {
+      const p = needPerson(app, a.person_id), o = needPerson(app, a.other_id);
+      const shape = fromRole(p.id, o.id, a.role);
+      if (!shape) throw new Error("Role must be one of " + ROLES.map((r) => r.role).join(", "));
+      const why = END_WHY.some(([k]) => k === a.ended_how) ? a.ended_how : "";
+      const ex = tieMatch(app, a)[0], t: any = ex || { id: app.uid("ti"), src: { type: "assistant" }, created: Date.now() };
+      Object.assign(t, shape, { updated: Date.now() });
+      if (a.start) t.start = parseOD(a.start);
+      if (a.end) t.end = parseOD(a.end);
+      if (why) { t.endWhy = why; if (!t.end) t.end = app.today().slice(0, 4); }
+      await saveRec(app, "ties", t);
+      return { summary: o.name + " is " + p.name + "'s " + roleOf(t, p.id, app.today()).toLowerCase() + (spanText(t, (v) => v) ? " (" + spanText(t, (v) => v) + ")" : ""), created: ex ? [] : [["ties", t.id]] };
+    },
+  },
+  {
+    id: "remove_relationship", title: "Remove a relationship", kind: "change",
+    description: "Remove a relationship recorded between two people by mistake. To record that one ended (a divorce), use set_relationship with an end instead.",
+    input: { type: "object", properties: { person_id: str("One person's id."), other_id: str("The other person's id."), role: str("Only this kind, if they have more than one.") }, required: ["person_id", "other_id"] },
+    touches: (a, app) => tieMatch(app, a, true).map((t: any): [string, string] => ["ties", t.id]),
+    async run(a, app) {
+      const L = tieMatch(app, a, true);
+      if (!L.length) return { summary: "No relationship recorded between them" };
+      for (const t of L) { app.S.ties = (app.S.ties || []).filter((x: any) => x.id !== t.id); await app.del("ties", t.id); }
+      app.render?.();
+      return { summary: "Removed " + L.length + " relationship" + (L.length > 1 ? "s" : "") };
     },
   },
   {

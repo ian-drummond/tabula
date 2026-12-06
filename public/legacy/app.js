@@ -98,7 +98,7 @@ function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;re
 function initials(n){const p=String(n).trim().split(/\s+/);return((p[0]||"?")[0]+(p.length>1?p[p.length-1][0]:"")).toUpperCase()}
 function avatar(n,cls){return`<i class="av ${cls||""}" style="background:hsl(${hue(n)} 50% 42%)">${esc(initials(n))}</i>`}
 /* ---------- data layer ---------- */
-const COLS={caps:"caps",imgs:"imgs",orgs:"orgs",items:"items",people:"people",events:"events",colls:"colls",props:"props",views:"views",tags:"tags"};
+const COLS={caps:"caps",imgs:"imgs",orgs:"orgs",items:"items",people:"people",events:"events",colls:"colls",props:"props",views:"views",tags:"tags",ties:"ties",households:"households"};
 function ref(c,id){return S.db.doc(c+"/"+id)}
 /* A save is tried twice. If it still fails, the screen goes back to what is really stored and says so (roadmap 1.3). */
 /* tags step 5b: an item is stored with its full tag list and its sphere, without `colls` (src/tags.ts › itemRecord). If the tags
@@ -250,7 +250,11 @@ async function mergePeople(fromId,toId,o){
   const from=S.people.find(p=>p.id===fromId),to=S.people.find(p=>p.id===toId);if(!from||!to||from===to)return;
   for(const it of S.items.filter(i=>(i.people||[]).includes(fromId))){it.people=[...new Set(it.people.map(x=>x===fromId?toId:x))];it.updated=Date.now();await save("items",it)}
   to.akas=[...new Set([...(to.akas||[]),from.name,...(from.akas||[])])];to.edited=true;
-  for(const f of["email","phone","company","org","orgRel","role","rel","rels","context","nick","photo","photoImg"])if((!to[f]||(Array.isArray(to[f])&&!to[f].length))&&from[f])to[f]=from[f];
+  for(const f of["email","phone","company","org","orgRel","role","rel","rels","context","nick","photo","photoImg","born","died","bio","place","address"])if((!to[f]||(Array.isArray(to[f])&&!to[f].length))&&from[f])to[f]=from[f];
+  /* relationships and the household move to the one kept; a tie that would join them to themselves, or repeat one, goes */
+  for(const t of tiesAll().filter(t=>TI.touches(t,fromId))){t.a=t.a===fromId?toId:t.a;t.b=t.b===fromId?toId:t.b;
+    if(t.a===t.b||tiesAll().some(u=>u!==t&&u.type===t.type&&((u.a===t.a&&u.b===t.b)||(u.a===t.b&&u.b===t.a))))await tieDrop(t.id);else await tieSave(t)}
+  {const h=hhOfP(fromId);if(h){if(hhOfP(toId)&&hhOfP(toId)!==h)await hhLeave(fromId);else{h.members=[...new Set(h.members.map(x=>x===fromId?toId:x))];await hhSave(h)}}}
   await save("people",to);S.people=S.people.filter(p=>p.id!==fromId);await del("people",fromId);if(o&&o.quiet)return;toast(from.name+" merged into "+to.name);render();
 }
 /* merge any number of people into one, with Undo (their records and every item that named them are put back) */
@@ -258,11 +262,11 @@ async function mergePeopleSet(ids,keepId){
   const keep=S.people.find(p=>p.id===keepId),others=ids.filter(id=>id!==keepId).map(id=>S.people.find(p=>p.id===id)).filter(Boolean);
   if(!keep||!others.length)return;
   const oids=new Set(others.map(p=>p.id)),its=S.items.filter(i=>(i.people||[]).some(x=>oids.has(x))),cp=L=>L.map(x=>JSON.parse(JSON.stringify(x)));
-  const snapP=cp([keep,...others]),snapI=cp(its);
+  const snapP=cp([keep,...others]),snapI=cp(its),snapR=relSnap();
   for(const o of others)await mergePeople(o.id,keep.id,{quiet:true});
   if(S.psel)S.psel.ids={};
   toastUndo((others.length>1?others.length+" people":others[0].name)+" merged into "+keep.name+".",async()=>{
-    for(const s of snapP){upsertLocal("people",s);await save("people",s)}for(const s of snapI){upsertLocal("items",s);await save("items",s)}render()});
+    for(const s of snapP){upsertLocal("people",s);await save("people",s)}for(const s of snapI){upsertLocal("items",s);await save("items",s)}await relRestore(snapR);render()});
   render();
 }
 /* People page: Select, then More › Merge… (owner, 2026-12-03: "an easy way to select duplicates and merge them") */
@@ -2492,6 +2496,13 @@ Object.assign(MAINT,{
  sx:{em:"🔒",title:"Possibly sensitive",sub:"The text mentions health, money, faith or a conflict.",intro:"Each row says which words suggested it. Yes hides the item's text and images from lists until you open it. Add a reason if you like: a No stops those words being suggested again.",run:sxFind},
  mg:{em:"✨",title:"Main-event guesses to confirm",sub:"Guessed from the month; not yet decided.",intro:"Make main, or say it isn't. A \"not main\" is never guessed again.",run:mgFind}
 });
+/* suggested relationships: rule-based ones (src/ties.ts) and what the AI read in notes (relationships, birth and death dates) */
+const REL_MINED=["relationship","born","died"];
+function rlFind(){
+  const mined=(S.maint.mined||[]).filter(sg=>REL_MINED.includes(sg.kind)&&S.people.some(p=>p.id===sg.person)&&!mIgn("mn|"+sg.id)).map(sg=>{const r=mnRow(sg);return{...r,acts:[{id:"apply",label:sg.kind==="relationship"&&!sg.other?"Add "+sg.value:"Add",cls:"pri",run:()=>applyMined(sg)}]}});
+  const rules=tieSugs().map(s=>({key:s.key,go:"person:"+s.a,dl:tieSugNo(s),title:tieSugTitle(s),sub:tieSugWhy(s),acts:tieSugActs(s).map(([l,v,p])=>({id:"v"+v,label:l,cls:p?"pri":"",run:()=>applyTieSug(s,v)}))}));
+  return{rows:[...mined,...rules]}}
+Object.assign(MAINT,{rl:{em:"",title:"Suggested relationships",sub:"Family and homes from last names, spouses, children and your notes.",intro:"From last names, homes and the family you have already recorded, and from what your notes say. Nothing changes until you press a button, and Undo puts it back.",run:rlFind,scan:true}});
 MAINT.tm.tier="time";
 /* ---------- sweeps as data: custom sweeps, cadence, retiring, suggestions ---------- */
 const CADENCE=[[0,"Every visit"],[7,"Weekly"],[14,"Every 2 weeks"],[30,"Monthly"]];
@@ -2527,7 +2538,7 @@ function pageSweeps(){
   const autoList=S.people.filter(p=>p.gAuto&&Date.now()-p.gAuto.at<30*864e5).sort((a,b)=>b.gAuto.at-a.gAuto.at).slice(0,15);
   let pre=`<div class="panel"><h2>How reviews reach you</h2>
    <div class="setrow"><div class="setl"><label for="sw_pace">Maintenance reviews, by default</label><p class="mute dsm">Time-sensitive items (overdue, due dates, today's calendar and mail) always show. Data upkeep (people details, links, notes) is spread over days at this pace. Each sweep below can have its own pace.</p></div><select id="sw_pace" data-act="swpace" data-id="">${PACES.map(([v,l])=>`<option value="${v}" ${String(S.maint.pace===undefined?5:S.maint.pace)===v?"selected":""}>${l}</option>`).join("")}</select></div>
-   <div class="setrow"><div class="setl"><label for="sw_mine">Scan my data for people, organizations and links</label><p class="mute dsm">The AI reads a few records a day (tasks, notes, events, people, organizations, collections) for names, organizations over time, new people, links and collections. It only suggests.</p></div><select id="sw_mine" data-act="swmine">${[["off","Off"],["suggest","Suggest in review"]].map(([v,l])=>`<option value="${v}" ${(S.maint.mine||"suggest")===v?"selected":""}>${l}</option>`).join("")}</select></div>
+   <div class="setrow"><div class="setl"><label for="sw_mine">Scan my data for people, organizations and links</label><p class="mute dsm">The AI reads a few records a day (tasks, notes, events, people, organizations, collections) for names, organizations over time, new people, relationships, birth and death dates, links and collections. It only suggests.</p></div><select id="sw_mine" data-act="swmine">${[["off","Off"],["suggest","Suggest in review"]].map(([v,l])=>`<option value="${v}" ${(S.maint.mine||"suggest")===v?"selected":""}>${l}</option>`).join("")}</select></div>
    <div class="setrow"><div class="setl"><label for="sw_enr">Fill in people's details from Google</label><p class="mute dsm">Runs quietly once a day. Automatic fills only empty fields, and only for names that match one contact exactly. You can undo any of it below.</p></div><select id="sw_enr" data-act="swenrich">${[["off","Off"],["suggest","Suggest in review"],["auto","Fill in automatically"]].map(([v,l])=>`<option value="${v}" ${(S.maint.enrich||"suggest")===v?"selected":""}>${l}</option>`).join("")}</select></div>
    <div class="setrow setcol"><div class="setl"><b>People review checks</b><p class="mute dsm">A first name is always needed. Tick anything else you want asked about.</p></div><div class="ckrow">${[["last","Last name"],["rel","Relationship"],["ctx","How I know them"],["type","Work or personal"]].map(([k,l])=>`<label><input type="checkbox" data-act="swrv" data-k="${k}" ${rv[k]?"checked":""}> ${l}</label>`).join("")}</div></div>
    ${autoList.length?`<div class="setrow setcol"><b>Filled in automatically</b>${autoList.map(p=>`<div class="row" style="margin:4px 0"><span>${esc(dispName(p))}</span><span class="mute dsm">${esc(p.gAuto.fields.join(", "))}</span><span class="sp"></span><button data-act="gundo" data-id="${esc(p.id)}">Undo</button></div>`).join("")}</div>`:""}</div>`;
@@ -3443,6 +3454,107 @@ const ORGRELS=["Works at","Attends church at","Attended school at","Teaches at",
 const safeTitle=i=>i.sensitive?"Sensitive "+(i.kind||"item"):cleanTitle(i).t;
 const orgOfP=p=>p&&p.org?S.orgs.find(o=>o.id===p.org):null;
 function personLine(p){return[(p.role&&p.company?p.role+", "+p.company:p.company||p.role),p.rel].filter(Boolean).join(" · ")}
+/* ---------- relationships between people, and households (src/ties.ts as TI; docs/product/plan-relationships.md) ----------
+   A tie is its own record (`ties`: a, b, type, start, end, endWhy), so a marriage that ends keeps its history. A household
+   (`households`) holds the town and address its members share; where someone lives is read only through placeOfP. The owner's
+   own relationship to someone stays on the person (`rels`). Suggestions come from rules (TI.suggest) and from the AI reading notes
+   and captures; nothing is linked until the owner says so, and every change has Undo. */
+const TI=window.tabulaTies;
+const tiesAll=()=>S.ties||[];
+const hhAll=()=>S.households||[];
+const pAny=id=>S.people.find(x=>x.id===id)||(S.arch_people||[]).find(x=>x.id===id);
+const tnm=id=>{const p=pAny(id);return p?dispName(p):"someone"};
+const tfirst=id=>{const p=pAny(id);return p?dispFirst(p)||p.name:"someone"};
+const placeOfP=p=>TI.placeOf(p,hhAll());
+const hhOfP=id=>TI.householdOf(hhAll(),id);
+const hhName=h=>TI.householdName(h,S.people);
+const tiesOfP=id=>tiesAll().filter(t=>TI.touches(t,id)&&S.people.some(p=>p.id===TI.other(t,id)));
+const tieSugs=()=>TI.suggest({people:S.people,ties:tiesAll(),households:hhAll(),today:today()}).filter(s=>!mIgn(s.key));
+const lifeOf=p=>TI.lifeText(p,today(),fmtOD);
+async function tieSave(t){Object.keys(t).forEach(k=>{if(t[k]===""||t[k]===undefined)delete t[k]});t.updated=Date.now();if(!t.created)t.created=t.updated;upsertLocal("ties",t);await save("ties",t);S._mm=null}
+async function tieDrop(id){S.ties=tiesAll().filter(x=>x.id!==id);await del("ties",id);S._mm=null}
+async function hhSave(h){h.updated=Date.now();if(!h.created)h.created=h.updated;upsertLocal("households",h);await save("households",h);S._mm=null}
+async function hhDrop(id){S.households=hhAll().filter(x=>x.id!==id);await del("households",id);S._mm=null}
+/* a person leaves their household; a household left with nobody in it goes */
+async function hhLeave(pid){const h=hhOfP(pid);if(!h)return;h.members=h.members.filter(x=>x!==pid);if(!h.members.length)await hhDrop(h.id);else await hhSave(h)}
+async function hhJoin(pid,hid){const h=hhAll().find(x=>x.id===hid);if(!h||h.members.includes(pid))return;await hhLeave(pid);h.members=[...h.members,pid];if(!h.place){const p=pAny(pid);if(p&&p.place)h.place=p.place}await hhSave(h)}
+/* a new household for these people, living where the first of them does */
+async function hhStart(ids,place){const first=pAny(ids[0]),pl=place||(first&&placeOfP(first))||"";for(const id of ids)await hhLeave(id);const h={id:uid("hh"),members:[...ids],place:pl};await hhSave(h);return h}
+/* Undo for any of the above: a copy of every tie and household, put back as it was (deleted ones come back from the trash) */
+const relSnap=()=>JSON.parse(JSON.stringify({t:tiesAll(),h:hhAll()}));
+async function relRestore(s){
+  const back=async(c,L,now,drop)=>{for(const x of now())if(!L.some(y=>y.id===x.id))await drop(x.id);
+    for(const x of L){const cur=now().find(y=>y.id===x.id);if(cur&&JSON.stringify(cur)===JSON.stringify(x))continue;if(!cur&&S.trash){try{await S.trash.restore(c,x.id)}catch(e){}}upsertLocal(c,x);await save(c,x)}};
+  await back("ties",s.t,tiesAll,tieDrop);await back("households",s.h,hhAll,hhDrop);S._mm=null;render()}
+/* what a tie, a change read from a note, or a suggestion does when the owner says yes */
+async function applyResolved(r,src){
+  if(r.op==="add"){const t={id:uid("ti"),...r.tie,src};await tieSave(t);return t}
+  const t=tiesAll().find(x=>x.id===r.id);if(!t)return null;
+  if(r.op==="end"){t.end=r.end;t.endWhy=r.endWhy}else if(r.op==="dates"){if(r.start)t.start=r.start;if(r.end)t.end=r.end}else return null;
+  await tieSave(t);return t}
+const tieSays=(t,viewer)=>tfirst(TI.other(t,viewer))+" is "+tfirst(viewer)+"’s "+TI.roleOf(t,viewer,today()).toLowerCase();
+function tieSugTitle(s){const A=tnm(s.a),B=tnm(s.b);
+  if(s.kind==="tie")return s.type==="parent"?A+" is probably "+tfirst(s.b)+"’s parent":s.type==="sibling"?A+" and "+B+": siblings?":s.type==="spouse"?A+" and "+B+": married?":A+" and "+B+": family?";
+  if(s.kind==="home")return A+(s.place?" probably lives in "+s.place+" too":" probably lives with "+tfirst(s.b));
+  if(s.kind==="moveOut")return A+" and "+B+" still share a household";
+  const alive=[s.a,s.b].find(id=>!(pAny(id)||{}).died)||s.a;
+  return s.endWhy==="widowed"?tnm(alive)+" was widowed"+(s.end?" in "+fmtOD(s.end):""):A+" and "+B+": ended"+(s.end?" in "+fmtOD(s.end):"")}
+const tieSugWhy=s=>(s.why.charAt(0).toUpperCase()+s.why.slice(1))+(s.kind==="moveOut"?". Who moved out?":"");
+/* the buttons a suggestion offers: [label, value, primary]. "other" opens the relationship sheet to pick the kind */
+function tieSugActs(s){
+  if(s.kind==="tie"&&s.type)return[["Add",s.type,1],["Other…","other"]];
+  if(s.kind==="tie")return[["Spouses","spouse",1],["Siblings","sibling"],["Other…","other"]];
+  if(s.kind==="home"){const h=s.household&&hhAll().find(x=>x.id===s.household);return[[h?"Add to "+(h.members.length>1?hhName(h):tfirst(s.b)+"’s Household"):"Make One Household","home",1]]}
+  if(s.kind==="moveOut")return[[tfirst(s.a)+" Moved Out","a"],[tfirst(s.b)+" Moved Out","b"]];
+  return[["Add","end",1]]}
+const tieSugNo=s=>s.kind==="tie"&&!s.type?"Not Related":s.kind==="moveOut"?"Both Still There":"Not Right";
+async function applyTieSug(s,v){
+  if(v==="other"){closeModal();openTieSheet(s.a,null,{other:s.b});return false}
+  const snap=relSnap();let msg="";
+  if(s.kind==="tie"){const t=await applyResolved({op:"add",tie:{a:s.a,b:s.b,type:v||s.type}},{type:"rule"});msg=tieSays(t,s.a)+"."}
+  else if(s.kind==="home"){if(s.household)await hhJoin(s.a,s.household);else await hhStart([s.b,s.a],s.place);msg=tfirst(s.a)+" now lives with "+tfirst(s.b)+(s.place?" in "+s.place:"")+"."}
+  else if(s.kind==="moveOut"){const who=v==="b"?s.b:s.a;await hhLeave(who);msg=tfirst(who)+" moved out. Add where they live now with Edit on their page."}
+  else if(s.kind==="end"){await applyResolved({op:"end",id:s.tieId,end:s.end,endWhy:s.endWhy});msg="Marked as "+(s.endWhy||"ended")+"."}
+  toastUndo(msg,()=>relRestore(snap));render();return true}
+async function tieSugById(key,v){const s=tieSugs().find(x=>x.key===key);if(!s){render();return}if(v==="no"){S.maint.ign[key]=Date.now();await saveMaint();render();return}await applyTieSug(s,v)}
+/* the person page: their family and other relationships, grouped by what each person is to them, then suggestions */
+const ROLE_PL={Child:"Children",Parent:"Parents",Sibling:"Siblings",Grandchild:"Grandchildren",Grandparent:"Grandparents",Relative:"Relatives",Friend:"Friends",Colleague:"Colleagues",Neighbor:"Neighbors"};
+const ROLE_ORDER=["Spouse","Partner","Children","Child","Parents","Parent","Siblings","Sibling","Grandchildren","Grandchild","Grandparents","Grandparent","Relatives","Relative","Former spouse","Former partner"];
+function personFamily(x){
+  const td=today(),by=new Map();
+  tiesOfP(x.id).sort((a,b)=>String(a.start||"0").localeCompare(String(b.start||"0"))).forEach(t=>{const r=TI.roleOf(t,x.id,td);(by.get(r)||by.set(r,[]).get(r)).push(t)});
+  const rows=[...by.entries()].map(([r,L])=>[L.length>1&&ROLE_PL[r]?ROLE_PL[r]:r,L]).sort((a,b)=>{const i=k=>{const n=ROLE_ORDER.indexOf(k);return n<0?99:n};return i(a[0])-i(b[0])});
+  const who=t=>{const o=TI.other(t,x.id),p=pAny(o),span=TI.spanText(t,fmtOD),age=p&&!p.died&&TI.ageOf(p.born,td),life=p&&p.died?TI.lifeText(p,td,fmtOD).replace(/ · died at.*/,""):"";
+    return`<span class="tiech"><span class="ch" data-go="person:${esc(o)}" style="cursor:pointer">${avatarP(o)}${esc(tnm(o))}</span>${[span,life,age!==null&&age!==false&&age<25&&!span?String(age):""].filter(Boolean).map(z=>` <span class="mute dsm">${esc(z)}</span>`).join("")}</span>`};
+  const sg=tieSugs().filter(s=>s.a===x.id||s.b===x.id).slice(0,3);
+  if(!rows.length&&!sg.length)return"";
+  return`<div class="panel tiep"><h2>Family and relationships</h2>${rows.length?`<div class="pf">${rows.map(([r,L])=>`<span class="mute">${esc(r)}</span><span class="tiel">${L.map(who).join("")}</span>`).join("")}</div>`:""}
+  ${sg.length?`<div class="tiesg">${sg.map(s=>`<div class="tiesr"><span class="mute dsm">Suggested</span><span class="tiest">${esc(tieSugTitle(s))}<span class="mute dsm"> · ${esc(tieSugWhy(s))}</span></span><span class="tiesa">${tieSugActs(s).map(([l,v])=>`<button data-act="tiesug" data-k="${esc(s.key)}" data-v="${esc(v)}">${esc(l)}</button>`).join("")}<button class="lnk" data-act="tiesug" data-k="${esc(s.key)}" data-v="no">${esc(tieSugNo(s))}</button></span></div>`).join("")}</div>`:""}</div>`}
+/* where they live: their household's town (and who else is in it), else their own */
+function personHome(x){const h=hhOfP(x.id),pl=placeOfP(x);if(!h)return pl?esc(pl):"";
+  const others=h.members.filter(id=>id!==x.id&&S.people.some(p=>p.id===id));
+  return[pl?esc(pl)+(h.address?` <span class="mute dsm">${esc(h.address)}</span>`:""):"",others.length?`<span class="mute">${esc(hhName(h))}, with ${others.map(id=>`<a href="#person:${esc(id)}">${esc(tfirst(id))}</a>`).join(", ")}</span>`:""].filter(Boolean).join(" · ")}
+/* Add or change one relationship: a short sheet, from the person page's edit mode or a suggestion's Other… */
+function openTieSheet(pid,tieId,pre){
+  const x=pAny(pid);if(!x)return;const t=tieId?tiesAll().find(z=>z.id===tieId):null,o=t?TI.other(t,pid):(pre&&pre.other)||"";
+  const role=t?TI.roleKey(t,pid):(pre&&pre.role)||"",couple=r=>r==="Spouse"||r==="Partner";
+  openModal(`<h3>${t?"Relationship":"Add Relationship"}</h3><div class="f"><label for="ti_o">Person</label><input id="ti_o" list="ti_dl" value="${esc(o?tnm(o):"")}" placeholder="Name"><datalist id="ti_dl">${S.people.filter(p=>p.id!==pid&&!p.ignored&&p.kind!=="group").map(p=>`<option value="${esc(dispName(p))}"></option>`).join("")}</datalist>
+  <label for="ti_r">Who they are to ${esc(dispFirst(x))}</label><select id="ti_r">${TI.ROLES.map(r=>`<option ${r.role===role?"selected":""}>${r.role}</option>`).join("")}</select>
+  <label for="ti_s">Since</label><input id="ti_s" placeholder="Year, or YYYY-MM-DD" value="${esc(t&&t.start||"")}">
+  <label for="ti_e">Until</label><input id="ti_e" placeholder="Leave empty while it lasts" value="${esc(t&&t.end||"")}">
+  <label for="ti_w">How it ended</label><select id="ti_w"><option value="">${couple(role)||!t?"Still together":"It hasn’t"}</option>${TI.END_WHY.map(([k,l])=>`<option value="${k}" ${t&&t.endWhy===k?"selected":""}>${l}</option>`).join("")}</select></div>
+  <p class="mute">A relationship shows on both people’s pages.</p>
+  <div class="row"><button class="pri" id="ti_ok">Save</button><button id="ti_c">Cancel</button>${t?`<button class="red" id="ti_rm">Remove Relationship</button>`:""}</div>`);
+  g("ti_c").onclick=closeModal;
+  if(t)g("ti_rm").onclick=async()=>{const snap=relSnap();await tieDrop(t.id);closeModal();toastUndo("Removed.",()=>relRestore(snap));render()};
+  g("ti_ok").onclick=async()=>{const nm=g("ti_o").value.trim();if(!nm){toast("Name the person.");return}
+    const s=TI.parseOD(g("ti_s").value),e=TI.parseOD(g("ti_e").value);if(g("ti_s").value.trim()&&!s||g("ti_e").value.trim()&&!e){toast("Write a date as a year, or YYYY-MM-DD.");return}
+    const snap=relSnap();let other=S.people.find(p=>p.id!==pid&&(dispName(p).toLowerCase()===nm.toLowerCase()||p.name.toLowerCase()===nm.toLowerCase()));
+    if(!other){const sp=splitName(nm);other={id:slug(nm)+"-"+Math.random().toString(36).slice(2,5),name:nm,first:sp.first,last:sp.last,area:"Unsorted",areaGuess:true,created:Date.now()};upsertLocal("people",other);await save("people",other)}
+    const shape=TI.fromRole(pid,other.id,g("ti_r").value);if(!shape)return;
+    const rec=t||{id:uid("ti"),src:{type:"you"}};Object.assign(rec,shape,{start:s,end:e,endWhy:g("ti_w").value});
+    if(rec.endWhy&&!rec.end)rec.end=today().slice(0,4);
+    await tieSave(rec);closeModal();toastUndo(tieSays(rec,pid)+".",()=>relRestore(snap));render()}}
 function tipGo(go){
   const i=go.indexOf(":"),t=go.slice(0,i),id=go.slice(i+1);
   if(t==="person"){const p=S.people.find(x=>x.id===id);if(!p)return"";return[p.name+(nicksOf(p).length?" (“"+nicksOf(p).join("”, “")+"”)":""),personLine(p),p.context,p.area&&p.area!=="Unsorted"?p.area:""].filter(Boolean).join("\n")}
@@ -4074,9 +4186,9 @@ function personList(){
   return h+arr.map(card).join("")+tail;
 }
 function personHead(x){
-  const fl=[["How I know them",x.context],["Type",ptList(x).join(", ")],["Relationship",relList(x).join(", ")],["Organizations",orgHist(x)],["Lives in",x.place],["Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:""],["Phone",x.phone]];
+  const fl=[["How I know them",x.context],["Type",ptList(x).join(", ")],["Relationship",relList(x).join(", ")],[x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,"")],["Biography",x.bio&&x.bio.length>280&&!(S.bioOpen||{})[x.id]?x.bio.slice(0,260).replace(/\s+\S*$/,"")+"…":x.bio],["Organizations",orgHist(x)],["Lives in",personHome(x)],["Address",hhOfP(x.id)?"":x.address],["Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:""],["Phone",x.phone]];
   return`<div class="row" style="align-items:center"><span data-act="cropphoto" data-id="${esc(x.id)}" title="Click to crop or zoom" style="cursor:pointer">${pav(x,1)}</span><div style="flex:1"><b class="t-head" >${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div></div><button data-act="editent">Edit</button></div>
-  <div class="panel"><div class="pf">${fl.filter(f=>f[1]).map(([l,v])=>`<span class="mute">${l}</span><span>${l==="Email"||l==="Organizations"?v:esc(v)}</span>`).join("")}${(x.links||[]).length?`<span class="mute">Links</span><span>${x.links.map(l=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(linkLabel(l))}</a>`).join(" · ")}</span>`:""}${(x.akas||[]).length?`<span class="mute">Also appears as</span><span>${esc(x.akas.join(", "))}</span>`:""}<span class="mute">Tags</span><span>${personTagsRow(x)}</span></div></div>`;
+  <div class="panel"><div class="pf">${fl.filter(f=>f[1]).map(([l,v])=>`<span class="mute">${l}</span><span${l==="Biography"?' class="pbio"':""}>${l==="Email"||l==="Organizations"||l==="Lives in"?v:esc(v)}${l==="Biography"&&x.bio.length>280?` <button class="lnk" data-act="biomore" data-id="${esc(x.id)}">${(S.bioOpen||{})[x.id]?"Less":"More"}</button>`:""}</span>`).join("")}${(x.links||[]).length?`<span class="mute">Links</span><span>${x.links.map(l=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(linkLabel(l))}</a>`).join(" · ")}</span>`:""}${(x.akas||[]).length?`<span class="mute">Also appears as</span><span>${esc(x.akas.join(", "))}</span>`:""}<span class="mute">Tags</span><span>${personTagsRow(x)}</span></div></div>`+personFamily(x);
 }
 function pageEntity(kind){
   if(kind==='event')return pageEvent();
@@ -5117,6 +5229,10 @@ document.addEventListener("click",async e=>{
     case"edshow":edSync();S.ed.open[el.dataset.k]=1;paintContent();{const k=el.dataset.k,f=g("ed_"+k)||document.querySelector('#edform [data-of="notes"]');if(f)f.focus()}break;
     case"edorgadd":edSync();S.ed.d.orgs.push({id:uid("po"),name:"",rel:"",role:"",start:"",end:"",notes:"",sp:"year",ep:"year"});paintContent();{const r=[...document.querySelectorAll("#edform .edorg")].pop();if(r)r.querySelector("input").focus()}break;
     case"edorgrm":edSync();S.ed.d.orgs.splice(+el.dataset.i,1);paintContent();break;
+    case"edtieadd":edSync();S.ed.d.ties.push({id:"",other:"",role:"Spouse",start:"",end:"",endWhy:"",sp:"year",ep:"year"});paintContent();{const r=[...document.querySelectorAll("#edform .edtie")].pop();if(r)r.querySelector("input").focus()}break;
+    case"edtierm":edSync();S.ed.d.ties.splice(+el.dataset.i,1);paintContent();break;
+    case"tiesug":await tieSugById(el.dataset.k,el.dataset.v);break;
+    case"biomore":{const o=S.bioOpen=S.bioOpen||{};o[el.dataset.id]=!o[el.dataset.id];paintContent();break}
     case"entarch":await edArchive();break;
     case"selfme":{const p=S.people.find(x=>x.id===S.arg);if(p){p.isSelf=!p.isSelf;upsertLocal("people",p);await save("people",p);toast(p.isSelf?"Marked as you: skipped in review and never tagged automatically.":"No longer marked as you.");render()}break}
     case"sweep":sweepCollection(S.arg);break;
@@ -5387,7 +5503,9 @@ const odPrec=v=>/^\d{4}-\d\d-\d\d$/.test(v||"")?"day":/^\d{4}-\d\d$/.test(v||"")
 const odVal=(v,p)=>{v=String(v||"").trim();return(p==="day"?/^\d{4}-\d\d-\d\d$/:p==="month"?/^\d{4}-\d\d$/:/^\d{4}$/).test(v)?v:""};
 function startEdit(kind,id){const c=kind==="person"?"people":kind==="org"?"orgs":"colls",x=S[c].find(a=>a.id===id);if(!x)return;S.panel=null;
   const sp=splitName(x.name);
-  const d=kind==="org"?{name:x.name||"",otype:x.type||"",note:x.note||""}:kind==="person"?{first:x.first!==undefined?x.first:sp.first,last:x.last!==undefined?x.last:sp.last,preferred:x.preferred||"",nick:x.nick||"",ptype:ptList(x).length?ptList(x):guessPtype(x),rels:relList(x),context:x.context||"",place:x.place||"",email:x.email||"",phone:x.phone||"",links:(x.links||[]).join(", "),orgs:orgsOf(x).map(e=>({...e,sp:odPrec(e.start),ep:odPrec(e.end)})),note:x.note||""}
+  const d=kind==="org"?{name:x.name||"",otype:x.type||"",note:x.note||""}:kind==="person"?{first:x.first!==undefined?x.first:sp.first,last:x.last!==undefined?x.last:sp.last,preferred:x.preferred||"",nick:x.nick||"",ptype:ptList(x).length?ptList(x):guessPtype(x),rels:relList(x),context:x.context||"",place:placeOfP(x),address:(hhOfP(x.id)||x).address||"",hh:(hhOfP(x.id)||{}).id||"",born:x.born||"",bornP:odPrec(x.born),died:x.died||"",diedP:odPrec(x.died),bio:x.bio||"",
+      ties:tiesOfP(x.id).map(t=>({id:t.id,other:tnm(TI.other(t,x.id)),role:TI.roleKey(t,x.id),label:t.label||"",start:t.start||"",end:t.end||"",endWhy:t.endWhy||"",sp:odPrec(t.start),ep:odPrec(t.end)})),
+      email:x.email||"",phone:x.phone||"",links:(x.links||[]).join(", "),orgs:orgsOf(x).map(e=>({...e,sp:odPrec(e.start),ep:odPrec(e.end)})),note:x.note||""}
     :{name:x.name||"",dynamic:!!x.dynamic,definition:x.definition||"",note:x.note||""};
   S.ed={kind,id,d,open:{}};paintContent();edSync();if(S.ed)S.ed.base=JSON.stringify(S.ed.d);const f=document.querySelector("#edform input");if(f)f.focus()}
 /* Leaving the page while editing keeps the draft (S.edKept, by kind:id) instead of dropping it; opening that page again
@@ -5405,7 +5523,8 @@ window.addEventListener("beforeunload",e=>{edSync();if(edDirty(S.ed)||Object.val
 function edSync(){const f=g("edform");if(!f||!S.ed)return;const d=S.ed.d;
   f.querySelectorAll("[data-ef]").forEach(e=>{d[e.dataset.ef]=e.type==="checkbox"?e.checked:e.value});
   const nt=g("ed_note");if(nt)d.note=nt.value;if(g("ed_type"))d.ptype=ptVals("ed_type");if(g("ed_rel"))d.rels=relVals("ed_rel");
-  f.querySelectorAll(".edorg").forEach(r=>{const e=(d.orgs||[])[+r.dataset.i];if(!e)return;r.querySelectorAll("[data-of]").forEach(z=>{e[z.dataset.of]=z.value})})}
+  f.querySelectorAll(".edorg").forEach(r=>{const e=(d.orgs||[])[+r.dataset.i];if(!e)return;r.querySelectorAll("[data-of]").forEach(z=>{e[z.dataset.of]=z.value})});
+  f.querySelectorAll(".edtie").forEach(r=>{const e=(d.ties||[])[+r.dataset.i];if(!e)return;r.querySelectorAll("[data-tf]").forEach(z=>{e[z.dataset.tf]=z.value})})}
 function odInput(w,v,p){v=String(v||"");const lab=w==="start"?"Start":"End";
   if(p==="day")return`<input type="date" data-of="${w}" aria-label="${lab}" value="${/^\d{4}-\d\d-\d\d$/.test(v)?v:""}">`;
   if(p==="month")return`<input type="month" data-of="${w}" aria-label="${lab}" value="${/^\d{4}-\d\d/.test(v)?v.slice(0,7):""}">`;
@@ -5416,6 +5535,13 @@ function edOrgRow(e,i){const nk="on"+(e.id||i),nOpen=e.notes||S.ed.open[nk];
   <div class="edo2"><span class="edod">${odInput("start",e.start,e.sp)}${odSel("sp",e.sp)}</span><span class="edod"><span class="mute">to</span>${odInput("end",e.end,e.ep)}${odSel("ep",e.ep)}</span>${nOpen?"":`<button type="button" class="lnk" data-act="edshow" data-k="${esc(nk)}">+ Note</button>`}</div>
   ${nOpen?`<textarea data-of="notes" placeholder="Notes about this role" aria-label="Notes about this role">${esc(e.notes||"")}</textarea>`:""}
   <button type="button" class="tbi edx" data-act="edorgrm" data-i="${i}" title="Remove" aria-label="Remove this organization">${ic("close")}</button></div>`}
+/* a year, month or day with its "How exact" select, as a field of the draft (Born, Died) */
+const edOD=(k,label,v,p)=>`<div class="edf"><label>${label}</label><span class="edod">${odInput("start",v,p).replace('data-of="start"',`data-ef="${k}"`).replace('aria-label="Start"',`aria-label="${label}"`)}${odSel(k+"P",p).replace(`data-of="${k}P"`,`data-ef="${k}P"`)}</span></div>`;
+/* one relationship in edit mode: who, what they are to this person, since and until, how it ended */
+function edTieRow(e,i){const tf=s=>s.replace(/data-of=/g,"data-tf="),couple=e.role==="Spouse"||e.role==="Partner";
+  return`<div class="edorg edtie" data-i="${i}"><div class="edo1"><input data-tf="other" list="tiepl" placeholder="Name" aria-label="Person" value="${esc(e.other||"")}"><select data-tf="role" data-edrep="1" aria-label="Who they are">${TI.ROLES.map(r=>`<option ${r.role===e.role?"selected":""}>${r.role}</option>`).join("")}</select>${e.role==="Other"?`<input data-tf="label" placeholder="Godparent, Mentor…" aria-label="What to call it" value="${esc(e.label||"")}">`:""}</div>
+  ${/^(Child|Parent|Sibling|Grandchild|Grandparent|Relative)$/.test(e.role)&&!e.start&&!e.end?"":/* blood ties have no dates to ask for */`<div class="edo2"><span class="edod"><span class="mute">${e.role==="Spouse"?"Married":"Since"}</span>${tf(odInput("start",e.start,e.sp))}${tf(odSel("sp",e.sp))}</span><span class="edod"><span class="mute">to</span>${tf(odInput("end",e.end,e.ep))}${tf(odSel("ep",e.ep))}</span>${couple||e.endWhy?`<select data-tf="endWhy" aria-label="How it ended"><option value="">${couple?"Together":"Ongoing"}</option>${TI.END_WHY.map(([k,l])=>`<option value="${k}" ${e.endWhy===k?"selected":""}>${l}</option>`).join("")}</select>`:""}</div>`}
+  <button type="button" class="tbi edx" data-act="edtierm" data-i="${i}" title="Remove" aria-label="Remove this relationship">${ic("close")}</button></div>`}
 function edForm(x){edSync();const{kind,d,open}=S.ed;
   const inp=(k,v,ph,type)=>`<input id="ed_${k}" data-ef="${k}"${type?` type="${type}"`:""} value="${esc(v||"")}" placeholder="${esc(ph||"")}">`;
   const fld=(k,label,v,ph,type,hint)=>`<div class="edf"><label for="ed_${k}">${label}</label>${inp(k,v,ph,type)}${hint?`<div class="edhint">${hint}</div>`:""}</div>`;
@@ -5435,7 +5561,14 @@ function edForm(x){edSync();const{kind,d,open}=S.ed;
       +adds(["preferred","Preferred Name"],["nick","Other Names"]));
     h+=sec("About",`<div class="edf"><label>Type</label><div>${ptypeMulti("ed_type",d.ptype)}</div></div><div class="edf"><label>Relationship</label>${relMulti("ed_rel",d.rels)}</div>`
       +`<div class="edf"><label for="ed_context">How I know them</label><textarea id="ed_context" data-ef="context" placeholder="Where you met, or what you share">${esc(d.context)}</textarea></div>`
-      +(shown("place")?fld("place","Lives in",d.place,"City or area"):"")+adds(["place","Lives In"]));
+      +(shown("born")||shown("died")?`<div class="ed2">${shown("born")?edOD("born","Born",d.born,d.bornP):""}${shown("died")?edOD("died","Died",d.died,d.diedP):""}</div>`:"")
+      +(shown("bio")?`<div class="edf"><label for="ed_bio">Biography</label><textarea id="ed_bio" data-ef="bio" placeholder="Who they are: family background, work, life story">${esc(d.bio)}</textarea><div class="edhint">What you know about them, apart from how you know them.</div></div>`:"")
+      +adds(["born","Birthday"],["bio","Biography"],["died","Date of Death"]));
+    h+=sec("Family and Relationships",`${(d.ties||[]).map(edTieRow).join("")}<div class="edadd"><button type="button" class="lnk" data-act="edtieadd">+ Add Relationship</button></div><datalist id="tiepl">${S.people.filter(p=>p.id!==x.id&&!p.ignored&&p.kind!=="group").map(p=>`<option value="${esc(dispName(p))}"></option>`).join("")}</datalist>`);
+    {const hs=hhAll(),cur=hs.find(z=>z.id===d.hh),mates=cur?cur.members.filter(id=>id!==x.id).map(tfirst):[];
+    h+=sec("Home",`<div class="ed2"><div class="edf"><label for="ed_hh">Household</label><select id="ed_hh" data-ef="hh" data-edrep="1"><option value="">${esc(dispFirst(x)||"They")} lives on their own</option>${hs.filter(z=>z.members.some(id=>id!==x.id)||z.id===d.hh).map(z=>`<option value="${esc(z.id)}" ${z.id===d.hh?"selected":""}>${esc(hhName(z)+(z.place?" · "+z.place:""))}</option>`).join("")}<option value="new" ${d.hh==="new"?"selected":""}>Start a Household…</option></select></div>${fld("place","Lives in",d.place,"City or area")}</div>`
+      +(mates.length?`<div class="edhint">Shared with ${esc(mates.join(", "))}: a change here applies to all of them.</div>`:"")
+      +(shown("address")?fld("address","Address",d.address,"Street and number"):"")+adds(["address","Address"]))}
     h+=sec("Organizations",`<div class="edhint">Leave the end empty while it's current.</div>${(d.orgs||[]).map(edOrgRow).join("")}<div class="edadd"><button type="button" class="lnk" data-act="edorgadd">+ Add Organization</button></div><datalist id="orglist">${S.orgs.map(o=>`<option value="${esc(o.name)}"></option>`).join("")}</datalist><datalist id="orgrels">${ORG_RELS.map(r=>`<option value="${r}"></option>`).join("")}</datalist>`);
     h+=sec("Contact",`<div class="ed2">${fld("email","Email",d.email,"","email")}${fld("phone","Phone",d.phone,"","tel")}</div>`
       +(shown("links")?fld("links","Links",d.links,"LinkedIn, a website… separated by commas"):"")+adds(["links","Links"]));
@@ -5457,9 +5590,27 @@ async function edDone(){if(!S.ed)return;edSync();const{kind,id,d}=S.ed,c=kind===
     Object.assign(o,{name,first,last,preferred:d.preferred.trim(),nick:d.nick.trim(),rels:d.rels,rel:d.rels.join(", "),ptype:d.ptype,ptypeAuto:false,email:d.email.trim(),phone:d.phone.trim(),context:d.context.trim(),place:d.place.trim(),links:d.links.split(",").map(z=>z.trim()).filter(Boolean),edited:true});
     const ents=[];for(const e of d.orgs||[]){const{sp,ep,...r}=e;const en={...r,name:String(r.name||"").trim(),rel:String(r.rel||"").trim(),role:String(r.role||"").trim(),notes:String(r.notes||"").trim(),start:odVal(r.start,sp),end:odVal(r.end,ep)};if(!en.name)continue;if(!en.id)en.id=uid("po");
       const oid=await ensureOrg(en.name);en.org=oid||null;if(oid)en.name=S.orgs.find(z=>z.id===oid).name;ents.push(en)}
-    o.orgs=ents;syncCurrentOrg(o)}
+    o.orgs=ents;syncCurrentOrg(o);
+    Object.assign(o,{born:odVal(d.born,d.bornP),died:odVal(d.died,d.diedP),bio:String(d.bio||"").trim()});["born","died","bio"].forEach(k=>{if(!o[k])delete o[k]});
+    S.ed=null;upsertLocal(c,o);await save(c,o);await edSaveHome(o,d);await edSaveTies(o,d.ties||[]);render();toast("Saved.");return}
   else{const name=String(d.name||"").trim();if(!name){toast("A collection needs a name.");return}Object.assign(o,{name,dynamic:!!d.dynamic,definition:d.definition})}
   S.ed=null;upsertLocal(c,o);await save(c,o);render();toast("Saved.")}
+/* Home on Done: a household's town and address are shared, so editing them here changes them for everyone in it */
+async function edSaveHome(p,d){const want=d.hh||"",cur=hhOfP(p.id),place=String(d.place||"").trim(),addr=String(d.address||"").trim();
+  if(!want){if(cur)await hhLeave(p.id);if(p.address!==addr){p.address=addr;if(!addr)delete p.address;upsertLocal("people",p);await save("people",p)}return}
+  let h=want==="new"?await hhStart([p.id],place):hhAll().find(z=>z.id===want);if(!h)return;
+  if(!h.members.includes(p.id))await hhJoin(p.id,h.id);
+  if((h.place||"")!==place||(h.address||"")!==addr){h.place=place;h.address=addr;if(!addr)delete h.address;await hhSave(h)}}
+/* relationships on Done: rows are matched to stored ties by id; a name nobody has yet becomes a new person */
+async function edSaveTies(p,rows){const keep=new Set();
+  for(const e of rows){const nm=String(e.other||"").trim();if(!nm)continue;
+    let o=S.people.find(z=>z.id!==p.id&&[dispName(z),z.name].some(n=>String(n).toLowerCase()===nm.toLowerCase()));
+    if(!o){const sp=splitName(nm);o={id:slug(nm)+"-"+Math.random().toString(36).slice(2,5),name:nm,first:sp.first,last:sp.last,area:"Unsorted",areaGuess:true,created:Date.now()};upsertLocal("people",o);await save("people",o)}
+    const shape=TI.fromRole(p.id,o.id,e.role);if(!shape)continue;
+    const t=e.id&&tiesAll().find(z=>z.id===e.id),start=odVal(e.start,e.sp),end=odVal(e.end,e.ep),endWhy=e.endWhy||"";
+    const next={...(t||{id:uid("ti"),src:{type:"you"}}),...shape,start,end:endWhy&&!end?today().slice(0,4):end,endWhy,label:e.role==="Other"?String(e.label||"").trim():""};
+    keep.add(next.id);if(!t||["a","b","type","start","end","endWhy","label"].some(k=>(t[k]||"")!==(next[k]||"")))await tieSave(next)}
+  for(const t of tiesOfP(p.id))if(!keep.has(t.id))await tieDrop(t.id)}
 async function edArchive(){const kind=S.view,c=kind==="person"?"people":"colls",x=S[c].find(a=>a.id===S.arg);if(!x)return;
   if(await ask("Archive "+x.name+"? "+ARCH_MSG,"Archive")){S.ed=null;await archiveEnt(c,x);location.hash=kind==="person"?"#people":"#colls"}}
 document.addEventListener("change",e=>{const t=e.target;if(t&&t.dataset&&t.dataset.edrep&&t.closest("#edform"))paintContent()});
@@ -5573,18 +5724,21 @@ async function mineNotes(max,opt){
   const people=S.people.filter(p=>!p.isSelf&&p.kind!=="group").map(p=>p.id+"|"+p.name+(p.preferred?" (prefers "+p.preferred+")":"")+(p.nick?" (also "+p.nick+")":"")+(p.company?" @ "+p.company:"")).join("\n");
   const texts=src.map(x=>"SOURCE "+x.type+":"+x.id+" ["+x.ctx+"]\n"+x.text).join("\n\n---\n\n");
   let out=null;
-  try{out=await S.sample.json(`You read records from a personal planner (tasks, notes, events, people, organizations, collections) and find facts that keep the data complete. Return JSON {"suggestions":[{"source":"the SOURCE id exactly as given","kind":"other_name|preferred_name|place|person_organization|new_person|new_organization|tag_person|collection","person":"id from the known people (not for new_person, new_organization, collection)","value":"the name, place, organization or collection name","org":"organization name (person_organization only)","org_type":"school, college, business, nonprofit, church, restaurant, government, club… (person_organization and new_organization only)","org_type":"school, college, business, nonprofit, church, restaurant… (organization kinds only)","relation":"student, teacher, employee, member, volunteer… (person_organization only)","role":"title only, e.g. Director","start":"YYYY or YYYY-MM-DD or empty","end":"YYYY or YYYY-MM-DD or empty","notes":"short note (role details, who the new person or organization is) or empty","quote":"short verbatim snippet (20 words or fewer)"}]}.
-Kinds: other_name = another name the text uses for a known person; preferred_name = only if it says they go by it; place = where a known person lives; person_organization = a known person works, studied or belongs at an organization (role and dates if stated, also past ones); new_person = a named person who is not in the known list; new_organization = a named organization, school, company or church not already known; tag_person = the text is about a known person who is not tagged on that record (person = their id); collection = a collection this record clearly belongs to, existing or new. Rules: only when the text clearly says it; never guess; skip anything already known; at most 3 suggestions per source.
+  try{out=await S.sample.json(`You read records from a personal planner (tasks, notes, events, people, organizations, collections) and find facts that keep the data complete. Return JSON {"suggestions":[{"source":"the SOURCE id exactly as given","kind":"other_name|preferred_name|place|person_organization|new_person|new_organization|tag_person|collection|relationship|born|died","person":"id from the known people (not for new_person, new_organization, collection)","other":"relationship only: the other person's id if they are in the known people, else empty","ended":"relationship only: divorced, separated, widowed or ended if the text says it ended, else empty","value":"the name, place, organization or collection name","org":"organization name (person_organization only)","org_type":"school, college, business, nonprofit, church, restaurant, government, club… (person_organization and new_organization only)","org_type":"school, college, business, nonprofit, church, restaurant… (organization kinds only)","relation":"student, teacher, employee, member, volunteer… (person_organization only)","role":"title only, e.g. Director","start":"YYYY or YYYY-MM-DD or empty","end":"YYYY or YYYY-MM-DD or empty","notes":"short note (role details, who the new person or organization is) or empty","quote":"short verbatim snippet (20 words or fewer)"}]}.
+Kinds: other_name = another name the text uses for a known person; preferred_name = only if it says they go by it; place = where a known person lives; person_organization = a known person works, studied or belongs at an organization (role and dates if stated, also past ones); new_person = a named person who is not in the known list; new_organization = a named organization, school, company or church not already known; tag_person = the text is about a known person who is not tagged on that record (person = their id); collection = a collection this record clearly belongs to, existing or new; relationship = how two people are related to each other, including a change such as a marriage, divorce, separation or death (person = one of them, a known id; value = the other's full name; relation = what the OTHER person is to the person: spouse, ex-spouse, partner, child, parent, sibling, grandchild, grandparent, cousin, friend, colleague, neighbor; start/end = when it began or ended if stated); born = a known person's date of birth, died = their date of death (value = YYYY, YYYY-MM or YYYY-MM-DD; "turned 40 in 2025" means born 1985). Rules: only when the text clearly says it; never guess; skip anything already known; at most 3 suggestions per source.
+Known relationships: ${JSON.stringify(tiesAll().slice(0,150).map(t=>tnm(t.a)+" → "+tnm(t.b)+": "+t.type+(t.endWhy?" ("+t.endWhy+")":"")))}
 Known people (id|name):\n${people}\nKnown organizations: ${JSON.stringify(S.orgs.map(o=>o.name))}\nKnown collections: ${JSON.stringify(S.colls.map(c=>c.name))}\n\n${texts}`,{modelTier:"default"})}catch(e){return 0}
   let n=0;const seen=new Set((m.mined||[]).map(x=>x.sig)),bySrc=new Map(src.map(x=>[x.type+":"+x.id,x]));
   for(const x of(out&&out.suggestions)||[]){const sc=bySrc.get(x.source);if(!sc)continue;const kind=x.kind,v=String(x.value||x.org||"").trim(),low=v.toLowerCase();
-    if(!["other_name","preferred_name","place","person_organization","new_person","new_organization","tag_person","collection"].includes(kind))continue;
+    if(!["other_name","preferred_name","place","person_organization","new_person","new_organization","tag_person","collection",...REL_MINED].includes(kind))continue;
     const p=x.person?S.people.find(q=>q.id===x.person):null;const itemObj=sc.type==="item"?S.items.find(i=>i.id===sc.id):null;
-    if(["other_name","preferred_name","place","person_organization","tag_person"].includes(kind)&&!p)continue;
+    if(["other_name","preferred_name","place","person_organization","tag_person",...REL_MINED].includes(kind)&&!p)continue;
+    if(kind==="relationship"&&!mineTie({person:p.id,other:x.other,value:v,rel:x.relation,ended:x.ended,start:x.start,end:x.end}))continue;
+    if((kind==="born"||kind==="died")&&(!validOD(v)||p[kind]===v))continue;
     if(!v&&kind!=="tag_person")continue;
     if(kind==="other_name"&&([pFirst(p),pLast(p),p.name,p.preferred,...nicksOf(p),...(p.akas||[])].some(a=>String(a||"").toLowerCase()===low)))continue;
     if(kind==="preferred_name"&&(String(p.preferred||"").toLowerCase()===low||pFirst(p).toLowerCase()===low))continue;
-    if(kind==="place"&&String(p.place||"").toLowerCase()===low)continue;
+    if(kind==="place"&&String(placeOfP(p)||"").toLowerCase()===low)continue;
     if(kind==="person_organization"&&orgsOf(p).some(e=>String(e.name).toLowerCase()===low&&(!x.start||e.start===x.start)))continue;
     if(kind==="new_person"&&(engKnown(v)||isIgnored(v)))continue;
     if(kind==="new_organization"&&(orgByName(v)||(S.ign.orgs&&S.ign.orgs[ignKey(v)])))continue;
@@ -5592,26 +5746,40 @@ Known people (id|name):\n${people}\nKnown organizations: ${JSON.stringify(S.orgs
     if(kind==="collection"&&(!itemObj||(itemObj.colls||[]).some(c=>cname(c).toLowerCase()===low)))continue;
     if(opt&&opt.keep&&!opt.keep(x,p))continue;
     const sig=sc.type+":"+sc.id+"|"+kind+"|"+(p?p.id:"")+"|"+low;if(seen.has(sig)){if(opt){const ex=m.mined.find(z=>z.sig===sig);if(ex)S._focus.push(ex)}continue}seen.add(sig);
-    const ns={id:uid("ms"),sig,srcType:sc.type,srcId:sc.id,person:p?p.id:"",kind,value:v,role:String(x.role||"").trim(),rel:String(x.relation||"").trim(),orgType:String(x.org_type||"").trim(),start:validOD(x.start),end:validOD(x.end),notes:String(x.notes||"").trim(),quote:String(x.quote||"").slice(0,200),at:Date.now()};m.mined.push(ns);if(opt)S._focus.push(ns);n++}
+    const ns={id:uid("ms"),sig,srcType:sc.type,srcId:sc.id,person:p?p.id:"",kind,value:v,role:String(x.role||"").trim(),rel:String(x.relation||"").trim(),orgType:String(x.org_type||"").trim(),start:validOD(x.start),end:validOD(x.end),notes:String(x.notes||"").trim(),quote:String(x.quote||"").slice(0,200),at:Date.now()};
+    if(kind==="relationship"){ns.rel=String(x.relation||"").trim();ns.ended=String(x.ended||"").trim();const o=mineOther({other:x.other,value:v,person:p.id});ns.other=o?o.id:""}
+    m.mined.push(ns);if(opt)S._focus.push(ns);n++}
   if(!opt)src.forEach(x=>m.minedSeen.push(x.key));m.minedSeen=m.minedSeen.slice(-4000);m.mined=m.mined.slice(-400);await saveMaint();S._mm=null;return n}
+/* a relationship the AI read: the other person (known, or only a name so far) and what it changes against what is stored */
+function mineOther(sg){const o=sg.other&&S.people.find(p=>p.id===sg.other&&p.id!==sg.person);if(o)return o;const m=sg.value?matchPerson(sg.value):null;return m&&m.id!==sg.person?m:null}
+function mineTie(sg,o){o=o||mineOther(sg);const ch=TI.changeFrom(sg.person,o?o.id:"?new",sg.rel,sg.ended,validOD(sg.start),validOD(sg.end));if(!ch)return null;const r=TI.resolveChange(ch,tiesAll(),today());return r.op==="none"?null:r}
+const mineTieText=sg=>{const r=mineTie(sg);return r?TI.changeText(r,id=>id==="?new"?sg.value:tnm(id),tiesAll(),fmtOD):"Relationship: "+sg.value};
 async function applyMined(sg){
   const p=sg.person?S.people.find(x=>x.id===sg.person):null,it=sg.srcType==="item"?S.items.find(i=>i.id===sg.srcId):null;
+  if(sg.kind==="relationship"&&p){let o=mineOther(sg);
+    if(!o){const x=splitName(sg.value);o={id:slug(sg.value)+"-"+Math.random().toString(36).slice(2,5),name:sg.value,first:x.first,last:x.last,area:"Unsorted",areaGuess:true,created:Date.now()};upsertLocal("people",o);await save("people",o)}
+    const r=mineTie(sg,o),snap=relSnap();if(r){const t=await applyResolved(r,{type:sg.srcType,id:sg.srcId,quote:sg.quote||""});if(t)toastUndo(TI.changeText(r,tnm,tiesAll(),fmtOD).replace(/^./,c=>c.toUpperCase())+".",()=>relRestore(snap))}
+    S.maint.mined=S.maint.mined.filter(x=>x.id!==sg.id);await saveMaint();return}
+  if((sg.kind==="born"||sg.kind==="died")&&p)p[sg.kind]=sg.value;
   if(sg.kind==="other_name"&&p){p.nick=[...nicksOf(p),sg.value].join(", ");p.akas=[...new Set([...(p.akas||[]),sg.value])]}
   else if(sg.kind==="preferred_name"&&p)p.preferred=sg.value;
-  else if(sg.kind==="place"&&p)p.place=sg.value;
+  else if(sg.kind==="place"&&p){p.place=sg.value;const h=hhOfP(p.id);/* a household lives in one place: on their own, the household moves; otherwise they moved out */
+    if(h&&(h.place||"").toLowerCase()!==sg.value.toLowerCase()){if(h.members.length<2){h.place=sg.value;await hhSave(h)}else await hhLeave(p.id)}}
   else if(sg.kind==="person_organization"&&p){const oid=await ensureOrg(sg.value);const nm=oid?S.orgs.find(o=>o.id===oid).name:sg.value;p.orgs=p.orgs||orgsOf(p).map(e=>({...e}));p.orgs.push({id:uid("po"),org:oid||null,name:nm,rel:sg.rel||"",role:sg.role||"",start:sg.start||"",end:sg.end||"",notes:sg.notes||""});syncCurrentOrg(p);if(oid&&sg.orgType){const oo=S.orgs.find(z=>z.id===oid);if(oo&&!oo.type){oo.type=sg.orgType;upsertLocal("orgs",oo);await save("orgs",oo)}}}
   else if(sg.kind==="new_person"){const x=splitName(sg.value),np={id:slug(sg.value)+"-"+Math.random().toString(36).slice(2,5),name:sg.value,first:x.first,last:x.last,area:"Unsorted",areaGuess:true,created:Date.now()};if(sg.notes)np.context=sg.notes;upsertLocal("people",np);await save("people",np);if(it){it.people=[...new Set([...(it.people||[]),np.id])];await saveItem(it)}}
   else if(sg.kind==="new_organization"){const oid=await ensureOrg(sg.value);const o=S.orgs.find(z=>z.id===oid);if(o){if(sg.notes&&!o.note)o.note=sg.notes;if(sg.orgType&&!o.type)o.type=sg.orgType;upsertLocal("orgs",o);await save("orgs",o)}}
   else if(sg.kind==="tag_person"&&it&&p){it.people=[...new Set([...(it.people||[]),p.id])];await saveItem(it)}
   else if(sg.kind==="link_item"){const a=S.items.find(i=>i.id===sg.srcId),b=S.items.find(i=>i.id===sg.value);if(a&&b)await linkItems(a,b)}
   else if(sg.kind==="collection"&&it){const cid=await ensureEntity("colls",sg.value);it.colls=[...new Set([...(it.colls||[]),cid])];await saveItem(it)}
-  if(p&&["other_name","preferred_name","place","person_organization"].includes(sg.kind)){upsertLocal("people",p);await save("people",p)}
+  if(p&&["other_name","preferred_name","place","person_organization","born","died"].includes(sg.kind)){upsertLocal("people",p);await save("people",p)}
   S.maint.mined=S.maint.mined.filter(x=>x.id!==sg.id);await saveMaint()}
-function mnWhat(sg){const k=sg.kind;return k==="other_name"?"Other name “"+sg.value+"”":k==="preferred_name"?"Preferred name “"+sg.value+"”":k==="place"?"Lives in "+sg.value:k==="person_organization"?"Organization: "+sg.value+(sg.rel?" · "+sg.rel:"")+(sg.role?" · "+sg.role:"")+((sg.start||sg.end)?" · "+(fmtOD(sg.start)||"?")+" – "+(fmtOD(sg.end)||"present"):""):k==="new_person"?"New person: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="new_organization"?"New organization: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="link_item"?"Link to “"+(S.items.find(x=>x.id===sg.value)?shortOf(S.items.find(x=>x.id===sg.value)).slice(0,50):"another item")+"”":k==="tag_person"?"Tag "+(S.people.find(x=>x.id===sg.person)?dispName(S.people.find(x=>x.id===sg.person)):"a person")+" on this":"Add to collection “"+sg.value+"”"}
-function mnFind(){const rows=(S.maint.mined||[]).filter(sg=>(!sg.person||S.people.some(p=>p.id===sg.person))&&!mIgn("mn|"+sg.id)).map(sg=>{const p=sg.person?S.people.find(x=>x.id===sg.person):null;
+function mnWhat(sg){const k=sg.kind;if(k==="relationship")return mineTieText(sg);if(k==="born"||k==="died")return tnm(sg.person)+(k==="born"?" was born ":" died ")+fmtOD(sg.value);return k==="other_name"?"Other name “"+sg.value+"”":k==="preferred_name"?"Preferred name “"+sg.value+"”":k==="place"?"Lives in "+sg.value:k==="person_organization"?"Organization: "+sg.value+(sg.rel?" · "+sg.rel:"")+(sg.role?" · "+sg.role:"")+((sg.start||sg.end)?" · "+(fmtOD(sg.start)||"?")+" – "+(fmtOD(sg.end)||"present"):""):k==="new_person"?"New person: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="new_organization"?"New organization: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="link_item"?"Link to “"+(S.items.find(x=>x.id===sg.value)?shortOf(S.items.find(x=>x.id===sg.value)).slice(0,50):"another item")+"”":k==="tag_person"?"Tag "+(S.people.find(x=>x.id===sg.person)?dispName(S.people.find(x=>x.id===sg.person)):"a person")+" on this":"Add to collection “"+sg.value+"”"}
+function mnRow(sg){
   const srcItem=sg.srcType==="item"?S.items.find(i=>i.id===sg.srcId):null;
-  const from=srcItem?({task:"a task",note:"a note",event:"an event"})[srcItem.kind]+" “"+shortOf(srcItem).slice(0,40)+"”":sg.srcType==="person"?"a person record":sg.srcType==="org"?"an organization record":"a collection record";
-  return{key:"mn|"+sg.id,go:srcItem?"item:"+srcItem.id:sg.srcType+":"+sg.srcId,dl:"Not Right",title:mnWhat(sg),sub:"Found in "+from+(sg.quote?" · “"+sg.quote+"”":""),acts:[{id:"apply",label:"Add This",cls:"pri",run:()=>applyMined(sg)}]}});
+  const from=srcItem?({task:"a task",note:"a note",event:"an event",document:"a document"})[srcItem.kind]+" “"+shortOf(srcItem).slice(0,40)+"”":sg.srcType==="person"?"a person record":sg.srcType==="org"?"an organization record":sg.srcType==="cap"?"a capture":"a collection record";
+  return{key:"mn|"+sg.id,go:srcItem?"item:"+srcItem.id:sg.srcType==="cap"?"person:"+sg.person:sg.srcType+":"+sg.srcId,dl:"Not Right",title:mnWhat(sg),sub:"Found in "+from+(sg.quote?" · “"+sg.quote+"”":""),acts:[{id:"apply",label:"Add This",cls:"pri",run:()=>applyMined(sg)}]}}
+/* relationships and birth and death dates the AI found are listed with the other relationship suggestions (rlFind) */
+function mnFind(){const rows=(S.maint.mined||[]).filter(sg=>!REL_MINED.includes(sg.kind)&&(!sg.person||S.people.some(p=>p.id===sg.person))&&!mIgn("mn|"+sg.id)).map(mnRow);
   return{rows}}
 async function bgMine(){const m=S.maint;if(!S.ready||!S.sample||(m.mine||"suggest")==="off"||m.lastMine===today())return;m.lastMine=today();await saveMaint();const n=await mineNotes(12);if(n)render()}
 /* ---------- organizations: bulk "a group of people belongs here" and AI-guessed types ---------- */
@@ -6199,7 +6367,7 @@ ENG_GUIDE.evernote=ENG_GUIDE.import;
 ENG_GUIDE.email="This is one email the owner received. Be strict. Create a task only when the owner must do something or reply (list \"next\"), or when someone owes the owner something (list \"waiting\", text \"Name to ...\", \"who\" = that name). Create an event only for a meeting, appointment or deadline with a stated date. Skip newsletters, receipts, notifications, marketing, automated messages and anything that needs no action: return an empty outputs list. Never create a note. At most 3 outputs.";
 ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. A task is something to DO, even when it mentions an event: \"Edit photos from the holiday pops show\" is a task about an event, never the event itself. An event is something that happens at a time. If a task or note refers to a specific event, put that event's id from the existing events list in \"events\"; if it names a specific event that is not in the list, set \"mentionsEvent\" to the event's name. Put everything relevant that the text says about an output into its \"detail\" (repetition is fine). Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. When the entry is one short line, \"text\" is that line (without its date words) and \"detail\" may be empty; when it says more, \"text\" is a short title and \"detail\" holds the full wording.";
 /* extra things asked of the reader for captures: new people (with where they are from and how they relate) and new organizations */
-const entSpec=()=>`,"contacts":[{"name":"full name as spoken, only for someone NOT in Known people","org":"their organization, school, church or company if said, else empty","role":"their role if said, else empty","rel":"how they relate to the writer or to someone else, e.g. Maria's husband, a neighbour, new colleague; else empty","how":"a short phrase on how or where the writer met them or why they matter, else empty"}],"orgs":[{"name":"an organization, school, church, company or group mentioned that is NOT in Known organizations","type":"one of ${ORG_TYPES.join(", ")}, or empty","about":"a short phrase, or empty"}],"moves":[{"event":"id of an EXISTING event from the list above that the writer says moved, was rescheduled or was cancelled (never a new event)","date":"YYYY-MM-DD the new day, or empty","time":"the new time, or empty","cancel":false,"confidence":0.8}]`;
+const entSpec=()=>`,"contacts":[{"name":"full name as spoken, only for someone NOT in Known people","org":"their organization, school, church or company if said, else empty","role":"their role if said, else empty","rel":"how they relate to the writer or to someone else, e.g. Maria's husband, a neighbour, new colleague; else empty","how":"a short phrase on how or where the writer met them or why they matter, else empty"}],"orgs":[{"name":"an organization, school, church, company or group mentioned that is NOT in Known organizations","type":"one of ${ORG_TYPES.join(", ")}, or empty","about":"a short phrase, or empty"}],"moves":[{"event":"id of an EXISTING event from the list above that the writer says moved, was rescheduled or was cancelled (never a new event)","date":"YYYY-MM-DD the new day, or empty","time":"the new time, or empty","cancel":false,"confidence":0.8}],"ties":[{"person":"a name (known or new)","other":"another name (known or new)","relation":"what OTHER is to PERSON: spouse, ex-spouse, partner, child, parent, sibling, grandchild, grandparent, cousin, friend, colleague, neighbor","ended":"divorced, separated, widowed or ended when the text says it ended, else empty","start":"YYYY or YYYY-MM or YYYY-MM-DD when it began, if said","end":"when it ended, if said"}],"facts":[{"name":"a person named in the text","born":"their birth date if said (YYYY, YYYY-MM or YYYY-MM-DD; turned 40 last May gives a year), else empty","died":"their date of death if said, else empty","lives":"the town they live in now or moved to, if said, else empty"}]`;
 /* what the owner taught the AI by dismissing and correcting its suggestions: Dismiss reasons, edits to what it made (in the Inbox or
    after Confirm), the wrong person swapped on the capture sheet, and Not a Name. Built fresh for every reading (src/lessons.ts). */
 function aiLessons(type){
@@ -6239,7 +6407,11 @@ Return JSON {"title":"short descriptive title for the whole text, max 8 words, n
       const evIds=new Set((o.events||[]).map(e=>e.id));
       (Array.isArray(out.moves)?out.moves:[]).forEach(m=>{const id=String(m&&m.event||"");if(evIds.has(id)&&!res.moves.some(z=>z.event===id)&&(m.cancel||okDate(m.date)||String(m.time||"").trim()))res.moves.push({event:id,date:okDate(m.date)?m.date:"",time:String(m.time||"").trim(),cancel:!!m.cancel,confidence:Math.max(0,Math.min(1,Number(m.confidence)||.6))})});
       (Array.isArray(out.contacts)?out.contacts:[]).forEach(c=>{const n=String(c&&c.name||"").trim();if(n&&!res.contacts.some(z=>z.name.toLowerCase()===n.toLowerCase()))res.contacts.push({name:n,org:String(c.org||"").trim(),role:String(c.role||"").trim(),rel:String(c.rel||"").trim(),how:String(c.how||"").trim()})});
-      (Array.isArray(out.orgs)?out.orgs:[]).forEach(c=>{const n=String(c&&c.name||"").trim();if(n&&!res.orgs.some(z=>z.name.toLowerCase()===n.toLowerCase()))res.orgs.push({name:n,type:ORG_TYPES.includes(c.type)?c.type:"",about:String(c.about||"").trim()})})}
+      (Array.isArray(out.orgs)?out.orgs:[]).forEach(c=>{const n=String(c&&c.name||"").trim();if(n&&!res.orgs.some(z=>z.name.toLowerCase()===n.toLowerCase()))res.orgs.push({name:n,type:ORG_TYPES.includes(c.type)?c.type:"",about:String(c.about||"").trim()})});
+      /* relationships and life facts the writer states (src/ties.ts reads them against what is stored when they are added) */
+      res.ties=res.ties||[];res.facts=res.facts||[];const st=v=>String(v||"").trim();
+      (Array.isArray(out.ties)?out.ties:[]).forEach(t=>{const x={person:st(t&&t.person),other:st(t&&t.other),relation:st(t&&t.relation),ended:st(t&&t.ended).toLowerCase(),start:validOD(st(t&&t.start)),end:validOD(st(t&&t.end))};if(x.person&&x.other&&x.relation&&!res.ties.some(z=>z.person===x.person&&z.other===x.other&&z.relation===x.relation))res.ties.push(x)});
+      (Array.isArray(out.facts)?out.facts:[]).forEach(f=>{const n=st(f&&f.name);if(n)res.facts.push({name:n,born:validOD(st(f.born)),died:validOD(st(f.died)),lives:st(f.lives)})})}
     for(const x of Array.isArray(out.outputs)?out.outputs:[]){if(!x||!String(x.text||x.detail||"").trim())continue;const k=(x.kind||"")+"|"+nzT(x.text||x.detail);if(seen.has(k))continue;seen.add(k);res.outputs.push(x)}}
   return res}
 const engCanon=n=>{n=String(n||"").trim();const l=n.toLowerCase();if(!l)return"";const p=S.people.find(x=>x.name.toLowerCase()===l||(x.akas||[]).some(a=>String(a).toLowerCase()===l));return p?p.name:n};
@@ -6340,7 +6512,7 @@ async function capFileMoves(cap,res){
     if(!m.cancel&&!nd&&!nt)continue;
     if(S.props.some(p=>p.kind==="moveEv"&&p.targetId===ev.id&&p.capture===cap.id&&p.status!=="rejected"))continue;
     await addProp({kind:"moveEv",date:ev.date,capture:cap.id,targetId:ev.id,newDate:nd,newTime:nt,cancel:!!m.cancel,confidence:m.confidence,reason:"From your capture"})}}
-const capPending=c=>capMoves(c.id).filter(p=>p.status==="pending").length+capProps(c.id).filter(p=>p.status==="pending").length+capFound(c).people.filter(f=>f.status==="pending").length+capFound(c).orgs.filter(f=>f.status==="pending").length;
+const capPending=c=>capMoves(c.id).filter(p=>p.status==="pending").length+capProps(c.id).filter(p=>p.status==="pending").length+capFound(c).people.filter(f=>f.status==="pending").length+capFound(c).orgs.filter(f=>f.status==="pending").length+(capFound(c).ties||[]).filter(f=>f.status==="pending").length+(capFound(c).facts||[]).filter(f=>f.status==="pending").length;
 /* a bare first name that matches exactly one known person means that person */
 function capMapName(n){const c=engCanon(n);if(c!==n)return c;n=String(n||"").trim();if(n&&!/\s/.test(n)){const m=S.people.filter(p=>!p.isSelf&&p.name.split(/\s+/)[0].toLowerCase()===n.toLowerCase());if(m.length===1)return m[0].name}return n}
 async function capFindEntities(cap,res){
@@ -6351,7 +6523,36 @@ async function capFindEntities(cap,res){
   capProps(cap.id).filter(p=>p.status==="pending").forEach(p=>(p.tagPeople||[]).forEach(add));
   os.forEach(o=>addOrg(o.name,o.type,o.about));
   F.people.filter(f=>f.status==="pending"&&f.org).forEach(f=>{const o=os.find(z=>z.name.toLowerCase()===f.org.toLowerCase());addOrg(f.org,o&&o.type,o&&o.about)});
+  /* relationships: what the AI read, plus "Maria's husband" on a new person; each must name people known or on this card */
+  F.ties=F.ties||[];F.facts=F.facts||[];const onCard=n=>capPerson(n)||F.people.some(f=>f.name.toLowerCase()===String(n).toLowerCase()&&f.status!=="skipped");
+  const tl=[...((res&&res.ties)||[])];cs.forEach(c=>{const r=TI.roleFromPhrase(c.rel);if(r)tl.push({person:r.owner,other:c.name,relation:r.role.replace(/^Former /,"ex-"),ended:"",start:"",end:""})});
+  tl.forEach(t=>{if(F.ties.length>=8||!onCard(t.person)||!onCard(t.other)||capPerson(t.person)&&capPerson(t.person)===capPerson(t.other))return;
+    if(F.ties.some(z=>[z.person,z.other].map(x=>x.toLowerCase()).sort().join("|")===[t.person,t.other].map(x=>x.toLowerCase()).sort().join("|")))return;
+    if(capTieResolve(t).op==="none")return;F.ties.push({...t,status:"pending"})});
+  ((res&&res.facts)||[]).forEach(f=>{const p=capPerson(f.name);if(!onCard(f.name))return;
+    [["born",f.born],["died",f.died],["place",f.lives]].forEach(([k,v])=>{if(!v||F.facts.length>=8)return;if(p&&(k==="place"?placeOfP(p):p[k]||"").toLowerCase()===v.toLowerCase())return;
+      if(!F.facts.some(z=>z.name===f.name&&z.kind===k))F.facts.push({name:f.name,kind:k,value:v,status:"pending"})})});
   await save("caps",cap)}
+/* the known person a name on a capture means, if any */
+function capPerson(n){const c=capMapName(n),l=String(c||"").toLowerCase();return S.people.find(p=>p.name.toLowerCase()===l||dispName(p).toLowerCase()===l)||null}
+/* what a relationship on the card would change: people not added yet stand in by name */
+function capTieResolve(t){const a=capPerson(t.person),b=capPerson(t.other),ch=TI.changeFrom(a?a.id:"?"+t.person,b?b.id:"?"+t.other,t.relation,t.ended,t.start,t.end);return ch?TI.resolveChange(ch,tiesAll(),today()):{op:"none"}}
+const capTieText=t=>{const r=capTieResolve(t);return r.op==="none"?t.person+" and "+t.other+": "+t.relation:TI.changeText(r,id=>id.charAt(0)==="?"?id.slice(1):tnm(id),tiesAll(),fmtOD)};
+const capFactText=f=>f.kind==="born"?f.name+" was born "+fmtOD(f.value):f.kind==="died"?f.name+" died "+fmtOD(f.value):f.name+" lives in "+f.value;
+/* a person on the card: known, or added now (as Add on their own row would) */
+async function capEnsurePerson(cap,n){let p=capPerson(n);if(p)return p;const f=capFound(cap).people.find(z=>z.name.toLowerCase()===String(n).toLowerCase());
+  if(f){await capAddPerson(cap,f);return S.people.find(x=>x.id===f.id)||null}return null}
+async function capAddTie(cap,f){const a=await capEnsurePerson(cap,f.person),b=await capEnsurePerson(cap,f.other);if(!a||!b)return;
+  const ch=TI.changeFrom(a.id,b.id,f.relation,f.ended,f.start,f.end),r=ch&&TI.resolveChange(ch,tiesAll(),today());f.status="added";
+  if(r&&r.op!=="none"){const before=r.op==="add"?null:JSON.parse(JSON.stringify(tiesAll().find(t=>t.id===r.id)||null));const t=await applyResolved(r,{type:"cap",id:cap.id});if(t){f.tieId=t.id;f.prev=before}}
+  await save("caps",cap)}
+/* a place a person now lives: on their own in a household, the household moves; otherwise they moved out of it */
+async function setPlace(p,v){p.place=v;const h=hhOfP(p.id);if(h&&(h.place||"").toLowerCase()!==v.toLowerCase()){if(h.members.length<2){h.place=v;await hhSave(h)}else await hhLeave(p.id)}upsertLocal("people",p);await save("people",p)}
+async function capAddFact(cap,f){const p=await capEnsurePerson(cap,f.name);if(!p)return;f.prev={born:p.born||"",died:p.died||"",place:p.place||"",hh:(hhOfP(p.id)||{}).id||""};f.pid=p.id;
+  if(f.kind==="place")await setPlace(p,f.value);else{p[f.kind]=f.value;upsertLocal("people",p);await save("people",p)}f.status="added";await save("caps",cap)}
+async function capUndoRel(cap){const F=capFound(cap);
+  for(const f of(F.ties||[]).filter(f=>f.status==="added")){if(f.tieId){if(f.prev){upsertLocal("ties",f.prev);await save("ties",f.prev)}else await tieDrop(f.tieId)}f.status="undone"}
+  for(const f of(F.facts||[]).filter(f=>f.status==="added")){const p=pAny(f.pid);if(p&&f.prev){if(f.kind==="place"){p.place=f.prev.place;if(f.prev.hh&&!hhOfP(p.id))await hhJoin(p.id,f.prev.hh)}else{p[f.kind]=f.prev[f.kind];if(!p[f.kind])delete p[f.kind]}upsertLocal("people",p);await save("people",p)}f.status="undone"}}
 async function capApplyMode(cap){
   const m=capMode(),F=capFound(cap),ps=capProps(cap.id).filter(p=>p.status==="pending"),unk=n=>!engKnown(n);
   let pick=[];
@@ -6384,6 +6585,7 @@ async function capAddPerson(cap,f){
   upsertLocal("people",p);await save("people",p);f.status="added";f.id=pid;await save("caps",cap)}
 async function capUndoAll(cap){
   for(const p of[...capProps(cap.id),...capMoves(cap.id)].filter(p=>p.status==="accepted"))await undoAuto(p.id,1);
+  await capUndoRel(cap);
   const F=capFound(cap);
   for(const f of F.people.filter(f=>f.created&&f.status==="added")){if(!S.items.some(i=>(i.people||[]).includes(f.id))){S.people=S.people.filter(x=>x.id!==f.id);await del("people",f.id)}f.status="undone"}
   for(const f of F.orgs.filter(f=>f.created&&f.status==="added")){if(!S.people.some(p=>p.org===f.id||(p.orgs||[]).some(e=>e.org===f.id))){S.orgs=S.orgs.filter(x=>x.id!==f.id);await del("orgs",f.id)}f.status="undone"}
@@ -6392,6 +6594,8 @@ async function capAcceptAll(cap){
   const F=capFound(cap);
   for(const f of F.people.filter(f=>f.status==="pending"))await capAddPerson(cap,f);
   for(const f of F.orgs.filter(f=>f.status==="pending"))await capAddOrg(cap,f.name);
+  for(const f of(F.ties||[]).filter(f=>f.status==="pending"))await capAddTie(cap,f);
+  for(const f of(F.facts||[]).filter(f=>f.status==="pending"))await capAddFact(cap,f);
   for(const p of[...capProps(cap.id),...capMoves(cap.id)].filter(p=>p.status==="pending"))await acceptProp(p.id,1);
   await save("caps",cap)}
 function capCardHtml(cap){
@@ -6425,7 +6629,10 @@ function capCardHtml(cap){
   const stF=(i,kind,f,addLabel)=>f.status==="pending"?decide(kind,i,addLabel):"";
   const people=F.people.map((f,i)=>{const o=orgOf(f),s=[f.rel,f.org&&(f.org+(o?" (new organization)":"")),f.role,f.how].filter(Boolean).join(" · ");return row(`<span class="ktile k-person" aria-hidden="true">👤</span>`,esc(f.name),sub(stWord(f.status),esc(s)),stF(i,"p",f,o?"Add both":"Add"),{off:f.status==="skipped"||f.status==="undone"})}).join("");
   const orgs=F.orgs.map((f,i)=>({f,i})).filter(({f})=>f.status!=="pending"||!F.people.some(p=>p.status==="pending"&&p.org&&p.org.toLowerCase()===f.name.toLowerCase())).map(({f,i})=>row(`<span class="ktile k-org" aria-hidden="true">🏢</span>`,esc(f.name),sub(stWord(f.status),esc([f.type,f.about].filter(Boolean).join(" · "))),stF(i,"o",f),{off:f.status==="skipped"||f.status==="undone"})).join("");
-  const nAcc=ps.filter(p=>p.status==="accepted").length+mv.filter(p=>p.status==="accepted").length+F.people.filter(f=>f.status==="added").length+F.orgs.filter(f=>f.status==="added").length;
+  /* relationships and life facts (born, died, lives in) the note states: one group, read against what is stored (src/ties.ts) */
+  const relRows=(F.ties||[]).map((f,i)=>row(`<span class="ktile k-person" aria-hidden="true">👥</span>`,esc(capTieText(f)),sub(stWord(f.status),f.status==="pending"&&[f.person,f.other].some(n=>!capPerson(n))?"adds the new person too":""),stF(i,"t",f),{off:f.status==="skipped"||f.status==="undone"})).join("")
+    +(F.facts||[]).map((f,i)=>row(`<span class="ktile k-person" aria-hidden="true">👤</span>`,esc(capFactText(f)),sub(stWord(f.status),f.status==="pending"&&f.kind==="place"&&capPerson(f.name)&&hhOfP(capPerson(f.name).id)&&hhOfP(capPerson(f.name).id).members.length>1?"moves out of "+esc(hhName(hhOfP(capPerson(f.name).id)).replace(/^The /,"the ")):""),stF(i,"f",f),{off:f.status==="skipped"||f.status==="undone"})).join("");
+  const nAcc=ps.filter(p=>p.status==="accepted").length+mv.filter(p=>p.status==="accepted").length+F.people.filter(f=>f.status==="added").length+F.orgs.filter(f=>f.status==="added").length+[...(F.ties||[]),...(F.facts||[])].filter(f=>f.status==="added").length;
   /* one pop-up, not three links in a row: the same choice in a line instead of three */
   const left=capPending(cap),modeLinks=`<select class="cc-modesel" data-cc-mode aria-label="For next time">${CAP_MODES.map(([v,l])=>`<option value="${v}"${mode===v?" selected":""}>${l}</option>`).join("")}</select>`;
   /* how processing went, and when; Process Again and the note it was saved as (owner, 2026-12-05) */
@@ -6439,7 +6646,7 @@ function capCardHtml(cap){
      primary only while something waits, then a Settings-style group for the note itself (Open Note, Process Again, For Next Time). */
   return`<div class="cc-nav"><span class="cc-nl">${nAcc?lk("undoall",null,"Undo All"):""}</span><h3 class="cc-title">From your note</h3><span class="cc-nr"><button type="button" class="lnk cc-done" data-cc="close">Done</button></span></div>
   <div class="cc-head"><div class="cc-src">${esc(title)}</div><div class="cc-proc">${procTxt}${dup?" "+dup+" already there, skipped.":""}</div></div>
-  <div class="cc-list">${group("Events","event")}${group("Tasks","task")}${group("Notes","note")}${people||orgs?block("person","New people and organizations",(people+orgs).split('class="cc-row').length-1,people+orgs):""}${!ps.length&&!mv.length&&!people&&!orgs?`<p class="cc-empty">${unproc?"Nothing yet. Process it to see the events, tasks and notes in it.":"Nothing new to pull out of this one."}</p>`:""}</div>
+  <div class="cc-list">${group("Events","event")}${group("Tasks","task")}${group("Notes","note")}${people||orgs?block("person","New people and organizations",(people+orgs).split('class="cc-row').length-1,people+orgs):""}${relRows?block("person","Family and life",relRows.split('class="cc-row').length-1,relRows):""}${!ps.length&&!mv.length&&!people&&!orgs&&!relRows?`<p class="cc-empty">${unproc?"Nothing yet. Process it to see the events, tasks and notes in it.":"Nothing new to pull out of this one."}</p>`:""}</div>
   ${S.sample&&!unproc?`<div class="cc-fix"><div class="cc-fbox"><input class="capfix" id="cc_fix" placeholder="${busy?"Reading it again…":"Tell me what to change"}" ${busy?"disabled":""} autocomplete="off" aria-label="Tell me what to change, e.g. the dentist is Tuesday">${S.dict&&!busy?`<button type="button" class="cc-mic" data-cc="mic" aria-label="Dictate" title="Dictate">${ic("mic")}</button>`:""}</div><button type="button" class="cc-send" data-cc="fix" aria-label="Revise" title="Revise" ${busy?"disabled":""}>${ic("up")}</button></div>`:""}
   ${unproc&&!left?`<div class="cc-go"><button type="button" class="pri" data-cc="again" ${S.sample&&!busyP?"":"disabled"}>${busyP?"Processing…":"Process Now"}</button></div>`:left?`<div class="cc-go"><button type="button" class="pri" data-cc="all">Accept All${left>1?" "+left:""}</button></div>`:""}
   <div class="cc-grp cc-opts">${note?`<button type="button" class="cc-opt" data-cc="note"><span>Open Note</span>${ic("chev")}</button>`:""}${!unproc&&S.sample&&!busyP?`<button type="button" class="cc-opt cc-acc" data-cc="again"><span>Process Again</span></button>`:""}<label class="cc-opt"><span>For Next Time</span>${modeLinks}</label></div>
@@ -6470,6 +6677,10 @@ async function capCardClick(e){
     case"pskip":{const f=F.people[i];if(f){f.status="skipped";for(const p of capProps(cap.id).filter(p=>p.status==="pending"&&(p.tagPeople||[]).some(n=>n.toLowerCase()===f.name.toLowerCase()))){p.tagPeople=p.tagPeople.filter(n=>n.toLowerCase()!==f.name.toLowerCase());await save("props",p)}await skipped()}return paint()}
     case"oadd":{const f=F.orgs[i];if(f)await capAddOrg(cap,f.name);return paint()}
     case"oskip":{const f=F.orgs[i];if(f){f.status="skipped";await skipped()}return paint()}
+    case"tadd":{const f=(F.ties||[])[i];if(f)await capAddTie(cap,f);return paint()}
+    case"tskip":{const f=(F.ties||[])[i];if(f){f.status="skipped";await skipped()}return paint()}
+    case"fadd":{const f=(F.facts||[])[i];if(f)await capAddFact(cap,f);return paint()}
+    case"fskip":{const f=(F.facts||[])[i];if(f){f.status="skipped";await skipped()}return paint()}
     case"all":{await capAcceptAll(cap);if(S.trust){S.trust.cardOk=C.skipped?0:(S.trust.cardOk||0)+1;await saveTrust()}return paint()}
     case"undoall":await capUndoAll(cap);return paint();
     case"again":return processCapture(cap.id);
@@ -6826,7 +7037,7 @@ function mnEntity(k,id){
   return{k:i.kind==="event"?"event":"item",id,title:shortOf(i),meta:({event:"Event",task:"Task",note:"Note"})[i.kind]+" · "+(i.date?dateLabel(i)||shortDate(i.date):""),obj:i}}
 function mnCard(e){const o=e.obj;let h=`<b>${esc(e.title)}</b>`;
   if(e.k==="person"){const cur=orgsOf(o).filter(x=>!x.end)[0],n=cntFor("person",o.id),last=V().filter(i=>(i.people||[]).includes(o.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];
-    h+=`<div class="mute">${esc([o.rel,cur?[cur.role||cur.rel,cur.name].filter(Boolean).join(" at "):"",o.place?"Lives in "+o.place:""].filter(Boolean).join(" · ")||"Person")}</div>${o.context?`<div>${esc(String(o.context).slice(0,110))}</div>`:""}<div class="mute dsm">${n} item${n===1?"":"s"}${last?" · last "+esc(shortDate(last.date)):""}</div>`}
+    h+=`<div class="mute">${esc([o.rel,cur?[cur.role||cur.rel,cur.name].filter(Boolean).join(" at "):"",placeOfP(o)?"Lives in "+placeOfP(o):""].filter(Boolean).join(" · ")||"Person")}</div>${o.context?`<div>${esc(String(o.context).slice(0,110))}</div>`:""}<div class="mute dsm">${n} item${n===1?"":"s"}${last?" · last "+esc(shortDate(last.date)):""}</div>`}
   else if(e.k==="coll"){const last=V().filter(i=>(i.colls||[]).includes(o.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];h+=`<div class="mute">${esc(e.meta)}</div>${last?`<div class="mute dsm">Latest: ${esc(shortOf(last).slice(0,60))} · ${esc(shortDate(last.date))}</div>`:""}`}
   else{const sn=String(o.detail||"").replace(/\s+/g," ").trim().slice(0,130),pp=(o.people||[]).slice(0,3).map(pname).join(", ");
     h+=`<div class="mute">${esc(e.meta)}${o.time?" · "+esc(o.time):""}${o.kind==="task"?" · "+esc(({open:"Open",done:"Done",dropped:"Dropped"})[o.status||"open"]):""}</div>${sn?`<div>${esc(sn)}${String(o.detail).length>130?"…":""}</div>`:""}${pp?`<div class="mute dsm">${esc(pp)}</div>`:""}`}

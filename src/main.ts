@@ -34,6 +34,7 @@ import * as inbound from "./inbound";
 import * as exif from "./exif";
 import * as photoPick from "./photoPick";
 import * as drop from "./drop";
+import * as ties from "./ties";
 import * as sensitive from "./sensitive";
 import * as doneTasks from "./doneTasks";
 import { installGestures } from "./gestures";
@@ -77,6 +78,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaPhotoPick: unknown }).tabulaPhotoPick = photoPick;
 // what a drop from the computer becomes, and what is refused as too large (src/drop.ts)
 (window as unknown as { tabulaDrop: unknown }).tabulaDrop = drop;
+// relationships between people, households and the suggestions that fill them in (src/ties.ts)
+(window as unknown as { tabulaTies: unknown }).tabulaTies = ties;
 
 // sheets close by dragging down, the left edge goes back, Today, Month and Year swipe (src/gestures.ts)
 installGestures();

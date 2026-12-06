@@ -323,6 +323,14 @@ Added with the people, organization and sweep work. Same components, no new cont
   (without the quote or the source). Confirm All N sits at the bottom when there is more than one.
 - **Suggestions** (similar item, mentioned event, found in your data, probable new person) are plain panels inside a
   card or sheet, never tinted. Their buttons are secondary; the card's Confirm stays the single primary action.
+- **Family and relationships** (2026-12-06; `src/ties.ts`) is one plain panel under a person's details, laid out like the details
+  grid: the label is what each person is to this one (Spouse, Children, Parents, Former spouse…), the value is their name chips with
+  dates in grey (married Jun 2009; 2009 – 2026 · divorced; an age for children). Under a hairline, at most three **Suggested** rows:
+  one sentence, why in grey, then secondary buttons (Add, Other…) and a text Not Right. On a phone the Suggested label is dropped.
+  The details show Born (or Lived, with the dates), Biography, and Lives in with the household and who shares it. Relationships are
+  edited in Edit as repeating rows like Organizations (dates only for couples, friends and the like, or once set); suggestions that
+  need a kind picked open a short sheet. Review › Suggested relationships uses the standard review sheet; the From your note card
+  lists them under Family and life.
 - **Approximate dates** show as text ("Summer 2004", "c. 2011") wherever a date shows; the item editor has one "How exact"
   select next to the date.
 
@@ -398,7 +406,7 @@ controls per organization). Applies to people, organizations and collections. Ta
   reloading the tab asks first while a changed draft is unsaved. On a phone it is the same page.
 - **One column, labels above fields.** Two short fields may share a row (first and last name, email and phone); on a phone
   they stack.
-- **Quiet sections**, each a small heading over a hairline: for a person Name, About, Organizations, Contact, Notes. No boxes,
+- **Quiet sections**, each a small heading over a hairline: for a person Name, About, Family and Relationships, Home, Organizations, Contact, Notes. No boxes,
   no tinted panels, no nested cards.
 - **Empty optional fields stay hidden** behind small plain links at the end of their section ("+ Preferred Name",
   "+ Lives In", "+ Links"). Fields used often (first and last name, type, relationship, how I know them, email, phone) always show.
