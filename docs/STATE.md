@@ -2,6 +2,14 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Built 2026-12-06, newest (owner: "Do for all!", after the From your note sheet was rebuilt the iOS way, PR 122):** every sheet now
+  opens in the iOS layout: grouped grey background, a nav bar (Cancel · title · Save/Done, or a grey ×), forms as inset groups (label
+  left, field right; text boxes under their label; check boxes as switches; radio choices with a ✓), lists as inset groups, help as
+  footnotes, other actions in one bottom row. `src/sheet.ts` reshapes the markup when a sheet opens (`planNav` tested); Capture, Ask and
+  From your note are left as they are. Checked in demo mode on an emulated iPhone 13 and at 1440×900 across 20 sheets (Planning, New
+  person, New tag, Edit, Edit proposal, Migrate, Move tasks, Merge people, Merge pickers, Add to collection, Fields, View options, Go
+  to, Drafts, Assistant, Shared photos…). Not checked: Safari on a real iPhone; sheets that only open with real data (sweeps, Find
+  more, Look up in Google, transcripts), which use the same markup.
 - **Redesigned 2026-12-06, newest (owner, on the From your note sheet: "I like the functionality but not the layout… not an Apple
   design"):** the sheet is now laid out like an iOS sheet: Undo All · From your note · Done as a navigation bar, the note and its
   status centred under it, one inset group per kind on the grouped grey background, rows with ✕ Skip and + Add round buttons (Undo once

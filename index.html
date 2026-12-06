@@ -1616,6 +1616,53 @@ button.cc-x{background:none;border:0;box-shadow:none;padding:0;margin:0;text-ali
 .cc-opt>span{flex:none;white-space:nowrap}
 @media (hover:hover){.cc-opt:hover{background:var(--fill2)}}
 @media (max-width:700px){.cc-row+.cc-row::before,.cc-opt+.cc-opt::before{border-top-width:.5px}}
+/* Every sheet, the iOS way (owner, 2026-12-06: "Do for all!"; src/sheet.ts reshapes the markup): a navigation bar (Cancel · title ·
+   main action, or a grey round ×), the grouped grey background, forms as inset groups of rows (label left, field right; a text box
+   under its label; a check box as a switch), grey help as footnotes, other actions as one row at the bottom. */
+#modal .box.sh{background:var(--canvas)}
+.sh-nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--s2);min-height:var(--tap);margin:0 0 var(--s3)}
+.sh-l{justify-self:start;display:flex;gap:var(--s3);align-items:center;min-width:0}
+.sh-rt{justify-self:end;display:flex;gap:var(--s3);align-items:center;min-width:0}
+.sh-nav .lnk{font-size:var(--t-body);padding:0;white-space:nowrap}
+.sh-nav .sh-main{font-weight:600}
+.sh-t{min-width:0;max-width:62vw;text-align:center}
+#modal .box.sh .sh-t h3{margin:0;font-size:var(--t-head);font-weight:600;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#modal .box.sh .sh-t h3 .mute{font-weight:400}
+#modal .box.sh .sh-x{display:grid;place-items:center;flex:none;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:var(--fill);color:var(--ink2);position:relative}
+#modal .box.sh .sh-x::after{content:"";position:absolute;inset:-7px}
+#modal .box.sh .sh-x .ic{width:13px;height:13px;stroke-width:2.2}
+#modal .box.sh .sh-head{margin:0 var(--s4) var(--s3)}
+#modal .box.sh .sh-note{margin:var(--s2) var(--s4) var(--s3);font-size:var(--t-small);line-height:1.4;color:var(--ink2)}
+#modal .box.sh>p:not(.sh-note){margin:var(--s2) var(--s4)}
+#modal .box.sh .sub{margin:var(--s4) var(--s4) 6px;font-size:var(--t-label);color:var(--ink2);text-transform:uppercase;letter-spacing:.02em}
+#modal .box.sh .sh-grp{display:block;margin:var(--s3) 0;padding:0;background:var(--surface);border-radius:var(--r3);overflow:hidden}
+#modal .box.sh .sh-r{display:flex;align-items:center;gap:var(--s3);min-height:var(--tap);margin:0;padding:6px var(--s4);border:0;position:relative;box-sizing:border-box}
+#modal .box.sh .sh-r+.sh-r::before{content:"";position:absolute;top:0;left:var(--s4);right:0;border-top:1px solid var(--sep)}
+#modal .box.sh .sh-r>label{flex:none;max-width:45%;margin:0;font-size:var(--t-body);color:var(--ink)}
+#modal .box.sh .sh-r>input:not([type=checkbox]):not([type=radio]),#modal .box.sh .sh-r>select{flex:1;min-width:0;width:auto;margin:0;padding:var(--s1) 0;border:0;background-color:transparent;box-shadow:none;text-align:right;font-size:var(--t-body)}
+#modal .box.sh .sh-r>select{padding-right:20px;text-align-last:right}
+#modal .box.sh .sh-r.sh-stack{display:block;padding:var(--s2) var(--s4)}
+#modal .box.sh .sh-r.sh-stack>label{display:block;max-width:none;margin:0 0 var(--s1);font-size:var(--t-small);color:var(--ink2)}
+#modal .box.sh .sh-r.sh-stack>input:not([type=checkbox]):not([type=radio]),#modal .box.sh .sh-r.sh-stack>textarea,#modal .box.sh .sh-r.sh-stack>select{display:block;width:100%;margin:0;padding:0;border:0;background-color:transparent;box-shadow:none;text-align:left;font-size:var(--t-body)}
+#modal .box.sh .sh-r>label:has(input[type=checkbox]),#modal .box.sh label.sh-sw1{flex:1;max-width:none;display:flex;flex-wrap:nowrap;flex-direction:row-reverse;justify-content:space-between;align-items:center;gap:var(--s3);color:var(--ink);font-size:var(--t-body);cursor:pointer}
+#modal .box.sh .sh-r input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:51px;height:31px;margin:0;border-radius:999px;background:var(--fill);box-shadow:none;transition:background .2s}
+#modal .box.sh .sh-r input[type=checkbox]::after{content:"";position:absolute;inset:auto;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:var(--on-color);box-shadow:0 2px 6px var(--shade2);-webkit-mask:none;mask:none;transition:transform .2s}
+#modal .box.sh .sh-r input[type=checkbox]:checked{background:var(--ok)}
+#modal .box.sh .sh-r input[type=checkbox]:checked::after{transform:translateX(20px)}
+#modal .box.sh>input:not([type=checkbox]):not([type=radio]),#modal .box.sh>.row>input:not([type=checkbox]):not([type=radio]),#modal .box.sh>textarea{border:0;background-color:var(--surface);box-shadow:none;border-radius:var(--r3);padding:var(--s2) var(--s3);font-size:var(--t-body)}
+#modal .box.sh .mpk{margin:var(--s3) 0;padding:0;background:var(--surface);border-radius:var(--r3)}
+#modal .box.sh .mpk:empty{display:none}
+#modal .box.sh .mpk>button{min-height:var(--tap);padding:var(--s2) var(--s4);border-radius:0;position:relative}
+#modal .box.sh .mpk>button+button::before{content:"";position:absolute;top:0;left:var(--s4);right:0;border-top:1px solid var(--sep)}
+#modal .box.sh .sh-list .sh-r{display:block;padding:var(--s2) var(--s4)}
+#modal .box.sh .sh-acts{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);margin:var(--s4) 0 0}
+#modal .box.sh .sh-acts>button:not(.lnk){flex:1 1 auto;min-height:var(--tap)}
+#modal .box.sh .sh-acts>button.pri{flex-basis:100%;order:-1}
+#modal .box.sh label.sh-sw1:has(>input[type=radio]){flex-direction:row-reverse}
+#modal .box.sh label.sh-sw1>input[type=radio]{width:20px;height:20px;margin:0;background:none;box-shadow:none;border-radius:0}
+#modal .box.sh label.sh-sw1>input[type=radio]:checked::after{content:"";position:absolute;inset:0;width:auto;height:auto;border-radius:0;background:var(--accent);-webkit-mask:var(--tick) center/16px no-repeat;mask:var(--tick) center/16px no-repeat}
+@media (hover:hover){#modal .box.sh .sh-x:hover{color:var(--ink)}}
+@media (max-width:700px){#modal .box.sh .sh-r+.sh-r::before,#modal .box.sh .mpk>button+button::before{border-top-width:.5px}}
 .heard{gap:var(--s1) var(--s2);flex-wrap:wrap;align-items:center;margin-top:var(--s1)}
 .chip.heard-new{background:none;box-shadow:inset 0 0 0 1px var(--sep);color:var(--ink2)}
 /* Library › Captures: the standard list panel, then standard rows (a small kind tile, the first words, a quiet line, counts at the right) */
