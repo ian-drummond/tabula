@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Fixed 2026-12-06, newest (owner: "the sweep always says one day"):** the sweep saved its time only after every step
+  finished, and a step that failed (an event save in Mine / others', duplicates) or a connector call that never answered stopped
+  it first; a stalled calendar call also left the app busy for good. Now each step is guarded, calendars and mail give up after
+  90 seconds, Set up day always clears busy, and the sweep's toast names what it skipped (and says if its time couldn't be saved).
+  During a sweep the app no longer jumps to the Inbox after today's calendar; it goes there at the end if anything is new.
+  Checked in demo mode, normally and with a calendar call that never answers (clock fast-forwarded). Not checked: the owner's
+  real sweep; the cause on his phone was not confirmed from his data.
 - **Built 2026-12-06, newest (owner: "add an icon for 'sensitive' and make it easy to mark/unmark… not sure why this note was tagged
   sensitive"; then "the review process should tell me if it suggests marking something sensitive, with rationale and allow yes/no and
   even a response for why"):** the note was hidden because capture processing hid any note matching one word on a list ("laid off").
