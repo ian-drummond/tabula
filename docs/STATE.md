@@ -2,6 +2,11 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Changed 2026-12-06, newest (owner: "'how it ended' is not the right name… 'current status'? and make 'still together' just
+  'married'… only makes sense for spousal relationships"):** the relationship sheet and edit rows say **Current status** with
+  Married (Together for a partner), Divorced, Separated, Widowed, Ended, shown only for a spouse or partner; switching to another
+  kind hides it and clears it on save. The sheet's Since and Until use the calendar date picker. Checked in demo mode at 1440×900
+  and on an emulated iPhone 13.
 - **Built 2026-12-06, newest (owner, from his phone: long press a task or event "should bring up options… reschedule it, especially
   if it's marked overdue"; "On this swipe menu, I clicked more and nothing happened"; "what does move on mean?"):** **More** in a row's
   swipe buttons opened the row menu, and the phone's "a tap outside closes menus" listener shut it in the same click; fixed (the swipe

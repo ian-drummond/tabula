@@ -322,7 +322,7 @@ table.mt td a{font-weight:500}
 .odpm button.on,.odpd button.on{background:var(--accent-bg);color:var(--accent);font-weight:600}
 .odpf{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s2)}
 @media (max-width:640px){.odp{display:block}.odpp{position:static;width:auto;margin-top:var(--s1)}}
-.edmenu{position:relative;display:inline-block}.edmenu>summary{list-style:none;cursor:pointer}.edmenu>summary::-webkit-details-marker{display:none}
+.edmenu{position:relative;display:inline-block}.edmenu>summary{list-style:none;cursor:pointer;color:var(--accent)}.edmenu>summary::-webkit-details-marker{display:none}
 .edmenu-l{position:absolute;z-index:var(--z-float);top:calc(100% + 4px);left:0;padding:var(--s1) var(--s2);white-space:nowrap;background:var(--surface);border:1px solid var(--card-bd);border-radius:var(--r2);box-shadow:var(--sh2)}
 .clamp1{color:var(--mute);font-size:var(--t-small);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.clamp1.open{white-space:normal}
 .it .chk{font-size:var(--t-label);font-weight:700;line-height:1;position:relative;margin-top:1px}
@@ -1714,6 +1714,8 @@ button.cc-x{background:none;border:0;box-shadow:none;padding:0;margin:0;text-ali
 #modal .box.sh .sh-r>input:not([type=checkbox]):not([type=radio]),#modal .box.sh .sh-r>select{flex:1;min-width:0;width:auto;margin:0;padding:var(--s1) 0;border:0;background-color:transparent;box-shadow:none;text-align:right;font-size:var(--t-body)}
 #modal .box.sh .sh-r>select{padding-right:20px;text-align-last:right}
 #modal .box.sh .sh-r.sh-stack{display:block;padding:var(--s2) var(--s4)}
+#modal .box.sh .sh-r:has(>select[hidden]){display:none}
+#modal .box.sh .sh-r>.odp{margin-left:auto;text-align:right}#modal .box.sh .odpp{position:static;margin-top:var(--s1);text-align:left}
 #modal .box.sh .sh-r.sh-stack>label{display:block;max-width:none;margin:0 0 var(--s1);font-size:var(--t-small);color:var(--ink2)}
 #modal .box.sh .sh-r.sh-stack>input:not([type=checkbox]):not([type=radio]),#modal .box.sh .sh-r.sh-stack>textarea,#modal .box.sh .sh-r.sh-stack>select{display:block;width:100%;margin:0;padding:0;border:0;background-color:transparent;box-shadow:none;text-align:left;font-size:var(--t-body)}
 #modal .box.sh .sh-r>label:has(input[type=checkbox]),#modal .box.sh label.sh-sw1{flex:1;max-width:none;display:flex;flex-wrap:nowrap;flex-direction:row-reverse;justify-content:space-between;align-items:center;gap:var(--s3);color:var(--ink);font-size:var(--t-body);cursor:pointer}
