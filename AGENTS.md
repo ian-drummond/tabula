@@ -129,4 +129,7 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Anything shown only on hover (a row's hover bar, a × or ▾ that fades in) goes inside `@media (hover:hover)`, and a hover card is
   started only by a mouse pointer. On iPhone a tap that reveals something counts as a hover, and Safari waits for a second tap before
   it clicks; a `(hover:none)` rule after it does not help, because the `:hover` selector is more specific.
+- A new sheet (`openModal`) is written as plain markup: an `h3` title first, help as `p.mute`, fields as a `.f` (label, then its field),
+  and the buttons as the last `.row`, with Cancel worded "Cancel". `src/sheet.ts` turns that into the iOS layout (docs/DESIGN.md › Phone ›
+  The sheet). Never hand-build a nav bar, a footer or a one-off form layout in a sheet.
 - Words: "process" is the AI reading a capture and proposing items ("Save and Process"); "sort" is only for ordering a list. See `docs/DESIGN.md` Copy.

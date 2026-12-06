@@ -1,3 +1,4 @@
+import { installSheets } from "./sheet";
 import "./appearance";
 import { supabase, configured } from "./supabase";
 import { installPlatform } from "./platform";
@@ -79,6 +80,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 
 // sheets close by dragging down, the left edge goes back, Today, Month and Year swipe (src/gestures.ts)
 installGestures();
+// every sheet laid out like an iOS sheet: navigation bar, grouped rows, footnotes (src/sheet.ts)
+installSheets();
 // swipe actions on rows, chosen in Settings › Swipe Actions… (src/rowSwipe.ts, src/swipeActions.ts)
 installRowSwipes();
 (window as unknown as { tabulaSwipe: unknown }).tabulaSwipe = { openSettings: openSwipeSettings };

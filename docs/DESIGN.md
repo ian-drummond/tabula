@@ -153,6 +153,13 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   the From your note card still says what is waiting. A drag that starts in a text field types, it never closes the sheet.
   The sheet claims a downward drag from its first move (Safari otherwise hands it to the page), and a drag inside a sheet never
   scrolls the page behind it (`overscroll-behavior: contain`).
+- **Every sheet is laid out like an iOS sheet** (owner, 2026-12-06: "Do for all!"), on every screen size: the grouped grey background;
+  a navigation bar with **Cancel** at the left, the title in the middle and the one main action (Save, Move, Done) at the right as bold
+  accent text, or a grey round × when the sheet has one; forms as inset groups of rows (label left, field right; a text box under its
+  label; a check box as a switch; radio choices as rows with a ✓); loose lists (`.mlr`, pickers) as inset groups; grey help as a
+  footnote; any other actions as one row at the bottom, the primary full width. `src/sheet.ts` does this to the plain markup every
+  sheet already writes (h3, `.f`, last `.row` of buttons), so a new sheet gets it by writing that markup. Capture, Ask and From your
+  note keep layouts of their own built the same way.
 - Use `100dvh`, not `100vh`, so sheets fit while Safari's bars show.
 - **Gestures** (each has a visible twin): **rows swipe the Mail way** (owner, 2026-12-05: "customize those swipe menus like Outlook
   and Mail"). A short swipe slides the row and shows up to three coloured buttons on the side it uncovers, the first at the edge; let
