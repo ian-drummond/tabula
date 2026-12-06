@@ -6286,18 +6286,20 @@ function contextCheck(o){
        ${oth.length?`<div class="pvwarn">${oth.length} more ${oth.length===1?"person is":"people are"} mentioned in passing${newOth?" ("+newOth+" not in your People list)":""}: ${esc(oth.slice(0,8).map(r=>r.mention).join(", "))}${oth.length>8?"…":""}. They won't be tagged unless you review them. <button data-pv="showall">Review all ${oth.length}</button></div>`:""}
        ${o.drafts&&o.drafts.length?`<h4 style="margin:10px 0 2px">Action items I found (${o.drafts.length})</h4>${o.drafts.map((x,i)=>`<label class="pvd"><input type="checkbox" data-pv="inc" data-i="${i}" ${st.inc[i]?"checked":""}><span><span class="cb">${x.type==="waiting"?"waiting on":"mine"}</span> ${esc(x.text)}${x.who?` <span class="mute dsm">· ${esc(x.who)}${x.uncertain?" (owner unclear)":""}</span>`:""}</span></label>`).join("")}<p class="mute dsm">Uncheck any that are wrong. The rest go to your Inbox for a final look.</p>`:""}
        <div class="row pvgo"><button class="pri" data-pv="go" ${blocked()?"disabled":""}>Continue</button>${st.rows.some(unres)?`<button data-pv="skipall">Skip the unresolved people</button>`:""}<span class="sp"></span><button data-pv="cancel">Cancel (create nothing)</button></div>`,1);
-      document.getElementById("modal").scrollTop=keep};
-    const mb=()=>document.getElementById("mbox");
+      document.getElementById("modal").scrollTop=keep;
+      /* openModal clears the box's handlers, so a repaint (a sphere or person picked) puts them back */
+      if(hs.k){const m=mb();m.onchange=hs.c;m.oninput=hs.i;m.onclick=hs.k}};
+    const mb=()=>document.getElementById("mbox"),hs={};
     S.pvCancel=()=>{const m=mb();m.onclick=m.onchange=m.oninput=null;resolve(null)};
     const rowOf=t=>st.rows[Number(t.dataset.i)];
     paint();
-    mb().onchange=e=>{const t=e.target,k=t.dataset.pv;if(!k)return;
+    mb().onchange=hs.c=e=>{const t=e.target,k=t.dataset.pv;if(!k)return;
       if(k==="sph"){st.sphere=t.value;st.need=!t.value;why="You chose this.";const old=st.rows;st.rows=mk(st.sphere);st.rows.forEach(r=>{const p=old.find(x=>x.key===r.key);if(p&&(p.touched||p.edit)){Object.assign(r,{sel:p.sel,touched:p.touched,edit:p.edit,newName:p.newName,ctx:p.ctx,area:p.area})}});paint();return}
       if(k==="sel"){const r=rowOf(t);r.sel=t.value;r.touched=true;r.edit=false;if(r.sel==="new"){r.newName=r.newName||r.mention}paint();return}
       if(k==="ar"){rowOf(t).area=t.value;return}
       if(k==="inc"){st.inc[Number(t.dataset.i)]=t.checked}};
-    mb().oninput=e=>{const t=e.target,k=t.dataset.pv;if(k==="nm")rowOf(t).newName=t.value;else if(k==="cx")rowOf(t).ctx=t.value};
-    mb().onclick=e=>{const b=e.target.closest("button[data-pv]");if(!b)return;const k=b.dataset.pv;
+    mb().oninput=hs.i=e=>{const t=e.target,k=t.dataset.pv;if(k==="nm")rowOf(t).newName=t.value;else if(k==="cx")rowOf(t).ctx=t.value};
+    mb().onclick=hs.k=e=>{const b=e.target.closest("button[data-pv]");if(!b)return;const k=b.dataset.pv;
       if(k==="cancel"){S.pvCancel=null;const m=mb();m.onclick=m.onchange=m.oninput=null;closeModal();resolve(null);return}
       if(k==="go"){if(!blocked())finish();return}
       if(k==="showall"){st.showOthers=true;st.rows.forEach(r=>{if(!r.core&&!r.touched){r.sel="skip"}});paint();return}
@@ -6388,7 +6390,7 @@ async function attachTranscript(raw,o){
   ev.transcript=text;if(o.link)ev.tlink=o.link;if(o.name)ev.tname=o.name;else if(o.fileName&&!ev.tname)ev.tname=o.fileName;ev.trSig=null;
   await saveItem(ev);
   toast((created?"No matching event, so I made a meeting: ":"Attached to: ")+cleanTitle(ev).t+" · "+shortDate(ev.date),5000);
-  const n=await extractActions(ev,{force:1});if(n)location.hash="#review"}
+  const n=await extractActions(ev,{force:1});if(n)location.hash="#review";return ev}
 async function evNoteText(id){
   const sv=await evServer();const d=await S.mcp.describeTool(sv,"get_note").catch(()=>null);
   const props=d&&d.inputSchema&&d.inputSchema.properties;const k=pickKey(props,/note.*(id|guid)|^(id|guid)$/i,"noteId");
@@ -7983,6 +7985,7 @@ document.addEventListener("click",e=>{
 window.tabulaBridge={S,V:()=>V(),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
   saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,imgInh,imgLinks,
   get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,lensOpen,lensFields,
+  pinMany,pinOf,findMore,summarizeMeeting,attachTranscript,listNames:()=>Object.fromEntries(Object.entries(LISTS).map(([k,v])=>[k,v.title])),
   openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};
 /* once, on an iPhone or iPad in Safari (not installed): how to install the app to the home screen */
 setTimeout(()=>{try{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),inst=navigator.standalone||matchMedia("(display-mode: standalone)").matches;

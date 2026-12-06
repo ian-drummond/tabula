@@ -22,7 +22,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 
 ## 2. Next product work (in order)
 1. Phase 0: the README's preview URL still names the old Vercel project (`tabula-git-…`); rename the Vercel project, then the URL.
-5. Assistant: commands for Find More and meeting summaries; server-side
+5. Server-side
    transcription if Safari dictation stays unreliable (needs a speech service and key: owner's call).
 6. Offline, what's left after Phase 4: images and attachments offline (signed Storage links aren't kept on the device), the AI and
    Google work offline (they need the connection; captures already wait in Drafts), and checking it on a real iPhone in Airplane Mode.
@@ -56,7 +56,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   a "changed in Drive since" hint.
 - Views leftovers (2026-12-03): nested rule groups (rules are one level today); a Rules row on the People, Events and Tags pages' own
   controls (their lists accept rules but only list pages can save a view); pin by touch on a phone (there is no sidebar to drop on; pins reorder by touch on the More page);
-  assistant commands `pin_item` and `save_view`; a saved view's own icon or emoji; "Tag is under…" in rules.
+  a saved view's own icon or emoji; "Tag is under…" in rules.
 - Evernote connection follows the same pattern as Google.
 - Smart capture leftovers: suggest new spheres from a capture; smarter sweep suggestions from the AI (today they are fixed rules); other pop-ups that keep their open state only in the page.
 - Search using the database full-text index (only if search feels slow).
