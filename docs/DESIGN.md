@@ -331,6 +331,15 @@ Added with the people, organization and sweep work. Same components, no new cont
   edited in Edit as repeating rows like Organizations (dates only for couples, friends and the like, or once set); suggestions that
   need a kind picked open a short sheet. Review › Suggested relationships uses the standard review sheet; the From your note card
   lists them under Family and life.
+- **Family** (2026-12-06; `TI.familyTiers`): People has a Family filter beside Work and Personal. Immediate family is a spouse or
+  partner, a child, a parent or a sibling of the owner; extended family is anyone reached through family ties within three steps, or
+  marked with a family word (Extended family, Cousin…). The owner's choice (`fam` on the person: immediate, extended or none) wins.
+  The filter's list is grouped Immediate / Extended with an All · Immediate · Extended segment and an Add to family field; each row
+  has an Immediate | Extended | ✕ segment (on hover on desktop, under the name on a phone). Its board has Immediate, Extended and
+  Not family columns to drag between (a long press on a phone). Edit › About has a Family select (Automatic, or set by hand).
+- **People rows** on a wide screen carry four quiet facts at the right in two fixed columns: Lives in and Born (or Lived), then how
+  they fit the family ("Your child", "Kate's parent") and an email or phone. Under 980 wide the facts go and the town joins the last
+  line. The table has a Lives in column.
 - **Approximate dates** show as text ("Summer 2004", "c. 2011") wherever a date shows; the item editor has one "How exact"
   select next to the date.
 
@@ -727,6 +736,11 @@ One set of paddings everywhere. Added after a review found closed dropdowns cram
 - A menu's footer actions are small plain links at the right ("New", "Edit"), never wide buttons, and never repeat the noun.
 - A picker (people, collections, related items) is never wider than the screen. It opens at least 360 wide and shifts left to fit.
 - Any new popup must reuse these classes; a one-off padding is a bug.
+- **Dates in edit mode** (born, died, organization and relationship spans) are a button showing the date as text that opens a small
+  calendar: « ‹ year › » (ten years, one year, or type it), a month grid, then a day grid once a month is picked. Month and day are
+  optional and tapping one again clears it, so a date holds only as much as is known (1985, Mar 1985, Mar 22, 1985). How exact it
+  is follows from the value; there is no separate "How exact" select. On a phone the calendar opens inline under the button.
+- Fields that are rarely filled in (Date of Death) sit behind a More menu next to the + links, not as their own + link.
 
 ## Icons over buttons
 

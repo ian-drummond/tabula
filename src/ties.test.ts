@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { suggest, resolveChange, roleOf, fromRole, roleKey, spanText, placeOf, householdName, ageOf, lifeText, roleFromPhrase, changeText, meTies, changeFrom, parseOD, type Tie, type Household, type PersonLite } from "./ties";
+import { suggest, resolveChange, roleOf, fromRole, roleKey, spanText, placeOf, householdName, ageOf, lifeText, roleFromPhrase, changeText, meTies, changeFrom, parseOD, familyTiers, type Tie, type Household, type PersonLite } from "./ties";
 
 const od = (v: string) => v;
 const T = "2026-12-06";
@@ -185,5 +185,41 @@ describe("parseOD", () => {
     expect(parseOD("June 2005")).toBe("2005-06");
     expect(parseOD("Jun 12, 2005")).toBe("2005-06-12");
     expect(parseOD("soon")).toBe("");
+  });
+});
+
+describe("familyTiers", () => {
+  const ppl = [
+    { id: "k", name: "Kate Hale", rels: ["Spouse"] },
+    { id: "n", name: "Nora Hale", rels: ["Child"] },
+    { id: "r", name: "Ruth Ames" },
+    { id: "w", name: "Walt Ames" },
+    { id: "c", name: "Cara Lee", rels: ["Extended family"] },
+    { id: "f", name: "Fred Friend", rels: ["Friend"] },
+    { id: "x", name: "Ex Spouse" },
+    { id: "s", name: "Sam Stranger" },
+  ];
+  const ties: Tie[] = [
+    { id: "1", a: "r", b: "k", type: "parent" },
+    { id: "2", a: "w", b: "k", type: "parent" },
+    { id: "3", a: "me", b: "x", type: "spouse", end: "2010", endWhy: "divorced" },
+    { id: "4", a: "f", b: "s", type: "sibling" },
+  ];
+  it("puts near ties with the owner in immediate, the rest of the family in extended", () => {
+    const t = familyTiers(ppl, ties, "2026-12-06");
+    expect(t.get("k")).toBe("immediate");
+    expect(t.get("n")).toBe("immediate");
+    expect(t.get("r")).toBe("extended");
+    expect(t.get("w")).toBe("extended");
+    expect(t.get("c")).toBe("extended");
+    expect(t.has("f")).toBe(false);
+    expect(t.has("x")).toBe(false);
+    expect(t.has("s")).toBe(false);
+  });
+  it("lets the owner's own choice win", () => {
+    const t = familyTiers([...ppl.slice(0, 2), { id: "r", name: "Ruth Ames", fam: "immediate" }, { id: "w", name: "Walt Ames", fam: "none" }, { id: "f", name: "Fred", fam: "extended" }], ties, "2026-12-06");
+    expect(t.get("r")).toBe("immediate");
+    expect(t.has("w")).toBe(false);
+    expect(t.get("f")).toBe("extended");
   });
 });

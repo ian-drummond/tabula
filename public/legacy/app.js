@@ -3547,6 +3547,24 @@ async function applyResolved(r,src){
   const t=tiesAll().find(x=>x.id===r.id);if(!t)return null;
   if(r.op==="end"){t.end=r.end;t.endWhy=r.endWhy}else if(r.op==="dates"){if(r.start)t.start=r.start;if(r.end)t.end=r.end}else return null;
   await tieSave(t);return t}
+/* how someone fits in the owner's family, for a list row: "Your child", "Kate’s parent" */
+function famRole(p,FT){const r=relList(p).find(x=>/^(Spouse|Partner|Child|Parent|Sibling)$/i.test(x));if(r)return"Your "+r.toLowerCase();
+  const ts=tiesOfP(p.id).filter(t=>TI.isFamily(t.type)&&TI.isActive(t,today()));
+  if(!ts.length)return FT.get(p.id)==="extended"?"Extended family":"";
+  const t=ts.find(t=>FT.has(TI.other(t,p.id)))||ts[0],o=TI.other(t,p.id);return tfirst(o)+"’s "+TI.roleOf(t,o,today()).toLowerCase()}
+/* the owner says who is immediate family, extended family or not family (p.fam); Undo puts back what it was */
+async function famSet(id,v){const p=S.people.find(x=>x.id===id);if(!p)return;
+  if((TI.familyTiers(S.people,tiesAll(),today()).get(id)||"none")===v)return;
+  const was=p.fam;p.fam=v;upsertLocal("people",p);await save("people",p);paintContent();
+  toastUndo(v==="none"?dispFirst(p)+" is no longer listed as family.":dispFirst(p)+" is now "+v+" family.",async()=>{if(was)p.fam=was;else delete p.fam;upsertLocal("people",p);await save("people",p);paintContent()})}
+document.addEventListener("change",async e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains("famadd"))return;const v=t.value.trim().toLowerCase();if(!v)return;
+  const p=S.people.find(x=>!x.ignored&&(dispName(x).toLowerCase()===v||String(x.name||"").toLowerCase()===v));if(!p){toast("No one by that name.");return}t.value="";await famSet(p.id,"extended")});
+/* Family board: drag a card to another column (a long press on a phone) */
+(function(){let fp=null;const clear=()=>document.querySelectorAll(".famcol.over,[data-fp].dragging").forEach(x=>x.classList.remove("over","dragging"));
+  document.addEventListener("dragstart",e=>{const c=e.target.closest&&e.target.closest("[data-fp]");if(!c)return;fp=c.dataset.fp;try{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",fp)}catch(x){}c.classList.add("dragging")});
+  document.addEventListener("dragover",e=>{if(!fp)return;const c=e.target.closest&&e.target.closest("[data-famcol]");document.querySelectorAll(".famcol.over").forEach(x=>{if(x!==c)x.classList.remove("over")});if(!c)return;e.preventDefault();c.classList.add("over")});
+  document.addEventListener("drop",async e=>{if(!fp)return;const c=e.target.closest&&e.target.closest("[data-famcol]");if(!c)return;e.preventDefault();const id=fp;fp=null;clear();await famSet(id,c.dataset.famcol)});
+  document.addEventListener("dragend",()=>{fp=null;clear()})})();
 const tieSays=(t,viewer)=>tfirst(TI.other(t,viewer))+" is "+tfirst(viewer)+"’s "+TI.roleOf(t,viewer,today()).toLowerCase();
 function tieSugTitle(s){const A=tnm(s.a),B=tnm(s.b);
   if(s.kind==="tie")return s.type==="parent"?A+" is probably "+tfirst(s.b)+"’s parent":s.type==="sibling"?A+" and "+B+": siblings?":s.type==="spouse"?A+" and "+B+": married?":A+" and "+B+": family?";
@@ -4213,35 +4231,49 @@ function pageEvent(){
 }
 function personList(){
   const P=S.pf=S.pf||{area:"",q:"",sort:"name",mode:"list",group:""};
-  const GK={type:p=>ptList(p).join(" + ")||"Untyped",rel:p=>relList(p)[0]||"—",company:p=>p.company||"—",letter:p=>(lastName(p)[0]||"#").toUpperCase(),open:p=>personStats(p).open.length?"Has open tasks":"No open tasks"};
-  const gkeys=(a,gf)=>{const m=new Map();a.forEach(p=>{const k=gf(p);if(!m.has(k))m.set(k,[]);m.get(k).push(p)});return[...m].sort((x,y)=>x[0]==="—"?1:y[0]==="—"?-1:x[0].localeCompare(y[0]))};
-  let arr=S.people.filter(p=>!p.ignored&&(!P.ptype||(P.ptype==="_none"?!ptList(p).length:ptList(p).includes(P.ptype)))&&(!P.rel||relList(p).includes(P.rel))&&(!P.org||p.company===P.org)&&(!P.q||[p.name,p.rel,p.company,p.role,p.email].join(" ").toLowerCase().includes(P.q.toLowerCase())));
+  /* Family: immediate and extended, worked out from relationships (TI.familyTiers) unless the owner set it (p.fam) */
+  const FT=TI.familyTiers(S.people,tiesAll(),today()),fam=P.ptype==="_fam",FTL={immediate:"Immediate family",extended:"Extended family"};
+  const GK={type:p=>ptList(p).join(" + ")||"Untyped",rel:p=>relList(p)[0]||"—",company:p=>p.company||"—",letter:p=>(lastName(p)[0]||"#").toUpperCase(),open:p=>personStats(p).open.length?"Has open tasks":"No open tasks",family:p=>FTL[FT.get(p.id)]||"Not family"};
+  const rk=k=>k==="Immediate family"?-2:k==="Extended family"?-1:0;
+  const gkeys=(a,gf)=>{const m=new Map();a.forEach(p=>{const k=gf(p);if(!m.has(k))m.set(k,[]);m.get(k).push(p)});return[...m].sort((x,y)=>rk(x[0])-rk(y[0])||(x[0]==="—"?1:y[0]==="—"?-1:x[0].localeCompare(y[0])))};
+  const grp=P.group||(fam?"family":"");
+  let arr=S.people.filter(p=>!p.ignored&&(!P.ptype||(fam?FT.has(p.id)&&(!P.fam||P.mode==="board"||FT.get(p.id)===P.fam):P.ptype==="_none"?!ptList(p).length:ptList(p).includes(P.ptype)))&&(!P.rel||relList(p).includes(P.rel))&&(!P.org||p.company===P.org)&&(!P.q||[p.name,p.rel,p.company,p.role,p.email].join(" ").toLowerCase().includes(P.q.toLowerCase())));
   const n=p=>cntFor("person",p.id);
   const sorters={name:(a,b)=>lastName(a).localeCompare(lastName(b))||firstName(a).localeCompare(firstName(b)),type:(a,b)=>ptList(a).join().localeCompare(ptList(b).join())||a.name.localeCompare(b.name),items:(a,b)=>n(b)-n(a)||a.name.localeCompare(b.name),company:(a,b)=>(a.company||"~").localeCompare(b.company||"~")||a.name.localeCompare(b.name)};
   arr.sort(sorters[P.sort]||sorters.name);if(P.dir<0)arr.reverse();
-  const counts={Work:0,Personal:0,_none:0};S.people.forEach(p=>{const l=ptList(p);if(!l.length)counts._none++;l.forEach(a=>counts[a]++)});
+  const counts={Work:0,Personal:0,_none:0,_fam:FT.size};S.people.forEach(p=>{const l=ptList(p);if(!l.length)counts._none++;l.forEach(a=>counts[a]++)});
   const hidden=S.people.filter(p=>p.ignored).length;
   const tail=quietLine([["Not tracked",hidden,`data-go="data"`],["Archived",(S.arch_people||[]).length,`data-go="archived"`]]);
   S.pshown=arr.map(p=>p.id);const sel=pselOn()?S.psel.ids:null;
   let h=(sel?pselBar():"")+`<div class="row"><span class="mute lsub">${arr.length} of ${S.people.length-hidden} people</span><span class="sp"></span><button class="lnk" data-go="cleanup">Review People</button></div>
-  <div class="ctlp" data-vk="people"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><button class="pillsel ${P.ptype?"":"on"}" data-act="ptfilt" data-v="">All <span class="mute">${S.people.length-hidden}</span></button>${[["Work","💼 Work"],["Personal","🏠 Personal"],["_none","Untyped"]].filter(([v])=>counts[v]).map(([v,l])=>`<button class="pillsel ${P.ptype===v?"on":""}" data-act="ptfilt" data-v="${v}">${l} <span class="mute">${counts[v]}</span></button>`).join("")}</div></div><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="pq" data-q placeholder="Search people" value="${esc(P.q)}" style="width:190px"><select class="pillsel ${P.rel?"on":""}" data-act="pfsel" data-k="rel"><option value="">Relationship</option>${allRels().map(x=>`<option ${P.rel===x?"selected":""}>${esc(x)}</option>`).join("")}</select><select class="pillsel ${P.org?"on":""}" data-act="pfsel" data-k="org"><option value="">Organization</option>${[...new Set(S.people.map(p=>p.company).filter(Boolean))].sort().map(x=>`<option ${P.org===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["list","table","board"].map(m=>`<button class="${P.mode===m?"on":""}" data-act="pmode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
-   <span class="mute">Group</span><select data-act="pgroup">${[["","None"],["type","Type"],["rel","Relationship"],["company","Organization"],["letter","Last-name letter"],["open","Open tasks"]].map(([v,l])=>`<option value="${v}" ${(P.group||"")===v?"selected":""}>${l}</option>`).join("")}</select><span class="mute">Sort</span><select data-act="psort">${[["name","Last name"],["type","Type"],["items","Most mentioned"],["company","Organization"]].map(([v,l])=>`<option value="${v}" ${P.sort===v?"selected":""}>${l}</option>`).join("")}</select><button data-act="pdir">${P.dir<0?"↓":"↑"}</button><span class="sp"></span><span class="mute">${arr.length} of ${S.people.length}</span></div></div></div>`;
+  <div class="ctlp" data-vk="people"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><button class="pillsel ${P.ptype?"":"on"}" data-act="ptfilt" data-v="">All <span class="mute">${S.people.length-hidden}</span></button>${[["Work","💼 Work"],["Personal","🏠 Personal"],["_fam","👪 Family"],["_none","Untyped"]].filter(([v])=>counts[v]||v==="_fam").map(([v,l])=>`<button class="pillsel ${P.ptype===v?"on":""}" data-act="ptfilt" data-v="${v}">${l} <span class="mute">${counts[v]}</span></button>`).join("")}</div></div><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="pq" data-q placeholder="Search people" value="${esc(P.q)}" style="width:190px"><select class="pillsel ${P.rel?"on":""}" data-act="pfsel" data-k="rel"><option value="">Relationship</option>${allRels().map(x=>`<option ${P.rel===x?"selected":""}>${esc(x)}</option>`).join("")}</select><select class="pillsel ${P.org?"on":""}" data-act="pfsel" data-k="org"><option value="">Organization</option>${[...new Set(S.people.map(p=>p.company).filter(Boolean))].sort().map(x=>`<option ${P.org===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["list","table","board"].map(m=>`<button class="${P.mode===m?"on":""}" data-act="pmode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
+   <span class="mute">Group</span><select data-act="pgroup">${[["",fam?"Family":"None"],["type","Type"],...(fam?[]:[["family","Family"]]),["rel","Relationship"],["company","Organization"],["letter","Last-name letter"],["open","Open tasks"]].map(([v,l])=>`<option value="${v}" ${(P.group||"")===v?"selected":""}>${l}</option>`).join("")}</select><span class="mute">Sort</span><select data-act="psort">${[["name","Last name"],["type","Type"],["items","Most mentioned"],["company","Organization"]].map(([v,l])=>`<option value="${v}" ${P.sort===v?"selected":""}>${l}</option>`).join("")}</select><button data-act="pdir">${P.dir<0?"↓":"↑"}</button><span class="sp"></span><span class="mute">${arr.length} of ${S.people.length}</span></div></div></div>`;
+  if(fam){const all=S.people.filter(p=>FT.has(p.id)&&!p.ignored),nI=all.filter(p=>FT.get(p.id)==="immediate").length;
+    h+=`<div class="row famb">${P.mode==="board"?`<span class="mute dsm">Drag people between columns to say who is immediate and who is extended family.</span>`:`<div class="seg">${[["","All",all.length],["immediate","Immediate",nI],["extended","Extended",all.length-nI]].map(([v,l,c])=>`<button class="${(P.fam||"")===v?"on":""}" data-act="pfam" data-v="${v}">${l} <span class="mute">${c}</span></button>`).join("")}</div>`}<span class="sp"></span><input class="famadd" list="famadd" placeholder="Add to family…" aria-label="Add someone to your family"><datalist id="famadd">${S.people.filter(p=>!FT.has(p.id)&&!p.ignored&&!p.isSelf&&p.kind!=="group").map(p=>`<option value="${esc(dispName(p))}"></option>`).join("")}</datalist></div>`}
   const ms=mergeSuggest();
-  if(ms.length&&!P.q)h+=`<div class="panel"><h2>Possible duplicates <span class="c">${ms.length}</span></h2>${ms.map(dupHtml).join("")}</div>`;
-  if(!arr.length)return h+`<p class="mute">No one matches.</p>`+tail;
+  if(ms.length&&!P.q&&!fam)h+=`<div class="panel"><h2>Possible duplicates <span class="c">${ms.length}</span></h2>${ms.map(dupHtml).join("")}</div>`;
+  if(!arr.length&&!(fam&&P.mode==="board"))return h+`<p class="mute">${fam&&!P.q?"No family yet. Add relationships on people’s pages, or add someone above.":"No one matches."}</p>`+tail;
   const sub=p=>p.context?p.context:[p.rel,p.role,p.company].filter(Boolean).join(" · ");
   const info=p=>{const st=personStats(p);const bits=[];if(st.open.length)bits.push(st.open.length+" open");if(st.last)bits.push("last "+shortDate(st.last));if(st.open[0])bits.push("next: "+st.open[0].text.slice(0,40));return bits.join(" · ")};
   const lead=p=>sel?`<input type="checkbox" class="tsb" data-act="psel" ${sel[p.id]?"checked":""} aria-label="Select ${esc(dispName(p))}">`:"";
-  const card=p=>`<div class="pcard${sel?" pcrow selrow"+(sel[p.id]?" picked":""):""}" ${sel?`data-pid="${esc(p.id)}"`:`data-go="person:${esc(p.id)}"`}>${lead(p)}${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b> <span class="mute">${n(p)}</span>${p.kind==="group"?` <span class="chip mu">group</span>`:""}<div class="mute" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(sub(p))||"&nbsp;"}${p.areaGuess&&p.area!=="Unsorted"?" <span title='Area guessed from where they appear'>~</span>":""}</div><div class="x">${esc(info(p))}</div></div></div>`;
+  /* wide rows show where someone lives, their age, how they fit in the family and a way to reach them, so the row's right side
+     isn't empty (owner, 2026-12-06); a phone shows the town in the last line instead */
+  const facts=p=>{const pl=placeOfP(p),lf=lifeOf(p).replace(/^Born /,""),fr=famRole(p,FT),ct=p.email||p.phone||"";
+    const f=(l,v)=>v?`<div>${l?`<span class="pfl">${l}</span> `:""}${esc(v)}</div>`:"";
+    return[`<div class="pfx"><div>${f("Lives in",pl)}${f(p.died?"Lived":"Born",lf)}</div><div>${f("",fr)}${f("",ct)}</div></div>`,pl]};
+  const famSeg=p=>fam&&!sel&&P.mode!=="board"?`<span class="seg famseg" role="group" aria-label="Family">${[["immediate","Immediate"],["extended","Extended"]].map(([v,l])=>`<button class="${FT.get(p.id)===v?"on":""}" data-act="famset" data-p="${esc(p.id)}" data-v="${v}" aria-pressed="${FT.get(p.id)===v}">${l}</button>`).join("")}<button data-act="famset" data-p="${esc(p.id)}" data-v="none" title="Not family" aria-label="Not family">${ic("close")}</button></span>`:"";
+  const card=p=>{const[fx,pl]=facts(p),i=info(p);return`<div class="pcard${sel?" pcrow selrow"+(sel[p.id]?" picked":""):""}" ${sel?`data-pid="${esc(p.id)}"`:`data-go="person:${esc(p.id)}"`}${fam&&P.mode==="board"&&!sel?` draggable="true" data-fp="${esc(p.id)}"`:""}>${lead(p)}${pav(p)}<div class="pmain"><b>${esc(dispName(p))}</b> <span class="mute">${n(p)}</span>${p.kind==="group"?` <span class="chip mu">group</span>`:""}<div class="mute" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(sub(p))||"&nbsp;"}${p.areaGuess&&p.area!=="Unsorted"?" <span title='Area guessed from where they appear'>~</span>":""}</div><div class="x">${esc(i)}${pl?`<span class="pfm">${i?" · ":""}${esc(pl)}</span>`:""}</div></div>${fx}${famSeg(p)}</div>`};
+  if(P.mode==="board"&&fam){const col=(k,l,a,hint)=>`<div class="col famcol" data-famcol="${k}"><h3>${l} <span class="mute">${a.length}</span></h3>${a.map(card).join("")}<p class="mute dsm famhint">${hint}</p></div>`;
+    return h+`<div class="board">${col("immediate","Immediate family",arr.filter(p=>FT.get(p.id)==="immediate"),"Drop someone here to make them immediate family.")}${col("extended","Extended family",arr.filter(p=>FT.get(p.id)==="extended"),"Drop someone here to make them extended family.")}${col("none","Not family",[],"Drop someone here to take them out of your family.")}</div>`+tail}
   if(P.mode==="board"){const gf=GK[P.group||"type"];P.group=P.group||"type";return h+`<div class="board">${gkeys(arr,gf).map(([k,a])=>`<div class="col"><h3>${esc(k)} <span class="mute">${a.length}</span></h3>${a.map(card).join("")}</div>`).join("")}</div>`+tail}
-  if(P.mode==="table"){const row=p=>`<tr class="${sel?"pcrow selrow"+(sel[p.id]?" picked":""):""}" ${sel?`data-pid="${esc(p.id)}"`:`data-go="person:${esc(p.id)}"`} style="cursor:pointer"><td>${lead(p)}${avatar(p.name)} ${esc(dispName(p))}</td><td>${esc(ptList(p).join(" + "))}</td><td>${esc(p.rel||"")}</td><td>${esc(p.company||"")}${p.role?` <span class='mute'>· ${esc(p.role)}</span>`:""}</td><td>${esc(p.email||"")}</td><td>${personStats(p).open.length||""}</td><td>${personStats(p).n}</td></tr>`;
-    const body=P.group&&GK[P.group]?gkeys(arr,GK[P.group]).map(([k,a])=>`<tr><td class="bg2" colspan="8" ><b>${esc(k)}</b> <span class="mute">${a.length}</span></td></tr>`+a.map(row).join("")).join(""):arr.map(row).join("");
-    return h+`<div class="tw"><table><thead><tr><th>Name</th><th>Type</th><th>Relationship</th><th>Org · role</th><th>Email</th><th>Open</th><th>Items</th></tr></thead><tbody>${body}</tbody></table></div>`+tail}
-  if(P.group&&GK[P.group])return h+gkeys(arr,GK[P.group]).map(([k,a])=>`<div class="gt">${esc(k)} <span class="c">${a.length}</span></div>`+a.map(card).join("")).join("")+tail;
+  if(P.mode==="table"){const row=p=>`<tr class="${sel?"pcrow selrow"+(sel[p.id]?" picked":""):""}" ${sel?`data-pid="${esc(p.id)}"`:`data-go="person:${esc(p.id)}"`} style="cursor:pointer"><td>${lead(p)}${avatar(p.name)} ${esc(dispName(p))}</td><td>${esc(ptList(p).join(" + "))}</td><td>${esc(p.rel||"")}</td><td>${esc(p.company||"")}${p.role?` <span class='mute'>· ${esc(p.role)}</span>`:""}</td><td>${esc(placeOfP(p))}</td><td>${esc(p.email||"")}</td><td>${personStats(p).open.length||""}</td><td>${personStats(p).n}</td></tr>`;
+    const body=grp&&GK[grp]?gkeys(arr,GK[grp]).map(([k,a])=>`<tr><td class="bg2" colspan="8" ><b>${esc(k)}</b> <span class="mute">${a.length}</span></td></tr>`+a.map(row).join("")).join(""):arr.map(row).join("");
+    return h+`<div class="tw"><table><thead><tr><th>Name</th><th>Type</th><th>Relationship</th><th>Org · role</th><th>Lives in</th><th>Email</th><th>Open</th><th>Items</th></tr></thead><tbody>${body}</tbody></table></div>`+tail}
+  if(grp&&GK[grp])return h+gkeys(arr,GK[grp]).map(([k,a])=>`<div class="gt">${esc(k)} <span class="c">${a.length}</span></div>`+a.map(card).join("")).join("")+tail;
   return h+arr.map(card).join("")+tail;
 }
 function personHead(x){
-  const fl=[["How I know them",x.context],["Type",ptList(x).join(", ")],["Relationship",relList(x).join(", ")],[x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,"")],["Biography",x.bio&&x.bio.length>280&&!(S.bioOpen||{})[x.id]?x.bio.slice(0,260).replace(/\s+\S*$/,"")+"…":x.bio],["Organizations",orgHist(x)],["Lives in",personHome(x)],["Address",hhOfP(x.id)?"":x.address],["Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:""],["Phone",x.phone]];
+  const fl=[["How I know them",x.context],["Type",ptList(x).join(", ")],["Relationship",relList(x).join(", ")],["Family",{immediate:"Immediate family",extended:"Extended family"}[TI.familyTiers(S.people,tiesAll(),today()).get(x.id)]||""],[x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,"")],["Biography",x.bio&&x.bio.length>280&&!(S.bioOpen||{})[x.id]?x.bio.slice(0,260).replace(/\s+\S*$/,"")+"…":x.bio],["Organizations",orgHist(x)],["Lives in",personHome(x)],["Address",hhOfP(x.id)?"":x.address],["Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:""],["Phone",x.phone]];
   return`<div class="row" style="align-items:center"><span data-act="cropphoto" data-id="${esc(x.id)}" title="Click to crop or zoom" style="cursor:pointer">${pav(x,1)}</span><div style="flex:1"><b class="t-head" >${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div></div><button data-act="editent">Edit</button></div>
   <div class="panel"><div class="pf">${fl.filter(f=>f[1]).map(([l,v])=>`<span class="mute">${l}</span><span${l==="Biography"?' class="pbio"':""}>${l==="Email"||l==="Organizations"||l==="Lives in"?v:esc(v)}${l==="Biography"&&x.bio.length>280?` <button class="lnk" data-act="biomore" data-id="${esc(x.id)}">${(S.bioOpen||{})[x.id]?"Less":"More"}</button>`:""}</span>`).join("")}${(x.links||[]).length?`<span class="mute">Links</span><span>${x.links.map(l=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(linkLabel(l))}</a>`).join(" · ")}</span>`:""}${(x.akas||[]).length?`<span class="mute">Also appears as</span><span>${esc(x.akas.join(", "))}</span>`:""}<span class="mute">Tags</span><span>${personTagsRow(x)}</span></div></div>`+personFamily(x);
 }
@@ -4476,16 +4508,19 @@ async function reassignWhose(){
     upsertLocal("items",i);await save("items",i);n++}
   if(n){S._m=null;toast(n+" event"+(n>1?"s":"")+" re-assigned mine / others'")}
   return n}
+/* Every step is guarded, so a failing one can't stop the sweep before its time is saved (owner, 2026-12-06:
+   "the sweep always says one day"). While something else is busy, say so instead of doing nothing. */
 async function runSweep(){
-  if(S.busy)return;
-  const before=inboxNew().length;
-  await reassignWhose();
-  await setupDay(today());await setupDay(addDays(today(),1));
+  if(S.busy){toast("Still working on: "+S.busy.replace(/…$/,"")+". Sweep again when it's done.");return}
+  const before=inboxNew().length;S._sweepNotes=[];
+  try{await timeLimit(reassignWhose(),60000,"Mine / others'")}catch(e){S._sweepNotes.push("Mine / others' skipped")}
+  await setupDay(today(),1);await setupDay(addDays(today(),1),1);
   try{await resweepSpheres()}catch(e){}
   try{await proposeMerges()}catch(e){}
-  const n=Math.max(0,inboxNew().length-before);
-  S.lastSweep={at:Date.now(),n};try{await S.db.doc("meta/sweep").set(S.lastSweep)}catch(e){}
-  toast(n?n+" new in Inbox":"Sweep done. Nothing new.");render();
+  const n=Math.max(0,inboxNew().length-before),notes=[...new Set(S._sweepNotes)];S._sweepNotes=null;
+  S.lastSweep={at:Date.now(),n};let saved=true;try{await S.db.doc("meta/sweep").set(S.lastSweep)}catch(e){saved=false}
+  toast((n?n+" new in Inbox.":"Sweep done. Nothing new.")+(notes.length?" "+notes.join(" · "):"")+(saved?"":" (Couldn't save the sweep time.)"),notes.length?7000:undefined);render();
+  if(n)location.hash="#review";
 }
 async function inboxBulk(v){
   const ids=Object.keys(S.inboxSel||{}).filter(k=>S.inboxSel[k]&&S.props.some(p=>p.id===k&&isNew(p)));if(!ids.length)return;
@@ -5288,6 +5323,14 @@ document.addEventListener("click",async e=>{
     case"edtieadd":edSync();S.ed.d.ties.push({id:"",other:"",role:"Spouse",start:"",end:"",endWhy:"",sp:"year",ep:"year"});paintContent();{const r=[...document.querySelectorAll("#edform .edtie")].pop();if(r)r.querySelector("input").focus()}break;
     case"edtierm":edSync();S.ed.d.ties.splice(+el.dataset.i,1);paintContent();break;
     case"tiesug":await tieSugById(el.dataset.k,el.dataset.v);break;
+    case"odp":odToggle(el.closest(".odp"));break;
+    case"odpy":odPart(el.closest(".odp"),(y,m,d)=>[y+(+el.dataset.d),m,d]);break;
+    case"odpm":{const k=+el.dataset.m;odPart(el.closest(".odp"),(y,m,d)=>k===m?[y,0,0]:[y,k,d]);break}
+    case"odpd":{const k=+el.dataset.d;odPart(el.closest(".odp"),(y,m,d)=>k===d?[y,m,0]:[y,m,k]);break}
+    case"odpclr":odSet(el.closest(".odp"),"");break;
+    case"odpok":{const b=el.closest(".odp").querySelector(".odb");odClose();b.focus();break}
+    case"pfam":S.pf.fam=el.dataset.v;paintContent();break;
+    case"famset":e.stopPropagation();await famSet(el.dataset.p,el.dataset.v);break;
     case"biomore":{const o=S.bioOpen=S.bioOpen||{};o[el.dataset.id]=!o[el.dataset.id];paintContent();break}
     case"entarch":await edArchive();break;
     case"selfme":{const p=S.people.find(x=>x.id===S.arg);if(p){p.isSelf=!p.isSelf;upsertLocal("people",p);await save("people",p);toast(p.isSelf?"Marked as you: skipped in review and never tagged automatically.":"No longer marked as you.");render()}break}
@@ -5559,7 +5602,7 @@ const odPrec=v=>/^\d{4}-\d\d-\d\d$/.test(v||"")?"day":/^\d{4}-\d\d$/.test(v||"")
 const odVal=(v,p)=>{v=String(v||"").trim();return(p==="day"?/^\d{4}-\d\d-\d\d$/:p==="month"?/^\d{4}-\d\d$/:/^\d{4}$/).test(v)?v:""};
 function startEdit(kind,id){const c=kind==="person"?"people":kind==="org"?"orgs":"colls",x=S[c].find(a=>a.id===id);if(!x)return;S.panel=null;
   const sp=splitName(x.name);
-  const d=kind==="org"?{name:x.name||"",otype:x.type||"",note:x.note||""}:kind==="person"?{first:x.first!==undefined?x.first:sp.first,last:x.last!==undefined?x.last:sp.last,preferred:x.preferred||"",nick:x.nick||"",ptype:ptList(x).length?ptList(x):guessPtype(x),rels:relList(x),context:x.context||"",place:placeOfP(x),address:(hhOfP(x.id)||x).address||"",hh:(hhOfP(x.id)||{}).id||"",born:x.born||"",bornP:odPrec(x.born),died:x.died||"",diedP:odPrec(x.died),bio:x.bio||"",
+  const d=kind==="org"?{name:x.name||"",otype:x.type||"",note:x.note||""}:kind==="person"?{first:x.first!==undefined?x.first:sp.first,last:x.last!==undefined?x.last:sp.last,preferred:x.preferred||"",nick:x.nick||"",ptype:ptList(x).length?ptList(x):guessPtype(x),rels:relList(x),context:x.context||"",place:placeOfP(x),address:(hhOfP(x.id)||x).address||"",hh:(hhOfP(x.id)||{}).id||"",fam:x.fam||"",born:x.born||"",bornP:odPrec(x.born),died:x.died||"",diedP:odPrec(x.died),bio:x.bio||"",
       ties:tiesOfP(x.id).map(t=>({id:t.id,other:tnm(TI.other(t,x.id)),role:TI.roleKey(t,x.id),label:t.label||"",start:t.start||"",end:t.end||"",endWhy:t.endWhy||"",sp:odPrec(t.start),ep:odPrec(t.end)})),
       email:x.email||"",phone:x.phone||"",links:(x.links||[]).join(", "),orgs:orgsOf(x).map(e=>({...e,sp:odPrec(e.start),ep:odPrec(e.end)})),note:x.note||""}
     :{name:x.name||"",dynamic:!!x.dynamic,definition:x.definition||"",note:x.note||""};
@@ -5580,12 +5623,37 @@ function edSync(){const f=g("edform");if(!f||!S.ed)return;const d=S.ed.d;
   f.querySelectorAll("[data-ef]").forEach(e=>{d[e.dataset.ef]=e.type==="checkbox"?e.checked:e.value});
   const nt=g("ed_note");if(nt)d.note=nt.value;if(g("ed_type"))d.ptype=ptVals("ed_type");if(g("ed_rel"))d.rels=relVals("ed_rel");
   f.querySelectorAll(".edorg").forEach(r=>{const e=(d.orgs||[])[+r.dataset.i];if(!e)return;r.querySelectorAll("[data-of]").forEach(z=>{e[z.dataset.of]=z.value})});
-  f.querySelectorAll(".edtie").forEach(r=>{const e=(d.ties||[])[+r.dataset.i];if(!e)return;r.querySelectorAll("[data-tf]").forEach(z=>{e[z.dataset.tf]=z.value})})}
-function odInput(w,v,p){v=String(v||"");const lab=w==="start"?"Start":"End";
-  if(p==="day")return`<input type="date" data-of="${w}" aria-label="${lab}" value="${/^\d{4}-\d\d-\d\d$/.test(v)?v:""}">`;
-  if(p==="month")return`<input type="month" data-of="${w}" aria-label="${lab}" value="${/^\d{4}-\d\d/.test(v)?v.slice(0,7):""}">`;
-  return`<input type="number" class="edyr" data-of="${w}" aria-label="${lab}" min="1900" max="2100" placeholder="${w==="end"?"Now":"Year"}" value="${/^\d{4}/.test(v)?v.slice(0,4):""}">`}
-const odSel=(w,p)=>`<select data-of="${w}" data-edrep="1" title="How exact" aria-label="How exact">${[["day","Day"],["month","Month"],["year","Year"]].map(([k,l])=>`<option value="${k}" ${p===k?"selected":""}>${l}</option>`).join("")}</select>`;
+  f.querySelectorAll(".edtie").forEach(r=>{const e=(d.ties||[])[+r.dataset.i];if(!e)return;r.querySelectorAll("[data-tf]").forEach(z=>{e[z.dataset.tf]=z.value})});
+  /* how exact a date is follows from the date itself */
+  if("born" in d){d.bornP=odPrec(d.born);d.diedP=odPrec(d.died)}
+  [...(d.orgs||[]),...(d.ties||[])].forEach(e=>{e.sp=odPrec(e.start);e.ep=odPrec(e.end)})}
+/* a date in edit mode: a button showing it as text, which opens a small calendar. The year moves by one or ten (or is typed),
+   and a month and a day are optional, so a date holds only as much as is known: 1985, Mar 1985 or Mar 22, 1985 (owner,
+   2026-12-06). The value lives in a hidden input; how exact it is follows from the value (edSync). */
+function odInput(w,v){v=validOD(String(v||""));const lab=w==="start"?"Start":w==="end"?"End":"Date";
+  return`<span class="odp" data-w="${w}"><input type="hidden" data-of="${w}" value="${esc(v)}"><button type="button" class="odb" data-act="odp" aria-label="${lab}" aria-expanded="false">${odBtn(v,w)}</button></span>`}
+const odSel=()=>"";
+const odBtn=(v,w)=>v?esc(fmtOD(v)):`<span class="mute">${w==="end"?"Now":"Add a date"}</span>`;
+const ODM=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function odPanel(v,base){const[y,m,d]=(v||"").split("-").map(Number),yy=y||base,days=m?new Date(yy,m,0).getDate():0,first=m?new Date(yy,m-1,1).getDay():0;
+  const prec=!y?"Pick a year. A month and day are optional.":!m?"Just the year. Add a month if you know it.":!d?"Month and year. Add a day if you know it.":"Full date.";
+  return`<div class="odpy"><button type="button" data-act="odpy" data-d="-10" aria-label="Ten years earlier">«</button><button type="button" data-act="odpy" data-d="-1" aria-label="A year earlier">‹</button><input class="odpyi" type="number" inputmode="numeric" min="1000" max="2200" placeholder="${yy}" value="${y||""}" aria-label="Year"><button type="button" data-act="odpy" data-d="1" aria-label="A year later">›</button><button type="button" data-act="odpy" data-d="10" aria-label="Ten years later">»</button></div>
+  <div class="odpm">${ODM.map((l,i)=>`<button type="button" class="${m===i+1?"on":""}" data-act="odpm" data-m="${i+1}" aria-pressed="${m===i+1}">${l}</button>`).join("")}</div>
+  ${m?`<div class="odpd">${["S","M","T","W","T","F","S"].map(c=>`<span class="mute">${c}</span>`).join("")}${"<span></span>".repeat(first)}${Array.from({length:days},(_,i)=>`<button type="button" class="${d===i+1?"on":""}" data-act="odpd" data-d="${i+1}" aria-pressed="${d===i+1}">${i+1}</button>`).join("")}</div>`:""}
+  <div class="odpf"><span class="mute dsm">${prec}</span><span class="sp"></span>${v?`<button type="button" class="lnk" data-act="odpclr">Clear</button>`:""}<button type="button" data-act="odpok">Done</button></div>`}
+function odSet(w,v){w.querySelector("input[type=hidden]").value=v;w.querySelector(".odb").innerHTML=odBtn(v,w.dataset.w);const p=w.querySelector(".odpp");if(p)p.innerHTML=odPanel(v,+p.dataset.base)}
+function odClose(){document.querySelectorAll(".odpp").forEach(p=>{const w=p.closest(".odp");p.remove();if(w)w.querySelector(".odb").setAttribute("aria-expanded","false")})}
+function odToggle(w){const was=w.querySelector(".odpp");odClose();if(was)return;const v=w.querySelector("input[type=hidden]").value,p=document.createElement("div");
+  p.className="odpp";p.dataset.base=v?v.slice(0,4):String(new Date().getFullYear());p.innerHTML=odPanel(v,+p.dataset.base);w.appendChild(p);w.querySelector(".odb").setAttribute("aria-expanded","true");
+  if(!v&&matchMedia("(pointer:fine)").matches)p.querySelector(".odpyi").focus()}
+/* change one part of the date: f gets and returns [year, month, day] (0 for a part not set) */
+function odPart(w,f){const v=w.querySelector("input[type=hidden]").value,p=w.querySelector(".odpp"),base=+(p&&p.dataset.base)||new Date().getFullYear();
+  let[y,m,d]=(v||"").split("-").map(Number);[y,m,d]=f(y||base,m||0,d||0);y=Math.max(1000,Math.min(2200,y));if(m&&d)d=Math.min(d,new Date(y,m,0).getDate());
+  if(p)p.dataset.base=y;odSet(w,String(y)+(m?"-"+String(m).padStart(2,"0")+(d?"-"+String(d).padStart(2,"0"):""):""))}
+document.addEventListener("input",e=>{const t=e.target;if(!t.classList||!t.classList.contains("odpyi")||!/^\d{4}$/.test(t.value))return;const w=t.closest(".odp"),y=+t.value;
+  odPart(w,(_,m,d)=>[y,m,d]);const n=w.querySelector(".odpyi");if(n){n.focus();n.setSelectionRange&&n.type!=="number"&&n.setSelectionRange(4,4)}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.querySelector(".odpp")){e.preventDefault();e.stopImmediatePropagation();const b=document.querySelector(".odpp").closest(".odp").querySelector(".odb");odClose();b.focus()}},true);
+document.addEventListener("click",e=>{if(document.querySelector(".odpp")&&e.target.closest&&!e.target.closest(".odp"))odClose()},true);
 function edOrgRow(e,i){const nk="on"+(e.id||i),nOpen=e.notes||S.ed.open[nk];
   return`<div class="edorg" data-i="${i}"><div class="edo1"><input data-of="name" list="orglist" placeholder="Organization" aria-label="Organization" value="${esc(e.name||"")}"><input data-of="rel" list="orgrels" placeholder="Relationship" aria-label="Relationship to the organization" value="${esc(e.rel||"")}"><input data-of="role" placeholder="Title" aria-label="Title" value="${esc(e.role||"")}"></div>
   <div class="edo2"><span class="edod">${odInput("start",e.start,e.sp)}${odSel("sp",e.sp)}</span><span class="edod"><span class="mute">to</span>${odInput("end",e.end,e.ep)}${odSel("ep",e.ep)}</span>${nOpen?"":`<button type="button" class="lnk" data-act="edshow" data-k="${esc(nk)}">+ Note</button>`}</div>
@@ -5616,10 +5684,14 @@ function edForm(x){edSync();const{kind,d,open}=S.ed;
       +(shown("nick")?fld("nick","Other names",d.nick,"Nicknames, separated by commas","","Only helps the AI recognise this person in your writing."):"")
       +adds(["preferred","Preferred Name"],["nick","Other Names"]));
     h+=sec("About",`<div class="edf"><label>Type</label><div>${ptypeMulti("ed_type",d.ptype)}</div></div><div class="edf"><label>Relationship</label>${relMulti("ed_rel",d.rels)}</div>`
+      +(()=>{const auto=TI.familyTiers(S.people.map(p=>p.id===x.id?{...p,fam:""}:p),tiesAll(),today()).get(x.id);
+        return`<div class="edf"><label for="ed_fam">Family</label><select id="ed_fam" data-ef="fam"><option value="">Automatic: ${auto?auto+" family":"not family"}</option>${[["immediate","Immediate family"],["extended","Extended family"],["none","Not family"]].map(([v,l])=>`<option value="${v}" ${d.fam===v?"selected":""}>${l}</option>`).join("")}</select><div class="edhint">Worked out from relationships. Pick one to set it yourself.</div></div>`})()
       +`<div class="edf"><label for="ed_context">How I know them</label><textarea id="ed_context" data-ef="context" placeholder="Where you met, or what you share">${esc(d.context)}</textarea></div>`
       +(shown("born")||shown("died")?`<div class="ed2">${shown("born")?edOD("born","Born",d.born,d.bornP):""}${shown("died")?edOD("died","Died",d.died,d.diedP):""}</div>`:"")
       +(shown("bio")?`<div class="edf"><label for="ed_bio">Biography</label><textarea id="ed_bio" data-ef="bio" placeholder="Who they are: family background, work, life story">${esc(d.bio)}</textarea><div class="edhint">What you know about them, apart from how you know them.</div></div>`:"")
-      +adds(["born","Birthday"],["bio","Biography"],["died","Date of Death"]));
+      +(()=>{/* a date of death is rare outside family history, so it sits in a menu rather than beside Birthday (owner, 2026-12-06) */
+        const a=adds(["born","Birthday"],["bio","Biography"]),m=shown("died")?"":`<details class="edmenu"><summary class="lnk" aria-label="More fields">More</summary><div class="edmenu-l"><button type="button" class="lnk" data-act="edshow" data-k="died">Add Date of Death</button></div></details>`;
+        return m?(a?a.replace(/<\/div>$/,m+"</div>"):`<div class="edadd">${m}</div>`):a})());
     h+=sec("Family and Relationships",`${(d.ties||[]).map(edTieRow).join("")}<div class="edadd"><button type="button" class="lnk" data-act="edtieadd">+ Add Relationship</button></div><datalist id="tiepl">${S.people.filter(p=>p.id!==x.id&&!p.ignored&&p.kind!=="group").map(p=>`<option value="${esc(dispName(p))}"></option>`).join("")}</datalist>`);
     {const hs=hhAll(),cur=hs.find(z=>z.id===d.hh),mates=cur?cur.members.filter(id=>id!==x.id).map(tfirst):[];
     h+=sec("Home",`<div class="ed2"><div class="edf"><label for="ed_hh">Household</label><select id="ed_hh" data-ef="hh" data-edrep="1"><option value="">${esc(dispFirst(x)||"They")} lives on their own</option>${hs.filter(z=>z.members.some(id=>id!==x.id)||z.id===d.hh).map(z=>`<option value="${esc(z.id)}" ${z.id===d.hh?"selected":""}>${esc(hhName(z)+(z.place?" · "+z.place:""))}</option>`).join("")}<option value="new" ${d.hh==="new"?"selected":""}>Start a Household…</option></select></div>${fld("place","Lives in",d.place,"City or area")}</div>`
@@ -5647,7 +5719,7 @@ async function edDone(){if(!S.ed)return;edSync();const{kind,id,d}=S.ed,c=kind===
     const ents=[];for(const e of d.orgs||[]){const{sp,ep,...r}=e;const en={...r,name:String(r.name||"").trim(),rel:String(r.rel||"").trim(),role:String(r.role||"").trim(),notes:String(r.notes||"").trim(),start:odVal(r.start,sp),end:odVal(r.end,ep)};if(!en.name)continue;if(!en.id)en.id=uid("po");
       const oid=await ensureOrg(en.name);en.org=oid||null;if(oid)en.name=S.orgs.find(z=>z.id===oid).name;ents.push(en)}
     o.orgs=ents;syncCurrentOrg(o);
-    Object.assign(o,{born:odVal(d.born,d.bornP),died:odVal(d.died,d.diedP),bio:String(d.bio||"").trim()});["born","died","bio"].forEach(k=>{if(!o[k])delete o[k]});
+    Object.assign(o,{born:odVal(d.born,d.bornP),died:odVal(d.died,d.diedP),bio:String(d.bio||"").trim(),fam:d.fam||""});["born","died","bio","fam"].forEach(k=>{if(!o[k])delete o[k]});
     S.ed=null;upsertLocal(c,o);await save(c,o);await edSaveHome(o,d);await edSaveTies(o,d.ties||[]);render();toast("Saved.");return}
   else{const name=String(d.name||"").trim();if(!name){toast("A collection needs a name.");return}Object.assign(o,{name,dynamic:!!d.dynamic,definition:d.definition})}
   S.ed=null;upsertLocal(c,o);await save(c,o);render();toast("Saved.")}
@@ -6091,13 +6163,19 @@ async function fixSpheresOnce(){if(!S.ready||S.maint.sphereFixV>=2)return;const 
 /* a calendar named for another person ("Jen") holds their events, not mine */
 function calOwner(name){const k=normNm(name);if(!k)return null;const hit=S.people.filter(p=>!p.isSelf&&p.kind!=="group"&&[p.name,dispName(p),pFirst(p)].some(n=>normNm(n)===k));return hit.length===1?hit[0].id:null}
 /* ---------- set up a day ---------- */
-async function setupDay(d){
-  if(S.busy)return;S.busy=(V().some(i=>i.date===d)?"Reviewing ":"Setting up ")+d+"…";render();
+/* a step that never answers (a stalled connector call) must not leave the app "busy" for good: give up after ms */
+const timeLimit=(p,ms,what)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(what+" took too long")),ms))]);
+/* quiet (from the sweep): no toast and no jump to the Inbox; returns how many were added. S.busy is always cleared
+   (owner, 2026-12-06: "the sweep always says one day": a failed or stalled step left the sweep unfinished, so its time was never saved) */
+async function setupDay(d,quiet){
+  if(S.busy)return 0;S.busy=(V().some(i=>i.date===d)?"Reviewing ":"Setting up ")+d+"…";render();
+  try{return await setupDayRun(d,quiet)}finally{S.busy="";render()}}
+async function setupDayRun(d,quiet){
   let added=0;const existingTitles=V().filter(i=>i.date===d).map(i=>i.text);
   const rejected=S.props.filter(p=>p.status==='rejected'&&p.date===d&&p.item).map(p=>p.item.text);
   const pend=S.props.filter(p=>(p.status==="pending"||p.status==="snoozed")&&p.date===d&&p.item).map(p=>p.item.text);
   const note=[];
-  try{
+  try{await timeLimit((async()=>{
     if(!S.mcp)throw new Error("connectors off");
     const lt=await S.mcp.listTools();const srv=lt.servers.find(s=>/calendar/i.test(s.server));
     if(!srv)throw new Error("Google Calendar not connected");
@@ -6115,14 +6193,15 @@ async function setupDay(d){
           item:{kind:"event",text:title,time:t,sphere:gs?gs.sphere:DEFAULT_SPHERE,...(calOwner(c.summary)?{whose:"other",whoPerson:calOwner(c.summary),whoseAuto:false}:{})}});added++;
       }
     }
-  }catch(e){note.push("Calendars skipped ("+(e.code||e.message)+")")}
-  if(d===today()&&S.mcp){try{added+=await pullMail()}catch(e){if(e&&e.code&&e.code!=="server_not_connected")note.push("Mail skipped ("+(e.code||e.message)+")")}}
+  })(),90000,"Calendars")}catch(e){note.push("Calendars skipped ("+(e.code||e.message)+")")}
+  if(d===today()&&S.mcp){try{added+=await timeLimit(pullMail(),90000,"Mail")}catch(e){if(e&&e.code!=="server_not_connected")note.push("Mail skipped ("+(e.code||e.message)+")")}}
   {const od=V().filter(i=>isOpen(i)&&tday(i)<d).length;if(od&&d===today())note.push(od+" overdue task"+(od>1?"s are":" is")+" already on today's list; use ↪ to move them");}
-  added+=await proposeMerges(d);
+  try{added+=await proposeMerges(d)}catch(e){note.push("Duplicates skipped ("+(e.code||e.message)+")")}
   const md=d.slice(5);V().filter(i=>i.date&&i.date.slice(5)===md&&i.date<d&&i.kind!=="task").slice(0,3).forEach(i=>note.push("On this day "+i.date+": "+i.text.slice(0,50)));
-  S.busy="";render();
+  if(quiet){if(note.length)S._sweepNotes=(S._sweepNotes||[]).concat(note.filter(x=>/skipped/.test(x)));return added}
   toast((added?added+" new in Inbox. ":"Nothing new. ")+note.join(" · "),5000);
   if(added)location.hash="#review";
+  return added;
 }
 /* ---------- meeting transcripts and action items ---------- */
 const selfName=()=>{const p=(S.people||[]).find(x=>x.isSelf);return p?p.name:"Ian"};
