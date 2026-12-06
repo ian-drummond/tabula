@@ -30,6 +30,11 @@ describe("buildTimeline", () => {
     expect([r.upcoming, r.past, r.more]).toEqual([3, 2, 0]);
   });
 
+  it("gives each month heading the days it covers, so the page can put that month's photos under it", () => {
+    const r = buildTimeline([note("n1", "2025-03-02")], { today: T });
+    expect(r.rows.find((x) => x.type === "month")).toEqual({ type: "month", label: "Mar", from: "2025-03-01", to: "2025-03-31" });
+  });
+
   it("reads oldest first when asked, and keeps undated entries last", () => {
     const r = buildTimeline([note("a", "2020-01-05"), note("b", "2024-06-01"), note("x", "")], { today: T, order: "oldest" });
     expect(r.rows.map(label)).toEqual(["year:2020", "month:Jan", "a", "year:2024", "month:Jun", "b", "year:No date", "x"]);

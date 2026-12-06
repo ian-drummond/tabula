@@ -50,6 +50,22 @@ function nora(now: number): Data[] {
   return out;
 }
 
+/* Stand-in photos for the Month grid, the Year in days and the timeline strips: soft two-colour gradients as SVG data URLs.
+   Most are of Nora with a taken date; one has none and sits on the day of the dinner it is attached to. */
+function photos(now: number): Data[] {
+  const tones = [["#87b5d9", "#e8c48a"], ["#2f6f4f", "#a7c98a"], ["#d98a6b", "#5b3a5e"], ["#cfd9e0", "#6a7f8f"], ["#f2d17a", "#c0603a"], ["#3a5a8c", "#9fc0e6"]];
+  const svg = (k: number) => {
+    const [a, b] = tones[k % tones.length];
+    return "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><defs><linearGradient id="g" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="300" fill="url(#g)"/></svg>`);
+  };
+  const shot = (k: number, d: number, extra: Data = {}) => ({ id: "im" + k, data: svg(k), src: "Photos", name: "", desc: "", people: ["p4"], w: 400, h: 300, taken: day(d) + "T15:00:00", at: day(0) + "T08:00", created: now, ...extra });
+  return [
+    shot(1, -1), shot(2, -1), shot(3, -4), shot(4, -9), shot(5, -16), shot(6, -16), shot(7, -23), shot(8, -38), shot(9, -45), shot(10, -75), shot(11, -120),
+    { ...shot(12, 0), people: [], parent: "e1" },
+    { ...shot(13, 0), people: ["p1"], parent: "e5", taken: undefined, at: day(-2) + "T09:00" },
+  ];
+}
+
 function seed(): Record<string, Data[]> {
   const t = day(0), now = Date.now();
   const P = "🏠 Personal", G = "🎓 Gordon College", A = "🏕️ Asbury Grove";
@@ -101,13 +117,13 @@ function seed(): Record<string, Data[]> {
       { id: "k2", type: "quick", text: "Call the plumber about the kitchen tap on Monday", title: "Call the plumber", at: now - 600e3, proc: { status: "failed", at: now - 600e3, runs: 0, why: "the connection dropped" } },
     ],
     // two photos shared from the Photos app today (capture-in), waiting for the owner to say where they go
-    imgs: ["#7fb3d5", "#a9cf8f"].map((c, k): Data => ({ id: "im-sh" + k, data: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72"><rect width="96" height="72" fill="${c}"/></svg>`),
+    imgs: photos(now).concat(["#7fb3d5", "#a9cf8f"].map((c, k): Data => ({ id: "im-sh" + k, data: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72"><rect width="96" height="72" fill="${c}"/></svg>`),
       parent: "", src: "Shared from iPhone", name: "", desc: "", people: [], w: 96, h: 72, at: t + "T08:00", taken: t + "T07:4" + k, created: now, place: "ask", batch: "sh1" }))
       // an import from Apple Photos (capture-in with import: true): seven photos over two days, waiting in the Inbox's Photos to sort
       .concat(([[0, "09:40", "#e8b86d", 300], [0, "09:55", "#d98c5f", 420], [0, "10:05", "#c97b84", 380], [0, "13:20", "#8e9fd1", 250], [-1, "11:00", "#9fc5a8", 200], [-1, "16:30", "#b3a2d6", 260], [-1, "", "#cccccc", 900]] as [number, string, string, number][])
         .map(([d, hm, c, kb], k): Data => ({ id: "im-imp" + k, data: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72"><rect width="96" height="72" fill="${c}"/></svg>`),
           parent: "", src: "Shared from iPhone", name: "", desc: "", people: [], w: 96, h: 72, at: day(d) + "T20:00", created: now, place: "ask", imp: true, bytes: kb * 1000,
-          ...(hm ? { taken: day(d) + "T" + hm + ":00" } : { png: true }) }))),
+          ...(hm ? { taken: day(d) + "T" + hm + ":00" } : { png: true }) })))),
     orgs: [{ id: "o1", name: "Gordon College", type: "College", created: now }], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }],
   };
 }

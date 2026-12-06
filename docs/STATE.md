@@ -31,6 +31,14 @@ The one living status file. Rewrite at the end of every session that changes cod
   `src/inbound.ts` (tested). Checked in demo mode on an emulated iPhone 13: `/?capture=…` and a share-target link open a filled
   capture, a stand-in forwarded email was processed into the From your note card, the Data panel. Not checked: real Gmail (needs the
   Google functions deployed and Google connected), the Shortcut on a real iPhone, the Mac's Dock menu.
+- **Built 2026-12-06, newest (owner: a calendar that shows each day's activity and Day One's photo calendar; chose all three
+  proposals after calmer mockups; plan `docs/product/plan-day-calendar.md`):** **Month** opens as a grid: a day with photos shows its
+  photo, other days one small grey mark for how full they were, the main event in grey on a desktop; choosing a day shows its photos
+  and items under the grid; List | Grid in the header (List is the old log). **Year** leads with **Year in days**, one square per day
+  in three light accent shades, opening that day in Month. A **person's timeline** shows their photos under each week and month
+  heading. Logic in `src/dayActivity.ts` (tested); the demo now has stand-in photos. Checked in demo mode at 1440×1000 (light and
+  dark) and on an emulated iPhone 13: Month grid, choosing a day, List still works, Year in days and a click into Month, Nora's
+  timeline strips. Not checked: real photos and their taken dates (needs PR #112 for `taken`), Safari, a real phone, a year of real data.
 - **Built 2026-12-06 (owner: "Go" on the Documents leftovers from the app review):** a document's AI summary now shows as
   the row's one metadata line in every list (one line, ellipsis). The AI reading that names and summarizes a document also picks the
   owner's known people, existing tags and a sphere; anything new becomes one Inbox card for that document (Document chip, People, Tags,

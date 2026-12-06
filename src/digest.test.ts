@@ -56,6 +56,12 @@ describe("buildDigest", () => {
     expect(rows([ev("a", "2026-12-01", "Practice"), ev("b", "2026-12-03", "Practice")])).toEqual(["summary", "year:2026", "month:This week", "fold:run:Practice:2"]);
   });
 
+  it("gives week and month headings the days they cover, for the photos shown under them", () => {
+    const r = buildDigest([note("tw", "2026-12-02"), note("lw", "2026-11-24"), note("old", "2026-11-10")], { today: T }).rows;
+    const spans = r.filter((x) => x.type === "month").map((x) => [x.label, (x as { from?: string }).from, (x as { to?: string }).to]);
+    expect(spans).toEqual([["This week", "2026-11-29", "2026-12-05"], ["Last week", "2026-11-22", "2026-11-28"], ["Nov", "2026-11-01", "2026-11-31"]]);
+  });
+
   it("keeps four single things in an older month and counts the rest", () => {
     const es = [1, 2, 3, 4, 5, 6, 7].map((n) => note("n" + n, "2026-03-0" + n, "Thing " + "abcdefg"[n - 1]));
     expect(rows(es)).toEqual(["summary", "year:2026", "month:Mar", "n7", "n6", "n5", "n4", "fold:more::3"]);
