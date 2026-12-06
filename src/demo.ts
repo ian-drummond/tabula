@@ -244,9 +244,22 @@ export function installDemo() {
     }, limits: async () => ({ images: false }) });
   /* a stand-in for Gmail: one email forwarded to the owner's +capture address (src/inbound.ts); the regular pull finds nothing */
   const mcp = {
-    async listTools() { return { servers: [{ server: "Gmail" }] }; },
+    async listTools() { return { servers: [{ server: "Gmail" }, { server: "Google Calendar" }] }; },
     async describeTool() { return null; },
     async callTool(server: string, tool: string, input: Data) {
+      /* a stand-in Google Calendar for Set Up the Day (src/calMatch.ts): today's choir rehearsal under another title, the Case Sweeper
+         proposal's own event under another title, and one event that is really new; only the last should reach the Inbox */
+      if (server === "Google Calendar" && tool === "list_calendars") return { payload: { calendars: [{ id: "fam", summary: "Family" }] } };
+      if (server === "Google Calendar" && tool === "list_events") {
+        const d = String(input.startTime || "").slice(0, 10);
+        if (d !== day(0)) return { payload: { events: [] } };
+        const at = (h: string) => ({ dateTime: new Date(`${d}T${h}:00`).toISOString() });
+        return { payload: { events: [
+          { summary: "Me: Sing with the choir", status: "confirmed", start: at("19:00"), end: at("21:00"), htmlLink: "https://example.com/choir" },
+          { summary: "Gordon sweep meeting", status: "confirmed", start: at("16:00"), end: at("17:00"), htmlLink: "https://example.com/event" },
+          { summary: "Pick up the dry cleaning", status: "confirmed", start: at("17:00"), end: at("17:30"), htmlLink: "https://example.com/cleaning" },
+        ] } };
+      }
       if (server === "Gmail" && tool === "search_messages" && String(input.q || "").startsWith("deliveredto:"))
         return { payload: { messages: [{ id: "demo-fwd-1", threadId: "t1", from: "Owner", subject: "Fwd: Soccer schedule", date: "", snippet: "",
           body: "Add the Saturday game to my calendar.\n\n---------- Forwarded message ---------\nFrom: Coach Dana\nDate: Fri, Dec 4, 2026\nSubject: Soccer schedule\nTo: Parents\n\nThe game is Saturday at 10 at Pingree Field." }] } };
