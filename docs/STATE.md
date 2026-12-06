@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Redesigned 2026-12-06, newest (owner, on the From your note sheet: "I like the functionality but not the layout… not an Apple
+  design"):** the sheet is now laid out like an iOS sheet: Undo All · From your note · Done as a navigation bar, the note and its
+  status centred under it, one inset group per kind on the grouped grey background, rows with ✕ Skip and + Add round buttons (Undo once
+  added), a Messages-style field to revise, Accept All as the one full-width button only while something waits, and a Settings-style
+  group with Open Note, Process Again and For Next Time. Same functions; only `capCardHtml` and its CSS changed. Checked in demo mode
+  on an emulated iPhone 13 and at 1440×900 (pending and added states). Not checked: Safari on a real iPhone, a card with people and
+  event moves (built from the same row).
 - **Built 2026-12-06, newest (owner: "images and docs and anything else need tags and spheres"):** documents already had a sphere
   and tags (they are items); **images** now have them too. Each image has exactly one sphere: its own once picked, otherwise the
   sphere of the item it's attached to (else the default), so it follows its item until the owner chooses. The image page and the

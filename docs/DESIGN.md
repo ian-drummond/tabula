@@ -196,15 +196,19 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   Today: …" and Undo and Edit (Settings › Capture… "When I choose the type myself" turns this off). Email, meetings and imports go to the
   Inbox until confirmed unchanged a few times (learned per kind and source; edit, dismiss or Undo raises the bar).
 - **When the AI chooses the type** (Auto, and every long note), the result opens **From your note** (2026-12-04): events, tasks and
-  notes grouped, then **New people and organizations**. Each group is a block with a 3 px edge and a heading ("Events 2") in its kind's
-  colour, so the kinds tell apart at a glance (owner, 2026-12-05); rows carry the full-size kind tile, the title, then one line with the
-  details and the sphere at the left and the row's text links Add · Skip · Edit (Added · Undo once done) at the right. One
-  primary **Accept all** (**Done**, which closes the card, once nothing is left), **Decide later**, and **Undo all** once anything was added. A new person at an organization is one row
-  with **Add both**; spouses and children are offered like anyone else and Skip leaves no trace except removing the name from that
-  note's items. The footer's "For next time" pop-up sets how the AI is trusted (S.maint.capReview): **Ask me every time** (default),
+  notes grouped, then **New people and organizations**. It is laid out like an iOS sheet (owner, 2026-12-06: "looks clobbered
+  together, not an Apple design"): a navigation bar (**Undo All** at the left once anything was added, the title, **Done** at the
+  right; Done and dragging down both close it and say what still waits), the note's title and its processing status as a centred
+  subtitle, then one inset group per kind on the grouped background under a small grey heading with its count (the kind tiles carry
+  the colour; no coloured edges). A row is the kind tile, the title over one grey line (Added or Skipped, the details, the sphere as
+  a quiet pop-up), and at its trailing edge two round buttons, ✕ Skip and + Add (a ✓ for Move it or Cancel it; "Add both" for a person
+  at a new organization); once decided, Undo is the one trailing link. Tapping a pending title opens it in the Inbox to edit. Under
+  the groups: a Messages-style field to revise (mic inside, an accent ↑ to send), **Accept All** as the one full-width primary only
+  while something waits (**Process Now** when it isn't processed), then a Settings-style group: **Open Note**, **Process Again** and
+  **For Next Time** (a pop-up that sets how the AI is trusted, S.maint.capReview): **Ask me every time** (default),
   **Add single items for me** (a capture that gave exactly one thing and no new person), **Add what's certain for me** (confidence
   98% or more, no guessed due date, no new person). The card opens only when something is left to decide; otherwise the usual
-  Undo toast shows. After five Accept alls in a row without a Skip the footer asks "Tired of confirming?"
+  Undo toast shows. After five Accept alls in a row without a Skip a footnote under that group asks "Tired of confirming?"
 - The card also has **Tell me what to change…** (typed or dictated; Revise): the AI re-reads the note with the correction, replacing
   what is not yet added and leaving what you added alone. "The dentist moved to Tuesday" becomes a row **Move “Dentist” to Tue ·
   2:00 PM, was Thu** (Move it · Skip; cancellation reads Cancel it) that edits the existing event, keeps its old day in its history
@@ -226,7 +230,7 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   accent, then what it became ("2 events, 2 tasks, 1 note, 3 people") and "long note". A click opens the From your note card over the page; closing it
   returns to the list. Long notes captured before captures had their own record appear too, read-only, found from the Journal note
   and the items whose `parent` is that note; a click opens the note, and the counts cover events, tasks and notes only. The capture sheet's **History** link goes to this page.
-- **Processing status** (2026-12-05): every capture is listed, processed or not. A capture whose processing failed reads **Not processed** (in `--bad`) and the reason in words ("no connection", "the connection dropped", "it took too long", "the AI service was busy"), and counts under Waiting; one kept with Save Only reads "Not processed · saved only"; every other row starts **Processed** (in `--ok`), so each row says at a glance whether it was processed (owner, 2026-12-05). Rows show the capture's short descriptive title (the AI's, or the first short sentence until it has one), never a long first line. The From your note card has a status line under the source: "Processed Sat, Dec 5 at 3:42 PM" with text links **Process again** and **Open note**, or "Not processed. Processing didn't work (…) on … Your note is safe." with **Process now** as the primary button. Processing again reads the note as it is now and replaces only what isn't added yet. Any note's … menu has **Process This Note** (Process Again once processed). A failed capture's toast has **Try Again**. People and organizations found are kept on the capture record (`cap.found`) until decided.
+- **Processing status** (2026-12-05): every capture is listed, processed or not. A capture whose processing failed reads **Not processed** (in `--bad`) and the reason in words ("no connection", "the connection dropped", "it took too long", "the AI service was busy"), and counts under Waiting; one kept with Save Only reads "Not processed · saved only"; every other row starts **Processed** (in `--ok`), so each row says at a glance whether it was processed (owner, 2026-12-05). Rows show the capture's short descriptive title (the AI's, or the first short sentence until it has one), never a long first line. The From your note card has a status line under the source: "Processed Sat, Dec 5 at 3:42 PM" (Process Again and Open Note are rows in its last group), or "Not processed. Processing didn't work (…) on … Your note is safe." with **Process now** as the primary button. Processing again reads the note as it is now and replaces only what isn't added yet. Any note's … menu has **Process This Note** (Process Again once processed). A failed capture's toast has **Try Again**. People and organizations found are kept on the capture record (`cap.found`) until decided.
 - **Titles** (2026-12-05): every task, event and note made from a capture has a short descriptive title (2 to 8 words, at most 60 characters) and its full wording in the body; a long note on several topics is titled "Note about A, B and C". The sweep **Titles that hold the whole text** offers the same for older items.
 - "Journal" exists only as a collection. Never call a capture, entry, note or source a journal in the interface.
 

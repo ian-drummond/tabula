@@ -59,7 +59,8 @@ const ICON={
  ask:'<path d="M3 3h10a1.5 1.5 0 0 1 1.5 1.5v5.5a1.5 1.5 0 0 1-1.5 1.5H8.5l-3 2.5V11.5H3A1.5 1.5 0 0 1 1.5 10V4.5A1.5 1.5 0 0 1 3 3z"/>',
  chevd:'<path d="m4 6 4 4 4-4"/>',
  chevl:'<path d="M10 2.5 4.5 8l5.5 5.5"/>',
- mic:'<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.6a4.5 4.5 0 0 0 9 0M8 12.1v2.1"/>'
+ mic:'<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.6a4.5 4.5 0 0 0 9 0M8 12.1v2.1"/>',
+ up:'<path d="M8 13.5v-11M3.5 7 8 2.5 12.5 7"/>'
 };
 Object.assign(ICON,{clip:'<path d="M12.6 7.6 8 12.2a3.1 3.1 0 0 1-4.4-4.4l5-5a2.1 2.1 0 0 1 3 3l-5 5a1 1 0 0 1-1.5-1.4l4.4-4.4"/>',chain:'<path d="M6.8 9.2a2.3 2.3 0 0 0 3.2 0l2.4-2.4a2.3 2.3 0 0 0-3.2-3.2l-.8.8M9.2 6.8a2.3 2.3 0 0 0-3.2 0L3.6 9.2a2.3 2.3 0 0 0 3.2 3.2l.8-.8"/>'});
 Object.assign(ICON,{pin:'<path d="M6 2.5h4l-.6 4.2 2.1 2H4.5l2.1-2z"/><path d="M8 8.7v4.8"/>',search:'<circle cx="7" cy="7" r="4.3"/><path d="m10.3 10.3 3.2 3.2"/>',chev2:'<path d="m3.5 4 4 4-4 4M8.5 4l4 4-4 4"/>',edit:'<path d="M2.5 13.5l.7-3.1L10.9 2.7a1.6 1.6 0 0 1 2.3 2.3L5.6 12.8z"/><path d="M9.6 4l2.4 2.4"/>',migrate:'<path d="M3 12.5V9.5a3 3 0 0 1 3-3h7M10 3.5l3 3-3 3"/>',clock:'<circle cx="8" cy="8.5" r="5.3"/><path d="M8 5.8v2.9l1.9 1.2"/>',tag:'<path d="M2.5 3.2v4.1l6.2 6.2a1 1 0 0 0 1.4 0l3.4-3.4a1 1 0 0 0 0-1.4L7.3 2.5H3.2a.7.7 0 0 0-.7.7z"/><circle cx="5.4" cy="5.4" r="1"/>',selbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/>',swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',lock:'<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2 4h3.5M8.5 4H14M2 8h7.5M12.5 8H14M2 12h1.5M6.5 12H14"/><circle cx="7" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
@@ -5123,7 +5124,7 @@ document.addEventListener("click",async e=>{
 });
 /* ---------- modal ---------- */
 function closeDrawer(){const sd=document.getElementById("side");if(sd)sd.classList.remove("open");const sm=document.getElementById("smenu");if(sm)sm.classList.remove("open");S.smenuOpen=false}
-function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.onclick=null;b.onchange=null;b.onkeydown=null;b.classList.remove("capbox","askbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
+function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.onclick=null;b.onchange=null;b.onkeydown=null;b.classList.remove("capbox","askbox","ccbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
 function closeModal(){if(!document.getElementById("modal").classList.contains("on")&&S.panel){closePanel();return}if(S.capUi&&S.capUi.rec&&S.dict){try{S.dict.stop()}catch(_){}}if(S.capDraft){const d=S.capDraft;S.capDraft=null;const t=g("cap_t");if(t)d.text=t.value;if(String(d.text||"").trim())draftSave(d)}document.getElementById("modal").classList.remove("on");if(S.pvCancel){const f=S.pvCancel;S.pvCancel=null;f()}}
 document.getElementById("modal").addEventListener("mousedown",e=>{if(e.target.id==="modal")closeModal()});
 function sphereOpts(sel){return SPHERES.map(s=>`<option ${s===sel?"selected":""}>${esc(s)}</option>`).join("")}
@@ -6276,25 +6277,33 @@ function capCardHtml(cap){
   const ps=capProps(cap.id),F=capFound(cap),C=S.capCard||{},mode=capMode(),streak=(S.trust&&S.trust.cardOk)||0;
   const title=cap.title||String(cap.text||"").split("\n")[0].slice(0,80),when=cap.at?new Date(cap.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
   const lk=(a,id,t)=>`<button type="button" class="lnk" data-cc="${a}"${id!=null?` data-id="${esc(id)}"`:""}>${t}</button>`;
-  const stP=p=>p.status==="pending"?lk("add",p.id,"Add")+lk("skip",p.id,"Skip")+lk("edit",p.id,"Edit"):p.status==="accepted"?`<span class="cc-st">Added</span>`+lk("undo",p.id,"Undo"):`<span class="cc-st">${p.undone?"Removed":"Skipped"}</span>`;
+  /* a row's decision is two round icon buttons at its trailing edge, like iOS: ✕ skips, + adds (owner, 2026-12-06: "not an Apple
+     design"); once decided, the state is a word on the detail line and Undo is the one trailing link */
+  const cb=(a,id,icon,label,cls)=>`<button type="button" class="cc-cb ${cls}" data-cc="${a}"${id!=null?` data-id="${esc(id)}"`:""} aria-label="${label}" title="${label}">${ic(icon)}</button>`;
+  const decide=(a,id,addLabel)=>cb(a+"skip",id,"close","Skip","cc-no")+cb(a+"add",id,"plus",addLabel||"Add","cc-yes");
+  const stP=p=>p.status==="pending"?decide("",p.id):p.status==="accepted"?lk("undo",p.id,"Undo"):"";
+  const stWord=s=>s==="accepted"||s==="added"?`<span class="cc-ok">${ic("check")}Added</span>`:s==="rejected"||s==="skipped"?`<span class="cc-st">Skipped</span>`:s==="undone"?`<span class="cc-st">Removed</span>`:"";
   const detail=p=>{const it=p.item,k=it.kind||"note",b=[];
     if(k==="event"){b.push(shortDate(it.date));if(it.time)b.push(it.time)}
     else if(k==="task"){if(it.due)b.push("due "+rel(it.due)+(p.dueGuess?" (guessed)":""));if(it.list==="waiting")b.push("waiting on someone");else if(it.list==="someday")b.push("someday")}
     else if(it.date&&it.date!==cap.day)b.push(shortDate(it.date));
     (p.tagPeople||[]).slice(0,3).forEach(n=>b.push(n));return b.join(" · ")};
-  /* one row: kind tile, title, then the details and the row's own actions on one line (they wrap only when they must) */
-  const row=(tile,main,sub,acts)=>`<div class="cc-row"><span class="cc-t">${tile}</span><div class="cc-b"><div class="cc-x">${main}</div><div class="cc-ml">${sub?`<span class="cc-m">${sub}</span>`:""}<span class="cc-a">${acts}</span></div></div></div>`;
-  /* each kind is its own block, edged and headed in its kind colour, so an event never reads like a note at a glance (owner, 2026-12-05) */
-  const block=(k,label,n,rows)=>`<section class="cc-gb k-${k}"><div class="cc-g">${label}<span class="cc-n">${n}</span></div>${rows}</section>`;
-  const mv=capMoves(cap.id),stM=p=>p.status==="pending"?lk("add",p.id,p.cancel?"Cancel it":"Move it")+lk("skip",p.id,"Skip"):p.status==="accepted"?`<span class="cc-st">${p.cancel?"Cancelled":"Moved"}</span>`+lk("undo",p.id,"Undo"):`<span class="cc-st">${p.undone?"Put back":"Skipped"}</span>`;
-  const mvRow=p=>{const ev=S.items.find(i=>i.id===p.targetId),was=p.status==="accepted"&&p.prev?p.prev:ev;return row(kindTile("event"),esc(moveText(p)),was?esc("was "+shortDate(was.date)+(was.time?" · "+was.time:"")):"",stM(p))};
+  /* one row, iOS-style: kind tile, then the title over one grey detail line, then the decision at the trailing edge. A pending
+     item's title is a button that opens it in the Inbox to edit (the old Edit link). */
+  const row=(tile,main,sub,acts,o)=>{o=o||{};return`<div class="cc-row${o.off?" cc-off":""}"><span class="cc-t">${tile}</span><div class="cc-b">${o.edit?`<button type="button" class="cc-x" data-cc="edit" data-id="${esc(o.edit)}" title="Edit">${main}</button>`:`<div class="cc-x">${main}</div>`}${sub?`<div class="cc-m">${sub}</div>`:""}</div>${acts?`<div class="cc-a">${acts}</div>`:""}</div>`};
+  /* each kind is an inset group under a small heading with its count, like Settings; the tiles carry the kind's colour */
+  const block=(k,label,n,rows)=>`<section class="cc-sec k-${k}"><h4 class="cc-sh">${label}<span class="cc-n">${n}</span></h4><div class="cc-grp">${rows}</div></section>`;
+  const sub=(word,...bits)=>[word,...bits].filter(Boolean).join(`<span class="cc-dot"> · </span>`);
+  const mv=capMoves(cap.id),stM=p=>p.status==="pending"?cb("skip",p.id,"close","Skip","cc-no")+cb("add",p.id,"check",p.cancel?"Cancel it":"Move it","cc-yes"):p.status==="accepted"?lk("undo",p.id,"Undo"):"";
+  const mvWord=p=>p.status==="accepted"?`<span class="cc-ok">${ic("check")}${p.cancel?"Cancelled":"Moved"}</span>`:p.status==="pending"?"":`<span class="cc-st">${p.undone?"Put back":"Skipped"}</span>`;
+  const mvRow=p=>{const ev=S.items.find(i=>i.id===p.targetId),was=p.status==="accepted"&&p.prev?p.prev:ev;return row(kindTile("event"),esc(moveText(p)),sub(mvWord(p),was?esc("was "+shortDate(was.date)+(was.time?" · "+was.time:"")):""),stM(p),{off:p.status==="rejected"})};
   /* the sphere is read for each thing (no choice on the capture sheet) and can be changed here, like any other field */
   const sphSel=p=>{if(p.status==="rejected")return"";const it=p.status==="accepted"&&p.createdId&&itemById(p.createdId);return`<select class="sphsel cc-sph" data-cc-sph="${esc(p.id)}" aria-label="Sphere">${sphereOpts((it&&it.sphere)||p.item.sphere||DEFAULT_SPHERE)}</select>`};
-  const group=(label,k)=>{const a=ps.filter(p=>(p.item.kind||"note")===k),m=k==="event"?mv:[];return a.length||m.length?block(k,label,a.length+m.length,a.map(p=>row(kindTile(k),esc(p.item.text),[esc(detail(p)),sphSel(p)].filter(Boolean).join(" · "),stP(p))).join("")+m.map(mvRow).join("")):""};
+  const group=(label,k)=>{const a=ps.filter(p=>(p.item.kind||"note")===k),m=k==="event"?mv:[];return a.length||m.length?block(k,label,a.length+m.length,a.map(p=>row(kindTile(k),esc(p.item.text),sub(stWord(p.status==="rejected"&&p.undone?"undone":p.status),esc(detail(p)),sphSel(p)),stP(p),{edit:p.status==="pending"&&p.id,off:p.status==="rejected"})).join("")+m.map(mvRow).join("")):""};
   const orgPend=F.orgs.filter(o=>o.status==="pending"),orgOf=f=>f.org&&orgPend.find(o=>o.name.toLowerCase()===f.org.toLowerCase());
-  const stF=(i,kind,f,addLabel)=>f.status==="pending"?lk(kind+"add",i,addLabel||"Add")+lk(kind+"skip",i,"Skip"):f.status==="added"?`<span class="cc-st">Added</span>`:`<span class="cc-st">${f.status==="undone"?"Removed":"Skipped"}</span>`;
-  const people=F.people.map((f,i)=>{const o=orgOf(f),sub=[f.rel,f.org&&(f.org+(o?" (new organization)":"")),f.role,f.how].filter(Boolean).join(" · ");return row(`<span class="ktile k-person" aria-hidden="true">👤</span>`,esc(f.name),esc(sub),stF(i,"p",f,o?"Add both":"Add"))}).join("");
-  const orgs=F.orgs.map((f,i)=>({f,i})).filter(({f})=>f.status!=="pending"||!F.people.some(p=>p.status==="pending"&&p.org&&p.org.toLowerCase()===f.name.toLowerCase())).map(({f,i})=>row(`<span class="ktile k-org" aria-hidden="true">🏢</span>`,esc(f.name),esc([f.type,f.about].filter(Boolean).join(" · ")),stF(i,"o",f))).join("");
+  const stF=(i,kind,f,addLabel)=>f.status==="pending"?decide(kind,i,addLabel):"";
+  const people=F.people.map((f,i)=>{const o=orgOf(f),s=[f.rel,f.org&&(f.org+(o?" (new organization)":"")),f.role,f.how].filter(Boolean).join(" · ");return row(`<span class="ktile k-person" aria-hidden="true">👤</span>`,esc(f.name),sub(stWord(f.status),esc(s)),stF(i,"p",f,o?"Add both":"Add"),{off:f.status==="skipped"||f.status==="undone"})}).join("");
+  const orgs=F.orgs.map((f,i)=>({f,i})).filter(({f})=>f.status!=="pending"||!F.people.some(p=>p.status==="pending"&&p.org&&p.org.toLowerCase()===f.name.toLowerCase())).map(({f,i})=>row(`<span class="ktile k-org" aria-hidden="true">🏢</span>`,esc(f.name),sub(stWord(f.status),esc([f.type,f.about].filter(Boolean).join(" · "))),stF(i,"o",f),{off:f.status==="skipped"||f.status==="undone"})).join("");
   const nAcc=ps.filter(p=>p.status==="accepted").length+mv.filter(p=>p.status==="accepted").length+F.people.filter(f=>f.status==="added").length+F.orgs.filter(f=>f.status==="added").length;
   /* one pop-up, not three links in a row: the same choice in a line instead of three */
   const left=capPending(cap),modeLinks=`<select class="cc-modesel" data-cc-mode aria-label="For next time">${CAP_MODES.map(([v,l])=>`<option value="${v}"${mode===v?" selected":""}>${l}</option>`).join("")}</select>`;
@@ -6302,20 +6311,22 @@ function capCardHtml(cap){
   const pr=capProc(cap),busyP=S.capBusy===cap.id,unproc=pr.status!=="ok",note=capNoteOf(cap);
   const procTxt=busyP?"Processing…":pr.status==="failed"?`<span class="cl-bad">Not processed.</span> ${pr.why?"Processing didn’t work ("+esc(pr.why)+") on "+esc(capWhen(pr.at))+".":"Processing didn’t finish."}${note?" Your note is safe.":""}`
     :pr.status==="none"?"Saved without processing"+(pr.at?" on "+esc(capWhen(pr.at)):"")+".":"Processed "+esc(capWhen(pr.at||cap.at))+(pr.runs>1?" · processed "+pr.runs+" times":"")+".";
-  const procLine=`<div class="mute dsm cc-proc">${procTxt}${!unproc&&S.sample&&!busyP?" "+lk("again",null,"Process again"):""}${note?" "+lk("note",null,"Open note"):""}</div>`;
   const nudge=mode==="ask"&&streak>=5?`You’ve accepted the last ${streak} as read. Tired of confirming?`:mode==="single"&&streak>=8?`You’ve accepted the last ${streak} as read. Want it bolder?`:"";
-  return`<div class="row" style="gap:var(--s3);margin-bottom:var(--s2)"><h3 style="margin:0;flex:1">From your note</h3>${nAcc?lk("undoall",null,"Undo all"):""}<button type="button" class="lnk" data-cc="close" aria-label="Close">${ic("close")}</button></div>
-  <div class="mute dsm cc-src">${esc(title)}${when?" · "+esc(when):""}</div>
-  ${procLine}
-  <div class="cc-list">${group("Events","event")}${group("Tasks","task")}${group("Notes","note")}${people||orgs?block("person","New people and organizations",(people+orgs).split('class="cc-row"').length-1,people+orgs):""}${!ps.length&&!mv.length&&!people&&!orgs?`<p class="mute">${unproc?"Nothing yet. Process it to see the events, tasks and notes in it.":"Nothing new to pull out of this one."}</p>`:""}</div>
-  ${C.dup||(cap.result&&cap.result.dup)?`<div class="mute dsm">${C.dup||cap.result.dup} already there, skipped.</div>`:""}
-  ${S.sample&&!unproc?(()=>{const busy=S.capBusy===cap.id;return`<div class="row cc-fix"><input class="capfix" id="cc_fix" placeholder="${busy?"Reading it again…":"Tell me what to change, e.g. the dentist is Tuesday"}" ${busy?"disabled":""} autocomplete="off">${S.dict&&!busy?lk("mic",null,"Dictate"):""}<button type="button" data-cc="fix" ${busy?"disabled":""}>Revise</button></div>`})():""}
-  <div class="row cc-go">${unproc&&!left?`<button type="button" class="pri" data-cc="again" ${S.sample&&!busyP?"":"disabled"}>${busyP?"Processing…":"Process now"}</button>`:left?`<button type="button" class="pri" data-cc="all">Accept all${left>1?" "+left:""}</button>`+lk("later",null,"Decide later"):`<button type="button" class="pri" data-cc="close">Done</button>`}<span class="sp"></span></div>
-  <div class="cc-auto"><span class="mute dsm">${nudge?esc(nudge)+" ":"For next time: "}</span><span class="cc-modes">${modeLinks}</span></div>`}
+  const dup=C.dup||(cap.result&&cap.result.dup)||0,busy=S.capBusy===cap.id;
+  /* laid out like an iOS sheet (owner, 2026-12-06: "looks clobbered together, not an Apple design"): a navigation bar (Undo All ·
+     title · Done), the note and its status as a subtitle, inset groups per kind, a Messages-style field to revise, one full-width
+     primary only while something waits, then a Settings-style group for the note itself (Open Note, Process Again, For Next Time). */
+  return`<div class="cc-nav"><span class="cc-nl">${nAcc?lk("undoall",null,"Undo All"):""}</span><h3 class="cc-title">From your note</h3><span class="cc-nr"><button type="button" class="lnk cc-done" data-cc="close">Done</button></span></div>
+  <div class="cc-head"><div class="cc-src">${esc(title)}</div><div class="cc-proc">${procTxt}${dup?" "+dup+" already there, skipped.":""}</div></div>
+  <div class="cc-list">${group("Events","event")}${group("Tasks","task")}${group("Notes","note")}${people||orgs?block("person","New people and organizations",(people+orgs).split('class="cc-row').length-1,people+orgs):""}${!ps.length&&!mv.length&&!people&&!orgs?`<p class="cc-empty">${unproc?"Nothing yet. Process it to see the events, tasks and notes in it.":"Nothing new to pull out of this one."}</p>`:""}</div>
+  ${S.sample&&!unproc?`<div class="cc-fix"><div class="cc-fbox"><input class="capfix" id="cc_fix" placeholder="${busy?"Reading it again…":"Tell me what to change"}" ${busy?"disabled":""} autocomplete="off" aria-label="Tell me what to change, e.g. the dentist is Tuesday">${S.dict&&!busy?`<button type="button" class="cc-mic" data-cc="mic" aria-label="Dictate" title="Dictate">${ic("mic")}</button>`:""}</div><button type="button" class="cc-send" data-cc="fix" aria-label="Revise" title="Revise" ${busy?"disabled":""}>${ic("up")}</button></div>`:""}
+  ${unproc&&!left?`<div class="cc-go"><button type="button" class="pri" data-cc="again" ${S.sample&&!busyP?"":"disabled"}>${busyP?"Processing…":"Process Now"}</button></div>`:left?`<div class="cc-go"><button type="button" class="pri" data-cc="all">Accept All${left>1?" "+left:""}</button></div>`:""}
+  <div class="cc-grp cc-opts">${note?`<button type="button" class="cc-opt" data-cc="note"><span>Open Note</span>${ic("chev")}</button>`:""}${!unproc&&S.sample&&!busyP?`<button type="button" class="cc-opt cc-acc" data-cc="again"><span>Process Again</span></button>`:""}<label class="cc-opt"><span>For Next Time</span>${modeLinks}</label></div>
+  ${nudge?`<p class="cc-foot">${esc(nudge)}</p>`:""}`}
 function openCapCard(capId,o){
   o=o||{};const cap=(S.caps||[]).find(k=>k.id===capId);if(!cap)return;
   if(!S.capCard||S.capCard.id!==capId)S.capCard={id:capId,skipped:false,dup:o.dup||0};
-  openModal(capCardHtml(cap),true);g("mbox").onclick=capCardClick;
+  openModal(capCardHtml(cap),false);g("mbox").classList.add("ccbox");g("mbox").onclick=capCardClick;
   g("mbox").onchange=async e=>{const md=e.target.closest&&e.target.closest("[data-cc-mode]");if(md){const b={dataset:{cc:"mode",v:md.value}};return capCardClick({target:{closest:()=>b}})}
     const s=e.target.closest&&e.target.closest("[data-cc-sph]");if(!s)return;const p=S.props.find(x=>x.id===s.dataset.ccSph);if(!p||!p.item)return;
     p.item.sphere=s.value;p.item.sphereSet=true;await save("props",p);const it=p.createdId&&itemById(p.createdId);if(it){it.sphere=s.value;await saveItem(it)}};
