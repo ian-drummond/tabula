@@ -1528,7 +1528,10 @@ function taskGroups(tasks,days,range,doneList){
 /* one header bar for pages: a card of labelled rows (Show, Sweeps...), controls at the left, extras at the right */
 const pbar=rows=>`<div class="pbar">${rows.map(r=>`<div class="pbr"><span class="pbl">${esc(r.l)}</span><div class="pbc">${r.c||""}</div>${r.x?`<div class="pbx">${r.x}</div>`:""}</div>`).join("")}</div>`;
 function sweptAgo(){if(S.busy)return esc(S.busy);if(!S.lastSweep)return"Not swept yet";const m=Math.max(0,Math.round((Date.now()-S.lastSweep.at)/6e4));return"Swept "+(m<1?"just now":m<60?m+"m ago":m<1440?Math.round(m/60)+"h ago":Math.round(m/1440)+"d ago")+(S.lastSweep.n!=null?" · "+S.lastSweep.n+" new":"")}
-const sweepBtn=()=>`<button class="tbi" data-act="isweep" ${S.busy?"disabled":""} title="Sweep now: check calendars, mail and duplicates for new proposals" aria-label="Sweep now">${ic("refresh")}</button>`;
+/* turns orange when the last sweep is over a day old (replaces the old "Sweep" attention tile, owner 2026-12-06) */
+const sweepBtn=()=>{const due=!S.busy&&ATN.sweepDue(S.lastSweep&&S.lastSweep.at,Date.now());return`<button class="tbi${due?" due":""}" data-act="isweep" ${S.busy?"disabled":""} title="${due?"Sweep is due. ":""}Sweep now: check calendars, mail and duplicates for new proposals" aria-label="Sweep now">${ic("refresh")}</button>`};
+/* another device may have swept since this one loaded: re-read when the app comes back into view */
+document.addEventListener("visibilitychange",async()=>{if(document.hidden||!S.db)return;try{const sw=await S.db.doc("meta/sweep").get();const v=sw.exists?sw.data():null;if(v&&(!S.lastSweep||v.at>S.lastSweep.at)){S.lastSweep=v;render()}}catch(e){}});
 /* Today's stepper (docs/DESIGN.md › Page header bar): earlier or later by a day or by a week. It is not the toolbar's back and forward,
    which walk your history. In the week views one step is a week. A swipe across the page (phone), a trackpad swipe or ← → (desktop) are its twins (src/gestures.ts). */
 function dayStepper(range,cls,d,title){
