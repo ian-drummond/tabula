@@ -8,3 +8,7 @@ verify_jwt = false
 # An iPhone Shortcut cannot sign in; it carries a personal token (CAPTURE_TOKEN) instead.
 [functions.capture-in]
 verify_jwt = false
+
+# Push notifications: pg_cron and the service worker call it without a sign-in (see the function's header).
+[functions.push]
+verify_jwt = false

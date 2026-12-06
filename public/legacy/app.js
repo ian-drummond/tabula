@@ -565,7 +565,7 @@ function expHtml(it,o){
   const qlinks=(act,arr)=>`<div class="xq">${arr.map(([v,l,c])=>`<button type="button" data-act="${act}" data-id="${id}" data-v="${v}"${c?` class="${c}"`:""}>${l}</button>`).join("")}</div>`;
   /* optional fields (start, duration, repeat) show once they have a value, or when asked for */
   const opened=f=>!!(S.openF&&S.openF[it.id+":"+f]);
-  const showStart=!!it.start||opened("start"),showDur=!!durV||opened("dur"),showRep=!!it.recur||opened("rep");
+  const showStart=!!it.start||opened("start"),showDur=!!durV||opened("dur"),showRep=!!it.recur||opened("rep"),showRem=!!it.remindAt||opened("rem");
   const meetH=isEv?`<details class="xs xmeet" data-mid="${id}" ${mOpen?"open":""}><summary><span class="xt">Meeting summary</span><span class="mute dsm">${esc(mStat)}</span></summary><div class="xg">${meetingSec(it)}</div></details>`:"";if(o.meetOnly)return meetH;
   const ftH=`<div class="ft"><span>Originally logged ${esc(shortDate(carriedN(it)?it.history[0]:it.date))}${carriedN(it)?" · moved "+carriedN(it)+"× · now on "+esc(shortDate(it.date)):""}</span><span class="sp"></span>
     ${o.insp||o.panel?"":`${canMig?`<button data-act="mig" data-id="${id}">Migrate to…</button><button data-act="drop" data-id="${id}">Drop</button>`:""}<button class="warn" data-act="delitem" data-id="${id}">Archive</button><button data-act="collapse" data-id="${id}">Close</button>`}</div>`;
@@ -595,7 +595,8 @@ function expHtml(it,o){
       +(k==="task"?vrow("Due",it.due?`<span class="${late?"xlate":""}">${esc(dueText(it,true))}</span>${late?` <span class="mute dsm">Overdue</span>`:""}`:quiet("No due date")):"")
       +(k==="task"&&it.start?vrow("Starts",esc(longDate(it.start))+relD(it.start)):"")
       +(k==="task"&&durV?vrow("Duration",esc(DT.fmtMinutes(durV))):"")
-      +(k==="task"&&it.recur?vrow("Repeats",esc(it.recur[0].toUpperCase()+it.recur.slice(1))):"");
+      +(k==="task"&&it.recur?vrow("Repeats",esc(it.recur[0].toUpperCase()+it.recur.slice(1))):"")
+      +(k==="task"&&RMD()&&RMD().validRemind(it.remindAt)?vrow("Reminder",`${ic("bell")} ${esc(RMD().remindLabel(it.remindAt))}${it.remindAt<Date.now()?` <span class="mute dsm">Sent</span>`:""}`):"");
     /* Details */
     const stT=st==="done"?"Done"+(it.doneAt?` <span class="mute dsm">${esc(fmtDT(it.doneAt))}</span>`:""):st==="dropped"?"Dropped":esc(({next:"Next action",waiting:"Waiting for",someday:"Someday"})[listOf(it)]||"Open");
     const tagR=`<span class="ch"><i class="dot" style="background:${tintFor("sphere:"+sphereOfIt(it))}"></i>${esc(sphName(sphereOfIt(it)))}</span>${collsOfIt(it).map(c=>rch("coll:"+esc(c),cname(c))).join("")}${(()=>{const c=tagCat();return TG.tagsOf(it,c).filter(x=>{const t=c.byId.get(x);return t&&!t.legacy}).map(x=>rch("tag:"+esc(x),TG.pathOf(x,c,false))).join("")})()}`;
@@ -646,7 +647,8 @@ function expHtml(it,o){
     ${k==="task"&&showStart?(()=>{const t0=today(),bound=dpr?dpr.end:(it.due||""),sq=[["today","Today",t0],["tomorrow","Tomorrow",addDays(t0,1)],["nextmon","Next Mon",nextMon()]].filter(x=>!bound||x[2]<=bound).map(x=>[x[0],x[1]]);if(it.start)sq.push(["clear","Clear","mu"]);return row("Starts",`<div class="xdate"><input type="date" data-f="start" value="${esc(it.start||"")}" aria-label="Start date"></div>${qlinks("startbtn",sq)}<div class="mute dsm">Shows every day from here to the due day.</div>`)})():""}
     ${k==="task"&&showDur?row("Duration",`<span class="qb segq">${[15,30,60,90].map(n=>`<button data-act="setdur" data-id="${id}" data-v="${n}" class="${durV===n?"on":""}" title="${n} minutes">${DT.fmtMinutes(n)}</button>`).join("")}</span><div class="xdate"><input data-f="minutes" class="durin" placeholder="or 45, 1h30" aria-label="Duration" value="${durV&&![15,30,60,90].includes(durV)?esc(DT.fmtMinutes(durV)):""}"></div>${durV?qlinks("setdur",[["","Clear","mu"]]):""}`):""}
     ${k==="task"&&showRep?row("Repeats",`<select data-f="recur">${["","daily","weekly","monthly","yearly"].map(r=>`<option value="${r}" ${(it.recur||"")===r?"selected":""}>${r||"Doesn't repeat"}</option>`).join("")}</select>`):""}
-    ${k==="task"&&!(showStart&&showDur&&showRep)?`<div class="xr xadd"><span class="mute dsm">Add</span>${[[showStart,"start","Start date"],[showDur,"dur","Duration"],[showRep,"rep","Repeat"]].filter(x=>!x[0]).map(x=>`<button class="lnk" data-act="showf" data-id="${id}" data-f="${x[1]}">${x[2]}</button>`).join("")}</div>`:""}
+    ${k==="task"&&showRem&&RMD()?row("Reminder",`<div class="xdate"><input type="datetime-local" data-f="remindAt" aria-label="Remind me at" value="${esc(RMD().validRemind(it.remindAt)?RMD().toLocalInput(it.remindAt):"")}"></div>${qlinks("rembtn",RMD().quickPicks(Date.now(),it.due?tday(it):null).map(p=>[String(p.at),p.label]).concat(it.remindAt?[["","Clear","mu"]]:[]))}${S.notifyOn===false?`<div class="mute dsm">Notifications are off on this device: Settings › Notifications.</div>`:""}`):""}
+    ${k==="task"&&!(showStart&&showDur&&showRep&&showRem)?`<div class="xr xadd"><span class="mute dsm">Add</span>${[[showStart,"start","Start date"],[showDur,"dur","Duration"],[showRep,"rep","Repeat"],[showRem,"rem","Reminder"]].filter(x=>!x[0]).map(x=>`<button class="lnk" data-act="showf" data-id="${id}" data-f="${x[1]}">${x[2]}</button>`).join("")}</div>`:""}
    </div></div>
    <div class="xs"><div class="xt">Details</div><div class="xg">
     ${row("Tags",`<span class="chip tgchip" data-act="tgsph" data-id="${id}" role="button" tabindex="0" title="Change the sphere (one per item)"><i class="dot" style="background:${tintFor("sphere:"+sphereOfIt(it))}"></i>${esc(sphName(sphereOfIt(it)))}</span>${chs(collsOfIt(it),cname,"coll")}${(()=>{const c=tagCat();return TG.tagsOf(it,c).filter(x=>{const t=c.byId.get(x);return t&&!t.legacy}).map(x=>`<span class="ch" data-go="tag:${esc(x)}" style="cursor:pointer">${esc(TG.pathOf(x,c,false))}<b data-act="tgunfile" data-id="${id}" data-t="${esc(x)}" title="Remove this tag" aria-label="Remove ${esc(c.byId.get(x).name)}">×</b></span>`).join("")})()}<button class="lnk" data-act="tgadd" data-id="${id}">+ Tag…</button>`)}
@@ -849,6 +851,67 @@ function durMenu(it,el){closeDurMenu();const m=document.createElement("div");m.i
     if(n>0)it.minutes=n;else delete it.minutes;await saveItem(it);
     toastUndo(n>0?"Takes "+DT.fmtMinutes(n)+": "+String(it.text||"").slice(0,40):"No duration on "+String(it.text||"").slice(0,40),async()=>{if(was)it.minutes=was;else delete it.minutes;await saveItem(it)})})}
 function closeDurMenu(){const m=document.getElementById("durm");if(m)m.remove()}
+/* Reminders (owner, 2026-12-06: "could be used as a full-fledged Reminders app"). A task's `remindAt` is one moment in ms
+   (src/reminders.ts); the server sends it (supabase/functions/push) to every device with notifications on (src/notify.ts,
+   Settings › Notifications…). The row shows a quiet bell pill while a reminder is still to come; the pill, the row menu's Remind
+   Me… and the editor's Reminder row all open the same sheet. */
+ICON.bell='<path d="M4 11.5V7.3a4 4 0 0 1 8 0v4.2l1.2 1.3H2.8z"/><path d="M6.6 14.2a1.5 1.5 0 0 0 2.8 0"/>';
+const NT=()=>window.tabulaNotify||null,RMD=()=>NT()&&NT().reminders;
+function remPill(it){const R=RMD();if(!R||(it.kind||"task")!=="task"||!isOpen(it)||it.sensitive||!R.pending(it.remindAt))return"";const lab=R.remindLabel(it.remindAt);
+  return`<button type="button" class="dur rem" data-act="rempick" title="Reminder ${esc(lab)}. Click to change" aria-label="Reminder ${esc(lab)}. Change">${ic("bell")}${esc(R.remindShort(it.remindAt))}</button>`}
+async function setRemind(it,at,quiet){const R=RMD(),was=it.remindAt,nm=String(it.text||"").slice(0,40);
+  if(at)it.remindAt=at;else delete it.remindAt;await saveItem(it);paintContent();if(quiet)return;
+  const off=at&&S.notifyOn===false?" Turn on notifications in Settings › Notifications.":"";
+  toastUndo(at?"Reminder "+R.remindLabel(at)+": "+nm+"."+off:"No reminder on "+nm,async()=>{if(was)it.remindAt=was;else delete it.remindAt;await saveItem(it);paintContent()})}
+function openRemind(it){const R=RMD();if(!R||!it)return;blurActive();
+  const due=it.due?tday(it):null,picks=R.quickPicks(Date.now(),due),cur=R.validRemind(it.remindAt)?it.remindAt:null;
+  openModal(`<h3 style="margin-top:0">Reminder</h3><p class="mute dsm">${esc(it.text||"Untitled")}</p><div class="f">
+    <label for="rm_q">Remind me</label><select id="rm_q">${cur?`<option value="cur">${esc(R.remindLabel(cur))}</option>`:""}${picks.map(p=>`<option value="${p.at}">${esc(p.label)} · ${esc(R.remindShort(p.at))}</option>`).join("")}<option value="pick">Pick a Day and Time</option></select>
+    <label for="rm_at">Day and time</label><input type="datetime-local" id="rm_at" value="${esc(R.toLocalInput(cur||picks[0].at))}"></div>
+    ${S.notifyOn===false?`<p class="mute dsm">Notifications are off on this device. Turn them on in Settings › Notifications.</p>`:""}
+    <div class="row"><button id="rm_c">Cancel</button>${cur?`<button id="rm_x">No Reminder</button>`:""}<span class="sp"></span><button class="pri" id="rm_ok">Save</button></div>`);
+  g("rm_q").onchange=()=>{const v=g("rm_q").value;if(v==="pick"){g("rm_at").focus();return}g("rm_at").value=R.toLocalInput(v==="cur"?cur:+v)};
+  g("rm_at").oninput=()=>{g("rm_q").value="pick"};
+  g("rm_c").onclick=closeModal;if(g("rm_x"))g("rm_x").onclick=()=>{closeModal();setRemind(it,null)};
+  g("rm_ok").onclick=()=>{const at=R.fromLocalInput(g("rm_at").value);if(!at){toast("Pick a day and a time.");return}closeModal();setRemind(it,at)}}
+/* the app icon's badge: open tasks overdue or due today (src/notify.ts; off in Settings › Notifications) */
+function notifyBadge(){const N=NT();if(!N||!S.items)return;N.badgeFromDays(S.items.filter(i=>i.kind==="task"&&isOpen(i)&&i.due&&!i.archivedAt).map(tday),today())}
+function blurActive(){const a=document.activeElement;if(a&&a.blur&&a!==document.body)a.blur()}
+setTimeout(()=>{const N=NT();if(N&&N.enabled)N.enabled().then(v=>{S.notifyOn=v}).catch(()=>{})},2500);
+/* Settings › Notifications…: this device on or off, the morning review's time, the badge, a test, and every device that gets them */
+async function openNotifSettings(){const N=NT();if(!N){toast("Notifications aren't available here.");return}
+  const sup=N.support(),on=await N.enabled().catch(()=>false);S.notifyOn=on;
+  const mt=localStorage.getItem(N.MORNING_KEY)||"",et=localStorage.getItem(N.EVENING_KEY)||"",badgeOn=localStorage.getItem(N.BADGE_KEY)!=="off";
+  const devs=await N.devices().catch(()=>[]);
+  const why=sup.why==="ios-install"?"On an iPhone or iPad, notifications work once the app is on your Home Screen: in Safari tap Share, then Add to Home Screen, and open it from there."
+    :sup.why==="denied"?"Notifications are blocked for this app. Allow them in the browser's site settings (on a Mac) or in Settings › Notifications (on an iPhone), then come back."
+    :sup.why?"This browser can't show notifications. Chrome, Edge, Firefox and Safari can.":"";
+  const where=sup.ios?"Banners, the lock screen, Notification Center and sounds are set in the iPhone's Settings › Notifications › "+BR().name+"."
+    :"Banners, Notification Center and sounds are set in the Mac's System Settings › Notifications, under your browser (or the app, if you added it to the Dock).";
+  openModal(`<h3 style="margin-top:0">Notifications</h3>
+    <div class="f"><label><input type="checkbox" id="nt_on" ${on?"checked":""} ${sup.ok||on?"":"disabled"}> On this device</label></div>
+    <div class="f"><label><input type="checkbox" id="nt_m" ${mt?"checked":""}> Morning review</label><label for="nt_mt">Time</label><input type="time" id="nt_mt" value="${esc(mt||N.DEFAULT_MORNING)}"></div>
+    <div class="f"><label><input type="checkbox" id="nt_e" ${et?"checked":""}> Close the Day</label><label for="nt_et">Time</label><input type="time" id="nt_et" value="${esc(et||N.DEFAULT_EVENING)}"></div>
+    <div class="f"><label><input type="checkbox" id="nt_b" ${badgeOn?"checked":""}> Count on the app icon</label></div>
+    <p class="mute dsm">${esc(why||"Task reminders, the morning review and Close the Day arrive on every device turned on here, even when the app is closed.")} ${esc(where)} The app icon counts open tasks that are overdue or due today.</p>
+    ${devs.length?`<div class="f">${devs.map(d=>`<label>${esc(d.label)}${d.here?" (this one)":""}</label><button class="lnk" data-ntrm="${esc(d.endpoint)}">Remove</button>`).join("")}</div><p class="mute dsm">Devices with notifications on.</p>`:""}
+    <div class="row"><button id="nt_t" ${on?"":"disabled"}>Send a Test</button><span class="sp"></span><button class="pri" id="nt_ok">Done</button></div>`);
+  const busyOn=b=>{const x=g("nt_on");if(x)x.disabled=b};
+  g("nt_on").onchange=async()=>{const want=g("nt_on").checked;busyOn(true);
+    try{if(want){await N.enable();S.notifyOn=true;/* the first time: the morning review and Close the Day start on, at 7:30 AM and 8 PM (never set before on any device) */
+      const never=k=>localStorage.getItem(k)===null&&!(localStorage.getItem("bj_prefs_t")||"").includes(k);
+      if(never(N.MORNING_KEY))PREF.set(N.MORNING_KEY,N.DEFAULT_MORNING);if(never(N.EVENING_KEY))PREF.set(N.EVENING_KEY,N.DEFAULT_EVENING);toast("Notifications are on for this device.")}
+      else{await N.disable();S.notifyOn=false;toast("Notifications are off for this device.")}}
+    catch(e){g("nt_on").checked=!want;toast(e.message||"That didn't work.",7000)}
+    busyOn(false);if(document.getElementById("nt_on"))openNotifSettings()};
+  const putM=()=>{const v=g("nt_mt").value;PREF.set(N.MORNING_KEY,g("nt_m").checked&&v?v:null)};
+  g("nt_m").onchange=putM;g("nt_mt").onchange=()=>{if(g("nt_mt").value)g("nt_m").checked=true;putM()};
+  const putE=()=>{const v=g("nt_et").value;PREF.set(N.EVENING_KEY,g("nt_e").checked&&v?v:null)};
+  g("nt_e").onchange=putE;g("nt_et").onchange=()=>{if(g("nt_et").value)g("nt_e").checked=true;putE()};
+  g("nt_b").onchange=()=>{PREF.set(N.BADGE_KEY,g("nt_b").checked?null:"off");N.badgeFromDays([],"");notifyBadge()};
+  g("nt_t").onclick=async()=>{try{const n=await N.test();toast(n?"Sent. It should arrive in a few seconds.":"Nothing was sent: turn notifications on here first.")}catch(e){toast(e.message||"The test didn't go through.",7000)}};
+  g("nt_ok").onclick=closeModal;
+  g("mbox").querySelectorAll("[data-ntrm]").forEach(b=>b.onclick=async()=>{await N.removeDevice(b.dataset.ntrm).catch(()=>{});openNotifSettings()})}
 /* chip editing on rows: clicking a task's due chip or its list chip opens a small menu for just that field (the row itself
    still opens the full editor). Shares the duration picker's popover, so the same close rules apply. */
 function chipPop(el,html,onPick){closeDurMenu();const m=document.createElement("div");m.id="durm";m.className="selmenu";m.setAttribute("role","menu");
@@ -896,7 +959,7 @@ function itemRow(it,o){
   if(it.sensitive&&!(open&&S.reveal[it.id]))return maskRow(it,lead,acs0);
   const sr=tselOn()&&tselRowOk(it);
   return`<div class="it ${k==="task"?st:""}${S.sel===it.id?" sel":""}${sr?" selrow"+(S.tsel.ids[it.id]?" picked":""):""}" data-id="${esc(it.id)}"${!it.sensitive&&!o.noDrag&&!sr?DRAGA:""}>${sr?`<input type="checkbox" class="tsb" data-act="tsel" ${S.tsel.ids[it.id]?"checked":""} aria-label="Select this ${k==="task"?"task":k==="event"?"event":"note"}">`:lead}
-   <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">${ic("lock")}</span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${durPill(it)}${left}${car}${lbadge(it)}${onEv}${docChip(it)}</div>
+   <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">${ic("lock")}</span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${durPill(it)}${remPill(it)}${left}${car}${lbadge(it)}${onEv}${docChip(it)}</div>
     ${k==="document"&&it.doc&&it.doc.summary?`<div class="dt dsum" title="${esc(it.doc.summary)}">${esc(it.doc.summary)}</div>`:""}
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
@@ -1918,7 +1981,7 @@ function openRowMenu(id,x,y){
   const b=(a,l,cls,v)=>`<button data-rm="${a}"${v!=null?` data-v="${esc(v)}"`:""}${cls?` class="${cls}"`:""} role="menuitem">${l}</button>`;
   /* on a phone the menu is a sheet (a long press or a swipe's More opens it): it names the item and starts with Open */
   let h=L.length===1?`<div class="mhd mob" aria-hidden="true">${esc(it.text||"Untitled")}</div><button data-rm="open" class="mob" role="menuitem">Open</button><hr class="mob">`:"";
-  if(tasks&&open)h+=b("move","Move to Today",0,today())+b("move","Move to Tomorrow",0,addDays(today(),1))+b("move","Move to Next Week",0,addDays(weekStart(today()),7))+b("day","Pick a Day…")+`<hr>`
+  if(tasks&&open)h+=b("move","Move to Today",0,today())+b("move","Move to Tomorrow",0,addDays(today(),1))+b("move","Move to Next Week",0,addDays(weekStart(today()),7))+b("day","Pick a Day…")+(L.length===1?b("remind",it.remindAt&&RMD()&&RMD().pending(it.remindAt)?"Change Reminder…":"Remind Me…"):"")+`<hr>`
     +b(it.star?"unstar":"star",it.star?"Remove Priority":"Make Priority")+`<hr>`+b("list","Next Action",0,"next")+b("list","Waiting For",0,"waiting")+b("list","Someday",0,"someday")+`<hr>`;
   h+=b("tag","Add Tag…")+b("pin",L.every(i=>pinOf("item",i.id))?"Unpin from Sidebar":"Pin to Sidebar");
   const ks=JOINABLE.filter(k=>!L.every(i=>i.kind===k));
@@ -1939,6 +2002,7 @@ async function rowAct(L,k,v,x,y){const it=L[0];
   else if(k==="conv")await bulkOn(L,"convert",v);
   else if(k==="pin")await pinMany(L.map(i=>["item",i.id]));
   else if(k==="day")openBulkDay(L);
+  else if(k==="remind")openRemind(it);
   else if(k==="reopen"){for(const i of L)await reopenTask(i);paintContent()}
   else if(k==="tag"){if(L.length===1)openTagPick(it,x,y);else await bulkOn(L,"addcoll")}}
 document.addEventListener("contextmenu",e=>{const t=e.target;if(!t||!t.closest)return;
@@ -1965,7 +2029,7 @@ document.addEventListener("mousedown",e=>{if(window.matchMedia("(max-width:700px
 window.addEventListener("scroll",closeRowCtx,true);window.addEventListener("resize",closeRowCtx);
 /* header: back/forward enabled only when there is somewhere to go */
 function updHist(){try{const n=window.navigation;if(!n)return;const b=document.querySelector('#top [data-act="back"]'),f=document.querySelector('#top [data-act="fwd"]');if(b)b.disabled=!n.canGoBack;if(f)f.disabled=!n.canGoForward}catch(e){}}
-function paintTop(){paintTop0();updHist()}
+function paintTop(){paintTop0();updHist();notifyBadge()}
 try{if(window.navigation)navigation.addEventListener("currententrychange",updHist)}catch(e){}
 /* ---------- images field: drop, downsize, key image, thumbnails ---------- */
 const MAXIMG=12;
@@ -4730,12 +4794,13 @@ function navHtml(page){
       h+=sbViews().map(vrow).join("")+picked.map(id=>row(sbc.byId.get(id),0)+(sbc.children.get(id)||[]).map(k=>{const t=sbc.byId.get(k);return t&&!t.archived&&!picked.includes(k)?row(t,1):""}).join("")).join("");
       if(!S.views.length&&!picked.length)h+=`<p class="sbhint">${DRAGOK?"Drag anything here to pin it, or use ":"Use "}Pin to Sidebar in a … menu. + saves a search.</p>`}}
   if(page){const nb=(act,l)=>`<button class="navb" data-act="${act}">${l}</button>`;
-    return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("planset","Planning…")+nb("swipeset","Swipe Actions…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
+    return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("planset","Planning…")+nb("notifset","Notifications…")+nb("swipeset","Swipe Actions…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
       +lk("#data","","Data &amp; export")+lk("#archived","","Archived",archCount())+lk("#report","","Task report")+`</div>`}
   h+=`</div><div class="sfoot"><button class="sfb" data-act="smenu" aria-label="Settings" aria-expanded="${!!S.smenuOpen}">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu${S.smenuOpen?" open":""}" role="menu">
     <button data-act="theme" role="menuitem">Appearance…</button>
     <button data-act="capset" role="menuitem">Capture…</button>
     <button data-act="planset" role="menuitem">Planning…</button>
+    <button data-act="notifset" role="menuitem">Notifications…</button>
     <button data-act="swipeset" role="menuitem">Swipe Actions…</button>
     <button data-act="asstset" role="menuitem">Assistant…</button>
     ${window.tabulaAccount?`<button data-act="account" role="menuitem">Account…</button>`:""}
@@ -4992,6 +5057,7 @@ document.addEventListener("change",e=>{
     if(f==="datePrec"){it.datePrec=v==="day"?undefined:v;if(!it.datePrec)delete it.datePrec;else if(it.date)it.date=fuzzyNorm(v,it.date);delete it.dateText;saveItem(it);return}
     if(f==="dateApprox"){it.dateApprox=t.checked;if(!t.checked)delete it.dateApprox;delete it.dateText;saveItem(it);return}
     if(f==="date"&&isFuzzy(it)&&v){it.date=fuzzyNorm(it.datePrec,v);delete it.dateText;saveItem(it);return}
+    if(f==="remindAt"){const at=RMD()&&RMD().fromLocalInput(v);if(at)it.remindAt=at;else if(!v)delete it.remindAt;else return;saveItem(it);return}
     if(f==="loggedAt"){it.loggedAt=v?v+":00":null;if(v)it.logged=v.slice(0,10);saveItem(it);return}
     if(f==="summary")it.summaryAuto=false;
     it[f]=(f==="due"||f==="recur"||f==="end")?(v||null):f==="text"?(v.trim()||it.text):v;Promise.resolve(saveItem(it)).then(()=>{if(f==="detail"||f==="text")return autoTag(it)})}return}
@@ -5080,7 +5146,10 @@ document.addEventListener("click",async e=>{
   switch(act){
     case"chipdue":case"chiplist":e.stopPropagation();if(it&&it.kind==="task"){if(document.getElementById("durm"))closeDurMenu();else(act==="chipdue"?dueMenu:listMenu)(it,el)}break;
     case"durpick":e.stopPropagation();if(it){if(document.getElementById("durm"))closeDurMenu();else durMenu(it,el)}break;
+    case"rempick":e.stopPropagation();if(it)openRemind(it);break;
+    case"notifset":openNotifSettings();break;
     case"setdur":if(it){const v=el.dataset.v;if(+v>0)it.minutes=+v;else delete it.minutes;await saveItem(it)}break;
+    case"rembtn":if(it){const v=+el.dataset.v;await setRemind(it,v>0?v:null,true);if(S.sel)render()}break;
     case"duekind":if(it){const k=el.dataset.v,pr=DT.duePeriod(it),t=today();
       /* switching keeps the date: a day moves into its week or month; a period becomes a day inside it (today if it covers today) */
       if(k==="day"){setDue(it,"day",pr?(pr.kind==="day"?pr.start:(pr.start<=t&&t<=pr.end?t:pr.start)):null)}
@@ -5177,7 +5246,7 @@ document.addEventListener("click",async e=>{
       S.imgEdit=S.imgEdit||{};S.imgEdit[iid]=!S.imgEdit[iid];paintContent();break}
     case"tgedit":{const tid=el.dataset.id;const a0=document.activeElement;if(a0&&a0.blur&&a0!==document.body)a0.blur();
       S.tgEdit=S.tgEdit||{};S.tgEdit[tid]=!S.tgEdit[tid];paintContent();paintInsp(true);break}
-    case"showf":{const f=el.dataset.f;S.openF=S.openF||{};S.openF[el.dataset.id+":"+f]=true;paintContent();if(S.sel)render();setTimeout(()=>{const n=document.querySelector('.exp[data-xid="'+el.dataset.id+'"] '+({start:'input[data-f="start"]',dur:'input[data-f="minutes"]',rep:'select[data-f="recur"]'})[f]);if(n)n.focus()},50);break}
+    case"showf":{const f=el.dataset.f;S.openF=S.openF||{};S.openF[el.dataset.id+":"+f]=true;paintContent();if(S.sel)render();setTimeout(()=>{const n=document.querySelector('.exp[data-xid="'+el.dataset.id+'"] '+({start:'input[data-f="start"]',dur:'input[data-f="minutes"]',rep:'select[data-f="recur"]',rem:'input[data-f="remindAt"]'})[f]);if(n)n.focus()},50);break}
     case"startbtn":if(it){const v=el.dataset.v,t=today();if(v==="clear"){delete it.start;if(S.openF)delete S.openF[it.id+":start"]}else it.start=v==="today"?t:v==="tomorrow"?addDays(t,1):nextMon();await saveItem(it)}break;
     case"imgtgadd":case"imgtgsph":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(!m)break;const r=el.getBoundingClientRect();openImgTagPick(m,r.left,r.bottom+4,act==="imgtgsph");break}
     case"imgsugask":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m){toast("Looking for a sphere and tags…");if(!(await suggestImgTags(m)))toast("Nothing to suggest for this image.")}break}
@@ -5577,7 +5646,10 @@ async function addToItem(inp){
 async function spawnRecurring(it){
   const step={daily:1,weekly:7}[it.recur];let nd;const base=it.due||it.date;
   if(step)nd=addDays(base,step);else{const d=pd(base);if(it.recur==="monthly")d.setMonth(d.getMonth()+1);else d.setFullYear(d.getFullYear()+1);nd=ymd(d)}
-  const nx={...it,id:uid("i"),status:"open",date:nd,due:nd,created:Date.now(),doneAt:null,history:[]};await saveItem(nx);toast("Next occurrence on "+nd);return nx.id;
+  const nx={...it,id:uid("i"),status:"open",date:nd,due:nd,created:Date.now(),doneAt:null,history:[]};
+  /* a reminder moves with it, the same number of days on at the same clock time (never one already past) */
+  if(nx.remindAt){const r=new Date(nx.remindAt);r.setDate(r.getDate()+Math.round((pd(nd)-pd(base))/864e5));if(r.getTime()>Date.now())nx.remindAt=r.getTime();else delete nx.remindAt}
+  await saveItem(nx);toast("Next occurrence on "+nd);return nx.id;
 }
 function openMigrate(it){
   openModal(`<h3 style="margin-top:0">Migrate task</h3><p>${esc(it.text)}</p><p class="mute">The task is rescheduled to the new day. It is not copied, so it only ever appears on its latest day.</p><div class="f"><label>To day</label><input type="date" id="m_d" value="${addDays(today(),1)}"></div>

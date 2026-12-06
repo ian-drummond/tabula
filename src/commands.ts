@@ -20,6 +20,7 @@ import { normDue, periodLabel, fmtMinutes } from "./dates";
 import { builtins, cleanSpec, lensOfRecord, type Lens, type PageKind } from "./lens";
 import { DONE_KEY, DONE_MODES, doneModeOf } from "./doneTasks";
 import { setPref } from "./prefs";
+import { fromLocalInput, remindLabel } from "./reminders";
 import { roleOf, fromRole, spanText, placeOf, householdOf, ROLES, END_WHY, parseOD, type Tie } from "./ties";
 import { keyDatesOf, upcoming, isKeyOD, mergeOD } from "./keyDates";
 export type Kind = "read" | "navigate" | "change" | "risky";
@@ -45,7 +46,7 @@ export function brief(app: Bridge, it: any) {
   const c = (id: string) => (S.colls.find((x: any) => x.id === id) || {}).name;
   const o: Record<string, unknown> = { id: it.id, kind: it.kind, title: String(it.text || "").slice(0, 200), date: it.kind === "task" ? app.tday(it) : it.date };
   if (it.time) o.time = it.time;
-  if (it.kind === "task") { o.status = it.status || "open"; o.list = app.listOf(it); if (it.star) o.priority = true; if (app.isOpen(it) && app.tday(it) < app.today()) o.overdue = true; const n = app.carriedN(it); if (n) o.moved = n; }
+  if (it.kind === "task") { o.status = it.status || "open"; o.list = app.listOf(it); if (it.star) o.priority = true; if (app.isOpen(it) && app.tday(it) < app.today()) o.overdue = true; const n = app.carriedN(it); if (n) o.moved = n; if (it.remindAt) o.reminder = remindLabel(it.remindAt); }
   if (it.sphere) o.sphere = app.sphName(it.sphere);
   const ppl = (it.people || []).map(p).filter(Boolean); if (ppl.length) o.people = ppl;
   const cs = (it.colls || []).map(c).filter(Boolean); if (cs.length) o.collections = cs;
@@ -497,6 +498,22 @@ export const COMMANDS: Command[] = [
       if (m > 0 && m <= 1440) it.minutes = m; else delete it.minutes;
       await app.saveItem(it);
       return { summary: it.minutes ? label(it) + " takes " + fmtMinutes(it.minutes) : "No duration on " + label(it) };
+    },
+  },
+  {
+    id: "set_reminder", title: "Remind me about a task", kind: "change",
+    description: "Set when to be reminded about a task: a notification at that moment on every device with notifications on (Settings › Notifications). Leave at out to remove the reminder.",
+    input: { type: "object", properties: { id: str("Task id."), at: str("Local day and time as YYYY-MM-DDTHH:MM, e.g. 2026-12-09T15:00. Omit to remove.") }, required: ["id"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) {
+      const it = needTask(app, a.id);
+      if (a.at) {
+        const at = fromLocalInput(String(a.at));
+        if (!at) throw new Error("Give the time as YYYY-MM-DDTHH:MM");
+        it.remindAt = at;
+      } else delete it.remindAt;
+      await app.saveItem(it);
+      return { summary: it.remindAt ? "Reminder " + remindLabel(it.remindAt) + ": " + label(it) : "No reminder on " + label(it) };
     },
   },
   {

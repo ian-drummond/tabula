@@ -40,7 +40,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Kind emoji leftovers (2026-12-04): the sidebar and task rows keep line icons and the check circle on purpose; kind tiles in the search results, the Week and Year pages and the Timeline layout.
 - Style review of the rest of the app against the new "Icons over buttons" rule (Images and the person page still have labelled buttons; Collections done 2026-12-02; some pages still use emoji such as the people-type pills).
 - Desktop Mac look: check it in Safari.
-- Phone: the Inbox's quick fields as a proper half sheet; Notes and the note editor on a phone; spoken replies (owner said maybe later); reminders and notifications (needs the installed app).
+- Phone: the Inbox's quick fields as a proper half sheet; Notes and the note editor on a phone; spoken replies (owner said maybe later).
 - Fuzzy dates in more places: daily log pages and filters still treat an approximate date as its middle day; sorting by exact time ignores them.
 - People as a story over time (see section 8 of `docs/product/smart-capture-and-sweeps.md`): the interview is just a journal note that is read and linked; show derived items on the original note's page; Find more for Gmail mentions.
 - Person timeline leftovers (`docs/product/plan-person-timeline.md`): sticky year headings (they would sit under the sticky top bar), a capture row that folds the items made from it.
@@ -65,10 +65,11 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Leftovers from the work-tracker ideas (2026-12-02): attention tiles in the Timeline and By Sphere layouts; Export This View on a phone and on the Tags
   page; due periods in the AI's capture output and in exports; the priority advice should count by `tday()` (due periods);
   Timeline shows a week-long task on its last day only.
+- Phone app Option B (Capacitor) if share sheet or biometric lock are wanted (notifications work as a web app since 2026-12-06).
+- Reminders, next steps: reminders on events (minutes before), reading "remind me at 3pm" in quick add and captures, Snooze lengths other than an hour.
 - Moving `public/legacy/app.js` into typed modules in `src/`, each piece with a test first. Started 2026-12-06 (event times,
   basics, rough dates, `parseWhen`, name checks, list rules, capture kind); next: `fieldVals`/`sortItems` and `findPeople` with their
   state passed in.
-- Phone app Option B (Capacitor) if notifications, share sheet or biometric lock are wanted.
 - CHANGELOG.md.
 
 ## 4. Open questions for the owner

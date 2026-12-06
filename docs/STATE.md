@@ -2,6 +2,22 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Built 2026-12-06, newest (owner: "could be used as a full-fledged Reminders app… notifications on mobile… badges… lock screen…
+  and also on the web desktop version"; then a daily morning-review notification "and what time would you like to be notified",
+  and an evening Close the Day one):** **push notifications.** Settings › **Notifications…** turns them on per device, sets the
+  **Morning review** (default 7:30 AM) and **Close the Day** (default 8 PM) times (synced), the **count on the app icon** (open
+  tasks overdue or due today), sends a test and lists every device. A task can have a **reminder** (`remindAt`, one moment in ms):
+  Remind Me… in the row menu (and the phone's hold sheet), a Reminder row in the editor (In 1 Hour, This Evening, Tomorrow Morning,
+  Due Day Morning, or any day and time), a quiet bell pill on the row, a Reminder line in the details, and `set_reminder` for the
+  Assistant. A reminder notification has Done and Snooze 1 Hour on a Mac (iPhone shows no buttons); Done on a repeating task opens
+  the app to complete it there. Morning and evening taps open `/?open=morning-review` and `/?open=close-the-day` (the morning review
+  thread's pages, `window.tabulaMorning`). Server: `supabase/functions/push` (VAPID keys made on its first run and kept in
+  `push_config`, no secrets to add), called every minute by pg_cron; tables `push_subs`, `push_sent`, `push_config` (migration
+  `20261206200000_push.sql`). Checked: tests for the timing, badge, keys and signed buttons; the encryption decrypted by an
+  independent library (http_ece) with the VAPID signature verified; the service worker's push and button handling run against
+  stand-ins; demo mode at 1280×900 and on an emulated iPhone 13 (row menu, sheet, pill, details, editor, Settings). Not checked:
+  real Apple or Google push delivery, a real iPhone. **Owner steps:** run Actions › Database migrations › `apply` once (functions
+  deploy on merge); then on the iPhone open the app from the Home Screen and turn it on in Settings › Notifications.
 - **Built 2026-12-06, newest (owner: a morning review that is "basically the sweep for the day… more curated… like the bullet
   journal set up for the day", with priorities, intentions and prompts to reflect on recent things; mockups approved; plan
   `docs/product/plan-morning-review.md`):** **Start the Day** (`#morning`, `src/morning.ts`): runs the sweep when opened (if over two

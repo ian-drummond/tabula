@@ -52,6 +52,8 @@ import * as personDupes from "./personDupes";
 import * as morning from "./morning";
 import * as keyDates from "./keyDates";
 import { installGestures } from "./gestures";
+import * as notify from "./notify";
+import * as reminders from "./reminders";
 import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
@@ -120,6 +122,10 @@ morning.takeOpenParam();
 (window as unknown as { tabulaUpdates: unknown }).tabulaUpdates = updates;
 // birthdays, anniversaries and other key dates on people, and the upcoming ones Today shows (src/keyDates.ts)
 (window as unknown as { tabulaKeyDates: unknown }).tabulaKeyDates = keyDates;
+
+// notifications on this device, the app icon's badge and task reminders (src/notify.ts, src/reminders.ts, supabase/functions/push)
+(window as unknown as { tabulaNotify: unknown }).tabulaNotify = { ...notify, reminders };
+notify.install();
 
 // sheets close by dragging down, the left edge goes back, Today, Month and Year swipe (src/gestures.ts)
 installGestures();
