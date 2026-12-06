@@ -112,6 +112,9 @@ function seed(): Record<string, Data[]> {
       { id: "p10", name: "Ellen Rivera", first: "Ellen", last: "Rivera", area: "Friends" },
       { id: "p11", name: "Ruth Ames", first: "Ruth", last: "Ames", area: "Family", born: "1946", died: "2019-11" },
       { id: "p12", name: "Walt Ames", first: "Walt", last: "Ames", area: "Family", born: "1944" },
+      // two Possible duplicates on People: the same full name entered twice, and a lone first name
+      { id: "p13", name: "Priya Shah", first: "Priya", last: "Shah", email: "priya.shah@example.com", place: "Beverly" },
+      { id: "p14", name: "Dan", first: "Dan", rel: "friend" },
     ],
     ties: [
       { id: "ti1", a: "p7", b: "p8", type: "spouse", start: "2009-06" }, // a note can tell the app they divorced

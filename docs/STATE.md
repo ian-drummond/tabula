@@ -2,6 +2,12 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Built 2026-12-06, newest (owner: "provide context/rationale/additional info for merges. but nicely formatted."):** each entry under
+  People › Possible duplicates now says why it matched (same full name, or a lone first name with one full-name match), which record
+  is kept and why, shows both records side by side (only rows either has), flags a differing email, phone, birthday or organization
+  in orange with a "Check first" line, and says what merging moves. Logic in `src/personDupes.ts` (tested); `dupHtml` in `app.js`
+  draws it. Merging also now fills in organizations and type on the kept record. Demo has two duplicates (Dan, a second Priya Shah).
+  Checked in demo mode at 1280×900 and an emulated iPhone 13. Not checked: Safari, real data.
 - **Built 2026-12-06, newest (owner: "show editable information as nicely formatted text (with 'more' for long text fields) with
   an easy ability to switch into editing mode… throughout the app"):** an item's details (the task side panel, Details beside a
   note, event or document page, expanded rows) now read as text: dates written out, chips for tags, people and links, empty optional

@@ -441,6 +441,9 @@ controls per organization). Applies to people, organizations and collections. Ta
   People…, once two are picked) and Cancel. Merge opens a sheet listing them with the most-mentioned one chosen to keep; Merge
   People is the one primary button, and Undo restores every person and every item they were on. Two records with the same full
   name also appear under Possible duplicates with a one-tap Merge (with Undo).
+  Each pair explains itself in quiet text: why it matched and which one is kept, a small Merged in / Kept table of what each
+  record holds (empty rows left out), an orange "Check first" line when the email, phone, birthday or organization differ, and what
+  merging moves (`src/personDupes.ts`).
 
 ## Tags (Library › Tags) and Spheres
 
