@@ -38,11 +38,15 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Sign-in, password reset and the Account panel live in `src/auth.ts`. Messages there must never reveal whether
   an email has an account.
 - Over time, parts of `public/legacy/app.js` move into typed modules in `src/`. A moved piece keeps its old names in `app.js` as a
-  one-line `const {…}=window.tabulaX` so callers don't change, and gets tests in `src/`; change it only in `src/`.
+  one-line `const {…}=window.tabulaX` so callers don't change, and gets tests in `src/`; change it only in `src/`. That line must
+  sit above any code that runs on load and uses the names (a `function` was hoisted; a `const` is not), and no other top-level
+  `function` or `const` in `app.js` may reuse a moved name.
 - Clock times in titles (`normTime`, `normRange`, `cleanTitle`, `timeMin`, `fmtMin`, `TPAT`) and spotting the same task or event
   entered twice (`evKey`, `sameEv`, `dupGroups`) live in `src/eventTime.ts` (`window.tabulaTime`, `TM` in `app.js`).
 - Day strings and the basic helpers (`today`, `ymd`, `pd`, `addDays`, `weekStart`, `shortDate`, `longDate`, `rel`, `esc`, `uid`,
   `slug`, `hue`, `initials`) live in `src/basics.ts` (`window.tabulaBasics`, `BX` in `app.js`); new `src/` code imports them from there.
+- Rough dates (an item in a week, month, season or year: `datePrec`, `dateApprox`) are read, labelled and parsed only through
+  `src/roughDates.ts` (`window.tabulaRough`, `RD` in `app.js`: `isFuzzy`, `dateLabel`, `fuzzyNorm`, `parseFuzzy`, `fuzzyFromOutput`).
 - `render()` in `app.js` does nothing while a text box in the page has focus (it waits for focusout). A button beside a text box
   that starts work must blur the box first: Safari leaves focus in the box when a button is clicked.
 - Anything a person can do with a button should also be a command in `src/commands.ts` (name, plain description, input

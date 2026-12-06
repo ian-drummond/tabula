@@ -17,6 +17,7 @@ import * as exportView from "./exportView";
 import * as dates from "./dates";
 import * as eventTime from "./eventTime";
 import * as basics from "./basics";
+import * as roughDates from "./roughDates";
 import * as documents from "./documents";
 import * as docText from "./docText";
 import * as docAi from "./docAi";
@@ -61,6 +62,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaTime: unknown }).tabulaTime = eventTime;
 // day strings, dates for people and text helpers, moved out of app.js (`BX` there)
 (window as unknown as { tabulaBasics: unknown }).tabulaBasics = basics;
+// rough dates ("summer 1998"), moved out of app.js (`RD` there)
+(window as unknown as { tabulaRough: unknown }).tabulaRough = roughDates;
 // short descriptive titles: the full text moves into the body (src/titles.ts)
 (window as unknown as { tabulaTitles: unknown }).tabulaTitles = titles;
 // what the AI learns from the owner's Dismiss reasons and corrections (src/lessons.ts)
