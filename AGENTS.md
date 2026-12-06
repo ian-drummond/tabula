@@ -103,6 +103,11 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   `imgHasTag`, `imgTagFile`, `imgTagUnfile`, never `m.sphere` or `m.tags` directly. An image stores `sphere` only once it is its own;
   otherwise it follows the item it's attached to. A page that shows images beside its items runs them through `applyFilters` as
   `imgRow` rows (`S.photoBase[key]`, drawn by `photoStrip`), so lenses and filters apply to both.
+- Relationships between people are `ties` records and homes are `households` records (`src/ties.ts`, `window.tabulaTies`, `TI` in
+  `app.js`). Read where someone lives only through `placeOfP` (household first), and a person's relationships through `tiesOfP`; write
+  them only through `tieSave`, `tieDrop`, `hhJoin`, `hhLeave` and `hhStart`, with `relSnap`/`relRestore` for Undo. Ending a relationship
+  sets `end` and `endWhy`; never delete a tie because it ended. A change read from text goes through `changeFrom` and `resolveChange`.
+  The owner's own relationship to someone stays in `rels`. Any code that merges or removes people must carry their ties and household.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process

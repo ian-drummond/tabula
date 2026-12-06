@@ -100,9 +100,29 @@ function seed(): Record<string, Data[]> {
     ],
     people: [
       { id: "p1", name: "Sam Rivera", first: "Sam", last: "Rivera", rel: "friend", area: "Friends", orgs: [{ id: "po2", org: null, name: "Northshore Library", rel: "Employee", role: "Librarian", start: "2019", end: "2023-08-31", notes: "" }] },
-      { id: "p2", name: "Priya Shah", first: "Priya", last: "Shah", rel: "colleague", company: "Gordon College", org: "o1", area: "Gordon College", orgs: [{ id: "po1", org: "o1", name: "Gordon College", rel: "Employee", role: "Professor", start: "2015", end: "", notes: "" }] },
+      { id: "p2", name: "Priya Shah", first: "Priya", last: "Shah", rel: "colleague", place: "Wenham", company: "Gordon College", org: "o1", area: "Gordon College", orgs: [{ id: "po1", org: "o1", name: "Gordon College", rel: "Employee", role: "Professor", start: "2015", end: "", notes: "" }] },
       { id: "p3", name: "Jordan Lee", first: "Jordan", last: "Lee", ignored: true },
-      { id: "p4", name: "Nora Hale", first: "Nora", last: "Hale", rels: ["Child"], context: "daughter", area: "Family" },
+      { id: "p4", name: "Nora Hale", first: "Nora", last: "Hale", rels: ["Child"], context: "daughter", area: "Family", born: "2014-03-22" },
+      // family and relationships (src/ties.ts): enough for each suggestion rule to show once
+      { id: "p5", name: "Kate Hale", first: "Kate", last: "Hale", rels: ["Spouse"], area: "Family", born: "1981-08-03", bio: "Nurse at Beverly Hospital. Sings in the Asbury Grove choir." },
+      { id: "p6", name: "Theo Hale", first: "Theo", last: "Hale", rels: ["Child"], area: "Family", born: "2017-05" },
+      { id: "p7", name: "Dan Moss", first: "Dan", last: "Moss", rel: "friend", area: "Friends" },
+      { id: "p8", name: "Lisa Moss", first: "Lisa", last: "Moss", rel: "friend", area: "Friends" },
+      { id: "p9", name: "Raj Shah", first: "Raj", last: "Shah", rel: "neighbor", area: "Friends", place: "Wenham" },
+      { id: "p10", name: "Ellen Rivera", first: "Ellen", last: "Rivera", area: "Friends" },
+      { id: "p11", name: "Ruth Ames", first: "Ruth", last: "Ames", area: "Family", born: "1946", died: "2019-11" },
+      { id: "p12", name: "Walt Ames", first: "Walt", last: "Ames", area: "Family", born: "1944" },
+    ],
+    ties: [
+      { id: "ti1", a: "p7", b: "p8", type: "spouse", start: "2009-06" }, // a note can tell the app they divorced
+      { id: "ti2", a: "p1", b: "p10", type: "spouse", start: "2012" },
+      { id: "ti3", a: "p11", b: "p5", type: "parent" },
+      { id: "ti4", a: "p12", b: "p5", type: "parent" },
+      { id: "ti5", a: "p11", b: "p12", type: "spouse", start: "1968" },
+    ],
+    households: [
+      { id: "hh1", members: ["p7", "p8"], place: "Topsfield", address: "12 Elm Street" },
+      { id: "hh2", members: ["p1"], place: "Salem" },
     ],
     colls: [{ id: "c1", name: "Garden" }, { id: "c2", name: "Reading" }, { id: "c3", name: "Summer trip" }, { id: "c4", name: "Camping" }, { id: "c5", name: "Soccer" }, { id: "c6", name: "School" }],
     props: [
@@ -244,7 +264,19 @@ export function installDemo() {
           group: /by sphere/.test(q) ? "sphere" : "", scope: /open|owe/.test(q) ? "open" : "all", applies: /kids|children|colleagues/.test(q) ? "relationship" : /every/.test(q) ? "all" : "page",
         };
       }
-      if (prompt.includes("TEXT:\n")) { await new Promise((r) => setTimeout(r, 2500)); return read(prompt); } // the real AI takes seconds
+      if (prompt.includes("TEXT:\n")) { // the real AI takes seconds
+        await new Promise((r) => setTimeout(r, 2500));
+        const out: Data = read(prompt), text = (prompt.split("TEXT:\n")[1] || "").split("\n\n---\n")[0];
+        /* relationships (src/ties.ts): "Lisa and Dan finalized the divorce in March… she moved to Salem" */
+        const m = text.match(/\b([A-Z][a-z]+(?: [A-Z][a-z]+)?) and ([A-Z][a-z]+(?: [A-Z][a-z]+)?)[^.]*divorce(?: in ([A-Z][a-z]+))?/);
+        if (m) {
+          const mon = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"].indexOf(m[3] || "");
+          out.ties = [{ person: m[1], other: m[2], relation: "ex-spouse", ended: "divorced", start: "", end: day(0).slice(0, 4) + (mon >= 0 ? "-" + String(mon + 1).padStart(2, "0") : "") }];
+          const mv = text.match(/moved (?:back )?to ([A-Z][a-z]+)/);
+          if (mv) out.facts = [{ name: m[1], born: "", died: "", lives: mv[1] }];
+        }
+        return out;
+      }
       return null;
     }, limits: async () => ({ images: false }) });
   /* a stand-in for Gmail: one email forwarded to the owner's +capture address (src/inbound.ts); the regular pull finds nothing */
