@@ -126,6 +126,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Whether someone is family comes only from `TI.familyTiers` (people, ties, today): never test `rels` for family words yourself. A
   person's `fam` (immediate, extended, none) is the owner's override. Dates in edit mode use `odInput` (the calendar picker), never a
   bare date, month or number input.
+- Birthdays, anniversaries and other key dates are read only through `src/keyDates.ts` (`window.tabulaKeyDates`, `KD` in `app.js`):
+  `keyDatesOf` and `upcoming`. A birthday, anniversary of death or wedding anniversary is derived from `born`, `died` and a couple
+  tie's start, never copied into a person's `dates` list. A date may be `--MM-DD` (year unknown): show stored dates with `fmtOD`, and
+  fill in a birthday from new text with `KD.mergeOD`, never by overwriting a known year with a no-year date.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process
