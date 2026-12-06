@@ -9,7 +9,8 @@ name: Database migrations
 #              difference between the live schema and the repo. Changes nothing.
 #   baseline - one time only: records the three migrations that were pasted into the SQL editor by hand as
 #              already applied, so they are never run twice. Changes no tables.
-#   apply    - backs up the live database (encrypted), then applies the pending migrations.
+#   apply    - backs up the live database (encrypted), then applies the pending migrations. On a database never tracked
+#              before, it first records the three hand-pasted migrations (what baseline does), so apply alone is enough.
 #
 # Live runs need repository secrets SUPABASE_ACCESS_TOKEN and SUPABASE_DB_PASSWORD; apply also needs
 # BACKUP_PASSPHRASE (any long phrase you keep; it unlocks the backup). The repository is public, so the backup is
@@ -82,15 +83,25 @@ jobs:
           if [ -s supabase/.temp/pooler-url ]; then echo "Pooler address saved by link."; exit 0; fi
           code=$(curl -sS -o pooler.json -w '%{http_code}' -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             "https://api.supabase.com/v1/projects/$PROJECT_REF/config/database/pooler")
-          if [ "$code" != 200 ]; then
-            echo "::error::Couldn't read the pooler address (HTTP $code). Make SUPABASE_ACCESS_TOKEN a classic token (supabase.com › Account › Access Tokens), or give it read access to database settings. Nothing was changed."
-            exit 1
+          url=""
+          if [ "$code" = 200 ]; then
+            url=$(jq -r '[.[] | select(.database_type == "PRIMARY")][0].connection_string // empty' pooler.json)
+            # Drop the password placeholder and use session mode.
+            url=$(printf '%s' "$url" | sed -E 's#:\[YOUR-PASSWORD\]@#@#; s#:6543/#:5432/#')
           fi
-          url=$(jq -r '[.[] | select(.database_type == "PRIMARY")][0].connection_string // empty' pooler.json)
           rm -f pooler.json
-          if [ -z "$url" ]; then echo "::error::The project has no pooler address. Nothing was changed."; exit 1; fi
-          # Drop the password placeholder and use session mode.
-          url=$(printf '%s' "$url" | sed -E 's#:\[YOUR-PASSWORD\]@#@#; s#:6543/#:5432/#')
+          if [ -z "$url" ]; then
+            # A fine-grained access token can't read database settings (HTTP 403, run #9). Work the address out instead:
+            # the project's region, then whichever pooler cluster (aws-0 or aws-1) accepts the database password.
+            echo "Pooler settings not readable (HTTP $code); trying the project's region instead."
+            region=$(curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$PROJECT_REF" | jq -r '.region // empty')
+            if [ -z "$region" ]; then echo "::error::Couldn't read the project's region with SUPABASE_ACCESS_TOKEN. Nothing was changed."; exit 1; fi
+            for c in aws-0 aws-1; do
+              try="postgresql://postgres.$PROJECT_REF@$c-$region.pooler.supabase.com:5432/postgres"
+              if PGPASSWORD="$SUPABASE_DB_PASSWORD" PGCONNECT_TIMEOUT=10 psql "$try?sslmode=require" -tAc 'select 1' >/dev/null 2>&1; then url="$try"; break; fi
+            done
+            if [ -z "$url" ]; then echo "::error::Couldn't reach the database through the pooler in $region. Check SUPABASE_DB_PASSWORD (Supabase › Project Settings › Database). Nothing was changed."; exit 1; fi
+          fi
           mkdir -p supabase/.temp
           printf '%s' "$url" > supabase/.temp/pooler-url
           echo "Pooler address saved (session mode)."
@@ -107,8 +118,19 @@ jobs:
         continue-on-error: true
         run: supabase db diff --remote --schema public # reads the password from SUPABASE_DB_PASSWORD
 
+      - name: Is the live database tracked yet?
+        id: tracked
+        # The first three migrations were pasted into the SQL editor before tracking began. If the live database has the
+        # app's tables but no migration history, apply records those three first (what baseline does), so one run does it all.
+        run: |
+          url="$(cat supabase/.temp/pooler-url)?sslmode=require"
+          q() { PGPASSWORD="$SUPABASE_DB_PASSWORD" psql "$url" -tAc "$1" 2>/dev/null | tr -d '[:space:]'; }
+          has_records=$(q "select to_regclass('public.records') is not null")
+          history=$(q "select count(*) from supabase_migrations.schema_migrations" || true)
+          echo "records table: ${has_records:-?}, recorded migrations: ${history:-none}"
+          if [ "$has_records" = t ] && [ -z "$history" -o "$history" = 0 ]; then echo "baseline=true" >> "$GITHUB_OUTPUT"; fi
       - name: Record the hand-applied migrations as applied
-        if: env.ACTION == 'baseline'
+        if: env.ACTION == 'baseline' || (env.ACTION == 'apply' && steps.tracked.outputs.baseline == 'true')
         # These three were pasted into the SQL editor before migrations were tracked. Running them again would fail.
         run: |
           supabase migration repair --remote -p "$SUPABASE_DB_PASSWORD" --status applied \
