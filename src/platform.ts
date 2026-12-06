@@ -8,6 +8,7 @@ import { supabase, supabaseUrl, supabaseKey } from "./supabase";
 import { merge3, type Conflict } from "./merge";
 import { readTurn, type StreamError } from "./assistantStream";
 import { installPrefs } from "./prefs";
+import { enqueue, isNetErr, idbStore, memStore, storedUserId, type Pending, type Store } from "./offline";
 
 type Data = Record<string, unknown>;
 type Doc = { id: string; exists: boolean; data: () => Data };
@@ -40,24 +41,163 @@ function snapshot(coll: string): Snap {
   return { docs: [...m.entries()].map(([id, d]) => ({ id, exists: true, data: () => clone(d) })) };
 }
 function emit(coll: string) {
+  persist(coll);
   clearTimeout(emitTimers.get(coll));
   emitTimers.set(coll, window.setTimeout(() => {
     const s = snapshot(coll);
     (listeners.get(coll) || new Set()).forEach((cb) => cb(s));
   }, 40));
 }
-async function loadColl(coll: string) {
-  const m = new Map<string, Data>();
+/* ---------- offline (roadmap Phase 4, src/offline.ts) ----------
+   The local copy: each loaded collection is kept on the device and used when the database can't be reached. The outbox: saves
+   and deletes made then wait on the device and are sent, through the same version check and merge, once it can be reached. */
+let local: Store = memStore();
+let outbox: Pending[] = [];
+const stale = new Set<string>(); // collections read from the local copy, to read again from the database once it answers
+let netOnline = typeof navigator === "undefined" || navigator.onLine !== false;
+let syncing = false, flushing = false;
+const browserOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+const isPending = (coll: string, id: string) => outbox.some((p) => p.coll === coll && p.id === id);
+const pendingOf = (coll: string, id: string) => outbox.find((p) => p.coll === coll && p.id === id);
+function netTell() {
+  if (typeof window.dispatchEvent === "function") window.dispatchEvent(new CustomEvent("tabula:net", { detail: { online: netOnline, waiting: outbox.length, syncing } }));
+}
+function markOffline() { if (netOnline) { netOnline = false; netTell(); } }
+function saveOutbox() { local.set("outbox", outbox); netTell(); }
+function queue(p: Pending) { outbox = enqueue(outbox, p); saveOutbox(); }
+function unqueue(coll: string, id: string) { const n = outbox.length; outbox = outbox.filter((p) => !(p.coll === coll && p.id === id)); if (outbox.length !== n) saveOutbox(); }
+const persistTimers = new Map<string, ReturnType<typeof setTimeout>>();
+function persist(coll: string) {
+  clearTimeout(persistTimers.get(coll));
+  persistTimers.set(coll, setTimeout(() => {
+    const m = cache.get(coll);
+    if (!m) return;
+    const v: [string, string][] = [];
+    m.forEach((_, id) => { const at = ver.get(vkey(coll, id)); if (at) v.push([id, at]); });
+    local.set("coll:" + coll, { docs: [...m.entries()], ver: v, at: Date.now() });
+  }, 1200));
+}
+/* changes still waiting on this device win over what the database says, until they are sent */
+function applyPending(coll: string) {
+  const m = cache.get(coll);
+  if (!m) return;
+  outbox.forEach((p) => { if (p.coll !== coll) return; if (p.op === "delete") m.delete(p.id); else m.set(p.id, clone(p.data!)); });
+}
+type Local = { docs: [string, Data][]; ver: [string, string][]; at: number };
+async function fromLocal(coll: string) {
+  const s = await local.get<Local>("coll:" + coll);
+  if (!s) return false;
+  cache.set(coll, new Map(s.docs));
+  s.ver.forEach(([id, at]) => seen(coll, id, at));
+  applyPending(coll);
+  stale.add(coll);
+  markOffline();
+  return true;
+}
+async function fetchColl(coll: string) {
+  const m = new Map<string, Data>(), vs: [string, string][] = [];
   const page = 1000;
   for (let from = 0; ; from += page) {
     const { data, error } = await supabase
       .from("records").select("id,data,updated_at").eq("coll", coll).is("deleted_at", null)
       .order("id").range(from, from + page - 1);
     if (error) throw error;
-    (data || []).forEach((r) => { m.set(r.id as string, r.data as Data); seen(coll, r.id as string, r.updated_at as string); });
+    (data || []).forEach((r) => { m.set(r.id as string, r.data as Data); vs.push([r.id as string, r.updated_at as string]); });
     if (!data || data.length < page) break;
   }
-  cache.set(coll, m);
+  return { m, vs };
+}
+function takeFetched(coll: string, got: { m: Map<string, Data>; vs: [string, string][] }) {
+  got.vs.forEach(([id, at]) => seen(coll, id, at));
+  cache.set(coll, got.m);
+  applyPending(coll);
+  stale.delete(coll);
+  persist(coll);
+}
+/* with a local copy on the device, a connection that doesn't answer in this long opens the copy instead */
+const SLOW_MS = 8000;
+async function loadColl(coll: string) {
+  const hasLocal = !!(await local.get<Local>("coll:" + coll));
+  if (hasLocal && (browserOffline() || !netOnline) && (await fromLocal(coll))) return;
+  try {
+    const net = fetchColl(coll);
+    const got = hasLocal ? await Promise.race([net, new Promise<null>((r) => setTimeout(() => r(null), SLOW_MS))]) : await net;
+    if (got) return takeFetched(coll, got);
+    net.catch(() => {});
+    if (await fromLocal(coll)) return;
+    takeFetched(coll, await net);
+  } catch (e) {
+    if (isNetErr(e) && (await fromLocal(coll))) return;
+    throw e;
+  }
+}
+/* send what waited, then read again what was read from the device. Runs when the browser says the connection is back, on
+   start, and every half minute while anything waits. */
+async function flush() {
+  if (flushing || browserOffline() || (!outbox.length && !stale.size)) return;
+  flushing = true; syncing = !!outbox.length; netTell();
+  let sent = 0, failed = 0;
+  try {
+    while (outbox.length) {
+      const p = outbox[0];
+      try {
+        if (p.op === "delete") await sendDelete(p.coll, p.id);
+        else await push(p.coll, p.id, p.data!, p.base, p.known);
+        sent++;
+      } catch (e) {
+        if (isNetErr(e)) { markOffline(); return; }
+        failed++; console.error("queued change not saved", p.coll, p.id, e);
+      }
+      const now = outbox.findIndex((x) => x.coll === p.coll && x.id === p.id);
+      if (now >= 0 && outbox[now] === p) outbox = outbox.filter((x) => x !== p);
+      else if (now >= 0) { /* changed again while it was being sent: what was sent is now its base */
+        const q = outbox[now]; outbox = outbox.map((x) => (x === q ? { ...q, base: p.data, known: ver.get(vkey(p.coll, p.id)) } : x));
+      }
+      saveOutbox();
+    }
+    for (const c of [...stale]) {
+      try { takeFetched(c, await fetchColl(c)); emit(c); } catch (e) { if (isNetErr(e)) { markOffline(); return; } }
+    }
+    netOnline = true;
+  } finally {
+    flushing = false; syncing = false; netTell();
+  }
+  if (sent || failed) window.dispatchEvent(new CustomEvent("tabula:synced", { detail: { sent, failed } }));
+}
+async function sendDelete(coll: string, id: string) {
+  const { error } = await supabase.from("records").update({ deleted_at: new Date().toISOString() }).eq("coll", coll).eq("id", id);
+  if (error) throw error;
+}
+/* A record this device has seen is saved only if nobody saved it since (its updated_at still matches). If another device
+   did, the edits are merged (src/merge.ts) and saved again; if it was deleted there, this save is dropped. A record this
+   device hasn't seen (new, or a settings record) is written as before. Throws what the database said. */
+async function push(coll: string, id: string, d: Data, base0: Data | undefined, known0: string | undefined) {
+  if (!cache.has(coll)) cache.set(coll, new Map());
+  const m = cache.get(coll)!, k = vkey(coll, id);
+  let mine = d, base = base0, known = known0;
+  for (let tries = 0; tries < 4; tries++) {
+    if (!known) {
+      const { data, error } = await supabase.from("records").upsert({ owner: uid, coll, id, data: mine, deleted_at: null }, { onConflict: "owner,coll,id" }).select("updated_at");
+      if (error) throw error;
+      seen(coll, id, (data as { updated_at: string }[] | null)?.[0]?.updated_at);
+      return;
+    }
+    const { data, error } = await supabase.from("records").update({ data: mine, deleted_at: null }).eq("coll", coll).eq("id", id).eq("updated_at", known).select("updated_at");
+    if (error) throw error;
+    if (data && data.length) { seen(coll, id, (data[0] as { updated_at: string }).updated_at); return; }
+    // someone else saved it since this device last saw it
+    const cur = await supabase.from("records").select("data,updated_at,deleted_at").eq("coll", coll).eq("id", id).maybeSingle();
+    if (cur.error) throw cur.error;
+    const row = cur.data as { data: Data; updated_at: string; deleted_at: string | null } | null;
+    if (!row) { ver.delete(k); known = undefined; continue; } // gone for good: write it as new
+    seen(coll, id, row.updated_at);
+    if (row.deleted_at) { m.delete(id); emit(coll); tell({ coll, id, deleted: true }); return; }
+    const r = merge3(base, mine, row.data);
+    if (r.conflicts.length) tell({ coll, id, conflicts: r.conflicts });
+    base = row.data; mine = r.data; known = row.updated_at;
+    m.set(id, mine); emit(coll);
+  }
+  throw new Error("This record keeps changing on another device. Try again in a moment.");
 }
 let channelStarted = false;
 function startRealtime() {
@@ -71,7 +211,7 @@ function startRealtime() {
       const gone = p.eventType === "DELETE" || !!(p.new as { deleted_at?: string | null }).deleted_at;
       tellWatchers(row.coll, row.id, gone ? null : row.data || null);
       const m = cache.get(row.coll);
-      if (!m) return;
+      if (!m || isPending(row.coll, row.id)) return;
       if (gone) m.delete(row.id);
       else if (row.data) m.set(row.id, row.data);
       emit(row.coll);
@@ -81,7 +221,7 @@ function startRealtime() {
 /* a device that slept or lost its connection missed realtime changes: fetch what changed since it last looked */
 let catching = false;
 async function catchUp() {
-  if (catching || !lastSeen || !cache.size) return;
+  if (catching || !lastSeen || !cache.size || browserOffline()) return;
   catching = true;
   try {
     for (let n = 0; n < 20; n++) {
@@ -92,23 +232,24 @@ async function catchUp() {
         seen(r.coll, r.id, r.updated_at);
         tellWatchers(r.coll, r.id, r.deleted_at ? null : r.data);
         const m = cache.get(r.coll);
-        if (!m) continue;
+        if (!m || isPending(r.coll, r.id)) continue;
         if (r.deleted_at) m.delete(r.id); else m.set(r.id, r.data);
         touched.add(r.coll);
       }
       touched.forEach(emit);
       if (data.length < 500) break;
     }
-  } finally { catching = false; }
+  } catch (e) { if (isNetErr(e)) markOffline(); } finally { catching = false; }
 }
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") catchUp(); });
-  window.addEventListener("online", () => catchUp());
+  window.addEventListener("online", () => { netOnline = true; netTell(); flush().then(() => catchUp()); });
+  window.addEventListener("offline", () => markOffline());
 }
 
 const db = {
   /* pull to refresh on a phone: fetch whatever changed since this device last looked */
-  refresh: () => catchUp(),
+  refresh: () => flush().then(() => catchUp()),
   watch(coll: string, id: string, cb: (d: Data | null) => void) {
     const k = vkey(coll, id);
     if (!watchers.has(k)) watchers.set(k, new Set());
@@ -132,50 +273,44 @@ const db = {
     const [coll, id] = splitPath(path);
     return {
       async get(): Promise<Doc> {
+        const fromCache = (): Doc => { const d = cache.get(coll)?.get(id); return { id, exists: !!d, data: () => clone(d || {}) }; };
+        if (browserOffline() || isPending(coll, id)) return fromCache();
         const { data, error } = await supabase.from("records").select("data").eq("coll", coll).eq("id", id).is("deleted_at", null).maybeSingle();
-        if (error) throw error;
+        if (error) { if (isNetErr(error)) { markOffline(); return fromCache(); } throw error; }
         return { id, exists: !!data, data: () => clone((data?.data as Data) || {}) };
       },
-      /* A record this device has seen is saved only if nobody saved it since (its updated_at still matches). If another device
-         did, the edits are merged (src/merge.ts) and saved again; if it was deleted there, this save is dropped. A record this
-         device hasn't seen (new, or a settings record) is written as before. */
+      /* saved through push (above); with no connection the change waits in the outbox and the app carries on */
       async set(obj: Data) {
         const d = clone(obj);
         if (!cache.has(coll)) cache.set(coll, new Map());
         const m = cache.get(coll)!, prev = m.get(id), k = vkey(coll, id);
-        m.set(id, d);
-        const undo = (error: unknown) => { if (prev === undefined) m.delete(id); else m.set(id, prev); console.error("save failed", coll, id, error); throw error; };
-        let mine = d, base = prev, known = ver.get(k);
-        for (let tries = 0; tries < 4; tries++) {
-          if (!known) {
-            const { data, error } = await supabase.from("records").upsert({ owner: uid, coll, id, data: mine, deleted_at: null }, { onConflict: "owner,coll,id" }).select("updated_at");
-            if (error) undo(error);
-            seen(coll, id, (data as { updated_at: string }[] | null)?.[0]?.updated_at);
-            return;
-          }
-          const { data, error } = await supabase.from("records").update({ data: mine, deleted_at: null }).eq("coll", coll).eq("id", id).eq("updated_at", known).select("updated_at");
-          if (error) undo(error);
-          if (data && data.length) { seen(coll, id, (data[0] as { updated_at: string }).updated_at); return; }
-          // someone else saved it since this device last saw it
-          const cur = await supabase.from("records").select("data,updated_at,deleted_at").eq("coll", coll).eq("id", id).maybeSingle();
-          if (cur.error) undo(cur.error);
-          const row = cur.data as { data: Data; updated_at: string; deleted_at: string | null } | null;
-          if (!row) { ver.delete(k); known = undefined; continue; } // gone for good: write it as new
-          seen(coll, id, row.updated_at);
-          if (row.deleted_at) { m.delete(id); emit(coll); tell({ coll, id, deleted: true }); return; }
-          const r = merge3(base, mine, row.data);
-          if (r.conflicts.length) tell({ coll, id, conflicts: r.conflicts });
-          base = row.data; mine = r.data; known = row.updated_at;
-          m.set(id, mine); emit(coll);
+        m.set(id, d); persist(coll);
+        const q = pendingOf(coll, id);
+        const later = () => queue({ coll, id, op: "set", data: d, base: prev, known: ver.get(k), at: Date.now() });
+        if (browserOffline() || (!netOnline && q)) { markOffline(); later(); return; }
+        try {
+          await push(coll, id, d, q ? q.base : prev, q ? q.known : ver.get(k));
+          if (q) unqueue(coll, id);
+          if (!netOnline) { netOnline = true; netTell(); }
+        } catch (error) {
+          if (isNetErr(error)) { markOffline(); later(); return; }
+          if (prev === undefined) m.delete(id); else m.set(id, prev);
+          console.error("save failed", coll, id, error);
+          throw error;
         }
-        undo(new Error("This record keeps changing on another device. Try again in a moment."));
       },
       // soft delete: the row stays for 30 days with deleted_at set (reads skip it), so Archived › Deleted can restore it
       async delete() {
         const m = cache.get(coll), prev = m?.get(id);
         m?.delete(id);
-        const { error } = await supabase.from("records").update({ deleted_at: new Date().toISOString() }).eq("coll", coll).eq("id", id);
-        if (error) { if (m && prev !== undefined) m.set(id, prev); throw error; }
+        const later = () => { queue({ coll, id, op: "delete", at: Date.now() }); emit(coll); };
+        if (browserOffline()) { markOffline(); return later(); }
+        try { await sendDelete(coll, id); unqueue(coll, id); }
+        catch (error) {
+          if (isNetErr(error)) { markOffline(); return later(); }
+          if (m && prev !== undefined) m.set(id, prev);
+          throw error;
+        }
         emit(coll);
       },
     };
@@ -564,8 +699,14 @@ const googleMcp = {
 
 /* ---------- install ---------- */
 export async function installPlatform() {
-  const { data } = await supabase.auth.getUser();
-  uid = data.user?.id || "";
+  // the session on the device, not a call to the server, so the app opens with no connection (src/offline.ts storedUserId)
+  const { data } = await supabase.auth.getSession();
+  uid = data.session?.user.id || storedUserId();
+  local = idbStore(uid);
+  outbox = (await local.get<Pending[]>("outbox")) || [];
+  netTell();
+  if (outbox.length) setTimeout(() => flush(), 3000);
+  setInterval(() => { if (outbox.length || stale.size) flush(); }, 30000);
   const caps: Record<string, unknown> = {
     db, sample, assets, downloads, trash, assistant,
     dictation: makeDictation(),
@@ -585,4 +726,8 @@ export async function installPlatform() {
 }
 
 /* for the tests only (src/platform.db.test.ts) */
-export const _testing = { db, cache, ver };
+export const _testing = {
+  db, cache, ver, stale, flush,
+  get outbox() { return outbox; },
+  reset(store: Store = memStore()) { local = store; outbox = []; stale.clear(); netOnline = true; },
+};

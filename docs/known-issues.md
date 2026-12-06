@@ -25,7 +25,11 @@ Remove a line when fixed.
 - Desktop (Mac look, 2026-12-05): row hairlines start at one fixed indent, so on event rows (tile and time first) the line starts before the title; People rows keep a line under the last one. Checked in Chromium on demo data only, not Safari. Only the Classic theme takes the macOS colours.
 - No Export This View on a phone yet. The Timeline layout shows a week-long task only on its last day.
 - The hover bar on a row covers the right-hand due pill; it carries its own copy of the pill to click.
-- Offline: the app's own files and new captures work without a connection; the data itself does not load offline yet.
+- Offline: the app opens, reads and edits with no connection (local copy in IndexedDB, edits wait in an outbox; src/offline.ts).
+  Images and attachments don't show offline (their signed links go to Storage, which isn't kept on the device); Trash, the AI,
+  Google and the assistant need the connection. Opening offline needs the app to have loaded once online on that device. The app's
+  own housekeeping saves on every start, so "Offline · 2 changes waiting" can show before the owner has changed anything.
+- Offline status words count records, not taps: two edits to one task while offline count as one change.
 - Deleted records stay in the database for 30 days (soft delete), then the app removes them in the background when it opens.
 
 - Select mode shows checkboxes only in the List and Board layouts; in Cards and Table, Select all still works.
@@ -77,6 +81,8 @@ Remove a line when fixed.
 - Hide Completed Tasks covers Today, the week views, Month, and object pages; task lists that list only open tasks (This week, All
   tasks) already drop completed tasks, so Keep and Bottom don't bring them back there.
 - The service worker serves the cached app when offline; after a deploy the first load fetches the new version (network first).
+  It matches cached files with `ignoreVary` (the host sends `Vary: Origin`, which made module scripts miss the cache), and the page
+  hands it the files loaded before it was in charge, so the first visit is enough.
 - The people-type pills and a few older pages still use emoji.
 - Person tags added before the 2026-12-01 name fix stay on their items (e.g. Don on a note that says "don't"); unlink them by hand.
 - Merging a pull request can still be refused by Claude Code's permission check until the owner adds the allow rule (roadmap §1).
