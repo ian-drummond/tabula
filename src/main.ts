@@ -41,6 +41,7 @@ import * as exif from "./exif";
 import * as photoPick from "./photoPick";
 import * as drop from "./drop";
 import * as ties from "./ties";
+import * as updates from "./updates";
 import * as sensitive from "./sensitive";
 import * as calMatch from "./calMatch";
 import * as doneTasks from "./doneTasks";
@@ -101,6 +102,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaCalMatch: unknown }).tabulaCalMatch = calMatch;
 // relationships between people, households and the suggestions that fill them in (src/ties.ts)
 (window as unknown as { tabulaTies: unknown }).tabulaTies = ties;
+// updates to records the owner has, read from what notes say (src/updates.ts)
+(window as unknown as { tabulaUpdates: unknown }).tabulaUpdates = updates;
 // birthdays, anniversaries and other key dates on people, and the upcoming ones Today shows (src/keyDates.ts)
 (window as unknown as { tabulaKeyDates: unknown }).tabulaKeyDates = keyDates;
 
