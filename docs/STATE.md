@@ -8,11 +8,20 @@ The one living status file. Rewrite at the end of every session that changes cod
   (`open_view`, `remove_view`), run Find More on a person, organization, event or collection (`find_more`, says how many suggestions
   wait), read a meeting's summary and transcript (`get_meeting`), write or rewrite its summary in any of the six formats
   (`summarize_meeting`), and attach a transcript, pulling action items to the Inbox (`add_meeting_transcript`; the owner still checks
-  the "Check this before I create anything" sheet). All undoable where they change data. 63 of the function's 80 tools.
+  the "Check this before I create anything" sheet). All undoable where they change data; still under the function's 80-tool limit.
   **Bug fixed on the way:** on that check sheet, picking a sphere or a person redrew it and left every button dead (Continue did
   nothing), so a transcript or import whose sphere was "not sure" could never be continued. Checked in demo mode (iPhone 13 and
   1440×900, through the real bridge): every new command, Undo, the view opening with 7 rows, the check sheet continuing after a sphere
   pick. Not checked: the real AI's summaries (demo echoes), Safari.
+- **Built 2026-12-06, newest (owner: "birthdays, anniversaries, any kind of memorial date… key dates better part of person records"):**
+  Today has a **Key dates** block after Events: birthdays (from Born), wedding anniversaries (a current spouse or partner tie's
+  Married date, one line for the couple), anniversaries of a death, and each person's own **Key Dates** (a new section in a person's
+  Edit: label with suggestions, calendar picker). A day looks two weeks ahead, a week shows its days; "Today" in the accent, other days
+  grey; "turns 12", "14 years"; hidden when empty; month-only dates show as "This month". The picker for Born and key dates has
+  **Year Unknown**, stored as `--MM-DD`, and the AI's readings of notes can return a birthday that way (merged into a stored year).
+  The person page lists their key dates. Assistant: `upcoming_key_dates`, `set_key_date`; `get_person` includes key dates. Logic in
+  `src/keyDates.ts` (tested). Checked in demo mode at 1440×1000 and an emulated iPhone 13: the block, clicking a name, adding a
+  no-year Memorial and a no-year birthday and saving. Not checked: Safari, real data, the real AI returning `--MM-DD`.
 - **Built 2026-12-06, newest (roadmap Phase 4, owner: "You can start on the off-line"):** the app now **works offline**. Every
   collection it loads is kept on the device (IndexedDB, per account, removed on sign-out); with no connection, or one that doesn't
   answer in 8 seconds, it opens that copy. Saves and deletes made offline wait in an outbox on the device and are sent when the

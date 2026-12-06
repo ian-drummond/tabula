@@ -90,7 +90,8 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   - a View button for layout, grouping and sorting
   - the content: first the **Needs your attention** block (tiles with a count: Overdue, Inbox to sort, Waiting to follow up,
     Too many priorities, Sweep; a tile appears only when it has something; it is a block like the others, so it can be moved,
-    minimized or switched off), then Events, Tasks, Notes. The Tasks block's head shows the priorities meter ("0 of 3
+    minimized or switched off), then Events, **Key dates** (birthdays, anniversaries and people's own dates, two weeks ahead or the
+    range's days; the day in quiet grey, the accent only for today; hidden when there are none), Tasks, Notes. The Tasks block's head shows the priorities meter ("0 of 3
     priorities"; the cap is in Settings › Planning…).
   Never add panels above the content; new kinds of attention become chips in the banner.
 - **Phone**: see the Phone chapter below.

@@ -21,6 +21,7 @@ import { builtins, cleanSpec, lensOfRecord, type Lens, type PageKind } from "./l
 import { DONE_KEY, DONE_MODES, doneModeOf } from "./doneTasks";
 import { setPref } from "./prefs";
 import { roleOf, fromRole, spanText, placeOf, householdOf, ROLES, END_WHY, parseOD, type Tie } from "./ties";
+import { keyDatesOf, upcoming, isKeyOD, mergeOD } from "./keyDates";
 export type Kind = "read" | "navigate" | "change" | "risky";
 export type Bridge = Record<string, any>;
 export type Snap = { coll: string; id: string; data: Record<string, unknown> | null };
@@ -90,7 +91,20 @@ function lifeOf(app: Bridge, p: any) {
   const rels = ties.map((t) => ({ person_id: t.a === p.id ? t.b : t.a, name: name(t.a === p.id ? t.b : t.a), role: roleOf(t, p.id, today), dates: spanText(t, (v) => v) || undefined })).filter((r) => r.name);
   const h = householdOf(app.S.households || [], p.id), lives = placeOf(p, app.S.households || []);
   return { born: p.born || undefined, died: p.died || undefined, biography: p.bio || undefined, livesIn: lives || undefined,
-    household: h ? h.members.filter((id: string) => id !== p.id).map(name).filter(Boolean) : undefined, relationships: rels.length ? rels : undefined };
+    household: h ? h.members.filter((id: string) => id !== p.id).map(name).filter(Boolean) : undefined, relationships: rels.length ? rels : undefined,
+    keyDates: (() => { const k = keyDatesOf(p, app.S.ties || [], app.S.people || []).map((x) => ({ label: x.label, date: x.date, with: x.who.filter((id) => id !== p.id).map(name).filter(Boolean) })); return k.length ? k : undefined; })() };
+}
+/* "Mar 22" / "--03-22" / "March 22, 1985" read as a stored date; a month and day with no year becomes --MM-DD */
+const MON = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+function keyOD(v: string): string {
+  const s = String(v || "").trim();
+  if (isKeyOD(s)) return s;
+  const m = s.match(/^([a-z]+)\.?\s+(\d{1,2})$/i) || s.match(/^(\d{1,2})\/(\d{1,2})$/);
+  if (m) {
+    const mo = /^\d/.test(m[1]) ? +m[1] : MON.indexOf(m[1].slice(0, 3).toLowerCase()) + 1, d = +m[2];
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return "--" + String(mo).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+  }
+  return parseOD(s);
 }
 /* the stored ties between two people that a command means: the same kind (any kind when removing without a role) */
 function tieMatch(app: Bridge, a: any, any = false): any[] {
@@ -269,6 +283,40 @@ export const COMMANDS: Command[] = [
       if (why) { t.endWhy = why; if (!t.end) t.end = app.today().slice(0, 4); }
       await saveRec(app, "ties", t);
       return { summary: o.name + " is " + p.name + "'s " + roleOf(t, p.id, app.today()).toLowerCase() + (spanText(t, (v) => v) ? " (" + spanText(t, (v) => v) + ")" : ""), created: ex ? [] : [["ties", t.id]] };
+    },
+  },
+  {
+    id: "upcoming_key_dates", title: "Upcoming birthdays and key dates", kind: "read",
+    description: "Birthdays, wedding anniversaries, anniversaries of a death and people's own key dates that fall in the next days (src/keyDates.ts), soonest first, each with who, the day and how many years.",
+    input: { type: "object", properties: { days: { type: "integer", description: "How many days ahead, from today (1 to 366, default 30)." } } },
+    async run(a, app) {
+      const n = Math.max(1, Math.min(366, a.days || 30)), people = app.S.people || [];
+      const name = (id: string) => (people.find((x: any) => x.id === id) || {}).name;
+      const L = upcoming(people, app.S.ties || [], app.today(), n).map((u) => ({ label: u.label, people: u.who.map(name).filter(Boolean), on: u.on || "this month", years: u.years ?? undefined }));
+      return { summary: L.length + " in the next " + n + " days", data: { dates: L } };
+    },
+  },
+  {
+    id: "set_key_date", title: "Set a birthday or key date", kind: "change",
+    description: "Record a day to remember on a person. label Birthday sets their birthday (fills in what is known: a year already stored plus March 22 makes a full date); any other label (Anniversary, Memorial, Adoption day…) adds or updates that key date. Wedding anniversaries come from set_relationship's start. date is YYYY-MM-DD, YYYY-MM, YYYY, or a month and day with no year (--03-22 or Mar 22). Give remove true to drop a key date with that label.",
+    input: { type: "object", properties: { person_id: str("The person's id."), label: str("Birthday, Anniversary, Memorial, Adoption day…"), date: str("The date."), remove: { type: "boolean", description: "Remove the key date with this label instead." } }, required: ["person_id", "label"] },
+    touches: (a) => [["people", a.person_id]],
+    async run(a, app) {
+      const p = needPerson(app, a.person_id), label = String(a.label || "").trim(), isB = /^birth/i.test(label);
+      const L: any[] = Array.isArray(p.dates) ? p.dates : [], i = L.findIndex((r: any) => String(r.label || "").toLowerCase() === label.toLowerCase());
+      if (a.remove) {
+        if (isB) delete p.born; else if (i >= 0) L.splice(i, 1); else return { summary: p.name + " has no key date called " + label };
+      } else {
+        const d = keyOD(a.date);
+        if (!d) throw new Error("Give the date as YYYY-MM-DD, YYYY-MM, YYYY or a month and day like Mar 22");
+        if (isB) p.born = mergeOD(p.born, d);
+        else if (i >= 0) L[i].date = d;
+        else L.push({ id: app.uid("kd"), label, date: d });
+      }
+      if (L.length) p.dates = L; else delete p.dates;
+      p.edited = true;
+      await saveRec(app, "people", p);
+      return { summary: a.remove ? "Removed " + label + " from " + p.name : p.name + ": " + (isB ? "birthday " + p.born : label + " " + keyOD(a.date)) };
     },
   },
   {
