@@ -2,7 +2,18 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
-- **Fixed 2026-12-06, newest (owner, on a capture "Two tasks:\n- Send AC/DC photos to Lisa Crowell\n- Send AC/DC photos to the
+- **Built 2026-12-06, newest (owner, from his phone: long press a task or event "should bring up options… reschedule it, especially
+  if it's marked overdue"; "On this swipe menu, I clicked more and nothing happened"; "what does move on mean?"):** **More** in a row's
+  swipe buttons opened the row menu, and the phone's "a tap outside closes menus" listener shut it in the same click; fixed (the swipe
+  button's click stops there, that listener skips swipe trays, and on a phone a tap outside the row menu only closes it). **Hold** on
+  a task, note or event row, or an event block on a calendar, now opens the row menu as an iOS action sheet: the item's name, Open,
+  then for an open task Move to Today, Tomorrow, Next Week, Pick a Day…, Priority, lists, Tag, Pin, Convert, Done, Drop, Archive.
+  A tag or Inbox row opens its … menu. The finger's lift is not taken as a tap. **Move On** is gone as a word: the swipe and hover
+  button says where the task goes (Today when overdue, Tomorrow, Next Day, This/Next Week or Month), Settings lists it as Move
+  Forward, and its toast says "Moved to". Checked in demo mode on an emulated iPhone 13: swipe More opens the sheet, a tap outside
+  only closes it, hold on a task and on an event, Move to Tomorrow from the sheet. Not checked: Safari on a real iPhone (no WebKit
+  here), hold on a calendar event block.
+- **Fixed 2026-12-06 (owner, on a capture "Two tasks:\n- Send AC/DC photos to Lisa Crowell\n- Send AC/DC photos to the
   band": "this should have been processed to two separate tasks"):** with the Task type picked, a capture skips the AI and was
   added as one task, titled "Two tasks:" with the list in its notes. Now a capture that is a list (bullets, numbers, check boxes,
   or short lines under a lead ending in a colon; `listItems` in `src/titles.ts`, tested) becomes one item per line in every path:
