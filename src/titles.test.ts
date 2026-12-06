@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { needsTitle, localTitle, splitTitle, TITLE_MAX } from "./titles";
+import { needsTitle, localTitle, splitTitle, listItems, TITLE_MAX } from "./titles";
 
 const LONG =
   "Call the insurance company about the claim for the car, ask whether the rental is covered and send them the photos from Tuesday";
@@ -48,5 +48,45 @@ describe("short descriptive titles", () => {
 
   it("a multi-line note gets its first line as the title", () => {
     expect(localTitle("# Weekend\nWe went to the lake and then had dinner with the Smiths.")).toBe("Weekend");
+  });
+});
+
+describe("a capture that is a list of separate things", () => {
+  it("splits the owner's AC/DC note into two items and drops the lead", () => {
+    expect(listItems("Two tasks:\n- Send AC/DC photos to Lisa Crowell\n- Send AC/DC photos to the band")).toEqual({
+      lead: "Two tasks",
+      generic: true,
+      items: ["Send AC/DC photos to Lisa Crowell", "Send AC/DC photos to the band"],
+    });
+  });
+
+  it("reads bullets, numbers and check boxes, with or without a lead", () => {
+    expect(listItems("- Call Bob\n- Email Sue")!.items).toEqual(["Call Bob", "Email Sue"]);
+    expect(listItems("1. Call Bob\n2) Email Sue\n3. Buy milk")!.items).toEqual(["Call Bob", "Email Sue", "Buy milk"]);
+    expect(listItems("• Call Bob\n• Email Sue")!.items).toEqual(["Call Bob", "Email Sue"]);
+    expect(listItems("To do\n- [ ] Call Bob\n- [x] Email Sue")!.items).toEqual(["Call Bob", "Email Sue"]);
+  });
+
+  it("plain short lines under a lead ending in a colon are a list too", () => {
+    expect(listItems("Errands:\nPick up dry cleaning\nBuy stamps")).toEqual({
+      lead: "Errands",
+      generic: true,
+      items: ["Pick up dry cleaning", "Buy stamps"],
+    });
+  });
+
+  it("a lead that says something is kept, not generic", () => {
+    const r = listItems("For the AC/DC show:\n- Send photos to Lisa\n- Send photos to the band")!;
+    expect(r.lead).toBe("For the AC/DC show");
+    expect(r.generic).toBe(false);
+  });
+
+  it("is not a list: one line, one item, prose, prose after the list, or a long line", () => {
+    expect(listItems("Call Bob")).toBeNull();
+    expect(listItems("Tasks:\n- Call Bob")).toBeNull();
+    expect(listItems("Had lunch with Bob today.\nHe said the lease is up in March.")).toBeNull();
+    expect(listItems("Called Bob about the lease\n- ask Sue\n- ask Tom")).toBeNull();
+    expect(listItems("- Call Bob\n- Email Sue\nThen we can decide on the lease.")).toBeNull();
+    expect(listItems("- Call Bob\n- " + "x".repeat(200))).toBeNull();
   });
 });
