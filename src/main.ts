@@ -2,6 +2,8 @@ import { installSheets } from "./sheet";
 import "./appearance";
 import { supabase, configured } from "./supabase";
 import { installPlatform } from "./platform";
+import { installNetStatus } from "./netStatus";
+import { isNetErr, storedUserId, forgetAll } from "./offline";
 import { importZip } from "./importZip";
 import { showGate, isResetLink } from "./auth";
 import { logoMarkSvg } from "./components/logo";
@@ -105,7 +107,7 @@ async function start() {
   document.body.classList.remove("gate");
   const c = document.getElementById("content");
   if (c) c.innerHTML = `<p class="mute">Loading…</p>`;
-  if (DEMO) installDemo(); else await installPlatform();
+  if (DEMO) installDemo(); else { installNetStatus(); await installPlatform(); }
   const w = window as unknown as { tabulaApp: boolean; tabulaImportZip: (f: File) => Promise<void> };
   w.tabulaApp = true;
   (window as unknown as { tabulaBrand: unknown }).tabulaBrand = { name: APP_NAME, slug: APP_SLUG, tagline: TAGLINE, mark: (size: number) => logoMarkSvg({ size }) };
@@ -119,7 +121,10 @@ async function start() {
   if (DEMO) return start();
   if (!configured) return showGate("unconfigured");
   const resetting = isResetLink();
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
+  /* with no connection and a sign-in that has run out, the session can't be refreshed yet but is still on the device: open
+     the local copy (src/offline.ts); supabase-js refreshes it once the connection is back */
+  if (!data.session && !resetting && storedUserId() && (navigator.onLine === false || isNetErr(error))) return start();
   if (data.session && resetting) return showGate("reset", { email: data.session.user.email || "", onDone: start });
   if (data.session) return start();
   showGate(resetting ? "forgot" : "signin");
@@ -131,8 +136,14 @@ async function start() {
 
 // installed to the home screen: the service worker keeps the app's own files on the device (public/sw.js)
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+    /* offline from the first visit: hand the worker the app files this page already loaded (public/sw.js keeps them) */
+    setTimeout(() => navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({
+      keep: performance.getEntriesByType("resource").map((r) => r.name).filter((n) => n.startsWith(location.origin)),
+    })).catch(() => {}), 4000);
+  });
 }
 
 // sign-out for the app's Data page
-(window as unknown as { tabulaSignOut: () => Promise<void> }).tabulaSignOut = async () => { await supabase.auth.signOut(); location.reload(); };
+(window as unknown as { tabulaSignOut: () => Promise<void> }).tabulaSignOut = async () => { await supabase.auth.signOut(); await forgetAll(); location.reload(); }; // and the local copy (src/offline.ts)
