@@ -73,3 +73,42 @@ export function splitTitle(text: unknown, detail?: unknown, title?: unknown): { 
   const nd = bodyHas(d, t) ? d : d.trim() ? t + "\n\n" + d : t;
   return { text: nt, detail: nd, changed: true };
 }
+
+/** a line that starts a list: "- ", "* ", "• ", "1. ", "2) ", a check box "[ ] " (owner, 2026-12-06) */
+const BULLET = /^\s*(?:[-*]?\s*\[[ xX]?\]|[-*•–—·▪◦]|\d{1,2}[.)])\s+(\S.*)$/;
+/** a lead line that only announces the list ("Two tasks:", "To do:", "Reminders") and says nothing else */
+const GENERIC_LEAD =
+  /^(?:(?:my|some|a few|the|(?:one|two|three|four|five|six|seven|eight|nine|ten|\d+))\s+)?(?:(?:more|other|quick|small|little)\s+)?(?:tasks?|to-?dos?|to do(?:s| list)?|things(?: to do)?|reminders?|action items?|actions?|items?|errands?|list)(?: for (?:today|tomorrow|this week|the week|later))?\s*:?$/i;
+
+/** the longest line still read as one item of a list rather than a paragraph */
+const ITEM_MAX = 160;
+
+/**
+ * When a capture is a list of separate things ("Two tasks:\n- Send the photos to Lisa\n- Send the photos to the band"), its
+ * items, one per line, so each becomes its own task, event or note (owner, 2026-12-06: "this should have been processed to two
+ * separate tasks"). A list is two or more lines that each start with a bullet or number, or two or more short lines under a lead
+ * line ending in a colon. At most one lead line may come first; `lead` is it without its colon, and `generic` says it only
+ * announces the list, so it is not worth keeping with each item. Anything else (prose after the list, a long line, a single
+ * item) is not a list: null.
+ */
+export function listItems(text: unknown): { lead: string; generic: boolean; items: string[] } | null {
+  const lines = String(text ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 2) return null;
+  let lead = "";
+  let rest = lines;
+  if (!BULLET.test(lines[0])) {
+    lead = lines[0];
+    rest = lines.slice(1);
+  }
+  if (rest.length < 2) return null;
+  const bul = rest.map((l) => l.match(BULLET));
+  let items: string[];
+  if (bul.every(Boolean)) items = bul.map((m) => norm(m![1]));
+  else if (bul.some(Boolean)) return null;
+  else if (lead && /:\s*$/.test(lead)) items = rest.map(norm);
+  else return null;
+  if (items.some((x) => !x || x.length > ITEM_MAX)) return null;
+  if (lead && (lead.length > ITEM_MAX || (!/:\s*$/.test(lead) && !GENERIC_LEAD.test(norm(lead))))) return null;
+  const l = norm(lead).replace(/\s*:\s*$/, "");
+  return { lead: l, generic: !l || GENERIC_LEAD.test(l), items };
+}

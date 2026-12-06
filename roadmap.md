@@ -14,6 +14,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - For the iPhone Shortcut (Share sheet, Control Center, Action button): set `CAPTURE_TOKEN` and `CAPTURE_OWNER`, then build the Shortcut (`docs/product/guide-iphone-shortcut.md` › 2).
 - Email capture: connect Google on the Data page, then forward a test email to the address shown there.
 - On the iPhone: Share › Add to Home Screen, so the app opens full screen.
+- **(confirm)** On the iPhone: one tap opens and completes a task, and the More (…) sheet closes when dragged down.
 - Turn on tracked migrations (`supabase/README.md` › One-time setup): add the secrets `SUPABASE_DB_PASSWORD` and
   `BACKUP_PASSPHRASE`, then Actions › Database migrations › Run workflow: `check`, then `baseline` once, then `check` again.
 - **(confirm)** Dependabot's first weekly pull requests appear (Mondays) and pass CI.
@@ -41,6 +42,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Person timeline leftovers (`docs/product/plan-person-timeline.md`): sticky year headings (they would sit under the sticky top bar), a capture row that folds the items made from it.
 - Day at a glance next steps (`docs/product/plan-day-calendar.md`): the same grid as a Calendar layout on person, tag and collection pages ("days with Nora"); photos for a week or month with no items on a timeline (no heading today, so no strip); keyboard Enter/Space on a grid day.
 - Connected views leftovers (`docs/product/plan-connected-views.md`): a Mark as Highlight action on any item (today highlights are main events, starred items and milestones); dictation in Describe a View; lenses on event and note pages; editing a saved lens's rules in the save sheet (today: change the page, then Save Changes); renaming a grouping.
+- Relationships leftovers (`docs/product/plan-relationships.md`): marriages and divorces as milestones on the person timeline; a household page (members, address history); words like wife or son (needs a pronoun field); birthdays and anniversaries on Today; relationships in Export.
 - LinkedIn Connections export import, and paste-a-profile, to enrich people (no logging in to LinkedIn or Facebook: against their terms and a security risk).
 - **Documents** (plan: `docs/product/plan-documents.md`): a `document` item kind that keeps a link and the stripped text. Drop or
   paste a link (Google Doc or any page) or a file; upload to a "Second Thoughts" Drive folder. Five pull requests, in that file.
@@ -67,6 +69,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 4. App Store distribution (Option B) or home-screen install (Option A, now built).
 
 ## 5. Verification backlog (things Claude cannot check itself)
+- Image tags (2026-12-06), on the live app: open an image with a description, tap Suggest with AI, check the sphere and tags make
+  sense, Add them; open that tag's page and see it in the Images strip. Try Library › Images › Filter › a sphere.
 Short version for the work of 2026-12-03 to 12-05: `docs/iphone-test.md` (about 15 minutes on the iPhone, then Safari). Tick items
 here off once it has been run.
 - Sensitive (2026-12-06), on the live app: Review › Possibly sensitive should list the Anchor breakfast note as "hidden automatically,

@@ -68,7 +68,10 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   the sidebar), so there is one switch. Pin and Unpin have Undo. Sensitive items can't be pinned.
 - **Toolbar**, in this order: back/forward, page title, Day/Week/Month/Year control on calendar pages,
   View options (lists), More (…), one primary New button. Nothing else. The More menu holds
-  view toggles (density, key images, details in every row, raw Markdown, page width) and Export.
+  view toggles (density, key images, details in every row, raw Markdown, page width), where completed tasks go
+  (Keep Completed Tasks in Place, Move Completed Tasks to Bottom, Hide Completed Tasks; on any page that shows tasks; one choice
+  that follows the owner to every device, `src/doneTasks.ts`; bottom means the bottom of each section; Hide never hides the Done
+  tab or a Status filter, and a task just ticked stays a moment first) and Export.
 - **Calendar**: Day, Week, Month and Year are one control, not separate pages in the sidebar.
 - **A day at a glance** (2026-12-06; `src/dayActivity.ts`, plan `docs/product/plan-day-calendar.md`). Month opens as a **Grid**
   (a List | Grid control in its header; List is the bullet-journal log, kept per device). A day with photos shows its photo (the main
@@ -148,6 +151,15 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   close it** (owner, 2026-12-05): from the grab handle, or from anywhere once its content is scrolled to the top; a short drag springs
   back, a long one or a flick closes it. It does what the sheet's × does (or a tap outside when there is no ×), so a draft is kept and
   the From your note card still says what is waiting. A drag that starts in a text field types, it never closes the sheet.
+  The sheet claims a downward drag from its first move (Safari otherwise hands it to the page), and a drag inside a sheet never
+  scrolls the page behind it (`overscroll-behavior: contain`).
+- **Every sheet is laid out like an iOS sheet** (owner, 2026-12-06: "Do for all!"), on every screen size: the grouped grey background;
+  a navigation bar with **Cancel** at the left, the title in the middle and the one main action (Save, Move, Done) at the right as bold
+  accent text, or a grey round × when the sheet has one; forms as inset groups of rows (label left, field right; a text box under its
+  label; a check box as a switch; radio choices as rows with a ✓); loose lists (`.mlr`, pickers) as inset groups; grey help as a
+  footnote; any other actions as one row at the bottom, the primary full width. `src/sheet.ts` does this to the plain markup every
+  sheet already writes (h3, `.f`, last `.row` of buttons), so a new sheet gets it by writing that markup. Capture, Ask and From your
+  note keep layouts of their own built the same way.
 - Use `100dvh`, not `100vh`, so sheets fit while Safari's bars show.
 - **Gestures** (each has a visible twin): **rows swipe the Mail way** (owner, 2026-12-05: "customize those swipe menus like Outlook
   and Mail"). A short swipe slides the row and shows up to three coloured buttons on the side it uncovers, the first at the edge; let
@@ -191,15 +203,19 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   Today: …" and Undo and Edit (Settings › Capture… "When I choose the type myself" turns this off). Email, meetings and imports go to the
   Inbox until confirmed unchanged a few times (learned per kind and source; edit, dismiss or Undo raises the bar).
 - **When the AI chooses the type** (Auto, and every long note), the result opens **From your note** (2026-12-04): events, tasks and
-  notes grouped, then **New people and organizations**. Each group is a block with a 3 px edge and a heading ("Events 2") in its kind's
-  colour, so the kinds tell apart at a glance (owner, 2026-12-05); rows carry the full-size kind tile, the title, then one line with the
-  details and the sphere at the left and the row's text links Add · Skip · Edit (Added · Undo once done) at the right. One
-  primary **Accept all** (**Done**, which closes the card, once nothing is left), **Decide later**, and **Undo all** once anything was added. A new person at an organization is one row
-  with **Add both**; spouses and children are offered like anyone else and Skip leaves no trace except removing the name from that
-  note's items. The footer's "For next time" pop-up sets how the AI is trusted (S.maint.capReview): **Ask me every time** (default),
+  notes grouped, then **New people and organizations**. It is laid out like an iOS sheet (owner, 2026-12-06: "looks clobbered
+  together, not an Apple design"): a navigation bar (**Undo All** at the left once anything was added, the title, **Done** at the
+  right; Done and dragging down both close it and say what still waits), the note's title and its processing status as a centred
+  subtitle, then one inset group per kind on the grouped background under a small grey heading with its count (the kind tiles carry
+  the colour; no coloured edges). A row is the kind tile, the title over one grey line (Added or Skipped, the details, the sphere as
+  a quiet pop-up), and at its trailing edge two round buttons, ✕ Skip and + Add (a ✓ for Move it or Cancel it; "Add both" for a person
+  at a new organization); once decided, Undo is the one trailing link. Tapping a pending title opens it in the Inbox to edit. Under
+  the groups: a Messages-style field to revise (mic inside, an accent ↑ to send), **Accept All** as the one full-width primary only
+  while something waits (**Process Now** when it isn't processed), then a Settings-style group: **Open Note**, **Process Again** and
+  **For Next Time** (a pop-up that sets how the AI is trusted, S.maint.capReview): **Ask me every time** (default),
   **Add single items for me** (a capture that gave exactly one thing and no new person), **Add what's certain for me** (confidence
   98% or more, no guessed due date, no new person). The card opens only when something is left to decide; otherwise the usual
-  Undo toast shows. After five Accept alls in a row without a Skip the footer asks "Tired of confirming?"
+  Undo toast shows. After five Accept alls in a row without a Skip a footnote under that group asks "Tired of confirming?"
 - The card also has **Tell me what to change…** (typed or dictated; Revise): the AI re-reads the note with the correction, replacing
   what is not yet added and leaving what you added alone. "The dentist moved to Tuesday" becomes a row **Move “Dentist” to Tue ·
   2:00 PM, was Thu** (Move it · Skip; cancellation reads Cancel it) that edits the existing event, keeps its old day in its history
@@ -221,7 +237,7 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   accent, then what it became ("2 events, 2 tasks, 1 note, 3 people") and "long note". A click opens the From your note card over the page; closing it
   returns to the list. Long notes captured before captures had their own record appear too, read-only, found from the Journal note
   and the items whose `parent` is that note; a click opens the note, and the counts cover events, tasks and notes only. The capture sheet's **History** link goes to this page.
-- **Processing status** (2026-12-05): every capture is listed, processed or not. A capture whose processing failed reads **Not processed** (in `--bad`) and the reason in words ("no connection", "the connection dropped", "it took too long", "the AI service was busy"), and counts under Waiting; one kept with Save Only reads "Not processed · saved only"; every other row starts **Processed** (in `--ok`), so each row says at a glance whether it was processed (owner, 2026-12-05). Rows show the capture's short descriptive title (the AI's, or the first short sentence until it has one), never a long first line. The From your note card has a status line under the source: "Processed Sat, Dec 5 at 3:42 PM" with text links **Process again** and **Open note**, or "Not processed. Processing didn't work (…) on … Your note is safe." with **Process now** as the primary button. Processing again reads the note as it is now and replaces only what isn't added yet. Any note's … menu has **Process This Note** (Process Again once processed). A failed capture's toast has **Try Again**. People and organizations found are kept on the capture record (`cap.found`) until decided.
+- **Processing status** (2026-12-05): every capture is listed, processed or not. A capture whose processing failed reads **Not processed** (in `--bad`) and the reason in words ("no connection", "the connection dropped", "it took too long", "the AI service was busy"), and counts under Waiting; one kept with Save Only reads "Not processed · saved only"; every other row starts **Processed** (in `--ok`), so each row says at a glance whether it was processed (owner, 2026-12-05). Rows show the capture's short descriptive title (the AI's, or the first short sentence until it has one), never a long first line. The From your note card has a status line under the source: "Processed Sat, Dec 5 at 3:42 PM" (Process Again and Open Note are rows in its last group), or "Not processed. Processing didn't work (…) on … Your note is safe." with **Process now** as the primary button. Processing again reads the note as it is now and replaces only what isn't added yet. Any note's … menu has **Process This Note** (Process Again once processed). A failed capture's toast has **Try Again**. People and organizations found are kept on the capture record (`cap.found`) until decided.
 - **Titles** (2026-12-05): every task, event and note made from a capture has a short descriptive title (2 to 8 words, at most 60 characters) and its full wording in the body; a long note on several topics is titled "Note about A, B and C". The sweep **Titles that hold the whole text** offers the same for older items.
 - "Journal" exists only as a collection. Never call a capture, entry, note or source a journal in the interface.
 
@@ -307,6 +323,14 @@ Added with the people, organization and sweep work. Same components, no new cont
   (without the quote or the source). Confirm All N sits at the bottom when there is more than one.
 - **Suggestions** (similar item, mentioned event, found in your data, probable new person) are plain panels inside a
   card or sheet, never tinted. Their buttons are secondary; the card's Confirm stays the single primary action.
+- **Family and relationships** (2026-12-06; `src/ties.ts`) is one plain panel under a person's details, laid out like the details
+  grid: the label is what each person is to this one (Spouse, Children, Parents, Former spouse…), the value is their name chips with
+  dates in grey (married Jun 2009; 2009 – 2026 · divorced; an age for children). Under a hairline, at most three **Suggested** rows:
+  one sentence, why in grey, then secondary buttons (Add, Other…) and a text Not Right. On a phone the Suggested label is dropped.
+  The details show Born (or Lived, with the dates), Biography, and Lives in with the household and who shares it. Relationships are
+  edited in Edit as repeating rows like Organizations (dates only for couples, friends and the like, or once set); suggestions that
+  need a kind picked open a short sheet. Review › Suggested relationships uses the standard review sheet; the From your note card
+  lists them under Family and life.
 - **Approximate dates** show as text ("Summer 2004", "c. 2011") wherever a date shows; the item editor has one "How exact"
   select next to the date.
 
@@ -348,6 +372,27 @@ Sensitive is shown with the lock icon (`ic("lock")`), never an emoji: in a row, 
 unmarks, with Undo), and in Details as a toggle under Priority. The app never marks an item sensitive by itself; it suggests in
 Review (Possibly sensitive), quoting the words and sentence that suggested it.
 
+## Reading and editing
+
+Owner, 2026-12-06: "most of the time I am just looking at info … looking at info in dropdowns or text fields is harder than nicely
+formatted text." So **anything a person can edit is shown first as formatted text, and editing is one tap away.** Applies everywhere.
+
+- **Read view:** a label at the left, the value as plain ink text at the right; dates written out ("Sunday, Dec 6" with a quiet "today"),
+  chips for people, tags and links (no ×, a tap opens them), and an empty optional value is left out rather than shown as an empty
+  field. Required values that are empty say so quietly ("No due date", "None yet").
+- **Long text** (notes, descriptions, definitions) is rendered Markdown clamped to about six lines with a soft fade and a **More** link
+  (Less once open). Never a text box just to show text.
+- **Edit control:** a small accent **Edit** link with a pencil at the right of each section heading (`.xedb`). On a panel with no
+  section headings it sits at the top right. Clicking the title of an item also starts editing it.
+- **Edit mode** swaps the same place into the existing fields, with an **Editing · Done** bar at the top (sticky in the side panel).
+  Fields save as they always did; Done (or leaving the page) goes back to reading. An untitled new item opens straight into edit mode.
+- Where: an item's details (side panel for tasks, Details beside a full page, expanded rows; `expHtml` in `app.js`), a tag's settings
+  (tag page and Tags › drawer, `tgDetails`), and an image's page (`pageImg`). People, organizations and collections already work this
+  way through their page's Edit mode (below). Inbox cards keep their read-only summary with Edit details ▾.
+- **Not changed on purpose:** the body of a note or event's full page is a writing surface, and Settings, sheets and filters are
+  controls, not information.
+- A new page that shows stored values follows this pattern; never show stored values in inputs by default.
+
 ## Editing objects
 
 Added after the owner found the person editor in the side panel too busy (labels beside fields in a narrow panel, nine
@@ -361,7 +406,7 @@ controls per organization). Applies to people, organizations and collections. Ta
   reloading the tab asks first while a changed draft is unsaved. On a phone it is the same page.
 - **One column, labels above fields.** Two short fields may share a row (first and last name, email and phone); on a phone
   they stack.
-- **Quiet sections**, each a small heading over a hairline: for a person Name, About, Organizations, Contact, Notes. No boxes,
+- **Quiet sections**, each a small heading over a hairline: for a person Name, About, Family and Relationships, Home, Organizations, Contact, Notes. No boxes,
   no tinted panels, no nested cards.
 - **Empty optional fields stay hidden** behind small plain links at the end of their section ("+ Preferred Name",
   "+ Lives In", "+ Links"). Fields used often (first and last name, type, relationship, how I know them, email, phone) always show.
@@ -396,6 +441,9 @@ controls per organization). Applies to people, organizations and collections. Ta
   People…, once two are picked) and Cancel. Merge opens a sheet listing them with the most-mentioned one chosen to keep; Merge
   People is the one primary button, and Undo restores every person and every item they were on. Two records with the same full
   name also appear under Possible duplicates with a one-tap Merge (with Undo).
+  Each pair explains itself in quiet text: why it matched and which one is kept, a small Merged in / Kept table of what each
+  record holds (empty rows left out), an orange "Check first" line when the email, phone, birthday or organization differ, and what
+  merging moves (`src/personDupes.ts`).
 
 ## Tags (Library › Tags) and Spheres
 
@@ -447,7 +495,10 @@ one catalog (`src/tags.ts`); collections are stored as tags.
 - **Sidebar:** each tag set to Show in the sidebar sits in **Views** (after saved views and pins), with the tags inside it one
   step in. Lists don't show tag labels on rows (owner, 2026-12-02). An item's expanded chips and its panel's detail line list
   every tag (collections and plain tags, with the tag icon, never an emoji) and each links to the tag's page.
-- Commands: `move_tag`, `create_tag`, `merge_collections`.
+- **Images** carry one sphere and tags too (owner, 2026-12-06): the image page and viewer have the item's Tags row; the sphere
+  follows the attached item until picked. Tag, collection and sphere pages show their images as an Images strip above the rows,
+  following the lens, search and filters. The AI's picks wait on the image as one quiet "Suggested … Add · Not These" line.
+- Commands: `move_tag`, `create_tag`, `merge_collections`, `search_images`, `tag_image`, `untag_image`.
 
 ## Documents (Library › Documents, `#list:documents`)
 
@@ -818,5 +869,6 @@ deliberately.
 - Does it add a control to a page? If so, does it replace one, or does it belong in a menu, View options or Settings?
 - Does it use only tokens (no new hex colors, font sizes, radii, shadows)? `npm run check:design` must pass.
 - Does it work in every theme, light and dark, every surface, both densities, and at phone width?
+- Does stored information read as formatted text until Edit (see Reading and editing)?
 - Is there still at most one primary button on the screen?
 - Would someone who learned the rest of the app find it where they expect?

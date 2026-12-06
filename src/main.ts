@@ -1,3 +1,4 @@
+import { installSheets } from "./sheet";
 import "./appearance";
 import { supabase, configured } from "./supabase";
 import { installPlatform } from "./platform";
@@ -8,6 +9,7 @@ import { APP_NAME, APP_SLUG, TAGLINE } from "./brand";
 import { installDemo } from "./demo";
 import * as commands from "./commands";
 import * as tags from "./tags";
+import * as imageTags from "./imageTags";
 import * as convert from "./convert";
 import * as attention from "./attention";
 import * as search from "./search";
@@ -32,15 +34,18 @@ import * as inbound from "./inbound";
 import * as exif from "./exif";
 import * as photoPick from "./photoPick";
 import * as drop from "./drop";
+import * as ties from "./ties";
 import * as sensitive from "./sensitive";
 import * as calMatch from "./calMatch";
+import * as doneTasks from "./doneTasks";
+import * as personDupes from "./personDupes";
 import { installGestures } from "./gestures";
 import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
 (window as unknown as { tabulaAssistant: unknown }).tabulaAssistant = { ...commands, Conversation };
 // the tags read layer (docs/product/plan-tags.md), for the legacy app; set before the app's script loads
-(window as unknown as { tabulaTags: unknown }).tabulaTags = tags;
+(window as unknown as { tabulaTags: unknown }).tabulaTags = { ...tags, ...imageTags }; // images file through src/imageTags.ts
 // converting an item to another kind (src/convert.ts)
 (window as unknown as { tabulaConvert: unknown }).tabulaConvert = convert;
 // attention tiles, priority cap and the Waiting for follow-up rule (src/attention.ts)
@@ -55,6 +60,10 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 // what the AI learns from the owner's Dismiss reasons and corrections (src/lessons.ts)
 (window as unknown as { tabulaLessons: unknown }).tabulaLessons = lessons;
 (window as unknown as { tabulaSensitive: unknown }).tabulaSensitive = sensitive;
+// where completed tasks go in a list: kept in place, at the bottom of their section, or hidden (src/doneTasks.ts)
+(window as unknown as { tabulaDone: unknown }).tabulaDone = doneTasks;
+// why two people look like duplicates, and what merging them would do (src/personDupes.ts)
+(window as unknown as { tabulaDupes: unknown }).tabulaDupes = personDupes;
 // the Timeline layout: what goes on a person's rail and in what order (src/timeline.ts)
 (window as unknown as { tabulaTimeline: unknown }).tabulaTimeline = timeline;
 // what each day held, for the Month grid, the Year in days and the photo strips on a timeline (src/dayActivity.ts)
@@ -75,9 +84,13 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaDrop: unknown }).tabulaDrop = drop;
 // is a calendar event one the owner already has: its link, or the same time and a word in common (src/calMatch.ts)
 (window as unknown as { tabulaCalMatch: unknown }).tabulaCalMatch = calMatch;
+// relationships between people, households and the suggestions that fill them in (src/ties.ts)
+(window as unknown as { tabulaTies: unknown }).tabulaTies = ties;
 
 // sheets close by dragging down, the left edge goes back, Today, Month and Year swipe (src/gestures.ts)
 installGestures();
+// every sheet laid out like an iOS sheet: navigation bar, grouped rows, footnotes (src/sheet.ts)
+installSheets();
 // swipe actions on rows, chosen in Settings › Swipe Actions… (src/rowSwipe.ts, src/swipeActions.ts)
 installRowSwipes();
 (window as unknown as { tabulaSwipe: unknown }).tabulaSwipe = { openSettings: openSwipeSettings };

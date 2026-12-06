@@ -13,10 +13,14 @@
 */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { tagsOf, pathOf, findTag, hasTag, moveProblem, descendants, type Catalog } from "./tags";
+import { imgSphere, imgTagIds, imgHasTag, fileImage, unfileImage, applyPatch } from "./imageTags";
 import { convertItem, kindWord } from "./convert";
 import { newDocument, parseLink } from "./documents";
 import { normDue, periodLabel, fmtMinutes } from "./dates";
 import { builtins, cleanSpec, lensOfRecord, type Lens, type PageKind } from "./lens";
+import { DONE_KEY, DONE_MODES, doneModeOf } from "./doneTasks";
+import { setPref } from "./prefs";
+import { roleOf, fromRole, spanText, placeOf, householdOf, ROLES, END_WHY, parseOD, type Tie } from "./ties";
 export type Kind = "read" | "navigate" | "change" | "risky";
 export type Bridge = Record<string, any>;
 export type Snap = { coll: string; id: string; data: Record<string, unknown> | null };
@@ -79,6 +83,20 @@ const recent = (app: Bridge, f: (i: any) => boolean) => {
   return { total: L.length, items: L.slice(0, 15).map((i: any) => brief(app, i)) };
 };
 const needPerson = (app: Bridge, id: string) => { const p = (app.S.people || []).find((x: any) => x.id === id); if (!p) throw new Error("No person with id " + id); return p; };
+/* a person's relationships, birth and death, biography and home, for get_person */
+function lifeOf(app: Bridge, p: any) {
+  const today = app.today(), ties: Tie[] = (app.S.ties || []).filter((t: any) => t.a === p.id || t.b === p.id);
+  const name = (id: string) => ((app.S.people || []).find((x: any) => x.id === id) || {}).name;
+  const rels = ties.map((t) => ({ person_id: t.a === p.id ? t.b : t.a, name: name(t.a === p.id ? t.b : t.a), role: roleOf(t, p.id, today), dates: spanText(t, (v) => v) || undefined })).filter((r) => r.name);
+  const h = householdOf(app.S.households || [], p.id), lives = placeOf(p, app.S.households || []);
+  return { born: p.born || undefined, died: p.died || undefined, biography: p.bio || undefined, livesIn: lives || undefined,
+    household: h ? h.members.filter((id: string) => id !== p.id).map(name).filter(Boolean) : undefined, relationships: rels.length ? rels : undefined };
+}
+/* the stored ties between two people that a command means: the same kind (any kind when removing without a role) */
+function tieMatch(app: Bridge, a: any, any = false): any[] {
+  const shape = a.role ? fromRole(a.person_id, a.other_id, a.role) : null;
+  return (app.S.ties || []).filter((t: any) => ((t.a === a.person_id && t.b === a.other_id) || (t.a === a.other_id && t.b === a.person_id)) && (shape ? t.type === shape.type && (t.type !== "parent" && t.type !== "grandparent" || t.a === shape.a) : any));
+}
 const needOrg = (app: Bridge, id: string) => { const o = (app.S.orgs || []).find((x: any) => x.id === id); if (!o) throw new Error("No organization with id " + id); return o; };
 /* the person or organization a tag command is about, and where it is stored */
 const contactOf = (app: Bridge, a: any): [string, any] => (a.org_id ? ["orgs", needOrg(app, a.org_id)] : a.person_id ? ["people", needPerson(app, a.person_id)] : (() => { throw new Error("Give person_id or org_id"); })());
@@ -183,7 +201,39 @@ export const COMMANDS: Command[] = [
       const p = needPerson(app, a.id), its = recent(app, (i) => (i.people || []).includes(p.id));
       return { summary: p.name, data: { ...personBrief(app, p), aka: (p.akas || []).length ? p.akas : undefined, preferred: p.preferred || undefined, email: p.email || undefined, phone: p.phone || undefined,
         organizations: orgsOfPerson(app, p).map((o) => ({ id: o.id || undefined, name: o.name, role: o.role || undefined, from: o.start || undefined, to: o.end || undefined })),
-        mentions: its.total, recentItems: its.items } };
+        mentions: its.total, recentItems: its.items, ...lifeOf(app, p) } };
+    },
+  },
+  {
+    id: "set_relationship", title: "Record a relationship between two people", kind: "change",
+    description: "Add or change how two people are related (src/ties.ts). role is what OTHER is to PERSON: " + ROLES.map((r) => r.role).join(", ") + ". Give start and end as YYYY, YYYY-MM or YYYY-MM-DD, and ended_how (divorced, separated, widowed, ended) when it is over, e.g. a divorce: role Spouse, end 2026-03, ended_how divorced. An existing relationship of the same kind between them is updated, so the history stays.",
+    input: { type: "object", properties: { person_id: str("One person's id."), other_id: str("The other person's id."), role: str("What the other person is to the first: Spouse, Child, Parent, Sibling…"), start: str("When it began."), end: str("When it ended."), ended_how: str("divorced, separated, widowed or ended.") }, required: ["person_id", "other_id", "role"] },
+    touches: (a, app) => tieMatch(app, a).map((t: any): [string, string] => ["ties", t.id]),
+    async run(a, app) {
+      const p = needPerson(app, a.person_id), o = needPerson(app, a.other_id);
+      const shape = fromRole(p.id, o.id, a.role);
+      if (!shape) throw new Error("Role must be one of " + ROLES.map((r) => r.role).join(", "));
+      const why = END_WHY.some(([k]) => k === a.ended_how) ? a.ended_how : "";
+      const ex = tieMatch(app, a)[0], t: any = ex || { id: app.uid("ti"), src: { type: "assistant" }, created: Date.now() };
+      Object.assign(t, shape, { updated: Date.now() });
+      if (a.start) t.start = parseOD(a.start);
+      if (a.end) t.end = parseOD(a.end);
+      if (why) { t.endWhy = why; if (!t.end) t.end = app.today().slice(0, 4); }
+      await saveRec(app, "ties", t);
+      return { summary: o.name + " is " + p.name + "'s " + roleOf(t, p.id, app.today()).toLowerCase() + (spanText(t, (v) => v) ? " (" + spanText(t, (v) => v) + ")" : ""), created: ex ? [] : [["ties", t.id]] };
+    },
+  },
+  {
+    id: "remove_relationship", title: "Remove a relationship", kind: "change",
+    description: "Remove a relationship recorded between two people by mistake. To record that one ended (a divorce), use set_relationship with an end instead.",
+    input: { type: "object", properties: { person_id: str("One person's id."), other_id: str("The other person's id."), role: str("Only this kind, if they have more than one.") }, required: ["person_id", "other_id"] },
+    touches: (a, app) => tieMatch(app, a, true).map((t: any): [string, string] => ["ties", t.id]),
+    async run(a, app) {
+      const L = tieMatch(app, a, true);
+      if (!L.length) return { summary: "No relationship recorded between them" };
+      for (const t of L) { app.S.ties = (app.S.ties || []).filter((x: any) => x.id !== t.id); await app.del("ties", t.id); }
+      app.render?.();
+      return { summary: "Removed " + L.length + " relationship" + (L.length > 1 ? "s" : "") };
     },
   },
   {
@@ -271,6 +321,17 @@ export const COMMANDS: Command[] = [
       const h: Record<string, string> = { today: "day:" + app.today(), day: "day:" + (a.date || app.today()), tasks: "list:tasks", inbox: "review", notes: "list:notes", people: "people", events: "events", collections: "colls", more: "more", item: "item:" + a.id, person: "person:" + a.id, week: "list:week", month: "month:" + String(a.date || app.today()).slice(0, 7) };
       location.hash = h[a.page] || "";
       return { summary: "Opened " + a.page };
+    },
+  },
+  {
+    id: "show_completed_tasks", title: "Choose where completed tasks show", kind: "navigate",
+    description: "How every list shows completed tasks, on every device: keep them in place, move them to the bottom of their section, or hide them (the Done tab and a Status filter still show them). The twin of More (…) › Completed Tasks.",
+    input: { type: "object", properties: { mode: str("keep, bottom or hide.", { enum: ["keep", "bottom", "hide"] }) }, required: ["mode"] },
+    async run(a, app) {
+      const mode = doneModeOf(a.mode);
+      setPref(DONE_KEY, mode);
+      app.render?.();
+      return { summary: (DONE_MODES.find(([m]) => m === mode) || DONE_MODES[0])[1] };
     },
   },
   {
@@ -618,6 +679,65 @@ export const COMMANDS: Command[] = [
       it.colls = (it.colls || []).filter((x: string) => x !== c.id);
       await app.saveItem(it);
       return { summary: "Took " + label(it) + " out of “" + c.name + "”" };
+    },
+  },
+  {
+    id: "search_images", title: "Find images", kind: "read",
+    description: "Find images (photos) by words in their description, a sphere, a tag (includes the tags under it) or a person in them. Each comes with its description, sphere, tags, people and what it is attached to. With no filter, the newest.",
+    input: { type: "object", properties: { query: str("Words in the description."), sphere: str("Sphere name."), tag: str("A tag's name or path."), person: str("A person's name."), limit: { type: "integer", description: "At most this many (1 to 50, default 20)." } } },
+    async run(a, app) {
+      const cat = catOf(app);
+      if (!cat) throw new Error("Tags aren't available here");
+      let L = (app.S.imgs || []).filter((m: any) => !m.place);
+      const inh = (m: any) => (typeof app.imgInh === "function" ? app.imgInh(m) : "");
+      if (a.query) { const ws = String(a.query).toLowerCase().split(/\s+/).filter(Boolean); L = L.filter((m: any) => { const h = String(m.desc || m.name || "").toLowerCase(); return ws.every((w) => h.includes(w)); }); }
+      if (a.sphere) { const k = String(a.sphere).toLowerCase(); L = L.filter((m: any) => app.sphName(imgSphere(m, inh(m), cat)).toLowerCase() === k || imgSphere(m, inh(m), cat).toLowerCase() === k); }
+      if (a.tag) { const tg = findTag(a.tag, cat); if (!tg) throw new Error("No tag named " + a.tag); L = L.filter((m: any) => imgHasTag(m, tg.id, inh(m), cat)); }
+      if (a.person) { const k = String(a.person).toLowerCase(), ps = (app.S.people || []).filter((p: any) => namesOf(p).some((n) => n.toLowerCase().includes(k))).map((p: any) => p.id); L = L.filter((m: any) => (m.people || []).some((x: string) => ps.includes(x))); }
+      L = L.slice().sort((x: any, y: any) => (y.created || 0) - (x.created || 0));
+      const n = Math.max(1, Math.min(50, +a.limit || 20)), pn = (id: string) => (app.S.people.find((x: any) => x.id === id) || {}).name;
+      return { summary: L.length + " image" + (L.length === 1 ? "" : "s"), data: { total: L.length, images: L.slice(0, n).map((m: any) => {
+        const tg = imgTagIds(m, inh(m), cat).filter((x) => cat.byId.has(x) && !cat.byId.get(x)!.legacy?.sphere).map((x) => pathOf(x, cat, false));
+        const on = typeof app.imgLinks === "function" ? app.imgLinks(m).map((id: string) => app.itemById(id)).filter(Boolean).map((i: any) => String(i.text || "").slice(0, 80)) : [];
+        return { id: m.id, description: String(m.desc || "").slice(0, 200) || undefined, sphere: app.sphName(imgSphere(m, inh(m), cat)), tags: tg.length ? tg : undefined, people: (m.people || []).map(pn).filter(Boolean), attached_to: on.length ? on : undefined };
+      }) } };
+    },
+  },
+  {
+    id: "tag_image", title: "Tag an image", kind: "change",
+    description: "File an image under a tag or a sphere (give its id from search_images). A sphere replaces the image's sphere (every image has one); any other tag is added, honoring one-per-item rules.",
+    input: { type: "object", properties: { image_id: str("The image's id."), tag: str("A tag's or sphere's name or path.") }, required: ["image_id", "tag"] },
+    touches: (a) => [["imgs", a.image_id]],
+    async run(a, app) {
+      const cat = catOf(app), m = (app.S.imgs || []).find((x: any) => x.id === a.image_id);
+      if (!m) throw new Error("No image with id " + a.image_id);
+      const t = cat && findTag(a.tag, cat);
+      if (!cat || !t) throw new Error("No tag named " + a.tag);
+      const inh = typeof app.imgInh === "function" ? app.imgInh(m) : "";
+      if (imgTagIds(m, inh, cat).includes(t.id)) return { summary: "The image already has “" + t.name + "”" };
+      const p = fileImage(m, t.id, inh, cat);
+      if (!p) throw new Error("An image can't be filed under " + t.name + "; pick a tag or sphere inside it");
+      applyPatch(m, p);
+      await saveRec(app, "imgs", m);
+      return { summary: "Filed the image under “" + t.name + "”" };
+    },
+  },
+  {
+    id: "untag_image", title: "Remove a tag from an image", kind: "change",
+    description: "Take a tag off an image. Its sphere can't be taken off, only changed with tag_image.",
+    input: { type: "object", properties: { image_id: str("The image's id."), tag: str("The tag's name or path.") }, required: ["image_id", "tag"] },
+    touches: (a) => [["imgs", a.image_id]],
+    async run(a, app) {
+      const cat = catOf(app), m = (app.S.imgs || []).find((x: any) => x.id === a.image_id);
+      if (!m) throw new Error("No image with id " + a.image_id);
+      const t = cat && findTag(a.tag, cat);
+      const inh = typeof app.imgInh === "function" ? app.imgInh(m) : "";
+      if (!cat || !t || !imgTagIds(m, inh, cat).includes(t.id)) return { summary: "The image doesn't have “" + (t?.name || a.tag) + "”" };
+      const p = unfileImage(m, t.id, inh, cat);
+      if (!p) throw new Error("An image always has a sphere; change it with tag_image instead");
+      applyPatch(m, p);
+      await saveRec(app, "imgs", m);
+      return { summary: "Removed “" + t.name + "” from the image" };
     },
   },
   {
