@@ -37,7 +37,16 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   with a small inline script in `index.html` that applies them before first paint.
 - Sign-in, password reset and the Account panel live in `src/auth.ts`. Messages there must never reveal whether
   an email has an account.
-- Over time, parts of `public/legacy/app.js` move into typed modules in `src/`.
+- Over time, parts of `public/legacy/app.js` move into typed modules in `src/`. A moved piece keeps its old names in `app.js` as a
+  one-line `const {…}=window.tabulaX` so callers don't change, and gets tests in `src/`; change it only in `src/`. That line must
+  sit above any code that runs on load and uses the names (a `function` was hoisted; a `const` is not), and no other top-level
+  `function` or `const` in `app.js` may reuse a moved name.
+- Clock times in titles (`normTime`, `normRange`, `cleanTitle`, `timeMin`, `fmtMin`, `TPAT`) and spotting the same task or event
+  entered twice (`evKey`, `sameEv`, `dupGroups`) live in `src/eventTime.ts` (`window.tabulaTime`, `TM` in `app.js`).
+- Day strings and the basic helpers (`today`, `ymd`, `pd`, `addDays`, `weekStart`, `shortDate`, `longDate`, `rel`, `esc`, `uid`,
+  `slug`, `hue`, `initials`) live in `src/basics.ts` (`window.tabulaBasics`, `BX` in `app.js`); new `src/` code imports them from there.
+- Rough dates (an item in a week, month, season or year: `datePrec`, `dateApprox`) are read, labelled and parsed only through
+  `src/roughDates.ts` (`window.tabulaRough`, `RD` in `app.js`: `isFuzzy`, `dateLabel`, `fuzzyNorm`, `parseFuzzy`, `fuzzyFromOutput`).
 - `render()` in `app.js` does nothing while a text box in the page has focus (it waits for focusout). A button beside a text box
   that starts work must blur the box first: Safari leaves focus in the box when a button is clicked.
 - Anything a person can do with a button should also be a command in `src/commands.ts` (name, plain description, input
@@ -74,6 +83,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   `PREF.set` in `app.js` (`setPref` in `src/`); it is still read from localStorage. Appearance and layout choices stay per device.
 - Records are written only through `save()` (`db.doc().set` in `src/platform.ts`), which checks the version and merges edits
   from another device. Never write to the `records` table another way from the app.
+- Offline (`src/offline.ts`): the db adapter keeps each loaded collection on the device and queues saves and deletes in an outbox
+  when the database can't be reached; `set` and `delete` then resolve without error. Any new way of reading or writing records must
+  go through the adapter so it works offline too, and a failure must be told apart with `isNetErr` (no connection: queue it) from a
+  refusal (throw). The local copy is per account and removed on sign-out (`forgetAll`).
 - Items are written only through `save("items", …)`: it stores them without `colls` (the collections live in `tags`), and
   `colls` is rebuilt on load. Never write an item record to the database any other way.
 - Documents are items with `kind: "document"` and a `doc` object (link, provider, file id). Read and build them only through

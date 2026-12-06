@@ -124,7 +124,7 @@ function finished() {
   if (t && t.kinds.size) {
     /* a short word when the app itself said nothing about the tap's work */
     const said = lastToastChange > t.at || toastShowing();
-    if (!said && !t.kinds.has("ai")) confirmToast(t.kinds.has("delete") && !t.kinds.has("save") ? "Deleted" : "Saved");
+    if (!said && !t.kinds.has("ai")) confirmToast((t.kinds.has("delete") && !t.kinds.has("save") ? "Deleted" : "Saved") + (navigator.onLine === false ? " on this device" : ""));
     release(t);
     tap = null;
   }

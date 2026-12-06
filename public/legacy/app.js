@@ -4,8 +4,9 @@
 const SPHERES=["💼 Veracross","🎓 Gordon College","🏕️ Asbury Grove","📚 Core Homeschool Learning","🏠 Personal"];
 const DEFAULT_SPHERE="🏠 Personal";
 const SPH_KEY={veracross:0,gordon:1,asbury:2,core:3,personal:4,home:4};
-const WD=["S","M","T","W","R","F","S"],WDN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],WDL=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const WD=["S","M","T","W","R","F","S"];
+/* day strings, dates for people and small text helpers live in src/basics.ts (tested) */
+const BX=window.tabulaBasics,{WDN,WDL,MON,today,ymd,pd,addDays,esc,uid,slug,weekStart,weekNo,yrSfx,longDate,shortDate,rel,hue,initials}=BX;
 const FIELDS=[["person","People"],["coll","Collection"],["event","Event"],["sphere","Sphere"],["kind","Kind"],["list","List"],["status","Status"],["star","Priority"],["carried","Migrated"],["month","Month"],["date","Logged"],["due","Due / day"],["source","Source"]];
 const SORTS=[["date","Due / day"],["logged","Logged"],["text","Title"],["star","Priority"],["status","Status"],["created","Added"]];
 const ATN=window.tabulaAttention;
@@ -73,29 +74,13 @@ const S={imgs:[],assets:null,reveal:{},relTab:"event",orgs:[],items:[],people:[]
   view:"daily",ptabs:[],showTr:{},arg:"",date:today(),range:"day",expanded:{},moreOpen:{},detailMode:'auto',mopen:{},prioOpen:false,dgroup:null,filt:{},fq:{},adv:{},modes:{},groups:{},sorts:{},tabs:{},base:{},fields:{chips:1,detail:1,due:1},
   q:"",busy:"",loadErr:"",collapsed:{},trail:false};
 let SEED_TRIED=false,qaTarget=null;
-function today(){return ymd(new Date())}
-function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
-function pd(s){const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)}
-function addDays(s,n){const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)}
-function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function uid(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
-function slug(s){return String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||"x"}
-function weekStart(s){const d=pd(s);d.setDate(d.getDate()-d.getDay());return ymd(d)}
-function weekNo(s){const d=pd(s),j=new Date(d.getFullYear(),0,1);const st=new Date(j);st.setDate(j.getDate()-j.getDay());return Math.floor((d-st)/604800000)+1}
 /* Dates read naturally everywhere, always with the day of the week; the year only when it isn't this year (docs/DESIGN.md, Copy).
-   shortDate "Mon, Nov 9" · longDate "Monday, Nov 9" · dlabel "Today · Tuesday, Dec 1" · groupLabel for group headings. */
-const yrSfx=d=>d.getFullYear()!==new Date().getFullYear()?", "+d.getFullYear():"";
+   shortDate "Mon, Nov 9" · longDate "Monday, Nov 9" (src/basics.ts) · dlabel "Today · Tuesday, Dec 1" · groupLabel for group headings. */
 function dlabel(s){return natDay(s)}
-function longDate(s){const d=pd(s);return WDL[d.getDay()]+", "+MON[d.getMonth()]+" "+d.getDate()+yrSfx(d)}
 function groupLabel(k){k=String(k==null?"":k);if(/^\d{4}-\d\d-\d\d$/.test(k))return natDay(k);{const p=DT.groupKeyLabel(k,today());if(p)return p}
   if(/^\d{4}-\d\d$/.test(k)){const[y,m]=k.split("-");return["January","February","March","April","May","June","July","August","September","October","November","December"][+m-1]+" "+y}
   return k}
-function shortDate(s){if(!/^\d{4}-\d\d-\d\d/.test(String(s||"")))return String(s||"");const d=pd(String(s).slice(0,10));return WDN[d.getDay()]+", "+MON[d.getMonth()]+" "+d.getDate()+yrSfx(d)}
-function rel(s){if(!s)return"";const t=today(),n=Math.round((pd(s)-pd(t))/86400000);
-  if(n===0)return"Today";if(n===1)return"Tomorrow";if(n===-1)return"Yesterday";if(n>1&&n<7)return WDN[pd(s).getDay()];return shortDate(s)}
 function toast(m,ms){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display="none",ms||2800)}
-function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h}
-function initials(n){const p=String(n).trim().split(/\s+/);return((p[0]||"?")[0]+(p.length>1?p[p.length-1][0]:"")).toUpperCase()}
 function avatar(n,cls){return`<i class="av ${cls||""}" style="background:hsl(${hue(n)} 50% 42%)">${esc(initials(n))}</i>`}
 /* ---------- data layer ---------- */
 const COLS={caps:"caps",imgs:"imgs",orgs:"orgs",items:"items",people:"people",events:"events",colls:"colls",props:"props",views:"views",tags:"tags",ties:"ties",households:"households"};
@@ -179,25 +164,8 @@ async function importBundle(b,msg){
   S.busy="";toast((msg||"Imported")+": "+jobs.length+" records");render();
 }
 /* ---------- duplicates & helpers ---------- */
-const TPAT="(?:noon|midnight|\\d{1,2}(?::\\d{2})?\\s*(?:[ap]\\.?m\\.?|[ap](?![a-z]))|(?:[01]?\\d|2[0-3]):[0-5]\\d)";
-const TIMERE=new RegExp("^\\s*("+TPAT+"(?:\\s*[-–]\\s*"+TPAT+")?)\\s*[-–:]?\\s+(?=\\S)","i");
-const TFIND=new RegExp("\\b("+TPAT+")","i");
-function normTime(s){s=String(s||"").trim();if(/^all[ -]?day$/i.test(s))return"all day";const m=s.match(new RegExp("^[^\\d\\w]*("+TPAT+")","i"));if(!m)return"";let t=m[1].toLowerCase().replace(/\./g,"");
-  if(t==="noon")return"12:00 PM";if(t==="midnight")return"12:00 AM";
-  const x=t.match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])?m?$/);if(!x)return"";let h=+x[1],mi=x[2]||"00",ap=x[3];
-  if(!ap){if(h>23)return"";ap=h>=12?"p":"a";if(h>12)h-=12;if(h===0)h=12}else{if(h<1||h>12)return""}
-  return h+":"+mi+" "+(ap==="p"?"PM":"AM")}
-function normRange(s){s=String(s||"").trim();const parts=s.split(/\s*[-–]\s*/);if(parts[1]&&/^\d{1,2}(:\d\d)?$/.test(parts[0])){const ap=(parts[1].match(/[ap]\.?m?\.?$/i)||[""])[0];if(ap)parts[0]+=ap}const a=normTime(parts[0]);if(!a)return s;const b=parts[1]?normTime(parts[1]):"";return b?a+" – "+b:a}
-function cleanTitle(it){const m=String(it.text||"").match(TIMERE);return{t:m?it.text.replace(TIMERE,""):it.text,time:normRange(it.time||(m?m[1]:""))}}
-function evKey(t){return String(t||"").toLowerCase().replace(TIMERE,"").replace(/^\s*ian:\s*/,"").replace(/@.*$/,"").replace(/<>/g," ").replace(/\bwith\b/g,"w").replace(/\bw\/\s*/g,"w ").replace(/[^a-z0-9]+/g," ").trim()}
-function sameEv(a,b){const x=evKey(a),y=evKey(b);if(!x||!y)return false;if(x===y)return true;if(x.length>=8&&y.length>=8&&(x.startsWith(y)||y.startsWith(x)))return true;const A=new Set(x.split(" ")),B=new Set(y.split(" "));let c=0;A.forEach(w=>B.has(w)&&c++);return c/Math.max(A.size,B.size)>=0.8&&Math.min(A.size,B.size)>=2}
-const richer=(a,b)=>((b.detail||"").length-(a.detail||"").length)||((b.people||[]).length-(a.people||[]).length)||((a.created||0)-(b.created||0));
-function dupGroups(list){
-  const out=[],byKey=new Map();
-  list.filter(i=>i.kind==="task"||i.kind==="event").forEach(i=>{const k=i.date+"|"+i.kind;if(!byKey.has(k))byKey.set(k,[]);byKey.get(k).push(i)});
-  byKey.forEach(arr=>{const used=new Set();arr.forEach(a=>{if(used.has(a.id))return;const g=[a];used.add(a.id);arr.forEach(b=>{if(!used.has(b.id)&&sameEv(a.text,b.text)){g.push(b);used.add(b.id)}});if(g.length>1)out.push(g.sort(richer))})});
-  return out;
-}
+// clock times in titles and same-event matching live in src/eventTime.ts (tested)
+const TM=window.tabulaTime,{TPAT,TIMERE,TFIND,normTime,normRange,cleanTitle,evKey,sameEv,richer,dupGroups,timeMin,fmtMin}=TM;
 function dedupeShow(list){const drop=new Set();dupGroups(list).forEach(g=>g.slice(1).forEach(i=>drop.add(i.id)));return list.filter(i=>!drop.has(i.id))}
 function pendingMerges(){return new Set(S.props.filter(p=>(p.status==="pending"||p.status==="snoozed")&&p.kind==="merge").map(p=>p.keepId))}
 function dupCount(){const pm=pendingMerges();return dupGroups(V().filter(i=>i.kind==="task"||i.kind==="event")).filter(g=>!pm.has(g[0].id)).length}
@@ -1123,7 +1091,6 @@ function linkTerms(it,raw){
 }
 const WDLOW=["sunday","monday","tuesday","wednesday","thursday","friday","saturday"];
 const MNL3=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
-function fmtMin(m){m=((m%1440)+1440)%1440;const h=Math.floor(m/60),mi=m%60;return(h%12||12)+":"+String(mi).padStart(2,"0")+" "+(h>=12?"PM":"AM")}
 function parseWhen(t,loose){
   let s=" "+String(t||"")+" ",date=null,time="";
   const lc0=s.toLowerCase();
@@ -1308,29 +1275,8 @@ function filesRow(it){return`<label>Files</label><div class="row" style="gap:var
 /* ---------- approximate dates: a year, a season or a month instead of an exact day ----------
    it.date still holds a real date (the middle of the period) so sorting works; it.datePrec is "month", "season" or "year"
    (none or "day" = exact), it.dateApprox marks "around", it.dateText keeps the writer's words. */
-const SEASON_MID={spring:"04-15",summer:"07-15",fall:"10-15",winter:"01-15"};
-const seasonOfMonth=m=>m>=3&&m<=5?"spring":m>=6&&m<=8?"summer":m>=9&&m<=11?"fall":"winter";
-function fuzzyNorm(prec,date){const y=+String(date).slice(0,4);if(!y)return date;
-  if(prec==="week"){const full=/^\d{4}-\d\d-\d\d$/.test(String(date))?String(date):y+"-07-01";return addDays(full,-((pd(full).getDay()+6)%7)+2)}
-  if(prec==="year")return y+"-07-01";
-  if(prec==="month")return y+"-"+(String(date).slice(5,7)||"06")+"-15";
-  if(prec==="season")return y+"-"+SEASON_MID[seasonOfMonth(+String(date).slice(5,7)||7)];
-  return date}
-const isFuzzy=i=>!!(i&&i.datePrec&&i.datePrec!=="day");
-function dateLabel(i){if(!isFuzzy(i))return i&&i.date?shortDate(i.date):"";const d=pd(i.date),y=d.getFullYear(),c=i.dateApprox?"c. ":"";
-  if(i.datePrec==="week"){const mon=addDays(i.date,-2),my=pd(mon).getFullYear();return c+"Week of "+shortDate(mon)+(my!==new Date().getFullYear()?", "+my:"")}
-  if(i.datePrec==="year")return c+y;if(i.datePrec==="month")return c+MON[d.getMonth()]+" "+y;
-  const se=seasonOfMonth(d.getMonth()+1);return c+se[0].toUpperCase()+se.slice(1)+" "+y}
-const MON3=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
-function parseFuzzy(t){let m;const cap=x=>x[0].toUpperCase()+x.slice(1);
-  if(m=t.match(/\b(?:the\s+)?week\s+of\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s*((?:19|20)\d\d))?/i)){const mo=MON3.indexOf(m[1].toLowerCase().slice(0,3))+1,yr=m[3]||String(new Date().getFullYear()),iso=yr+"-"+String(mo).padStart(2,"0")+"-"+String(+m[2]).padStart(2,"0"),w=fuzzyNorm("week",iso);return{prec:"week",date:w,label:"Week of "+shortDate(addDays(w,-2))}}
-  if(m=t.match(/\b(spring|summer|fall|autumn|winter)\s+(?:of\s+)?((?:19|20)\d\d)\b/i)){const se=m[1].toLowerCase().replace("autumn","fall");return{prec:"season",date:m[2]+"-"+SEASON_MID[se],label:cap(se)+" "+m[2]}}
-  if(m=t.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?,?\s+(?:of\s+)?((?:19|20)\d\d)\b/i)){const mo=MON3.indexOf(m[1].toLowerCase().slice(0,3))+1;return{prec:"month",date:m[2]+"-"+String(mo).padStart(2,"0")+"-15",label:cap(m[1].toLowerCase())+" "+m[2]}}
-  if(m=t.match(/\b(?:around|circa|about|roughly|c\.|ca\.)\s+((?:19|20)\d\d)\b/i))return{prec:"year",date:m[1]+"-07-01",label:"c. "+m[1],approx:true}
-  if(m=t.match(/\b(?:in|during|back in)\s+((?:19|20)\d\d)\b/i))return{prec:"year",date:m[1]+"-07-01",label:m[1]}
-  return null}
-function fuzzyFromOutput(x){const d=String(x&&x.date||"");if(/^\d{4}$/.test(d)||/^\d{4}-\d\d$/.test(d)){const prec=/^\d{4}$/.test(d)?"year":"month";return{prec:["year","month","season","week"].includes(x.datePrec)?x.datePrec:prec,date:fuzzyNorm(["year","month","season","week"].includes(x.datePrec)?x.datePrec:prec,d),label:String(x.dateText||"").slice(0,40),approx:!!x.dateApprox}}
-  if(["year","month","season","week"].includes(x&&x.datePrec)&&/^\d{4}-\d\d-\d\d$/.test(d))return{prec:x.datePrec,date:fuzzyNorm(x.datePrec,d),label:String(x.dateText||"").slice(0,40),approx:!!x.dateApprox};return null}
+/* rough dates (a week, month, season or year) live in src/roughDates.ts (tested) */
+const RD=window.tabulaRough,{fuzzyNorm,isFuzzy,dateLabel,parseFuzzy,fuzzyFromOutput}=RD;
 /* a task or note that mentions an event: find the event, or offer to create it */
 const EV_STOP=new Set(["the","and","with","for","from","show","photos","photo","edit","about","after","before","during","this","that","some","all","new","old","our","my","of","at","to","in","on"]);
 function eventRefFor(text){
@@ -1451,7 +1397,6 @@ async function acceptCapture(capId){const ps=S.props.filter(p=>p.capture===capId
 function bySphere(items){const m=new Map();SPHERES.forEach(s=>m.set(s,[]));items.forEach(i=>{const s=i.sphere||DEFAULT_SPHERE;if(!m.has(s))m.set(s,[]);m.get(s).push(i)});return m}
 function prioChip(date){const n=V().filter(i=>isOpen(i)&&i.star&&i.date===date).length;return`<button class="chip ${n>CAP?"fl":"mu"}" data-act="prio" title="Priorities today: ${n} of ${CAP}. Click for suggestions" aria-label="Priorities today: ${n} of ${CAP}" style="cursor:pointer">${ic("bang")} ${ATN.priorityMeter(n,CAP)}${n>CAP?" · over":""}</button>`}
 function prioNudge(it){if(!it||!it.star)return;const n=V().filter(i=>isOpen(i)&&i.star&&i.date===it.date).length,m=ATN.priorityToast(n,CAP);if(m)toast(m,4000)}
-function timeMin(s){const t=normTime(s);if(t==="all day")return -1;const m=t.match(/^(\d+):(\d\d) (AM|PM)$/);if(!m)return null;let h=+m[1]%12;if(m[3]==="PM")h+=12;return h*60+ +m[2]}
 function dayList(range,base){if(range==="day")return[base];const ws=weekStart(base),st=range==="week"?ws:addDays(ws,7);return[0,1,2,3,4,5,6].map(n=>addDays(st,n))}
 const ETYPES=[["local","📍","Local"],["milestone","🏆","Milestone"],["trip","✈️","Trip"],["visitor","🏠","Visitor"],["gathering","🎉","Gathering"],["family","👪","Family"],["call","📞","Call / message"],["health","🩺","Health"],["work","💼","Work"],["other","•","Other"]];
 const etE=v=>(ETYPES.find(e=>e[0]===v)||[])[1]||"",etL=v=>(ETYPES.find(e=>e[0]===v)||[])[2]||"Untyped";

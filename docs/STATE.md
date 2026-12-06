@@ -13,6 +13,24 @@ The one living status file. Rewrite at the end of every session that changes cod
   nothing), so a transcript or import whose sphere was "not sure" could never be continued. Checked in demo mode (iPhone 13 and
   1440×900, through the real bridge): every new command, Undo, the view opening with 7 rows, the check sheet continuing after a sphere
   pick. Not checked: the real AI's summaries (demo echoes), Safari.
+- **Built 2026-12-06, newest (roadmap Phase 4, owner: "You can start on the off-line"):** the app now **works offline**. Every
+  collection it loads is kept on the device (IndexedDB, per account, removed on sign-out); with no connection, or one that doesn't
+  answer in 8 seconds, it opens that copy. Saves and deletes made offline wait in an outbox on the device and are sent when the
+  connection is back (on the browser's online event, on start, and every 30 seconds while anything waits), through the same version
+  check and merge as any save, so edits made on another device meanwhile are kept. A quiet pill says "Offline · 3 changes waiting",
+  then "Syncing…", and a toast says "Back online. 3 changes synced." The app also opens offline after its sign-in token has run out
+  (the stored session is used until it can be refreshed). The service worker now really keeps the app's files from the first visit
+  (it missed module scripts because of `Vary: Origin`). Checked in a production build in Chromium (emulated iPhone 13) against a
+  stand-in database: load online, cut the connection, reload (shell and data from the device), tick and rename tasks, reload again
+  offline (edits kept), reconnect (both sent, toast shown). Not checked: Safari on a real iPhone in Airplane Mode, real data.
+  Images and attachments, the AI, Google and Trash still need the connection.
+- **Started 2026-12-06, newest (owner agreed to "splitting the giant file"):** `public/legacy/app.js` is being moved into typed,
+  tested modules one slice at a time, with no change in behaviour. Done so far: clock times in titles and same-event matching
+  (`src/eventTime.ts`, #132), day strings and basic helpers (`src/basics.ts`, #133), rough dates (`src/roughDates.ts`, #135). Each
+  slice was compared with the old code on thousands of random inputs before the old copy was deleted, and demo mode was opened on
+  every page at desktop and phone size with no errors. `app.js` keeps the old names in one line per slice, so nothing else changed.
+  Next candidates (pure, rarely edited): name finding (`nameTerms`/`findPeople`), `parseWhen`/`smartParse`, the advanced filter
+  (`advTest`/`matches`).
 - **Changed 2026-12-06, newest (owner: "'how it ended' is not the right name… 'current status'? and make 'still together' just
   'married'… only makes sense for spousal relationships"):** the relationship sheet and edit rows say **Current status** with
   Married (Together for a partner), Divorced, Separated, Widowed, Ended, shown only for a spouse or partner; switching to another
