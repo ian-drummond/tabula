@@ -31,6 +31,7 @@ installTapFeedback();
 import * as inbound from "./inbound";
 import * as exif from "./exif";
 import * as photoPick from "./photoPick";
+import * as drop from "./drop";
 import { installGestures } from "./gestures";
 import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 
@@ -67,6 +68,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaInbound: unknown }).tabulaInbound = { ...inbound, ...exif };
 // picking from a pile of imported photos: by day or event, the best one or two (src/photoPick.ts)
 (window as unknown as { tabulaPhotoPick: unknown }).tabulaPhotoPick = photoPick;
+// what a drop from the computer becomes, and what is refused as too large (src/drop.ts)
+(window as unknown as { tabulaDrop: unknown }).tabulaDrop = drop;
 
 // sheets close by dragging down, the left edge goes back, Today, Month and Year swipe (src/gestures.ts)
 installGestures();

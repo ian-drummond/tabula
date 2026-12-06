@@ -147,7 +147,7 @@ export const whyNot = (reason?: string) => WHY[String(reason || "")] || (/^statu
 /* why a file could not be kept in Drive, in plain words (used when the app keeps it in its own storage instead) */
 const UP: Record<string, string> = {
   not_connected: "Google isn't connected.", expired: "Google needs to be connected again.", scope_missing: "Google needs to be connected again.",
-  too_large: "It is over 10 MB.", bad_file: "It couldn't be read.", no_access: "Google wouldn't allow it.", busy: "Google is busy.", network: "Couldn't reach Google.",
+  too_large: "It is over 500 MB.", bad_file: "It couldn't be read.", no_access: "Google wouldn't allow it.", busy: "Google is busy.", network: "Couldn't reach Google.",
 };
 export const whyUpload = (reason?: string) => UP[String(reason || "")] || "Drive didn't take it.";
 

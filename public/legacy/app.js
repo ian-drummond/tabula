@@ -583,11 +583,13 @@ async function addDocument(url,title,o){o=o||{};const DD=window.tabulaDocuments,
 /* documents from files on the computer: the text is read here. The original goes where Settings › Appearance says: in the owner's Drive
    (the document is then a Drive document, linked by file id, so Read Text Again works), in the app's storage, or nowhere (links only).
    A file with no readable text is only added if its original is kept somewhere. */
-async function addDocumentFiles(files){const DD=window.tabulaDocuments,added=[],mode=attachMode();
-  for(const f of [...files]){
-    if(f.size>25*1024*1024){toast(f.name+" is over 25 MB. Add a link to it instead.",6000);continue}
-    toast("Reading "+f.name+"…",30000);
-    const res=await DD.textFromFile(f),title=res.title||DD.stemTitle(f.name);
+async function addDocumentFiles(files){const DD=window.tabulaDocuments,DP=window.tabulaDrop,added=[],mode=attachMode();
+  const sorted=DP.sortDrop([...files],mode),gone=DP.refusedText(sorted.refused);
+  if(gone)toast(gone,8000);
+  /* on the Documents page a picture is a document too */
+  for(const f of [...sorted.files,...sorted.images]){
+    const readable=DP.canRead(f);if(readable)toast("Reading "+f.name+"…",30000);
+    const res=readable?await DD.textFromFile(f):{status:"none",text:"",note:"Too large to read its text here. The file is kept."},title=res.title||DD.stemTitle(f.name);
     const drv=mode==="drive"?await fileToDrive(f):null,file=!drv&&mode!=="link"?await fileToApp(f):null;
     if(res.status!=="ok"&&!drv&&!file){toast("Nothing was added for "+f.name+": "+(res.note||"no text")+(mode==="link"?" Files are not kept (Settings › Appearance).":""),8000);continue}
     const base={id:uid("i"),today:today(),sphere:DEFAULT_SPHERE};
@@ -608,30 +610,43 @@ function docNote(x){const d=x.kind==="document"&&x.doc;if(!d)return"";const DD=w
   const sum=d.summary?`<p class="dsm">${esc(d.summary)}</p>`:"",canSum=!d.summary&&S.sample&&d.textStatus==="ok"&&String(x.detail||"").trim();
   return sum+`<p class="mute dsm">${esc(m)}${DD.docUrl(x)?` <button class="lnk" data-act="docread" data-id="${esc(x.id)}">Read Text Again</button>`:""}${canSum?` <button class="lnk" data-act="docsum" data-id="${esc(x.id)}">Summarize</button>`:""}</p>`}
 async function openNewDocument(){const url=await askText("Link to the document (a Google Doc, a Drive file or any web page):","https://");if(url)await addDocument(url)}
-/* drop a link anywhere in the app, or paste one on the Documents page. A drag that started inside the app is never read, and a file
-   dropped from the computer still goes to the item it lands on (the handlers above). */
+/* drag anything into the app to capture it (src/drop.ts). Outside an item: a link becomes a document, dragged words open a new capture
+   with them filled in, a file becomes a document (its original kept as Settings › Appearance says), and a picture is shrunk, kept in the
+   app (its original in Drive with My Google Drive on) and the Shared photos sheet asks where it goes; on the Documents page a picture is a
+   document. Too-large files are refused with a toast. A drag that started inside the app is never read, and a file dropped on an item
+   goes to that item (the handlers further down). Paste a link on the Documents page too. */
+async function dropPhotos(fs){toast("Adding "+fs.length+" picture"+(fs.length>1?"s":"")+"…",30000);let n=0;
+  for(const f of fs){const m=await addImage(f,"",{src:"Dropped",place:"ask",max:1280});if(m)n++}
+  if(!n){toast("Couldn't add the picture");return}
+  toast("Added "+n+" picture"+(n>1?"s":"")+".");await placePhotos(true)}
+async function captureDrop(fs,onDocs){const DP=window.tabulaDrop,s=DP.sortDrop(fs,attachMode()),gone=DP.refusedText(s.refused);
+  if(gone)toast(gone,8000);
+  if(onDocs){if(s.files.length||s.images.length)await addDocumentFiles([...s.files,...s.images]);return}
+  if(s.files.length)await addDocumentFiles(s.files);
+  if(s.images.length)await dropPhotos(s.images)}
+function captureDroppedText(text){const now=Date.now(),D={id:uid("d"),text,pill:"auto",created:now,updated:now,day:today()};draftPutLocal(D);openNew(undefined,undefined,D.id)}
 (function(){
   let inApp=false,lit=false;
   const editable=t=>!!(t&&t.closest&&t.closest("input,textarea,select,[contenteditable='true'],[contenteditable='']"));
   const types=e=>[...((e.dataTransfer&&e.dataTransfer.types)||[])];
-  const linky=e=>{const t=types(e);return !inApp&&!t.includes("Files")&&(t.includes("text/uri-list")||t.includes("text/x-moz-url")||t.includes("text/html"))&&!editable(e.target)};
+  const wordy=e=>{const t=types(e);return !inApp&&!t.includes("Files")&&(t.includes("text/uri-list")||t.includes("text/x-moz-url")||t.includes("text/html")||t.includes("text/plain"))&&!editable(e.target)};
   const light=v=>{if(lit===v)return;lit=v;const h=document.getElementById("content");if(h)h.classList.toggle("docdrop",v)};
-  /* files from the computer: a drop on an item (or its image area) still attaches an image to it (those handlers run first and stop it);
-     anywhere else a file becomes a document. Pictures only count on the Documents page, since elsewhere they are not meant for this. */
   const onDocs=()=>S.view==="list"&&S.arg==="documents";
   const inZone=t=>!!(t&&t.closest&&(t.closest("[data-kdz]")||t.closest(".it[data-id]")));
-  const filey=e=>{const t=types(e);if(inApp||!t.includes("Files")||editable(e.target)||inZone(e.target))return false;
-    if(onDocs())return true;const its=[...((e.dataTransfer&&e.dataTransfer.items)||[])];return !its.length||its.some(i=>!/^image\//.test(i.type))};
+  const filey=e=>{const t=types(e);return !inApp&&t.includes("Files")&&!editable(e.target)&&!inZone(e.target)};
+  /* a dropped folder is a file too; mark it so it is refused by name */
+  const dropped=dt=>{const its=[...(dt.items||[])].filter(i=>i.kind==="file");return[...dt.files].map((f,k)=>{let d=false;try{const en=its[k]&&its[k].webkitGetAsEntry&&its[k].webkitGetAsEntry();d=!!(en&&en.isDirectory)}catch(_){}if(d)f.dir=true;return f})};
   document.addEventListener("dragstart",()=>{inApp=true},true);
   document.addEventListener("dragend",()=>{inApp=false;light(false)},true);
-  document.addEventListener("dragover",e=>{if(!linky(e)&&!filey(e))return;e.preventDefault();try{e.dataTransfer.dropEffect="copy"}catch(_){}light(true)});
+  document.addEventListener("dragover",e=>{if(!wordy(e)&&!filey(e))return;e.preventDefault();try{e.dataTransfer.dropEffect="copy"}catch(_){}light(true)});
   document.addEventListener("dragleave",e=>{if(lit&&!e.relatedTarget)light(false)});
   document.addEventListener("drop",e=>{light(false);
-    if(filey(e)){e.preventDefault();const fs=[...e.dataTransfer.files].filter(f=>onDocs()||!/^image\//.test(f.type));if(fs.length)addDocumentFiles(fs);return}
-    if(!linky(e))return;e.preventDefault();const dt=e.dataTransfer;
-    const d=window.tabulaDocuments.linkFromDrop({uriList:dt.getData("text/uri-list"),mozUrl:dt.getData("text/x-moz-url"),text:dt.getData("text/plain"),html:dt.getData("text/html")});
-    if(!d){toast("That wasn't a link to a page or file. Paste its address on the Documents page instead.",5000);return}
-    addDocument(d.url,d.title,{from:"Dropped link"})});
+    if(filey(e)){e.preventDefault();const fs=dropped(e.dataTransfer);if(fs.length)captureDrop(fs,onDocs());return}
+    if(!wordy(e))return;e.preventDefault();const dt=e.dataTransfer;
+    const w=window.tabulaDrop.dropIntent({uriList:dt.getData("text/uri-list"),mozUrl:dt.getData("text/x-moz-url"),text:dt.getData("text/plain"),html:dt.getData("text/html")});
+    if(w.kind==="link"){addDocument(w.link.url,w.link.title,{from:"Dropped link"});return}
+    if(w.kind==="text"){captureDroppedText(w.text);return}
+    toast("Nothing to capture in that. Try a file, a picture, a link or some text.",5000)});
   document.addEventListener("paste",e=>{if(S.view!=="list"||S.arg!=="documents"||editable(e.target))return;const c=e.clipboardData;if(!c)return;
     const d=window.tabulaDocuments.linkFromDrop({text:c.getData("text/plain"),html:c.getData("text/html")});if(!d)return;e.preventDefault();addDocument(d.url,d.title,{from:"Pasted link"})});
 })();
@@ -1172,15 +1187,17 @@ function qaTakeHint(inp){const h=inp.dataset.when||undefined;delete inp.dataset.
 const attachMode=()=>{const A=window.tabulaAppearance,a=A&&A.get&&A.get().attach;return a==="link"||a==="drive"?a:"app"};
 const fileFromLink=u=>{u=String(u||"").trim();if(!/^https?:\/\/\S+$/i.test(u))return null;let n=u;try{const x=new URL(u);n=(x.hostname.replace(/^www\./,"")+x.pathname).replace(/\/$/,"").slice(0,60)}catch(e){}return{id:uid("f"),name:n,where:"link",link:u,at:Date.now()}};
 /* a file added to an item or document: kept in the owner's Drive (a "Second Thoughts" folder; the link is made from the file id, so moving it
-   in Drive keeps it working), in the app's own storage, or not at all, as Settings › Appearance says. Drive takes files up to 10 MB; a bigger
-   one, or a Drive that can't be reached, falls back to the app's storage with a note. */
-const DRIVE_MAX=10*1024*1024;
+   in Drive keeps it working), in the app's own storage, or not at all, as Settings › Appearance says. Drive takes files up to 500 MB
+   (src/drop.ts; over 10 MB the browser sends them straight to Drive); a Drive that can't be reached falls back to the app's storage
+   (25 MB) with a note. */
+const DRIVE_MAX=500*1024*1024;
 async function fileToDrive(file){if(file.size>DRIVE_MAX||!window.tabulaDriveUpload)return null;
+  const big=file.size>10*1024*1024;if(big)toast("Uploading "+file.name+" ("+window.tabulaDrop.sizeText(file.size)+") to Drive…",120000);
   let r;try{r=await window.tabulaDriveUpload(file)}catch(e){r={ok:false,reason:"network"}}
   if(r&&r.ok&&r.link)return{id:uid("f"),name:file.name,type:file.type||"",size:file.size,where:"drive",link:r.link,fileId:r.fileId,at:Date.now()};
-  toast("Couldn't put "+file.name+" in Drive. "+window.tabulaDocuments.whyUpload(r&&r.reason)+" Keeping it in the app instead.",7000);return null}
+  toast("Couldn't put "+file.name+" in Drive. "+window.tabulaDocuments.whyUpload(r&&r.reason)+(file.size>25*1024*1024?" It's too large to keep in the app, so it wasn't added.":" Keeping it in the app instead."),7000);return null}
 async function fileToApp(file){if(!S.assets||!S.assets.uploadFile){toast("File storage isn't available here. Add a link instead.");return null}
-  if(file.size>25*1024*1024){toast(file.name+" is over 25 MB. Add a link to it instead.");return null}
+  if(file.size>25*1024*1024){if(attachMode()!=="drive")toast(file.name+" is over 25 MB. Add a link to it instead, or choose My Google Drive in Settings › Appearance.");return null}
   try{const up=await S.assets.uploadFile(file);return{id:uid("f"),name:file.name,type:file.type||"",size:file.size,where:"app",aid:up.id,at:Date.now()}}catch(e){toast("Couldn't upload "+file.name+".");return null}}
 async function fileFromUpload(file){return(attachMode()==="drive"&&await fileToDrive(file))||fileToApp(file)}
 const fileHref=f=>f.where==="app"?(window.tabulaAssetUrl?window.tabulaAssetUrl(f.aid):""):f.link;
@@ -1883,6 +1900,10 @@ async function pasteImgs(id,zone){
   toast("Press Ctrl/⌘+V now to paste the image",6000);
 }
 document.addEventListener("paste",e=>{const z=e.target.closest&&e.target.closest("[data-kdz]");if(!z)return;const fs=[...(e.clipboardData&&e.clipboardData.files||[])].filter(f=>/^image\//.test(f.type));if(!fs.length)return;e.preventDefault();e.stopPropagation();z.classList.remove("dropping");addMany(fs,z.dataset.kdz,"Pasted")},true);
+async function attachFiles(files,id){if(attachMode()==="link"){toast("Files aren't kept (Settings › Appearance › Attachments is Links only). Add a link instead.",6000);return}
+  const out=[];for(const f of files){const r=await fileFromUpload(f);if(r)out.push(r)}if(!out.length)return;
+  const it=itemById(id);if(!it)return;it.files=[...(it.files||[]),...out];await saveItem(it);
+  toastUndo("Attached "+(out.length===1?out[0].name:out.length+" files")+" to "+shortOf(it).slice(0,40),async()=>{const ids=new Set(out.map(x=>x.id));it.files=(it.files||[]).filter(x=>!ids.has(x.id));await saveItem(it);render()},()=>openItem(it.id));render()}
 async function addMany(files,id,src){
   const list=[...files].filter(f=>/^image\//.test(f.type||"")||/\.(jpe?g|png|gif|webp|heic|heif|bmp|avif)$/i.test(f.name||""));
   if(!list.length){toast("Those aren't image files");return}
@@ -1901,7 +1922,10 @@ async function addMany(files,id,src){
   document.addEventListener("dragover",e=>{if(!hasF(e))return;e.preventDefault();const z=zone(e.target);
     if(z&&itemById(idOf(z))){e.stopPropagation();try{e.dataTransfer.dropEffect="copy"}catch(_){}if(cur!==z){clr();cur=z;z.classList.add("dropping")}}else clr()},true);
   document.addEventListener("dragleave",e=>{if(cur&&(!e.relatedTarget||!cur.contains(e.relatedTarget)))clr()},true);
-  document.addEventListener("drop",e=>{if(!hasF(e))return;e.preventDefault();const z=zone(e.target);clr();if(!z)return;const id=idOf(z);if(!itemById(id))return;e.stopPropagation();addMany(e.dataTransfer.files,id)},true);
+  /* pictures join the item's images; any other file is attached to it (kept as Settings › Appearance says), too-large ones refused */
+  document.addEventListener("drop",e=>{if(!hasF(e))return;e.preventDefault();const z=zone(e.target);clr();if(!z)return;const id=idOf(z);if(!itemById(id))return;e.stopPropagation();
+    const DP=window.tabulaDrop,s=DP.sortDrop([...e.dataTransfer.files],attachMode()),gone=DP.refusedText(s.refused);if(gone)toast(gone,8000);
+    if(s.images.length)addMany(s.images,id);if(s.files.length)attachFiles(s.files,id)},true);
 })();
 document.addEventListener("click",async e=>{
   const b=e.target.closest&&e.target.closest("[data-act^='kimg']");if(!b)return;
@@ -3319,10 +3343,20 @@ async function addImage(file,parentId,o){
   /* when and where it was taken, read before shrinking drops the EXIF (src/exif.ts): the calendar places photos by `taken` */
   let fx={};try{if(window.tabulaInbound&&/jpe?g/i.test(file.type||file.name||""))fx=window.tabulaInbound.readExif(await file.slice(0,262144).arrayBuffer())}catch(e){}
   const{blob,w,h}=await shrink(file,o.max);if(blob.size>2000000){toast("Couldn't shrink "+(file.name||"that image")+" under 2 MB");return null}const up=await storeBlob(blob);if(!up){toast("Image too large to store");return null}
-  const m={id:"im-"+Math.random().toString(36).slice(2,9),aid:up.aid,data:up.data,parent:parentId,src:o.src||(file.name?"Computer upload":"Pasted"),name:file.name||"",desc:"",people:[...(o.people||[])],w,h,at:localIso(),created:Date.now(),...fx};
+  const m={id:"im-"+Math.random().toString(36).slice(2,9),aid:up.aid,data:up.data,parent:parentId,src:o.src||(file.name?"Computer upload":"Pasted"),name:file.name||"",desc:"",people:[...(o.people||[])],w,h,at:localIso(),created:Date.now(),...fx,...(o.place?{place:o.place}:{})};
   upsertLocal("imgs",m);await save("imgs",m);
+  if(o.original!==false)keepOriginal(m,file);
   {const host=parentId&&itemById(parentId);if(host&&!host.thumb&&imgsOf(parentId).filter(x=>x.id!==m.id).length===0){host.thumb=m.id;host.updated=Date.now();upsertLocal("items",host);await save("items",host)}}
   describeImage(m,blob);return m}
+/* with My Google Drive on (Settings › Appearance › Attachments), a picture added from the computer also keeps its full-size original in
+   the owner's Drive, in the background; the app keeps only the small copy it shows. `m.orig` holds the Drive link. */
+let ORIG_Q=Promise.resolve();
+function keepOriginal(m,file){if(attachMode()!=="drive"||!window.tabulaDriveUpload||!file||!file.size||file.size>DRIVE_MAX)return;
+  ORIG_Q=ORIG_Q.then(()=>keepOriginal1(m,file)).catch(()=>{})}
+async function keepOriginal1(m,file){
+  let r;try{r=await window.tabulaDriveUpload(file.name?file:new File([file],"image-"+m.id+".jpg",{type:file.type||"image/jpeg"}))}catch(e){r={ok:false,reason:"network"}}
+  if(!(r&&r.ok&&r.link)){toast("The picture is saved, but its original couldn't go to Drive. "+window.tabulaDocuments.whyUpload(r&&r.reason),7000);return}
+  const cur=S.imgs.find(x=>x.id===m.id)||m;cur.orig={fileId:r.fileId,link:r.link,bytes:file.size};upsertLocal("imgs",cur);await save("imgs",cur)}
 /* ---------- photos shared from the Photos app (capture-in, docs/product/guide-iphone-shortcut.md) arrive with place:"ask".
    When the app opens, a sheet shows them one day at a time and suggests what is on the day they were taken (events first);
    Find covers any event, task, note or person. Placing a photo attaches it (a person is tagged instead), with Undo. Keep in
@@ -3352,7 +3386,7 @@ async function placePhotos(force){
   const row=x=>{if(x.person)return`<div class="drow"><button type="button" class="drop-open" data-phto="p:${esc(x.person.id)}"><span class="dt">${esc(x.person.name)}</span><span class="dm">Person · tag ${them}</span></button></div>`;
     const i=x;return`<div class="drow"><button type="button" class="drop-open" data-phto="i:${esc(i.id)}"><span class="dt">${esc(safeTitle(i))}</span><span class="dm">${esc(i.kind==="event"?"Event":i.kind==="task"?"Task":i.kind==="document"?"Document":"Note")} · ${esc(shortDate(i.date||tday(i)))}${i.time?" · "+esc(i.time):""}</span></button></div>`};
   const sugg=photoTargets(day);
-  openModal(`<div class="row" style="margin-bottom:6px;gap:var(--s3)"><h3 style="margin:0">Shared photos</h3><span class="sp"></span><button type="button" id="ph_x" class="lnk" aria-label="Decide later">${ic("close")}</button></div>
+  openModal(`<div class="row" style="margin-bottom:6px;gap:var(--s3)"><h3 style="margin:0">${L.every(m=>m.src==="Dropped")?"Dropped photos":"Shared photos"}</h3><span class="sp"></span><button type="button" id="ph_x" class="lnk" aria-label="Decide later">${ic("close")}</button></div>
   <p class="mute">${n} photo${n===1?"":"s"} from ${esc(shortDate(day))}${rest?` (${rest} more from other days next)`:""}. Where ${n===1?"does it":"do they"} go?</p>
   <div class="kst">${L.slice(0,12).map(m=>`<div class="kth"><img src="${esc(imgSrc(m))}" data-aid="${esc(m.aid||"")}" alt="${esc(m.desc||"Shared photo")}"></div>`).join("")}</div>
   <input type="search" id="ph_q" placeholder="Find an event, task, note or person…" aria-label="Find where the photos go" autocomplete="off" style="margin-top:var(--s3);width:100%">
@@ -3476,7 +3510,7 @@ function cropModal(pid){
 
 function imgViewer(iid){const m=S.imgs.find(x=>x.id===iid);if(!m)return;const old=document.getElementById("imgv");if(old)old.remove();
   const o=document.createElement("div");o.id="imgv";o.className="cropm";
-  o.innerHTML=`<div class="cropbox" style="max-width:min(94vw,820px);max-height:92vh;overflow:auto;align-items:stretch"><img src="${esc(imgSrc(m))}" alt="" style="max-width:100%;max-height:58vh;object-fit:contain;align-self:center"><div class="imc" data-iid="${esc(m.id)}" style="border:0;padding:0">${imgCard(m).replace(/^<div class="imc"[^>]*>/,"").replace(/<img [^>]*>/,"").replace(/<\/div>$/,"")}</div><div class="row"><button data-act="imgdl" data-iid="${esc(m.id)}">Download</button><button id="imgvx" class="pri">Close</button></div></div>`;
+  o.innerHTML=`<div class="cropbox" style="max-width:min(94vw,820px);max-height:92vh;overflow:auto;align-items:stretch"><img src="${esc(imgSrc(m))}" alt="" style="max-width:100%;max-height:58vh;object-fit:contain;align-self:center"><div class="imc" data-iid="${esc(m.id)}" style="border:0;padding:0">${imgCard(m).replace(/^<div class="imc"[^>]*>/,"").replace(/<img [^>]*>/,"").replace(/<\/div>$/,"")}</div><div class="row"><button data-act="imgdl" data-iid="${esc(m.id)}">Download</button>${m.orig&&m.orig.link?`<a class="lnk" href="${esc(m.orig.link)}" target="_blank" rel="noopener">Original in Drive</a>`:""}<button id="imgvx" class="pri">Close</button></div></div>`;
   document.body.appendChild(o);o.onclick=e=>{if(e.target===o)o.remove()};o.querySelector("#imgvx").onclick=()=>o.remove()}
 async function imgDownload(m){const nm=(m.name||("image-"+m.id))+(/\.\w{3,4}$/.test(m.name||"")?"":".jpg");try{const b=await (await fetch(imgSrc(m))).blob();if(S.dl){try{await S.dl.save({filename:nm,data:b});toast("Saved");return}catch(e){if(e&&e.code==="declined")return}}const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=nm;a.click()}catch(e){toast("Download failed")}}
 const SRCOPTS=["Computer upload","Photos","Email","Screenshot","Camera","Web","Pasted"];
@@ -3498,7 +3532,7 @@ function pageImg(){const m=S.imgs.find(x=>x.id===S.arg);if(!m)return`<p>Image no
     ${row("Attached to",(lnk||`<div class="mute dsm">Not attached to any event, task or note.</div>`)+`<span class="pw"><input class="add" data-pick="1" data-ent="imglink" autocomplete="off" placeholder="+ Attach to event, task or note…"></span>`)}
     ${row("Source",`<input data-imgf="src" list="srcl" value="${esc(m.src||"")}" style="width:220px">${SRCDL}`)}
     ${row("Added",`${esc(fmtDT(m.at))}${m.w?` · ${m.w}×${m.h}px`:""}`)}
-    ${row("File",`<button data-act="imgdl" data-iid="${esc(m.id)}">Download</button> <button class="lnk warn" data-act="imgrm" data-iid="${esc(m.id)}">Remove image</button>`)}
+    ${row("File",`<button data-act="imgdl" data-iid="${esc(m.id)}">Download</button> ${m.orig&&m.orig.link?`<a class="lnk" href="${esc(m.orig.link)}" target="_blank" rel="noopener">Original in Drive</a> `:""}<button class="lnk warn" data-act="imgrm" data-iid="${esc(m.id)}">Remove image</button>`)}
    </div></div>`}
 function pageImages(){const F=S.imf=S.imf||{q:"",sort:"new",group:"",person:"",src:"",flt:"",size:"m"};
   const q=(F.q||"").toLowerCase();

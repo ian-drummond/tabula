@@ -3,7 +3,7 @@
 // and is only ever read by Edge Functions (service role).
 // Secrets: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { canReadDrive, cleanId, cleanMime, cleanName, driveLink, folderQuery, FOLDER_NAME, multipartBody, planFor, reasonFor, titleOf, TEXT_CAP, UPLOAD_CAP } from "./drive.ts";
+import { canReadDrive, cleanId, cleanOrigin, RESUMABLE_CAP, resumableStart, cleanMime, cleanName, driveLink, folderQuery, FOLDER_NAME, multipartBody, planFor, reasonFor, titleOf, TEXT_CAP, UPLOAD_CAP } from "./drive.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -134,6 +134,37 @@ async function driveRead(admin: ReturnType<typeof createClient>, uid: string, fi
   return { ...base, contentType: plan.how === "export" ? plan.mime : f.mimeType, text, truncated: truncated || ranged || undefined };
 }
 
+/* the "Second Thoughts" folder's id, made on first use */
+async function ensureFolder(tok: string): Promise<string> {
+  const found = await gget(tok, "https://www.googleapis.com/drive/v3/files?" + new URLSearchParams({ q: folderQuery(), fields: "files(id)", pageSize: "1", spaces: "drive" }));
+  const have = String(found.files?.[0]?.id || "");
+  if (have) return have;
+  const c = await fetch("https://www.googleapis.com/drive/v3/files?fields=id", { method: "POST", headers: { authorization: "Bearer " + tok, "content-type": "application/json" }, body: JSON.stringify({ name: FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }) });
+  const cj = await c.json().catch(() => ({}));
+  if (!c.ok || !cj.id) throw new Error(cj?.error?.message || "google_error_" + c.status);
+  return cj.id;
+}
+
+/* ---- Drive: start a resumable upload for a file too big to pass through this function; the browser sends the bytes ---- */
+async function driveUploadStart(admin: ReturnType<typeof createClient>, uid: string, nameIn: unknown, mimeIn: unknown, sizeIn: unknown, originIn: unknown) {
+  const size = Math.floor(+(sizeIn as number) || 0), origin = cleanOrigin(originIn);
+  if (size <= 0) return { ok: false, reason: "bad_file" };
+  if (size > RESUMABLE_CAP) return { ok: false, reason: "too_large" };
+  if (!origin) return { ok: false, reason: "bad_file" };
+  const tok = await accessToken(admin, uid);
+  const folder = await ensureFolder(tok);
+  const st = resumableStart(size, String(mimeIn || ""), origin);
+  const r = await fetch(st.url, { method: "POST", headers: { authorization: "Bearer " + tok, ...st.headers }, body: JSON.stringify({ name: cleanName(nameIn), parents: [folder] }) });
+  const at = r.headers.get("location") || "";
+  if (!r.ok || !at.startsWith("https://www.googleapis.com/")) {
+    const j = await r.json().catch(() => ({}));
+    const reason = reasonFor(r.status, j?.error?.message || "");
+    if (!reason) throw new Error(j?.error?.message || "google_error_" + r.status);
+    return { ok: false, reason };
+  }
+  return { ok: true, uploadUrl: at };
+}
+
 /* ---- Drive: keep a file the owner added in a "Second Thoughts" folder (made on first use; `drive.file` is enough since the app made it) ---- */
 async function driveUpload(admin: ReturnType<typeof createClient>, uid: string, nameIn: unknown, mimeIn: unknown, b64In: unknown) {
   let bytes: Uint8Array;
@@ -142,14 +173,7 @@ async function driveUpload(admin: ReturnType<typeof createClient>, uid: string, 
   if (bytes.length > UPLOAD_CAP) return { ok: false, reason: "too_large" };
   const tok = await accessToken(admin, uid);
   const auth = { authorization: "Bearer " + tok };
-  const found = await gget(tok, "https://www.googleapis.com/drive/v3/files?" + new URLSearchParams({ q: folderQuery(), fields: "files(id)", pageSize: "1", spaces: "drive" }));
-  let folder = String(found.files?.[0]?.id || "");
-  if (!folder) {
-    const c = await fetch("https://www.googleapis.com/drive/v3/files?fields=id", { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ name: FOLDER_NAME, mimeType: "application/vnd.google-apps.folder" }) });
-    const cj = await c.json().catch(() => ({}));
-    if (!c.ok || !cj.id) throw new Error(cj?.error?.message || "google_error_" + c.status);
-    folder = cj.id;
-  }
+  const folder = await ensureFolder(tok);
   const mime = cleanMime(mimeIn), boundary = "st" + crypto.randomUUID().replace(/-/g, "");
   const up = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name", {
     method: "POST",
@@ -237,6 +261,8 @@ Deno.serve(async (req) => {
     if (action === "drive_read") return json(await driveRead(admin, uid, body.fileId));
 
     if (action === "drive_upload") return json(await driveUpload(admin, uid, body.name, body.mime, body.base64));
+
+    if (action === "drive_upload_start") return json(await driveUploadStart(admin, uid, body.name, body.mime, body.size, body.origin));
 
     if (action === "contacts") {
       const tok = await accessToken(admin, uid);

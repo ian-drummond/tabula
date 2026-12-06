@@ -513,10 +513,26 @@ const driveDoc = (fileId: string) => driveCall<{ ok: boolean; reason?: string; c
 
 /* keep a file the owner added in their Drive, in a "Second Thoughts" folder (action drive_upload); the link is made from the file id */
 async function driveUpload(file: File) {
+  if (file.size > DRIVE_DIRECT_MAX) return driveUploadBig(file);
   const bytes = new Uint8Array(await file.arrayBuffer());
   let s = "";
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return driveCall<{ ok: boolean; reason?: string; fileId?: string; name?: string; link?: string }>({ action: "drive_upload", name: file.name, mime: file.type, base64: btoa(s) });
+}
+/* a file over 10 MB is too big to pass through the function: it starts a resumable upload (action drive_upload_start) and the browser
+   sends the bytes straight to Drive at the address it gets back, which needs no token */
+const DRIVE_DIRECT_MAX = 10 * 1024 * 1024;
+async function driveUploadBig(file: File): Promise<{ ok: boolean; reason?: string; fileId?: string; name?: string; link?: string }> {
+  const st = await driveCall<{ ok: boolean; reason?: string; uploadUrl?: string }>({ action: "drive_upload_start", name: file.name, mime: file.type, size: file.size, origin: location.origin });
+  if (!st?.ok || !st.uploadUrl) return { ok: false, reason: st?.reason || "network" };
+  try {
+    const r = await fetch(st.uploadUrl, { method: "PUT", headers: { "content-type": file.type || "application/octet-stream" }, body: file });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.id) return { ok: false, reason: r.status === 403 ? "no_access" : "network" };
+    return { ok: true, fileId: j.id, name: j.name, link: "https://drive.google.com/file/d/" + j.id + "/view" };
+  } catch {
+    return { ok: false, reason: "network" };
+  }
 }
 (window as unknown as { tabulaDriveUpload: typeof driveUpload }).tabulaDriveUpload = driveUpload;
 

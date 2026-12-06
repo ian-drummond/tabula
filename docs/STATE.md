@@ -2,7 +2,17 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
-- **Built 2026-12-06, newest (owner: "look at all my photos from the last month and pull in one shot per event or per day… ways
+- **Built 2026-12-06, newest (owner: "drag and drop anything into the app to capture it… reject anything large, resize to small if an
+  image, and upload to Google Docs for storage"; then yes to keeping Drive originals):** drop anything outside an item: a file becomes a
+  document, a picture is shrunk to 1280 px, kept in the app and the Shared photos sheet asks where it goes, dragged words open New capture
+  filled in, a link is a document as before. Dropped on an item, a picture joins its images and any other file attaches to it. With My
+  Google Drive on, files go to Drive up to 500 MB (over 10 MB the browser sends them straight to Drive through a resumable upload the
+  `google` function starts), and each picture added from the computer also sends its full-size original to Drive in the background
+  (Original in Drive on the image). The app's storage stays at 25 MB; folders, empty files and pictures over 50 MB are refused in one
+  toast. Logic in `src/drop.ts` (tested). Checked in demo mode at 1440×900 and on an emulated iPhone 13: a photo (sheet, 1280 px,
+  original linked), a text file (a Drive document), a 30 MB file (kept without its text; refused with Store in the app), dragged words,
+  a PDF on a task row. Not checked: the resumable upload against real Drive (CORS on Google's upload address), Safari's drag data.
+- **Built 2026-12-06 (owner: "look at all my photos from the last month and pull in one shot per event or per day… ways
   to tell it what to do or review the photos… which events… which people"):** **Photos to sort**, a review sheet for a pile of
   photos. Two ways in: Data › **Import from Photos…** (the phone's photo picker; only kept photos are uploaded, at 1280 px), or a
   Shortcut that finds a month of photos and sends them to `capture-in` with `import: true` (they wait in the Inbox under Photos to

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { planFor, titleOf, reasonFor, cleanId, canReadDrive, driveLink, folderQuery, cleanName, cleanMime, multipartBody, TEXT_CAP, BIN_CAP } from "./drive";
+import { planFor, titleOf, reasonFor, cleanId, canReadDrive, driveLink, folderQuery, cleanName, cleanMime, multipartBody, cleanOrigin, resumableStart, TEXT_CAP, BIN_CAP } from "./drive";
 
 describe("google drive_read: how a file is read", () => {
   it("exports Google Docs and Slides as text and Sheets as CSV", () => {
@@ -81,5 +81,19 @@ describe("google drive_upload: what is sent to Drive", () => {
     const body = multipartBody({}, bytes, "application/pdf", "BB");
     const at = body.findIndex((_, i) => body[i] === 0 && body[i + 1] === 255);
     expect([...body.slice(at, at + 5)]).toEqual([0, 255, 13, 10, 128]);
+  });
+});
+
+describe("google drive_upload_start: a big file goes straight from the browser to Drive", () => {
+  it("only answers the app's own kind of origin", () => {
+    expect(cleanOrigin("https://ian-drummond.github.io")).toBe("https://ian-drummond.github.io");
+    expect(cleanOrigin("http://localhost:5173")).toBe("http://localhost:5173");
+    for (const s of ["http://evil.example", "https://a.b/path", "javascript:alert(1)", "", undefined]) expect(cleanOrigin(s), String(s)).toBe("");
+  });
+  it("asks Drive for a resumable session that names the size, the type and the page's origin", () => {
+    const r = resumableStart(123456789, "video/quicktime", "https://ian-drummond.github.io");
+    expect(r.url).toContain("uploadType=resumable");
+    expect(r.headers).toMatchObject({ "x-upload-content-type": "video/quicktime", "x-upload-content-length": "123456789", origin: "https://ian-drummond.github.io" });
+    expect(resumableStart(1, "bad type\r\nX: 1", "").headers["x-upload-content-type"]).toBe("application/octet-stream");
   });
 });

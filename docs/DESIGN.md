@@ -453,14 +453,17 @@ later, its stripped-down text. Plan: `docs/product/plan-documents.md`.
 - **The page is the standard list** (header bar with Search, Select, Filter and View; rows are standard rows). The top bar's New
   says **+ New document** and asks for a link in the usual small ask bar. A row's lead is the document icon; after the title a
   small chip names the source ("Google Doc", "Drive file", the site's name) and opens the link in a new tab.
-- **Drop a link anywhere in the app** and it becomes a document (the page shows an accent outline while a link is over it);
-  **paste** one on the Documents page. A dragged link brings its own text, which becomes the title; otherwise the title is made from
-  the address. A file already saved is never added twice (a Drive file is the same file by any address). A drag that started inside
-  the app is never read, and a file dragged in from the computer still attaches to the item it lands on.
-- **Drop a file** (Word, PDF, web page or text) anywhere outside an item and it becomes a document; on the Documents page any file
-  does, pictures included. The More (…) menu there has **Add Document From File…**. The text is read in the browser and saved in the
-  item's Details (so search finds it); the original is kept in the app's storage only when Settings says files are stored in the app.
-  If nothing can be read and the original is not kept, nothing is added and a toast says why.
+- **Drag anything into the app** (owner, 2026-12-06) and it is captured; the page shows an accent outline while it is over it. Outside
+  an item: a **link** becomes a document; **dragged words** (a selection from another app, even one holding a link) open New capture
+  with them filled in; a **file** becomes a document; a **picture** is shrunk to 1280 px and kept in the app, and the Shared photos sheet
+  (titled Dropped photos when all are dropped) asks where it goes. On the Documents page a picture is a document too. Dropped **on an
+  item**, a picture joins its images and any other file is attached to it (toast with Undo). Too-large files and folders are refused in
+  one toast that names them (`src/drop.ts`). **Paste** a link on the Documents page. A dragged link brings its own text, which becomes
+  the title; otherwise the title is made from the address. A file already saved is never added twice (a Drive file is the same file by
+  any address). A drag that started inside the app is never read.
+- **A dropped file** (Word, PDF, web page or text): the text is read in the browser (files up to 25 MB; a bigger one is kept without
+  its text) and saved in the item's Details (so search finds it); the original is kept as Settings says. The More (…) menu on Documents
+  has **Add Document From File…**. If nothing can be read and the original is not kept, nothing is added and a toast says why.
 - **Saved text:** a link's page is read when the document is added (a short "Reading…" toast, then "N words saved" with Undo). A
   document's page has a quiet line under its tokens: how many words were saved and when, or why none were, with **Read Text Again**.
   Text the owner has edited is never replaced.
@@ -476,9 +479,11 @@ later, its stripped-down text. Plan: `docs/product/plan-documents.md`.
   suggestion the owner dismissed is not made again for that document. Nothing is suggested when the AI found nothing new, and new
   people are never proposed from a document.
 - **Where an added file is kept** is Settings › Appearance › Attachments: Store in the app, **My Google Drive** (a "Second Thoughts"
-  folder in the owner's Drive, files up to 10 MB; the link is made from the file id, so the file can be moved anywhere in Drive) or
-  Links only. The same choice applies to files attached to tasks, notes and events. If Drive can't take a file, it is kept in the app
-  and a toast says why.
+  folder in the owner's Drive, files up to 500 MB; the link is made from the file id, so the file can be moved anywhere in Drive) or
+  Links only. The app's own storage takes files up to 25 MB. The same choice applies to files attached to tasks, notes and events. If
+  Drive can't take a file, it is kept in the app (when under 25 MB) and a toast says why. With My Google Drive, every picture added from
+  the computer also keeps its full-size original in Drive (in the background); the app keeps only the small copy it shows, and the
+  image's page and viewer link **Original in Drive**.
 - **Google Drive links** are read through the connected Google account (a Doc or Slides file as text, a Sheet as its first sheet,
   PDF and Word files as their text). The Drive file's name becomes the title when none was given. If Google is not connected or
   needs reconnecting, the status line says so in plain words and points at Data › Google; the document is still saved.

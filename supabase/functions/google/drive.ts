@@ -79,3 +79,21 @@ export function multipartBody(meta: Record<string, unknown>, bytes: Uint8Array, 
   out.set(head, 0); out.set(bytes, head.length); out.set(tail, head.length + bytes.length);
   return out;
 }
+
+/* ---------- big files: a resumable upload. The function starts the session (it holds the token); the browser then sends the bytes
+   straight to Drive at the session's address, which needs no token and answers the page's origin (CORS). ---------- */
+export const RESUMABLE_CAP = 500 * 1024 * 1024;
+
+/* the page's origin, only when it is one the app runs on (https, or localhost while developing) */
+export const cleanOrigin = (s: unknown): string => {
+  const t = String(s || "").trim();
+  return /^https:\/\/[\w.-]+(:\d+)?$/.test(t) || /^http:\/\/localhost(:\d+)?$/.test(t) ? t : "";
+};
+
+/* the request that starts a resumable upload: where to send it and its headers (the body is the file's details as JSON) */
+export function resumableStart(size: number, mime: string, origin: string) {
+  return {
+    url: "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name",
+    headers: { "content-type": "application/json; charset=UTF-8", "x-upload-content-type": cleanMime(mime), "x-upload-content-length": String(size), origin },
+  };
+}
