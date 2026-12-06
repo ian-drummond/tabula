@@ -289,7 +289,9 @@ export function buildDigest(items: TLItem[], o: DgOptions): DgResult {
     }
     for (const [k, b] of buckets) {
       if (!b.es.length) continue;
-      if (b.label) rows.push({ type: "month", label: b.label });
+      // the span a heading covers, so the page can show that period's photos under it
+      const span = k.startsWith("w") ? { from: k.slice(1), to: addDays(k.slice(1), 6) } : /^\d{4}-\d\d$/.test(k) ? { from: k + "-01", to: k + "-31" } : {};
+      if (b.label) rows.push({ type: "month", label: b.label, ...span });
       rows.push(...foldBucket(k, b.es, b.tight));
     }
   };

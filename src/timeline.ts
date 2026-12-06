@@ -25,7 +25,7 @@ export type TLEntry =
   | { type: "item"; item: TLItem; day: string; mention?: boolean; hl?: boolean; sub?: boolean }
   | { type: "milestone"; id: string; day: string; prec: "year" | "day"; text: string; sub?: boolean; hl?: boolean; mention?: undefined };
 
-export type TLRow = { type: "year"; label: string } | { type: "month"; label: string } | { type: "today" } | TLEntry;
+export type TLRow = { type: "year"; label: string } | { type: "month"; label: string; from?: string; to?: string } | { type: "today" } | TLEntry;
 
 export interface TLOptions {
   today: string;
@@ -112,7 +112,7 @@ export function buildTimeline(items: TLItem[], o: TLOptions): TLResult {
       m = "";
     }
     if (em && em !== m) {
-      rows.push({ type: "month", label: MON[+em - 1] || "" });
+      rows.push({ type: "month", label: MON[+em - 1] || "", from: e.day.slice(0, 7) + "-01", to: e.day.slice(0, 7) + "-31" });
       m = em;
     }
     if (!em) m = "";

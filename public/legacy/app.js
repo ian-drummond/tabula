@@ -22,6 +22,8 @@ const TT=window.tabulaTitles;
 const TL=window.tabulaLessons;
 /* the Timeline layout (src/timeline.ts): coming up, a Today line, then the past by year and month */
 const TLN=window.tabulaTimeline;
+/* what each day held, for the Month grid, the Year in days and photos on a timeline (src/dayActivity.ts) */
+const DAYS=window.tabulaDays;
 /* lenses and the Digest for a page's connected items (src/lens.ts, src/digest.ts; docs/product/plan-connected-views.md) */
 const LNS=window.tabulaLens,DG=window.tabulaDigest;
 /* ---------- interface icons: one 16-pt line set (docs/DESIGN.md: no emoji in the interface) ---------- */
@@ -885,8 +887,9 @@ function tlDraw(r,key,g,x){
   if(!r.rows.length)return`<p class="mute">Nothing matches.</p>`;
   const sum=r.rows.find(e=>e.type==="summary"),rows=r.rows.filter(e=>e.type!=="summary");
   if(!rows.length)return`<p class="mute">Nothing matches.</p>`;
+  const phM=x&&x.pid?personDayPhotos(x.pid):null;
   const when=e=>e.type==="milestone"?(e.prec==="year"?e.day.slice(0,4):shortDate(e.day)):e.item.datePrec&&e.item.datePrec!=="day"?dateLabel(e.item):e.day?shortDate(e.day):"";
-  const row=e=>{if(e.type==="year")return`<h3 class="tly">${esc(e.label)}</h3>`;if(e.type==="month")return`<div class="tlm">${esc(e.label)}</div>`;if(e.type==="today")return`<div class="tlnow"><span>Today</span></div>`;
+  const row=e=>{if(e.type==="year")return`<h3 class="tly">${esc(e.label)}</h3>`;if(e.type==="month")return`<div class="tlm">${esc(e.label)}</div>${tlPhotos(phM,e)}`;if(e.type==="today")return`<div class="tlnow"><span>Today</span></div>`;
     if(e.type==="fold")return dgFoldRow(e,g);
     if(e.type==="milestone")return`<div class="tle tlms${e.sub?" dgsub":""}"><span class="tld"></span><div class="tlt">${esc(when(e))}</div><div class="tlmt">${esc(e.text)}</div></div>`;
     const i=e.item,k=i.kind||"task";
@@ -1692,6 +1695,47 @@ function monthRow(ds,d,dow,its,openDay){
    ${openDay&&its.length?`<div class="mgx">${[["Events",evs],["Tasks",rest.filter(i=>i.kind==="task")],["Notes",rest.filter(i=>i.kind==="note")],["Other",rest.filter(i=>i.kind!=="task"&&i.kind!=="note")]].filter(x=>x[1].length).map(([l,a])=>`<div class="mgs"><div class="mgl">${l} <span class="c">${a.length}</span></div>${a.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")}</div>`).join("")}</div>`:""}
   </div>`;
 }
+/* ---------- a day at a glance (src/dayActivity.ts; docs/product/plan-day-calendar.md) ----------
+   Month as a grid like Day One's: a day with photos shows its photo, any other day one small grey mark for how full it was,
+   and on a desktop its main event. The Year in days and the photo strips on a person's timeline read the same days. */
+const mLay=()=>{try{return localStorage.getItem("bj_mlay")==="list"?"list":"grid"}catch(_){return"grid"}};
+const skipDayImg=m=>/profile photo|^Tag image/i.test(m.src||"")||S.people.some(p=>p.photoImg===m.id);
+const imgParentDay=id=>{const it=itemById(id);return it?String(it.date||""):""};
+function dayInfo(from,to){
+  const its=dedupeShow(V().filter(i=>i.date&&!isFuzzy(i)&&String(i.date).slice(0,10)>=from&&String(i.date).slice(0,10)<=to));
+  return DAYS.buildDays(its,S.imgs||[],{from,to,dayOf:i=>String(i.date||"").slice(0,10),parentDay:imgParentDay,skipImg:skipDayImg,coverOf:i=>i.sensitive?null:keyImg(i)})}
+const thingsN=n=>n+" thing"+(n===1?"":"s");
+const dayLab=(e,ds)=>ds+" · "+(e.n?thingsN(e.n):"nothing logged")+(e.photos.length?" · "+e.photos.length+" photo"+(e.photos.length>1?"s":""):"")+(e.main?" · "+shortOf(e.main):"");
+function monthGrid(ym,y,m,nd){
+  const D=dayInfo(ym+"-01",ym+"-"+String(nd).padStart(2,"0")),lead=new Date(y,m-1,1).getDay(),td=today();
+  const sel=(S.mSel||{})[ym]||(ym===monthOf(td)?td:"");
+  let h=`<div class="mcal" aria-label="${MON[m-1]} ${y}">${WDN.map(w=>`<div class="mcw" aria-hidden="true">${w}</div>`).join("")}${`<div aria-hidden="true"></div>`.repeat(lead)}`;
+  for(const e of D.values()){
+    const c=e.cover,t=e.main?shortOf(e.main):"",lab=dayLab(e,longDate(e.day));
+    h+=`<div class="mcd${c?" ph":""}${e.day===td?" t":""}${e.day===sel?" sel":""}${e.n?"":" emp"}" role="button" tabindex="0" data-act="mcsel" data-d="${e.day}" aria-label="${esc(lab)}" aria-pressed="${e.day===sel}" title="${esc(lab)}">${c?`<img src="${esc(imgSrc(c))}" alt="" loading="lazy" draggable="false">`:""}<span class="mcn">${+e.day.slice(8)}</span>${t?`<span class="mct">${esc(t)}</span>`:""}${!c&&e.level?`<span class="mcl l${e.level}"></span>`:""}</div>`}
+  h+=`</div>`;
+  return h+(sel&&D.has(sel)?monthDayPanel(D.get(sel)):"")}
+function monthDayPanel(e){
+  const evs=evSortList(e.items.filter(i=>i.kind==="event")),rest=e.items.filter(i=>i.kind!=="event");
+  const gs=[["Events",evs],["Tasks",rest.filter(i=>i.kind==="task")],["Notes",rest.filter(i=>i.kind==="note")],["Other",rest.filter(i=>i.kind!=="task"&&i.kind!=="note")]].filter(x=>x[1].length);
+  return`<div class="panel mcday"><h2><a href="#day:${e.day}" title="Open this day's log">${esc(longDate(e.day))}</a><span class="sp"></span><span class="mq">＋ ${["task","event","note"].map(k=>`<button class="lnk" data-act="mq" data-d="${e.day}" data-k="${k}">${k}</button>`).join(" ")}</span></h2>${e.photos.length?photoStrip(e.photos):""}${gs.length?gs.map(([l,a])=>`<div class="mgs"><div class="mgl">${l} <span class="c">${a.length}</span></div>${a.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")}</div>`).join(""):`<p class="mute">Nothing logged on this day.</p>`}</div>`}
+function photoStrip(ms,cls){const N=10;return`<div class="phs${cls?" "+cls:""}">${ms.slice(0,N).map(p=>`<img src="${esc(imgSrc(p))}" alt="${esc(p.desc||"")}" title="${esc(p.desc||"")}" loading="lazy" draggable="false" data-act="imgview" data-iid="${esc(p.id)}">`).join("")}${ms.length>N?`<button class="lnk" data-act="imgview" data-iid="${esc(ms[N].id)}">${ms.length-N} more</button>`:""}</div>`}
+function yearDays(y){
+  const D=dayInfo(y+"-01-01",y+"-12-31"),td=today();
+  let h=`<div class="ydays"><span></span>${Array.from({length:31},(_,i)=>`<span class="ydn">${i===0||(i+1)%5===0?i+1:""}</span>`).join("")}`;
+  for(let m=1;m<=12;m++){const ym=y+"-"+String(m).padStart(2,"0"),nd=new Date(+y,m,0).getDate();
+    h+=`<a class="ydm" href="#month:${ym}">${MON[m-1]}</a>`;
+    for(let d=1;d<=31;d++){if(d>nd){h+=`<span></span>`;continue}
+      const k=ym+"-"+String(d).padStart(2,"0"),e=D.get(k),lab=dayLab(e,shortDate(k));
+      h+=`<span class="ydd l${e.level}${k===td?" t":""}" role="button" tabindex="0" data-act="ydgo" data-d="${k}" title="${esc(lab)}" aria-label="${esc(lab)}"></span>`}}
+  h+=`</div><div class="ydk mute dsm"><span>Quiet</span><i class="ydd l1"></i><i class="ydd l2"></i><i class="ydd l3"></i><span>Full</span></div>`;
+  return`<div class="panel"><h2>Year in days<span class="sp"></span><span class="mute dsm ydh">Click a day to open it</span></h2>${h}</div>`}
+/* a person's photos with their days, for the strips under the week and month headings on their timeline: photos they are
+   tagged in, and photos attached to items linked to them */
+function personDayPhotos(pid){
+  return(S.imgs||[]).filter(m=>!skipDayImg(m)&&((m.people||[]).includes(pid)||(m.parent&&((itemById(m.parent)||{}).people||[]).includes(pid))))
+    .map(m=>({m,d:DAYS.photoDay(m,m.taken?"":imgParentDay(m.parent||""))})).filter(x=>x.d).sort((a,b)=>a.d.localeCompare(b.d))}
+function tlPhotos(ph,e){if(!ph||!ph.length||!e.from||!e.to)return"";const a=ph.filter(x=>x.d>=e.from&&x.d<=e.to).map(x=>x.m);return a.length?photoStrip(a,"tlph"):""}
 function pageMonth(){
   const ym=S.arg||monthOf(today()),[y,m]=ym.split("-").map(Number),days=new Date(y,m,0).getDate(),last=ym+"-"+String(days).padStart(2,"0");
   const prev=ymd(new Date(y,m-2,1)).slice(0,7),next=ymd(new Date(y,m,1)).slice(0,7);
@@ -1702,14 +1746,17 @@ function pageMonth(){
   const evM=mi.filter(i=>i.kind==="event"),mC=evM.filter(i=>i.main),mG=evM.filter(i=>!i.main&&i.mainGuess&&!i.mainNo);
   const nOpen=mi.filter(i=>i.kind==="task"&&isOpen(i)).length,nDone=mi.filter(i=>i.kind==="task"&&i.status==="done"&&!heldDone(i)).length,nNote=mi.filter(i=>i.kind==="note").length;
   const box=(n,l)=>`<div class="msb"><b>${n}</b><span>${l}</span></div>`;
-  let h=`<div class="row"><a href="#month:${prev}"><button>‹</button></a><b class="t-head" >${MON[m-1]} ${y}</b><a href="#month:${next}"><button>›</button></a>${ym===monthOf(today())?`<span class="chip chip-acc" >This month</span>`:`<a href="#month:${monthOf(today())}"><button>This month</button></a>`}<a href="#year:${y}">${y} Yearly log</a><span class="sp"></span><button class="tbi" data-act="mevall" aria-pressed="${!!S.mevAll}" title="${S.mevAll?"Collapse all events":"Expand all events"}" aria-label="${S.mevAll?"Collapse all events":"Expand all events"}">${ic("expand")}</button><button class="tbi" data-act="mall" aria-pressed="${!!S.mallOpen}" title="${S.mallOpen?"Hide day details":"Show day details"}" aria-label="${S.mallOpen?"Hide day details":"Show day details"}">${ic("viewopts")}</button></div>`;
-  h+=`<div class="msum">${box(evM.length,"events")}${box(mC.length,"main events"+(mG.length?" · "+mG.length+" ✨ guessed":""))}${box(nOpen,"open tasks")}${box(nDone,"tasks done")}${box(nNote,"notes")}${box(mi.length,"items in all")}<span class="sp"></span><div class="act"><button class="lnk" data-act="mguess" data-ym="${ym}" title="Suggest one or two main events per day, only where something stands out">✨ Guess main events</button>${mG.length?`<button data-act="mconfall" data-ym="${ym}">✓ Confirm ${mG.length} guessed</button><button data-act="mclr" data-ym="${ym}">Clear guesses</button>`:""}</div></div>`;
+  let h=`<div class="row"><a href="#month:${prev}"><button>‹</button></a><b class="t-head" >${MON[m-1]} ${y}</b><a href="#month:${next}"><button>›</button></a>${ym===monthOf(today())?`<span class="chip chip-acc" >This month</span>`:`<a href="#month:${monthOf(today())}"><button>This month</button></a>`}<a href="#year:${y}">${y} Yearly log</a><span class="sp"></span><div class="seg" role="radiogroup" aria-label="Month layout">${[["grid","Grid"],["list","List"]].map(([v,l])=>`<button data-act="mlay" data-v="${v}" role="radio" aria-checked="${mLay()===v}" class="${mLay()===v?"on":""}">${l}</button>`).join("")}</div>${mLay()==="grid"?"":`<button class="tbi" data-act="mevall" aria-pressed="${!!S.mevAll}" title="${S.mevAll?"Collapse all events":"Expand all events"}" aria-label="${S.mevAll?"Collapse all events":"Expand all events"}">${ic("expand")}</button><button class="tbi" data-act="mall" aria-pressed="${!!S.mallOpen}" title="${S.mallOpen?"Hide day details":"Show day details"}" aria-label="${S.mallOpen?"Hide day details":"Show day details"}">${ic("viewopts")}</button>`}</div>`;
+  h+=`<div class="msum${mLay()==="grid"?" mgridon":""}">${box(evM.length,"events")}${box(mC.length,"main events"+(mG.length?" · "+mG.length+" ✨ guessed":""))}${box(nOpen,"open tasks")}${box(nDone,"tasks done")}${box(nNote,"notes")}${box(mi.length,"items in all")}<span class="sp"></span><div class="act"><button class="lnk" data-act="mguess" data-ym="${ym}" title="Suggest one or two main events per day, only where something stands out">✨ Guess main events</button>${mG.length?`<button data-act="mconfall" data-ym="${ym}">✓ Confirm ${mG.length} guessed</button><button data-act="mclr" data-ym="${ym}">Clear guesses</button>`:""}</div></div>`;
+  if(mLay()==="grid")h+=monthGrid(ym,y,m,days);
+  else{
   h+=`<p class="mute" style="margin:2px 0 8px">Main events are the one or two things that define a day. Click ☆ on an event, right-click it, or drag it between the Main and All columns. A ✨ is a guess until you confirm it.</p>`;
   h+=`<div class="mg mgh"><div></div><div>★ Main event(s)</div><div>All events</div><div style="text-align:right">Day summary</div></div>`;
   for(let d=1;d<=days;d++){
     const ds=ym+"-"+String(d).padStart(2,"0"),dow=new Date(y,m-1,d).getDay();
     if(dow===0||d===1)h+=`<div class="mwk">Week ${weekNo(ds)}</div>`;
     h+=monthRow(ds,d,dow,byD.get(ds)||[],!!(S.mallOpen||S.mopen[ds]));
+  }
   }
   const mt=V().filter(i=>i.kind==="task"&&i.monthly&&monthOf(i.due)===ym);
   h+=`<div class="panel" style="margin-top:16px"><h2>✅ Tasks <span class="c">${mt.length}</span></h2>${mt.length?sortItems(mt,"mt").map(i=>itemRow(i)).join(""):`<p class="mute">No tasks parked on this month.</p>`}</div>`;
@@ -2482,6 +2529,7 @@ function pageYear(){
   const card=m=>{const ym=y+"-"+String(m).padStart(2,"0"),a=byM[ym]||[],e=a.filter(i=>i.kind==="event"),t=a.filter(i=>i.kind==="task"),n=a.filter(i=>i.kind==="note"),
       mn=e.filter(x=>x.main).sort((p,q)=>p.date.localeCompare(q.date)),dn=t.filter(i=>i.status==="done").length;
     return`<div class="ymc ${ym===curM?"now":""} ${a.length?"":"emp"}" data-go="month:${ym}"><h3>${MON[m-1]}<span class="mute">${a.length||""}</span></h3><div class="yb"><i style="width:${Math.round(a.length/maxN*100)}%"></i></div>${a.length?`<div class="ym">${pl(e.length,"event")} · ${pl(t.length,"task")}${dn?` (${dn} done)`:""} · ${pl(n.length,"note")}</div>`:`<div class="ym">Nothing logged</div>`}${mn.slice(0,3).map(x=>`<div class="yl" data-go="event:${esc(x.id)}" title="${esc(shortOf(x))}"><span class="mute">${+x.date.slice(8)}</span> ★ ${esc(shortOf(x))}</div>`).join("")}${mn.length>3?`<div class="ym">+${mn.length-3} more main</div>`:""}</div>`};
+  h+=yearDays(y);
   h+=`<div class="panel"><h2>🗓️ Year at a glance <span class="sp"></span><span class="mute dsm">Click a month to open its log</span></h2><div class="ygrid">${[1,2,3,4,5,6,7,8,9,10,11,12].map(card).join("")}</div></div>`;
   const hm=[...new Set(mains.map(e=>monthOf(e.date)))].sort();
   h+=`<div class="panel"><h2>★ Highlights <span class="c">${mains.length}</span></h2>${hm.length?hm.map(ym=>`<div class="yh"><a class="yhm" href="#month:${ym}">${MON[+ym.slice(5)-1]}</a><div>${mains.filter(e=>monthOf(e.date)===ym).map(e=>`<div class="yl2" data-go="event:${esc(e.id)}">${keyThumb(e,"mkt")}<span class="mute">${shortDate(e.date)}</span> ${esc(shortOf(e))}</div>`).join("")}</div></div>`).join(""):`<p class="mute">No main events yet. Use “✨ Guess main events” on a monthly log, or star events there.</p>`}</div>`;
@@ -4508,6 +4556,9 @@ document.addEventListener("click",async e=>{
     case"mdmode":S.mdMode=S.mdMode==="markdown"?"formatted":"markdown";try{localStorage.setItem("tabula_mdmode",S.mdMode)}catch(e){}S.mdPrev={};S.sumEdit={};paintContent();paintTop();toast(S.mdMode==="markdown"?"Raw Markdown everywhere: fields open as Markdown and titles show their symbols.":"Formatted view: filled fields and titles show formatted. Click any text to edit it.",5000);break;
     case"detmode":S.detailMode=S.detailMode==="none"?"auto":"none";paintContent();paintTop();break;
     case"mday":S.mopen[el.dataset.d]=!S.mopen[el.dataset.d];paintContent();break;
+    case"mlay":try{localStorage.setItem("bj_mlay",el.dataset.v)}catch(_){}paintContent();break;
+    case"mcsel":{const d=el.dataset.d;S.mSel=S.mSel||{};S.mSel[d.slice(0,7)]=d;paintContent();break}
+    case"ydgo":{const d=el.dataset.d;S.mSel=S.mSel||{};S.mSel[d.slice(0,7)]=d;try{localStorage.setItem("bj_mlay","grid")}catch(_){}location.hash="#month:"+d.slice(0,7);break}
     case"mall":S.mallOpen=!S.mallOpen;S.mopen={};paintContent();break;
     case"mainTog":if(it)mainAct(it,it.main?"off":"on");break;
     case"mainOk":if(it)mainAct(it,"ok");break;
