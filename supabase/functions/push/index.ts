@@ -50,13 +50,16 @@ Deno.serve(async (req) => {
     }
   } catch (e) {
     console.error("push", body?.op, e);
-    return json({ error: "push failed" }, 500);
+    // the tables come from migration 20261206200000_push.sql, applied by Actions › Database migrations › apply
+    const missing = /push_(config|subs|sent)|push_tick_gate/.test(String((e as { message?: string })?.message || e));
+    return json({ error: missing ? "Notifications aren't set up on the server yet: run Database migrations with apply in GitHub Actions." : "push failed" }, 500);
   }
 });
 
 /* the VAPID keys and the signing secret, made once */
 async function config(admin: Db): Promise<Conf> {
-  const { data } = await admin.from("push_config").select("vapid,secret").eq("id", 1).maybeSingle();
+  const { data, error } = await admin.from("push_config").select("vapid,secret").eq("id", 1).maybeSingle();
+  if (error) throw new Error("push_config: " + error.message);
   if (data?.vapid && data?.secret) {
     const keys = await importVapidKeys(data.vapid);
     return { keys, publicKey: await exportApplicationServerKey(keys), secret: data.secret };
