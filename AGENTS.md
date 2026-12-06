@@ -126,6 +126,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Whether someone is family comes only from `TI.familyTiers` (people, ties, today): never test `rels` for family words yourself. A
   person's `fam` (immediate, extended, none) is the owner's override. Dates in edit mode use `odInput` (the calendar picker), never a
   bare date, month or number input.
+- A change that text says about a record the owner already has (a new job, email or name, a task done or due another day, news) is
+  an update: the AI returns it in `updates`, checked and worded only by `src/updates.ts` (`window.tabulaUpdates`, `TU` in `app.js`),
+  filed by `fileUpdates` as an `upd` proposal and applied by `applyUpd` (with `undoUpd`). Never change a record from text without a
+  Yes; a new field the AI may update needs a line in `FIELDS`, `UPD_KEYS` and `applyUpd`.
 - Birthdays, anniversaries and other key dates are read only through `src/keyDates.ts` (`window.tabulaKeyDates`, `KD` in `app.js`):
   `keyDatesOf` and `upcoming`. A birthday, anniversary of death or wedding anniversary is derived from `born`, `died` and a couple
   tie's start, never copied into a person's `dates` list. A date may be `--MM-DD` (year unknown): show stored dates with `fmtOD`, and
