@@ -113,6 +113,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Whether someone is family comes only from `TI.familyTiers` (people, ties, today): never test `rels` for family words yourself. A
   person's `fam` (immediate, extended, none) is the owner's override. Dates in edit mode use `odInput` (the calendar picker), never a
   bare date, month or number input.
+- A change that text says about a record the owner already has (a new job, email or name, a task done or due another day, news) is
+  an update: the AI returns it in `updates`, checked and worded only by `src/updates.ts` (`window.tabulaUpdates`, `TU` in `app.js`),
+  filed by `fileUpdates` as an `upd` proposal and applied by `applyUpd` (with `undoUpd`). Never change a record from text without a
+  Yes; a new field the AI may update needs a line in `FIELDS`, `UPD_KEYS` and `applyUpd`.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process
