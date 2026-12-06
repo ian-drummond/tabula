@@ -35,7 +35,6 @@ export const ACTIONS: Action[] = [
   { id: "someday", label: "Someday", icon: "someday", tone: "grey", kinds: T },
   { id: "confirm", label: "Confirm", icon: "check", tone: "green", kinds: ["inbox"] },
   { id: "edit", label: "Edit", icon: "edit", tone: "accent", kinds: ["inbox"] },
-  { id: "snooze", label: "Snooze", icon: "clock", tone: "purple", kinds: ["inbox"] },
   { id: "dismiss", label: "Dismiss", icon: "close", tone: "red", kinds: ["inbox"] },
   { id: "process", label: "Process Again", icon: "refresh", tone: "teal", kinds: ["capture"] },
   { id: "open", label: "Open", icon: "edit", tone: "accent", kinds: ["task", "item", "person", "tag", "capture"] },
@@ -52,7 +51,7 @@ const BY_ID = new Map(ACTIONS.map((a) => [a.id, a]));
 export const DEFAULTS: SwipeCfg = {
   task: { right: ["done", "star"], left: ["moveon", "more"] },
   item: { right: ["pin"], left: ["archive", "more"] },
-  inbox: { right: ["confirm"], left: ["dismiss", "snooze", "edit"] },
+  inbox: { right: ["confirm"], left: ["dismiss", "edit"] }, // no Snooze in the Inbox (owner, 2026-12-06)
   person: { right: ["pin"], left: ["open"] },
   tag: { right: ["pin"], left: ["more", "rename"] },
   capture: { right: ["process"], left: ["open"] },
