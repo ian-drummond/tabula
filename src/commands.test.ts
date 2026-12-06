@@ -329,4 +329,87 @@ describe("commands", () => {
     await expect(exec("merge_items", { keep_id: "n1", drop_id: "c" }, app)).rejects.toThrow(/two notes or two events/);
     await expect(exec("merge_items", { keep_id: "a", drop_id: "b" }, app)).rejects.toThrow(/merge_tasks/);
   });
+  it("pins and unpins items, people and pages, and Undo takes a new pin away", async () => {
+    Object.assign(app.S, { views: [], people: [{ id: "p1", name: "Jen" }] });
+    app.pinOf = (k: string, id: string) => (app.S.views as { pin?: { k: string; id: string } }[]).find((v) => v.pin && v.pin.k === k && v.pin.id === id) || null;
+    app.listNames = () => ({ prio: "Priorities" });
+    let r = await exec("pin_to_sidebar", { what: "person", id: "p1" }, app);
+    expect(r.summary).toBe("Pinned “Jen” to the sidebar");
+    expect(app.S.views).toEqual([{ id: "pn1", name: "Jen", pin: { k: "person", id: "p1" }, order: 0 }]);
+    expect((await exec("pin_to_sidebar", { what: "person", id: "p1" }, app)).summary).toContain("already pinned");
+    await undo(app);
+    expect(app.S.views).toEqual([]);
+    r = await exec("pin_to_sidebar", { what: "page", page: "list:prio" }, app);
+    expect(r.summary).toContain("“Priorities”");
+    await exec("pin_to_sidebar", { what: "page", page: "list:prio", pinned: false }, app);
+    expect(app.S.views).toEqual([]);
+    await undo(app);
+    expect((app.S.views as unknown[]).length).toBe(1);
+    await expect(exec("pin_to_sidebar", { what: "page", page: "nowhere" }, app)).rejects.toThrow(/Pick a page/);
+    app.itemById("a").sensitive = true;
+    await expect(exec("pin_to_sidebar", { what: "item", id: "a" }, app)).rejects.toThrow(/sensitive/);
+  });
+
+  it("pins a collection through its own sidebar setting, but never a sphere", async () => {
+    Object.assign(app.S, { views: [], colls: [{ id: "c1", name: "Garden" }] });
+    app.tagCat = () => buildCatalog({ spheres: app.SPHERES, colls: app.S.colls, defaultSphere: app.DEFAULT_SPHERE });
+    const calls: unknown[] = [];
+    app.pinOf = () => null; app.pinMany = async (L: unknown) => { calls.push(L); };
+    await exec("pin_to_sidebar", { what: "tag", id: "Garden" }, app);
+    expect(calls).toEqual([[["tag", "c1"]]]);
+    await expect(exec("pin_to_sidebar", { what: "tag", id: "Personal" }, app)).rejects.toThrow(/Spheres/);
+  });
+
+  it("saves a view from settings or from the open list, lists it, opens and removes it", async () => {
+    Object.assign(app.S, { views: [{ id: "L", lens: { name: "a lens" } }], view: "list", arg: "lnext", filt: { "list-lnext": { sphere: "Work" } }, fq: { "list-lnext": "deck" }, adv: {}, groups: { "list-lnext": "person" }, modes: {}, sorts: {} });
+    app.lensFields = () => ["text", "sphere", "dueday"];
+    await exec("save_view", { name: "Work this week", list: "week", rules: [{ f: "sphere", o: "is", v: "Work" }, { f: "dueday", o: "set" }, { f: "zebra", o: "is", v: "x" }], match: "any", group: "date" }, app);
+    const v = (app.S.views as Record<string, unknown>[])[1];
+    expect(v).toEqual({ id: "v1", name: "Work this week", list: "week", filt: {}, fq: "", adv: { m: "any", c: [{ f: "sphere", o: "is", v: "Work" }, { f: "dueday", o: "set", v: "" }] }, group: "date", mode: "list", sort: { f: "date", d: 1 }, order: 0 });
+    app.uid = (p: string) => p + "2";
+    await exec("save_view", { name: "Decks", from_current: true }, app);
+    expect((app.S.views as Record<string, unknown>[])[2]).toMatchObject({ id: "v2", list: "lnext", filt: { sphere: "Work" }, fq: "deck", group: "person", order: 1 });
+    const r = await exec("list_sidebar", {}, app);
+    expect(r.data).toMatchObject({ views: [{ name: "Work this week", list: "week", match: "any" }, { name: "Decks", search: "deck" }], pins: [] });
+    await exec("remove_view", { name: "decks" }, app);
+    expect((app.S.views as unknown[]).length).toBe(2);
+    await undo(app);
+    expect((app.S.views as unknown[]).length).toBe(3);
+    await expect(exec("open_view", { name: "a lens" }, app)).rejects.toThrow(/No saved view/);
+    app.S.view = "daily";
+    await expect(exec("save_view", { name: "x", from_current: true }, app)).rejects.toThrow(/isn't a list/);
+  });
+
+  it("finds more about a person and says how many suggestions wait", async () => {
+    Object.assign(app.S, { people: [{ id: "p1", name: "Jen" }] });
+    app.findMore = async (k: string, id: string) => { expect([k, id]).toEqual(["person", "p1"]); app.S._focus = [{ id: "s1" }, { id: "s2" }, { id: "s1" }]; };
+    expect((await exec("find_more", { kind: "person", id: "p1" }, app)).summary).toBe("2 suggestions for Jen are on the Find More sheet");
+    await expect(exec("find_more", { kind: "event", id: "a" }, app)).rejects.toThrow(/not an event/);
+  });
+
+  it("summarizes a meeting from its transcript, reads it back, and Undo restores the old summary", async () => {
+    const ev = app.itemById("c");
+    Object.assign(ev, { transcript: "We agreed to ship on Friday.", summary: "Old." });
+    app.S.sample = () => {};
+    app.summarizeMeeting = async (e: { summary: string; sumFmt: string }, fmt: string) => { e.summary = "Ship Friday."; e.sumFmt = fmt; };
+    const r = await exec("summarize_meeting", { id: "c", format: "decisions" }, app);
+    expect(r.data).toEqual({ summary: "Ship Friday." });
+    const g = await exec("get_meeting", { id: "c" }, app);
+    expect(g.data).toMatchObject({ summary: "Ship Friday.", summary_format: "decisions", transcript_words: 6 });
+    await undo(app);
+    expect(app.itemById("c").summary).toBe("Old.");
+    app.summarizeMeeting = async () => {};
+    await expect(exec("summarize_meeting", { id: "c" }, app)).rejects.toThrow(/Couldn't/);
+    await expect(exec("summarize_meeting", { id: "a" }, app)).rejects.toThrow(/not a meeting/);
+    delete app.itemById("c").transcript;
+    await expect(exec("summarize_meeting", { id: "c" }, app)).rejects.toThrow(/no transcript/);
+  });
+
+  it("adds a transcript to a new meeting, and Undo takes the meeting away", async () => {
+    app.attachTranscript = async (text: string, o: { evId: string }) => { expect(o.evId).toBe("auto"); const ev = { id: "m9", kind: "event", text: "Budget sync", date: T, transcript: text }; app.S.items.push(ev); return ev; };
+    const r = await exec("add_meeting_transcript", { text: "Hello all." }, app);
+    expect(r.summary).toContain("“Budget sync”");
+    await undo(app);
+    expect(app.itemById("m9")).toBeUndefined();
+  });
 });

@@ -12,7 +12,7 @@
   The legacy app (public/legacy/app.js) hands its functions over as `window.tabulaBridge` once it has loaded.
 */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { tagsOf, pathOf, findTag, hasTag, moveProblem, descendants, type Catalog } from "./tags";
+import { tagsOf, pathOf, findTag, hasTag, moveProblem, descendants, rootOf, ROOT_SPHERES, type Catalog } from "./tags";
 import { imgSphere, imgTagIds, imgHasTag, fileImage, unfileImage, applyPatch } from "./imageTags";
 import { convertItem, kindWord } from "./convert";
 import { newDocument, parseLink } from "./documents";
@@ -117,6 +117,54 @@ const needColl = (app: Bridge, q: string) => {
 };
 const collTouches = (app: Bridge, q: string): [string, string][] => { try { return [["colls", needColl(app, q).id]]; } catch { return []; } };
 const saveRec = async (app: Bridge, coll: string, rec: any) => { app.upsertLocal(coll, rec); await app.save(coll, rec); app.render?.(); };
+
+/* ---------- the sidebar's Views: saved views and pins are `views` records without a lens or groupings (app.js sbViews) ---------- */
+const LIST_KEYS = ["all", "tasks", "today", "week", "next", "prio", "notes", "documents", "overdue", "lnext", "lwait", "lsome"];
+const VIEW_GROUPS = ["", "kinds", "sphere", "list", "due", "dueband", "date", "star", "person", "event", "coll", "carried"];
+const RULE_OPS = ["is", "not", "has", "nothas", "empty", "set", "before", "after", "on"];
+const PIN_PAGES = ["people", "events", "tags", "images", "colls", "review", ...LIST_KEYS.map((k) => "list:" + k)];
+const PAGE_NAMES: Record<string, string> = { people: "People", events: "Events", tags: "Tags", images: "Images", colls: "Collections", review: "Inbox" };
+const sideViews = (app: Bridge) => (app.S.views || []).filter((v: any) => v && !v.lens && !v.dg);
+/* a saved view's record from the assistant's settings; rules on fields the lists don't know are dropped */
+export function viewSpec(a: any, fields: string[]) {
+  const c = (Array.isArray(a.rules) ? a.rules : []).filter((r: any) => r && (!fields.length || fields.includes(r.f)) && RULE_OPS.includes(r.o))
+    .map((r: any) => ({ f: String(r.f), o: String(r.o), v: r.o === "empty" || r.o === "set" ? "" : String(r.v ?? "") }));
+  return { list: LIST_KEYS.includes(a.list) ? a.list : "all", filt: {}, fq: String(a.search || "").trim(), adv: { m: a.match === "any" ? "any" : "all", c }, group: VIEW_GROUPS.includes(a.group) ? a.group : "", mode: "list", sort: { f: "date", d: 1 } };
+}
+const needView = (app: Bridge, q: string) => {
+  const k = String(q || "").trim().toLowerCase(), L = sideViews(app).filter((v: any) => !v.pin);
+  const v = L.find((x: any) => String(x.name).toLowerCase() === k) || L.find((x: any) => x.id === q) || L.find((x: any) => String(x.name).toLowerCase().includes(k));
+  if (!k || !v) throw new Error("No saved view named " + q);
+  return v;
+};
+/* what a pin command means, as the [kind, id] a pin record keeps */
+function pinKey(app: Bridge, a: any): [string, string] {
+  if (a.what === "page") { const p = String(a.page || a.id || ""); if (!PIN_PAGES.includes(p)) throw new Error("Pick a page: " + PIN_PAGES.join(", ")); return ["page", p]; }
+  if (a.what === "tag") {
+    const cat = catOf(app), t = cat && findTag(String(a.id || ""), cat);
+    if (!t) throw new Error("No tag or collection named " + a.id);
+    if (!t.parent) throw new Error("Pick a tag inside " + t.name + ", not the branch itself");
+    if (rootOf(t.id, cat!) === ROOT_SPHERES) throw new Error("Spheres are always in the sidebar's Library; pin a tag or collection instead");
+    return ["tag", t.id];
+  }
+  if (a.what === "person") return ["person", needPerson(app, a.id).id];
+  if (a.what === "org") return ["org", needOrg(app, a.id).id];
+  const it = needItem(app, a.id);
+  if (it.sensitive) throw new Error("A sensitive item can't be pinned");
+  return ["item", it.id];
+}
+function pinLabel(app: Bridge, k: string, id: string, saved: string): string {
+  const S = app.S;
+  if (k === "item") return String(app.itemById(id)?.text || saved || "Pinned").slice(0, 60);
+  if (k === "person") return (S.people || []).find((p: any) => p.id === id)?.name || saved || "Pinned";
+  if (k === "org") return (S.orgs || []).find((o: any) => o.id === id)?.name || saved || "Pinned";
+  if (k === "tag") { const cat = catOf(app); return cat?.byId.get(id)?.name || saved || "Pinned"; }
+  if (k === "page") return id.startsWith("list:") ? app.listNames?.()[id.slice(5)] || saved || id : PAGE_NAMES[id] || saved || id;
+  return saved || "Pinned";
+}
+/* ---------- meetings: an event with a transcript and a summary (app.js › meeting transcripts) ---------- */
+const SUM_FORMATS = ["para", "bullets", "decisions", "brief", "detailed", "recap"];
+const needEvent = (app: Bridge, id: string) => { const it = needItem(app, id); if (it.kind !== "event") throw new Error(label(it) + " is a " + it.kind + ", not a meeting or event"); return it; };
 
 export const COMMANDS: Command[] = [
   /* ---------- read ---------- */
@@ -768,6 +816,144 @@ export const COMMANDS: Command[] = [
       return { created: existed || a.how !== "copy" ? [] : [["colls", t.id]], summary:a.how === "copy" ? "Filed every item also in “" + t.name + "”" : "Merged into “" + t.name + "”" };
     },
   },
+  /* ---------- the sidebar's Views: pins and saved views (app.js › Views and pins) ---------- */
+  {
+    id: "list_sidebar", title: "Pins and saved views", kind: "read",
+    description: "What is in the sidebar's Views section: saved views (a list with a search and rules) and pinned things (items, people, organizations, pages, tags and collections), in order.",
+    input: { type: "object", properties: {} },
+    async run(_a, app) {
+      const L = sideViews(app), cat = catOf(app);
+      const views = L.filter((v: any) => !v.pin).map((v: any) => ({ id: v.id, name: v.name, list: v.list || "tasks", search: v.fq || undefined, rules: v.adv?.c?.length ? v.adv.c : undefined, match: v.adv?.c?.length > 1 ? v.adv.m : undefined, group: v.group || undefined }));
+      const pins = L.filter((v: any) => v.pin).map((v: any) => ({ id: v.id, kind: v.pin.k, target_id: v.pin.id, name: pinLabel(app, v.pin.k, v.pin.id, v.name) }));
+      const tags = cat ? (app.S.tags || []).filter((t: any) => t.rules?.show?.sidebar && cat.byId.has(t.id)).map((t: any) => ({ kind: "tag", target_id: t.id, name: pathOf(t.id, cat, false) })) : [];
+      return { summary: views.length + " saved views, " + (pins.length + tags.length) + " pins", data: { views, pins: pins.concat(tags) } };
+    },
+  },
+  {
+    id: "pin_to_sidebar", title: "Pin or unpin something in the sidebar", kind: "change",
+    description: "Pin an item, person, organization, tag, collection or page to the sidebar's Views, or unpin it (pinned: false). The twin of … › Pin to Sidebar.",
+    input: { type: "object", properties: {
+      what: str("What to pin.", { enum: ["item", "person", "org", "tag", "page"] }),
+      id: str("The item, person or organization id. For a tag or collection, its name or path."),
+      page: str("With what page: which page.", { enum: PIN_PAGES }),
+      pinned: { type: "boolean", description: "false unpins. Default true." },
+    }, required: ["what"] },
+    touches: (a, app) => {
+      try { const [k, id] = pinKey(app, a), o = app.pinOf?.(k, id); if (!!o === (a.pinned !== false)) return []; return k === "tag" ? [["tags", id]] : o ? [["views", o.id]] : []; } catch { return []; }
+    },
+    async run(a, app) {
+      const [k, id] = pinKey(app, a), on = a.pinned !== false, name = pinLabel(app, k, id, "");
+      const was = !!app.pinOf(k, id);
+      if (was === on) return { summary: "“" + name + "” " + (on ? "is already pinned" : "isn't pinned") };
+      if (k === "tag") { await app.pinMany([[k, id]]); return { summary: (on ? "Pinned “" : "Unpinned “") + name + "”" }; }
+      if (!on) { const o = app.pinOf(k, id); await app.del("views", o.id); app.S.views = app.S.views.filter((v: any) => v !== o); app.render?.(); return { summary: "Unpinned “" + name + "”" }; }
+      const rec = { id: app.uid("pn"), name, pin: { k, id }, order: sideViews(app).length };
+      app.upsertLocal("views", rec); await app.save("views", rec);
+      if (app.S.collapsed) app.S.collapsed.views = false;
+      app.render?.();
+      return { summary: "Pinned “" + name + "” to the sidebar", created: [["views", rec.id]] };
+    },
+  },
+  {
+    id: "save_view", title: "Save a view", kind: "change",
+    description: "Save a list with a search, rules and grouping as a view under Views in the sidebar, like Filter › Save as a View. Give the settings, or from_current to save the list page the owner has open as it is now.",
+    input: { type: "object", properties: {
+      name: str("The view's name, e.g. Gordon priorities."),
+      from_current: { type: "boolean", description: "Save the open list page with its search, filters, rules, grouping, layout and sort." },
+      list: str("Which list it starts from (default all: every item).", { enum: LIST_KEYS }),
+      search: str("Words every item must contain."),
+      match: str("Match all or any of the rules.", { enum: ["all", "any"] }),
+      rules: { type: "array", description: "Rules on the items.", items: { type: "object", properties: { f: str("Field: text, tag, dueday, person, coll, event, sphere, kind, list, status, star, carried, source."), o: str("is, not, has, nothas, empty, set; for dueday before, after, on."), v: str("Value; for dueday a date as YYYY-MM-DD.") }, required: ["f", "o"] } },
+      group: str("Group by.", { enum: VIEW_GROUPS }),
+      open_it: { type: "boolean", description: "Open the view once saved." },
+    }, required: ["name"] },
+    async run(a, app) {
+      const S = app.S, name = String(a.name || "").trim().slice(0, 60);
+      if (!name) throw new Error("Give the view a name");
+      let rec: any;
+      if (a.from_current) {
+        if (S.view !== "list") throw new Error("The open page isn't a list. Give the settings instead.");
+        const key = "list-" + S.arg;
+        rec = { list: S.arg, filt: { ...(S.filt?.[key] || {}) }, fq: S.fq?.[key] || "", adv: clone(S.adv?.[key] || { m: "all", c: [] }), group: S.groups?.[key] || "", mode: S.modes?.[key] || "list", sort: S.sorts?.[key] || { f: "date", d: 1 } };
+      } else rec = viewSpec(a, typeof app.lensFields === "function" ? app.lensFields() : []);
+      rec = { id: app.uid("v"), name, ...rec, order: sideViews(app).length };
+      app.upsertLocal("views", rec); await app.save("views", rec);
+      if (S.collapsed) S.collapsed.views = false;
+      if (a.open_it) location.hash = "view:" + rec.id; else app.render?.();
+      return { summary: "Saved the view “" + name + "”", data: { id: rec.id }, created: [["views", rec.id]] };
+    },
+  },
+  {
+    id: "open_view", title: "Open a saved view", kind: "navigate",
+    description: "Open a saved view from the sidebar's Views by its name.",
+    input: { type: "object", properties: { name: str("The view's name.") }, required: ["name"] },
+    async run(a, app) { const v = needView(app, a.name); location.hash = "view:" + v.id; return { summary: "Opened “" + v.name + "”" }; },
+  },
+  {
+    id: "remove_view", title: "Remove a saved view", kind: "change",
+    description: "Take a saved view out of the sidebar's Views. The items in it are not touched.",
+    input: { type: "object", properties: { name: str("The view's name.") }, required: ["name"] },
+    touches: (a, app) => { try { return [["views", needView(app, a.name).id]]; } catch { return []; } },
+    async run(a, app) {
+      const v = needView(app, a.name);
+      await app.del("views", v.id); app.S.views = app.S.views.filter((x: any) => x !== v); app.render?.();
+      return { summary: "Removed the view “" + v.name + "”" };
+    },
+  },
+  /* ---------- Find More, and meetings ---------- */
+  {
+    id: "find_more", title: "Find more about a person, organization, event or collection", kind: "navigate",
+    description: "Search the owner's records for more about one person, organization, event or collection (the … › Find More About This… sheet): untagged mentions, links, people and organizations. Suggestions wait on the sheet; nothing changes until the owner adds them.",
+    input: { type: "object", properties: { kind: str("What it is.", { enum: ["person", "org", "event", "coll"] }), id: str("Its id (a collection by name works too).") }, required: ["kind", "id"] },
+    async run(a, app) {
+      const S = app.S, k = a.kind;
+      const obj = k === "person" ? needPerson(app, a.id) : k === "org" ? needOrg(app, a.id) : k === "coll" ? needColl(app, a.id) : needItem(app, a.id);
+      if (k === "event" && obj.kind !== "event") throw new Error(label(obj) + " is a " + obj.kind + ", not an event");
+      if (!app.findMore) throw new Error("Find More isn't available here");
+      await app.findMore(k, obj.id);
+      const n = new Set((S._focus || []).map((x: any) => x.id)).size, title = obj.name || String(obj.text || "").slice(0, 60);
+      return { summary: n ? (n === 1 ? "1 suggestion" : n + " suggestions") + " for " + title + (n === 1 ? " is" : " are") + " on the Find More sheet" : "Nothing new found for " + title };
+    },
+  },
+  {
+    id: "get_meeting", title: "Read a meeting's summary and transcript", kind: "read",
+    description: "A meeting's summary and its transcript (the first 20,000 characters), to answer questions about what was said or decided.",
+    input: { type: "object", properties: { id: str("The meeting's (event's) id.") }, required: ["id"] },
+    async run(a, app) {
+      const ev = needEvent(app, a.id), tr = String(ev.transcript || "");
+      return { summary: label(ev) + (ev.summary ? " · summary" : "") + (tr ? " · transcript" : " · no transcript"),
+        data: { ...brief(app, ev), summary: ev.summary || undefined, summary_format: ev.summary ? ev.sumFmt || "para" : undefined, transcript_words: tr ? tr.split(/\s+/).length : 0, transcript: tr ? tr.slice(0, 20000) : undefined, transcript_cut: tr.length > 20000 || undefined } };
+    },
+  },
+  {
+    id: "summarize_meeting", title: "Summarize a meeting", kind: "change",
+    description: "Write (or rewrite) a meeting's summary from its transcript, in a format: para (one paragraph), bullets (key points), decisions (decisions, next steps, open questions), brief (2 to 3 sentences), detailed (notes by topic) or recap (an email body for the attendees). Replaces the current summary.",
+    input: { type: "object", properties: { id: str("The meeting's (event's) id."), format: str("The summary's format (default para).", { enum: SUM_FORMATS }) }, required: ["id"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) {
+      const ev = needEvent(app, a.id);
+      if (!String(ev.transcript || "").trim()) throw new Error(label(ev) + " has no transcript. Add one first with add_meeting_transcript");
+      if (!app.summarizeMeeting || !app.S.sample) throw new Error("AI is not available here");
+      const before = ev.summary, fmt = SUM_FORMATS.includes(a.format) ? a.format : "para";
+      await app.summarizeMeeting(ev, fmt);
+      if (!ev.summary || ev.summary === before) throw new Error("Couldn't write the summary right now");
+      return { summary: "Summarized " + label(ev), data: { summary: ev.summary } };
+    },
+  },
+  {
+    id: "add_meeting_transcript", title: "Add a meeting transcript", kind: "change",
+    description: "Attach a meeting transcript (or meeting notes) to its event, then pull the action items into the Inbox and write a summary. The owner first checks the sphere, people and action items on a sheet; this waits for them. Give event_id when known; otherwise the app finds the matching event or makes a new meeting. Undo removes the transcript; action items already in the Inbox stay there.",
+    input: { type: "object", properties: { text: str("The transcript or notes."), event_id: str("The meeting's (event's) id, when known.") }, required: ["text"] },
+    touches: (a) => (a.event_id ? [["items", a.event_id]] : []),
+    async run(a, app) {
+      if (!String(a.text || "").trim()) throw new Error("The transcript is empty");
+      if (!app.attachTranscript) throw new Error("Transcripts can't be added here");
+      const ev = a.event_id ? needEvent(app, a.event_id) : null, had = new Set(app.V().map((i: any) => i.id));
+      const got = (await app.attachTranscript(String(a.text), { evId: ev ? ev.id : "auto" })) || ev;
+      const made = got && !had.has(got.id) ? got : null;
+      return { summary: "Transcript added to " + (got ? label(got) : "a meeting") + ". Action items go to the Inbox.", data: got ? { id: got.id, summary: got.summary || undefined } : undefined, created: made ? [["items", made.id]] : [] };
+    },
+  },
   {
     id: "apply_changes", title: "Several changes at once", kind: "risky",
     description: "Make several changes in one step (for example, processing the Inbox: confirm some proposals, dismiss others; or moving several tasks). The owner sees the whole list and confirms once. Each change names another command and its arguments.",
@@ -825,7 +1011,7 @@ export async function undo(app: Bridge): Promise<string | null> {
     if (s.data) { const o = clone(s.data); app.upsertLocal(s.coll, o); await app.save(s.coll, o); }
     else { app.S[s.coll] = (app.S[s.coll] || []).filter((x: any) => x.id !== s.id); await app.del(s.coll, s.id); }
   }
-  if (app.S) app.S._m = null;
+  if (app.S) { app.S._m = null; app.S._tc = null; }
   app.render();
   return u.label;
 }

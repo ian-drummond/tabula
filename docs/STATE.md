@@ -2,6 +2,17 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Built 2026-12-06, newest (coordinator, from the owner's go-ahead: "start on… more assistant commands"):** the Assistant can now
+  pin and unpin anything to the sidebar (`pin_to_sidebar`: an item, person, organization, tag or collection, or a page such as
+  Priorities), list the sidebar (`list_sidebar`), save a view from settings or from the open list (`save_view`), open and remove one
+  (`open_view`, `remove_view`), run Find More on a person, organization, event or collection (`find_more`, says how many suggestions
+  wait), read a meeting's summary and transcript (`get_meeting`), write or rewrite its summary in any of the six formats
+  (`summarize_meeting`), and attach a transcript, pulling action items to the Inbox (`add_meeting_transcript`; the owner still checks
+  the "Check this before I create anything" sheet). All undoable where they change data. 63 of the function's 80 tools.
+  **Bug fixed on the way:** on that check sheet, picking a sphere or a person redrew it and left every button dead (Continue did
+  nothing), so a transcript or import whose sphere was "not sure" could never be continued. Checked in demo mode (iPhone 13 and
+  1440×900, through the real bridge): every new command, Undo, the view opening with 7 rows, the check sheet continuing after a sphere
+  pick. Not checked: the real AI's summaries (demo echoes), Safari.
 - **Changed 2026-12-06, newest (owner: "'how it ended' is not the right name… 'current status'? and make 'still together' just
   'married'… only makes sense for spousal relationships"):** the relationship sheet and edit rows say **Current status** with
   Married (Together for a partner), Divorced, Separated, Widowed, Ended, shown only for a spouse or partner; switching to another
@@ -450,8 +461,7 @@ so don't bring it up again unless they ask.
 ## Next, in order
 1. Owner runs `docs/iphone-test.md` (15 minutes, iPhone then Safari, live data; written 2026-12-05 from roadmap §5). Fix what it finds.
 2. Small leftovers from today (roadmap §3): cap and Inbox-seen sync across devices, Export on a phone, due periods in AI capture.
-3. Assistant commands for Find More and meeting summaries.
-4. **Documents** (plan: `docs/product/plan-documents.md`). Built 2026-12-03; steps 1 to 4 are merged (#62, #63):
+3. **Documents** (plan: `docs/product/plan-documents.md`). Built 2026-12-03; steps 1 to 4 are merged (#62, #63):
    - The `document` kind, Library › Documents, add by button, drop anywhere or paste, Convert both ways, `add_document`.
    - Text from web pages (`fetch-doc` function; stripping in `src/docText.ts`), dropped or picked Word, PDF, HTML and text files, and
      Google Drive links (`drive_read` in the `google` function); status line with Read Text Again; `refresh_document`.
@@ -465,7 +475,7 @@ so don't bring it up again unless they ask.
    - Step 5 finished 2026-12-06: summaries on list rows and Inbox suggestions of people, tags and sphere (see the top).
    - Left: OCR for scans, a "changed in Drive since" hint.
    - Also done 2026-12-03: Data page › Not tracked folds until opened.
-5. People as a story (roadmap §3), LinkedIn export import.
+4. People as a story (roadmap §3), LinkedIn export import.
 
 ## Known issues
 See docs/known-issues.md. Most important: the daily backup isn't running (parked by the owner); nothing built on
