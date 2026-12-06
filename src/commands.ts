@@ -13,6 +13,7 @@
 */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { tagsOf, pathOf, findTag, hasTag, moveProblem, descendants, type Catalog } from "./tags";
+import { imgSphere, imgTagIds, imgHasTag, fileImage, unfileImage, applyPatch } from "./imageTags";
 import { convertItem, kindWord } from "./convert";
 import { newDocument, parseLink } from "./documents";
 import { normDue, periodLabel, fmtMinutes } from "./dates";
@@ -631,6 +632,65 @@ export const COMMANDS: Command[] = [
       it.colls = (it.colls || []).filter((x: string) => x !== c.id);
       await app.saveItem(it);
       return { summary: "Took " + label(it) + " out of “" + c.name + "”" };
+    },
+  },
+  {
+    id: "search_images", title: "Find images", kind: "read",
+    description: "Find images (photos) by words in their description, a sphere, a tag (includes the tags under it) or a person in them. Each comes with its description, sphere, tags, people and what it is attached to. With no filter, the newest.",
+    input: { type: "object", properties: { query: str("Words in the description."), sphere: str("Sphere name."), tag: str("A tag's name or path."), person: str("A person's name."), limit: { type: "integer", description: "At most this many (1 to 50, default 20)." } } },
+    async run(a, app) {
+      const cat = catOf(app);
+      if (!cat) throw new Error("Tags aren't available here");
+      let L = (app.S.imgs || []).filter((m: any) => !m.place);
+      const inh = (m: any) => (typeof app.imgInh === "function" ? app.imgInh(m) : "");
+      if (a.query) { const ws = String(a.query).toLowerCase().split(/\s+/).filter(Boolean); L = L.filter((m: any) => { const h = String(m.desc || m.name || "").toLowerCase(); return ws.every((w) => h.includes(w)); }); }
+      if (a.sphere) { const k = String(a.sphere).toLowerCase(); L = L.filter((m: any) => app.sphName(imgSphere(m, inh(m), cat)).toLowerCase() === k || imgSphere(m, inh(m), cat).toLowerCase() === k); }
+      if (a.tag) { const tg = findTag(a.tag, cat); if (!tg) throw new Error("No tag named " + a.tag); L = L.filter((m: any) => imgHasTag(m, tg.id, inh(m), cat)); }
+      if (a.person) { const k = String(a.person).toLowerCase(), ps = (app.S.people || []).filter((p: any) => namesOf(p).some((n) => n.toLowerCase().includes(k))).map((p: any) => p.id); L = L.filter((m: any) => (m.people || []).some((x: string) => ps.includes(x))); }
+      L = L.slice().sort((x: any, y: any) => (y.created || 0) - (x.created || 0));
+      const n = Math.max(1, Math.min(50, +a.limit || 20)), pn = (id: string) => (app.S.people.find((x: any) => x.id === id) || {}).name;
+      return { summary: L.length + " image" + (L.length === 1 ? "" : "s"), data: { total: L.length, images: L.slice(0, n).map((m: any) => {
+        const tg = imgTagIds(m, inh(m), cat).filter((x) => cat.byId.has(x) && !cat.byId.get(x)!.legacy?.sphere).map((x) => pathOf(x, cat, false));
+        const on = typeof app.imgLinks === "function" ? app.imgLinks(m).map((id: string) => app.itemById(id)).filter(Boolean).map((i: any) => String(i.text || "").slice(0, 80)) : [];
+        return { id: m.id, description: String(m.desc || "").slice(0, 200) || undefined, sphere: app.sphName(imgSphere(m, inh(m), cat)), tags: tg.length ? tg : undefined, people: (m.people || []).map(pn).filter(Boolean), attached_to: on.length ? on : undefined };
+      }) } };
+    },
+  },
+  {
+    id: "tag_image", title: "Tag an image", kind: "change",
+    description: "File an image under a tag or a sphere (give its id from search_images). A sphere replaces the image's sphere (every image has one); any other tag is added, honoring one-per-item rules.",
+    input: { type: "object", properties: { image_id: str("The image's id."), tag: str("A tag's or sphere's name or path.") }, required: ["image_id", "tag"] },
+    touches: (a) => [["imgs", a.image_id]],
+    async run(a, app) {
+      const cat = catOf(app), m = (app.S.imgs || []).find((x: any) => x.id === a.image_id);
+      if (!m) throw new Error("No image with id " + a.image_id);
+      const t = cat && findTag(a.tag, cat);
+      if (!cat || !t) throw new Error("No tag named " + a.tag);
+      const inh = typeof app.imgInh === "function" ? app.imgInh(m) : "";
+      if (imgTagIds(m, inh, cat).includes(t.id)) return { summary: "The image already has “" + t.name + "”" };
+      const p = fileImage(m, t.id, inh, cat);
+      if (!p) throw new Error("An image can't be filed under " + t.name + "; pick a tag or sphere inside it");
+      applyPatch(m, p);
+      await saveRec(app, "imgs", m);
+      return { summary: "Filed the image under “" + t.name + "”" };
+    },
+  },
+  {
+    id: "untag_image", title: "Remove a tag from an image", kind: "change",
+    description: "Take a tag off an image. Its sphere can't be taken off, only changed with tag_image.",
+    input: { type: "object", properties: { image_id: str("The image's id."), tag: str("The tag's name or path.") }, required: ["image_id", "tag"] },
+    touches: (a) => [["imgs", a.image_id]],
+    async run(a, app) {
+      const cat = catOf(app), m = (app.S.imgs || []).find((x: any) => x.id === a.image_id);
+      if (!m) throw new Error("No image with id " + a.image_id);
+      const t = cat && findTag(a.tag, cat);
+      const inh = typeof app.imgInh === "function" ? app.imgInh(m) : "";
+      if (!cat || !t || !imgTagIds(m, inh, cat).includes(t.id)) return { summary: "The image doesn't have “" + (t?.name || a.tag) + "”" };
+      const p = unfileImage(m, t.id, inh, cat);
+      if (!p) throw new Error("An image always has a sphere; change it with tag_image instead");
+      applyPatch(m, p);
+      await saveRec(app, "imgs", m);
+      return { summary: "Removed “" + t.name + "” from the image" };
     },
   },
   {

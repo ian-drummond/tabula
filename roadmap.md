@@ -68,6 +68,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 4. App Store distribution (Option B) or home-screen install (Option A, now built).
 
 ## 5. Verification backlog (things Claude cannot check itself)
+- Image tags (2026-12-06), on the live app: open an image with a description, tap Suggest with AI, check the sphere and tags make
+  sense, Add them; open that tag's page and see it in the Images strip. Try Library › Images › Filter › a sphere.
 Short version for the work of 2026-12-03 to 12-05: `docs/iphone-test.md` (about 15 minutes on the iPhone, then Safari). Tick items
 here off once it has been run.
 - Sensitive (2026-12-06), on the live app: Review › Possibly sensitive should list the Anchor breakfast note as "hidden automatically,

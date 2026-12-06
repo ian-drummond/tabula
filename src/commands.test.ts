@@ -296,6 +296,25 @@ describe("commands", () => {
     });
   });
 
+  it("finds images and files them under a tag or sphere, with Undo", async () => {
+    Object.assign(app.S, { colls: [{ id: "c1", name: "Garden" }], imgs: [{ id: "m1", desc: "Raised beds with tomatoes", parent: "b", people: [] }, { id: "m2", desc: "A cat", people: [] }] });
+    app.tagCat = () => buildCatalog({ spheres: app.SPHERES, colls: app.S.colls, defaultSphere: app.DEFAULT_SPHERE });
+    app.imgInh = (m: { parent?: string }) => (m.parent ? app.itemById(m.parent).sphere : app.DEFAULT_SPHERE);
+    app.imgLinks = (m: { parent?: string }) => (m.parent ? [m.parent] : []);
+    const r = await exec("search_images", { query: "tomatoes" }, app);
+    expect(r.data).toMatchObject({ total: 1, images: [{ id: "m1", sphere: "Veracross", attached_to: ["Budget review"] }] });
+    await exec("tag_image", { image_id: "m1", tag: "Garden" }, app);
+    const m1 = (app.S.imgs as { id: string; tags?: string[]; sphere?: string }[])[0];
+    expect(m1.tags).toEqual(["c1"]);
+    expect(m1.sphere).toBeUndefined();
+    expect(((await exec("search_images", { tag: "Garden" }, app)).data as { total: number }).total).toBe(1);
+    await exec("tag_image", { image_id: "m1", tag: "Personal" }, app);
+    expect((app.S.imgs as { sphere?: string }[])[0].sphere).toBe("🏠 Personal");
+    await expect(exec("untag_image", { image_id: "m1", tag: "Personal" }, app)).rejects.toThrow(/always has a sphere/);
+    await undo(app);
+    expect((app.S.imgs as { sphere?: string }[])[0].sphere).toBeUndefined();
+  });
+
   it("merges two notes or two events, but not a task and not mixed kinds", async () => {
     const S = app.S as { items: Record<string, unknown>[] };
     S.items.push({ id: "n1", kind: "note", text: "Garden ideas", date: T, people: [], colls: [] }, { id: "n2", kind: "note", text: "Garden ideas for spring", date: T, people: [], colls: [] });

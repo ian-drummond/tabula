@@ -452,7 +452,10 @@ one catalog (`src/tags.ts`); collections are stored as tags.
 - **Sidebar:** each tag set to Show in the sidebar sits in **Views** (after saved views and pins), with the tags inside it one
   step in. Lists don't show tag labels on rows (owner, 2026-12-02). An item's expanded chips and its panel's detail line list
   every tag (collections and plain tags, with the tag icon, never an emoji) and each links to the tag's page.
-- Commands: `move_tag`, `create_tag`, `merge_collections`.
+- **Images** carry one sphere and tags too (owner, 2026-12-06): the image page and viewer have the item's Tags row; the sphere
+  follows the attached item until picked. Tag, collection and sphere pages show their images as an Images strip above the rows,
+  following the lens, search and filters. The AI's picks wait on the image as one quiet "Suggested … Add · Not These" line.
+- Commands: `move_tag`, `create_tag`, `merge_collections`, `search_images`, `tag_image`, `untag_image`.
 
 ## Documents (Library › Documents, `#list:documents`)
 
