@@ -4500,16 +4500,19 @@ async function reassignWhose(){
     upsertLocal("items",i);await save("items",i);n++}
   if(n){S._m=null;toast(n+" event"+(n>1?"s":"")+" re-assigned mine / others'")}
   return n}
+/* Every step is guarded, so a failing one can't stop the sweep before its time is saved (owner, 2026-12-06:
+   "the sweep always says one day"). While something else is busy, say so instead of doing nothing. */
 async function runSweep(){
-  if(S.busy)return;
-  const before=inboxNew().length;
-  await reassignWhose();
-  await setupDay(today());await setupDay(addDays(today(),1));
+  if(S.busy){toast("Still working on: "+S.busy.replace(/…$/,"")+". Sweep again when it's done.");return}
+  const before=inboxNew().length;S._sweepNotes=[];
+  try{await timeLimit(reassignWhose(),60000,"Mine / others'")}catch(e){S._sweepNotes.push("Mine / others' skipped")}
+  await setupDay(today(),1);await setupDay(addDays(today(),1),1);
   try{await resweepSpheres()}catch(e){}
   try{await proposeMerges()}catch(e){}
-  const n=Math.max(0,inboxNew().length-before);
-  S.lastSweep={at:Date.now(),n};try{await S.db.doc("meta/sweep").set(S.lastSweep)}catch(e){}
-  toast(n?n+" new in Inbox":"Sweep done. Nothing new.");render();
+  const n=Math.max(0,inboxNew().length-before),notes=[...new Set(S._sweepNotes)];S._sweepNotes=null;
+  S.lastSweep={at:Date.now(),n};let saved=true;try{await S.db.doc("meta/sweep").set(S.lastSweep)}catch(e){saved=false}
+  toast((n?n+" new in Inbox.":"Sweep done. Nothing new.")+(notes.length?" "+notes.join(" · "):"")+(saved?"":" (Couldn't save the sweep time.)"),notes.length?7000:undefined);render();
+  if(n)location.hash="#review";
 }
 async function inboxBulk(v){
   const ids=Object.keys(S.inboxSel||{}).filter(k=>S.inboxSel[k]&&S.props.some(p=>p.id===k&&isNew(p)));if(!ids.length)return;
@@ -6152,8 +6155,14 @@ async function fixSpheresOnce(){if(!S.ready||S.maint.sphereFixV>=2)return;const 
 /* a calendar named for another person ("Jen") holds their events, not mine */
 function calOwner(name){const k=normNm(name);if(!k)return null;const hit=S.people.filter(p=>!p.isSelf&&p.kind!=="group"&&[p.name,dispName(p),pFirst(p)].some(n=>normNm(n)===k));return hit.length===1?hit[0].id:null}
 /* ---------- set up a day ---------- */
-async function setupDay(d){
-  if(S.busy)return;S.busy=(V().some(i=>i.date===d)?"Reviewing ":"Setting up ")+d+"…";render();
+/* a step that never answers (a stalled connector call) must not leave the app "busy" for good: give up after ms */
+const timeLimit=(p,ms,what)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(what+" took too long")),ms))]);
+/* quiet (from the sweep): no toast and no jump to the Inbox; returns how many were added. S.busy is always cleared
+   (owner, 2026-12-06: "the sweep always says one day": a failed or stalled step left the sweep unfinished, so its time was never saved) */
+async function setupDay(d,quiet){
+  if(S.busy)return 0;S.busy=(V().some(i=>i.date===d)?"Reviewing ":"Setting up ")+d+"…";render();
+  try{return await setupDayRun(d,quiet)}finally{S.busy="";render()}}
+async function setupDayRun(d,quiet){
   let added=0;const existingTitles=V().filter(i=>i.date===d).map(i=>i.text);
   const rejected=S.props.filter(p=>p.status==='rejected'&&p.date===d&&p.item).map(p=>p.item.text);
   const pend=S.props.filter(p=>(p.status==="pending"||p.status==="snoozed")&&p.date===d&&p.item).map(p=>p.item.text);
@@ -6163,7 +6172,7 @@ async function setupDay(d){
   const known=[...V().filter(i=>i.date===d&&i.kind==="event").map(i=>{const c=cleanTitle(i);return{text:c.t,time:c.time}}),
     ...S.props.filter(p=>p.date===d&&p.item&&p.item.kind==="event"&&p.status!=="accepted").map(p=>({text:p.item.text,time:p.item.time}))];
   const note=[];
-  try{
+  try{await timeLimit((async()=>{
     if(!S.mcp)throw new Error("connectors off");
     const lt=await S.mcp.listTools();const srv=lt.servers.find(s=>/calendar/i.test(s.server));
     if(!srv)throw new Error("Google Calendar not connected");
@@ -6184,14 +6193,15 @@ async function setupDay(d){
           item:{kind:"event",text:title,time:t,sphere:gs?gs.sphere:DEFAULT_SPHERE,...(calOwner(c.summary)?{whose:"other",whoPerson:calOwner(c.summary),whoseAuto:false}:{})}});added++;
       }
     }
-  }catch(e){note.push("Calendars skipped ("+(e.code||e.message)+")")}
-  if(d===today()&&S.mcp){try{added+=await pullMail()}catch(e){if(e&&e.code&&e.code!=="server_not_connected")note.push("Mail skipped ("+(e.code||e.message)+")")}}
+  })(),90000,"Calendars")}catch(e){note.push("Calendars skipped ("+(e.code||e.message)+")")}
+  if(d===today()&&S.mcp){try{added+=await timeLimit(pullMail(),90000,"Mail")}catch(e){if(e&&e.code!=="server_not_connected")note.push("Mail skipped ("+(e.code||e.message)+")")}}
   {const od=V().filter(i=>isOpen(i)&&tday(i)<d).length;if(od&&d===today())note.push(od+" overdue task"+(od>1?"s are":" is")+" already on today's list; use ↪ to move them");}
-  added+=await proposeMerges(d);
+  try{added+=await proposeMerges(d)}catch(e){note.push("Duplicates skipped ("+(e.code||e.message)+")")}
   const md=d.slice(5);V().filter(i=>i.date&&i.date.slice(5)===md&&i.date<d&&i.kind!=="task").slice(0,3).forEach(i=>note.push("On this day "+i.date+": "+i.text.slice(0,50)));
-  S.busy="";render();
+  if(quiet){if(note.length)S._sweepNotes=(S._sweepNotes||[]).concat(note.filter(x=>/skipped/.test(x)));return added}
   toast((added?added+" new in Inbox. ":"Nothing new. ")+note.join(" · "),5000);
   if(added)location.hash="#review";
+  return added;
 }
 /* ---------- meeting transcripts and action items ---------- */
 const selfName=()=>{const p=(S.people||[]).find(x=>x.isSelf);return p?p.name:"Ian"};

@@ -10,6 +10,13 @@ The one living status file. Rewrite at the end of every session that changes cod
   `src/calMatch.ts` (tested); demo mode now has a stand-in Family calendar. Checked in demo mode: a sweep skipped a retitled choir
   rehearsal and a retitled proposal and offered only the new event. Not checked: real Google data. The stray proposal already in his
   Inbox stays until dismissed.
+- **Fixed 2026-12-06, newest (owner: "the sweep always says one day"):** the sweep saved its time only after every step
+  finished, and a step that failed (an event save in Mine / others', duplicates) or a connector call that never answered stopped
+  it first; a stalled calendar call also left the app busy for good. Now each step is guarded, calendars and mail give up after
+  90 seconds, Set up day always clears busy, and the sweep's toast names what it skipped (and says if its time couldn't be saved).
+  During a sweep the app no longer jumps to the Inbox after today's calendar; it goes there at the end if anything is new.
+  Checked in demo mode, normally and with a calendar call that never answers (clock fast-forwarded). Not checked: the owner's
+  real sweep; the cause on his phone was not confirmed from his data.
 - **Built 2026-12-06, newest (owner: "add family as another filter at top of people… immediate family and extended… drag and
   drop"; "a lot of dead space. Add more info"; birthday "an actual calendar picker but allow quick move by year… just year or
   month/year"; date of death less prominent):** People has a **Family** filter (Immediate and Extended, worked out from
