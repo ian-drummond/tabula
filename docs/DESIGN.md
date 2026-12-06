@@ -131,8 +131,7 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 - **Dense by choice, not by squeezing** (owner, 2026-12-05: "too spaced out… be more strategic in what is shown"). Type sizes and tap
   targets stay; fewer lines show. Needs your attention is a row of tiles, count over name (the detail line is what the tile opens); an
   event row on Today is one line: time, title, whose, and the sphere as a dot; an Inbox card's reason is one line on every screen and
-  its quick fields run on as one paragraph, and its actions are one row (Confirm and Edit in words; Already Done, Merge Into, Snooze
-  and Dismiss as 44 pt icons with tooltips). A task row's chips wrap as whole chips, never mid-date. A new screen asks the same: what here can be a dot, a count or one line?
+  its quick fields run on as one paragraph, and its actions are one row (on a phone, Confirm ✓ and Dismiss ✕ as a matching pair of 44 pt buttons, then …, then Edit… in words). A task row's chips wrap as whole chips, never mid-date. A new screen asks the same: what here can be a dot, a count or one line?
 - **Tab bar:** Today, Tasks, New (centre), Inbox, More. **More opens a page** listing what the sidebar lists (search, Review,
   Lists, Library, Views, Settings) as full-width rows. Pinning is by the … menus on a phone; Views on the More page reorder by
   hold-and-drag, like the sidebar. There is no side drawer on a phone.
@@ -167,13 +166,13 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   and past the buttons, runs the first one: its button fills the gap as you cross the line. **Settings › Swipe Actions…** chooses,
   for tasks, for notes and events, for Inbox suggestions, and for People, Tags and Captures rows (a Rows list, since six won't fit
   a segmented control on a phone), the actions for swipe right and swipe left (Long swipe, Second, Third, or None), with a preview row; follows the owner to every device (the on/off switch stays per device). Defaults keep the old behaviour: a task swipes right to Done (and Priority) and
-  left to Move On (and More); an Inbox suggestion right to Confirm, left to Dismiss, Snooze, Edit; a note or event right to Pin,
+  left to Move On (and More); an Inbox suggestion right to Confirm, left to Dismiss, Edit; a note or event right to Pin,
   left to Archive and More; a person right to Pin, left to Open; a tag right to Pin, left to More and Rename; a capture right to
   Process Again (Process Now when it failed; left out when the AI isn't available), left to Open. Actions that don't fit a row are left out (Done on a done task is Reopen, Priority on a starred one is
   Not Priority, Move On only on open tasks). Every action is also a button, the row's right-click menu (More opens it) or its …
   menu, and runs the same code (`window.tabulaRows.run` in `app.js`). Hold opens a task, or an Inbox row's … menu. On an Inbox row, a tap shows the quick fields
   (type, day, time, sphere) and the quote, which are hidden otherwise. Confirm, Edit and Dismiss are always visible buttons under
-  the row (the swipes are their twins); Snooze and Dismiss and Ignore are in the … menu. **On Today, a swipe across the page that does not start
+  the row (the swipes are their twins); Already Done, Add to Something I Have, the Dismiss reasons and Never Suggest This Again are in the … menu. **On Today, a swipe across the page that does not start
   on a row steps one day** (a week in the week views): right for earlier, left for later; its twin is the day stepper, which has its
   own copy at the start of the phone's chip row because the Show row is folded into the day sheet. **Month and Year swipe the same
   way** (a month, a year). The page follows the finger and the next one slides in from the side it came from. Rows keep their swipes; a swipe
@@ -312,11 +311,13 @@ Added with the people, organization and sweep work. Same components, no new cont
      Time, List, Sphere, People, Tags, Attached. **Edit details ▾** at its right opens the details under it: Title, Due or Day
      (date, Today, Tomorrow, Next week, No due date), Time, Type, List, Sphere, People (chips with ×, add, Don't track), Tags,
      Notes. Reading and editing are kept apart: nothing in the summary is a control.
-  6. **One row of actions along the bottom:** Confirm (the one tinted button, with a check), Already Done (tasks: confirms it
-     as done), Merge Into… (adds it to something you already have, with Undo), Snooze ▾ (Tomorrow, Next Monday, A week),
-     Dismiss ▾ (Dismiss, or with a reason: Not mine to do, Already handled, Not something to act on, Wrong details; Never
-     Suggest This Again), and Edit… (the full editor) at the far right. Quiet icon-and-word buttons, no emoji. On a phone the
-     title takes its own line and the actions wrap.
+  6. **One row of actions along the bottom** (owner, 2026-12-06: "some kind of a checkmark… and some kind of an X… easy to press on
+     Mobile"): **Confirm** and **Dismiss** as a matching pair, one tap each (same shape and size; Confirm in the accent, Dismiss in
+     grey; icon and word on a computer, 44 pt icons on a phone), then **…** holding Already Done (tasks), Add to Something I Have…
+     (merges it into an item, with Undo), Dismiss with a reason (Not mine to do, Already handled, Not something to act on, Wrong
+     details) and Never Suggest This Again, and **Edit…** (the full editor) at the far right. No Snooze in the Inbox: a suggestion
+     comes in or it doesn't. No emoji.
+  The Calendar group says under its heading that each sweep reads today's and tomorrow's events.
 - **From your entries:** one card per thing the owner wrote: "You wrote · typed · 6:41 PM", attachments as chips beside it, and
   **Revise…** (a text link that opens the correction box with Dictate, Revise, Cancel, Attach File and Add Link; Enter sends,
   Esc closes). Their words appear once, plainly, and what the AI made of them is listed inside the same card as Inbox cards
@@ -539,7 +540,7 @@ later, its stripped-down text. Plan: `docs/product/plan-documents.md`.
   clearly about. When it finds any the document doesn't already have, the Inbox gets one card for it under Suggested changes: the
   Document kind chip, the document's title, "Why it's here", then People, Tags and Sphere (Sphere only while the document is still
   in the default one). Edit details opens only those three fields. Actions: **Confirm** (adds them to the document, with Undo),
-  Snooze, Dismiss (Dismiss or Wrong details), and **Open Document** at the right; no Already Done, Merge Into or full editor. A
+  Dismiss (… holds Dismiss: Wrong details), and **Open Document** at the right; no Already Done, Merge Into or full editor. A
   suggestion the owner dismissed is not made again for that document. Nothing is suggested when the AI found nothing new, and new
   people are never proposed from a document.
 - **Where an added file is kept** is Settings › Appearance › Attachments: Store in the app, **My Google Drive** (a "Second Thoughts"
