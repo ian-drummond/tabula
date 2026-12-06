@@ -459,6 +459,14 @@ later, its stripped-down text. Plan: `docs/product/plan-documents.md`.
 - **Summary and a clear title:** when a document is added and its text is read, the AI adds a one-line summary (shown in plain text
   above the status line) and, if the title says nothing ("Untitled document", "IMG_1234", an address), a clear one. A title that
   says something is never replaced. Where it didn't run, the status line has **Summarize**; the assistant has `summarize_document`.
+  The summary is also the row's one line of metadata in every list, cut to one line with an ellipsis (the whole of it on hover).
+- **People, tags and sphere** (2026-12-06): the same reading picks the owner's known people, existing tags and a sphere the text is
+  clearly about. When it finds any the document doesn't already have, the Inbox gets one card for it under Suggested changes: the
+  Document kind chip, the document's title, "Why it's here", then People, Tags and Sphere (Sphere only while the document is still
+  in the default one). Edit details opens only those three fields. Actions: **Confirm** (adds them to the document, with Undo),
+  Snooze, Dismiss (Dismiss or Wrong details), and **Open Document** at the right; no Already Done, Merge Into or full editor. A
+  suggestion the owner dismissed is not made again for that document. Nothing is suggested when the AI found nothing new, and new
+  people are never proposed from a document.
 - **Where an added file is kept** is Settings › Appearance › Attachments: Store in the app, **My Google Drive** (a "Second Thoughts"
   folder in the owner's Drive, files up to 10 MB; the link is made from the file id, so the file can be moved anywhere in Drive) or
   Links only. The same choice applies to files attached to tasks, notes and events. If Drive can't take a file, it is kept in the app

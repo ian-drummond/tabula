@@ -71,6 +71,7 @@ function seed(): Record<string, Data[]> {
       task("t9", "Write the parish newsletter", day(-2), { due: periodFrom("week", t), dueKind: "week", minutes: 60 }),
       task("t10", "Renew the passport", day(-10), { due: periodFrom("month", t), dueKind: "month", monthly: true }),
       { id: "n1", kind: "note", text: "Ideas for the garden", detail: "- Raised beds along the fence\n- Tomatoes and basil", date: t, sphere: P, people: [], events: [], colls: ["c1"], created: now },
+      { id: "d1", kind: "document", text: "Budget plan 2027", detail: "Budget plan 2027\n\nThe plan holds spending flat while adding two hires.", date: day(-2), sphere: P, people: [], events: [], colls: [], created: now, doc: { provider: "web", url: "https://example.com/budget", label: "example.com", textStatus: "ok", fetchedAt: now, summary: "A plan for 2027 that holds spending flat while adding two hires and cutting travel by a fifth." } },
       // Sam's story for the person timeline: coming up, the past, a fuzzy date, and a note that names Sam without a link
       { id: "e4", kind: "event", text: "Hike with Sam", date: day(9), time: "08:00", sphere: P, people: ["p1"], events: [], colls: [], created: now },
       { id: "e5", kind: "event", text: "Dinner at Sam's", date: day(-61), time: "18:30", sphere: P, people: ["p1"], events: [], colls: [], created: now },
@@ -181,7 +182,12 @@ export function installDemo() {
       if (prompt.includes("DOCUMENT:\n")) { // naming a document: a title from its first line, a summary from the next words
         const body = prompt.split("DOCUMENT:\n")[1] || "";
         const first = (body.split("\n").find((l) => l.trim()) || "").replace(/^#+\s*/, "").trim();
-        return { title: first.slice(0, 60) || "Saved document", summary: "A saved document: " + body.replace(/\s+/g, " ").trim().slice(0, 80) + "." };
+        // people and tags: the known names and tags the text says outright (src/docAi.ts keeps only what is worth asking about)
+        const list = (label: string) => ((prompt.split("\n").find((l) => l.startsWith(label + ": ")) || "").slice(label.length + 2)).split(/;\s*/).map((x) => x.replace(/\s*([[(]|=).*$/, "").trim()).filter((x) => x && x !== "(none)");
+        const says = (n: string) => new RegExp("\\b" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(body);
+        const sphere = list("Spheres").map((x) => x.replace(/^"|"$/g, "")).find((s) => says(s.replace(/^\W+\s*/, "")));
+        return { title: first.slice(0, 60) || "Saved document", summary: "A saved document: " + body.replace(/\s+/g, " ").trim().slice(0, 80) + ".",
+          sphere: sphere || null, people: list("Known people").filter(says), tags: list("Existing tags").filter(says) };
       }
       if (prompt.includes("\nTITLES:\n")) { // groupings (src/digest.ts): a stand-in that knows the orthodontist by three names
         await new Promise((r) => setTimeout(r, 1200));
@@ -217,6 +223,8 @@ export function installDemo() {
   /* a stand-in for the `fetch-doc` function: example.com has a small article, anything else is not found */
   w.tabulaFetchDoc = async (url: string) => {
     if (!/^https:\/\/(www\.)?example\.com(\/|$)/.test(url)) return { ok: false, reason: "status_404" };
+    if (/garden/.test(url)) // a page that names a known person and an existing tag: the Inbox gets a suggestion for it
+      return { ok: true, finalUrl: url, contentType: "text/html; charset=utf-8", text: "<html><head><title>Untitled</title></head><body><article><h1>Raised bed plan</h1><p>Sam Rivera drew up this garden plan: three raised beds along the fence, tomatoes and basil in the sunniest one.</p></article></body></html>" };
     return { ok: true, finalUrl: url, contentType: "text/html; charset=utf-8", text: "<html><head><title>Budget plan 2027 | Example</title></head><body><nav>Home About</nav><article><h1>Budget plan 2027</h1><p>The plan holds spending flat while adding two hires.</p><ul><li>Hiring: two roles</li><li>Travel: cut by a fifth</li></ul></article><footer>Contact us</footer></body></html>" };
   };
   /* a stand-in for the `google` function's Drive read: a Doc with a name and text, a folder with a name only, one id that Drive can't find */

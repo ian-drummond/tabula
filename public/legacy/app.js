@@ -544,9 +544,29 @@ const docSay=r=>r.status==="ok"?r.words.toLocaleString()+" words saved":(r.note|
 async function aiDocument(it){const DD=window.tabulaDocuments,no=why=>({titled:false,summarized:false,why});
   if(!S.sample)return no("AI is not available here.");
   if(!it.doc||!String(it.detail||"").trim())return no("There is no saved text to read.");
-  let out=null;try{out=await S.sample.json(DD.docPrompt(it.text,it.detail),{modelTier:"quick"})}catch(e){out=null}
+  const ctx={spheres:aiSphereText(),people:S.people.filter(p=>!p.ignored&&!p.isSelf).slice(0,250).map(p=>p.name+((p.akas||[]).length?" [also "+p.akas.slice(0,3).join(", ")+"]":"")).join("; "),tags:aiCollText(),lessons:aiLessons("document")};
+  let out=null;try{out=await S.sample.json(DD.docPrompt(it.text,it.detail,ctx),{modelTier:"quick"})}catch(e){out=null}
   const ai=DD.parseAi(out);if(!ai.title&&!ai.summary)return no("The AI couldn't read it right now.");
-  const r=DD.applyAi(it,ai);await saveItem(it);return r}
+  const r=DD.applyAi(it,ai);await saveItem(it);
+  try{r.proposed=!!(await proposeDocTags(it,ai))}catch(e){r.proposed=false}
+  return r}
+/* the people, tags and sphere the AI found in a document go to the Inbox as one suggestion, and only when it worked something out
+   (docSuggestions in src/docAi.ts: names and tags the owner already has, nothing the document carries or was turned down). Adding a
+   document never waits for this: the document is saved first. */
+async function proposeDocTags(it,ai){const DD=window.tabulaDocuments,c=tagCat();
+  const mine=S.props.filter(p=>p.kind==="docTags"&&p.targetId===it.id);
+  if(mine.some(p=>p.status==="pending"||p.status==="snoozed"))return null;
+  const no=mine.filter(p=>p.status==="rejected"),pn=id=>(S.people.find(x=>x.id===id)||{}).name||"";
+  const s=DD.docSuggestions(ai,{sphere:aiSphere,defaultSphere:DEFAULT_SPHERE,
+    person:n=>{const k=engCanon(n),p=S.people.find(x=>x.name===k);return p&&!p.ignored&&!p.isSelf?p.name:null},
+    tag:n=>{const t=TG.findTag(n,c);return t&&!(t.legacy&&t.legacy.sphere)&&TG.fileable(t.id,c)?t.name:null},
+    current:{sphere:sphereOfIt(it),people:(it.people||[]).map(pn),tags:TG.tagsOf(it,c).map(id=>(c.byId.get(id)||{}).name||"")},
+    refused:{sphere:no.map(p=>p.item&&p.item.sphere).filter(Boolean),people:no.flatMap(p=>p.tagPeople||[]),tags:no.flatMap(p=>p.tagColls||[])}});
+  if(!DD.worthAsking(s))return null;
+  const item={kind:"document",text:it.text,sphere:s.sphere||sphereOfIt(it)};
+  const p=await addProp({kind:"docTags",targetId:it.id,date:it.date||today(),srcType:"document",src:{name:"Document"},reason:"The AI read the document and found who and what it's about",
+    sphereFrom:sphereOfIt(it),tagPeople:s.people,tagColls:s.tags,ai:TL.snapOf(item,s.people),item});
+  if(S.view==="review")render();return p}
 async function addDocument(url,title,o){o=o||{};const DD=window.tabulaDocuments,p=DD.parseLink(url);
   if(!p){toast("That doesn't look like a web address.");return null}
   const have=V().find(i=>i.kind==="document"&&i.doc&&(p.fileId?i.doc.fileId===p.fileId:i.doc.url===p.url));
@@ -555,8 +575,8 @@ async function addDocument(url,title,o){o=o||{};const DD=window.tabulaDocuments,
   await saveItem(it);
   toast("Added. Reading its text…",20000);
   const r=await readDocument(it);
-  if(r.status==="ok"&&S.sample){toast("Naming it…",20000);await aiDocument(it)}
-  toastUndo("Added document: "+shortOf(it).slice(0,50)+" · "+docSay(r),async()=>{S.items=S.items.filter(i=>i.id!==it.id);S._m=null;await del("items",it.id);render()},()=>openItem(it.id));
+  let ai=null;if(r.status==="ok"&&S.sample){toast("Naming it…",20000);ai=await aiDocument(it)}
+  toastUndo("Added document: "+shortOf(it).slice(0,50)+" · "+docSay(r)+(ai&&ai.proposed?" · suggestions in the Inbox":""),async()=>{S.items=S.items.filter(i=>i.id!==it.id);S._m=null;await del("items",it.id);render()},()=>openItem(it.id));
   return it}
 /* documents from files on the computer: the text is read here. The original goes where Settings › Appearance says: in the owner's Drive
    (the document is then a Drive document, linked by file id, so Read Text Again works), in the app's storage, or nowhere (links only).
@@ -693,6 +713,7 @@ function itemRow(it,o){
   const sr=tselOn()&&tselRowOk(it);
   return`<div class="it ${k==="task"?st:""}${S.sel===it.id?" sel":""}${sr?" selrow"+(S.tsel.ids[it.id]?" picked":""):""}" data-id="${esc(it.id)}"${!it.sensitive&&!o.noDrag&&!sr?DRAGA:""}>${sr?`<input type="checkbox" class="tsb" data-act="tsel" ${S.tsel.ids[it.id]?"checked":""} aria-label="Select this ${k==="task"?"task":k==="event"?"event":"note"}">`:lead}
    <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">🔒 </span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${durPill(it)}${left}${car}${lbadge(it)}${onEv}${docChip(it)}</div>
+    ${k==="document"&&it.doc&&it.doc.summary?`<div class="dt dsum" title="${esc(it.doc.summary)}">${esc(it.doc.summary)}</div>`:""}
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
    ${keyThumb(it)}<div class="rt">${heldDone(it)?`<button class="lnk undo-i" data-act="undone" data-id="${esc(it.id)}">Undo</button>`:""}${S.fields.due?duePill(it):""}</div>
@@ -3694,8 +3715,8 @@ function pageEntity(kind){
   h+=(tselOn()?tselBar(kind+x.id):"")+itemsView(items,kind+x.id,"month");return h;
 }
 const moveText=p=>{const ev=S.items.find(i=>i.id===p.targetId),t=ev?cleanTitle(ev).t:"an event";return p.cancel?"Cancel “"+t+"”":"Move “"+t+"” to "+[p.newDate&&shortDate(p.newDate),p.newTime].filter(Boolean).join(" · ")};
-function propLabel(p){return({merge:"Merge",moveEv:"Change event",add:"Add",migrate:"Migrate to this day",collAdd:"Add to 📁 "+(p.collName||""),tag:"Tag"})[p.kind]||p.kind}
-const isNew=p=>p.status==="pending"||(p.status==="snoozed"&&(p.snoozeUntil||"")<=today());
+function propLabel(p){return({merge:"Merge",moveEv:"Change event",add:"Add",migrate:"Migrate to this day",collAdd:"Add to 📁 "+(p.collName||""),docTags:"People and tags for a document",tag:"Tag"})[p.kind]||p.kind}
+const isNew=p=>(p.status==="pending"||(p.status==="snoozed"&&(p.snoozeUntil||"")<=today()))&&(p.kind!=="docTags"||S.items.some(i=>i.id===p.targetId));
 const inboxNew=()=>S.props.filter(isNew);
 function propBody(p){
   const tgt=p.targetId&&S.items.find(i=>i.id===p.targetId);
@@ -3783,7 +3804,18 @@ function propSrc(p){const{lab,link}=propSrcOf(p);
   return link?`<a class="chip srcc" href="${esc(link)}" target="_blank" rel="noopener" title="Open the source">${esc(lab)} ${ic("fwd")}</a>`:`<span class="chip srcc">${esc(lab)}</span>`}
 function propGroup(p){if(p.kind!=="add"||!p.item)return"Suggested changes";if(p.capture&&(S.caps||[]).some(k=>k.id===p.capture&&k.type==="quick"))return"Your entries";
   if(p.calName||/calendar/i.test((p.src&&p.src.name)||p.srcType||""))return"Calendar";if(/gmail|mail/i.test((p.src&&p.src.name)||p.srcType||""))return"Email";return"Sweeps and other"}
-function propCard(p,sel,inCard){const it=p.item,k=it.kind||"note",open=S.pOpen===p.id,td=today();
+/* a document's suggested people, tags and sphere (proposeDocTags): the same card, with only those fields and the actions that fit an
+   item you already have (Confirm adds them to it; no Already Done, Merge Into or full editor) */
+function docPropParts(p,open,L){const it=p.item,people=p.tagPeople||[],tags=p.tagColls||[],tgt=S.items.find(i=>i.id===p.targetId);
+  const sum=`<button type="button" class="pc-sum" data-act="pdet" aria-expanded="${open}">${it.sphere&&it.sphere!==p.sphereFrom?L("Sphere",esc(sphName(it.sphere))):""}${people.length?L("People",esc(people.join(", "))):""}${tags.length?L("Tags",esc(tags.join(", "))):""}${!people.length&&!tags.length&&!(it.sphere&&it.sphere!==p.sphereFrom)?L("Adds","nothing yet"):""}<span class="sp"></span><span class="pc-tog">${open?"Hide details":"Edit details"} ${ic("chevd")}</span></button>`;
+  const det=open?`<div class="pc-grid">
+    <label>Sphere</label><div class="pc-line"><select data-act="pfield" data-f="sphere" aria-label="Sphere">${sphereOpts(it.sphere||DEFAULT_SPHERE)}</select></div>
+    <label>People</label><div class="pc-line">${ppChips(people,true)}${ppAddBox()}</div>
+    <label>Tags</label><div class="pc-line">${ppChips(tags,true,"colls")}${ppAddBox("colls")}</div>
+   </div>`:"";
+  const acts=`<div class="pc-acts"><button class="pri" data-act="pacc" title="Add these to the document">${ic("check")}<span>Confirm</span></button><span class="mwrap"><button data-act="imenu" aria-haspopup="menu" title="Hide it until later">${ic("clock")}<span>Snooze</span> ${ic("chevd")}</button><div class="menu imenu" role="menu"><button data-act="psnzgo" data-v="tom" role="menuitem">Until Tomorrow</button><button data-act="psnzgo" data-v="mon" role="menuitem">Until Next Monday</button><button data-act="psnzgo" data-v="wk" role="menuitem">For a Week</button></div></span><span class="mwrap"><button data-act="imenu" aria-haspopup="menu" title="Dismiss, with a reason that teaches the next reading">${ic("close")}<span>Dismiss</span> ${ic("chevd")}</button><div class="menu imenu" role="menu"><button data-act="prej" role="menuitem">Dismiss</button><hr><button data-act="prejr" data-v="wrong" role="menuitem">Wrong details</button></div></span><span class="sp"></span>${tgt?`<a class="lnk" href="#item:${esc(tgt.id)}">Open Document</a>`:""}</div>`;
+  return{sum,det,acts}}
+function propCard(p,sel,inCard){const it=p.item,k=it.kind||"note",open=S.pOpen===p.id,td=today(),isDoc=p.kind==="docTags";
   const c=k==="event"?cleanTitle(it):{t:it.text},conf=p.confidence==null?"":p.confidence>=.8?"High":p.confidence>=.55?"Medium":"Low";
   const cp=p.capture&&(S.caps||[]).find(x=>x.id===p.capture),files=(cp&&cp.files)||[];
   const people=p.tagPeople||[],dayV=k==="task"?it.due:(it.date||p.date),late=k==="task"&&it.due&&DT.isOverdue({...it,kind:"task"},td);
@@ -3802,11 +3834,11 @@ function propCard(p,sel,inCard){const it=p.item,k=it.kind||"note",open=S.pOpen==
    </div>`:"";
   const acts=`<div class="pc-acts"><button class="pri" data-act="pacc" title="Add it">${ic("check")}<span>Confirm</span></button>${k==="task"?`<button data-act="pdone" title="Log it as a task you already did">${ic("selbox")}<span>Already Done</span></button>`:""}<button data-act="pmerge" title="Add this to something you already have">${ic("swap")}<span>Merge Into…</span></button><span class="mwrap"><button data-act="imenu" aria-haspopup="menu" title="Hide it until later">${ic("clock")}<span>Snooze</span> ${ic("chevd")}</button><div class="menu imenu" role="menu"><button data-act="psnzgo" data-v="tom" role="menuitem">Until Tomorrow</button><button data-act="psnzgo" data-v="mon" role="menuitem">Until Next Monday</button><button data-act="psnzgo" data-v="wk" role="menuitem">For a Week</button></div></span><span class="mwrap"><button data-act="imenu" aria-haspopup="menu" title="Dismiss, with a reason that teaches the next sweep">${ic("close")}<span>Dismiss</span> ${ic("chevd")}</button><div class="menu imenu" role="menu"><button data-act="prej" role="menuitem">Dismiss</button><hr>${PDISMISS.map(([v,l])=>`<button data-act="prejr" data-v="${v}" role="menuitem">${l}</button>`).join("")}<hr><button data-act="prejign" role="menuitem" class="red">Never Suggest This Again</button></div></span><span class="sp"></span><button class="lnk" data-act="pedit" title="Open the full editor">Edit…</button></div>`;
   return`<article class="ibcard${sel[p.id]?" picked":""}${open?" open":""}${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}" data-g="${esc(propGroup(p))}">
-   <div class="pc-top"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><span class="kchip pc-kind k-${k}" title="${esc(({task:"Task",event:"Event",note:"Note"})[k])}">${kindTile(k)}${esc(({task:"Task",event:"Event",note:"Note"})[k])}</span><span class="pc-title" data-act="pdet" title="Edit details">${esc(k==="event"&&it.time?c.t:it.text)}</span>${conf?`<span class="pc-conf ${conf.toLowerCase()}" title="How sure the AI is">${conf}</span>`:""}</div>
+   <div class="pc-top"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><span class="kchip pc-kind k-${k}" title="${esc(KIND_WORD[k]||"Note")}">${kindTile(k)}${esc(KIND_WORD[k]||"Note")}</span><span class="pc-title" data-act="pdet" title="Edit details">${esc(k==="event"&&it.time?c.t:it.text)}</span>${conf?`<span class="pc-conf ${conf.toLowerCase()}" title="How sure the AI is">${conf}</span>`:""}</div>
    ${p.reason&&!(inCard&&/^Read by AI|^From your capture/i.test(p.reason))?`<div class="pc-why"><b>Why it's here:</b> ${esc(p.reason)}${/[.!?”"]$/.test(p.reason)?"":"."}${p.sphereWhy&&p.sphereWhy.length?` <span class="mute">Sphere from ${esc(p.sphereWhy.join(", "))}.</span>`:""}</div>`:""}
    ${inCard||!(propSrcSays(p)||p.created)?"":`<div class="pc-src">${propSrcSays(p)?`<span class="sum-lab">Source:</span>${propSrc(p)}`:""}${p.created?`<span class="mute dsm">Found ${esc(agoText(p.created))}</span>`:""}</div>`}
    ${p.quote&&!inCard?`<blockquote class="pc-quote">${esc(p.quote)}</blockquote>`:""}
-   ${propExtras(p,true)}${sum}${det}${acts}</article>`}
+   ${propExtras(p,true)}${isDoc?(d=>d.sum+d.det+d.acts)(docPropParts(p,open,L)):sum+det+acts}</article>`}
 const agoText=t=>{if(!t)return"";const m=Math.round((Date.now()-t)/6e4);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+"h ago":shortDate(new Date(t).toISOString().slice(0,10))};
 function propRow(p,tab,sel,inCard){
   const srcLink=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` · <a href="${esc(p.src.link)}" target="_blank" rel="noopener">Open Source</a>`:"";
@@ -3843,7 +3875,7 @@ function pageReview(){
   else if(tab==="New")S.ibxStart=0;
   if(!ps.length)return fin(h+`<p class="mute">${tab==="New"?"Inbox is clear. Captures the AI is sure about are added directly, with Undo; everything else waits here until you confirm it. It learns from what you confirm, change and dismiss. Dismiss remembers your no; Snooze brings it back later.":"Nothing here."}</p>`);
   const card=p=>{
-    if(p.kind==="add"&&p.item)return propRow(p,tab,sel);
+    if((p.kind==="add"||p.kind==="docTags")&&p.item)return propRow(p,tab,sel);
     let btns="";
     if(tab==="New")btns=`<button class="pri" data-act="pacc">Confirm</button>${p.item&&p.kind==="add"?`<button data-act="pedit">Edit</button>`:""}<button data-act="psnz">Snooze</button><button class="warn" data-act="prej">Dismiss</button>${p.item&&p.kind==="add"?`<button class="lnk" data-act="prejign" title="Dismiss, and never suggest this again">Dismiss and Ignore</button>`:""}`+(S.snzFor===p.id?`<span class="row" style="gap:var(--s1)"><span class="mute">until</span><button data-act="psnzgo" data-v="tom">Tomorrow</button><button data-act="psnzgo" data-v="mon">Next Mon</button><button data-act="psnzgo" data-v="wk">In a week</button></span>`:"");
     else if(tab==="Snoozed")btns=`<span class="mute">Back ${esc(shortDate(p.snoozeUntil))}</span><button data-act="prest">Move to New now</button><button class="warn" data-act="prej">Dismiss</button>`;
@@ -4650,7 +4682,7 @@ document.addEventListener("click",async e=>{
     case"docsum":{const d=itemById(el.dataset.id);if(!d||d.kind!=="document")break;const was=JSON.stringify({t:d.text,doc:d.doc});toast("Reading it…",20000);
       const r=await aiDocument(d);
       if(!r.summarized&&!r.titled){toast(r.why||"Nothing to add.",5000);break}
-      toastUndo(r.titled?"Summarized and renamed.":"Summarized.",async()=>{const w=JSON.parse(was);d.text=w.t;d.doc=w.doc;await saveItem(d)});break}
+      toastUndo((r.titled?"Summarized and renamed.":"Summarized.")+(r.proposed?" People and tags to check are in the Inbox.":""),async()=>{const w=JSON.parse(was);d.text=w.t;d.doc=w.doc;await saveItem(d)});break}
     case"docread":{const d=itemById(el.dataset.id);if(!d||d.kind!=="document")break;const was=JSON.stringify({t:d.text,dt:d.detail,doc:d.doc});toast("Reading its text…",20000);
       const r=await readDocument(d);
       toastUndo(r.edited?"Left your edited text as it is. "+docSay(r):"Read again · "+docSay(r),async()=>{const w=JSON.parse(was);d.text=w.t;if(w.dt===undefined)delete d.detail;else d.detail=w.dt;if(w.doc===undefined)delete d.doc;else d.doc=w.doc;await saveItem(d)});break}
@@ -5037,6 +5069,17 @@ async function acceptProp(id,quiet,opts){
       await saveItem(ev)}}
   else if(p.kind==="migrate"){const it=S.items.find(i=>i.id===p.targetId);if(it&&isOpen(it))await migrate(it,p.date)}
   else if(p.kind==="collAdd"){const it=S.items.find(i=>i.id===p.targetId);if(it){it.colls=[...new Set([...(it.colls||[]),p.collId])];await saveItem(it)}}
+  else if(p.kind==="docTags"){/* a document's people, tags and sphere (proposeDocTags), added to the document itself; one Undo */
+    const it=S.items.find(i=>i.id===p.targetId);
+    if(it){const snap=JSON.parse(JSON.stringify(it));
+      if(p.item&&p.item.sphere&&p.item.sphere!==p.sphereFrom&&SPHERES.includes(p.item.sphere))it.sphere=p.item.sphere;
+      it.people=[...(it.people||[])];for(const n of p.tagPeople||[]){const id=await ensureEntity("people",n);if(id&&!it.people.includes(id))it.people.push(id)}
+      it.colls=[...(it.colls||[])];
+      for(const n of p.tagColls||[]){const c=tagCat(),t=TG.findTag(String(n),c);
+        if(t&&!t.legacy&&TG.fileable(t.id,c)){tagApply(it,TG.fileTag(it,t.id,c));continue}
+        const id=await ensureEntity("colls",n);if(id&&!it.colls.includes(id))it.colls.push(id)}
+      await saveItem(it);
+      if(!quiet&&!opts.auto)toastUndo("Added to “"+shortOf(it).slice(0,40)+"”.",async()=>{upsertLocal("items",snap);await save("items",snap);p.status="pending";delete p.accepted;await save("props",p);render()},()=>openItem(it.id))}}
   p.status="accepted";p.accepted=Date.now();if(opts.auto)p.auto=true;await save("props",p);if(!opts.auto)await trustNote(p,"accept");if(!quiet)render();
 }
 async function rejectProp(id,quiet){const p=S.props.find(x=>x.id===id);if(!p)return;p.status="rejected";p.rejected=Date.now();await save("props",p);await trustNote(p,"reject");if(!quiet)render()}
@@ -5707,9 +5750,11 @@ const entSpec=()=>`,"contacts":[{"name":"full name as spoken, only for someone N
    after Confirm), the wrong person swapped on the capture sheet, and Not a Name. Built fresh for every reading (src/lessons.ts). */
 function aiLessons(type){
   const pn=id=>{const p=S.people.find(x=>x.id===id);return p?p.name:""};
-  const suggestions=(S.props||[]).filter(p=>p.kind==="add"&&p.item&&p.srcType&&(p.status==="rejected"||p.status==="accepted")&&!p.auto)
-    .map(p=>({srcType:p.srcType,kind:p.item.kind,title:(p.ai&&p.ai.text)||p.item.text,status:p.status,reason:p.dismissReason,at:p.rejected||p.accepted||p.created||0}));
+  const suggestions=(S.props||[]).filter(p=>(p.kind==="add"||p.kind==="docTags")&&p.item&&p.srcType&&(p.status==="rejected"||p.status==="accepted")&&!p.auto)
+    .map(p=>({srcType:p.srcType,kind:p.kind==="docTags"?"people and tags for document":p.item.kind,title:(p.ai&&p.ai.text)||p.item.text,status:p.status,reason:p.dismissReason,at:p.rejected||p.accepted||p.created||0}));
   const edits=V().filter(i=>i.ai&&i.ai.kind).map(i=>({srcType:i.ai.src||"",ai:i.ai,now:TL.snapOf({kind:i.kind,text:i.text,due:i.due,sphere:sphereOfIt(i),list:i.list},(i.people||[]).map(pn)),at:i.ai.at||i.created||0}));
+  /* a document's suggested people and sphere that the owner changed before confirming */
+  (S.props||[]).filter(p=>p.kind==="docTags"&&p.status==="accepted"&&p.ai).forEach(p=>edits.push({srcType:"document",ai:p.ai,now:TL.snapOf(p.item,p.tagPeople||[]),at:p.accepted||p.created||0}));
   return TL.lessonsText({type,now:Date.now(),suggestions,edits,nameFixes:(S.trust&&S.trust.names)||[],notNames:Object.values((S.ign&&S.ign.words)||{}).map(w=>w&&w.name).filter(Boolean)})}
 async function engineRun(o){
   if(!S.sample)return null;

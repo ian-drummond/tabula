@@ -1,7 +1,16 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-05.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Built 2026-12-06, newest (owner: "Go" on the Documents leftovers from the app review):** a document's AI summary now shows as
+  the row's one metadata line in every list (one line, ellipsis). The AI reading that names and summarizes a document also picks the
+  owner's known people, existing tags and a sphere; anything new becomes one Inbox card for that document (Document chip, People, Tags,
+  Sphere; Confirm adds them with Undo; Snooze; Dismiss; Open Document). Never new people or tags, a sphere only while the document is in
+  the default one, nothing already on it or dismissed before, and no card when nothing new was found (`docSuggestions` in
+  `src/docAi.ts`, tested; `proposeDocTags` in `app.js`). The reading now also gets the `aiLessons` block, and Dismiss and pre-Confirm
+  changes on these cards feed it. Checked in demo mode (1440×900 and emulated iPhone 13): pasting a page that names Sam Rivera and the
+  garden made a card with Sam Rivera and Garden; Confirm put both on the document; the demo's seeded document shows its summary row.
+  Not checked: the real AI's picks on real documents, Safari, a real phone.
 - **Fixed 2026-12-05, newest (owner: "I typed [make it three tasks] into the box and clicked Revise but nothing happened"):** an Inbox
   entry's Revise box kept focus after its Revise button was clicked (Safari doesn't move focus to a button), and the Inbox doesn't
   repaint while you type, so neither the "Reading it again…" state nor the new reading ever showed. `reviseCapture` now lets go of
@@ -256,7 +265,8 @@ so don't bring it up again unless they ask.
      (the old sign-in did not request `drive.readonly`). Then try, on real data: a Google Doc link, a PDF and a Sheet in Drive, a
      news article, a Word file, a file with My Google Drive selected (move it in Drive; the link should still open), and dragging
      from Drive's own file list (what that drag carries is unconfirmed). See roadmap §5. Nothing here has touched the real Drive.
-   - Left: Inbox suggestions of people, tags and sphere for a document, OCR for scans, a "changed in Drive since" hint.
+   - Step 5 finished 2026-12-06: summaries on list rows and Inbox suggestions of people, tags and sphere (see the top).
+   - Left: OCR for scans, a "changed in Drive since" hint.
    - Also done 2026-12-03: Data page › Not tracked folds until opened.
 5. People as a story (roadmap §3), LinkedIn export import.
 
