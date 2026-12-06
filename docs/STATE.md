@@ -2,6 +2,18 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Built 2026-12-06, newest (owner, from his phone: long press a task or event "should bring up options… reschedule it, especially
+  if it's marked overdue"; "On this swipe menu, I clicked more and nothing happened"; "what does move on mean?"):** **More** in a row's
+  swipe buttons opened the row menu, and the phone's "a tap outside closes menus" listener shut it in the same click; fixed (the swipe
+  button's click stops there, that listener skips swipe trays, and on a phone a tap outside the row menu only closes it). **Hold** on
+  a task, note or event row, or an event block on a calendar, now opens the row menu as an iOS action sheet: the item's name, Open,
+  then for an open task Move to Today, Tomorrow, Next Week, Pick a Day…, Priority, lists, Tag, Pin, Convert, Done, Drop, Archive.
+  A tag or Inbox row opens its … menu. The finger's lift is not taken as a tap. **Move On** is gone as a word: the swipe and hover
+  button says where the task goes (Today when overdue, Tomorrow, Next Day, This/Next Week or Month), Settings lists it as Move
+  Forward, and its toast says "Moved to". Checked in demo mode on an emulated iPhone 13: swipe More opens the sheet, a tap outside
+  only closes it, hold on a task and on an event, Move to Tomorrow from the sheet. Not checked: Safari on a real iPhone (no WebKit
+  here), hold on a calendar event block.
+- **Fixed 2026-12-06 (owner, on a capture "Two tasks:\n- Send AC/DC photos to Lisa Crowell\n- Send AC/DC photos to the
 - **Fixed 2026-12-06, newest (owner, on Inbox cards: the double arrow did nothing, Confirm a button but Dismiss a tiny icon, the
   clock unclear; "what's the date range for the sweeper?"; "Rich vacation" kept coming back after Never Suggest This Again):**
   - Card actions: **Confirm ✓ and Dismiss ✕** are a matching pair, one tap each (44 pt on a phone); **…** holds Already Done, Add to

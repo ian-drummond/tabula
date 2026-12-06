@@ -35,8 +35,12 @@ describe("shownActions", () => {
     expect(r.map((a) => a.label)).toEqual(["Done", "Not Priority"]);
     expect(shownActions(cfg, { kind: "task", open: true, pinned: true, moveOn: true }, "left").pop()!.label).toBe("Unpin");
   });
-  it("skips Move On where the row has no move", () => {
+  it("skips Move Forward where the row has no move", () => {
     expect(ids(shownActions(cfg, { kind: "task", open: true, moveOn: false }, "left"))).toEqual(["today", "pin"]);
+  });
+  it("labels Move Forward with where the task goes", () => {
+    expect(shownActions(cfg, { kind: "task", open: true, moveTo: "Today" }, "left")[0].label).toBe("Today");
+    expect(shownActions(cfg, { kind: "task", open: true }, "left")[0].label).toBe("Move Forward");
   });
   it("uses the kind's own set", () => {
     expect(ids(shownActions(cfg, { kind: "inbox" }, "right"))).toEqual(["confirm"]);
