@@ -306,6 +306,13 @@ const monthOf=d=>d?d.slice(0,7):"";
 const vis=i=>i.status!=="migrated"&&!i.archivedAt;
 const heldDone=i=>!!(S.hold&&S.hold[i.id]>Date.now()&&i.status==="done");
 const isOpen=i=>i.kind==="task"&&((i.status||"open")==="open"||heldDone(i))&&i.list!=="someday";
+/* where completed tasks go in every list (src/doneTasks.ts): in place, at the bottom of their section, or hidden. More (…) chooses;
+   it follows the owner to every device. A task just ticked is held in place for a moment first (heldDone). */
+const doneMode=()=>{const T=window.tabulaDone;try{return T?T.doneModeOf(localStorage.getItem("bj_done")):"keep"}catch(_){return"keep"}};
+const doneNow=i=>i.kind==="task"&&i.status==="done"&&!heldDone(i);
+const doneArr=list=>{const T=window.tabulaDone;return T?T.arrangeDone(list,doneMode(),doneNow):list};
+const DONE_VIEWS=new Set(["daily","month","year","list","person","org","coll","tag","event","obj","weekly","search"]);
+const hideDoneIn=key=>{const T=window.tabulaDone;return!!T&&T.hidesDone(doneMode(),{tab:S.tabs[key],statusFilter:(S.filt[key]||{}).status,ruleFields:advLive(S.adv[key]).map(c=>c.f)})};
 const listOf=i=>i.kind==="task"?(i.list||"next"):"";
 const LISTNAMES={next:"Next actions",waiting:"Waiting for",someday:"Someday/Maybe"};
 const V=()=>S.items.filter(vis);
@@ -403,7 +410,10 @@ function advHtml(key,items){
 function sortItems(a,key){
   const s=S.sorts[key]||{f:"date",d:1};const f=s.f,dir=s.d;
   const val=i=>f==="date"||f==="due"?(tday(i)||"9999"):f==="logged"?((i.history&&i.history[0])||i.date||"9999"):f==="text"?i.text.toLowerCase():f==="star"?(i.star?0:1):f==="status"?(i.status||"open"):f==="created"?(i.created||0):(i[f]||"9999");
-  return a.sort((x,y)=>{const a1=val(x),b1=val(y);const c=a1<b1?-1:a1>b1?1:0;return(c*dir)||(x.date||"").localeCompare(y.date||"")||(x.order||0)-(y.order||0)||(x.created||0)-(y.created||0)});
+  a.sort((x,y)=>{const a1=val(x),b1=val(y);const c=a1<b1?-1:a1>b1?1:0;return(c*dir)||(x.date||"").localeCompare(y.date||"")||(x.order||0)-(y.order||0)||(x.created||0)-(y.created||0)});
+  /* every section is sorted here, so this is where completed tasks drop to the bottom of their section */
+  if(doneMode()==="bottom"){const r=doneArr(a);a.length=0;a.push(...r)}
+  return a;
 }
 function spShort(s){return s.replace(/^\S+\s/,"")}
 function srcLabel(s){
@@ -759,7 +769,7 @@ function itemsView(items,key,defGroup,opts){
     <button data-act="fields">Fields</button><span class="sp"></span><span class="mute" id="cnt-${key}"></span><button data-act="more">⋯</button></div></div></div>`;
   h+=`<div id="res-${key}">${itemsBody(applyFilters(items,key),mode,group,key)}</div>`;return h;
 }
-function applyFilters(items,key){const A=S.adv[key],lc=(S.lensPg||{})[key]&&(S.lens||{})[key];return(lc?lensPassOf(items,lc.spec):items).filter(i=>matches(i,S.filt[key],S.fq[key]||"")&&advMatch(i,A))}
+function applyFilters(items,key){const A=S.adv[key],lc=(S.lensPg||{})[key]&&(S.lens||{})[key],hd=hideDoneIn(key);return(lc?lensPassOf(items,lc.spec):items).filter(i=>!(hd&&doneNow(i))&&matches(i,S.filt[key],S.fq[key]||"")&&advMatch(i,A))}
 function groupOf(list,group,key){
   if(!group)return[["",list]];const m=new Map();
   list.forEach(it=>fieldVals(it,group).forEach(v=>{if(!m.has(v))m.set(v,[]);m.get(v).push(it)}));
@@ -1592,7 +1602,7 @@ function pageMonthOld(){
   }
   if(apxM.length)h+=`<div class="panel" style="margin-top:16px"><h2>Approximate dates <span class="c">${apxM.length}</span></h2><p class="mute dsm">Logged for this month, not a particular day.</p>${apxM.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")}</div>`;
   const mt=V().filter(i=>i.kind==="task"&&i.monthly&&monthOf(i.due)===ym);
-  h+=`<div class="panel" style="margin-top:16px"><h2>✅ Tasks <span class="c">${mt.length}</span></h2>${mt.length?sortItems(mt,"mt").map(i=>itemRow(i)).join(""):`<p class="mute">No tasks parked on this month.</p>`}</div>`;
+  h+=`<div class="panel" style="margin-top:16px"><h2>✅ Tasks <span class="c">${mt.length}</span></h2>${mt.length?doneArr(sortItems(mt,"mt")).map(i=>itemRow(i)).join(""):`<p class="mute">No tasks parked on this month.</p>`}</div>`;
   const fut=V().filter(i=>(i.kind==="task"||i.kind==="event")&&((i.date>last&&i.date<addDays(last,400))||(i.kind==="task"&&isOpen(i)&&i.due>last&&i.date<=last))).sort((a,b)=>(a.date).localeCompare(b.date));
   h+=`<div class="panel"><h2>🗓️ Future log <span class="c">${fut.length}</span></h2>${fut.length?dedupeShow(fut).map(i=>itemRow(i,{showDate:1})).join(""):`<p class="mute">Nothing logged beyond this month.</p>`}</div>`;
   const sh=V().filter(i=>(i.colls||[]).includes("c-shows")&&monthOf(i.date)===ym);
@@ -1780,7 +1790,7 @@ function pageMonth(){
   }
   }
   const mt=V().filter(i=>i.kind==="task"&&i.monthly&&monthOf(i.due)===ym);
-  h+=`<div class="panel" style="margin-top:16px"><h2>✅ Tasks <span class="c">${mt.length}</span></h2>${mt.length?sortItems(mt,"mt").map(i=>itemRow(i)).join(""):`<p class="mute">No tasks parked on this month.</p>`}</div>`;
+  h+=`<div class="panel" style="margin-top:16px"><h2>✅ Tasks <span class="c">${mt.length}</span></h2>${mt.length?doneArr(sortItems(mt,"mt")).map(i=>itemRow(i)).join(""):`<p class="mute">No tasks parked on this month.</p>`}</div>`;
   const fut=V().filter(i=>(i.kind==="task"||i.kind==="event")&&((i.date>last&&i.date<addDays(last,400))||(i.kind==="task"&&isOpen(i)&&i.due>last&&i.date<=last))).sort((a,b)=>(a.date).localeCompare(b.date));
   h+=`<div class="panel"><h2>🗓️ Future log <span class="c">${fut.length}</span></h2>${fut.length?dedupeShow(fut).map(i=>itemRow(i,{showDate:1})).join(""):`<p class="mute">Nothing logged beyond this month.</p>`}</div>`;
   const sh=V().filter(i=>(i.colls||[]).includes("c-shows")&&monthOf(i.date)===ym);
@@ -3722,14 +3732,14 @@ function defOrd(i,day){
 }
 const effOrd=(i,day)=>i.ord!=null?i.ord:defOrd(i,day);
 function flowList(items,day){
-  const arr=items.slice().sort((a,b)=>effOrd(a,day)-effOrd(b,day)||(a.created||0)-(b.created||0));
+  const arr=doneArr(items.slice().sort((a,b)=>effOrd(a,day)-effOrd(b,day)||(a.created||0)-(b.created||0)));
   return`<div class="flowlist" data-day="${day}">`+arr.map(i=>`<div class="flowrow"${DRAGA} data-fid="${esc(i.id)}"><span class="grip" title="Drag to reorder">⋮⋮</span><div class="fr">${i.kind==="event"?evRow(i,{noDetail:0,noDrag:1}):itemRow(i,{noDrag:1})}</div></div>`).join("")+`</div>`;
 }
 function layoutBody(c){
   const{evs,evsAll,tasks,done,notes,days}=c;const addBtn=k=>`<button class="lnk" data-act="addin" data-k="${k}">Add</button>`;
   const addRow=(k,ph)=>S.addIn===k?`<div class="quick"><input class="qa" data-kind="${k}" data-autofocus placeholder="${ph}" autocomplete="off"><button class="pri" data-act="qadd">Add</button><button data-act="addin" data-k="${k}">Cancel</button></div>`:"";
   const nowc=x=>x===today()?" now":"";
-  const ctl=`<span class="mute" style="margin-left:6px">Group</span><select data-act="dgroup">${GROUPS.filter(([v])=>S.layout!=="sphere"||v!=="sphere").map(([v,l])=>`<option value="${v}" ${(S.layout==="sphere"?((S.dgroup&&S.dgroup!=="sphere")?S.dgroup:""):(S.dgroup!=null?S.dgroup:(S.range==="day"?"sphere":"due")))===v?"selected":""}>${l}</option>`).join("")}</select><span class="mute">Sort</span><select data-act="dsort">${SORTS.map(([f,l])=>`<option value="${f}" ${((S.sorts.daily||{f:"star"}).f)===f?"selected":""}>${l}</option>`).join("")}</select><button data-act="dsortdir">${(S.sorts.daily||{d:1}).d>0?"↑":"↓"}</button><button class="lnk${S.doneBottom?" on":""}" data-act="donebot" aria-pressed="${!!S.doneBottom}" title="Move completed tasks to the bottom">${S.doneBottom?"Done at bottom: on":"Done at bottom: off"}</button>`;
+  const ctl=`<span class="mute" style="margin-left:6px">Group</span><select data-act="dgroup">${GROUPS.filter(([v])=>S.layout!=="sphere"||v!=="sphere").map(([v,l])=>`<option value="${v}" ${(S.layout==="sphere"?((S.dgroup&&S.dgroup!=="sphere")?S.dgroup:""):(S.dgroup!=null?S.dgroup:(S.range==="day"?"sphere":"due")))===v?"selected":""}>${l}</option>`).join("")}</select><span class="mute">Sort</span><select data-act="dsort">${SORTS.map(([f,l])=>`<option value="${f}" ${((S.sorts.daily||{f:"star"}).f)===f?"selected":""}>${l}</option>`).join("")}</select><button data-act="dsortdir">${(S.sorts.daily||{d:1}).d>0?"↑":"↓"}</button>`;
   S._ctl=ctl;
   const evTimeSort=a=>a.slice().sort((x,y)=>x.date.localeCompare(y.date)||((timeMin(cleanTitle(x).time)??9999)-(timeMin(cleanTitle(y).time)??9999)));
   if(S.layout==="flow"){
@@ -3752,7 +3762,7 @@ function layoutBody(c){
       h+=`<div class="panel tint" style="--tc:${tintFor("sphere:"+sp)}"><h2>${esc(sphName(sp))} <span class="c">${tot}</span><span class="sp"></span>${["task","event","note"].map(k=>`<button class="lnk" data-act="sphadd" data-s="${esc(sp)}" data-k="${k}">+ ${k[0].toUpperCase()+k.slice(1)}</button>`).join("")}${tintSw("sphere:"+sp)}</h2>${adding?`<div class="quick"><input class="qa" data-kind="${S.addIn.split("|")[2]}" data-sphere="${esc(sp)}" data-autofocus placeholder="Add a ${S.addIn.split("|")[2]} to ${esc(sp)}" autocomplete="off"><button class="pri" data-act="qadd">Add</button><button data-act="sphadd" data-s="${esc(sp)}" data-k="${S.addIn.split("|")[2]}">Cancel</button></div>`:""}`;
       if(e.length)h+=`<div class="sub">Events · ${e.length}</div>`+evTimeSort(e).map(i=>evRow(i,{showDate:S.range!=="day",grid:1,notype:1,nonotes:1})).join("");
       if(t.length||d.length){h+=`<div class="sub">Tasks · ${t.length}${d.length?" · "+d.length+" done":""}</div>`;
-        const old=S.dgroup;S.dgroup=grp;h+=taskGroups(S.doneBottom?t:[...t,...d],days,S.range,S.doneBottom?d:[]).replace('<p class="mute">Nothing open.</p>','');S.dgroup=old}
+        const old=S.dgroup;S.dgroup=grp;h+=taskGroups(doneMode()==="hide"?t:[...t,...d],days,S.range).replace('<p class="mute">Nothing open.</p>','');S.dgroup=old}
       if(n.length)h+=`<div class="sub">Notes &amp; ideas · ${n.length}</div>`+n.map(i=>itemRow(i,{showDate:S.range!=="day"})).join("");
       h+=`</div>`});
     return h;
@@ -3802,7 +3812,7 @@ function layoutBlocks(c){
   const panel={
    attention:()=>`<div class="panel">${head("attention","Needs your attention",atnT.length)}<div class="atns">${atnT.map(x=>`<button class="atn${x.tone?" "+x.tone:""}" data-go="${esc(x.go)}"><span class="atn-n">${x.count!=null?x.count:"·"}</span><span class="atn-t"><b>${esc(x.title)}</b><span class="mute">${esc(x.detail)}</span></span></button>`).join("")}</div></div>`,
    events:()=>`<div class="panel">${head("events","Events",evs.length+(evs.length!==evsAll.length?" of "+evsAll.length:""),addBtn("event"))}${evfBar(evsAll)}${addRow("event","e.g. Lunch with Chris tomorrow at noon")}${evHtml}</div>`,
-   tasks:()=>`<div class="panel">${head("tasks","Tasks",tasks.length+(done.length?" · "+done.length+" done":""),`${S.range==="day"?prioChip(S.date):""}${addBtn("task")}`,`<button data-act="tsort" role="menuitem">${S.tsortOpen?"Hide Group and Sort":"Group and Sort…"}</button><button data-go="list:tasks" role="menuitem">All Tasks</button>`)}${S.tsortOpen?`<div class="tsortbar">${ctl}</div>`:""}${addRow("task","e.g. Send the Hackett follow-up by Friday")}${S.range==="day"?capNote(evsAll,tasks):""}${taskGroups(S.doneBottom?tasks:[...tasks,...done],days,S.range,S.doneBottom?done:[])}</div>`,
+   tasks:()=>`<div class="panel">${head("tasks","Tasks",tasks.length+(done.length?" · "+done.length+" done":""),`${S.range==="day"?prioChip(S.date):""}${addBtn("task")}`,`<button data-act="tsort" role="menuitem">${S.tsortOpen?"Hide Group and Sort":"Group and Sort…"}</button><button data-go="list:tasks" role="menuitem">All Tasks</button>`)}${S.tsortOpen?`<div class="tsortbar">${ctl}</div>`:""}${addRow("task","e.g. Send the Hackett follow-up by Friday")}${S.range==="day"?capNote(evsAll,tasks):""}${taskGroups(doneMode()==="hide"?tasks:[...tasks,...done],days,S.range)}</div>`,
    notes:()=>`<div class="panel">${head("notes","Notes &amp; ideas",notes.length,addBtn("note"))}${addRow("note","A thought, idea or reflection")}${nh||`<p class="mute">No notes or ideas for this ${S.range==="day"?"day":"range"} yet.</p>`}</div>`,
    summary:()=>{const od=V().filter(overdue).length,pr=V().filter(i=>isOpen(i)&&i.star&&i.date===S.date).length,nx=evs.filter(e=>S.date!==t||(timeMin(cleanTitle(e).time||e.time)??-1)>=new Date().getHours()*60+new Date().getMinutes())[0];
      return`<div class="panel">${head("summary","Day summary","")}<div class="msum">${box(evs.length,"events")}${box(tasks.length,"open tasks")}${box(done.length,"done")}${box(pr+" of "+CAP,"priorities")}${box(od,"overdue")}${box(inboxNew().length,"in Inbox")}</div>${nx?`<p class="mute dsm" style="margin:var(--s2) 0 0">Next: ${esc(cleanTitle(nx).time||nx.time||"")} ${esc(cleanTitle(nx).t)}</p>`:""}</div>`},
@@ -4477,6 +4487,7 @@ function paintTop0(){
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
+    +(DONE_VIEWS.has(S.view)&&window.tabulaDone?`<hr>`+window.tabulaDone.DONE_MODES.map(([v,l])=>mi("donemode",l,doneMode()===v,` data-v="${v}"`)).join("")+`<hr>`:"")
     +(tselOk()?mi("tselect","Select "+tselWord(),tselOn()):"")+(S.view==="colls"?mi("cselect","Select Collections",cselOn()):"")+(S.view==="people"?mi("pselect","Select People",pselOn()):"")+(S.view==="tags"?mi("tgselect","Select Tags",tgselOn()):"")
     +mi("mdmode","Show raw Markdown",S.mdMode==="markdown")
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
@@ -4733,13 +4744,13 @@ document.addEventListener("click",async e=>{
     case"layout":S.layout=el.dataset.v;paintContent();break;
     case"evset":S.ev=S.ev||{};S.ev[el.dataset.k]=el.dataset.v;paintContent();break;
     case"evdir":S.ev=S.ev||{};S.ev.dir=-(S.ev.dir||1);paintContent();break;
-    case"donebot":S.doneBottom=!S.doneBottom;paintContent();break;
     case"prio":S.prioOpen=!S.prioOpen;paintContent();break;
     case"pw":S.pw=el.dataset.v;try{localStorage.setItem("bj-pw",S.pw)}catch(x){}paintTop();break;
     case"signout":if(window.tabulaSignOut)window.tabulaSignOut();break;
     case"account":if(window.tabulaAccount)window.tabulaAccount.open();break;
     case"mdmode":S.mdMode=S.mdMode==="markdown"?"formatted":"markdown";try{localStorage.setItem("tabula_mdmode",S.mdMode)}catch(e){}S.mdPrev={};S.sumEdit={};paintContent();paintTop();toast(S.mdMode==="markdown"?"Raw Markdown everywhere: fields open as Markdown and titles show their symbols.":"Formatted view: filled fields and titles show formatted. Click any text to edit it.",5000);break;
     case"detmode":S.detailMode=S.detailMode==="none"?"auto":"none";paintContent();paintTop();break;
+    case"donemode":PREF.set("bj_done",el.dataset.v||"keep");paintContent();paintTop();break;
     case"mday":S.mopen[el.dataset.d]=!S.mopen[el.dataset.d];paintContent();break;
     case"mlay":try{localStorage.setItem("bj_mlay",el.dataset.v)}catch(_){}paintContent();break;
     case"mcsel":{const d=el.dataset.d;S.mSel=S.mSel||{};S.mSel[d.slice(0,7)]=d;paintContent();break}
@@ -6720,7 +6731,8 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
       if(m==="change"){const rc=card.getBoundingClientRect();kill();amOpen({x:rc.left,y:rc.top,q:"",ctx,input:true,pick:async r=>{
         if(a.classList.contains("mn")){const rx=mnRx(k,id),ins="@["+r.title.replace(/[\[\]]/g,"")+"]("+r.k+":"+r.id+")";for(const f of["detail","text"])if(ctx[f])ctx[f]=ctx[f].replace(rx,ins)}
         await mnUnassoc(ctx,k,id);await mnAssoc(ctx,r.k,r.id);await saveItem(ctx);render();toast("Link changed.")}})}});}
-  document.addEventListener("mouseover",e=>{const a=e.target.closest&&e.target.closest("a.mn,a.tl[data-go]");if(!a||a===cur)return;clearTimeout(hideT);clearTimeout(showT);showT=setTimeout(()=>show(a),200)});
+  /* a mouse only: on a phone a card shown from a tap's hover makes Safari wait for a second tap before it follows the link */
+  document.addEventListener("pointerover",e=>{if(e.pointerType!=="mouse")return;const a=e.target.closest&&e.target.closest("a.mn,a.tl[data-go]");if(!a||a===cur)return;clearTimeout(hideT);clearTimeout(showT);showT=setTimeout(()=>show(a),200)});
   document.addEventListener("mouseout",e=>{const a=e.target.closest&&e.target.closest("a.mn,a.tl[data-go]");if(a){clearTimeout(showT);later()}});
   document.addEventListener("scroll",kill,true);
 })();

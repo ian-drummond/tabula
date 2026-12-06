@@ -65,6 +65,12 @@ Remove a line when fixed.
 - People merge has no assistant command yet (`mergePeopleSet` in `app.js`).
 - On a phone the Inbox row's quick fields appear inline after a tap, not yet in a half sheet.
 - Hover-only row actions (pop out, edit, unlink) are still hover-only on a desktop; on touch, hold a row or open it instead.
+- The single-tap and sheet-drag fixes of 2026-12-06 were checked only in Chromium's iPhone emulation; Safari on a real iPhone is
+  untested from a cloud session.
+- A task due within a week (`dueKind: "week"`) leaves Today as soon as it is ticked, whatever More › completed tasks says (its
+  completed copy isn't in Today's range); single-day tasks stay.
+- Hide Completed Tasks covers Today, the week views, Month, and object pages; task lists that list only open tasks (This week, All
+  tasks) already drop completed tasks, so Keep and Bottom don't bring them back there.
 - The service worker serves the cached app when offline; after a deploy the first load fetches the new version (network first).
 - The people-type pills and a few older pages still use emoji.
 - Person tags added before the 2026-12-01 name fix stay on their items (e.g. Don on a note that says "don't"); unlink them by hand.

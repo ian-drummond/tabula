@@ -14,6 +14,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - For the iPhone Shortcut (Share sheet, Control Center, Action button): set `CAPTURE_TOKEN` and `CAPTURE_OWNER`, then build the Shortcut (`docs/product/guide-iphone-shortcut.md` › 2).
 - Email capture: connect Google on the Data page, then forward a test email to the address shown there.
 - On the iPhone: Share › Add to Home Screen, so the app opens full screen.
+- **(confirm)** On the iPhone: one tap opens and completes a task, and the More (…) sheet closes when dragged down.
 - Turn on tracked migrations (`supabase/README.md` › One-time setup): add the secrets `SUPABASE_DB_PASSWORD` and
   `BACKUP_PASSPHRASE`, then Actions › Database migrations › Run workflow: `check`, then `baseline` once, then `check` again.
 - **(confirm)** Dependabot's first weekly pull requests appear (Mondays) and pass CI.

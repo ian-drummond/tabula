@@ -158,6 +158,9 @@ export function installGestures() {
     if (!sd) return;
     const p = e.touches[0], dx = p.clientX - sd.x, dy = p.clientY - sd.y;
     if (!sd.on) {
+      // Safari hands a touch to its own scrolling (or the page's rubber band) on the first moves it is not told otherwise, and then
+      // won't give it back: claim a downward move from the start, while it is still inside the slop.
+      if (dy > 0 && dy >= Math.abs(dx) && e.cancelable) e.preventDefault();
       const a = axisOf(dx, dy, 8);
       if (!a) return;
       if (a === "x" || dy < 0) { sd = null; return; } // sideways, or scrolling the sheet's content up
@@ -178,7 +181,8 @@ export function installGestures() {
     } else glide(el, "", 260, () => clear(el));
   };
   document.addEventListener("touchend", () => sheetEnd(false), true);
-  document.addEventListener("touchcancel", () => sheetEnd(true), true);
+  // Safari can cancel a touch it decided was its own; a drag already past the line still closes the sheet
+  document.addEventListener("touchcancel", () => sheetEnd(!sd?.on), true);
 
   // --- swipe in from the left edge to go back ---
   let eb: { x: number; y: number; on: boolean; btn: HTMLElement; pts: { d: number; t: number }[] } | null = null;

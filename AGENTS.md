@@ -122,4 +122,7 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - The Timeline layout decides what goes on the rail and its order only in `src/timeline.ts` (`window.tabulaTimeline`, `TLN` in
   `app.js`); `tlBody` in `app.js` only draws it.
 - Every list page (Tasks, Events, Collections, Captures, and any new one) uses the shared `.ctlp` panel: Show (the standard views, with counts), Filter (search and pills), View (group, sort, reverse), and standard `.it` rows. No card rows or one-off list styles for a list page.
+- Anything shown only on hover (a row's hover bar, a × or ▾ that fades in) goes inside `@media (hover:hover)`, and a hover card is
+  started only by a mouse pointer. On iPhone a tap that reveals something counts as a hover, and Safari waits for a second tap before
+  it clicks; a `(hover:none)` rule after it does not help, because the `:hover` selector is more specific.
 - Words: "process" is the AI reading a capture and proposing items ("Save and Process"); "sort" is only for ordering a list. See `docs/DESIGN.md` Copy.
