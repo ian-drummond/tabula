@@ -9,6 +9,89 @@ The one living status file. Rewrite at the end of every session that changes cod
   During a sweep the app no longer jumps to the Inbox after today's calendar; it goes there at the end if anything is new.
   Checked in demo mode, normally and with a calendar call that never answers (clock fast-forwarded). Not checked: the owner's
   real sweep; the cause on his phone was not confirmed from his data.
+- **Fixed 2026-12-06, newest (owner, on a capture "Two tasks:\n- Send AC/DC photos to Lisa Crowell\n- Send AC/DC photos to the
+  band": "this should have been processed to two separate tasks"):** with the Task type picked, a capture skips the AI and was
+  added as one task, titled "Two tasks:" with the list in its notes. Now a capture that is a list (bullets, numbers, check boxes,
+  or short lines under a lead ending in a colon; `listItems` in `src/titles.ts`, tested) becomes one item per line in every path:
+  Task or Event picked (each added at once, "Added 2 tasks…" with Undo), and Auto, where it no longer counts as a journal entry and
+  the AI is told a list is one output per line; if the reading still folds lines together, the line-by-line reading stands in. A
+  lead like "Two tasks:" is dropped; one that says something ("For the AC/DC show:") goes in each item's notes. A Note keeps its
+  list. The New capture preview shows one line per item. An existing open task whose notes are such a list shows **Split into N
+  Tasks** under its notes (and in its … menu): each keeps the sphere, due day, list and tags, names only the people its own line
+  names, and the old task is archived (Undo). Checked in demo mode at 1280×900 and on an emulated iPhone 13: Task pill, Auto pill
+  (From your note card shows two tasks), splitting an existing task and Undo. Not checked: the real AI's reading, Safari.
+- **Built 2026-12-06, newest (owner: "provide context/rationale/additional info for merges. but nicely formatted."):** each entry under
+  People › Possible duplicates now says why it matched (same full name, or a lone first name with one full-name match), which record
+  is kept and why, shows both records side by side (only rows either has), flags a differing email, phone, birthday or organization
+  in orange with a "Check first" line, and says what merging moves. Logic in `src/personDupes.ts` (tested); `dupHtml` in `app.js`
+  draws it. Merging also now fills in organizations and type on the kept record. Demo has two duplicates (Dan, a second Priya Shah).
+  Checked in demo mode at 1280×900 and an emulated iPhone 13. Not checked: Safari, real data.
+- **Built 2026-12-06, newest (owner: "show editable information as nicely formatted text (with 'more' for long text fields) with
+  an easy ability to switch into editing mode… throughout the app"):** an item's details (the task side panel, Details beside a
+  note, event or document page, expanded rows) now read as text: dates written out, chips for tags, people and links, empty optional
+  fields left out, notes rendered and clamped with More. Each section heading has an Edit pencil, and clicking the title edits it;
+  edit mode is the old fields under an Editing · Done bar. Untitled items open in edit mode. A tag's settings and an image's page
+  work the same way. People, organizations and collections already had read and Edit modes; the person page's new relationship
+  rows are the relationships thread's work. Checked in demo mode at 1440×1000 (light and dark) and on an emulated iPhone 13: task
+  panel read and edit, editing the title and notes then Done, More and Less on long notes, note and event Details, tag settings,
+  image page. Not checked: Safari, a real phone.
+- **Built 2026-12-06, newest (owner: "relationships among contacts, with suggestions… a full CRM"; dates for divorces, applied from
+  what notes say; birth and death dates and a biography; mockups approved; plan `docs/product/plan-relationships.md`):**
+  relationships between people are their own records (`ties`: spouse, partner, parent, sibling, grandparent, relative, friend,
+  colleague, neighbor, other; start, end and how it ended), and **households** hold a shared town and address. A person page shows
+  Born or Lived, Biography and Lives in (with the household), then **Family and relationships** grouped by role with dates and up to
+  three suggestions. Edit has + Birthday, + Biography, + Date of Death, a Family and Relationships section (rows like
+  Organizations) and a Home section. Suggestions come from rules (`src/ties.ts`, tested): a spouse's children, siblings, a spouse's
+  town, a child's home, who moved out after a divorce, widowed on a death, same last name. They show on the person page and in
+  Review › **Suggested relationships**, which also lists what the background reading of notes found (relationships, birth and
+  death dates). The From your note card has a **Family and life** group: "Lisa and Dan Moss finalized the divorce in March, she moved
+  to Salem" ends their stored marriage (Mar 2026, divorced) and moves her out of their household. Merging people carries ties and
+  households. Assistant: `set_relationship`, `remove_relationship`; `get_person` includes them. Checked in demo mode at 1440×900
+  and on an emulated iPhone 13: Kate's page and a suggestion added with Undo, the Review sheet (six kinds), the divorce capture end
+  to end, edit mode adding a relationship. Not checked: the real AI's readings of notes (demo has a stand-in), Safari, real data.
+- **Built 2026-12-06, newest (owner: "Do for all!", after the From your note sheet was rebuilt the iOS way, PR 122):** every sheet now
+  opens in the iOS layout: grouped grey background, a nav bar (Cancel · title · Save/Done, or a grey ×), forms as inset groups (label
+  left, field right; text boxes under their label; check boxes as switches; radio choices with a ✓), lists as inset groups, help as
+  footnotes, other actions in one bottom row. `src/sheet.ts` reshapes the markup when a sheet opens (`planNav` tested); Capture, Ask and
+  From your note are left as they are. Checked in demo mode on an emulated iPhone 13 and at 1440×900 across 20 sheets (Planning, New
+  person, New tag, Edit, Edit proposal, Migrate, Move tasks, Merge people, Merge pickers, Add to collection, Fields, View options, Go
+  to, Drafts, Assistant, Shared photos…). Not checked: Safari on a real iPhone; sheets that only open with real data (sweeps, Find
+  more, Look up in Google, transcripts), which use the same markup.
+- **Redesigned 2026-12-06, newest (owner, on the From your note sheet: "I like the functionality but not the layout… not an Apple
+  design"):** the sheet is now laid out like an iOS sheet: Undo All · From your note · Done as a navigation bar, the note and its
+  status centred under it, one inset group per kind on the grouped grey background, rows with ✕ Skip and + Add round buttons (Undo once
+  added), a Messages-style field to revise, Accept All as the one full-width button only while something waits, and a Settings-style
+  group with Open Note, Process Again and For Next Time. Same functions; only `capCardHtml` and its CSS changed. Checked in demo mode
+  on an emulated iPhone 13 and at 1440×900 (pending and added states). Not checked: Safari on a real iPhone, a card with people and
+  event moves (built from the same row).
+- **Built 2026-12-06, newest (owner: "images and docs and anything else need tags and spheres"):** documents already had a sphere
+  and tags (they are items); **images** now have them too. Each image has exactly one sphere: its own once picked, otherwise the
+  sphere of the item it's attached to (else the default), so it follows its item until the owner chooses. The image page and the
+  image viewer have the same Tags row as an item (sphere chip, tags with ×, + Tag… with the same picker and rules); "Match the
+  Attached Item" drops an own sphere. Library › Images filters and groups by Sphere and Tag, and search reads tag names. A tag,
+  collection or sphere page shows its images as a quiet **Images** strip above the rows, run through the page's lens, search,
+  filters and rules (Everything shows them, Notes doesn't; "images" is a lens kind, Describe a View knows it); the header counts
+  them. After the AI describes an image it picks a sphere and existing tags from the description; a suggestion waits on the image
+  ("Suggested Garden · Add · Not These"), never filed by itself, and Not These stops it suggesting those again for that image.
+  "Suggest with AI" asks for an untagged image that has a description. Assistant: `search_images`, `tag_image`, `untag_image`.
+  Logic in `src/imageTags.ts` (tested). Checked in demo mode at 1440×900 and on an emulated iPhone 13: Garden's page strip (2,
+  hidden by the Notes lens), Images filters and Sphere grouping, a suggestion added, sphere changed and a tag removed, an attached
+  image following its event. Captures are left out on purpose: they are raw input; what they become carries spheres and tags.
+  Not checked: the real AI's picks on real descriptions, Safari.
+- **Fixed and built 2026-12-06, newest (owner, from his iPhone: the More sheet "doesn't swipe down. Ensure all sheets do"; "I have
+  to double tap items to open or complete them on mobile"; "add display option here and anywhere tasks are shown to keep completed
+  tasks where they are, hide them, or move to bottom (of their section)"):** **Double tap**: each row has a hover bar that a `(hover:none)`
+  rule was meant to hide on touch, but `.it:hover .ac` is more specific, so on iPhone the first tap showed the bar and Safari treated
+  it as a hover, waiting for a second tap. Every hover reveal is now inside `@media (hover:hover)`, and mention hover cards start
+  only for a mouse. **Sheets**: the drag-down code waited 8 px before claiming a downward drag, so Safari could hand the drag to the
+  page behind (a menu sheet has no full-screen backdrop of its own); it now claims a downward move at once, sheets don't pass a
+  drag on to the page (`overscroll-behavior: contain`), and a drag already past the line still closes if Safari cancels the touch.
+  **Completed tasks**: More (…) on any page with tasks has Keep Completed Tasks in Place, Move Completed Tasks to Bottom (of each
+  section) and Hide Completed Tasks, one choice synced to every device (`src/doneTasks.ts`, tested; also the
+  `show_completed_tasks` command). It replaces Today's "Done at bottom" button. Checked in demo mode on an emulated iPhone 13: all
+  three modes on Today, a person page and the Done tab (never hidden); single taps open and complete rows; the More sheet, the
+  inspector and modal sheets close by dragging. Not checked: Safari on a real iPhone (no WebKit here), so the double-tap and
+  sheet fixes rest on the cause found in the code.
 - **Built 2026-12-06, newest (owner: "add an icon for 'sensitive' and make it easy to mark/unmark… not sure why this note was tagged
   sensitive"; then "the review process should tell me if it suggests marking something sensitive, with rationale and allow yes/no and
   even a response for why"):** the note was hidden because capture processing hid any note matching one word on a list ("laid off").

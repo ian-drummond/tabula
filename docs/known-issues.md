@@ -6,6 +6,9 @@ Remove a line when fixed.
 - iOS builds and signing need a Mac (relevant only if the phone app uses Capacitor).
 
 ## Code
+- An item's Edit mode (details panel) saves each field as it changes, like before; Done only switches back to reading. There is no
+  Cancel, unlike the person page's Edit. Edit and Done use `mousedown` preventDefault so a field being typed in isn't redrawn before
+  the click lands.
 - Edit mode (people, collections, organizations): a draft kept after leaving the page lives only in memory; it is gone after a reload (the browser asks first).
 - `npm run lint` passes with warnings, all in the legacy `public/legacy/app.js` (and one in `src/importZip.ts`).
 - A failed save is retried once, then the screen reloads that record.
@@ -50,6 +53,8 @@ Remove a line when fixed.
 - "Names I caught" is a local guess: a capitalised word in the middle of a sentence that is not a person or organization you have
   shows as a dashed "new?" chip, so a surname or product ("Hartley") can appear. The AI's own reading, not this line, decides what the card offers.
 - A move or cancellation is only found for events near the note's day (a long note: 10 days back to 45 ahead; a short one: about a year).
+- A list capture (one item per line) is split by a local rule: a list with any prose line, or a line over 160 characters, is
+  left whole for the AI. With Auto, the AI's reading wins unless it returns fewer items than lines.
 - Not checked with the real AI: how well it finds moves, relations and organizations, or applies a spoken correction.
 
 ## Phone and assistant (built 2026-12-01, `docs/product/plan-mobile-and-assistant.md`)
@@ -65,6 +70,12 @@ Remove a line when fixed.
 - People merge has no assistant command yet (`mergePeopleSet` in `app.js`).
 - On a phone the Inbox row's quick fields appear inline after a tap, not yet in a half sheet.
 - Hover-only row actions (pop out, edit, unlink) are still hover-only on a desktop; on touch, hold a row or open it instead.
+- The single-tap and sheet-drag fixes of 2026-12-06 were checked only in Chromium's iPhone emulation; Safari on a real iPhone is
+  untested from a cloud session.
+- A task due within a week (`dueKind: "week"`) leaves Today as soon as it is ticked, whatever More › completed tasks says (its
+  completed copy isn't in Today's range); single-day tasks stay.
+- Hide Completed Tasks covers Today, the week views, Month, and object pages; task lists that list only open tasks (This week, All
+  tasks) already drop completed tasks, so Keep and Bottom don't bring them back there.
 - The service worker serves the cached app when offline; after a deploy the first load fetches the new version (network first).
 - The people-type pills and a few older pages still use emoji.
 - Person tags added before the 2026-12-01 name fix stay on their items (e.g. Don on a note that says "don't"); unlink them by hand.

@@ -55,6 +55,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   applied, and never tell the owner to paste SQL into the dashboard. It reaches the live database only through the Database
   migrations workflow's `apply` run, which the owner starts.
 - Deletes are soft (`deleted_at`); never erase a row directly except the 30-day clean-up of deleted rows.
+- Stored values show as formatted text until Edit (`docs/DESIGN.md` › Reading and editing). An item's details have a read view and an
+  edit view in `expHtml`; a new field needs a line in both. Edit mode is kept per item in `S.xedit` (cleared on navigation).
 - The app never connects to Veracross systems or apps. Veracross as a sphere is ordinary data: no special rules for it.
 - Spheres and collections are read through the tags layer (`src/tags.ts`, handed to the legacy app as `window.tabulaTags`):
   in `app.js` use `tagCat()`, `tagsOfIt(it)`, `sphereOfIt(it)` and `collsOfIt(it)`, not `it.sphere` or `it.colls`, in new code. The
@@ -99,6 +101,15 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Sensitive is set only by the owner (`setSensitive` in `app.js`: the item menu, the Details toggle, the page's Sensitive token, Yes in
   Review). Finding what may be sensitive lives in `src/sensitive.ts` (`window.tabulaSensitive`, `TS` in `app.js`), which learns from the
   owner's Yes and No. Never hide an item automatically.
+- An image's sphere and tags are read and changed only through `src/imageTags.ts` (via `TG`): in `app.js` `imgSph`, `imgTagIds`,
+  `imgHasTag`, `imgTagFile`, `imgTagUnfile`, never `m.sphere` or `m.tags` directly. An image stores `sphere` only once it is its own;
+  otherwise it follows the item it's attached to. A page that shows images beside its items runs them through `applyFilters` as
+  `imgRow` rows (`S.photoBase[key]`, drawn by `photoStrip`), so lenses and filters apply to both.
+- Relationships between people are `ties` records and homes are `households` records (`src/ties.ts`, `window.tabulaTies`, `TI` in
+  `app.js`). Read where someone lives only through `placeOfP` (household first), and a person's relationships through `tiesOfP`; write
+  them only through `tieSave`, `tieDrop`, `hhJoin`, `hhLeave` and `hhStart`, with `relSnap`/`relRestore` for Undo. Ending a relationship
+  sets `end` and `endWhy`; never delete a tie because it ended. A change read from text goes through `changeFrom` and `resolveChange`.
+  The owner's own relationship to someone stays in `rels`. Any code that merges or removes people must carry their ties and household.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process
@@ -122,4 +133,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - The Timeline layout decides what goes on the rail and its order only in `src/timeline.ts` (`window.tabulaTimeline`, `TLN` in
   `app.js`); `tlBody` in `app.js` only draws it.
 - Every list page (Tasks, Events, Collections, Captures, and any new one) uses the shared `.ctlp` panel: Show (the standard views, with counts), Filter (search and pills), View (group, sort, reverse), and standard `.it` rows. No card rows or one-off list styles for a list page.
+- Anything shown only on hover (a row's hover bar, a × or ▾ that fades in) goes inside `@media (hover:hover)`, and a hover card is
+  started only by a mouse pointer. On iPhone a tap that reveals something counts as a hover, and Safari waits for a second tap before
+  it clicks; a `(hover:none)` rule after it does not help, because the `:hover` selector is more specific.
+- A new sheet (`openModal`) is written as plain markup: an `h3` title first, help as `p.mute`, fields as a `.f` (label, then its field),
+  and the buttons as the last `.row`, with Cancel worded "Cancel". `src/sheet.ts` turns that into the iOS layout (docs/DESIGN.md › Phone ›
+  The sheet). Never hand-build a nav bar, a footer or a one-off form layout in a sheet.
 - Words: "process" is the AI reading a capture and proposing items ("Save and Process"); "sort" is only for ordering a list. See `docs/DESIGN.md` Copy.

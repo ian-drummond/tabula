@@ -71,6 +71,7 @@ describe("cleaning a spec", () => {
     const s = cleanSpec({ kinds: ["Events", "notes", "zebra"], span: "90d", detail: "digest", group: "sphere", mode: "timeline", scope: "open", mentions: "no", nonsense: 1,
       adv: { m: "any", c: [{ f: "sphere", o: "is", v: "Family" }, { f: "bogus", o: "is", v: "x" }, { f: "coll", o: "explode", v: "x" }, { f: "coll", o: "is", v: "" }, { f: "event", o: "empty" }] } }, ["sphere", "coll", "event"]);
     expect(s).toEqual({ kinds: ["event", "note"], span: "90d", detail: "digest", group: "sphere", mode: "timeline", scope: "open", mentions: "no", adv: { m: "any", c: [{ f: "sphere", o: "is", v: "Family" }, { f: "event", o: "empty", v: "" }] } });
+    expect(cleanSpec({ kinds: ["Images"] }, [])).toEqual({ kinds: ["image"] }); // photos: a strip above the rows
     expect(cleanSpec("junk", [])).toEqual({});
     expect(cleanSpec({ span: "forever", group: "zodiac", adv: { c: "no" } }, [])).toEqual({});
   });

@@ -61,7 +61,7 @@ export const DETAILS: [Detail, string][] = [
   ["digest", "Digest"],
   ["highlights", "Highlights"],
 ];
-const KINDS = ["task", "event", "note", "document"];
+const KINDS = ["task", "event", "note", "document", "image"]; // images show as a photo strip above the rows
 const MODES = ["list", "cards", "board", "timeline"];
 const GROUPS = ["", "sphere", "kinds", "person", "coll", "status", "list", "source"];
 const RULE_OPS = ["is", "not", "has", "nothas", "empty", "set", "before", "after", "on"];
@@ -274,7 +274,7 @@ export function describePrompt(text: string, c: DescribeContext): string {
     .filter(([, v]) => v.length)
     .map(([f, v]) => `- ${f} (${c.labels[f] || f}): ${v.slice(0, 30).map(([x, n]) => JSON.stringify(x) + " ×" + n).join(", ")}`)
     .join("\n");
-  return `You set up how one page of a personal planner shows the items connected to it (tasks, events, notes, documents). The owner says in plain words how they want to see them. Answer with settings as JSON and nothing else. Never write a summary or a story; the app draws the page from the settings.
+  return `You set up how one page of a personal planner shows the items connected to it (tasks, events, notes, documents, images). The owner says in plain words how they want to see them. Answer with settings as JSON and nothing else. Never write a summary or a story; the app draws the page from the settings.
 
 PAGE: the ${noun} "${c.name}"${c.rel && c.rel.length ? " (relationship: " + c.rel.join(", ") + ")" : ""}. Today is ${c.today}.
 VALUES ON THIS PAGE (use these exact spellings as rule values):
@@ -282,7 +282,7 @@ ${vals || "(none)"}
 
 Return JSON:
 {"name": "2 to 4 words in Title Case that name this view",
- "kinds": [] for every kind, or any of "task", "event", "note", "document",
+ "kinds": [] for every kind, or any of "task", "event", "note", "document", "image" (photos),
  "span": "30d" | "90d" | "year" | "all",
  "detail": "all" (every row) | "digest" (repeated things, finished tasks and earlier years fold into single lines) | "highlights" (only main events and starred things; the rest is counted),
  "scope": "all" | "open" (only open tasks and events still to come),
