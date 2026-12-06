@@ -35,9 +35,13 @@ minimum and every other section can be switched off; an evening **Close the Day*
 - Not Now asks again in two days; Don't Ask Again never. Save and both skips have Undo.
 - Questions are templates for now. Later: the AI rewording them in the owner's voice (cached per day).
 
-## Close the Day (`#evening`, mockup only; waiting on the owner's look)
-- The notification opens `/?open=close-the-day` (`openClose()`); the route is reserved.
-- Sections: your intention (Went well / Partly / Not really, plus a note), done today, still open (one tap each: Done, Tomorrow,
-  Pick a Day, Someday, Drop; "Move the rest to tomorrow"), reflect on today, then **Set up tomorrow** (a fresh sweep, tomorrow's
-  events and tasks, priorities for tomorrow, "Change something…" to the assistant), and Close the Day.
-- Structure question put to the owner: one review page with Start · Close, or views of Today.
+## Close the Day (`#evening`, built)
+- Same page as Start the Day, the other half of a Start the Day · Close the Day segmented control (owner chose one review page with
+  two modes over views of Today). Opens from the evening notification (`/?open=close-the-day`, `openClose()`), Today's attention
+  tile from 5 PM until closed, Today's More menu and the assistant (`open_page` evening).
+- Sections (each can be switched off but the button): **How it went** (the morning's intention with Went well · Partly · Not
+  really, and one line), **Done today**, **Still open** (today's and overdue tasks, one tap each: Done, Tomorrow, Pick a Day…,
+  Someday, Drop, through the row menu's own code; Move the Rest to Tomorrow), **Reflect** (today's events included), **Tomorrow**
+  (a fresh sweep of tomorrow on opening, tomorrow's events and tasks, new proposals for tomorrow with ✓ ✕, Top N for tomorrow,
+  "Change something with the assistant…"), then Close the Day: saves "How Sunday went" as a note on the day when anything was
+  written, marks the day closed, and opens tomorrow.
