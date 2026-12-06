@@ -18,12 +18,14 @@ and this folder (for example something added by hand in the dashboard). It chang
 
 ## One-time setup
 1. Repository secrets (GitHub › Settings › Secrets and variables › Actions):
-   - `SUPABASE_ACCESS_TOKEN` (supabase.com › Account › Access Tokens; already used for functions).
+   - `SUPABASE_ACCESS_TOKEN` (supabase.com › Account › Access Tokens; already used for functions). A fine-grained token
+     works: without database-settings access the workflow finds the pooler from the project's region instead.
    - `SUPABASE_DB_PASSWORD` (Supabase › Project Settings › Database; reset it there if you don't have it).
    - `BACKUP_PASSPHRASE`: any long phrase. Keep it somewhere safe; it is the only way to open a backup.
 2. Run the workflow with `check`. It should show the three existing migrations as local only (not yet recorded).
-3. Run it with `baseline`. The first three migrations were pasted by hand before tracking began, so this records them
-   as applied without running them. Changes no tables. Run it once only.
+3. Run it with `baseline` (or go straight to `apply`, which does this first when the database has never been tracked).
+   The first three migrations were pasted by hand before tracking began, so this records them as applied without running
+   them. Changes no tables. Run it once only.
 4. Run `check` again: all three should show in both columns, with nothing pending.
 
 ## Restoring a backup

@@ -2,6 +2,12 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Fixed 2026-12-06, newest (owner's Database migrations run #9 failed after 12 s; the app's Send a Test said "push failed"):**
+  the live workflow had never succeeded. Its access token is fine-grained, so reading the pooler settings returned 403; it now
+  falls back to the project's region and tries the aws-0 and aws-1 pooler clusters with the database password. `apply` on a
+  database with the app's tables but no migration history now records the three hand-pasted migrations first (what `baseline`
+  does), so one `apply` run sets everything up. Not checked against the live project from here (no database password in a
+  session); the owner's next `apply` run is the test. Until it succeeds, notifications can't be turned on (no `push_subs` table).
 - **Built 2026-12-06, newest (owner: "could be used as a full-fledged Reminders app… notifications on mobile… badges… lock screen…
   and also on the web desktop version"; then a daily morning-review notification "and what time would you like to be notified",
   and an evening Close the Day one):** **push notifications.** Settings › **Notifications…** turns them on per device, sets the
