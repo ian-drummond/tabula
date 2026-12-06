@@ -22,6 +22,7 @@ import * as basics from "./basics";
 import * as roughDates from "./roughDates";
 import * as when from "./when";
 import * as names from "./names";
+import * as rules from "./rules";
 import * as documents from "./documents";
 import * as docText from "./docText";
 import * as docAi from "./docAi";
@@ -75,6 +76,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaWhen: unknown }).tabulaWhen = when;
 // is a word really someone's name, moved out of app.js (`NM` there)
 (window as unknown as { tabulaNames: unknown }).tabulaNames = names;
+// a list's filters, words box and rules, moved out of app.js (`RU` there)
+(window as unknown as { tabulaRules: unknown }).tabulaRules = rules;
 // short descriptive titles: the full text moves into the body (src/titles.ts)
 (window as unknown as { tabulaTitles: unknown }).tabulaTitles = titles;
 // what the AI learns from the owner's Dismiss reasons and corrections (src/lessons.ts)
