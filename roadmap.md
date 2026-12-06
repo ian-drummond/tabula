@@ -63,12 +63,10 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Leftovers from the work-tracker ideas (2026-12-02): attention tiles in the Timeline and By Sphere layouts; Export This View on a phone and on the Tags
   page; due periods in the AI's capture output and in exports; the priority advice should count by `tday()` (due periods);
   Timeline shows a week-long task on its last day only.
-- Moving `public/legacy/app.js` into typed modules in `src/`, each piece with a test first.
 - Phone app Option B (Capacitor) if share sheet or biometric lock are wanted (notifications work as a web app since 2026-12-06).
 - Reminders, next steps: reminders on events (minutes before), reading "remind me at 3pm" in quick add and captures, Snooze lengths other than an hour.
 - Moving `public/legacy/app.js` into typed modules in `src/`, each piece with a test first. Started 2026-12-06 (event times,
   basics, rough dates, `parseWhen`, name checks); next: the advanced filter, `smartParse`, then `findPeople` with its state passed in.
-- Phone app Option B (Capacitor) if notifications, share sheet or biometric lock are wanted.
 - CHANGELOG.md.
 
 ## 4. Open questions for the owner
