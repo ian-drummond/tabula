@@ -8,6 +8,7 @@ import { APP_NAME, APP_SLUG, TAGLINE } from "./brand";
 import { installDemo } from "./demo";
 import * as commands from "./commands";
 import * as tags from "./tags";
+import * as imageTags from "./imageTags";
 import * as convert from "./convert";
 import * as attention from "./attention";
 import * as search from "./search";
@@ -40,7 +41,7 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
 (window as unknown as { tabulaAssistant: unknown }).tabulaAssistant = { ...commands, Conversation };
 // the tags read layer (docs/product/plan-tags.md), for the legacy app; set before the app's script loads
-(window as unknown as { tabulaTags: unknown }).tabulaTags = tags;
+(window as unknown as { tabulaTags: unknown }).tabulaTags = { ...tags, ...imageTags }; // images file through src/imageTags.ts
 // converting an item to another kind (src/convert.ts)
 (window as unknown as { tabulaConvert: unknown }).tabulaConvert = convert;
 // attention tiles, priority cap and the Waiting for follow-up rule (src/attention.ts)

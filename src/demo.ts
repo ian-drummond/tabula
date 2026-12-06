@@ -60,7 +60,7 @@ function photos(now: number): Data[] {
   };
   const shot = (k: number, d: number, extra: Data = {}) => ({ id: "im" + k, data: svg(k), src: "Photos", name: "", desc: "", people: ["p4"], w: 400, h: 300, taken: day(d) + "T15:00:00", at: day(0) + "T08:00", created: now, ...extra });
   return [
-    shot(1, -1), shot(2, -1), shot(3, -4), shot(4, -9), shot(5, -16), shot(6, -16), shot(7, -23), shot(8, -38), shot(9, -45), shot(10, -75), shot(11, -120),
+    shot(1, -1), shot(2, -1), { ...shot(3, -4), desc: "Raised beds along the fence with tomatoes and basil", tags: ["c1"] }, { ...shot(4, -9), desc: "Student garden plots behind the campus library", tags: ["c1"], sphere: "🎓 Gordon College" }, { ...shot(5, -16), desc: "Basil and tomatoes ready to pick in the garden" }, shot(6, -16), shot(7, -23), shot(8, -38), shot(9, -45), shot(10, -75), shot(11, -120),
     { ...shot(12, 0), people: [], parent: "e1" },
     { ...shot(13, 0), people: ["p1"], parent: "e5", taken: undefined, at: day(-2) + "T09:00" },
   ];
@@ -205,6 +205,11 @@ export function installDemo() {
   };
   const sample = Object.assign(async (prompt: string) => ({ text: (prompt.split("\n\n").pop() || "").trim() }),
     { json: async (prompt: string) => {
+      if (prompt.includes("\nDESCRIPTION:\n")) { // filing a photo (src/imageTags.ts › imagePrompt): the existing tags its description names
+        const body = prompt.split("\nDESCRIPTION:\n")[1] || "";
+        const tags = ((prompt.split("\n").find((l) => l.startsWith("Existing tags: ")) || "").slice(15)).split(/;\s*/).map((x) => x.replace(/\s*[[(].*$/, "").trim()).filter((x) => x && x !== "(none)" && new RegExp("\\b" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(body));
+        return { sphere: /garden|tomato|basil/i.test(body) ? "🏠 Personal" : null, tags };
+      }
       if (prompt.includes("DOCUMENT:\n")) { // naming a document: a title from its first line, a summary from the next words
         const body = prompt.split("DOCUMENT:\n")[1] || "";
         const first = (body.split("\n").find((l) => l.trim()) || "").replace(/^#+\s*/, "").trim();

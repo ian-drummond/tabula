@@ -2,6 +2,20 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Built 2026-12-06, newest (owner: "images and docs and anything else need tags and spheres"):** documents already had a sphere
+  and tags (they are items); **images** now have them too. Each image has exactly one sphere: its own once picked, otherwise the
+  sphere of the item it's attached to (else the default), so it follows its item until the owner chooses. The image page and the
+  image viewer have the same Tags row as an item (sphere chip, tags with ×, + Tag… with the same picker and rules); "Match the
+  Attached Item" drops an own sphere. Library › Images filters and groups by Sphere and Tag, and search reads tag names. A tag,
+  collection or sphere page shows its images as a quiet **Images** strip above the rows, run through the page's lens, search,
+  filters and rules (Everything shows them, Notes doesn't; "images" is a lens kind, Describe a View knows it); the header counts
+  them. After the AI describes an image it picks a sphere and existing tags from the description; a suggestion waits on the image
+  ("Suggested Garden · Add · Not These"), never filed by itself, and Not These stops it suggesting those again for that image.
+  "Suggest with AI" asks for an untagged image that has a description. Assistant: `search_images`, `tag_image`, `untag_image`.
+  Logic in `src/imageTags.ts` (tested). Checked in demo mode at 1440×900 and on an emulated iPhone 13: Garden's page strip (2,
+  hidden by the Notes lens), Images filters and Sphere grouping, a suggestion added, sphere changed and a tag removed, an attached
+  image following its event. Captures are left out on purpose: they are raw input; what they become carries spheres and tags.
+  Not checked: the real AI's picks on real descriptions, Safari.
 - **Fixed and built 2026-12-06, newest (owner, from his iPhone: the More sheet "doesn't swipe down. Ensure all sheets do"; "I have
   to double tap items to open or complete them on mobile"; "add display option here and anywhere tasks are shown to keep completed
   tasks where they are, hide them, or move to bottom (of their section)"):** **Double tap**: each row has a hover bar that a `(hover:none)`

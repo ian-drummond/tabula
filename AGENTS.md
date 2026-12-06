@@ -99,6 +99,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Sensitive is set only by the owner (`setSensitive` in `app.js`: the item menu, the Details toggle, the page's Sensitive token, Yes in
   Review). Finding what may be sensitive lives in `src/sensitive.ts` (`window.tabulaSensitive`, `TS` in `app.js`), which learns from the
   owner's Yes and No. Never hide an item automatically.
+- An image's sphere and tags are read and changed only through `src/imageTags.ts` (via `TG`): in `app.js` `imgSph`, `imgTagIds`,
+  `imgHasTag`, `imgTagFile`, `imgTagUnfile`, never `m.sphere` or `m.tags` directly. An image stores `sphere` only once it is its own;
+  otherwise it follows the item it's attached to. A page that shows images beside its items runs them through `applyFilters` as
+  `imgRow` rows (`S.photoBase[key]`, drawn by `photoStrip`), so lenses and filters apply to both.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process

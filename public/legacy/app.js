@@ -360,7 +360,7 @@ const collsOfIt=it=>TG.toLegacy(tagsOfIt(it),tagCat()).colls;
 const plainTagsOfIt=it=>{const c=tagCat();return tagsOfIt(it).map(id=>c.byId.get(id)).filter(t=>t&&t.parent&&!t.legacy&&!t.group&&!t.archived)};
 function sphereOfIt(it){const c=tagCat(),t=TG.tagsUnder(it,TG.ROOT_SPHERES,c)[0],x=t&&c.byId.get(t);return(x&&x.legacy&&x.legacy.sphere)||it.sphere||DEFAULT_SPHERE}
 function tagPathsOfIt(it){const c=tagCat(),out=new Set();tagsOfIt(it).forEach(t=>{if(!c.byId.has(t))return;[t,...TG.ancestors(t,c)].forEach(a=>{if(c.byId.get(a).parent)out.add(TG.pathOf(a,c,false))})});return out.size?[...out]:["—"]}
-const KINDS_PL={task:"Tasks",note:"Notes",event:"Events",document:"Documents"},KINDS_ORDER=["Tasks","Notes","Events","Documents","Other"];
+const KINDS_PL={task:"Tasks",note:"Notes",event:"Events",document:"Documents",image:"Images"},KINDS_ORDER=["Tasks","Notes","Events","Documents","Images","Other"];
 function fieldVals(it,f){
   switch(f){
     case"kind":return[it.kind||"task"];case"kinds":return[KINDS_PL[it.kind||"task"]||"Other"];case"list":return[it.kind==="task"?(LISTNAMES[listOf(it)]||"Next actions"):"—"];case"status":return[it.kind==="task"?(heldDone(it)?"Open":(({open:"Open",done:"Done",dropped:"Dropped"})[it.status||"open"]||"Open")):"—"];
@@ -767,7 +767,7 @@ function itemsView(items,key,defGroup,opts){
     <span class="mute">Sort</span><select data-act="sortf">${SORTS.map(([f,l])=>`<option value="${f}" ${sort.f===f?"selected":""}>${l}</option>`).join("")}</select><button data-act="sortdir">${sort.d>0?"↑":"↓"}</button>
     ${lp?lsel("lensspan",lsp.span||"all",LNS.SPANS,"Span")+(mode==="timeline"?lsel("lensdetail",lsp.detail||"all",LNS.DETAILS,"Detail")+(lp.kind==="person"?lsel("lensment",lsp.mentions||"with",[["with","Shown"],["only","Only Mentions"],["no","Hidden"]],"Mentions"):""):""):""}
     <button data-act="fields">Fields</button><span class="sp"></span><span class="mute" id="cnt-${key}"></span><button data-act="more">⋯</button></div></div></div>`;
-  h+=`<div id="res-${key}">${itemsBody(applyFilters(items,key),mode,group,key)}</div>`;return h;
+  h+=`<div id="res-${key}">${photoStrip(key)}${itemsBody(applyFilters(items,key),mode,group,key)}</div>`;return h;
 }
 function applyFilters(items,key){const A=S.adv[key],lc=(S.lensPg||{})[key]&&(S.lens||{})[key],hd=hideDoneIn(key);return(lc?lensPassOf(items,lc.spec):items).filter(i=>!(hd&&doneNow(i))&&matches(i,S.filt[key],S.fq[key]||"")&&advMatch(i,A))}
 function groupOf(list,group,key){
@@ -2747,10 +2747,11 @@ function pageTag(){const c=tagCat(),id=S.arg,t=c.byId.get(id);
   if(!t||!t.parent)return`<p>Tag not found. <a href="#tags">Back to tags</a></p>`;
   const sph=t.legacy&&t.legacy.sphere,co=t.legacy&&t.legacy.coll?S.colls.find(x=>x.id===id):null;
   const items=V().filter(i=>TG.hasTag(i,id,c)),set=new Set([id,...TG.descendants(id,c)]),has=x=>(x.tags||[]).some(k=>set.has(k));
+  const nImg=(S.imgs||[]).filter(m=>!m.place&&imgHasTag(m,id)).length;
   const ppl=S.people.filter(p=>!p.ignored&&has(p)),orgs=S.orgs.filter(has),kids=(c.children.get(id)||[]).map(k=>c.byId.get(k)).filter(k=>k&&!k.archived);
   const n=TG.counts(V(),c),par=t.parent&&!TG.isBuiltInRoot(t.parent)?c.byId.get(t.parent):null,desc=sph?t.definition:(co&&(co.definition||co.note))||t.definition;
   let h=`<div class="row tghead" style="gap:var(--s3);align-items:center;margin-bottom:var(--s2)"><span class="tgbig">${tgIcon(t,1)}</span><div style="min-width:0;flex:1">
-    <div class="mute dsm">${sph?"Sphere":"Tag"}${par?` · in <a class="tl" data-go="tag:${esc(par.id)}">${esc(par.name)}</a>`:""} · ${items.length} item${items.length===1?"":"s"}${ppl.length?` · ${ppl.length} ${ppl.length===1?"person":"people"}`:""}${orgs.length?` · ${orgs.length} organization${orgs.length===1?"":"s"}`:""}</div>
+    <div class="mute dsm">${sph?"Sphere":"Tag"}${par?` · in <a class="tl" data-go="tag:${esc(par.id)}">${esc(par.name)}</a>`:""} · ${items.length} item${items.length===1?"":"s"}${nImg?` · ${nImg} image${nImg===1?"":"s"}`:""}${ppl.length?` · ${ppl.length} ${ppl.length===1?"person":"people"}`:""}${orgs.length?` · ${orgs.length} organization${orgs.length===1?"":"s"}`:""}</div>
     ${desc?`<div class="mute" style="margin-top:var(--s1)">${esc(String(desc).slice(0,300))}</div>`:""}</div>
     <button class="lnk" data-act="tgsettings" aria-expanded="${!!S.tgSet}">${S.tgSet?"Hide Settings":"Settings"}</button>${co?`<button class="lnk" data-act="editent">Edit Notes</button>${co.dynamic?`<button class="lnk" data-act="sweep">Refresh with AI</button>`:""}`:""}</div>`;
   if(S.tgSet)h+=`<div class="panel tgsetp" style="padding:var(--s3);margin-bottom:var(--s3)">${tgDetails(t,c,{bare:true})}</div>`;
@@ -2761,6 +2762,7 @@ function pageTag(){const c=tagCat(),id=S.arg,t=c.byId.get(id);
   const key=S.view+id; // "coll…" keeps a collection's saved view settings; the header bar's Select matches on it
   S.exView={key};
   (S.lensPg=S.lensPg||{})[key]={kind:co?"coll":"tag",id,name:t.name,attrs:{sphere:[sph?"yes":"no"]}};
+  (S.photoBase=S.photoBase||{})[key]=(S.imgs||[]).filter(m=>!m.place&&imgHasTag(m,id)).map(imgRow);
   return h+(tselOn()?tselBar(key):"")+itemsView(items,key,"kinds")}
 function tgMenu(t){const b=(a,l,x)=>`<button data-act="${a}" data-id="${esc(t.id)}" role="menuitem"${x||""}>${l}</button>`;
   return`<span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions for ${esc(t.name)}" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">${b("tgdetails","Details")}${b("tgmove","Move To…")}${b("tgnew","New Tag Inside…")}${b("tgrename","Rename…")}${t.legacy&&t.legacy.sphere?"":b("tgemoji","Set Emoji…")}${t.legacy&&t.legacy.coll?b("cmergewith","Merge With…"):""}${t.group||(t.legacy&&t.legacy.coll)?`<hr>`+b(t.group?"tgdel":"carch",t.group?"Delete Group…":"Archive",' class="red"'):""}</div></span>`}
@@ -3361,6 +3363,38 @@ function avatarP(id,cls){const p=S.people.find(x=>x.id===id)||(S.arch_people||[]
 /* ---------- images ---------- */
 const imgsOf=id=>S.imgs.filter(m=>m.parent===id||(m.links||[]).includes(id));
 const imgLinks=m=>[...new Set([m.parent,...(m.links||[])])].filter(id=>id&&itemById(id));
+/* an image's sphere and tags (src/imageTags.ts, through TG): one sphere, its own once picked, else that of the item it's attached to;
+   any number of tags, filed with the same picker and rules as an item's. Never read m.sphere or m.tags directly. */
+const imgInh=m=>{const it=itemById(imgLinks(m)[0]||"");return it?sphereOfIt(it):DEFAULT_SPHERE};
+const imgSph=m=>TG.imgSphere(m,imgInh(m),tagCat());
+const imgTagIds=m=>TG.imgTagIds(m,imgInh(m),tagCat());
+const imgHasTag=(m,id)=>TG.imgHasTag(m,id,imgInh(m),tagCat());
+const imgPlainTags=m=>{const c=tagCat();return imgTagIds(m).map(x=>c.byId.get(x)).filter(t=>t&&t.parent&&!(t.legacy&&t.legacy.sphere)&&!t.archived)};
+/* the image as a row the list code filters (search, pills, rules, lenses); never drawn as a row (photoStrip draws it) */
+const imgRow=m=>TG.imgAsRow(m,{inherited:imgInh(m),day:DAYS.photoDay(m,m.taken?"":imgParentDay(m.parent||"")),text:m.desc||m.name||"Image",cat:tagCat()});
+async function imgTagSet(m,patch,msg){if(!m||!patch)return false;const was={s:m.sphere,t:m.tags};
+  const show=()=>{paintContent();const v=document.getElementById("imgv");if(v&&v.querySelector(`.imc[data-iid="${CSS.escape(m.id)}"]`))imgViewer(m.id)};
+  TG.applyPatch(m,patch);upsertLocal("imgs",m);await save("imgs",m);show();
+  const back=async()=>{if(was.s)m.sphere=was.s;else delete m.sphere;if(was.t)m.tags=was.t;else delete m.tags;upsertLocal("imgs",m);await save("imgs",m);show()};
+  if(msg)toastUndo(msg,back);return back}
+const imgTagFile=(m,id,msg)=>imgTagSet(m,TG.fileImage(m,id,imgInh(m),tagCat()),msg);
+/* Add on an image's suggestion: its sphere and tags filed in one change, one Undo */
+async function acceptImgSug(m){const c=tagCat(),sg=m.sug;if(!sg)return;let x={...m};
+  const ids=[sg.sphere&&c.bySphere.get(sg.sphere),...(sg.tags||[]).map(n=>{const t=TG.findTag(n,c);return t&&TG.fileable(t.id,c)?t.id:null})].filter(Boolean);
+  for(const id of ids){const p=TG.fileImage(x,id,imgInh(m),c);if(p){x={...x};TG.applyPatch(x,p)}}
+  delete m.sug;await imgTagSet(m,{sphere:x.sphere,tags:x.tags||[]},"Added "+[sg.sphere?sphName(sg.sphere):"",...(sg.tags||[])].filter(Boolean).join(", ")+".")}
+const imgTagUnfile=(m,id)=>imgTagSet(m,TG.unfileImage(m,id,imgInh(m),tagCat()),"Removed the tag.");
+/* the "+ Tag…" picker for an image (the sphere chip opens it on spheres only), filed through imgTagFile */
+function openImgTagPick(m,x,y,only){amOpen({x,y,q:"",input:true,tag:true,rows:q=>{const L=tagRows(q);return only?L.filter(r=>r.sphere):L},
+  pick:async r=>{let tid=r.id;if(r.isNew){tid=await ensureEntity("colls",r.title);S._tc=null}await imgTagFile(m,tid)}})}
+/* the image's Tags row: its sphere chip, its tags with ×, + Tag…, and a way back to the attached item's sphere */
+function imgTagsHtml(m){const id=esc(m.id),sp=imgSph(m),lk=imgLinks(m);
+  return`<span class="chip tgchip" data-act="imgtgsph" data-iid="${id}" role="button" tabindex="0" title="Change the sphere (one per image)"><i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>${esc(sphName(sp))}</span>${imgPlainTags(m).map(t=>`<span class="ch" data-go="tag:${esc(t.id)}" style="cursor:pointer">${esc(TG.pathOf(t.id,tagCat(),false))}<b data-act="imgtgrm" data-iid="${id}" data-t="${esc(t.id)}" title="Remove this tag" aria-label="Remove ${esc(t.name)}">×</b></span>`).join("")}<button class="lnk" data-act="imgtgadd" data-iid="${id}">+ Tag…</button>${!m.sug&&S.sample&&m.desc&&!m.sphere&&!imgPlainTags(m).length?` <button class="lnk" data-act="imgsugask" data-iid="${id}">Suggest with AI</button>`:""}${m.sug?`<div class="imsug"><span class="mute dsm">Suggested</span>${[m.sug.sphere?sphName(m.sug.sphere):"",...(m.sug.tags||[])].filter(Boolean).map(x=>`<span class="chip">${esc(x)}</span>`).join("")}<button class="lnk" data-act="imgsugok" data-iid="${id}">Add</button><button class="lnk" data-act="imgsugno" data-iid="${id}">Not These</button></div>`:""}${lk.length?`<div class="mute dsm">${m.sphere&&m.sphere!==imgInh(m)?`Its own sphere. <button class="lnk" data-act="imgtgfollow" data-iid="${id}">Match the Attached Item</button>`:"The sphere follows the item it’s attached to until you pick one."}</div>`:""}`}
+/* images on a tag or collection page: those carrying the tag that pass the page's lens, search, filters and rules (applyFilters), as a
+   quiet strip above the rows. The Show row's lens decides: Everything shows them, Notes doesn't. */
+function photoStrip(key){const L=(S.photoBase||{})[key];if(!L||!L.length)return"";const ms=applyFilters(L,key).map(r=>S.imgs.find(m=>m.id===r.img)).filter(Boolean);
+  if(!ms.length)return"";const P=phPref();
+  return`<details class="panel phpanel" data-ph="1"${P.open?" open":""}><summary><span class="phh">Images <span class="c">${ms.length}</span></span><span class="sp"></span><button class="tbi" data-act="phsize" title="${P.size==="l"?"Smaller photos":"Larger photos"}" aria-label="${P.size==="l"?"Smaller photos":"Larger photos"}">${ic("expand")}</button></summary><div class="imgrid ph-${P.size==="l"?"l":"s"}">${ms.slice(0,120).map(m=>`<div class="imt"><a data-act="imgview" data-iid="${esc(m.id)}" style="cursor:zoom-in"><img src="${esc(imgSrc(m))}" alt="${esc(m.desc||"")}" title="${esc(m.desc||"")}"></a></div>`).join("")}</div></details>`}
 const imgSrc=m=>m.data||(window.tabulaAssetUrl?window.tabulaAssetUrl(m.aid):"");
 const b2d=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=()=>r("");f.readAsDataURL(b)});
 async function storeBlob(blob){if(S.assets){try{const up=await S.assets.upload(blob);return{aid:up.id}}catch(e){}}const d=await b2d(blob);return d&&d.length<700000?{data:d}:null}
@@ -3507,7 +3541,19 @@ async function applyPhotoReview(R,close){
   if(!R.local)for(const e of drop){S.imgs=S.imgs.filter(x=>x.id!==e.id);await del("imgs",e.id);try{if(S.assets&&S.assets.delete&&e.aid)await S.assets.delete(e.aid)}catch(x){}}
   close();render();
   toast("Added "+n+" photo"+(n===1?"":"s")+(drop.length&&!R.local?". Removed the other "+drop.length+".":".")+(full.size?" "+[...full].join(", ")+" already had "+MAXIMG+" images, so some stayed in Images.":""),6000)}
-async function describeImage(m,blob){if(!S.sample)return;try{const lim=await S.sample.limits();if(!lim||!lim.images)return;const r=await S.sample("Describe this image in one or two plain sentences for a personal journal archive: the setting, the activity, notable objects and any visible text. Do not identify real people from their faces or guess names; just say how many people there are and what they are doing. Reply with the description only.",{images:[blob],modelTier:"quick"});m.desc=(r.text||"").trim();upsertLocal("imgs",m);await save("imgs",m);paintContent()}catch(e){}}
+async function describeImage(m,blob){if(!S.sample)return;try{const lim=await S.sample.limits();if(!lim||!lim.images)return;const r=await S.sample("Describe this image in one or two plain sentences for a personal journal archive: the setting, the activity, notable objects and any visible text. Do not identify real people from their faces or guess names; just say how many people there are and what they are doing. Reply with the description only.",{images:[blob],modelTier:"quick"});m.desc=(r.text||"").trim();upsertLocal("imgs",m);await save("imgs",m);paintContent()}catch(e){}if(m.desc)await suggestImgTags(m)}
+/* after the AI describes an image, it picks a sphere and existing tags from the description (imagePrompt in src/imageTags.ts); what is
+   worth asking (docSuggestions: tags the owner has, not on the image, not turned down; a sphere only while the image has none of its
+   own and isn't attached) waits on the image as m.sug, shown in its Tags row with Add and Not These. Nothing is filed by itself. */
+async function suggestImgTags(m){if(!S.sample||!S.sample.json||!m||!m.desc)return false;const c=tagCat(),DD=window.tabulaDocuments;
+  const pi=itemById(imgLinks(m)[0]||"");let out=null;
+  try{out=await S.sample.json(TG.imagePrompt(m.desc,{spheres:aiSphereText(),tags:aiCollText(),attached:pi?safeTitle(pi):""}),{modelTier:"quick"})}catch(e){out=null}
+  const ai=DD.parseAi(out),no=m.sugNo||{};
+  const s=DD.docSuggestions(ai,{sphere:aiSphere,defaultSphere:DEFAULT_SPHERE,person:()=>null,
+    tag:n=>{const t=TG.findTag(n,c);return t&&!(t.legacy&&t.legacy.sphere)&&TG.fileable(t.id,c)?t.name:null},
+    current:{sphere:m.sphere||pi?"(set)":DEFAULT_SPHERE,people:[],tags:imgTagIds(m).map(id=>(c.byId.get(id)||{}).name||"")},refused:{sphere:no.sphere||[],tags:no.tags||[]}});
+  if(!s.sphere&&!s.tags.length){if(m.sug){delete m.sug;upsertLocal("imgs",m);await save("imgs",m)}return false}
+  m.sug={sphere:s.sphere||undefined,tags:s.tags,at:Date.now()};if(!m.sug.sphere)delete m.sug.sphere;upsertLocal("imgs",m);await save("imgs",m);paintContent();return true}
 
 function cropModal(pid){
   const p=S.people.find(x=>x.id===pid),u=p&&photoUrl(p);if(!u){toast("Add a photo first");return}
@@ -3538,7 +3584,7 @@ function cropModal(pid){
 
 function imgViewer(iid){const m=S.imgs.find(x=>x.id===iid);if(!m)return;const old=document.getElementById("imgv");if(old)old.remove();
   const o=document.createElement("div");o.id="imgv";o.className="cropm";
-  o.innerHTML=`<div class="cropbox" style="max-width:min(94vw,820px);max-height:92vh;overflow:auto;align-items:stretch"><img src="${esc(imgSrc(m))}" alt="" style="max-width:100%;max-height:58vh;object-fit:contain;align-self:center"><div class="imc" data-iid="${esc(m.id)}" style="border:0;padding:0">${imgCard(m).replace(/^<div class="imc"[^>]*>/,"").replace(/<img [^>]*>/,"").replace(/<\/div>$/,"")}</div><div class="row"><button data-act="imgdl" data-iid="${esc(m.id)}">Download</button>${m.orig&&m.orig.link?`<a class="lnk" href="${esc(m.orig.link)}" target="_blank" rel="noopener">Original in Drive</a>`:""}<button id="imgvx" class="pri">Close</button></div></div>`;
+  o.innerHTML=`<div class="cropbox" style="max-width:min(94vw,820px);max-height:92vh;overflow:auto;align-items:stretch"><img src="${esc(imgSrc(m))}" alt="" style="max-width:100%;max-height:58vh;object-fit:contain;align-self:center"><div class="imc" data-iid="${esc(m.id)}" style="border:0;padding:0">${imgCard(m).replace(/^<div class="imc"[^>]*>/,"").replace(/<img [^>]*>/,"").replace(/<\/div>$/,"")}</div><div class="imvtags">${imgTagsHtml(m)}</div><div class="row"><button data-act="imgdl" data-iid="${esc(m.id)}">Download</button>${m.orig&&m.orig.link?`<a class="lnk" href="${esc(m.orig.link)}" target="_blank" rel="noopener">Original in Drive</a>`:""}<button id="imgvx" class="pri">Close</button></div></div>`;
   document.body.appendChild(o);o.onclick=e=>{if(e.target===o)o.remove()};o.querySelector("#imgvx").onclick=()=>o.remove()}
 async function imgDownload(m){const nm=(m.name||("image-"+m.id))+(/\.\w{3,4}$/.test(m.name||"")?"":".jpg");try{const b=await (await fetch(imgSrc(m))).blob();if(S.dl){try{await S.dl.save({filename:nm,data:b});toast("Saved");return}catch(e){if(e&&e.code==="declined")return}}const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=nm;a.click()}catch(e){toast("Download failed")}}
 const SRCOPTS=["Computer upload","Photos","Email","Screenshot","Camera","Web","Pasted"];
@@ -3558,25 +3604,27 @@ function pageImg(){const m=S.imgs.find(x=>x.id===S.arg);if(!m)return`<p>Image no
     ${row("Description",`${(()=>{const on=mdStart("img:"+m.id,m.desc,S.mdPrev);return`<div class="mdwrap" data-mdkey="img:${esc(m.id)}">${mdBar(on)}<textarea data-imgf="desc" ${on?"hidden":""} placeholder="What is in this image? (AI-written, editable; used for search; Markdown works)" style="min-height:70px;width:100%">${esc(m.desc||"")}</textarea><div class="mdp mkd" ${on?"":"hidden"}>${on?mdRender(null,m.desc):""}</div></div>`})()}<div><button class="lnk" data-act="imgredesc" data-iid="${esc(m.id)}">↻ Generate description with AI</button></div>`)}
     ${row("People in photo",(ppl||`<div class="mute dsm">Nobody tagged yet.</div>`)+`<span class="pw"><input class="add" data-pick="1" data-ent="imgperson" autocomplete="off" placeholder="+ Tag a person…"></span><div class="mute dsm">Tagging is manual; I don’t identify people from faces. A person’s profile photo is tagged with them automatically.</div>`)}
     ${row("Attached to",(lnk||`<div class="mute dsm">Not attached to any event, task or note.</div>`)+`<span class="pw"><input class="add" data-pick="1" data-ent="imglink" autocomplete="off" placeholder="+ Attach to event, task or note…"></span>`)}
+    ${row("Tags",imgTagsHtml(m))}
     ${row("Source",`<input data-imgf="src" list="srcl" value="${esc(m.src||"")}" style="width:220px">${SRCDL}`)}
     ${row("Added",`${esc(fmtDT(m.at))}${m.w?` · ${m.w}×${m.h}px`:""}`)}
     ${row("File",`<button data-act="imgdl" data-iid="${esc(m.id)}">Download</button> ${m.orig&&m.orig.link?`<a class="lnk" href="${esc(m.orig.link)}" target="_blank" rel="noopener">Original in Drive</a> `:""}<button class="lnk warn" data-act="imgrm" data-iid="${esc(m.id)}">Remove image</button>`)}
    </div></div>`}
-function pageImages(){const F=S.imf=S.imf||{q:"",sort:"new",group:"",person:"",src:"",flt:"",size:"m"};
+function pageImages(){const F=S.imf=S.imf||{q:"",sort:"new",group:"",person:"",src:"",flt:"",size:"m",sph:"",tag:""};
   const q=(F.q||"").toLowerCase();
-  const txt=m=>[m.desc,m.src,m.name,...(m.people||[]).map(fname),...imgLinks(m).map(id=>safeTitle(itemById(id)))].join(" ").toLowerCase();
+  const txt=m=>[m.desc,m.src,m.name,sphName(imgSph(m)),...imgPlainTags(m).map(t=>t.name),...(m.people||[]).map(fname),...imgLinks(m).map(id=>safeTitle(itemById(id)))].join(" ").toLowerCase();
   const isProf=m=>S.people.some(p=>p.photoImg===m.id);
-  let ms=S.imgs.filter(m=>(!q||txt(m).includes(q))&&(!F.person||(m.people||[]).includes(F.person))&&(!F.src||m.src===F.src)&&(F.flt===""||(F.flt==="untagged"&&!(m.people||[]).length)||(F.flt==="nodesc"&&!m.desc)||(F.flt==="unattached"&&!imgLinks(m).length)||(F.flt==="profile"&&isProf(m))));
+  let ms=S.imgs.filter(m=>(!q||txt(m).includes(q))&&(!F.person||(m.people||[]).includes(F.person))&&(!F.src||m.src===F.src)&&(!F.sph||imgSph(m)===F.sph)&&(!F.tag||imgHasTag(m,F.tag))&&(F.flt===""||(F.flt==="untagged"&&!(m.people||[]).length)||(F.flt==="nodesc"&&!m.desc)||(F.flt==="unattached"&&!imgLinks(m).length)||(F.flt==="profile"&&isProf(m))));
   const so={new:(a,b)=>(b.created||0)-(a.created||0),old:(a,b)=>(a.created||0)-(b.created||0),desc:(a,b)=>(a.desc||"~").localeCompare(b.desc||"~"),src:(a,b)=>(a.src||"~").localeCompare(b.src||"~")};
   ms.sort(so[F.sort]||so.new);if(F.rev)ms.reverse();
-  const gk=m=>F.group==="person"?((m.people||[]).length?(m.people||[]).map(fname):["Untagged"]):F.group==="src"?[m.src||"Unknown source"]:F.group==="month"?[(m.at||"").slice(0,7)||"Unknown"]:F.group==="attached"?[imgLinks(m).length?"Attached":"Not attached"]:[""];
+  const gk=m=>F.group==="person"?((m.people||[]).length?(m.people||[]).map(fname):["Untagged"]):F.group==="sph"?[sphName(imgSph(m))]:F.group==="tag"?(imgPlainTags(m).length?imgPlainTags(m).map(t=>t.name):["No tags"]):F.group==="src"?[m.src||"Unknown source"]:F.group==="month"?[(m.at||"").slice(0,7)||"Unknown"]:F.group==="attached"?[imgLinks(m).length?"Attached":"Not attached"]:[""];
   const groups={};ms.forEach(m=>gk(m).forEach(g=>(groups[g]=groups[g]||[]).push(m)));
   const sel=(k,opts)=>`<select data-act="imf" data-k="${k}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(F[k])===String(v)?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
   const ppl=[...new Set(S.imgs.flatMap(m=>m.people||[]))].sort((a,b)=>fname(a).localeCompare(fname(b)));
   const srcs=[...new Set(S.imgs.map(m=>m.src).filter(Boolean))].sort();
+  const tgs=(()=>{const c=tagCat(),seen=new Map();S.imgs.forEach(m=>imgPlainTags(m).forEach(t=>seen.set(t.id,TG.pathOf(t.id,c,false))));return[...seen.entries()].sort((a,b)=>a[1].localeCompare(b[1]))})();
   const card=m=>`<div class="imt" data-act="imgview" data-iid="${esc(m.id)}"><img src="${esc(imgSrc(m))}" alt=""><div class="imd">${esc((m.desc||"No description yet").slice(0,90))}</div><div class="mute dsm">${esc((m.people||[]).map(fname).join(", ")||"Nobody tagged")}</div>${isProf(m)?`<div class="dsm">★ Profile photo</div>`:""}</div>`;
-  const body=ms.length?Object.keys(groups).sort((a,b)=>F.group?a.localeCompare(b):0).map(g=>(g?`<h2 class="imgh">${esc(g)} <span class="c">${groups[g].length}</span></h2>`:"")+`<div class="imgrid big ${esc(F.size)}">${groups[g].map(card).join("")}</div>`).join(""):`<p class="mute">No images${q||F.person||F.src||F.flt?" match these filters":" yet"}.</p>`;
-  return`<div class="ctlp"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="imf" data-k="q" placeholder="Search description, people, source, attached items…" value="${esc(F.q)}" style="width:300px">${sel("flt",[["","Show: all"],["untagged","Untagged"],["nodesc","No description"],["unattached","Not attached"],["profile","Profile photos"]])}${sel("person",[["","Anyone"],...ppl.map(id=>[id,fname(id)])])}${sel("src",[["","Any source"],...srcs.map(x=>[x,x])])}</div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><span class="mute">Group</span>${sel("group",[["","None"],["person","Person"],["src","Source"],["month","Month added"],["attached","Attached or not"]])}<span class="mute">Sort</span>${sel("sort",[["new","Newest"],["old","Oldest"],["desc","Description"],["src","Source"]])}<button data-act="imdir">${F.rev?"↓":"↑"}</button><span class="mute">Size</span>${sel("size",[["s","Small"],["m","Medium"],["l","Large"]])}<span class="sp"></span><span class="mute">${ms.length} of ${S.imgs.length}</span><button class="pri" data-act="imgpick" data-id="">+ Add images</button><input type="file" accept="image/*" multiple hidden data-act="imgfile" data-id="">${SRCDL}</div></div></div>${body}`}
+  const body=ms.length?Object.keys(groups).sort((a,b)=>F.group?a.localeCompare(b):0).map(g=>(g?`<h2 class="imgh">${esc(g)} <span class="c">${groups[g].length}</span></h2>`:"")+`<div class="imgrid big ${esc(F.size)}">${groups[g].map(card).join("")}</div>`).join(""):`<p class="mute">No images${q||F.person||F.src||F.flt||F.sph||F.tag?" match these filters":" yet"}.</p>`;
+  return`<div class="ctlp"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="imf" data-k="q" placeholder="Search description, people, source, attached items…" value="${esc(F.q)}" style="width:300px">${sel("flt",[["","Show: all"],["untagged","No people tagged"],["nodesc","No description"],["unattached","Not attached"],["profile","Profile photos"]])}${sel("sph",[["","Any sphere"],...SPHERES.map(s=>[s,sphName(s)])])}${tgs.length?sel("tag",[["","Any tag"],...tgs]):""}${sel("person",[["","Anyone"],...ppl.map(id=>[id,fname(id)])])}${sel("src",[["","Any source"],...srcs.map(x=>[x,x])])}</div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><span class="mute">Group</span>${sel("group",[["","None"],["sph","Sphere"],["tag","Tag"],["person","Person"],["src","Source"],["month","Month added"],["attached","Attached or not"]])}<span class="mute">Sort</span>${sel("sort",[["new","Newest"],["old","Oldest"],["desc","Description"],["src","Source"]])}<button data-act="imdir">${F.rev?"↓":"↑"}</button><span class="mute">Size</span>${sel("size",[["s","Small"],["m","Medium"],["l","Large"]])}<span class="sp"></span><span class="mute">${ms.length} of ${S.imgs.length}</span><button class="pri" data-act="imgpick" data-id="">+ Add images</button><input type="file" accept="image/*" multiple hidden data-act="imgfile" data-id="">${SRCDL}</div></div></div>${body}`}
 const SRCDL=`<datalist id="srcl">${SRCOPTS.map(x=>`<option value="${x}"></option>`).join("")}</datalist>`;
 function imagesRowOld(it){const ms=imgsOf(it.id);return`<label>Images</label><div>${ms.map(m=>imgCard(m)+(it.kind==="event"&&ms.length>1?`<div style="margin:-2px 0 8px 120px"><button class="lnk" data-act="setthumb" data-id="${esc(it.id)}" data-iid="${esc(m.id)}">${(it.thumb||ms[0].id)===m.id?"★ Event thumbnail":"Use as event thumbnail"}</button></div>`:"")).join("")}<button data-act="imgpick" data-id="${esc(it.id)}">+ Add image</button><input type="file" accept="image/*" multiple hidden data-act="imgfile" data-id="${esc(it.id)}">${SRCDL}<span class="mute dsm"> Shrunk to a small size automatically.</span></div>`}
 /* Photos on a person's page: one quiet line when there are none; otherwise a panel that folds away and has small and large
@@ -3945,7 +3993,7 @@ function pageEntity(kind){
     if(wid.size)h+=`<div class="panel"><h2>Waiting on them <span class="c">${sp.waitingOnThem.length}</span><span class="sp"></span><button class="lnk" data-go="list:lwait">Waiting for</button></h2>${sp.waitingOnThem.map(i=>itemRow(i,{showDate:1})).join("")}</div><div class="sub">On your list</div>`;
     h+=(tselOn()?tselBar(key):"")+itemsView(rest,key,"month");return h;
   }
-  if(kind==="coll")(S.lensPg=S.lensPg||{})[kind+x.id]={kind:"coll",id:x.id,name:cname(x.id),attrs:{}};
+  if(kind==="coll"){(S.lensPg=S.lensPg||{})[kind+x.id]={kind:"coll",id:x.id,name:cname(x.id),attrs:{}};(S.photoBase=S.photoBase||{})[kind+x.id]=(S.imgs||[]).filter(m=>!m.place&&imgHasTag(m,x.id)).map(imgRow)}
   h+=(tselOn()?tselBar(kind+x.id):"")+itemsView(items,kind+x.id,"month");return h;
 }
 const moveText=p=>{const ev=S.items.find(i=>i.id===p.targetId),t=ev?cleanTitle(ev).t:"an event";return p.cancel?"Cancel “"+t+"”":"Move “"+t+"” to "+[p.newDate&&shortDate(p.newDate),p.newTime].filter(Boolean).join(" · ")};
@@ -4603,7 +4651,7 @@ document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.pick
 function refreshBody(key){
   const el=document.getElementById("res-"+key);if(!el)return paintContent();
   const mode=S.modes[key]||"list",group=S.groups[key]!=null?S.groups[key]:"";
-  el.innerHTML=itemsBody(applyFilters(S.base[key]||[],key),mode,group,key);
+  el.innerHTML=photoStrip(key)+itemsBody(applyFilters(S.base[key]||[],key),mode,group,key);
 }
 document.addEventListener("keydown",e=>{
   if(e.key==="Enter"&&e.target.classList&&e.target.classList.contains("qa")){const v=e.target.value,k=e.target.dataset.kind,hint=qaTakeHint(e.target);e.target.value="";if(k){S.addIn=null;e.target.blur()}addQuick(v,undefined,e.target.dataset.sphere||undefined,k||undefined,hint)}
@@ -4798,6 +4846,13 @@ document.addEventListener("click",async e=>{
     case"tbulk":await tselBulk(el.dataset.v,el.dataset.a);break;
     case"showf":{const f=el.dataset.f;S.openF=S.openF||{};S.openF[el.dataset.id+":"+f]=true;paintContent();if(S.sel)render();setTimeout(()=>{const n=document.querySelector('.exp[data-xid="'+el.dataset.id+'"] '+({start:'input[data-f="start"]',dur:'input[data-f="minutes"]',rep:'select[data-f="recur"]'})[f]);if(n)n.focus()},50);break}
     case"startbtn":if(it){const v=el.dataset.v,t=today();if(v==="clear"){delete it.start;if(S.openF)delete S.openF[it.id+":start"]}else it.start=v==="today"?t:v==="tomorrow"?addDays(t,1):nextMon();await saveItem(it)}break;
+    case"imgtgadd":case"imgtgsph":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(!m)break;const r=el.getBoundingClientRect();openImgTagPick(m,r.left,r.bottom+4,act==="imgtgsph");break}
+    case"imgsugask":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m){toast("Looking for a sphere and tags…");if(!(await suggestImgTags(m)))toast("Nothing to suggest for this image.")}break}
+    case"imgsugok":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m&&m.sug)await acceptImgSug(m);break}
+    case"imgsugno":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m&&m.sug){const sg=m.sug,no=m.sugNo||{};m.sugNo={sphere:[...(no.sphere||[]),...(sg.sphere?[sg.sphere]:[])],tags:[...(no.tags||[]),...(sg.tags||[])]};delete m.sug;upsertLocal("imgs",m);await save("imgs",m);
+      paintContent();const v=document.getElementById("imgv");if(v)imgViewer(m.id);toastUndo("Won't suggest those for this image again.",async()=>{m.sug=sg;m.sugNo=no;upsertLocal("imgs",m);await save("imgs",m);paintContent()})}break}
+    case"imgtgrm":{e.stopPropagation();const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m)await imgTagUnfile(m,el.dataset.t);break}
+    case"imgtgfollow":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m){const pi=itemById(imgLinks(m)[0]||"");await imgTagSet(m,TG.followParent(m,imgInh(m),tagCat()),"The image's sphere now follows "+(pi?"“"+safeTitle(pi).slice(0,40)+"”":"its item")+".")}break}
     case"tgadd":case"tgsph":{const it2=S.items.find(i=>i.id===el.dataset.id);if(!it2)break;const r=el.getBoundingClientRect();openTagPick(it2,r.left,r.bottom+4,act==="tgsph");break}
     case"pmigrate":await tagPeopleFromArea();break;
     case"pmigrateno":localStorage.setItem("bj_ptags_no","1");paintContent();break;
@@ -7410,7 +7465,7 @@ document.addEventListener("click",e=>{
 })();
 /* the app's functions, for the assistant's commands (src/commands.ts) */
 window.tabulaBridge={S,V:()=>V(),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
-  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,
+  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,imgInh,imgLinks,
   get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,lensOpen,lensFields,
   openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};
 /* once, on an iPhone or iPad in Safari (not installed): how to install the app to the home screen */
