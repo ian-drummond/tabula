@@ -1051,24 +1051,8 @@ function nameTerms(){
   const fc={};S.people.filter(p=>!p.isSelf).forEach(p=>{const f=p.name.split(/\s+/)[0].toLowerCase();fc[f]=(fc[f]||0)+1});
   const m=[];S.people.filter(p=>!p.isSelf).forEach(p=>{const names=new Set([p.name,...(p.akas||[]),...nicksOf(p),...(p.preferred?[p.preferred,p.preferred+" "+pLast(p)]:[])]);const f=pFirst(p);if(f.length>=3&&fc[f.toLowerCase()]===1)names.add(f);names.forEach(n=>{if(!n||n.length<2)return;if(!/\s/.test(n)&&(fc[n.toLowerCase()]||0)>1)return;m.push([n,p.id])})});return m;
 }
-const reEsc=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
-const NAMESKIP=/^(text|email|ask|tell|see|ping|thank|help|send|remind|invite|review|plan|prep|follow|schedule|check|talk|chat|pray|bring|get|give|take|about|per|re|dr|mr|mrs|ms|coach|pastor|rev|prof|uncle|aunt|the|and|with|for|from|call|meet|meeting|lunch|dinner|coffee|breakfast|visit|trip|party|pick|drop|doctor|dentist|class|school|church|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december|today|tomorrow|tonight|morning|afternoon|evening)$/i;
-function nameClash(t,idx,len,p){
-  const toks=String(p.name).toLowerCase().split(/\s+/);
-  const before=t.slice(0,idx).match(/([A-Z][a-z]{2,})\s+$/),after=t.slice(idx+len).match(/^\s+([A-Z][a-z]{2,})(?![A-Za-z])/);
-  const bad=w=>w&&!toks.includes(w.toLowerCase())&&!NAMESKIP.test(w);
-  return !!((before&&bad(before[1]))||(after&&bad(after[1])));
-}
-/* Is this match really a name? (docs/product/capture-examples.md) A one-word name must be written as a proper noun (capital
-   first letter), must not be part of a contraction ("I don't" is not Don), and a name that is also an everyday word
-   (Will, Mark, May, Grant…) does not count at the start of a sentence ("Will you…", "Mark the date"). Full names
-   ("don humpton") still match in any case. t is plain text or escaped HTML; st/len locate the match. */
-const NAMEWORDS=new Set("will mark may june april august rose joy hope faith grace bill art pat sue don jack frank rich chase drew gene guy ray sky summer autumn dawn amber ruby pearl iris lily daisy holly ivy mercy sunny dale glen reed wade cliff rob carol bob penny sandy dusty rusty buck hunter grant earl major king page lane bud wes ben".split(" "));
-function nameHit(t,st,len){const w=t.slice(st,st+len);if(/\s/.test(w))return true;
-  if(w[0]===w[0].toLowerCase())return false;
-  if((/^(['’]|&#39;)[a-z]/i.test(t.slice(st+len,st+len+6))&&!/^(['’]|&#39;)s(?![a-z])/i.test(t.slice(st+len,st+len+7)))||/(['’]|&#39;)$/.test(t.slice(Math.max(0,st-5),st)))return false;
-  if(NAMEWORDS.has(w.toLowerCase())&&!/^(['’]|&#39;)s(?![a-z])/i.test(t.slice(st+len,st+len+7))){const pre=t.slice(0,st).replace(/(["“(\s]|&quot;)+$/,"");if(pre===""||/[.!?:;\n]$/.test(pre))return false}
-  return true}
+/* Is this match really a name? reEsc, NAMESKIP, nameClash, NAMEWORDS and nameHit live in src/names.ts (tested) */
+const NM=window.tabulaNames,{reEsc,NAMESKIP,nameClash,NAMEWORDS,nameHit}=NM;
 function findPeople(t,ctx){const ids=[],hits=[];
   nameTerms().forEach(([n,id])=>{const re=new RegExp("(^|[^A-Za-z])("+reEsc(n)+")(?![A-Za-z])","ig");let m;
     while((m=re.exec(t))){const st=m.index+m[1].length,en=st+n.length;
