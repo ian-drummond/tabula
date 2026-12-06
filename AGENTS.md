@@ -63,6 +63,11 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Stored values show as formatted text until Edit (`docs/DESIGN.md` › Reading and editing). An item's details have a read view and an
   edit view in `expHtml`; a new field needs a line in both. Edit mode is kept per item in `S.xedit` (cleared on navigation).
 - The app never connects to Veracross systems or apps. Veracross as a sphere is ordinary data: no special rules for it.
+- A task's reminder is `remindAt`, one moment in milliseconds (never a local time string); the app reads and writes it through
+  `src/reminders.ts`. What the server sends and when (reminders, the morning review, Close the Day, the badge count, the signed
+  Done / Snooze buttons) is decided in `supabase/functions/_shared/remind.ts`, which has no I/O so vitest tests it; the push
+  function (`supabase/functions/push`) only reads, claims a `push_sent` key, and sends. Every message is claimed before it is sent,
+  so nothing goes out twice. Notification text never shows a sensitive item's title.
 - Spheres and collections are read through the tags layer (`src/tags.ts`, handed to the legacy app as `window.tabulaTags`):
   in `app.js` use `tagCat()`, `tagsOfIt(it)`, `sphereOfIt(it)` and `collsOfIt(it)`, not `it.sphere` or `it.colls`, in new code. The
   plan is `docs/product/plan-tags.md`.

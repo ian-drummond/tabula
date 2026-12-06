@@ -6,6 +6,10 @@ Remove a line when fixed.
 - iOS builds and signing need a Mac (relevant only if the phone app uses Capacitor).
 
 ## Code
+- Notifications: the iPhone shows no Done or Snooze buttons on a reminder (Safari's web push has no actions); a tap opens the task.
+  A badge needs the installed app (Home Screen on iPhone, Dock or installed Chrome app on a Mac); a plain browser tab shows none.
+  The server's Inbox count in the morning notification counts pending proposals only, so it can differ a little from the app's.
+  The badge refreshes when the app draws or a notification arrives, so after midnight it can be a day behind until one of those.
 - An item's Edit mode (details panel) saves each field as it changes, like before; Done only switches back to reading. There is no
   Cancel, unlike the person page's Edit. Edit and Done use `mousedown` preventDefault so a field being typed in isn't redrawn before
   the click lands.

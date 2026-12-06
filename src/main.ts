@@ -42,6 +42,8 @@ import * as calMatch from "./calMatch";
 import * as doneTasks from "./doneTasks";
 import * as personDupes from "./personDupes";
 import { installGestures } from "./gestures";
+import * as notify from "./notify";
+import * as reminders from "./reminders";
 import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
@@ -92,6 +94,10 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaCalMatch: unknown }).tabulaCalMatch = calMatch;
 // relationships between people, households and the suggestions that fill them in (src/ties.ts)
 (window as unknown as { tabulaTies: unknown }).tabulaTies = ties;
+
+// notifications on this device, the app icon's badge and task reminders (src/notify.ts, src/reminders.ts, supabase/functions/push)
+(window as unknown as { tabulaNotify: unknown }).tabulaNotify = { ...notify, reminders };
+notify.install();
 
 // sheets close by dragging down, the left edge goes back, Today, Month and Year swipe (src/gestures.ts)
 installGestures();

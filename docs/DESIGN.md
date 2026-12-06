@@ -628,6 +628,13 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   without one shows "+ time" only while the row is hovered (never on a touch screen). Either opens a small menu of lengths (15m to
   2h, No Duration), with Undo. The editor has a Duration row (15, 30, 60, 90 min, or type "45" or "1h30"). Quick add reads "30m",
   "1h", "1h30", "half an hour", "90 min". Command: `set_duration`.
+- **Reminders** (owner, 2026-12-06: "could be used as a full-fledged Reminders app"). A task can have one reminder, a day and time.
+  One sheet sets it (Reminder: a Remind me list of quick picks, In 1 Hour, This Evening, Tomorrow Morning, Due Day Morning, and a
+  Day and time field; Save, No Reminder, Cancel), opened from the row menu's Remind Me… (Change Reminder… once set) and from the
+  bell pill. While a reminder is still to come, the row shows a quiet bell pill after the duration ("3:00 PM", "Tomorrow",
+  "Wed, Dec 9"); the details read "Reminder · Tomorrow at 9:00 AM" (Sent once passed); the editor has an optional Reminder row
+  (+ Reminder) with the same quick picks as links. Notifications themselves are set in Settings › Notifications… (this device,
+  Morning review, Close the Day, Count on the app icon, devices, Send a Test). Command: `set_reminder`.
 - **The day's capacity** is one quiet line at the top of Today's Tasks block, only when the day's tasks have durations: "2h free
   between events · 3h30 of tasks planned" (orange when more is planned than there is room for). Free time is the working day minus
   the day's timed events (someone else's events don't count). Working hours (default 9:00 to 17:00) are in Settings › Planning….
