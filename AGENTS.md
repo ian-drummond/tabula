@@ -47,6 +47,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   `slug`, `hue`, `initials`) live in `src/basics.ts` (`window.tabulaBasics`, `BX` in `app.js`); new `src/` code imports them from there.
 - Rough dates (an item in a week, month, season or year: `datePrec`, `dateApprox`) are read, labelled and parsed only through
   `src/roughDates.ts` (`window.tabulaRough`, `RD` in `app.js`: `isFuzzy`, `dateLabel`, `fuzzyNorm`, `parseFuzzy`, `fuzzyFromOutput`).
+- Reading a day and a time of day out of typed words is `parseWhen` in `src/when.ts` (`window.tabulaWhen`, `WH` in `app.js`); quick add,
+  capture and the AI's fallbacks all go through it. Add a new phrasing there, with a test.
 - `render()` in `app.js` does nothing while a text box in the page has focus (it waits for focusout). A button beside a text box
   that starts work must blur the box first: Safari leaves focus in the box when a button is clicked.
 - Anything a person can do with a button should also be a command in `src/commands.ts` (name, plain description, input
