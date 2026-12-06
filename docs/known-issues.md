@@ -41,6 +41,8 @@ Remove a line when fixed.
 - A Gmail body over 20,000 characters is cut; attachments in forwarded mail are not read.
 - If a capture sent from outside is processed while the Shared photos sheet is open, its From your note card replaces the
   sheet; the sheet comes back the next time the app returns to the front.
+- Photos to sort: a photo whose date the picker or Shortcut didn't pass groups under the day it arrived and counts as a
+  screenshot (Skip screenshots leaves it out). Picks are by size, not by looking at the photo; blurry shots can win.
 - Shared photos have no AI description (it needs the image in the browser at upload); the Images sweep "no description" lists them.
 
 ## Capture card

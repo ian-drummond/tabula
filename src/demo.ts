@@ -118,7 +118,12 @@ function seed(): Record<string, Data[]> {
     ],
     // two photos shared from the Photos app today (capture-in), waiting for the owner to say where they go
     imgs: photos(now).concat(["#7fb3d5", "#a9cf8f"].map((c, k): Data => ({ id: "im-sh" + k, data: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72"><rect width="96" height="72" fill="${c}"/></svg>`),
-      parent: "", src: "Shared from iPhone", name: "", desc: "", people: [], w: 96, h: 72, at: t + "T08:00", taken: t + "T07:4" + k, created: now, place: "ask", batch: "sh1" }))),
+      parent: "", src: "Shared from iPhone", name: "", desc: "", people: [], w: 96, h: 72, at: t + "T08:00", taken: t + "T07:4" + k, created: now, place: "ask", batch: "sh1" }))
+      // an import from Apple Photos (capture-in with import: true): seven photos over two days, waiting in the Inbox's Photos to sort
+      .concat(([[0, "09:40", "#e8b86d", 300], [0, "09:55", "#d98c5f", 420], [0, "10:05", "#c97b84", 380], [0, "13:20", "#8e9fd1", 250], [-1, "11:00", "#9fc5a8", 200], [-1, "16:30", "#b3a2d6", 260], [-1, "", "#cccccc", 900]] as [number, string, string, number][])
+        .map(([d, hm, c, kb], k): Data => ({ id: "im-imp" + k, data: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72"><rect width="96" height="72" fill="${c}"/></svg>`),
+          parent: "", src: "Shared from iPhone", name: "", desc: "", people: [], w: 96, h: 72, at: day(d) + "T20:00", created: now, place: "ask", imp: true, bytes: kb * 1000,
+          ...(hm ? { taken: day(d) + "T" + hm + ":00" } : { png: true }) })))),
     orgs: [{ id: "o1", name: "Gordon College", type: "College", created: now }], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }],
   };
 }

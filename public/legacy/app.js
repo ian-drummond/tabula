@@ -3318,7 +3318,7 @@ async function addImage(file,parentId,o){
   {const host=parentId&&itemById(parentId);if(host&&imgsOf(parentId).length>=MAXIMG){toast("Limit is "+MAXIMG+" images per item");return null}}
   /* when and where it was taken, read before shrinking drops the EXIF (src/exif.ts): the calendar places photos by `taken` */
   let fx={};try{if(window.tabulaInbound&&/jpe?g/i.test(file.type||file.name||""))fx=window.tabulaInbound.readExif(await file.slice(0,262144).arrayBuffer())}catch(e){}
-  const{blob,w,h}=await shrink(file);if(blob.size>2000000){toast("Couldn't shrink "+(file.name||"that image")+" under 2 MB");return null}const up=await storeBlob(blob);if(!up){toast("Image too large to store");return null}
+  const{blob,w,h}=await shrink(file,o.max);if(blob.size>2000000){toast("Couldn't shrink "+(file.name||"that image")+" under 2 MB");return null}const up=await storeBlob(blob);if(!up){toast("Image too large to store");return null}
   const m={id:"im-"+Math.random().toString(36).slice(2,9),aid:up.aid,data:up.data,parent:parentId,src:o.src||(file.name?"Computer upload":"Pasted"),name:file.name||"",desc:"",people:[...(o.people||[])],w,h,at:localIso(),created:Date.now(),...fx};
   upsertLocal("imgs",m);await save("imgs",m);
   {const host=parentId&&itemById(parentId);if(host&&!host.thumb&&imgsOf(parentId).filter(x=>x.id!==m.id).length===0){host.thumb=m.id;host.updated=Date.now();upsertLocal("items",host);await save("items",host)}}
@@ -3328,7 +3328,8 @@ async function addImage(file,parentId,o){
    Find covers any event, task, note or person. Placing a photo attaches it (a person is tagged instead), with Undo. Keep in
    Images leaves it unattached; Decide Later asks again next time the app opens. ---------- */
 let PH_LATER=0;
-const photosToPlace=()=>S.imgs.filter(m=>m.place==="ask");
+const photosToPlace=()=>S.imgs.filter(m=>m.place==="ask"&&!m.imp);
+const photosToSort=()=>S.imgs.filter(m=>m.place==="ask"&&m.imp);
 async function photoDates(L){const IB=window.tabulaInbound;if(!IB||!S.assets||!S.assets.read)return;
   for(const m of L){if(m.taken||m.exifTried||!m.aid||!/\.jpg$/i.test(m.aid))continue;m.exifTried=true;
     try{const b=await S.assets.read(m.aid);Object.assign(m,IB.readExif(await b.slice(0,262144).arrayBuffer()));upsertLocal("imgs",m);await save("imgs",m)}catch(e){}}}
@@ -3376,6 +3377,74 @@ async function placePhotos(force){
     if(e.target.closest("#ph_x")){PH_LATER=photosToPlace().length;closeModal()}};
   const q=g("ph_q");q.oninput=()=>{const r=photoTargets(day,q.value);g("ph_r").innerHTML=q.value.trim()?(r.length?r.map(row).join(""):`<p class="mute dsm">Nothing matches.</p>`):""}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>placePhotos(),800)});
+/* ---------- Photos to sort: a pile of photos (a month from Apple Photos) reviewed at once (src/photoPick.ts). Two sources: photos an
+   import Shortcut sent to capture-in (stored, `imp`), or photos picked here with Import from Photos… (still on the device; only
+   the kept ones are uploaded). The rule keeps the best one or two of each day or event; a tap on a photo keeps or drops it; each
+   group goes to the event it was taken during (or the day only), changeable with Find, which can also tag people. Add keeps the
+   picks and removes the rest from the app (they stay in Photos). ---------- */
+function photoSortPanel(){const n=photosToSort().length;if(!n)return"";const PP=window.tabulaPhotoPick,r=PP&&PP.dayRange(photosToSort().map(phEntry));
+  return`<div class="panel"><div class="row"><b>Photos to sort</b><span class="mute">${n} photo${n===1?"":"s"}${r?" · "+esc(shortDate(r[0]))+(r[1]!==r[0]?" to "+esc(shortDate(r[1])):""):""}</span><span class="sp"></span><button data-act="phsort">Review</button></div></div>`}
+const phEntry=m=>({id:m.id,taken:m.taken,at:m.at,bytes:m.bytes||0,w:m.w,h:m.h,png:!!m.png||/\.png$/i.test(m.aid||""),url:imgSrc(m),aid:m.aid,m});
+async function importFromPhotos(){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.multiple=true;
+  inp.onchange=async()=>{const fs=[...(inp.files||[])];if(!fs.length)return;const IB=window.tabulaInbound;toast("Reading "+fs.length+" photo"+(fs.length===1?"":"s")+"…");
+    const E=[];for(const[k,f]of fs.entries()){let fx={};try{if(IB&&/jpe?g/i.test(f.type||f.name))fx=IB.readExif(await f.slice(0,262144).arrayBuffer())}catch(e){}
+      E.push({id:"lf"+k,taken:fx.taken,at:localIso(),bytes:f.size,png:/png/i.test(f.type),url:URL.createObjectURL(f),file:f,fx})}
+    photoReview(E,true)};inp.click()}
+function photoReview(entries,local){
+  const PP=window.tabulaPhotoPick;if(!PP||!entries.length)return;
+  const R=S.phr={entries,local,rule:"day",skipScreens:true,eventDaysOnly:false,open:{},find:"",tgt:{},ppl:{},pick:{}};
+  const evs=()=>V().filter(i=>i.kind==="event"&&i.date&&!i.archivedAt).map(i=>({id:i.id,date:i.date,time:i.time,minutes:i.minutes,text:i.text}));
+  const regroup=()=>{R.groups=PP.groupPhotos(R.entries,evs(),R.rule,{skipScreens:R.skipScreens,eventDaysOnly:R.eventDaysOnly});R.pick={};R.groups.forEach(g=>R.pick[g.key]=new Set(g.picks))};
+  regroup();
+  const byId=new Map(entries.map(e=>[e.id,e]));
+  const kept=()=>R.groups.reduce((n,g)=>n+R.pick[g.key].size,0);
+  const tgtOf=g=>g.key in R.tgt?R.tgt[g.key]:(g.eventId||"");
+  const thumb=(g,id)=>{const e=byId.get(id),on=R.pick[g.key].has(id);return`<div class="kth${on?" key":""}"><img src="${esc(e.url)}"${e.aid?` data-aid="${esc(e.aid)}"`:""} alt="${on?"Kept":"Not kept"}" data-prp="${esc(g.key)}|${esc(id)}" role="button" aria-pressed="${on}" title="${on?"Kept. Tap to leave it out.":"Tap to keep it too."}">${on?`<span class="kb">Keep</span>`:""}</div>`};
+  const findRows=g=>{const q=R.find;const L=PP&&photoTargets(g.day,q);const it=x=>x.person?`<div class="drow"><button type="button" class="drop-open" data-prto="${esc(g.key)}|p:${esc(x.person.id)}"><span class="dt">${esc(x.person.name)}</span><span class="dm">Person · tag</span></button></div>`:`<div class="drow"><button type="button" class="drop-open" data-prto="${esc(g.key)}|i:${esc(x.id)}"><span class="dt">${esc(safeTitle(x))}</span><span class="dm">${esc(x.kind==="event"?"Event":x.kind==="task"?"Task":"Note")} · ${esc(shortDate(x.date||tday(x)))}${x.time?" · "+esc(x.time):""}</span></button></div>`;
+    return(q?"":`<div class="drow"><button type="button" class="drop-open" data-prto="${esc(g.key)}|d:"><span class="dt">Just the day</span><span class="dm">Kept in Images, on ${esc(shortDate(g.day))}</span></button></div>`)+(L.length?L.map(it).join(""):`<p class="mute dsm">Nothing matches.</p>`)};
+  const group=g=>{const t=tgtOf(g),ti=t&&itemById(t),pp=(R.ppl[g.key]||[]).map(id=>S.people.find(p=>p.id===id)).filter(Boolean),all=R.open[g.key],ids=[...g.ids].sort((a,b)=>Number(R.pick[g.key].has(b))-Number(R.pick[g.key].has(a))),show=all?ids:ids.slice(0,8);
+    return`<section class="panel" data-gk="${esc(g.key)}"><div class="row" style="gap:var(--s2)"><b>${esc(shortDate(g.day))}</b><span class="mute dsm">${R.pick[g.key].size} of ${g.ids.length}</span><span class="sp"></span><button type="button" class="chip" data-prt="${esc(g.key)}" aria-expanded="${R.findFor===g.key}">${ti?esc(safeTitle(ti).slice(0,32)):"Just the day"} ${ic("chevd")}</button></div>
+     ${pp.length?`<div class="row" style="gap:var(--s1)">${pp.map(p=>`<button type="button" class="chip" data-prpx="${esc(g.key)}|${esc(p.id)}" title="Remove">${esc(p.name)} ${ic("close")}</button>`).join("")}</div>`:""}
+     ${R.findFor===g.key?`<input type="search" id="pr_q" value="${esc(R.find)}" placeholder="Find an event, task, note or person…" aria-label="Where these photos go" autocomplete="off" style="width:100%;margin:var(--s2) 0"><div class="drows" id="pr_r">${findRows(g)}</div>`:""}
+     <div class="kst" style="margin-top:var(--s2)">${show.map(id=>thumb(g,id)).join("")}${ids.length>show.length?`<button type="button" class="lnk" data-pra="${esc(g.key)}">${ids.length-show.length} more</button>`:""}</div></section>`};
+  const rng=PP.dayRange(entries),n=entries.length;
+  const html=()=>`<div class="row" style="margin-bottom:6px;gap:var(--s3)"><h3 style="margin:0">Photos to sort</h3><span class="sp"></span><button type="button" id="pr_x" class="lnk" aria-label="Sort later">${ic("close")}</button></div>
+   <p class="mute">${n} photo${n===1?"":"s"}${rng?" from "+esc(shortDate(rng[0]))+(rng[1]!==rng[0]?" to "+esc(shortDate(rng[1])):""):""}. Keep:</p>
+   <div class="seg" role="radiogroup" aria-label="Which photos to keep">${[["day","One a Day"],["event","One per Event"],["two","Two a Day"],["all","All"]].map(([v,l])=>`<button type="button" data-prr="${v}" role="radio" aria-checked="${R.rule===v}" class="${R.rule===v?"on":""}">${l}</button>`).join("")}</div>
+   <div class="row" style="gap:var(--s4);margin:var(--s2) 0"><label><input type="checkbox" data-pro="skipScreens" ${R.skipScreens?"checked":""}> Skip screenshots</label><label><input type="checkbox" data-pro="eventDaysOnly" ${R.eventDaysOnly?"checked":""}> Only days with events</label></div>
+   ${R.groups.length?R.groups.map(group).join(""):`<p class="mute">Nothing left with these choices.</p>`}
+   <div class="row" style="margin-top:var(--s3);gap:var(--s3)"><span class="mute dsm">Keeps ${kept()} of ${n}. ${R.local?"Only these are uploaded.":"The rest are removed here and stay in Photos."}</span><span class="sp"></span><button type="button" id="pr_later" class="lnk">Later</button><button type="button" class="pri" id="pr_ok"${kept()?"":" disabled"}>Add ${kept()} Photo${kept()===1?"":"s"}</button></div>`;
+  openModal(html(),1);const box=g("mbox");
+  const paint=()=>{const y=box.scrollTop,f=document.activeElement&&document.activeElement.id==="pr_q";box.innerHTML=html();box.scrollTop=y;if(f){const q=g("pr_q");if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}};
+  const close=()=>{if(R.local)R.entries.forEach(e=>{try{URL.revokeObjectURL(e.url)}catch(x){}});S.phr=null;closeModal()};
+  box.onchange=e=>{const c=e.target.closest("[data-pro]");if(c){R[c.dataset.pro]=c.checked;regroup();paint()}};
+  box.oninput=e=>{if(e.target.id!=="pr_q")return;R.find=e.target.value;const gr=R.groups.find(x=>x.key===R.findFor),r=g("pr_r");if(gr&&r)r.innerHTML=findRows(gr)};
+  box.onclick=async e=>{const t=e.target.closest("[data-prr],[data-prp],[data-prt],[data-prto],[data-prpx],[data-pra],#pr_x,#pr_later,#pr_ok");if(!t)return;
+    if(t.id==="pr_x"||t.id==="pr_later"){close();return}
+    if(t.dataset.prr){R.rule=t.dataset.prr;regroup();paint();return}
+    if(t.dataset.prp){const[k,id]=t.dataset.prp.split("|"),s=R.pick[k];if(s.has(id))s.delete(id);else s.add(id);paint();return}
+    if(t.dataset.prt){const k=t.dataset.prt;R.findFor=R.findFor===k?"":k;R.find="";paint();const q=g("pr_q");if(q)q.focus();return}
+    if(t.dataset.pra){R.open[t.dataset.pra]=true;paint();return}
+    if(t.dataset.prpx){const[k,id]=t.dataset.prpx.split("|");R.ppl[k]=(R.ppl[k]||[]).filter(x=>x!==id);paint();return}
+    if(t.dataset.prto){const[k,v]=t.dataset.prto.split("|"),id=v.slice(2);
+      if(v[0]==="p"){R.ppl[k]=[...new Set([...(R.ppl[k]||[]),id])];R.findFor="";R.find="";paint();return}
+      R.tgt[k]=v[0]==="i"?id:"";R.findFor="";R.find="";paint();return}
+    if(t.id==="pr_ok")await applyPhotoReview(R,close)}}
+async function applyPhotoReview(R,close){
+  const keep=[],drop=[];
+  for(const e of R.entries){const gr=R.groups.find(x=>x.ids.includes(e.id));if(gr&&R.pick[gr.key].has(e.id))keep.push([e,gr]);else drop.push(e)}
+  if(!keep.length)return;
+  if(!R.local&&drop.length&&!await ask("Add "+keep.length+" photo"+(keep.length===1?"":"s")+" and remove the other "+drop.length+" from Second Thoughts? They stay in Apple Photos.","Add and Remove"))return;
+  const btn=g("pr_ok");if(btn){btn.disabled=true;btn.textContent="Adding…"}
+  const full=new Set();let n=0;
+  for(const[e,gr]of keep){const tgt=gr.key in R.tgt?R.tgt[gr.key]:(gr.eventId||""),ppl=R.ppl[gr.key]||[];
+    const host=tgt&&itemById(tgt),room=!host||imgsOf(tgt).length<MAXIMG,parent=room?tgt:"";if(host&&!room)full.add(safeTitle(host));
+    if(R.local){const m=await addImage(e.file,parent,{src:"Imported from Photos",people:ppl,max:1280});if(m)n++;continue}
+    const m=e.m;delete m.place;delete m.imp;m.parent=parent;m.people=[...new Set([...(m.people||[]),...ppl])];upsertLocal("imgs",m);await save("imgs",m);n++;
+    if(host&&room&&!host.thumb){host.thumb=m.id;host.updated=Date.now();upsertLocal("items",host);await save("items",host)}}
+  if(!R.local)for(const e of drop){S.imgs=S.imgs.filter(x=>x.id!==e.id);await del("imgs",e.id);try{if(S.assets&&S.assets.delete&&e.aid)await S.assets.delete(e.aid)}catch(x){}}
+  close();render();
+  toast("Added "+n+" photo"+(n===1?"":"s")+(drop.length&&!R.local?". Removed the other "+drop.length+".":".")+(full.size?" "+[...full].join(", ")+" already had "+MAXIMG+" images, so some stayed in Images.":""),6000)}
 async function describeImage(m,blob){if(!S.sample)return;try{const lim=await S.sample.limits();if(!lim||!lim.images)return;const r=await S.sample("Describe this image in one or two plain sentences for a personal journal archive: the setting, the activity, notable objects and any visible text. Do not identify real people from their faces or guess names; just say how many people there are and what they are doing. Reply with the description only.",{images:[blob],modelTier:"quick"});m.desc=(r.text||"").trim();upsertLocal("imgs",m);await save("imgs",m);paintContent()}catch(e){}}
 
 function cropModal(pid){
@@ -3968,13 +4037,13 @@ function pageReview(){
   let h=pbar([
     ...(tab==="New"?[]:[{l:"Show",c:quietBack("Inbox","",`data-act="itab" data-v="New"`)+`<span class="mute">${esc(tab)} · ${sets[tab].length}</span>`}]),
     {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}])+`
-`+trustPanel();
+`+trustPanel()+(tab==="New"?photoSortPanel():"");
   const qline=tab==="New"?quietLine(["Snoozed","Dismissed","Confirmed","Added for you"].map(t=>[t,sets[t].length,`data-act="itab" data-v="${t}"`])):"",fin=x=>x+qline;
   /* a sticky "Sorting the inbox · N left" bar while there's anything to sort; the line fills as the count falls (since this visit) */
   if(tab==="New"&&ps.length){S.ibxStart=Math.max(S.ibxStart||0,ps.length);const done=S.ibxStart-ps.length;
     /* progress, sweep status and select all live in one header, not three stacked cards (owner, 2026-12-04) */
     const n0=ps.filter(p=>sel[p.id]).length;
-    h=`<div class="ibx-prog"><div class="ibx-l1"><b>Sorting the inbox</b><span class="mute">${ps.length} left</span><span class="ibx-bar"><i style="width:${Math.round(100*done/S.ibxStart)}%"></i></span>${done?`<span class="mute dsm">${done} done</span>`:""}<span class="sp"></span><span class="ibx-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>${S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}</span></div><div class="ibx-l2"><label><input type="checkbox" data-act="iall" ${n0===ps.length?"checked":""}> Select all</label><span class="mute dsm">${n0?n0+" selected":ps.length+" waiting"}</span><span class="sp"></span>${n0?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n0}</button><button data-act="ibulk" data-v="snooze">Snooze ${n0}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n0}</button>`:""}</div></div>`+trustPanel()}
+    h=`<div class="ibx-prog"><div class="ibx-l1"><b>Sorting the inbox</b><span class="mute">${ps.length} left</span><span class="ibx-bar"><i style="width:${Math.round(100*done/S.ibxStart)}%"></i></span>${done?`<span class="mute dsm">${done} done</span>`:""}<span class="sp"></span><span class="ibx-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>${S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}</span></div><div class="ibx-l2"><label><input type="checkbox" data-act="iall" ${n0===ps.length?"checked":""}> Select all</label><span class="mute dsm">${n0?n0+" selected":ps.length+" waiting"}</span><span class="sp"></span>${n0?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n0}</button><button data-act="ibulk" data-v="snooze">Snooze ${n0}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n0}</button>`:""}</div></div>`+trustPanel()+photoSortPanel()}
   else if(tab==="New")S.ibxStart=0;
   if(!ps.length)return fin(h+`<p class="mute">${tab==="New"?"Inbox is clear. Captures the AI is sure about are added directly, with Undo; everything else waits here until you confirm it. It learns from what you confirm, change and dismiss. Dismiss remembers your no; Snooze brings it back later.":"Nothing here."}</p>`);
   const card=p=>{
@@ -4070,6 +4139,7 @@ function outsidePanel(){const g=S.gs,IB=window.tabulaInbound,a=IB&&g&&g.connecte
   return`<div class="panel"><h2>Capture from outside the app</h2>
   <p class="mute">${a?`Send or forward any email to <b>${esc(a)}</b>. It becomes a capture and is processed the next time the app is open. It also stays in your Gmail.`:"Connect Google above to get an address you can forward email to."}</p>
   ${a?`<div class="row"><button data-act="fwdcopy">Copy Address</button></div>`:""}
+  <p class="mute">Many photos at once: pick a month of them from your library, and keep the best one or two of each day or event, attached where they belong.</p><div class="row"><button data-act="phimport">Import from Photos…</button></div>
   <p class="mute">On an iPhone, a Shortcut puts Capture in the Share sheet, Control Center, the Lock Screen and the Action button. iPhone doesn't give apps added to the Home Screen a long-press menu or a place in the Share sheet. <a href="${SHORTCUT_GUIDE}" target="_blank" rel="noopener">How to set up the Shortcut</a></p></div>`}
 function ignPanel(){const L=Object.entries(S.ign.people).sort((a,b)=>b[1].at-a[1].at),hid=S.people.filter(p=>p.ignored),LI=Object.entries(S.ign.items),LO=Object.entries(S.ign.orgs),LW=Object.entries(S.ign.words||{});
   return`<details class="panel phpanel" data-ign="1"${ignOpen()?" open":""}><summary><span class="phh">Not tracked <span class="c">${L.length+LI.length+LO.length+LW.length}</span></span><span class="sp"></span><span class="mute" aria-hidden="true">${ic("chevd")}</span></summary><p class="mute">People, organizations, tasks and events you chose not to track. The app keeps only their name so it stops suggesting them. Restore one and they can be suggested again.</p>${L.length?L.map(([k,v])=>`<div class="row"><span>${esc(v.name)}</span><span class="mute dsm">${esc(shortDate(ymd(new Date(v.at))))}</span><span class="sp"></span><button data-act="unign" data-k="${esc(k)}">Restore</button></div>`).join(""):`<p class="mute">Nothing yet. Use "Don't track" on a suggested person in the Inbox, or in people review.</p>`}${LO.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">organization</span></span><span class="sp"></span><button data-act="unigno" data-k="${esc(k)}">Restore</button></div>`).join("")}${LW.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">not a name</span></span><span class="sp"></span><button data-act="unignw" data-k="${esc(k)}">Restore</button></div>`).join("")}${LI.map(([k,v])=>`<div class="row"><span>${esc(v.name)} <span class="mute dsm">${esc(v.kind)}</span></span><span class="sp"></span><button data-act="unigni" data-k="${esc(k)}">Restore</button></div>`).join("")}${hid.length?`<p class="mute dsm">${hid.length} saved person record${hid.length>1?"s are":" is"} hidden from lists: ${esc(hid.map(x=>x.name).join(", "))}. Restoring unhides them.</p>`:""}</details>`}
@@ -4878,6 +4948,8 @@ document.addEventListener("click",async e=>{
     case"swnew":{const t=(g("sw_t").value||"").trim();if(!t){toast("Give the sweep a name.");break}const f={kind:g("sw_k").value};const a=+g("sw_a").value;if(a)f.olderDays=a;if(g("sw_p").checked)f.noPeople=true;if(g("sw_c").checked)f.noColl=true;S.maint.custom.push({id:"u"+Date.now().toString(36),title:t,why:"A sweep you set up.",filter:f});registerCustomSweeps();await saveMaint();render();break}
     case"gundo":undoGAuto(el.dataset.id);break;
     case"glook":openGLook(el.dataset.id);break;
+    case"phsort":{photoReview(photosToSort().map(phEntry),false);break}
+    case"phimport":{importFromPhotos();break}
     case"fwdcopy":{const a=window.tabulaInbound&&S.gs?window.tabulaInbound.captureAddress(S.gs.email):"";try{await navigator.clipboard.writeText(a);toast("Copied "+a+".")}catch(e){toast("Couldn't copy. The address is "+a+".",8000)}break}
     case"gconnect":{try{await window.tabulaGoogle.connect()}catch(e){toast("Couldn't start Google sign-in.")}break}
     case"gdisc":{if(await ask("Disconnect Google? Nothing in Second Thoughts changes.","Disconnect")){try{await window.tabulaGoogle.disconnect();S.gs={connected:false};render()}catch(e){toast("Couldn't disconnect.")}}break}

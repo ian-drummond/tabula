@@ -89,7 +89,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Capture from outside the app arrives three ways, all as captures: the `capture-in` function (iPhone Shortcut, token), mail to the
   owner's Gmail plus address (`pullForwarded`), and `/?capture` links (manifest shortcut and share target, `launchCapture`). Parsing
   lives in `src/inbound.ts` (`window.tabulaInbound`). iPhone has no long-press menu or Share sheet for Home Screen web apps; don't
-  build for them there. Photos from `capture-in` arrive as images with `place: "ask"` and are placed only through `placePhotos`.
+  build for them there. Photos from `capture-in` arrive as images with `place: "ask"` and are placed only through `placePhotos`; an import
+  (`imp`) is sorted only through `photoReview`, whose grouping and picks live in `src/photoPick.ts`.
 - Every new image keeps `taken` (and `lat`/`lng`) from its EXIF, read with `readExif` (`src/exif.ts`) before shrinking. Place a photo
   on a day with `photoDay`, never by `at` alone.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
