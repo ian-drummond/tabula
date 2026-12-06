@@ -2,6 +2,30 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Built 2026-12-06, newest (owner: "the processing should always be looking for any kind of updates from notes to any kind
+  of object in the data"):** processing a capture or note now also finds **updates to records already in the app**: a person's new
+  job or title (the old one gets an end date), leaving a job, a new email, phone, address, name (the old name is kept as "also
+  appears as") or preferred name, news worth keeping (a dated line in their notes); an organization's new name (people's rows
+  follow), type or news; a task that is done, no longer needed or due another day, or news on it; news on an event. The reader gets
+  the open tasks list (ids) beside the events, and `src/updates.ts` (tested) checks what it returns, drops anything that changes
+  nothing, and words it. Each becomes a proposal (`kind: "upd"`): on the From your note card under **Updates to what you have**
+  (✕ Skip / ✓ Update it, Undo, included in Accept All and Undo All) and in the Inbox under Suggested changes (Confirm with Undo,
+  Dismiss). The daily background reading of notes finds them too and files them in the Inbox ("Found in a note …"). Every Yes and
+  No goes into `aiLessons`, so later readings suggest less of what the owner turns down; a No is never suggested again.
+  Relationships, births, deaths and where someone lives stay in Family and life; an event moving stays a move. Also fixed: a capture
+  that held only relationships or life facts (no tasks or events) was treated as empty when processed again. Checked in demo mode
+  on an emulated iPhone 13 and at 1280×900: a capture giving a new job, a new email and a done task, Accept All, Undo All; background
+  updates in the Inbox, Confirm with Undo, Dismiss teaching the lessons, no repeat; a job change at a second organization, an org
+  rename and a note line, each undone. Not checked: the real AI's readings (demo has a stand-in), Safari.
+- **Built 2026-12-06, newest (owner: "birthdays, anniversaries, any kind of memorial date… key dates better part of person records"):**
+  Today has a **Key dates** block after Events: birthdays (from Born), wedding anniversaries (a current spouse or partner tie's
+  Married date, one line for the couple), anniversaries of a death, and each person's own **Key Dates** (a new section in a person's
+  Edit: label with suggestions, calendar picker). A day looks two weeks ahead, a week shows its days; "Today" in the accent, other days
+  grey; "turns 12", "14 years"; hidden when empty; month-only dates show as "This month". The picker for Born and key dates has
+  **Year Unknown**, stored as `--MM-DD`, and the AI's readings of notes can return a birthday that way (merged into a stored year).
+  The person page lists their key dates. Assistant: `upcoming_key_dates`, `set_key_date`; `get_person` includes key dates. Logic in
+  `src/keyDates.ts` (tested). Checked in demo mode at 1440×1000 and an emulated iPhone 13: the block, clicking a name, adding a
+  no-year Memorial and a no-year birthday and saving. Not checked: Safari, real data, the real AI returning `--MM-DD`.
 - **Built 2026-12-06, newest (roadmap Phase 4, owner: "You can start on the off-line"):** the app now **works offline**. Every
   collection it loads is kept on the device (IndexedDB, per account, removed on sign-out); with no connection, or one that doesn't
   answer in 8 seconds, it opens that copy. Saves and deletes made offline wait in an outbox on the device and are sent when the

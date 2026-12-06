@@ -99,14 +99,14 @@ function seed(): Record<string, Data[]> {
       { id: "n2", kind: "note", text: "A quiet morning walk", detail: "Walked to the pond before anyone was up. I want more mornings like this.", date: day(-1), sphere: P, people: [], events: [], colls: [], created: now, journal: true },
     ],
     people: [
-      { id: "p1", name: "Sam Rivera", first: "Sam", last: "Rivera", rel: "friend", area: "Friends", orgs: [{ id: "po2", org: null, name: "Northshore Library", rel: "Employee", role: "Librarian", start: "2019", end: "2023-08-31", notes: "" }] },
+      { id: "p1", name: "Sam Rivera", first: "Sam", last: "Rivera", rel: "friend", area: "Friends", born: "--" + day(3).slice(5) /* a birthday with no year (src/keyDates.ts) */, orgs: [{ id: "po2", org: null, name: "Northshore Library", rel: "Employee", role: "Librarian", start: "2019", end: "2023-08-31", notes: "" }] },
       { id: "p2", name: "Priya Shah", first: "Priya", last: "Shah", rel: "colleague", place: "Wenham", company: "Gordon College", org: "o1", area: "Gordon College", orgs: [{ id: "po1", org: "o1", name: "Gordon College", rel: "Employee", role: "Professor", start: "2015", end: "", notes: "" }] },
       { id: "p3", name: "Jordan Lee", first: "Jordan", last: "Lee", ignored: true },
       { id: "p4", name: "Nora Hale", first: "Nora", last: "Hale", rels: ["Child"], context: "daughter", area: "Family", born: "2014-03-22" },
       // family and relationships (src/ties.ts): enough for each suggestion rule to show once
       { id: "p5", name: "Kate Hale", first: "Kate", last: "Hale", rels: ["Spouse"], area: "Family", born: "1981-08-03", bio: "Nurse at Beverly Hospital. Sings in the Asbury Grove choir." },
       { id: "p6", name: "Theo Hale", first: "Theo", last: "Hale", rels: ["Child"], area: "Family", born: "2017-05" },
-      { id: "p7", name: "Dan Moss", first: "Dan", last: "Moss", rel: "friend", area: "Friends" },
+      { id: "p7", name: "Dan Moss", first: "Dan", last: "Moss", rel: "friend", area: "Friends", dates: [{ id: "kd1", label: "Name day", date: "--" + day(0).slice(5) }] },
       { id: "p8", name: "Lisa Moss", first: "Lisa", last: "Moss", rel: "friend", area: "Friends" },
       { id: "p9", name: "Raj Shah", first: "Raj", last: "Shah", rel: "neighbor", area: "Friends", place: "Wenham" },
       { id: "p10", name: "Ellen Rivera", first: "Ellen", last: "Rivera", area: "Friends" },
@@ -118,7 +118,7 @@ function seed(): Record<string, Data[]> {
     ],
     ties: [
       { id: "ti1", a: "p7", b: "p8", type: "spouse", start: "2009-06" }, // a note can tell the app they divorced
-      { id: "ti2", a: "p1", b: "p10", type: "spouse", start: "2012" },
+      { id: "ti2", a: "p1", b: "p10", type: "spouse", start: "2012-" + day(9).slice(5) /* a wedding anniversary on Today */ },
       { id: "ti3", a: "p11", b: "p5", type: "parent" },
       { id: "ti4", a: "p12", b: "p5", type: "parent" },
       { id: "ti5", a: "p11", b: "p12", type: "spouse", start: "1968" },
@@ -278,6 +278,20 @@ export function installDemo() {
           const mv = text.match(/moved (?:back )?to ([A-Z][a-z]+)/);
           if (mv) out.facts = [{ name: m[1], born: "", died: "", lives: mv[1] }];
         }
+        /* updates to records the owner has (src/updates.ts): a new job, a new email, a task that's done */
+        const ups: Data[] = [];
+        const job = text.match(/\b([A-Z][a-z]+ [A-Z][a-z]+) (?:started|is starting|now works|got a job) (?:at|with) ([A-Z][\w&]*(?: [A-Z][\w&]*)*)(?: as (?:a |an |the )?([a-z][a-z ]*[a-z]))?/);
+        if (job) ups.push({ target: "person", ref: job[1], field: "job", value: job[2], role: job[3] ? job[3].replace(/\b\w/g, (c) => c.toUpperCase()) : "", quote: job[0], confidence: 0.85 });
+        const em = text.match(/\b([A-Z][a-z]+(?: [A-Z][a-z]+)?)[’']s new email is (\S+@\S+?)[.,]?(?:\s|$)/);
+        if (em) ups.push({ target: "person", ref: em[1].includes(" ") ? em[1] : ({ Sam: "Sam Rivera", Priya: "Priya Shah", Kate: "Kate Hale" } as Record<string, string>)[em[1]] || em[1], field: "email", value: em[2], quote: em[0], confidence: 0.9 });
+        if (/\b(came|fixed|finished|took care of)\b/i.test(text)) {
+          const tasks = (prompt.split("Open tasks (id|due|title):\n")[1] || "").split("\nExisting tags")[0].split("\n").filter((l) => l.includes("|"));
+          for (const l of tasks) {
+            const [id, , title] = l.split("|");
+            if ((title.toLowerCase().match(/[a-z]{6,}/g) || []).some((w) => text.toLowerCase().includes(w))) { ups.push({ target: "task", ref: id, field: "done", quote: text.slice(0, 60), confidence: 0.8 }); break; }
+          }
+        }
+        if (ups.length) { out.updates = ups; if (!/\b(need to|have to|must|should|remember to)\b/i.test(text)) out.outputs = []; }
         return out;
       }
       return null;
