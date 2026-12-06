@@ -133,6 +133,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Whether someone is family comes only from `TI.familyTiers` (people, ties, today): never test `rels` for family words yourself. A
   person's `fam` (immediate, extended, none) is the owner's override. Dates in edit mode use `odInput` (the calendar picker), never a
   bare date, month or number input.
+- The day reviews (Start the Day `#morning`, Close the Day `#evening`) work out what to show and ask only in `src/morning.ts`
+  (`window.tabulaMorning`, `MR` in `app.js`); `pageMorning` draws it. Their state is `meta/morning`; which sections show is the synced
+  `bj_review`, where reflection prompts show `bj_reflect`. New to bring in always shows. A notification opens them with
+  `/?open=morning-review` or `/?open=close-the-day`.
 - A change that text says about a record the owner already has (a new job, email or name, a task done or due another day, news) is
   an update: the AI returns it in `updates`, checked and worded only by `src/updates.ts` (`window.tabulaUpdates`, `TU` in `app.js`),
   filed by `fileUpdates` as an `upd` proposal and applied by `applyUpd` (with `undoUpd`). Never change a record from text without a

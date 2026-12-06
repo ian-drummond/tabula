@@ -411,10 +411,10 @@ export const COMMANDS: Command[] = [
   /* ---------- navigate ---------- */
   {
     id: "open_page", title: "Open a page", kind: "navigate",
-    description: "Show a page: today, a day (date), tasks, inbox, notes, people, events, collections, more, or an item or person by id.",
-    input: { type: "object", properties: { page: str("Which page.", { enum: ["today", "day", "tasks", "inbox", "notes", "people", "events", "collections", "more", "item", "person", "week", "month"] }), date: str(DATE), id: str("Item or person id.") }, required: ["page"] },
+    description: "Show a page: today, start the day (the morning review), a day (date), tasks, inbox, notes, people, events, collections, more, or an item or person by id.",
+    input: { type: "object", properties: { page: str("Which page.", { enum: ["today", "morning", "day", "tasks", "inbox", "notes", "people", "events", "collections", "more", "item", "person", "week", "month"] }), date: str(DATE), id: str("Item or person id.") }, required: ["page"] },
     async run(a, app) {
-      const h: Record<string, string> = { today: "day:" + app.today(), day: "day:" + (a.date || app.today()), tasks: "list:tasks", inbox: "review", notes: "list:notes", people: "people", events: "events", collections: "colls", more: "more", item: "item:" + a.id, person: "person:" + a.id, week: "list:week", month: "month:" + String(a.date || app.today()).slice(0, 7) };
+      const h: Record<string, string> = { today: "day:" + app.today(), morning: "morning", day: "day:" + (a.date || app.today()), tasks: "list:tasks", inbox: "review", notes: "list:notes", people: "people", events: "events", collections: "colls", more: "more", item: "item:" + a.id, person: "person:" + a.id, week: "list:week", month: "month:" + String(a.date || app.today()).slice(0, 7) };
       location.hash = h[a.page] || "";
       return { summary: "Opened " + a.page };
     },
