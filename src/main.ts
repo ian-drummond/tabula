@@ -39,6 +39,7 @@ import * as sensitive from "./sensitive";
 import * as calMatch from "./calMatch";
 import * as doneTasks from "./doneTasks";
 import * as personDupes from "./personDupes";
+import * as keyDates from "./keyDates";
 import { installGestures } from "./gestures";
 import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 
@@ -86,6 +87,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaCalMatch: unknown }).tabulaCalMatch = calMatch;
 // relationships between people, households and the suggestions that fill them in (src/ties.ts)
 (window as unknown as { tabulaTies: unknown }).tabulaTies = ties;
+// birthdays, anniversaries and other key dates on people, and the upcoming ones Today shows (src/keyDates.ts)
+(window as unknown as { tabulaKeyDates: unknown }).tabulaKeyDates = keyDates;
 
 // sheets close by dragging down, the left edge goes back, Today, Month and Year swipe (src/gestures.ts)
 installGestures();

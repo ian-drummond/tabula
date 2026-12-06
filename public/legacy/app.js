@@ -264,7 +264,7 @@ async function mergePeople(fromId,toId,o){
   const from=S.people.find(p=>p.id===fromId),to=S.people.find(p=>p.id===toId);if(!from||!to||from===to)return;
   for(const it of S.items.filter(i=>(i.people||[]).includes(fromId))){it.people=[...new Set(it.people.map(x=>x===fromId?toId:x))];it.updated=Date.now();await save("items",it)}
   to.akas=[...new Set([...(to.akas||[]),from.name,...(from.akas||[])])];to.edited=true;
-  for(const f of["email","phone","company","org","orgRel","role","rel","rels","context","nick","photo","photoImg","born","died","bio","place","address","orgs","ptype"])if((!to[f]||(Array.isArray(to[f])&&!to[f].length))&&from[f])to[f]=from[f];
+  for(const f of["email","phone","company","org","orgRel","role","rel","rels","context","nick","photo","photoImg","born","died","bio","place","address","orgs","ptype","dates"])if((!to[f]||(Array.isArray(to[f])&&!to[f].length))&&from[f])to[f]=from[f];
   /* relationships and the household move to the one kept; a tie that would join them to themselves, or repeat one, goes */
   for(const t of tiesAll().filter(t=>TI.touches(t,fromId))){t.a=t.a===fromId?toId:t.a;t.b=t.b===fromId?toId:t.b;
     if(t.a===t.b||tiesAll().some(u=>u!==t&&u.type===t.type&&((u.a===t.a&&u.b===t.b)||(u.a===t.b&&u.b===t.a))))await tieDrop(t.id);else await tieSave(t)}
@@ -3498,9 +3498,10 @@ function syncCurrentOrg(p){const cur=(p.orgs||[]).filter(e=>!e.end).sort((a,b)=>
 function reconcileCurrent(p){const L=p.orgs=p.orgs||[];let cur=L.find(o=>!o.end);
   if(p.company){if(!cur){cur={id:uid("po"),start:"",end:"",notes:""};L.push(cur)}cur.org=p.org||null;cur.name=p.company;cur.role=p.role||""}
   else if(cur&&!cur.start&&!cur.notes)L.splice(L.indexOf(cur),1)}
-const fmtOD=v=>/^\d{4}$/.test(v||"")?v:/^\d{4}-\d\d$/.test(v||"")?new Date(v+"-15T12:00:00").toLocaleDateString("en-US",{month:"short",year:"numeric"}):/^\d{4}-\d\d-\d\d$/.test(v||"")?new Date(v+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"";
+/* a date holds only what is known: 1985, 1985-03, 1985-03-22, or --03-22 (a month and day with no year, src/keyDates.ts) */
+const fmtOD=v=>/^--\d\d-\d\d$/.test(v||"")?KD.fmtKey(v):/^\d{4}$/.test(v||"")?v:/^\d{4}-\d\d$/.test(v||"")?new Date(v+"-15T12:00:00").toLocaleDateString("en-US",{month:"short",year:"numeric"}):/^\d{4}-\d\d-\d\d$/.test(v||"")?new Date(v+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}):"";
 const orgRange=e=>{const a=fmtOD(e.start),b=fmtOD(e.end);return a||b?(a||"?")+" – "+(b||"present"):""};
-const validOD=v=>/^\d{4}(-\d\d(-\d\d)?)?$/.test(v||"")?v:"";
+const validOD=v=>/^\d{4}(-\d\d(-\d\d)?)?$/.test(v||"")||/^--\d\d-\d\d$/.test(v||"")?v:"";
 function orgHist(x){return orgsOf(x).slice().sort((a,b)=>String(b.start||"9999").localeCompare(String(a.start||"9999"))).map(e=>{const nm=e.org&&S.orgs.some(o=>o.id===e.org)?`<a class="tl" data-go="org:${esc(e.org)}">${esc(e.name)}</a>`:esc(e.name);const r=orgRange(e);
   return`<div>${nm}${e.rel?" · "+esc(e.rel):""}${e.role?" · "+esc(e.role):""}${r?` <span class="mute dsm">${esc(r)}</span>`:""}${e.notes?`<div class="mute dsm">${esc(e.notes)}</div>`:""}</div>`}).join("")}
 async function migratePeopleNames(){const todo=S.people.filter(p=>p.kind!=="group"&&(p.first===undefined||(p.company&&p.orgs===undefined)));if(!todo.length)return;
@@ -3515,6 +3516,7 @@ function personLine(p){return[(p.role&&p.company?p.role+", "+p.company:p.company
    own relationship to someone stays on the person (`rels`). Suggestions come from rules (TI.suggest) and from the AI reading notes
    and captures; nothing is linked until the owner says so, and every change has Undo. */
 const TI=window.tabulaTies;
+const KD=window.tabulaKeyDates;
 const tiesAll=()=>S.ties||[];
 const hhAll=()=>S.households||[];
 const pAny=id=>S.people.find(x=>x.id===id)||(S.arch_people||[]).find(x=>x.id===id);
@@ -4130,14 +4132,23 @@ function openPlanSettings(){const w=workHours();
     <p class="mute dsm">Today compares the free time between your events inside these hours with the time your tasks need, once tasks have durations.</p><div class="row"><span class="sp"></span><button class="pri" id="pl_ok">Done</button></div>`);
   const put=()=>{const s=g("pl_s").value,e=g("pl_e").value;if(!s||!e||e<=s){toast("The working day must end after it starts.");return false}S.maint.workStart=s;S.maint.workEnd=e;saveMaint();return true};
   g("pl_s").onchange=g("pl_e").onchange=put;g("pl_ok").onclick=()=>{if(put()){closeModal();paintContent()}}}
-const DASH_BLOCKS={attention:"Needs your attention",events:"Events",tasks:"Tasks",notes:"Notes & ideas",review:"Needs review",summary:"Day summary",collections:"Collections"};
-const DASH_DEF=[{id:"attention",on:true,w:2},{id:"events",on:true,w:1},{id:"tasks",on:true,w:1},{id:"notes",on:true,w:2},{id:"review",on:false,w:1},{id:"summary",on:false,w:1},{id:"collections",on:false,w:1}];
+const DASH_BLOCKS={attention:"Needs your attention",events:"Events",dates:"Key dates",tasks:"Tasks",notes:"Notes & ideas",review:"Needs review",summary:"Day summary",collections:"Collections"};
+const DASH_DEF=[{id:"attention",on:true,w:2},{id:"events",on:true,w:1},{id:"dates",on:true,w:1},{id:"tasks",on:true,w:1},{id:"notes",on:true,w:2},{id:"review",on:false,w:1},{id:"summary",on:false,w:1},{id:"collections",on:false,w:1}];
 function dash(){if(S._dash)return S._dash;let d=null;try{d=JSON.parse(localStorage.getItem("bj_dash")||"null")}catch(e){}
   const ids=Object.keys(DASH_BLOCKS),b=(d&&Array.isArray(d.blocks)?d.blocks:[]).filter(x=>ids.includes(x.id)).map(x=>({id:x.id,on:!!x.on,w:x.w===2?2:1,min:!!x.min}));
-  DASH_DEF.forEach(x=>{if(!b.some(y=>y.id===x.id)){if(x.id==="attention")b.unshift({...x,min:false});else b.push({...x,min:false})}});
+  DASH_DEF.forEach(x=>{if(!b.some(y=>y.id===x.id)){if(x.id==="attention")b.unshift({...x,min:false});
+    else if(x.id==="dates"){const i=b.findIndex(y=>y.id==="events");b.splice(i<0?b.length:i+1,0,{...x,min:false})}/* a block added later goes where it belongs */
+    else b.push({...x,min:false})}});
   S._dash={blocks:b,small:!!(d&&d.small),more:!!(d&&d.more)};if(S._dash.more)S.detailMode="all";return S._dash}
 function saveDash(){PREF.set("bj_dash",JSON.stringify(S._dash));paintTop();paintContent()}
 function moveSec(a,b){const L=dash().blocks,from=L.findIndex(x=>x.id===a),to=L.findIndex(x=>x.id===b);if(from<0||to<0||from===to)return;const[x]=L.splice(from,1);L.splice(to,0,x);saveDash()}
+/* Key dates on Today: birthdays, anniversaries, deaths and people's own dates (src/keyDates.ts). A day looks two weeks ahead;
+   a week or month shows its own days. The block hides when nothing falls in that window. */
+function keyDatesIn(days){if(!days||!days.length)return[];const from=days[0],n=S.range==="day"?14:KD.daysBetween(from,days[days.length-1])+1;
+  return KD.upcoming(S.people,tiesAll(),from,n)}
+function kdRow(u){const t=today(),d=u.on?KD.daysBetween(t,u.on):1,when=u.on?(d===0?"Today":d===1?"Tomorrow":d===-1?"Yesterday":KD.whenText({on:u.on,inDays:9})):"This month";
+  const who=u.who.map(id=>{const p=pAny(id);return p?`<a class="kdn" href="#person:${esc(id)}">${esc(dispName(p))}</a>`:""}).filter(Boolean).join(" and "),y=KD.yearsText(u);
+  return`<div class="it kdr"><span class="kdw${d===0?" now":""}">${esc(when)}</span><div class="mid"><div class="ttl">${who}</div><div class="mute dsm">${esc(u.label)}${y?" · "+esc(y):""}</div></div></div>`}
 /* "Needs your attention" tiles for Today (rules in src/attention.ts) */
 function attnTiles(){
   const td=today(),now=Date.now(),open=V().filter(isOpen),seen=inboxSeenAt(),inb=inboxNew();
@@ -4156,7 +4167,9 @@ function layoutBlocks(c){
   let nh="";if(notes.length){bySphere(notes).forEach((arr,s)=>{if(arr.length)nh+=`<div class="sub">${sphLabel(s)} · ${arr.length}</div>`+arr.map(i=>itemRow(i,{showDate:S.range!=="day"})).join("")})}
   const box=(n,l)=>`<div class="msb"><b>${n}</b><span>${l}</span></div>`;
   const atnT=S.range==="day"?attnTiles():[];
+  const kdl=keyDatesIn(days);
   const panel={
+   dates:()=>`<div class="panel">${head("dates","Key dates",kdl.length)}${kdl.map(kdRow).join("")}</div>`,
    attention:()=>`<div class="panel">${head("attention","Needs your attention",atnT.length)}<div class="atns">${atnT.map(x=>`<button class="atn${x.tone?" "+x.tone:""}" data-go="${esc(x.go)}"><span class="atn-n">${x.count!=null?x.count:"·"}</span><span class="atn-t"><b>${esc(x.title)}</b><span class="mute">${esc(x.detail)}</span></span></button>`).join("")}</div></div>`,
    events:()=>`<div class="panel">${head("events","Events",evs.length+(evs.length!==evsAll.length?" of "+evsAll.length:""),addBtn("event"))}${evfBar(evsAll)}${addRow("event","e.g. Lunch with Chris tomorrow at noon")}${evHtml}</div>`,
    tasks:()=>`<div class="panel">${head("tasks","Tasks",tasks.length+(done.length?" · "+done.length+" done":""),`${S.range==="day"?prioChip(S.date):""}${addBtn("task")}`,`<button data-act="tsort" role="menuitem">${S.tsortOpen?"Hide Group and Sort":"Group and Sort…"}</button><button data-go="list:tasks" role="menuitem">All Tasks</button>`)}${S.tsortOpen?`<div class="tsortbar">${ctl}</div>`:""}${addRow("task","e.g. Send the Hackett follow-up by Friday")}${S.range==="day"?capNote(evsAll,tasks):""}${taskGroups(doneMode()==="hide"?tasks:[...tasks,...done],days,S.range)}</div>`,
@@ -4168,8 +4181,8 @@ function layoutBlocks(c){
      return`<div class="panel">${head("review","Needs review",att.length+cats.length,`<button class="lnk" data-act="setup" data-d="${S.date}">Review Today</button>`)}${att.map(arow).join("")}${cats.map(revRow).join("")||(att.length?"":`<p class="mute">Nothing needs you right now.</p>`)}</div>`},
    collections:()=>{const cs=S.colls.slice().sort((a,b)=>cntFor("coll",b.id)-cntFor("coll",a.id)||a.name.localeCompare(b.name)).slice(0,10);
      return`<div class="panel">${head("collections","Collections",S.colls.length,`<button class="lnk" data-go="colls">All Collections</button>`)}${cs.map(co=>{const its=V().filter(i=>(i.colls||[]).includes(co.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),l=its[0];return`<div class="it"><div class="mid"><div class="ttl"><span data-go="coll:${esc(co.id)}" style="cursor:pointer">${collEmoji(co.id)?esc(collEmoji(co.id))+" ":""}${esc(co.name)}</span> <span class="mute dsm">${its.length}</span></div>${l?`<div class="mute dsm">Latest: ${esc(shortOf(l).slice(0,70))} · ${esc(shortDate(l.date))}</div>`:""}</div></div>`}).join("")||`<p class="mute">No collections yet.</p>`}</div>`}};
-  const on=D.blocks.filter(b=>b.on&&(b.id!=="attention"||atnT.length)),vis=on.filter(b=>!b.min),tray=on.filter(b=>b.min);
-  const cnt={attention:atnT.length,events:evs.length,tasks:tasks.length,notes:notes.length,review:"",summary:"",collections:S.colls.length};
+  const on=D.blocks.filter(b=>b.on&&(b.id!=="attention"||atnT.length)&&(b.id!=="dates"||kdl.length)),vis=on.filter(b=>!b.min),tray=on.filter(b=>b.min);
+  const cnt={attention:atnT.length,events:evs.length,dates:kdl.length,tasks:tasks.length,notes:notes.length,review:"",summary:"",collections:S.colls.length};
   return`<div class="cols2 daysecs">${vis.map(b=>`<div class="sec${(b.w===2||(b.id==="events"&&wideEv)||(b.id==="tasks"&&wideTk))?" full":""}" data-sec="${b.id}">${panel[b.id]()}</div>`).join("")}</div>${tray.length?`<div class="daytray"><span class="mute dsm">Minimized</span>${tray.map(b=>`<button class="pillb" data-act="blkmin" data-id="${b.id}" title="Show ${esc(DASH_BLOCKS[b.id])}">${esc(DASH_BLOCKS[b.id])}${cnt[b.id]!==""?" "+cnt[b.id]:""}</button>`).join("")}</div>`:""}`}
 (function(){let drag=null;
   document.addEventListener("dragstart",e=>{const g=e.target.closest&&e.target.closest(".grip");if(!g)return;drag=g.dataset.sec;e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",drag)}catch(x){}});
@@ -4278,9 +4291,9 @@ function personList(){
   return h+arr.map(card).join("")+tail;
 }
 function personHead(x){
-  const fl=[["How I know them",x.context],["Type",ptList(x).join(", ")],["Relationship",relList(x).join(", ")],["Family",{immediate:"Immediate family",extended:"Extended family"}[TI.familyTiers(S.people,tiesAll(),today()).get(x.id)]||""],[x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,"")],["Biography",x.bio&&x.bio.length>280&&!(S.bioOpen||{})[x.id]?x.bio.slice(0,260).replace(/\s+\S*$/,"")+"…":x.bio],["Organizations",orgHist(x)],["Lives in",personHome(x)],["Address",hhOfP(x.id)?"":x.address],["Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:""],["Phone",x.phone]];
+  const fl=[["How I know them",x.context],["Type",ptList(x).join(", ")],["Relationship",relList(x).join(", ")],["Family",{immediate:"Immediate family",extended:"Extended family"}[TI.familyTiers(S.people,tiesAll(),today()).get(x.id)]||""],[x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,"")],["Key dates",(x.dates||[]).filter(r=>KD.isKeyOD(r.date)).map(r=>`<div>${esc(r.label||"Key date")} <span class="mute">${esc(KD.fmtKey(r.date))}</span></div>`).join("")],["Biography",x.bio&&x.bio.length>280&&!(S.bioOpen||{})[x.id]?x.bio.slice(0,260).replace(/\s+\S*$/,"")+"…":x.bio],["Organizations",orgHist(x)],["Lives in",personHome(x)],["Address",hhOfP(x.id)?"":x.address],["Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:""],["Phone",x.phone]];
   return`<div class="row" style="align-items:center"><span data-act="cropphoto" data-id="${esc(x.id)}" title="Click to crop or zoom" style="cursor:pointer">${pav(x,1)}</span><div style="flex:1"><b class="t-head" >${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div></div><button data-act="editent">Edit</button></div>
-  <div class="panel"><div class="pf">${fl.filter(f=>f[1]).map(([l,v])=>`<span class="mute">${l}</span><span${l==="Biography"?' class="pbio"':""}>${l==="Email"||l==="Organizations"||l==="Lives in"?v:esc(v)}${l==="Biography"&&x.bio.length>280?` <button class="lnk" data-act="biomore" data-id="${esc(x.id)}">${(S.bioOpen||{})[x.id]?"Less":"More"}</button>`:""}</span>`).join("")}${(x.links||[]).length?`<span class="mute">Links</span><span>${x.links.map(l=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(linkLabel(l))}</a>`).join(" · ")}</span>`:""}${(x.akas||[]).length?`<span class="mute">Also appears as</span><span>${esc(x.akas.join(", "))}</span>`:""}<span class="mute">Tags</span><span>${personTagsRow(x)}</span></div></div>`+personFamily(x);
+  <div class="panel"><div class="pf">${fl.filter(f=>f[1]).map(([l,v])=>`<span class="mute">${l}</span><span${l==="Biography"?' class="pbio"':""}>${l==="Email"||l==="Organizations"||l==="Lives in"||l==="Key dates"?v:esc(v)}${l==="Biography"&&x.bio.length>280?` <button class="lnk" data-act="biomore" data-id="${esc(x.id)}">${(S.bioOpen||{})[x.id]?"Less":"More"}</button>`:""}</span>`).join("")}${(x.links||[]).length?`<span class="mute">Links</span><span>${x.links.map(l=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(linkLabel(l))}</a>`).join(" · ")}</span>`:""}${(x.akas||[]).length?`<span class="mute">Also appears as</span><span>${esc(x.akas.join(", "))}</span>`:""}<span class="mute">Tags</span><span>${personTagsRow(x)}</span></div></div>`+personFamily(x);
 }
 function pageEntity(kind){
   if(kind==='event')return pageEvent();
@@ -5330,9 +5343,12 @@ document.addEventListener("click",async e=>{
     case"edorgrm":edSync();S.ed.d.orgs.splice(+el.dataset.i,1);paintContent();break;
     case"edtieadd":edSync();S.ed.d.ties.push({id:"",other:"",role:"Spouse",start:"",end:"",endWhy:"",sp:"year",ep:"year"});paintContent();{const r=[...document.querySelectorAll("#edform .edtie")].pop();if(r)r.querySelector("input").focus()}break;
     case"edtierm":edSync();S.ed.d.ties.splice(+el.dataset.i,1);paintContent();break;
+    case"edkdadd":edSync();(S.ed.d.dates=S.ed.d.dates||[]).push({id:"",label:"",date:""});paintContent();{const r=[...document.querySelectorAll("#edform .edkd")].pop();if(r)r.querySelector("input").focus()}break;
+    case"edkdrm":edSync();S.ed.d.dates.splice(+el.dataset.i,1);paintContent();break;
     case"tiesug":await tieSugById(el.dataset.k,el.dataset.v);break;
     case"odp":odToggle(el.closest(".odp"));break;
-    case"odpy":odPart(el.closest(".odp"),(y,m,d)=>[y+(+el.dataset.d),m,d]);break;
+    case"odpy":odPart(el.closest(".odp"),(y,m,d)=>[y+(+el.dataset.d),m,d],true);break;
+    case"odpny":{const w=el.closest(".odp"),[,m,d]=odParts(w.querySelector("input[type=hidden]").value);odSet(w,"--"+(m?String(m).padStart(2,"0")+(d?"-"+String(d).padStart(2,"0"):""):""));break}
     case"odpm":{const k=+el.dataset.m;odPart(el.closest(".odp"),(y,m,d)=>k===m?[y,0,0]:[y,k,d]);break}
     case"odpd":{const k=+el.dataset.d;odPart(el.closest(".odp"),(y,m,d)=>k===d?[y,m,0]:[y,m,k]);break}
     case"odpclr":odSet(el.closest(".odp"),"");break;
@@ -5609,11 +5625,12 @@ function openNewEntity(kind){
    S.ed = {kind, id, d: draft values, open: optional fields the owner revealed}. The draft is read back from the form before
    every repaint (edSync), so background redraws never lose what was typed. Done saves; Cancel or Esc discards. */
 const edOn=()=>!!(S.ed&&S.view===S.ed.kind&&S.arg===S.ed.id);
-const odPrec=v=>/^\d{4}-\d\d-\d\d$/.test(v||"")?"day":/^\d{4}-\d\d$/.test(v||"")?"month":"year";
-const odVal=(v,p)=>{v=String(v||"").trim();return(p==="day"?/^\d{4}-\d\d-\d\d$/:p==="month"?/^\d{4}-\d\d$/:/^\d{4}$/).test(v)?v:""};
+const odPrec=v=>/^--/.test(v||"")?"md":/^\d{4}-\d\d-\d\d$/.test(v||"")?"day":/^\d{4}-\d\d$/.test(v||"")?"month":"year";
+const odVal=(v,p)=>{v=String(v||"").trim();return(p==="md"?/^--\d\d-\d\d$/:p==="day"?/^\d{4}-\d\d-\d\d$/:p==="month"?/^\d{4}-\d\d$/:/^\d{4}$/).test(v)?v:""};
 function startEdit(kind,id){const c=kind==="person"?"people":kind==="org"?"orgs":"colls",x=S[c].find(a=>a.id===id);if(!x)return;S.panel=null;
   const sp=splitName(x.name);
   const d=kind==="org"?{name:x.name||"",otype:x.type||"",note:x.note||""}:kind==="person"?{first:x.first!==undefined?x.first:sp.first,last:x.last!==undefined?x.last:sp.last,preferred:x.preferred||"",nick:x.nick||"",ptype:ptList(x).length?ptList(x):guessPtype(x),rels:relList(x),context:x.context||"",place:placeOfP(x),address:(hhOfP(x.id)||x).address||"",hh:(hhOfP(x.id)||{}).id||"",fam:x.fam||"",born:x.born||"",bornP:odPrec(x.born),died:x.died||"",diedP:odPrec(x.died),bio:x.bio||"",
+      dates:(x.dates||[]).map(r=>({id:r.id,label:r.label||"",date:r.date||""})),
       ties:tiesOfP(x.id).map(t=>({id:t.id,other:tnm(TI.other(t,x.id)),role:TI.roleKey(t,x.id),label:t.label||"",start:t.start||"",end:t.end||"",endWhy:t.endWhy||"",sp:odPrec(t.start),ep:odPrec(t.end)})),
       email:x.email||"",phone:x.phone||"",links:(x.links||[]).join(", "),orgs:orgsOf(x).map(e=>({...e,sp:odPrec(e.start),ep:odPrec(e.end)})),note:x.note||""}
     :{name:x.name||"",dynamic:!!x.dynamic,definition:x.definition||"",note:x.note||""};
@@ -5635,6 +5652,7 @@ function edSync(){const f=g("edform");if(!f||!S.ed)return;const d=S.ed.d;
   const nt=g("ed_note");if(nt)d.note=nt.value;if(g("ed_type"))d.ptype=ptVals("ed_type");if(g("ed_rel"))d.rels=relVals("ed_rel");
   f.querySelectorAll(".edorg").forEach(r=>{const e=(d.orgs||[])[+r.dataset.i];if(!e)return;r.querySelectorAll("[data-of]").forEach(z=>{e[z.dataset.of]=z.value})});
   f.querySelectorAll(".edtie").forEach(r=>{const e=(d.ties||[])[+r.dataset.i];if(!e)return;r.querySelectorAll("[data-tf]").forEach(z=>{e[z.dataset.tf]=z.value})});
+  f.querySelectorAll(".edkd").forEach(r=>{const e=(d.dates||[])[+r.dataset.i];if(!e)return;r.querySelectorAll("[data-kf]").forEach(z=>{e[z.dataset.kf]=z.value})});
   /* how exact a date is follows from the date itself */
   if("born" in d){d.bornP=odPrec(d.born);d.diedP=odPrec(d.died)}
   [...(d.orgs||[]),...(d.ties||[])].forEach(e=>{e.sp=odPrec(e.start);e.ep=odPrec(e.end)});
@@ -5643,28 +5661,33 @@ function edSync(){const f=g("edform");if(!f||!S.ed)return;const d=S.ed.d;
 /* a date in edit mode: a button showing it as text, which opens a small calendar. The year moves by one or ten (or is typed),
    and a month and a day are optional, so a date holds only as much as is known: 1985, Mar 1985 or Mar 22, 1985 (owner,
    2026-12-06). The value lives in a hidden input; how exact it is follows from the value (edSync). */
-function odInput(w,v){v=validOD(String(v||""));const lab=w==="start"?"Start":w==="end"?"End":"Date";
-  return`<span class="odp" data-w="${w}"><input type="hidden" data-of="${w}" value="${esc(v)}"><button type="button" class="odb" data-act="odp" aria-label="${lab}" aria-expanded="false">${odBtn(v,w)}</button></span>`}
+function odInput(w,v,_p,ny){v=validOD(String(v||""));const lab=w==="start"?"Start":w==="end"?"End":"Date";
+  return`<span class="odp" data-w="${w}"${ny?' data-ny="1"':""}><input type="hidden" data-of="${w}" value="${esc(v)}"><button type="button" class="odb" data-act="odp" aria-label="${lab}" aria-expanded="false">${odBtn(v,w)}</button></span>`}
 const odSel=()=>"";
-const odBtn=(v,w)=>v?esc(fmtOD(v)):`<span class="mute">${w==="end"?"Now":"Add a date"}</span>`;
+const odBtn=(v,w)=>/^--\d\d-\d\d$/.test(v||"")?esc(fmtOD(v)):/^--/.test(v||"")?`<span class="mute">${v.length>3?ODM[+v.slice(2,4)-1]+", pick a day":"Pick a month and day"}</span>`:v?esc(fmtOD(v)):`<span class="mute">${w==="end"?"Now":"Add a date"}</span>`;
 const ODM=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-function odPanel(v,base){const[y,m,d]=(v||"").split("-").map(Number),yy=y||base,days=m?new Date(yy,m,0).getDate():0,first=m?new Date(yy,m-1,1).getDay():0;
-  const prec=!y?"Pick a year. A month and day are optional.":!m?"Just the year. Add a month if you know it.":!d?"Month and year. Add a day if you know it.":"Full date.";
-  return`<div class="odpy"><button type="button" data-act="odpy" data-d="-10" aria-label="Ten years earlier">«</button><button type="button" data-act="odpy" data-d="-1" aria-label="A year earlier">‹</button><input class="odpyi" type="number" inputmode="numeric" min="1000" max="2200" placeholder="${yy}" value="${y||""}" aria-label="Year"><button type="button" data-act="odpy" data-d="1" aria-label="A year later">›</button><button type="button" data-act="odpy" data-d="10" aria-label="Ten years later">»</button></div>
+/* the parts of a picker value as [year, month, day, no year]; "--03-22" is a month and day with the year unknown */
+const odParts=v=>{v=v||"";if(/^--/.test(v)){const[m,d]=v.slice(2).split("-").map(Number);return[0,m||0,d||0,true]}const[y,m,d]=v.split("-").map(Number);return[y||0,m||0,d||0,false]};
+function odPanel(v,base,ny){const[y,m,d,noY]=odParts(v),yy=noY?2000:y||base,days=m?new Date(yy,m,0).getDate():0,first=m&&!noY?new Date(yy,m-1,1).getDay():0;
+  const prec=noY?(!m?"No year. Pick the month and day.":!d?"Pick the day.":"Month and day, year unknown."):!y?"Pick a year. A month and day are optional.":!m?"Just the year. Add a month if you know it.":!d?"Month and year. Add a day if you know it.":"Full date.";
+  return`<div class="odpy"><button type="button" data-act="odpy" data-d="-10" aria-label="Ten years earlier">«</button><button type="button" data-act="odpy" data-d="-1" aria-label="A year earlier">‹</button><input class="odpyi" type="number" inputmode="numeric" min="1000" max="2200" placeholder="${noY?"Year":yy}" value="${y||""}" aria-label="Year"><button type="button" data-act="odpy" data-d="1" aria-label="A year later">›</button><button type="button" data-act="odpy" data-d="10" aria-label="Ten years later">»</button></div>
   <div class="odpm">${ODM.map((l,i)=>`<button type="button" class="${m===i+1?"on":""}" data-act="odpm" data-m="${i+1}" aria-pressed="${m===i+1}">${l}</button>`).join("")}</div>
-  ${m?`<div class="odpd">${["S","M","T","W","T","F","S"].map(c=>`<span class="mute">${c}</span>`).join("")}${"<span></span>".repeat(first)}${Array.from({length:days},(_,i)=>`<button type="button" class="${d===i+1?"on":""}" data-act="odpd" data-d="${i+1}" aria-pressed="${d===i+1}">${i+1}</button>`).join("")}</div>`:""}
-  <div class="odpf"><span class="mute dsm">${prec}</span><span class="sp"></span>${v?`<button type="button" class="lnk" data-act="odpclr">Clear</button>`:""}<button type="button" data-act="odpok">Done</button></div>`}
-function odSet(w,v){w.querySelector("input[type=hidden]").value=v;w.querySelector(".odb").innerHTML=odBtn(v,w.dataset.w);const p=w.querySelector(".odpp");if(p)p.innerHTML=odPanel(v,+p.dataset.base)}
+  ${m?`<div class="odpd">${noY?"":["S","M","T","W","T","F","S"].map(c=>`<span class="mute">${c}</span>`).join("")}${"<span></span>".repeat(first)}${Array.from({length:days},(_,i)=>`<button type="button" class="${d===i+1?"on":""}" data-act="odpd" data-d="${i+1}" aria-pressed="${d===i+1}">${i+1}</button>`).join("")}</div>`:""}
+  <div class="odpf"><span class="mute dsm">${prec}</span><span class="sp"></span>${ny&&!noY?`<button type="button" class="lnk" data-act="odpny">Year Unknown</button>`:""}${v?`<button type="button" class="lnk" data-act="odpclr">Clear</button>`:""}<button type="button" data-act="odpok">Done</button></div>`}
+function odSet(w,v){w.querySelector("input[type=hidden]").value=v;w.querySelector(".odb").innerHTML=odBtn(v,w.dataset.w);const p=w.querySelector(".odpp");if(p)p.innerHTML=odPanel(v,+p.dataset.base,!!w.dataset.ny)}
 function odClose(){document.querySelectorAll(".odpp").forEach(p=>{const w=p.closest(".odp");p.remove();if(w)w.querySelector(".odb").setAttribute("aria-expanded","false")})}
 function odToggle(w){const was=w.querySelector(".odpp");odClose();if(was)return;const v=w.querySelector("input[type=hidden]").value,p=document.createElement("div");
-  p.className="odpp";p.dataset.base=v?v.slice(0,4):String(new Date().getFullYear());p.innerHTML=odPanel(v,+p.dataset.base);w.appendChild(p);w.querySelector(".odb").setAttribute("aria-expanded","true");
+  p.className="odpp";p.dataset.base=/^\d{4}/.test(v)?v.slice(0,4):String(new Date().getFullYear());p.innerHTML=odPanel(v,+p.dataset.base,!!w.dataset.ny);w.appendChild(p);w.querySelector(".odb").setAttribute("aria-expanded","true");
   if(!v&&matchMedia("(pointer:fine)").matches)p.querySelector(".odpyi").focus()}
 /* change one part of the date: f gets and returns [year, month, day] (0 for a part not set) */
-function odPart(w,f){const v=w.querySelector("input[type=hidden]").value,p=w.querySelector(".odpp"),base=+(p&&p.dataset.base)||new Date().getFullYear();
-  let[y,m,d]=(v||"").split("-").map(Number);[y,m,d]=f(y||base,m||0,d||0);y=Math.max(1000,Math.min(2200,y));if(m&&d)d=Math.min(d,new Date(y,m,0).getDate());
-  if(p)p.dataset.base=y;odSet(w,String(y)+(m?"-"+String(m).padStart(2,"0")+(d?"-"+String(d).padStart(2,"0"):""):""))}
+/* a month or day pick keeps "year unknown"; a year pick (setsYear) ends it */
+function odPart(w,f,setsYear){const v=w.querySelector("input[type=hidden]").value,p=w.querySelector(".odpp"),base=+(p&&p.dataset.base)||new Date().getFullYear();
+  let[y,m,d,noY]=odParts(v);if(setsYear)noY=false;[y,m,d]=f(y||base,m,d);y=Math.max(1000,Math.min(2200,y));if(m&&d)d=Math.min(d,new Date(noY?2000:y,m,0).getDate());
+  const md=(m?"-"+String(m).padStart(2,"0")+(d?"-"+String(d).padStart(2,"0"):""):"");
+  if(noY){odSet(w,"-"+(md||"-"));return}
+  if(p)p.dataset.base=y;odSet(w,String(y)+md)}
 document.addEventListener("input",e=>{const t=e.target;if(!t.classList||!t.classList.contains("odpyi")||!/^\d{4}$/.test(t.value))return;const w=t.closest(".odp"),y=+t.value;
-  odPart(w,(_,m,d)=>[y,m,d]);const n=w.querySelector(".odpyi");if(n){n.focus();n.setSelectionRange&&n.type!=="number"&&n.setSelectionRange(4,4)}});
+  odPart(w,(_,m,d)=>[y,m,d],true);const n=w.querySelector(".odpyi");if(n){n.focus();n.setSelectionRange&&n.type!=="number"&&n.setSelectionRange(4,4)}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.querySelector(".odpp")){e.preventDefault();e.stopImmediatePropagation();const b=document.querySelector(".odpp").closest(".odp").querySelector(".odb");odClose();b.focus()}},true);
 document.addEventListener("click",e=>{if(document.querySelector(".odpp")&&e.target.closest&&!e.target.closest(".odp"))odClose()},true);
 function edOrgRow(e,i){const nk="on"+(e.id||i),nOpen=e.notes||S.ed.open[nk];
@@ -5673,12 +5696,16 @@ function edOrgRow(e,i){const nk="on"+(e.id||i),nOpen=e.notes||S.ed.open[nk];
   ${nOpen?`<textarea data-of="notes" placeholder="Notes about this role" aria-label="Notes about this role">${esc(e.notes||"")}</textarea>`:""}
   <button type="button" class="tbi edx" data-act="edorgrm" data-i="${i}" title="Remove" aria-label="Remove this organization">${ic("close")}</button></div>`}
 /* a year, month or day with its "How exact" select, as a field of the draft (Born, Died) */
-const edOD=(k,label,v,p)=>`<div class="edf"><label>${label}</label><span class="edod">${odInput("start",v,p).replace('data-of="start"',`data-ef="${k}"`).replace('aria-label="Start"',`aria-label="${label}"`)}${odSel(k+"P",p).replace(`data-of="${k}P"`,`data-ef="${k}P"`)}</span></div>`;
+const edOD=(k,label,v,p,ny)=>`<div class="edf"><label>${label}</label><span class="edod">${odInput("start",v,p,ny).replace('data-of="start"',`data-ef="${k}"`).replace('aria-label="Start"',`aria-label="${label}"`)}${odSel(k+"P",p).replace(`data-of="${k}P"`,`data-ef="${k}P"`)}</span></div>`;
 /* one relationship in edit mode: who, what they are to this person, since and until, how it ended */
 function edTieRow(e,i){const tf=s=>s.replace(/data-of=/g,"data-tf="),couple=e.role==="Spouse"||e.role==="Partner";
   return`<div class="edorg edtie" data-i="${i}"><div class="edo1"><input data-tf="other" list="tiepl" placeholder="Name" aria-label="Person" value="${esc(e.other||"")}"><select data-tf="role" data-edrep="1" aria-label="Who they are">${TI.ROLES.map(r=>`<option ${r.role===e.role?"selected":""}>${r.role}</option>`).join("")}</select>${e.role==="Other"?`<input data-tf="label" placeholder="Godparent, Mentor…" aria-label="What to call it" value="${esc(e.label||"")}">`:""}</div>
   ${/^(Child|Parent|Sibling|Grandchild|Grandparent|Relative)$/.test(e.role)&&!e.start&&!e.end?"":/* blood ties have no dates to ask for */`<div class="edo2"><span class="edod"><span class="mute">${e.role==="Spouse"?"Married":"Since"}</span>${tf(odInput("start",e.start,e.sp))}${tf(odSel("sp",e.sp))}</span><span class="edod"><span class="mute">to</span>${tf(odInput("end",e.end,e.ep))}${tf(odSel("ep",e.ep))}</span>${couple?`<span class="edod"><span class="mute">Current status</span><select data-tf="endWhy" aria-label="Current status">${tieStatusOpts(e.role,e.endWhy)}</select></span>`:""}</div>`}
   <button type="button" class="tbi edx" data-act="edtierm" data-i="${i}" title="Remove" aria-label="Remove this relationship">${ic("close")}</button></div>`}
+/* one key date in edit mode: what it is and when; the year may be unknown (src/keyDates.ts) */
+function edKdRow(e,i){const kf=s=>s.replace(/data-of=/g,"data-kf=");
+  return`<div class="edorg edkd" data-i="${i}"><div class="edo1"><input data-kf="label" list="kdlabels" placeholder="Anniversary, Memorial…" aria-label="What the date is" value="${esc(e.label||"")}"><span class="edod">${kf(odInput("date",e.date,"",1))}</span></div>
+  <button type="button" class="tbi edx" data-act="edkdrm" data-i="${i}" title="Remove" aria-label="Remove this date">${ic("close")}</button></div>`}
 function edForm(x){edSync();const{kind,d,open}=S.ed;
   const inp=(k,v,ph,type)=>`<input id="ed_${k}" data-ef="${k}"${type?` type="${type}"`:""} value="${esc(v||"")}" placeholder="${esc(ph||"")}">`;
   const fld=(k,label,v,ph,type,hint)=>`<div class="edf"><label for="ed_${k}">${label}</label>${inp(k,v,ph,type)}${hint?`<div class="edhint">${hint}</div>`:""}</div>`;
@@ -5700,11 +5727,12 @@ function edForm(x){edSync();const{kind,d,open}=S.ed;
       +(()=>{const auto=TI.familyTiers(S.people.map(p=>p.id===x.id?{...p,fam:""}:p),tiesAll(),today()).get(x.id);
         return`<div class="edf"><label for="ed_fam">Family</label><select id="ed_fam" data-ef="fam"><option value="">Automatic: ${auto?auto+" family":"not family"}</option>${[["immediate","Immediate family"],["extended","Extended family"],["none","Not family"]].map(([v,l])=>`<option value="${v}" ${d.fam===v?"selected":""}>${l}</option>`).join("")}</select><div class="edhint">Worked out from relationships. Pick one to set it yourself.</div></div>`})()
       +`<div class="edf"><label for="ed_context">How I know them</label><textarea id="ed_context" data-ef="context" placeholder="Where you met, or what you share">${esc(d.context)}</textarea></div>`
-      +(shown("born")||shown("died")?`<div class="ed2">${shown("born")?edOD("born","Born",d.born,d.bornP):""}${shown("died")?edOD("died","Died",d.died,d.diedP):""}</div>`:"")
+      +(shown("born")||shown("died")?`<div class="ed2">${shown("born")?edOD("born","Born",d.born,d.bornP,1):""}${shown("died")?edOD("died","Died",d.died,d.diedP):""}</div>`:"")
       +(shown("bio")?`<div class="edf"><label for="ed_bio">Biography</label><textarea id="ed_bio" data-ef="bio" placeholder="Who they are: family background, work, life story">${esc(d.bio)}</textarea><div class="edhint">What you know about them, apart from how you know them.</div></div>`:"")
       +(()=>{/* a date of death is rare outside family history, so it sits in a menu rather than beside Birthday (owner, 2026-12-06) */
         const a=adds(["born","Birthday"],["bio","Biography"]),m=shown("died")?"":`<details class="edmenu"><summary class="lnk" aria-label="More fields">More</summary><div class="edmenu-l"><button type="button" class="lnk" data-act="edshow" data-k="died">Add Date of Death</button></div></details>`;
         return m?(a?a.replace(/<\/div>$/,m+"</div>"):`<div class="edadd">${m}</div>`):a})());
+    h+=sec("Key Dates",`<div class="edhint">Birthdays come from Born and wedding anniversaries from a spouse's Married date. Add any other day to remember here; upcoming ones show on Today.</div>${(d.dates||[]).map(edKdRow).join("")}<div class="edadd"><button type="button" class="lnk" data-act="edkdadd">+ Add Key Date</button></div><datalist id="kdlabels">${KD.LABELS.map(l=>`<option value="${esc(l)}"></option>`).join("")}</datalist>`);
     h+=sec("Family and Relationships",`${(d.ties||[]).map(edTieRow).join("")}<div class="edadd"><button type="button" class="lnk" data-act="edtieadd">+ Add Relationship</button></div><datalist id="tiepl">${S.people.filter(p=>p.id!==x.id&&!p.ignored&&p.kind!=="group").map(p=>`<option value="${esc(dispName(p))}"></option>`).join("")}</datalist>`);
     {const hs=hhAll(),cur=hs.find(z=>z.id===d.hh),mates=cur?cur.members.filter(id=>id!==x.id).map(tfirst):[];
     h+=sec("Home",`<div class="ed2"><div class="edf"><label for="ed_hh">Household</label><select id="ed_hh" data-ef="hh" data-edrep="1"><option value="">${esc(dispFirst(x)||"They")} lives on their own</option>${hs.filter(z=>z.members.some(id=>id!==x.id)||z.id===d.hh).map(z=>`<option value="${esc(z.id)}" ${z.id===d.hh?"selected":""}>${esc(hhName(z)+(z.place?" · "+z.place:""))}</option>`).join("")}<option value="new" ${d.hh==="new"?"selected":""}>Start a Household…</option></select></div>${fld("place","Lives in",d.place,"City or area")}</div>`
@@ -5733,6 +5761,7 @@ async function edDone(){if(!S.ed)return;edSync();const{kind,id,d}=S.ed,c=kind===
       const oid=await ensureOrg(en.name);en.org=oid||null;if(oid)en.name=S.orgs.find(z=>z.id===oid).name;ents.push(en)}
     o.orgs=ents;syncCurrentOrg(o);
     Object.assign(o,{born:odVal(d.born,d.bornP),died:odVal(d.died,d.diedP),bio:String(d.bio||"").trim(),fam:d.fam||""});["born","died","bio","fam"].forEach(k=>{if(!o[k])delete o[k]});
+    o.dates=(d.dates||[]).map(r=>({id:r.id||uid("kd"),label:String(r.label||"").trim(),date:String(r.date||"")})).filter(r=>KD.isKeyOD(r.date));if(!o.dates.length)delete o.dates;
     S.ed=null;upsertLocal(c,o);await save(c,o);await edSaveHome(o,d);await edSaveTies(o,d.ties||[]);render();toast("Saved.");return}
   else{const name=String(d.name||"").trim();if(!name){toast("A collection needs a name.");return}Object.assign(o,{name,dynamic:!!d.dynamic,definition:d.definition})}
   S.ed=null;upsertLocal(c,o);await save(c,o);render();toast("Saved.")}
@@ -5866,7 +5895,7 @@ async function mineNotes(max,opt){
   const texts=src.map(x=>"SOURCE "+x.type+":"+x.id+" ["+x.ctx+"]\n"+x.text).join("\n\n---\n\n");
   let out=null;
   try{out=await S.sample.json(`You read records from a personal planner (tasks, notes, events, people, organizations, collections) and find facts that keep the data complete. Return JSON {"suggestions":[{"source":"the SOURCE id exactly as given","kind":"other_name|preferred_name|place|person_organization|new_person|new_organization|tag_person|collection|relationship|born|died","person":"id from the known people (not for new_person, new_organization, collection)","other":"relationship only: the other person's id if they are in the known people, else empty","ended":"relationship only: divorced, separated, widowed or ended if the text says it ended, else empty","value":"the name, place, organization or collection name","org":"organization name (person_organization only)","org_type":"school, college, business, nonprofit, church, restaurant, government, club… (person_organization and new_organization only)","org_type":"school, college, business, nonprofit, church, restaurant… (organization kinds only)","relation":"student, teacher, employee, member, volunteer… (person_organization only)","role":"title only, e.g. Director","start":"YYYY or YYYY-MM-DD or empty","end":"YYYY or YYYY-MM-DD or empty","notes":"short note (role details, who the new person or organization is) or empty","quote":"short verbatim snippet (20 words or fewer)"}]}.
-Kinds: other_name = another name the text uses for a known person; preferred_name = only if it says they go by it; place = where a known person lives; person_organization = a known person works, studied or belongs at an organization (role and dates if stated, also past ones); new_person = a named person who is not in the known list; new_organization = a named organization, school, company or church not already known; tag_person = the text is about a known person who is not tagged on that record (person = their id); collection = a collection this record clearly belongs to, existing or new; relationship = how two people are related to each other, including a change such as a marriage, divorce, separation or death (person = one of them, a known id; value = the other's full name; relation = what the OTHER person is to the person: spouse, ex-spouse, partner, child, parent, sibling, grandchild, grandparent, cousin, friend, colleague, neighbor; start/end = when it began or ended if stated); born = a known person's date of birth, died = their date of death (value = YYYY, YYYY-MM or YYYY-MM-DD; "turned 40 in 2025" means born 1985). Rules: only when the text clearly says it; never guess; skip anything already known; at most 3 suggestions per source.
+Kinds: other_name = another name the text uses for a known person; preferred_name = only if it says they go by it; place = where a known person lives; person_organization = a known person works, studied or belongs at an organization (role and dates if stated, also past ones); new_person = a named person who is not in the known list; new_organization = a named organization, school, company or church not already known; tag_person = the text is about a known person who is not tagged on that record (person = their id); collection = a collection this record clearly belongs to, existing or new; relationship = how two people are related to each other, including a change such as a marriage, divorce, separation or death (person = one of them, a known id; value = the other's full name; relation = what the OTHER person is to the person: spouse, ex-spouse, partner, child, parent, sibling, grandchild, grandparent, cousin, friend, colleague, neighbor; start/end = when it began or ended if stated); born = a known person's date of birth, died = their date of death (value = YYYY, YYYY-MM or YYYY-MM-DD; "turned 40 in 2025" means born 1985; a birthday whose year isn't said, like "her birthday is March 22", is --03-22). Rules: only when the text clearly says it; never guess; skip anything already known; at most 3 suggestions per source.
 Known relationships: ${JSON.stringify(tiesAll().slice(0,150).map(t=>tnm(t.a)+" → "+tnm(t.b)+": "+t.type+(t.endWhy?" ("+t.endWhy+")":"")))}
 Known people (id|name):\n${people}\nKnown organizations: ${JSON.stringify(S.orgs.map(o=>o.name))}\nKnown collections: ${JSON.stringify(S.colls.map(c=>c.name))}\n\n${texts}`,{modelTier:"default"})}catch(e){return 0}
   let n=0;const seen=new Set((m.mined||[]).map(x=>x.sig)),bySrc=new Map(src.map(x=>[x.type+":"+x.id,x]));
@@ -5901,7 +5930,7 @@ async function applyMined(sg){
     if(!o){const x=splitName(sg.value);o={id:slug(sg.value)+"-"+Math.random().toString(36).slice(2,5),name:sg.value,first:x.first,last:x.last,area:"Unsorted",areaGuess:true,created:Date.now()};upsertLocal("people",o);await save("people",o)}
     const r=mineTie(sg,o),snap=relSnap();if(r){const t=await applyResolved(r,{type:sg.srcType,id:sg.srcId,quote:sg.quote||""});if(t)toastUndo(TI.changeText(r,tnm,tiesAll(),fmtOD).replace(/^./,c=>c.toUpperCase())+".",()=>relRestore(snap))}
     S.maint.mined=S.maint.mined.filter(x=>x.id!==sg.id);await saveMaint();return}
-  if((sg.kind==="born"||sg.kind==="died")&&p)p[sg.kind]=sg.value;
+  if((sg.kind==="born"||sg.kind==="died")&&p)p[sg.kind]=sg.kind==="born"?KD.mergeOD(p.born,sg.value):sg.value;
   if(sg.kind==="other_name"&&p){p.nick=[...nicksOf(p),sg.value].join(", ");p.akas=[...new Set([...(p.akas||[]),sg.value])]}
   else if(sg.kind==="preferred_name"&&p)p.preferred=sg.value;
   else if(sg.kind==="place"&&p){p.place=sg.value;const h=hhOfP(p.id);/* a household lives in one place: on their own, the household moves; otherwise they moved out */
@@ -6525,7 +6554,7 @@ ENG_GUIDE.evernote=ENG_GUIDE.import;
 ENG_GUIDE.email="This is one email the owner received. Be strict. Create a task only when the owner must do something or reply (list \"next\"), or when someone owes the owner something (list \"waiting\", text \"Name to ...\", \"who\" = that name). Create an event only for a meeting, appointment or deadline with a stated date. Skip newsletters, receipts, notifications, marketing, automated messages and anything that needs no action: return an empty outputs list. Never create a note. At most 3 outputs.";
 ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. A list (lines that start with -, *, • or a number, or short lines under a lead line ending in a colon) is one output per line: \"Two tasks:\\n- Send the photos to Lisa\\n- Send the photos to the band\" is two tasks; a lead line that only announces the list (\"Two tasks:\", \"To do:\") is never an output itself, and a lead that says more (\"For the AC/DC show:\") goes in each output's \"detail\". A task is something to DO, even when it mentions an event: \"Edit photos from the holiday pops show\" is a task about an event, never the event itself. An event is something that happens at a time. If a task or note refers to a specific event, put that event's id from the existing events list in \"events\"; if it names a specific event that is not in the list, set \"mentionsEvent\" to the event's name. Put everything relevant that the text says about an output into its \"detail\" (repetition is fine). Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. When the entry is one short line, \"text\" is that line (without its date words) and \"detail\" may be empty; when it says more, \"text\" is a short title and \"detail\" holds the full wording.";
 /* extra things asked of the reader for captures: new people (with where they are from and how they relate) and new organizations */
-const entSpec=()=>`,"contacts":[{"name":"full name as spoken, only for someone NOT in Known people","org":"their organization, school, church or company if said, else empty","role":"their role if said, else empty","rel":"how they relate to the writer or to someone else, e.g. Maria's husband, a neighbour, new colleague; else empty","how":"a short phrase on how or where the writer met them or why they matter, else empty"}],"orgs":[{"name":"an organization, school, church, company or group mentioned that is NOT in Known organizations","type":"one of ${ORG_TYPES.join(", ")}, or empty","about":"a short phrase, or empty"}],"moves":[{"event":"id of an EXISTING event from the list above that the writer says moved, was rescheduled or was cancelled (never a new event)","date":"YYYY-MM-DD the new day, or empty","time":"the new time, or empty","cancel":false,"confidence":0.8}],"ties":[{"person":"a name (known or new)","other":"another name (known or new)","relation":"what OTHER is to PERSON: spouse, ex-spouse, partner, child, parent, sibling, grandchild, grandparent, cousin, friend, colleague, neighbor","ended":"divorced, separated, widowed or ended when the text says it ended, else empty","start":"YYYY or YYYY-MM or YYYY-MM-DD when it began, if said","end":"when it ended, if said"}],"facts":[{"name":"a person named in the text","born":"their birth date if said (YYYY, YYYY-MM or YYYY-MM-DD; turned 40 last May gives a year), else empty","died":"their date of death if said, else empty","lives":"the town they live in now or moved to, if said, else empty"}]`;
+const entSpec=()=>`,"contacts":[{"name":"full name as spoken, only for someone NOT in Known people","org":"their organization, school, church or company if said, else empty","role":"their role if said, else empty","rel":"how they relate to the writer or to someone else, e.g. Maria's husband, a neighbour, new colleague; else empty","how":"a short phrase on how or where the writer met them or why they matter, else empty"}],"orgs":[{"name":"an organization, school, church, company or group mentioned that is NOT in Known organizations","type":"one of ${ORG_TYPES.join(", ")}, or empty","about":"a short phrase, or empty"}],"moves":[{"event":"id of an EXISTING event from the list above that the writer says moved, was rescheduled or was cancelled (never a new event)","date":"YYYY-MM-DD the new day, or empty","time":"the new time, or empty","cancel":false,"confidence":0.8}],"ties":[{"person":"a name (known or new)","other":"another name (known or new)","relation":"what OTHER is to PERSON: spouse, ex-spouse, partner, child, parent, sibling, grandchild, grandparent, cousin, friend, colleague, neighbor","ended":"divorced, separated, widowed or ended when the text says it ended, else empty","start":"YYYY or YYYY-MM or YYYY-MM-DD when it began, if said","end":"when it ended, if said"}],"facts":[{"name":"a person named in the text","born":"their birth date if said (YYYY, YYYY-MM or YYYY-MM-DD; turned 40 last May gives a year; a birthday with no year, like his birthday is March 22, is --03-22), else empty","died":"their date of death if said, else empty","lives":"the town they live in now or moved to, if said, else empty"}]`;
 /* what the owner taught the AI by dismissing and correcting its suggestions: Dismiss reasons, edits to what it made (in the Inbox or
    after Confirm), the wrong person swapped on the capture sheet, and Not a Name. Built fresh for every reading (src/lessons.ts). */
 function aiLessons(type){
@@ -6707,7 +6736,7 @@ async function capAddTie(cap,f){const a=await capEnsurePerson(cap,f.person),b=aw
 /* a place a person now lives: on their own in a household, the household moves; otherwise they moved out of it */
 async function setPlace(p,v){p.place=v;const h=hhOfP(p.id);if(h&&(h.place||"").toLowerCase()!==v.toLowerCase()){if(h.members.length<2){h.place=v;await hhSave(h)}else await hhLeave(p.id)}upsertLocal("people",p);await save("people",p)}
 async function capAddFact(cap,f){const p=await capEnsurePerson(cap,f.name);if(!p)return;f.prev={born:p.born||"",died:p.died||"",place:p.place||"",hh:(hhOfP(p.id)||{}).id||""};f.pid=p.id;
-  if(f.kind==="place")await setPlace(p,f.value);else{p[f.kind]=f.value;upsertLocal("people",p);await save("people",p)}f.status="added";await save("caps",cap)}
+  if(f.kind==="place")await setPlace(p,f.value);else{p[f.kind]=f.kind==="born"?KD.mergeOD(p.born,f.value):f.value;upsertLocal("people",p);await save("people",p)}f.status="added";await save("caps",cap)}
 async function capUndoRel(cap){const F=capFound(cap);
   for(const f of(F.ties||[]).filter(f=>f.status==="added")){if(f.tieId){if(f.prev){upsertLocal("ties",f.prev);await save("ties",f.prev)}else await tieDrop(f.tieId)}f.status="undone"}
   for(const f of(F.facts||[]).filter(f=>f.status==="added")){const p=pAny(f.pid);if(p&&f.prev){if(f.kind==="place"){p.place=f.prev.place;if(f.prev.hh&&!hhOfP(p.id))await hhJoin(p.id,f.prev.hh)}else{p[f.kind]=f.prev[f.kind];if(!p[f.kind])delete p[f.kind]}upsertLocal("people",p);await save("people",p)}f.status="undone"}}
