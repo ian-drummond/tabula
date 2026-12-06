@@ -24,7 +24,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 0. Close the Day (evening mode of the review page; `docs/product/plan-morning-review.md`), then Set Up Tomorrow; later the AI
    rewording reflection prompts in the owner's voice.
 1. Phase 0: the README's preview URL still names the old Vercel project (`tabula-git-…`); rename the Vercel project, then the URL.
-5. Assistant: commands for Find More and meeting summaries; server-side
+5. Server-side
    transcription if Safari dictation stays unreliable (needs a speech service and key: owner's call).
 6. Offline, what's left after Phase 4: images and attachments offline (signed Storage links aren't kept on the device), the AI and
    Google work offline (they need the connection; captures already wait in Drafts), and checking it on a real iPhone in Airplane Mode.
@@ -46,7 +46,10 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Person timeline leftovers (`docs/product/plan-person-timeline.md`): sticky year headings (they would sit under the sticky top bar), a capture row that folds the items made from it.
 - Day at a glance next steps (`docs/product/plan-day-calendar.md`): the same grid as a Calendar layout on person, tag and collection pages ("days with Nora"); photos for a week or month with no items on a timeline (no heading today, so no strip); keyboard Enter/Space on a grid day.
 - Connected views leftovers (`docs/product/plan-connected-views.md`): a Mark as Highlight action on any item (today highlights are main events, starred items and milestones); dictation in Describe a View; lenses on event and note pages; editing a saved lens's rules in the save sheet (today: change the page, then Save Changes); renaming a grouping.
-- Relationships leftovers (`docs/product/plan-relationships.md`): marriages and divorces as milestones on the person timeline; a household page (members, address history); words like wife or son (needs a pronoun field); birthdays and anniversaries on Today; relationships in Export. Family: suggest people to add from shared last names; the assistant can't yet set immediate or extended.
+- Relationships leftovers (`docs/product/plan-relationships.md`): marriages and divorces as milestones on the person timeline; a household page (members, address history); words like wife or son (needs a pronoun field); relationships in Export.
+- Key dates leftovers (`src/keyDates.ts`): other key dates read from notes ("their anniversary is June 14") as From your note rows
+  (birthdays already are); key dates on the Month and Year grids and the person timeline; a reminder task a few days before a chosen
+  date (buy a card); the Key dates block on Today's Timeline and By sphere layouts (only the blocks layout has it). Family: suggest people to add from shared last names; the assistant can't yet set immediate or extended.
 - LinkedIn Connections export import, and paste-a-profile, to enrich people (no logging in to LinkedIn or Facebook: against their terms and a security risk).
 - **Documents** (plan: `docs/product/plan-documents.md`): a `document` item kind that keeps a link and the stripped text. Drop or
   paste a link (Google Doc or any page) or a file; upload to a "Second Thoughts" Drive folder. Five pull requests, in that file.
@@ -55,7 +58,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   a "changed in Drive since" hint.
 - Views leftovers (2026-12-03): nested rule groups (rules are one level today); a Rules row on the People, Events and Tags pages' own
   controls (their lists accept rules but only list pages can save a view); pin by touch on a phone (there is no sidebar to drop on; pins reorder by touch on the More page);
-  assistant commands `pin_item` and `save_view`; a saved view's own icon or emoji; "Tag is under…" in rules.
+  a saved view's own icon or emoji; "Tag is under…" in rules.
 - Evernote connection follows the same pattern as Google.
 - Smart capture leftovers: suggest new spheres from a capture; smarter sweep suggestions from the AI (today they are fixed rules); other pop-ups that keep their open state only in the page.
 - Search using the database full-text index (only if search feels slow).
@@ -63,7 +66,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   page; due periods in the AI's capture output and in exports; the priority advice should count by `tday()` (due periods);
   Timeline shows a week-long task on its last day only.
 - Moving `public/legacy/app.js` into typed modules in `src/`, each piece with a test first. Started 2026-12-06 (event times,
-  basics, rough dates); next: name finding, `parseWhen`/`smartParse`, the advanced filter.
+  basics, rough dates, `parseWhen`, name checks); next: the advanced filter, `smartParse`, then `findPeople` with its state passed in.
 - Phone app Option B (Capacitor) if notifications, share sheet or biometric lock are wanted.
 - CHANGELOG.md.
 
