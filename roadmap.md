@@ -66,7 +66,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   page; due periods in the AI's capture output and in exports; the priority advice should count by `tday()` (due periods);
   Timeline shows a week-long task on its last day only.
 - Moving `public/legacy/app.js` into typed modules in `src/`, each piece with a test first. Started 2026-12-06 (event times,
-  basics, rough dates, `parseWhen`, name checks); next: the advanced filter, `smartParse`, then `findPeople` with its state passed in.
+  basics, rough dates, `parseWhen`, name checks, list rules, capture kind); next: `fieldVals`/`sortItems` and `findPeople` with their
+  state passed in.
 - Phone app Option B (Capacitor) if notifications, share sheet or biometric lock are wanted.
 - CHANGELOG.md.
 
