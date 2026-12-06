@@ -126,6 +126,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Whether someone is family comes only from `TI.familyTiers` (people, ties, today): never test `rels` for family words yourself. A
   person's `fam` (immediate, extended, none) is the owner's override. Dates in edit mode use `odInput` (the calendar picker), never a
   bare date, month or number input.
+- The day reviews (Start the Day `#morning`, Close the Day `#evening`) work out what to show and ask only in `src/morning.ts`
+  (`window.tabulaMorning`, `MR` in `app.js`); `pageMorning` draws it. Their state is `meta/morning`; which sections show is the synced
+  `bj_review`, where reflection prompts show `bj_reflect`. New to bring in always shows. A notification opens them with
+  `/?open=morning-review` or `/?open=close-the-day`.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process

@@ -44,6 +44,7 @@ import * as sensitive from "./sensitive";
 import * as calMatch from "./calMatch";
 import * as doneTasks from "./doneTasks";
 import * as personDupes from "./personDupes";
+import * as morning from "./morning";
 import { installGestures } from "./gestures";
 import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 
@@ -97,6 +98,10 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaCalMatch: unknown }).tabulaCalMatch = calMatch;
 // relationships between people, households and the suggestions that fill them in (src/ties.ts)
 (window as unknown as { tabulaTies: unknown }).tabulaTies = ties;
+// the morning review: reflection prompts and the summary line; open() is what the morning notification calls (src/morning.ts)
+(window as unknown as { tabulaMorning: unknown }).tabulaMorning = morning;
+// a tap on the morning notification opens /?open=morning-review: turn it into #morning before the app reads the address
+morning.takeOpenParam();
 
 // sheets close by dragging down, the left edge goes back, Today, Month and Year swipe (src/gestures.ts)
 installGestures();

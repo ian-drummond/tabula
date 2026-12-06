@@ -21,6 +21,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - **(confirm)** Dependabot's first weekly pull requests appear (Mondays) and pass CI.
 
 ## 2. Next product work (in order)
+0. Close the Day (evening mode of the review page; `docs/product/plan-morning-review.md`), then Set Up Tomorrow; later the AI
+   rewording reflection prompts in the owner's voice.
 1. Phase 0: the README's preview URL still names the old Vercel project (`tabula-git-…`); rename the Vercel project, then the URL.
 5. Assistant: commands for Find More and meeting summaries; server-side
    transcription if Safari dictation stays unreliable (needs a speech service and key: owner's call).

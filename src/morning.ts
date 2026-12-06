@@ -1,0 +1,179 @@
+/*
+  The morning review (`#morning`, plan: docs/product/plan-morning-review.md): what to set up the day with, and the
+  reflection prompts about recent things that have nothing written about them yet.
+
+  Everything here is pure so it can be tested; `pageMorning` in public/legacy/app.js only draws it and saves answers.
+  The legacy app gets this module as `window.tabulaMorning` (`MR` in app.js), and `open()` is what a notification tap calls.
+*/
+
+export type Item = {
+  id: string; kind: string; text?: string; date?: string; time?: string; detail?: string; status?: string;
+  people?: string[]; events?: string[]; sphere?: string; whose?: string; src?: { name?: string } | null;
+  sensitive?: boolean; transcript?: unknown; star?: boolean; deleted_at?: unknown; archived?: unknown;
+};
+export type Person = { id: string; name: string; isSelf?: boolean };
+
+/** A reflection prompt. `ev`: about one event or task, the answer goes into its notes. `pat`: about something
+ *  that keeps happening, the answer becomes a new note linked to those events. */
+export type Prompt = {
+  key: string; type: "ev" | "pat"; q: string; sub: string; ids: string[]; people: string[]; date: string;
+  placeholder: string;
+};
+
+/** Where reflection prompts show (synced setting `bj_reflect`). */
+export const WHERE = [["morning", "Start the Day"], ["inbox", "Inbox"], ["both", "Both"], ["off", "Off"]] as const;
+export type Where = (typeof WHERE)[number][0];
+export const whereOf = (v: unknown): Where => (WHERE.some(([k]) => k === v) ? (v as Where) : "morning");
+export const showsIn = (where: Where, place: "morning" | "inbox") => where === "both" || where === place;
+
+const WD = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const pd = (s: string) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const ymd = (d: Date) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+export const addDays = (s: string, n: number) => { const d = pd(s); d.setDate(d.getDate() + n); return ymd(d); };
+const daysBetween = (a: string, b: string) => Math.round((pd(b).getTime() - pd(a).getTime()) / 864e5);
+
+/** "yesterday", "on Friday" (within the week), else "on Dec 1". */
+export function whenWords(date: string, today: string): string {
+  const n = daysBetween(date, today);
+  if (n === 1) return "yesterday";
+  if (n > 1 && n < 7) return "on " + WD[pd(date).getDay()];
+  const d = pd(date);
+  return "on " + MN[d.getMonth()] + " " + d.getDate();
+}
+
+const norm = (s: string) => String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+const firstName = (n: string) => String(n || "").trim().split(/\s+/)[0] || "";
+const blank = (s: unknown) => String(s || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().length < 15;
+
+/** Names of known people that the text mentions: a full name, or a first name only one person has. */
+export function namesIn(text: string, people: Person[]): string[] {
+  const t = " " + norm(text) + " ", out = new Set<string>();
+  const live = people.filter((p) => p && p.name && !p.isSelf);
+  const byFirst = new Map<string, Person[]>();
+  live.forEach((p) => { const f = norm(firstName(p.name)); if (f.length >= 3) byFirst.set(f, [...(byFirst.get(f) || []), p]); });
+  live.forEach((p) => { const n = norm(p.name); if (n.includes(" ") && t.includes(" " + n + " ")) out.add(p.id); });
+  byFirst.forEach((ps, f) => { if (ps.length === 1 && t.includes(" " + f + " ")) out.add(ps[0].id); });
+  return [...out];
+}
+
+export type Skip = Record<string, string>; // key -> the day it may be asked again ("9999-12-31": never)
+
+export type Opts = {
+  today: string; people: Person[]; skip?: Skip; max?: number;
+  title?: (it: Item) => string; vis?: (it: Item) => boolean;
+};
+
+/**
+ * The reflection prompts for a day: at most one about something that keeps happening (the same event on three or more
+ * days of the last five weeks, the latest in the last eight days), then recent events (and finished priority tasks) from
+ * the last week that have no notes, nothing written in them, and are the owner's own. Newest first.
+ */
+export function reflectPrompts(items: Item[], o: Opts): Prompt[] {
+  const td = o.today, skip = o.skip || {}, max = o.max ?? 3;
+  const title = o.title || ((i: Item) => String(i.text || ""));
+  const vis = o.vis || ((i: Item) => !i.deleted_at && !i.archived);
+  const asked = (k: string) => !!skip[k] && skip[k] > td;
+  const pname = (id: string) => { const p = o.people.find((x) => x.id === id); return p ? firstName(p.name) : ""; };
+  const live = items.filter((i) => vis(i) && !i.sensitive);
+  const noted = new Set<string>();
+  live.forEach((i) => { if (i.kind === "note") (i.events || []).forEach((e) => noted.add(e)); });
+  const mine = (i: Item) => i.whose !== "other";
+  const evs = live.filter((i) => i.kind === "event" && i.date && i.date < td && mine(i));
+  const out: Prompt[] = [];
+
+  // something that keeps happening
+  const groups = new Map<string, Item[]>();
+  evs.filter((i) => daysBetween(i.date!, td) <= 35).forEach((i) => {
+    const k = norm(title(i)); if (k.length < 3) return;
+    groups.set(k, [...(groups.get(k) || []), i]);
+  });
+  const pats = [...groups.entries()].map(([k, L]) => {
+    const days = [...new Set(L.map((i) => i.date!))].sort();
+    return { k, L, days, last: days[days.length - 1] };
+  }).filter((g) => g.days.length >= 3 && daysBetween(g.last, td) <= 8 && !asked("pat:" + g.k))
+    .sort((a, b) => b.days.length - a.days.length || b.last.localeCompare(a.last));
+  const inPat = new Set<string>();
+  if (pats.length) {
+    const g = pats[0], latest = g.L.find((i) => i.date === g.last)!;
+    const wd = new Set(g.days.map((d) => pd(d).getDay()));
+    const weekly = wd.size === 1 && g.days.slice(1).every((d, n) => daysBetween(g.days[n], d) === 7);
+    const freq = wd.size === 1
+      ? (weekly ? "the last " + g.days.length + " " + WD[pd(g.last).getDay()] + "s" : g.days.length + " " + WD[pd(g.last).getDay()] + "s this past month")
+      : g.days.length + " times this past month";
+    const people = [...new Set(g.L.flatMap((i) => i.people || []))];
+    out.push({
+      key: "pat:" + g.k, type: "pat", date: g.last, ids: g.L.map((i) => i.id), people,
+      q: title(latest) + ", " + freq + ". What do you like most about it?",
+      sub: "Becomes a note linked to those days" + (people.length ? " and " + people.map(pname).filter(Boolean).slice(0, 2).join(" and ") : ""),
+      placeholder: "A few words…",
+    });
+    g.L.forEach((i) => inPat.add(i.id));
+  }
+
+  // recent things with nothing written about them
+  const recent = live.filter((i) => i.date && i.date < td && daysBetween(i.date, td) <= 7 && !noted.has(i.id) && blank(i.detail) && !i.transcript && mine(i)
+    && (i.kind === "event" || (i.kind === "task" && i.status === "done" && i.star)) && !inPat.has(i.id) && !asked("ev:" + i.id))
+    .sort((a, b) => b.date!.localeCompare(a.date!) || String(b.time || "").localeCompare(String(a.time || "")));
+  for (const i of recent) {
+    if (out.length >= max) break;
+    const t = title(i), when = whenWords(i.date!, td), names = (i.people || []).map(pname).filter(Boolean);
+    const named = names.filter((n) => !norm(t).split(" ").includes(norm(n)));
+    let q: string, sub: string, ph = "A few words…";
+    if (i.kind === "task") { q = "You finished " + t + " " + when + ". How did it go?"; sub = "Goes in the task's notes"; }
+    else if (!names.length) { q = "How was " + t + " " + when + ", and who was there?"; sub = "Goes in the event's notes; people you name are linked"; ph = "How it went, who was there…"; }
+    else { q = "How was " + t + (named.length ? " with " + named.slice(0, 2).join(" and ") : "") + " " + when + "?"; sub = "Goes in the event's notes"; }
+    out.push({ key: "ev:" + i.id, type: "ev", date: i.date!, ids: [i.id], people: i.people || [], q, sub, placeholder: ph });
+  }
+  return out.slice(0, max);
+}
+
+/** The text an answer adds to an item's notes: kept apart from what was there, with the day it was written. */
+export function appendReflection(detail: string | undefined, answer: string, today: string): string {
+  const a = String(answer || "").trim(); if (!a) return String(detail || "");
+  const d = pd(today), stamp = "*Reflection, " + MN[d.getMonth()] + " " + d.getDate() + ":* ";
+  const old = String(detail || "").trim();
+  return (old ? old + "\n\n" : "") + stamp + a;
+}
+
+/** A short note title for an answer about something that keeps happening (at most 60 characters). */
+export const patternTitle = (t: string) => { const s = "What I like about " + String(t || "").trim(); return s.length > 60 ? s.slice(0, 57).trimEnd() + "…" : s; };
+
+/** One line for the morning notification and the page's header: "3 events · 5 tasks · 2 new in Inbox". */
+export function summaryLine(n: { events: number; tasks: number; inbox: number }): string {
+  const bit = (k: number, one: string, many: string) => (k ? k + " " + (k === 1 ? one : many) : "");
+  return [bit(n.events, "event", "events"), bit(n.tasks, "task", "tasks"), n.inbox ? n.inbox + " new in Inbox" : ""].filter(Boolean).join(" · ") || "A clear day";
+}
+
+/** Morning before 2 PM and the review not marked done today: Today's attention row offers it. */
+export const reviewDue = (doneOn: string | undefined, today: string, hour: number) => doneOn !== today && hour >= 4 && hour < 14;
+
+/** Opens the review: what a notification tap (and `?open=morning-review`) calls. */
+export function open() { if (location.hash !== "#morning") location.hash = "#morning"; }
+/** Opens Close the Day: what the evening notification tap calls. */
+export function openClose() { if (location.hash !== "#evening") location.hash = "#evening"; }
+
+/** On load: `?open=morning-review` becomes `#morning`, `?open=close-the-day` becomes `#evening` (and leaves the address clean). */
+export function takeOpenParam(): boolean {
+  try {
+    const u = new URL(location.href);
+    const to = ({ "morning-review": "#morning", "close-the-day": "#evening" } as Record<string, string>)[u.searchParams.get("open") || ""];
+    if (!to) return false;
+    u.searchParams.delete("open"); u.hash = to;
+    history.replaceState(null, "", u.pathname + (u.search || "") + u.hash);
+    return true;
+  } catch { return false; }
+}
+
+/** The sections of each review that can be switched off in Settings › Planning (synced `bj_review`, JSON). The sweep's
+ *  "New to bring in" is the minimum and always shows (owner: "the minimum should be basically an inbox for a sweep"). */
+export const SECTIONS = {
+  start: [["today", "Today's events"], ["due", "Tasks due"], ["prio", "Top priorities"], ["int", "Intention"]],
+} as const;
+export type ReviewCfg = { start: Record<string, boolean> };
+export function reviewCfg(raw: unknown): ReviewCfg {
+  let o: Record<string, Record<string, unknown>> = {};
+  try { o = typeof raw === "string" ? JSON.parse(raw) || {} : {}; } catch { o = {}; }
+  const pick = (k: keyof typeof SECTIONS) => Object.fromEntries(SECTIONS[k].map(([s]) => [s, !(o[k] && o[k][s] === false)]));
+  return { start: pick("start") };
+}

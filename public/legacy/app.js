@@ -10,6 +10,8 @@ const BX=window.tabulaBasics,{WDN,WDL,MON,today,ymd,pd,addDays,esc,uid,slug,week
 const FIELDS=[["person","People"],["coll","Collection"],["event","Event"],["sphere","Sphere"],["kind","Kind"],["list","List"],["status","Status"],["star","Priority"],["carried","Migrated"],["month","Month"],["date","Logged"],["due","Due / day"],["source","Source"]];
 const SORTS=[["date","Due / day"],["logged","Logged"],["text","Title"],["star","Priority"],["status","Status"],["created","Added"]];
 const ATN=window.tabulaAttention;
+/* the morning review and its reflection prompts (src/morning.ts) */
+const MR=window.tabulaMorning;
 /* settings that follow the owner across devices (src/prefs.ts): read from localStorage as before, changed only through PREF.set.
    When another device's settings arrive, the cached ones are dropped and the page redrawn. */
 const PREF=window.tabulaPrefs||{set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}},event:"tabula:prefs"};
@@ -282,6 +284,82 @@ function prioPanel(date){
   ${a.starred.length?`<div class="sub">Starred now</div>`+a.starred.map(i=>line(i,"keep, or lower if the day is crowded","★ Un-star")).join(""):""}
   ${a.cand.length?`<div class="sub">Suggested to star</div>`+a.cand.map(c=>line(c.i,c.why,"☆ Star")).join(""):`<p class="mute">No other open tasks on this day.</p>`}</div>`;
 }
+/* ---------- morning review (#morning; src/morning.ts, docs/product/plan-morning-review.md) ----------
+   One page to set up the day, bullet-journal style: today's events and due tasks, what the sweep found, top priorities, an
+   intention, and reflection prompts about recent things with nothing written. State lives in meta/morning:
+   {days:{date:{intention,done}}, skip:{promptKey:askAgainOn}}. Where prompts show is the synced setting bj_reflect. */
+function mrClean(x){x=x&&typeof x==="object"?x:{};return{days:x.days&&typeof x.days==="object"?x.days:{},skip:x.skip&&typeof x.skip==="object"?x.skip:{}}}
+const mrState=()=>S.morning=S.morning||mrClean(null);
+const mrDay=d=>{const m=mrState();return m.days[d]=m.days[d]||{}};
+async function mrSave(){const m=mrState(),cut=addDays(today(),-60);
+  Object.keys(m.days).forEach(d=>{if(d<cut)delete m.days[d]});Object.keys(m.skip).forEach(k=>{if(m.skip[k]<today())delete m.skip[k]});
+  try{await S.db.doc("meta/morning").set(m)}catch(e){toast("Couldn't save the morning review just now.")}}
+const mrWhere=()=>MR.whereOf(localStorage.getItem("bj_reflect"));
+function mrPrompts(max){if(!MR)return[];
+  return MR.reflectPrompts(S.items,{today:today(),people:S.people||[],skip:mrState().skip,max:max||3,vis:i=>vis(i),title:i=>i.kind==="event"?cleanTitle(i).t:String(i.text||"")})}
+/* the prompts, as rows that open into a text box; shared by the morning review and the Inbox */
+function mrReflectHtml(where){
+  const ps=mrPrompts(where==="inbox"?2:3);if(!ps.length)return"";
+  const open=S.mrOpen||(ps[0]&&ps[0].key);
+  return`<h3 class="mr-h">Reflect <span class="c">${ps.length}</span></h3><div class="panel mr-g mr-ref">${ps.map(p=>{const on=p.key===open;
+    return`<div class="mr-q${on?" on":""}" data-mk="${esc(p.key)}">${on?`<b class="mr-qt">${esc(p.q)}</b><div class="mute dsm">${esc(shortDate(p.date))} · ${esc(p.sub)}</div><textarea class="mr-ta" rows="3" placeholder="${esc(p.placeholder)}" aria-label="${esc(p.q)}"></textarea><div class="mr-qa"><button class="pri" data-act="mrsave">Save</button><button data-act="mrlater">Not Now</button><button class="lnk" data-act="mrnever">Don't Ask Again</button></div>`
+      :`<button class="mr-qrow" data-act="mropen"><span class="mr-qt">${esc(p.q)}</span>${ic("chev")}</button>`}</div>`}).join("")}</div>`}
+async function mrAnswer(key,text){
+  const p=mrPrompts(6).find(x=>x.key===key);if(!p)return;const td=today(),ans=String(text||"").trim();if(!ans){toast("Write a few words first, or choose Not Now.");return}
+  const named=MR.namesIn(ans,S.people||[]);let undo;
+  if(p.type==="ev"){const it=itemById(p.ids[0]);if(!it)return;const before={detail:it.detail,people:[...(it.people||[])]};
+    it.detail=MR.appendReflection(it.detail,ans,td);it.people=[...new Set([...(it.people||[]),...named])];await saveItem(it);
+    undo=async()=>{it.detail=before.detail;it.people=before.people;await saveItem(it)}}
+  else{const evs=p.ids.map(itemById).filter(Boolean),last=evs.sort((a,b)=>b.date.localeCompare(a.date))[0]||{};
+    const n={id:uid("i"),kind:"note",text:MR.patternTitle(cleanTitle(last).t||""),detail:ans,date:td,sphere:last.sphere||DEFAULT_SPHERE,people:[...new Set([...p.people,...named])],events:p.ids,related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Morning review"}};
+    await saveItem(n);undo=async()=>{n.deleted_at=new Date().toISOString();await saveItem(n)}}
+  mrState().skip[key]=addDays(td,p.type==="pat"?60:3650);S.mrOpen=null;await mrSave();
+  toastGo(p.type==="ev"?"Added to its notes.":"Saved as a note.","Undo",async()=>{await undo();delete mrState().skip[key];await mrSave();render()},6000);render()}
+/* what the sweep found, as one compact row each (title, one quiet line, ✓ and ✕), grouped by kind; Edit and the rest stay in the Inbox */
+function mrPropRow(p){const it=p.item||{},td=today();
+  const when=p.kind==="add"&&it.kind!=="note"?[(it.date||p.date)===td?"Today":(it.date||p.date)===addDays(td,1)?"Tomorrow":(it.date||p.date)?shortDate(it.date||p.date):"",it.time?normTime(it.time):""].filter(Boolean).join(" "):"";
+  const from=p.calName?p.calName+" calendar":p.src&&p.src.name&&!/^Quick add$/.test(p.src.name)?p.src.name.replace(/^Google Calendar: (.*)$/,"$1 calendar"):"";
+  return`<div class="mr-pr" data-pid="${esc(p.id)}"><div class="mr-prt"><span class="ttl">${esc(it.text||propLabel(p))}</span><span class="mute dsm">${esc([when,from].filter(Boolean).join(" · ")||p.reason||"")}</span></div><button class="mr-ok" data-act="pacc" title="Confirm" aria-label="Confirm">${ic("check")}</button><button class="mr-no" data-act="prej" title="Dismiss" aria-label="Dismiss">${ic("close")}</button></div>`}
+function mrPropsHtml(props){
+  const G=[["Events",p=>p.kind==="add"&&p.item&&p.item.kind==="event"],["Tasks",p=>p.kind==="add"&&p.item&&p.item.kind==="task"],["Notes",p=>p.kind==="add"&&p.item&&p.item.kind==="note"],["Other suggestions",()=>true]],used=new Set();
+  return G.map(([l,f])=>{const a=props.filter(p=>!used.has(p.id)&&f(p));a.forEach(p=>used.add(p.id));return a.length?`<div class="mr-sg2 mute dsm">${l}</div><div class="panel mr-g">${a.slice(0,6).map(mrPropRow).join("")}${a.length>6?`<a class="mr-more lnk" href="#review">${a.length-6} more in the Inbox</a>`:""}</div>`:""}).join("")}
+function pageMorning(){
+  const td=today(),m=mrDay(td),hr=new Date().getHours();
+  /* run the sweep when the review opens and the last one is over two hours old (owner: "basically be the sweep for the day") */
+  if(!S.busy&&!S._mrSwept&&(!S.lastSweep||Date.now()-S.lastSweep.at>2*36e5)&&S.mcp){S._mrSwept=1;setTimeout(()=>runSweep(1),0)}
+  const tm=i=>timeMin(cleanTitle(i).time||i.time)??-1;
+  const evs=dedupeShow(V().filter(i=>i.kind==="event"&&i.date===td)).sort((a,b)=>tm(a)-tm(b));
+  const tasks=V().filter(i=>isOpen(i)&&(tday(i)===td||overdue(i))).sort((a,b)=>(b.star?1:0)-(a.star?1:0)||tday(a).localeCompare(tday(b)));
+  const props=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date);
+  const a=prioAdvice(td),starred=V().filter(i=>isOpen(i)&&i.star&&tday(i)===td);
+  const sum=MR.summaryLine({events:evs.length,tasks:tasks.length,inbox:props.length});
+  const greet=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
+  const box=(rows,empty)=>`<div class="panel mr-g">${rows||`<p class="mute mr-empty">${empty}</p>`}</div>`;
+  const TMAX=6,slots=[...starred.map((i,n)=>`<div class="mr-p"><span class="mr-n">${n+1}</span><span class="mr-pt">${esc(i.text)}</span><button class="lnk" data-act="mrunstar" data-id="${esc(i.id)}" title="Remove from today's priorities" aria-label="Remove from today's priorities">${ic("close")}</button></div>`)];
+  const room=Math.max(0,CAP-starred.length);
+  const sugg=a.cand.filter(c=>!c.i.star).slice(0,room?4:0);
+  /* each section is its own block so a phone can stack them in the order a morning goes: see, bring in, choose, reflect */
+  const on=MR.reviewCfg(localStorage.getItem("bj_review")).start,sec=(k,h)=>on[k]===false?"":`<section class="mr-s mr-s-${k}">${h}</section>`;
+  let L=sec("today",`<h3 class="mr-h">Today<span class="sp"></span><a href="#day:${td}" class="lnk">Open Today</a></h3>`+box(evs.map(i=>itemRow(i,{noDrag:1})).join(""),"No events today."))
+    +sec("due",`<h3 class="mr-h">Due today <span class="c">${tasks.length}</span></h3>`+box(tasks.slice(0,TMAX).map(i=>itemRow(i,{showDate:1,noDrag:1})).join("")+(tasks.length>TMAX?`<a class="mr-more lnk" href="#day:${td}">${tasks.length-TMAX} more on Today</a>`:""),"Nothing due. A clear runway."))
+    +sec("prio",`<h3 class="mr-h">Top ${CAP} for today</h3><div class="panel mr-g mr-prio">${slots.join("")}${room?`<div class="mr-p mr-add"><span class="mr-n">${starred.length+1}</span><input class="mr-pin" data-k="mrpadd" placeholder="Add a priority, or pick one below" aria-label="Add a priority"><button class="lnk" data-act="mrpadd">Add</button></div>`:""}${sugg.length?`<div class="mr-sg"><span class="mute dsm">Suggested</span>${sugg.map(c=>`<button class="mr-chip" data-act="mrstar" data-id="${esc(c.i.id)}" title="${esc(c.why)}">${ic("plus")}<span>${esc(c.i.text)}</span>${c.why&&c.why!=="open on this day"?`<span class="mute"> · ${esc(c.why.split(" · ")[0])}</span>`:""}</button>`).join("")}</div>`:""}${starred.length>CAP?`<p class="mute dsm mr-empty">Over your limit of ${CAP}: remove ${starred.length-CAP}.</p>`:""}</div>`)
+    +sec("int",`<h3 class="mr-h">Intention</h3><div class="panel mr-g"><input class="mr-int" data-act="mrint" value="${esc(m.intention||"")}" placeholder="What would make today good?" aria-label="Intention for today"></div>`);
+  let R=sec("new",`<h3 class="mr-h">New to bring in <span class="c">${props.length}</span><span class="sp"></span>${props.length>1?`<button class="lnk" data-act="mraccall">Confirm All</button>`:""}</h3>`
+    +(props.length?mrPropsHtml(props)+`<p class="mute dsm mr-foot">To change one before adding it, <a href="#review" class="lnk">open the Inbox</a>.</p>`:box("",S.busy?"Sweeping…":"Nothing new from your calendars or mail.")))
+    +(MR.showsIn(mrWhere(),"morning")?sec("ref",mrReflectHtml("morning")):"")
+    +`<div class="mr-end">${m.done?`<p class="mute">Day started at ${esc(new Date(m.done).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}.</p><a class="lnk" href="#day:${td}">Go to Today</a>`:`<button class="pri mr-go" data-act="mrdone">Start the Day</button>`}<p class="mute dsm">${typeof openNotifSettings==="function"?`<button class="lnk" data-act="notifset">Reminder Time…</button> · `:""}<button class="lnk" data-act="planset">What Shows Here…</button></p></div>`;
+  return`<div class="mr"><p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></p><p class="mr-hi">${greet}</p><div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
+async function mrAct(act,el){const td=today();
+  if(act==="mropen"){S.mrOpen=el.closest("[data-mk]").dataset.mk;render();setTimeout(()=>{const t=document.querySelector(".mr-q.on textarea");if(t)t.focus()},0);return}
+  if(act==="mrsave"){const q=el.closest("[data-mk]"),ta=q&&q.querySelector("textarea");if(ta)ta.blur();await mrAnswer(q.dataset.mk,ta&&ta.value);return}
+  if(act==="mrlater"||act==="mrnever"){const k=el.closest("[data-mk]").dataset.mk;mrState().skip[k]=act==="mrnever"?"9999-12-31":addDays(td,2);S.mrOpen=null;await mrSave();
+    toastGo(act==="mrnever"?"Won't ask about that again.":"Asking again in a couple of days.","Undo",async()=>{delete mrState().skip[k];await mrSave();render()},5000);render();return}
+  if(act==="mrstar"||act==="mrunstar"){const it=itemById(el.dataset.id);if(!it)return;if(act==="mrstar"&&tday(it)!==td)await migrate(it,td,1);it.star=act==="mrstar";await saveItem(it);return}
+  if(act==="mrpadd"){const inp=el.closest(".mr-p").querySelector("input");inp.blur();const v=inp.value.trim();if(!v){inp.focus();return}inp.value="";
+    const sp=TT.splitTitle(v),n={id:uid("i"),kind:"task",text:sp.text,detail:sp.detail,date:td,status:"open",star:true,sphere:DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Morning review"}};
+    await saveItem(n);toastGo("Added as a priority for today.","Undo",async()=>{n.deleted_at=new Date().toISOString();await saveItem(n)},5000);return}
+  if(act==="mraccall"){const ps=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date);S.busy="Confirming "+ps.length+"…";render();try{for(const p of ps)await acceptProp(p.id,1)}finally{S.busy=""}toast(ps.length+" confirmed");render();return}
+  if(act==="mrdone"){mrDay(td).done=Date.now();await mrSave();location.hash="#day:"+td;return}}
 /* ---------- item helpers ---------- */
 const fname=id=>{const p=S.people.find(p=>p.id===id)||(S.arch_people||[]).find(p=>p.id===id)||{};return p.name?dispName(p):id};
 const pfull=id=>{const p=S.people.find(p=>p.id===id)||(S.arch_people||[]).find(p=>p.id===id)||{};return p.name||id};
@@ -1448,6 +1526,7 @@ function attentionItems(){
   if(chase.length)a.push({em:'📨',n:chase.length,chip:chase.length+' waiting to chase',title:'Waiting for: time to chase',sub:chase[0].text,act:'triage',k:'chase',daily:1});
   if(stale.length)a.push({em:'🔁',n:stale.length,chip:stale.length+' migrated 3+ times',title:'Migrated 3+ times',sub:'Do it, move it to Waiting or Someday, or drop it.',act:'triage',k:'stale',daily:1});
   if(over)a.push({em:'❗',n:over,chip:'over '+CAP+' priorities',title:'Over the priority cap',sub:over+' day'+(over>1?'s have':' has')+' more than '+CAP+' starred.',hot:1,act:'triage',k:'prio',daily:1});
+  if(MR&&MR.reviewDue((S.morning&&S.morning.days[td]||{}).done,td,new Date().getHours()))a.push({em:'☀️',chip:'Start the day',title:'Start the day',sub:'Your morning review: events, priorities, what the sweep found.',go:'morning',daily:1});
   if(wkDue())a.push({em:'🧭',chip:'Weekly review due',title:'Weekly review due',sub:S.lastWeekly?'Last done '+shortDate(ymd(new Date(S.lastWeekly.at))):'Not done yet',go:'weekly',daily:1});
   if(dyn)a.push({em:'✨',n:dyn,chip:dyn+' collection'+(dyn>1?'s':'')+' to refresh',title:'Collections to refresh',sub:'Dynamic collections not swept in 30+ days.',go:'colls',daily:1});
   const cq=cuQueue(),ck=cq.length;if(ck&&sweepQuota('pc')>0)a.push({em:'👥',n:Math.min(ck,sweepQuota('pc')),chip:Math.min(ck,sweepQuota('pc'))+' people to review',title:'People to review',sub:ck+' waiting.',go:'cleanup',daily:0});
@@ -3293,7 +3372,7 @@ function pageObj(){
 const TINT0={events:"#3b82f6",tasks:"#22c55e",notes:"#f59e0b"},SPH_PAL=["#6366f1","#0ea5e9","#84cc16","#f97316","#ec4899","#14b8a6","#a855f7"];
 function tintFor(k){if(S.colors&&S.colors[k])return S.colors[k];if(TINT0[k])return TINT0[k];const n=k.replace(/^sphere:/,"");const i=SPHERES.indexOf(n);return SPH_PAL[(i<0?hue(n)%SPH_PAL.length:i)%SPH_PAL.length]}
 const tintSw=k=>`<input type="color" class="swatch" data-act="tint" data-k="${esc(k)}" value="${tintFor(k)}" title="Change this box's background colour">`;
-async function loadColors(){try{const wk=await S.db.doc("meta/weekly").get();S.lastWeekly=wk.exists?wk.data():null}catch(e){}try{const sw=await S.db.doc("meta/sweep").get();S.lastSweep=sw.exists?sw.data():null}catch(e){}try{const m=await S.db.doc("meta/colors").get();S.colors=m.exists?(m.data().c||{}):{}}catch(e){S.colors={}}}
+async function loadColors(){try{const wk=await S.db.doc("meta/weekly").get();S.lastWeekly=wk.exists?wk.data():null}catch(e){}try{const sw=await S.db.doc("meta/sweep").get();S.lastSweep=sw.exists?sw.data():null}catch(e){}try{const m=await S.db.doc("meta/colors").get();S.colors=m.exists?(m.data().c||{}):{}}catch(e){S.colors={}}try{const mr=await S.db.doc("meta/morning").get();S.morning=mrClean(mr.exists?mr.data():null)}catch(e){}}
 async function setTint(k,v){S.colors=S.colors||{};S.colors[k]=v;try{await S.db.doc("meta/colors").set({c:S.colors})}catch(e){}paintContent()}
 /* ---------- sensitive ---------- */
 /* Possibly sensitive: src/sensitive.ts finds it, Review asks (sxFind); the app never hides an item by itself. */
@@ -4072,7 +4151,13 @@ function capNote(evs,tasks){if(!tasks.some(i=>+i.minutes>0))return"";
   return c.line?`<p class="capnote${c.over?" over":""}" title="Working hours ${esc(fmtMin(DT.parseClock(workHours().start)??540))} to ${esc(fmtMin(DT.parseClock(workHours().end)??1020))} (Settings › Planning…)">${ic("clock")}<span>${esc(c.line)}</span></p>`:""}
 function openPlanSettings(){const w=workHours();
   openModal(`<h3 style="margin-top:0">Planning</h3><div class="f"><label for="pl_s">Working day starts</label><input type="time" id="pl_s" value="${esc(w.start)}"><label for="pl_e">Working day ends</label><input type="time" id="pl_e" value="${esc(w.end)}"></div>
-    <p class="mute dsm">Today compares the free time between your events inside these hours with the time your tasks need, once tasks have durations.</p><div class="row"><span class="sp"></span><button class="pri" id="pl_ok">Done</button></div>`);
+    <p class="mute dsm">Today compares the free time between your events inside these hours with the time your tasks need, once tasks have durations.</p>
+    <div class="f"><label for="pl_rf">Reflection prompts</label><select id="pl_rf">${MR.WHERE.map(([k,l])=>`<option value="${k}"${mrWhere()===k?" selected":""}>${l}</option>`).join("")}</select></div>
+    <p class="mute dsm">Questions about recent events and finished priorities that have nothing written yet. Answers go into the event's notes, or become a note.</p>
+    <div class="f"><label>Start the Day shows</label>${MR.SECTIONS.start.map(([k,l])=>`<label><input type="checkbox" data-rv="start.${k}" ${MR.reviewCfg(localStorage.getItem("bj_review")).start[k]?"checked":""}> ${esc(l)}</label>`).join("")}</div>
+    <p class="mute dsm">What the sweep found always shows, so nothing new slips by.</p><div class="row"><span class="sp"></span><button class="pri" id="pl_ok">Done</button></div>`);
+  g("pl_rf").onchange=()=>{PREF.set("bj_reflect",g("pl_rf").value);paintContent()};
+  document.querySelectorAll("#modal [data-rv]").forEach(b=>b.onchange=()=>{const c=MR.reviewCfg(localStorage.getItem("bj_review")),[r,k]=b.dataset.rv.split(".");c[r][k]=b.checked;PREF.set("bj_review",JSON.stringify(c));paintContent()});
   const put=()=>{const s=g("pl_s").value,e=g("pl_e").value;if(!s||!e||e<=s){toast("The working day must end after it starts.");return false}S.maint.workStart=s;S.maint.workEnd=e;saveMaint();return true};
   g("pl_s").onchange=g("pl_e").onchange=put;g("pl_ok").onclick=()=>{if(put()){closeModal();paintContent()}}}
 const DASH_BLOCKS={attention:"Needs your attention",events:"Events",tasks:"Tasks",notes:"Notes & ideas",review:"Needs review",summary:"Day summary",collections:"Collections"};
@@ -4408,7 +4493,7 @@ function pageReview(){
     ...(tab==="New"?[]:[{l:"Show",c:quietBack("Inbox","",`data-act="itab" data-v="New"`)+`<span class="mute">${esc(tab)} · ${sets[tab].length}</span>`}]),
     {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}])+`
 `+trustPanel()+(tab==="New"?photoSortPanel():"");
-  const qline=tab==="New"?quietLine(["Snoozed","Dismissed","Confirmed","Added for you"].map(t=>[t,sets[t].length,`data-act="itab" data-v="${t}"`])):"",fin=x=>x+qline;
+  const qline=tab==="New"?quietLine(["Snoozed","Dismissed","Confirmed","Added for you"].map(t=>[t,sets[t].length,`data-act="itab" data-v="${t}"`])):"",fin=x=>x+(tab==="New"&&MR&&MR.showsIn(mrWhere(),"inbox")?`<div class="mr mr-inbox">${mrReflectHtml("inbox")}</div>`:"")+qline;
   /* a sticky "Sorting the inbox · N left" bar while there's anything to sort; the line fills as the count falls (since this visit) */
   if(tab==="New"&&ps.length){S.ibxStart=Math.max(S.ibxStart||0,ps.length);const done=S.ibxStart-ps.length;
     /* progress, sweep status and select all live in one header, not three stacked cards (owner, 2026-12-04) */
@@ -4463,8 +4548,8 @@ async function reassignWhose(){
   return n}
 /* Every step is guarded, so a failing one can't stop the sweep before its time is saved (owner, 2026-12-06:
    "the sweep always says one day"). While something else is busy, say so instead of doing nothing. */
-async function runSweep(){
-  if(S.busy){toast("Still working on: "+S.busy.replace(/…$/,"")+". Sweep again when it's done.");return}
+async function runSweep(stay){
+  if(S.busy){if(stay)return;toast("Still working on: "+S.busy.replace(/…$/,"")+". Sweep again when it's done.");return}
   const before=inboxNew().length;S._sweepNotes=[];
   try{await timeLimit(reassignWhose(),60000,"Mine / others'")}catch(e){S._sweepNotes.push("Mine / others' skipped")}
   await setupDay(today(),1);await setupDay(addDays(today(),1),1);
@@ -4473,7 +4558,8 @@ async function runSweep(){
   const n=Math.max(0,inboxNew().length-before),notes=[...new Set(S._sweepNotes)];S._sweepNotes=null;
   S.lastSweep={at:Date.now(),n};let saved=true;try{await S.db.doc("meta/sweep").set(S.lastSweep)}catch(e){saved=false}
   toast((n?n+" new in Inbox.":"Sweep done. Nothing new.")+(notes.length?" "+notes.join(" · "):"")+(saved?"":" (Couldn't save the sweep time.)"),notes.length?7000:undefined);render();
-  if(n)location.hash="#review";
+  /* the morning review shows what the sweep found on its own page */
+  if(n&&!(stay&&S.view==="morning"))location.hash="#review";
 }
 async function inboxBulk(v){
   const ids=Object.keys(S.inboxSel||{}).filter(k=>S.inboxSel[k]&&S.props.some(p=>p.id===k&&isNew(p)));if(!ids.length)return;
@@ -4532,7 +4618,7 @@ function pageData(){
   <div class="panel"><h2>Status</h2><p class="mute">${S.items.length} items · ${S.people.length} people · ${S.events.length} events · ${S.colls.length} collections · AI ${S.sample?"on":"off"} · connectors ${S.mcp?"on":"off"} · dictation ${S.dict?"on":"off"}</p></div>`;
 }
 /* ---------- shell: sidebar, header, router ---------- */
-const TITLES={more:"More",img:"Image",images:"Images",captures:"Captures",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Weekly review",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
+const TITLES={morning:"Start the Day",more:"More",img:"Image",images:"Images",captures:"Captures",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Weekly review",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
 function pageTitle(){
   if(S.view==="list")return(LISTS[S.arg]||{}).title||"Tasks";
   if(S.view==="person")return pname(S.arg);if(S.view==="event"||S.view==="obj"){const x=itemById(S.arg);return x?kindName(x):"Item"}if(S.view==="coll")return cname(S.arg);
@@ -4795,7 +4881,7 @@ function paintTop0(){
   /* Toolbar order (docs/DESIGN.md): back/forward, title, calendar range, More, New. Density lives in More. */
   {const c=document.getElementById("content");if(c){c.dataset.w=S.pw||"m";c.dataset.density=dens();c.dataset.dash=dash().small?"small":""}}
   const pw=S.pw||"m",dc=dens()==="compact";
-  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("chevl")}</button>`}<h1>${(S.view==="event"||S.view==="obj")&&itemById(S.arg)?kindTile(kindKey(itemById(S.arg)),"lg")+" ":""}${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edOn()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edOn()?`<button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Done</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
+  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year","morning"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("chevl")}</button>`}<h1>${(S.view==="event"||S.view==="obj")&&itemById(S.arg)?kindTile(kindKey(itemById(S.arg)),"lg")+" ":""}${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edOn()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edOn()?`<button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Done</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
@@ -4804,7 +4890,7 @@ function paintTop0(){
     +mi("mdmode","Show raw Markdown",S.mdMode==="markdown")
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
-    +(S.view==="daily"?`<hr>`+mi("setup","Review Today",null,` data-d="${S.date}"`):"")
+    +(S.view==="daily"?`<hr>`+mi("setup","Review Today",null,` data-d="${S.date}"`)+mi("morning","Start the Day"):"")
     +`<hr>`+(S.view==="org"?mi("orggroup","Add a Group of People…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(S.view==="coll"?mi("cmergewith","Merge With…"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+(S.view==="list"&&S.arg==="documents"?mi("docfile","Add Document From File…"):"")+(["list","tag","coll","person","events"].includes(S.view)&&!edOn()?mi("exportview","Export This View…"):"")+(()=>{const pt=pinTarget();return pt?mi("pin",pinOf(pt.k,pt.id)?"Unpin from Sidebar":"Pin to Sidebar",null,` data-k="${esc(pt.k)}" data-id="${esc(pt.id)}"`):""})()+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
   paintBnav();
 }
@@ -4845,7 +4931,7 @@ function paintContent(){
   else{
     switch(S.view){case"daily":body=pageDaily();break;case"month":body=pageMonth();break;case"year":body=pageYear();break;
       case"list":body=pageList(S.arg);break;case"people":body=entityList("person");break;case"events":body=entityList("event");break;case"colls":body=entityList("coll");break;case"tags":body=pageTags();break;
-      case"person":case"event":body=pageEntity(S.view);break;case"coll":body=edOn()?pageEntity(S.view):pageTag();break;case"tag":body=pageTag();break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"captures":body=pageCaptures();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;default:body=pageDaily()}
+      case"person":case"event":body=pageEntity(S.view);break;case"coll":body=edOn()?pageEntity(S.view):pageTag();break;case"tag":body=pageTag();break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"captures":body=pageCaptures();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;case"morning":body=pageMorning();break;default:body=pageDaily()}
   }
   const st=window.scrollY;
   {const tb=document.getElementById("tabbar");if(tb)tb.innerHTML=tabBar()}
@@ -4858,7 +4944,7 @@ function paintContent(){
 /* Phone, the iOS way (docs/DESIGN.md › Phone): a list or hub page opens with a large title at the top of the content; as it
    scrolls under the bar, the bar's own small title fades in (body.lts) and the bar gets its hairline (body.scrl). The CSS shows
    .ltitle only on a phone. Detail pages (an item, a person, a tag) keep the small title, as iOS does. */
-const LT_VIEWS=new Set(["daily","month","year","list","review","weekly","captures","more","people","events","colls","tags","images","search","archived","data","report","sweeps","cleanup"]);
+const LT_VIEWS=new Set(["morning","daily","month","year","list","review","weekly","captures","more","people","events","colls","tags","images","search","archived","data","report","sweeps","cleanup"]);
 function iosTitle(c){
   const on=LT_VIEWS.has(S.view)&&!edOn()&&!S.loadErr&&S.ready;document.body.classList.toggle("lt",on);if(!on)return;
   const cal=["daily","month","year"].includes(S.view);
@@ -4967,6 +5053,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="evfsel"){setEvf(t.dataset.k,t.value);return}
   if(t.dataset.act==="evsel"||t.dataset.act==="evin"){S.ev=S.ev||{};S.ev[t.dataset.k]=t.value.trim();paintContent();return}
   if(t.dataset.act==="dgroup"){S.dgroup=t.value;paintContent();return}
+  if(t.dataset.act==="mrint"){const d=mrDay(today()),v=t.value.trim();if(v!==(d.intention||"")){d.intention=v;mrSave()}return}
   if(t.dataset.act==="prioCap"){CAP=ATN.priorityCap(t.value);PREF.set("bj_prio_cap",String(CAP));paintTop();paintContent();return}
   if(t.dataset.act==="dsort"){S.sorts.daily={f:t.value,d:(S.sorts.daily||{d:1}).d};paintContent();return}
   if(t.dataset.act==="pgroup"){S.pf=S.pf||{};S.pf.group=t.value;paintContent();return}
@@ -5007,6 +5094,10 @@ document.addEventListener("change",e=>{
   if(a==="trail"){S.trail=t.checked;paintContent()}
 });
 document.addEventListener("focusin",e=>{if(e.target.classList&&e.target.classList.contains("qa"))qaTarget=e.target});
+/* morning review: Enter adds the typed priority, or keeps the intention */
+document.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.isComposing||!e.target.matches)return;
+  if(e.target.matches(".mr-pin")){e.preventDefault();const b=e.target.closest(".mr-p").querySelector("[data-act=mrpadd]");if(b)b.click()}
+  else if(e.target.matches(".mr-int")){e.preventDefault();e.target.blur()}});
 /* Edit and Done keep focus where it is on press, so the field being typed in isn't blurred (and the panel redrawn) before the click
    lands; the click then lets go of the field itself, which saves it, and switches modes */
 document.addEventListener("mousedown",e=>{if(e.target.closest&&e.target.closest(".xedb,.xtitle-r"))e.preventDefault()});
@@ -5298,7 +5389,9 @@ document.addEventListener("click",async e=>{
       const pr=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid),f=k==="colls"?"tagColls":"tagPeople";if(pr){pr[f]=(pr[f]||[]).filter((_,j)=>j!==i);await save("props",pr);paintContent()}break}
     case"psnzgo":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){const v=el.dataset.v,to=v==="tom"?addDays(today(),1):v==="mon"?nextMon():addDays(today(),7);p.status="snoozed";p.snoozeUntil=to;await save("props",p);S.snzFor=null;toast("Snoozed until "+shortDate(to));render()}break}
     case"prest":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){p.status="pending";delete p.snoozeUntil;await save("props",p);render()}break}
-    case"isweep":runSweep();break;
+    case"isweep":runSweep(S.view==="morning");break;
+    case"morning":MR.open();break;
+    case"mropen":case"mrsave":case"mrlater":case"mrnever":case"mrstar":case"mrunstar":case"mrpadd":case"mraccall":case"mrdone":await mrAct(act,el);break;
     case'wr':if(it)await wrApply(it,el.dataset.v);break;
     case"chipfu":e.stopPropagation();if(it){if(document.getElementById("durm"))closeDurMenu();else wrMore(it,el,"fu")}break;
     case'wrmore':e.stopPropagation();if(it){if(document.getElementById("durm"))closeDurMenu();else wrMore(it,el,el.dataset.step)}break;

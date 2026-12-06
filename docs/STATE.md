@@ -2,6 +2,18 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Built 2026-12-06, newest (owner: a morning review that is "basically the sweep for the day… more curated… like the bullet
+  journal set up for the day", with priorities, intentions and prompts to reflect on recent things; mockups approved; plan
+  `docs/product/plan-morning-review.md`):** **Start the Day** (`#morning`, `src/morning.ts`): runs the sweep when opened (if over two
+  hours old), then Today's events, tasks due, New to bring in (compact ✓ / ✕ rows grouped by kind, Confirm All), Top N for today
+  (pick from suggestions or add one), an intention line, and up to three **reflection prompts** (a pattern like "Bagels with Sam,
+  the last 3 Sundays", then recent events and finished priorities with nothing written; answers go into the item's notes or a new
+  linked note, names of known people get linked). Settings › Planning… switches sections off and sets where prompts show (Start
+  the Day, Inbox, both, off). Opens from Today's attention tile (mornings), Today's More menu, the assistant, and
+  `/?open=morning-review` (the reminders thread's notification, `window.tabulaMorning.open()`). Checked in demo mode at 1440×1000
+  and on an emulated iPhone 13: answering a pattern and an event prompt, Not Now, picking and adding priorities, intention,
+  confirming a proposal, Start the Day, prompts in the Inbox, switching a section off. Not checked: real data, Safari, the real sweep.
+  **Close the Day** is designed (mockup in project files), not built; the owner chose one review page with two modes.
 - **Built 2026-12-06, newest (roadmap Phase 4, owner: "You can start on the off-line"):** the app now **works offline**. Every
   collection it loads is kept on the device (IndexedDB, per account, removed on sign-out); with no connection, or one that doesn't
   answer in 8 seconds, it opens that copy. Saves and deletes made offline wait in an outbox on the device and are sent when the
