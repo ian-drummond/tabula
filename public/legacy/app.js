@@ -22,6 +22,8 @@ let CAP=ATN.priorityCap(localStorage.getItem("bj_prio_cap"));
 const DT=window.tabulaDates;
 /* short descriptive titles (src/titles.ts): needsTitle, localTitle, splitTitle */
 const TT=window.tabulaTitles;
+/* the local reading of a capture: task, event or note and why (src/captureKind.ts), used by smartParse */
+const CK=window.tabulaKind;
 const TL=window.tabulaLessons;
 const TS=window.tabulaSensitive;
 /* the Timeline layout (src/timeline.ts): coming up, a Today line, then the past by year and month */
@@ -1177,36 +1179,26 @@ const MNL3=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","d
 const WH=window.tabulaWhen,{parseWhen}=WH;
 /* hint: a one-tap date chip under a quick-add box ("today", "tomorrow", "week", "next", "someday"); it wins over the words */
 function smartParse(txt,preset,hint){
-  let t=txt.trim().replace(/^[-–•o]\s+/,m=>m),star=false;
+  let t=txt.trim();
   /* how long it takes ("30m", "1h30", "half an hour") and a week or month to do it in ("this week", "eom"), read first and taken
      out of the title, so they can't be mistaken for a time of day (src/dates.ts) */
   const dur=DT.parseDuration(t);if(dur&&dur.clean)t=dur.clean;
   let period=DT.parsePeriod(t,today());
-  if(/(^|\s)!(\s|$)/.test(t)){star=true;t=t.replace(/(^|\s)!(\s|$)/g," ").trim()}
-  if(/\b(urgent|asap|high priority|top priority|important)\b/i.test(t))star=true;
+  /* priority, cues, task / event / note and the reason, Waiting or Someday, unknown names: src/captureKind.ts (tested) */
+  const st0=CK.readStar(t),star=st0.star;t=st0.t;
   const people=findPeople(t);
-  const taskVerb=/^(call|email|send|buy|get|set|schedule|book|pay|finish|write|review|update|prepare|follow up|check|fix|make|order|renew|submit|draft|plan|pick up|drop off|ask|remind|read|clean|talk to|text|need to|have to|remember to|don't forget|todo|to do|should|edit|upload|post|print|return|pack|sort|organize|organise|file|share|publish|record|transcribe|scan|back up|backup|label|archive|create|build|design|proofread|revise|research|find|look up|look into|figure out|decide|choose|confirm|cancel|reschedule|register|sign up|sign|fill out|complete|deliver|mail|ship|wash|repair|replace|install|set up|take|bring|invite|thank|tag|caption)\b/i.test(t);
-  const evWord=/\b(lunch|dinner|breakfast|coffee|meeting|mtg|appointment|party|game|concert|flight|trip|visit|dentist|doctor|reunion|luncheon|wedding|service|class|practice|rehearsal|show|movie|brunch|date night|interview|call w|call with)\b/i.test(t);
-  const noteWord=/^(idea|note|thought|reflection|i (think|realized|noticed|wonder|learned)|remember when|quote)\b|\?\s*$/i.test(t)||(t.length>140&&!taskVerb);
-  const when=parseWhen(t,preset==="event"||(evWord&&!taskVerb));
+  const cues=CK.cuesOf(t);
+  const when=parseWhen(t,preset==="event"||(cues.evWord&&!cues.taskVerb));
   if(period&&when.date)period=null;/* an exact day ("Friday this week") wins */
-  const actCue=taskVerb||star||when.date||period||wordsOf(t)<6||/\b(need|needs|must|todo|to do|by (mon|tue|wed|thu|fri|sat|sun)\w*|due)\b/i.test(t);
-  let kind,why;
-  if(preset){kind=preset;why="you chose "+preset}
-  else if(noteWord){kind="note";why=/\?\s*$/.test(t)?"it ends in a question":t.length>140&&!taskVerb?"it is long and has no action in it":"it opens like a thought or idea"}
-  else if(when.time||(evWord&&!taskVerb)){kind="event";why=when.time?"it has a time ("+when.time+")":"it mentions an occasion with no action to take"}
-  else if(actCue){kind="task";why=taskVerb?"it starts with an action word":star?"you marked it important":when.date?"it has a date to act by":wordsOf(t)<6?"it is short, so I assumed an action":"it says something needs doing"}
-  else{kind="note";why="it describes something and I found no action or date to act on"}
+  let{kind,why}=CK.guessKind(t,{preset,cues,when,star,period});
   if(!preset){const L=learnedKind(t,kind);if(L){kind=L.kind;why=L.why}}
-  const unknown=[];const m=t.matchAll(/\b(?:w\/|with|and)\s+([A-Z][a-z]{2,}(?:\s[A-Z][a-z]+)?)/g);
-  /* "Lunch with Jen Thursday": a day or month word after the name is not part of it */
-  for(const x of m){const nm=x[1].replace(/\s(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Today|Tomorrow|Tonight|Noon|Next|This)[a-z]*$/,"");if(!S.people.some(p=>p.name.toLowerCase().startsWith(nm.split(" ")[0].toLowerCase())||(p.akas||[]).some(a=>a.toLowerCase()===nm.toLowerCase())))unknown.push(nm)}
+  const unknown=CK.unknownNames(t,S.people);
   const colls=[];S.colls.forEach(c=>{if(new RegExp("\\b"+reEsc(c.name)+"\\b","i").test(t))colls.push(c.id)});
   TG.keywordTags(t,tagCat(),TG.ROOT_COLLS).forEach(id=>{const x=tagCat().byId.get(id);if(x&&x.legacy&&x.legacy.coll&&!colls.includes(id))colls.push(id)});
   /* the people named decide first: their tags (or, until tagged, their area), Personal only when nothing more specific */
   let sphere=null;{const ps=people.map(id=>sphereOfPerson(S.people.find(p=>p.id===id))).filter(Boolean);sphere=ps.find(s=>s!==DEFAULT_SPHERE)||null}
   if(!sphere)sphere=kwSphere(t);
-  const list=/^\s*(waiting\s+(on|for)\b|wf\s*:)/i.test(t)?"waiting":/^\s*(someday\b|maybe\s*:)/i.test(t)?"someday":"";if(list&&!preset)kind="task";
+  const list=CK.listCue(t);if(list&&!preset)kind="task";
   const fuzzy=(!when.date&&kind!=="task")?parseFuzzy(t):null;
   /* a period and a length belong to tasks; anything else keeps its words */
   let text=(kind==="event"&&(when.date||when.time)&&when.clean)?when.clean:t,minutes=null,dueKind=null,list2=list;

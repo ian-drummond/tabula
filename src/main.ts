@@ -23,6 +23,7 @@ import * as roughDates from "./roughDates";
 import * as when from "./when";
 import * as names from "./names";
 import * as rules from "./rules";
+import * as captureKind from "./captureKind";
 import * as documents from "./documents";
 import * as docText from "./docText";
 import * as docAi from "./docAi";
@@ -78,6 +79,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaNames: unknown }).tabulaNames = names;
 // a list's filters, words box and rules, moved out of app.js (`RU` there)
 (window as unknown as { tabulaRules: unknown }).tabulaRules = rules;
+// the local reading of a capture (task, event or note, and why), moved out of smartParse in app.js (`CK` there)
+(window as unknown as { tabulaKind: unknown }).tabulaKind = captureKind;
 // short descriptive titles: the full text moves into the body (src/titles.ts)
 (window as unknown as { tabulaTitles: unknown }).tabulaTitles = titles;
 // what the AI learns from the owner's Dismiss reasons and corrections (src/lessons.ts)
