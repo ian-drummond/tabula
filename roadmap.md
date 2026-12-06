@@ -37,7 +37,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - Phone: the Inbox's quick fields as a proper half sheet; Notes and the note editor on a phone; spoken replies (owner said maybe later); reminders and notifications (needs the installed app).
 - Fuzzy dates in more places: daily log pages and filters still treat an approximate date as its middle day; sorting by exact time ignores them.
 - People as a story over time (see section 8 of `docs/product/smart-capture-and-sweeps.md`): the interview is just a journal note that is read and linked; show derived items on the original note's page; Find more for Gmail mentions.
-- Person timeline leftovers (`docs/product/plan-person-timeline.md`): sticky year headings (they would sit under the sticky top bar), photos on the rail, a capture row that folds the items made from it.
+- Person timeline leftovers (`docs/product/plan-person-timeline.md`): sticky year headings (they would sit under the sticky top bar), a capture row that folds the items made from it.
+- Day at a glance next steps (`docs/product/plan-day-calendar.md`): the same grid as a Calendar layout on person, tag and collection pages ("days with Nora"); photos for a week or month with no items on a timeline (no heading today, so no strip); keyboard Enter/Space on a grid day.
 - Connected views leftovers (`docs/product/plan-connected-views.md`): a Mark as Highlight action on any item (today highlights are main events, starred items and milestones); dictation in Describe a View; lenses on event and note pages; editing a saved lens's rules in the save sheet (today: change the page, then Save Changes); renaming a grouping.
 - LinkedIn Connections export import, and paste-a-profile, to enrich people (no logging in to LinkedIn or Facebook: against their terms and a security risk).
 - **Documents** (plan: `docs/product/plan-documents.md`): a `document` item kind that keeps a link and the stripped text. Drop or
