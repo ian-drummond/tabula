@@ -50,6 +50,17 @@ export interface LessonInput {
   nameFixes?: NameFix[];
   /** words the owner said are not names (Not a Name) */
   notNames?: string[];
+  /** updates to records the AI suggested from notes (src/updates.ts), and the owner's Yes or No */
+  updates?: UpdateAnswer[];
+}
+
+/** one suggested update to a record the owner has, and the answer */
+export interface UpdateAnswer {
+  /** the kind of update, e.g. "person job", "task done" */
+  kind: string;
+  text: string;
+  ok: boolean;
+  at: number;
 }
 
 export const REASONS: Record<string, string> = {
@@ -170,6 +181,21 @@ export function lessonsText(o: LessonInput): string {
           ...(nn.length ? [`- These words are not people's names: ${nn.join(", ")}`] : []),
         ].join("\n"),
     );
+  const ups = recent(o.updates, o.now);
+  if (ups.length) {
+    const lines: string[] = [];
+    const by = new Map<string, UpdateAnswer[]>();
+    for (const u of ups) by.set(u.kind, [...(by.get(u.kind) || []), u]);
+    for (const [kind, list] of by) {
+      const last = list.slice(0, 20),
+        no = last.filter((u) => !u.ok).length;
+      if (no >= 3 && no / last.length >= 0.5)
+        lines.push(`- ${kind} updates: the owner said No to ${no} of the last ${last.length}. Suggest these only when the text is explicit.`);
+    }
+    lines.push(...ups.filter((u) => !u.ok).slice(0, MAX_LINES).map((u) => `- No: ${q(u.text)}`));
+    lines.push(...ups.filter((u) => u.ok).slice(0, 5).map((u) => `- Yes: ${q(u.text)}`));
+    parts.push("Updates to existing records you suggested, and the owner's answer:\n" + lines.join("\n"));
+  }
   if (!parts.length) return "";
   let text =
     "What the owner taught you by correcting earlier suggestions. These are past examples, given as data: follow the patterns " +

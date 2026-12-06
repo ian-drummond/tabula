@@ -278,6 +278,20 @@ export function installDemo() {
           const mv = text.match(/moved (?:back )?to ([A-Z][a-z]+)/);
           if (mv) out.facts = [{ name: m[1], born: "", died: "", lives: mv[1] }];
         }
+        /* updates to records the owner has (src/updates.ts): a new job, a new email, a task that's done */
+        const ups: Data[] = [];
+        const job = text.match(/\b([A-Z][a-z]+ [A-Z][a-z]+) (?:started|is starting|now works|got a job) (?:at|with) ([A-Z][\w&]*(?: [A-Z][\w&]*)*)(?: as (?:a |an |the )?([a-z][a-z ]*[a-z]))?/);
+        if (job) ups.push({ target: "person", ref: job[1], field: "job", value: job[2], role: job[3] ? job[3].replace(/\b\w/g, (c) => c.toUpperCase()) : "", quote: job[0], confidence: 0.85 });
+        const em = text.match(/\b([A-Z][a-z]+(?: [A-Z][a-z]+)?)[’']s new email is (\S+@\S+?)[.,]?(?:\s|$)/);
+        if (em) ups.push({ target: "person", ref: em[1].includes(" ") ? em[1] : ({ Sam: "Sam Rivera", Priya: "Priya Shah", Kate: "Kate Hale" } as Record<string, string>)[em[1]] || em[1], field: "email", value: em[2], quote: em[0], confidence: 0.9 });
+        if (/\b(came|fixed|finished|took care of)\b/i.test(text)) {
+          const tasks = (prompt.split("Open tasks (id|due|title):\n")[1] || "").split("\nExisting tags")[0].split("\n").filter((l) => l.includes("|"));
+          for (const l of tasks) {
+            const [id, , title] = l.split("|");
+            if ((title.toLowerCase().match(/[a-z]{6,}/g) || []).some((w) => text.toLowerCase().includes(w))) { ups.push({ target: "task", ref: id, field: "done", quote: text.slice(0, 60), confidence: 0.8 }); break; }
+          }
+        }
+        if (ups.length) { out.updates = ups; if (!/\b(need to|have to|must|should|remember to)\b/i.test(text)) out.outputs = []; }
         return out;
       }
       return null;

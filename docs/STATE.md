@@ -13,6 +13,21 @@ The one living status file. Rewrite at the end of every session that changes cod
   nothing), so a transcript or import whose sphere was "not sure" could never be continued. Checked in demo mode (iPhone 13 and
   1440×900, through the real bridge): every new command, Undo, the view opening with 7 rows, the check sheet continuing after a sphere
   pick. Not checked: the real AI's summaries (demo echoes), Safari.
+- **Built 2026-12-06, newest (owner: "the processing should always be looking for any kind of updates from notes to any kind
+  of object in the data"):** processing a capture or note now also finds **updates to records already in the app**: a person's new
+  job or title (the old one gets an end date), leaving a job, a new email, phone, address, name (the old name is kept as "also
+  appears as") or preferred name, news worth keeping (a dated line in their notes); an organization's new name (people's rows
+  follow), type or news; a task that is done, no longer needed or due another day, or news on it; news on an event. The reader gets
+  the open tasks list (ids) beside the events, and `src/updates.ts` (tested) checks what it returns, drops anything that changes
+  nothing, and words it. Each becomes a proposal (`kind: "upd"`): on the From your note card under **Updates to what you have**
+  (✕ Skip / ✓ Update it, Undo, included in Accept All and Undo All) and in the Inbox under Suggested changes (Confirm with Undo,
+  Dismiss). The daily background reading of notes finds them too and files them in the Inbox ("Found in a note …"). Every Yes and
+  No goes into `aiLessons`, so later readings suggest less of what the owner turns down; a No is never suggested again.
+  Relationships, births, deaths and where someone lives stay in Family and life; an event moving stays a move. Also fixed: a capture
+  that held only relationships or life facts (no tasks or events) was treated as empty when processed again. Checked in demo mode
+  on an emulated iPhone 13 and at 1280×900: a capture giving a new job, a new email and a done task, Accept All, Undo All; background
+  updates in the Inbox, Confirm with Undo, Dismiss teaching the lessons, no repeat; a job change at a second organization, an org
+  rename and a note line, each undone. Not checked: the real AI's readings (demo has a stand-in), Safari.
 - **Built 2026-12-06, newest (owner: "birthdays, anniversaries, any kind of memorial date… key dates better part of person records"):**
   Today has a **Key dates** block after Events: birthdays (from Born), wedding anniversaries (a current spouse or partner tie's
   Married date, one line for the couple), anniversaries of a death, and each person's own **Key Dates** (a new section in a person's
