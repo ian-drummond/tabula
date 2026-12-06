@@ -1292,6 +1292,16 @@ html:has(body[data-view=daily]),html:has(body[data-view=month]),html:has(body[da
 .imgrid.ph-s .imt img{height:64px}
 .imgrid.ph-s .imt>:not(a){display:none}
 /* quiet counts: set-aside things as one line at the end of a list (docs/DESIGN.md) */
+.dup{padding:var(--s2) 0}
+.dup+.dup{border-top:1px solid var(--sep);margin-top:var(--s2);padding-top:var(--s3)}
+.dup-why,.dup-moves,.dup-warn{margin:var(--s1) 0 0;font-size:var(--t-small);color:var(--ink2);line-height:1.45}
+.dup-warn{color:var(--orange)}
+.dup-grid{max-width:640px;display:grid;grid-template-columns:max-content minmax(0,1fr) minmax(0,1fr);gap:var(--s1) var(--s4);margin:var(--s3) 0 var(--s2);font-size:var(--t-small);color:var(--ink)}
+.dup-grid>span{overflow-wrap:anywhere}
+.dup-h{font-size:var(--t-label);color:var(--ink3);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.dup-l{color:var(--ink2)}
+.dup-none{color:var(--ink3)}
+.dup-x{color:var(--orange)}
 .quiet{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2);margin:var(--s4) 0;color:var(--ink2);font-size:var(--t-small)}
 .quiet .lnk{color:var(--ink2);font-weight:400;font-size:var(--t-small)}
 .quiet .lnk:hover{color:var(--accent)}

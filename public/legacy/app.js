@@ -239,18 +239,32 @@ function personStats(p){
 function mergeSuggest(){
   const out=[];S.people.forEach(a=>{if(String(a.name).trim().split(/\s+/).length!==1)return;
     const m=S.people.filter(b=>b.id!==a.id&&String(b.name).trim().split(/\s+/).length>1&&firstName(b)===a.name.toLowerCase());
-    if(m.length===1)out.push([a,m[0]])});
+    if(m.length===1)out.push([a,m[0],"first"])});
   /* two records with the same full name are the same person far more often than not (owner, 2026-12-03: two "Mike Agostino"s) */
   const by=new Map(),norm=p=>String(p.name).trim().toLowerCase().replace(/\s+/g," ");
   S.people.filter(p=>!p.ignored&&norm(p)&&p.kind!=="group").forEach(p=>{const k=norm(p);if(!by.has(k))by.set(k,[]);by.get(k).push(p)});
-  by.forEach(L=>{if(L.length<2)return;const w=L.slice().sort((x,y)=>cntFor("person",y.id)-cntFor("person",x.id));w.slice(1).forEach(o=>out.push([o,w[0]]))});
+  by.forEach(L=>{if(L.length<2)return;const w=L.slice().sort((x,y)=>cntFor("person",y.id)-cntFor("person",x.id));w.slice(1).forEach(o=>out.push([o,w[0],"same"]))});
   return out;
+}
+/* one Possible duplicates entry: why they matched, which is kept, the two records side by side, what merging does (src/personDupes.ts) */
+function dupHtml([a,b,kind]){
+  const D=window.tabulaDupes,t=today(),btn=`<button data-act="pmerge" data-from="${esc(a.id)}" data-to="${esc(b.id)}">Merge</button>`;
+  const head=`<div class="row"><span>${esc(a.name)} <span class="mute">→</span> <b>${esc(b.name)}</b></span><span class="sp"></span>${btn}</div>`;
+  if(!D)return`<div class="dup">${head}</div>`;
+  const st=p=>{const L=V().filter(i=>(i.people||[]).includes(p.id)),ds=L.map(i=>String(i.date||"").slice(0,10)).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&d<=t).sort();
+    return{items:L.length,last:ds[ds.length-1],ties:tiesAll().filter(x=>TI.touches(x,p.id)).length}};
+  const asP=p=>({...p,rels:relList(p),ptype:ptList(p)});
+  const w=D.explainPair(asP(a),asP(b),kind,st(a),st(b),shortDate),cell=(v,x)=>`<span class="${x?"dup-x":""}">${v?esc(v):`<span class="dup-none">—</span>`}</span>`;
+  const warn=w.clashes.length?`<p class="dup-warn">Check first: the ${esc(w.clashes.map(c=>c.toLowerCase()).join(" and "))} ${w.clashes.length>1?"differ":"differs"}, so these may be two people.</p>`:"";
+  return`<div class="dup">${head}<p class="dup-why">${esc(w.reason)} ${esc(w.keepWhy)}</p>
+    <div class="dup-grid" role="table"><span></span><span class="dup-h">Merged in</span><span class="dup-h">Kept</span>${w.facts.map(f=>`<span class="dup-l">${esc(f.label)}</span>${cell(f.from,f.clash)}${cell(f.to,f.clash)}`).join("")}</div>
+    ${warn}<p class="dup-moves">${esc(w.moves)}</p></div>`;
 }
 async function mergePeople(fromId,toId,o){
   const from=S.people.find(p=>p.id===fromId),to=S.people.find(p=>p.id===toId);if(!from||!to||from===to)return;
   for(const it of S.items.filter(i=>(i.people||[]).includes(fromId))){it.people=[...new Set(it.people.map(x=>x===fromId?toId:x))];it.updated=Date.now();await save("items",it)}
   to.akas=[...new Set([...(to.akas||[]),from.name,...(from.akas||[])])];to.edited=true;
-  for(const f of["email","phone","company","org","orgRel","role","rel","rels","context","nick","photo","photoImg","born","died","bio","place","address"])if((!to[f]||(Array.isArray(to[f])&&!to[f].length))&&from[f])to[f]=from[f];
+  for(const f of["email","phone","company","org","orgRel","role","rel","rels","context","nick","photo","photoImg","born","died","bio","place","address","orgs","ptype"])if((!to[f]||(Array.isArray(to[f])&&!to[f].length))&&from[f])to[f]=from[f];
   /* relationships and the household move to the one kept; a tie that would join them to themselves, or repeat one, goes */
   for(const t of tiesAll().filter(t=>TI.touches(t,fromId))){t.a=t.a===fromId?toId:t.a;t.b=t.b===fromId?toId:t.b;
     if(t.a===t.b||tiesAll().some(u=>u!==t&&u.type===t.type&&((u.a===t.a&&u.b===t.b)||(u.a===t.b&&u.b===t.a))))await tieDrop(t.id);else await tieSave(t)}
@@ -4172,7 +4186,7 @@ function personList(){
   <div class="ctlp" data-vk="people"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><button class="pillsel ${P.ptype?"":"on"}" data-act="ptfilt" data-v="">All <span class="mute">${S.people.length-hidden}</span></button>${[["Work","💼 Work"],["Personal","🏠 Personal"],["_none","Untyped"]].filter(([v])=>counts[v]).map(([v,l])=>`<button class="pillsel ${P.ptype===v?"on":""}" data-act="ptfilt" data-v="${v}">${l} <span class="mute">${counts[v]}</span></button>`).join("")}</div></div><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="pq" data-q placeholder="Search people" value="${esc(P.q)}" style="width:190px"><select class="pillsel ${P.rel?"on":""}" data-act="pfsel" data-k="rel"><option value="">Relationship</option>${allRels().map(x=>`<option ${P.rel===x?"selected":""}>${esc(x)}</option>`).join("")}</select><select class="pillsel ${P.org?"on":""}" data-act="pfsel" data-k="org"><option value="">Organization</option>${[...new Set(S.people.map(p=>p.company).filter(Boolean))].sort().map(x=>`<option ${P.org===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["list","table","board"].map(m=>`<button class="${P.mode===m?"on":""}" data-act="pmode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
    <span class="mute">Group</span><select data-act="pgroup">${[["","None"],["type","Type"],["rel","Relationship"],["company","Organization"],["letter","Last-name letter"],["open","Open tasks"]].map(([v,l])=>`<option value="${v}" ${(P.group||"")===v?"selected":""}>${l}</option>`).join("")}</select><span class="mute">Sort</span><select data-act="psort">${[["name","Last name"],["type","Type"],["items","Most mentioned"],["company","Organization"]].map(([v,l])=>`<option value="${v}" ${P.sort===v?"selected":""}>${l}</option>`).join("")}</select><button data-act="pdir">${P.dir<0?"↓":"↑"}</button><span class="sp"></span><span class="mute">${arr.length} of ${S.people.length}</span></div></div></div>`;
   const ms=mergeSuggest();
-  if(ms.length&&!P.q)h+=`<div class="panel"><h2>Possible duplicates <span class="c">${ms.length}</span></h2>${ms.map(([a,b])=>`<div class="row" style="margin:3px 0"><span>${esc(a.name)} <span class="mute">→</span> <b>${esc(b.name)}</b></span><span class="sp"></span><button data-act="pmerge" data-from="${esc(a.id)}" data-to="${esc(b.id)}">Merge</button></div>`).join("")}</div>`;
+  if(ms.length&&!P.q)h+=`<div class="panel"><h2>Possible duplicates <span class="c">${ms.length}</span></h2>${ms.map(dupHtml).join("")}</div>`;
   if(!arr.length)return h+`<p class="mute">No one matches.</p>`+tail;
   const sub=p=>p.context?p.context:[p.rel,p.role,p.company].filter(Boolean).join(" · ");
   const info=p=>{const st=personStats(p);const bits=[];if(st.open.length)bits.push(st.open.length+" open");if(st.last)bits.push("last "+shortDate(st.last));if(st.open[0])bits.push("next: "+st.open[0].text.slice(0,40));return bits.join(" · ")};

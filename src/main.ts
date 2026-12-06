@@ -37,6 +37,7 @@ import * as drop from "./drop";
 import * as ties from "./ties";
 import * as sensitive from "./sensitive";
 import * as doneTasks from "./doneTasks";
+import * as personDupes from "./personDupes";
 import { installGestures } from "./gestures";
 import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 
@@ -60,6 +61,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaSensitive: unknown }).tabulaSensitive = sensitive;
 // where completed tasks go in a list: kept in place, at the bottom of their section, or hidden (src/doneTasks.ts)
 (window as unknown as { tabulaDone: unknown }).tabulaDone = doneTasks;
+// why two people look like duplicates, and what merging them would do (src/personDupes.ts)
+(window as unknown as { tabulaDupes: unknown }).tabulaDupes = personDupes;
 // the Timeline layout: what goes on a person's rail and in what order (src/timeline.ts)
 (window as unknown as { tabulaTimeline: unknown }).tabulaTimeline = timeline;
 // what each day held, for the Month grid, the Year in days and the photo strips on a timeline (src/dayActivity.ts)
