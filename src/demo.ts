@@ -99,14 +99,14 @@ function seed(): Record<string, Data[]> {
       { id: "n2", kind: "note", text: "A quiet morning walk", detail: "Walked to the pond before anyone was up. I want more mornings like this.", date: day(-1), sphere: P, people: [], events: [], colls: [], created: now, journal: true },
     ],
     people: [
-      { id: "p1", name: "Sam Rivera", first: "Sam", last: "Rivera", rel: "friend", area: "Friends", orgs: [{ id: "po2", org: null, name: "Northshore Library", rel: "Employee", role: "Librarian", start: "2019", end: "2023-08-31", notes: "" }] },
+      { id: "p1", name: "Sam Rivera", first: "Sam", last: "Rivera", rel: "friend", area: "Friends", born: "--" + day(3).slice(5) /* a birthday with no year (src/keyDates.ts) */, orgs: [{ id: "po2", org: null, name: "Northshore Library", rel: "Employee", role: "Librarian", start: "2019", end: "2023-08-31", notes: "" }] },
       { id: "p2", name: "Priya Shah", first: "Priya", last: "Shah", rel: "colleague", place: "Wenham", company: "Gordon College", org: "o1", area: "Gordon College", orgs: [{ id: "po1", org: "o1", name: "Gordon College", rel: "Employee", role: "Professor", start: "2015", end: "", notes: "" }] },
       { id: "p3", name: "Jordan Lee", first: "Jordan", last: "Lee", ignored: true },
       { id: "p4", name: "Nora Hale", first: "Nora", last: "Hale", rels: ["Child"], context: "daughter", area: "Family", born: "2014-03-22" },
       // family and relationships (src/ties.ts): enough for each suggestion rule to show once
       { id: "p5", name: "Kate Hale", first: "Kate", last: "Hale", rels: ["Spouse"], area: "Family", born: "1981-08-03", bio: "Nurse at Beverly Hospital. Sings in the Asbury Grove choir." },
       { id: "p6", name: "Theo Hale", first: "Theo", last: "Hale", rels: ["Child"], area: "Family", born: "2017-05" },
-      { id: "p7", name: "Dan Moss", first: "Dan", last: "Moss", rel: "friend", area: "Friends" },
+      { id: "p7", name: "Dan Moss", first: "Dan", last: "Moss", rel: "friend", area: "Friends", dates: [{ id: "kd1", label: "Name day", date: "--" + day(0).slice(5) }] },
       { id: "p8", name: "Lisa Moss", first: "Lisa", last: "Moss", rel: "friend", area: "Friends" },
       { id: "p9", name: "Raj Shah", first: "Raj", last: "Shah", rel: "neighbor", area: "Friends", place: "Wenham" },
       { id: "p10", name: "Ellen Rivera", first: "Ellen", last: "Rivera", area: "Friends" },
@@ -118,7 +118,7 @@ function seed(): Record<string, Data[]> {
     ],
     ties: [
       { id: "ti1", a: "p7", b: "p8", type: "spouse", start: "2009-06" }, // a note can tell the app they divorced
-      { id: "ti2", a: "p1", b: "p10", type: "spouse", start: "2012" },
+      { id: "ti2", a: "p1", b: "p10", type: "spouse", start: "2012-" + day(9).slice(5) /* a wedding anniversary on Today */ },
       { id: "ti3", a: "p11", b: "p5", type: "parent" },
       { id: "ti4", a: "p12", b: "p5", type: "parent" },
       { id: "ti5", a: "p11", b: "p12", type: "spouse", start: "1968" },
