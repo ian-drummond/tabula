@@ -21,6 +21,7 @@ import * as eventTime from "./eventTime";
 import * as basics from "./basics";
 import * as roughDates from "./roughDates";
 import * as when from "./when";
+import * as names from "./names";
 import * as documents from "./documents";
 import * as docText from "./docText";
 import * as docAi from "./docAi";
@@ -69,6 +70,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 (window as unknown as { tabulaRough: unknown }).tabulaRough = roughDates;
 // a day and a time in typed words ("lunch Friday at noon"), moved out of app.js (`WH` there)
 (window as unknown as { tabulaWhen: unknown }).tabulaWhen = when;
+// is a word really someone's name, moved out of app.js (`NM` there)
+(window as unknown as { tabulaNames: unknown }).tabulaNames = names;
 // short descriptive titles: the full text moves into the body (src/titles.ts)
 (window as unknown as { tabulaTitles: unknown }).tabulaTitles = titles;
 // what the AI learns from the owner's Dismiss reasons and corrections (src/lessons.ts)
