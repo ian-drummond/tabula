@@ -1,6 +1,6 @@
 /*
   Settings that follow the owner from device to device (the priority cap, when the Inbox was last opened, Today's block
-  layout, Leave in Needs a look, the swipe actions). Each one is still kept in localStorage under its old key, so the app
+  layout, Leave in Needs a look, the swipe actions, where completed tasks go). Each one is still kept in localStorage under its old key, so the app
   reads it at once, offline too; this module also keeps it in one record, `meta/prefs`, and copies changes both ways.
 
   The record holds one field per setting, { key: { v: value, t: when it was set } }, so the database's own field-by-field
@@ -9,7 +9,7 @@
   Appearance (theme, text size …) stays per device on purpose, like a phone's own display settings.
 */
 
-export const SYNCED_KEYS = ["bj_prio_cap", "bj_inbox_seen", "bj_dash", "bj_tglook_ok", "bj_swipe_cfg"] as const;
+export const SYNCED_KEYS = ["bj_prio_cap", "bj_inbox_seen", "bj_dash", "bj_tglook_ok", "bj_swipe_cfg", "bj_done"] as const;
 export type PrefKey = (typeof SYNCED_KEYS)[number];
 export type Prefs = { v: Record<string, string | null>; t: Record<string, number> };
 

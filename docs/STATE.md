@@ -2,6 +2,20 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Fixed and built 2026-12-06, newest (owner, from his iPhone: the More sheet "doesn't swipe down. Ensure all sheets do"; "I have
+  to double tap items to open or complete them on mobile"; "add display option here and anywhere tasks are shown to keep completed
+  tasks where they are, hide them, or move to bottom (of their section)"):** **Double tap**: each row has a hover bar that a `(hover:none)`
+  rule was meant to hide on touch, but `.it:hover .ac` is more specific, so on iPhone the first tap showed the bar and Safari treated
+  it as a hover, waiting for a second tap. Every hover reveal is now inside `@media (hover:hover)`, and mention hover cards start
+  only for a mouse. **Sheets**: the drag-down code waited 8 px before claiming a downward drag, so Safari could hand the drag to the
+  page behind (a menu sheet has no full-screen backdrop of its own); it now claims a downward move at once, sheets don't pass a
+  drag on to the page (`overscroll-behavior: contain`), and a drag already past the line still closes if Safari cancels the touch.
+  **Completed tasks**: More (…) on any page with tasks has Keep Completed Tasks in Place, Move Completed Tasks to Bottom (of each
+  section) and Hide Completed Tasks, one choice synced to every device (`src/doneTasks.ts`, tested; also the
+  `show_completed_tasks` command). It replaces Today's "Done at bottom" button. Checked in demo mode on an emulated iPhone 13: all
+  three modes on Today, a person page and the Done tab (never hidden); single taps open and complete rows; the More sheet, the
+  inspector and modal sheets close by dragging. Not checked: Safari on a real iPhone (no WebKit here), so the double-tap and
+  sheet fixes rest on the cause found in the code.
 - **Built 2026-12-06, newest (owner: "add an icon for 'sensitive' and make it easy to mark/unmark… not sure why this note was tagged
   sensitive"; then "the review process should tell me if it suggests marking something sensitive, with rationale and allow yes/no and
   even a response for why"):** the note was hidden because capture processing hid any note matching one word on a list ("laid off").

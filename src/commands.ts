@@ -17,6 +17,8 @@ import { convertItem, kindWord } from "./convert";
 import { newDocument, parseLink } from "./documents";
 import { normDue, periodLabel, fmtMinutes } from "./dates";
 import { builtins, cleanSpec, lensOfRecord, type Lens, type PageKind } from "./lens";
+import { DONE_KEY, DONE_MODES, doneModeOf } from "./doneTasks";
+import { setPref } from "./prefs";
 export type Kind = "read" | "navigate" | "change" | "risky";
 export type Bridge = Record<string, any>;
 export type Snap = { coll: string; id: string; data: Record<string, unknown> | null };
@@ -271,6 +273,17 @@ export const COMMANDS: Command[] = [
       const h: Record<string, string> = { today: "day:" + app.today(), day: "day:" + (a.date || app.today()), tasks: "list:tasks", inbox: "review", notes: "list:notes", people: "people", events: "events", collections: "colls", more: "more", item: "item:" + a.id, person: "person:" + a.id, week: "list:week", month: "month:" + String(a.date || app.today()).slice(0, 7) };
       location.hash = h[a.page] || "";
       return { summary: "Opened " + a.page };
+    },
+  },
+  {
+    id: "show_completed_tasks", title: "Choose where completed tasks show", kind: "navigate",
+    description: "How every list shows completed tasks, on every device: keep them in place, move them to the bottom of their section, or hide them (the Done tab and a Status filter still show them). The twin of More (…) › Completed Tasks.",
+    input: { type: "object", properties: { mode: str("keep, bottom or hide.", { enum: ["keep", "bottom", "hide"] }) }, required: ["mode"] },
+    async run(a, app) {
+      const mode = doneModeOf(a.mode);
+      setPref(DONE_KEY, mode);
+      app.render?.();
+      return { summary: (DONE_MODES.find(([m]) => m === mode) || DONE_MODES[0])[1] };
     },
   },
   {

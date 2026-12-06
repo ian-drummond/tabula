@@ -33,6 +33,7 @@ import * as exif from "./exif";
 import * as photoPick from "./photoPick";
 import * as drop from "./drop";
 import * as sensitive from "./sensitive";
+import * as doneTasks from "./doneTasks";
 import { installGestures } from "./gestures";
 import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 
@@ -54,6 +55,8 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 // what the AI learns from the owner's Dismiss reasons and corrections (src/lessons.ts)
 (window as unknown as { tabulaLessons: unknown }).tabulaLessons = lessons;
 (window as unknown as { tabulaSensitive: unknown }).tabulaSensitive = sensitive;
+// where completed tasks go in a list: kept in place, at the bottom of their section, or hidden (src/doneTasks.ts)
+(window as unknown as { tabulaDone: unknown }).tabulaDone = doneTasks;
 // the Timeline layout: what goes on a person's rail and in what order (src/timeline.ts)
 (window as unknown as { tabulaTimeline: unknown }).tabulaTimeline = timeline;
 // what each day held, for the Month grid, the Year in days and the photo strips on a timeline (src/dayActivity.ts)

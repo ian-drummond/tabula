@@ -68,7 +68,10 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   the sidebar), so there is one switch. Pin and Unpin have Undo. Sensitive items can't be pinned.
 - **Toolbar**, in this order: back/forward, page title, Day/Week/Month/Year control on calendar pages,
   View options (lists), More (…), one primary New button. Nothing else. The More menu holds
-  view toggles (density, key images, details in every row, raw Markdown, page width) and Export.
+  view toggles (density, key images, details in every row, raw Markdown, page width), where completed tasks go
+  (Keep Completed Tasks in Place, Move Completed Tasks to Bottom, Hide Completed Tasks; on any page that shows tasks; one choice
+  that follows the owner to every device, `src/doneTasks.ts`; bottom means the bottom of each section; Hide never hides the Done
+  tab or a Status filter, and a task just ticked stays a moment first) and Export.
 - **Calendar**: Day, Week, Month and Year are one control, not separate pages in the sidebar.
 - **A day at a glance** (2026-12-06; `src/dayActivity.ts`, plan `docs/product/plan-day-calendar.md`). Month opens as a **Grid**
   (a List | Grid control in its header; List is the bullet-journal log, kept per device). A day with photos shows its photo (the main
@@ -148,6 +151,8 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   close it** (owner, 2026-12-05): from the grab handle, or from anywhere once its content is scrolled to the top; a short drag springs
   back, a long one or a flick closes it. It does what the sheet's × does (or a tap outside when there is no ×), so a draft is kept and
   the From your note card still says what is waiting. A drag that starts in a text field types, it never closes the sheet.
+  The sheet claims a downward drag from its first move (Safari otherwise hands it to the page), and a drag inside a sheet never
+  scrolls the page behind it (`overscroll-behavior: contain`).
 - Use `100dvh`, not `100vh`, so sheets fit while Safari's bars show.
 - **Gestures** (each has a visible twin): **rows swipe the Mail way** (owner, 2026-12-05: "customize those swipe menus like Outlook
   and Mail"). A short swipe slides the row and shows up to three coloured buttons on the side it uncovers, the first at the edge; let
