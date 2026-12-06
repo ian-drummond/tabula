@@ -155,7 +155,8 @@ export function installRowSwipes() {
   // the buttons in an open row, and the click that only closed a row
   document.addEventListener("click", (e) => {
     const b = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-swa]") : null;
-    if (b && open && open.row.contains(b)) { e.preventDefault(); e.stopPropagation(); run(open, b.dataset.swa!, e.clientX, e.clientY); swallow = false; return; }
+    // stopImmediatePropagation: the phone's "a tap outside closes menus" listener would otherwise shut the menu More just opened
+    if (b && open && open.row.contains(b)) { e.preventDefault(); e.stopImmediatePropagation(); run(open, b.dataset.swa!, e.clientX, e.clientY); swallow = false; return; }
     if (swallow && e.isTrusted) { swallow = false; if (open) closeOpen(); e.preventDefault(); e.stopPropagation(); return; }
   }, true);
   document.addEventListener("mousedown", (e) => { if (outside(e.target)) { closeOpen(); } }, true);

@@ -832,7 +832,7 @@ function itemRow(it,o){
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
    ${keyThumb(it)}<div class="rt">${heldDone(it)?`<button class="lnk undo-i" data-act="undone" data-id="${esc(it.id)}">Undo</button>`:""}${S.fields.due?duePill(it):""}</div>
-   <span class="ac">${S.fields.due&&duePill(it)?`<span class="acdue">${duePill(it)}</span>`:""}${S._unlinkFor?`<button class="lnk" data-act="unlink2" title="Unlink from this page" aria-label="Unlink from this page">${ic("unlink")}</button>`:""}<button class="lnk" data-act="star" title="Priority" aria-label="Priority">${ic("bang")}</button><button class="lnk" data-act="popout" title="Open full page" aria-label="Open full page">${ic("expand")}</button>${isOpen(it)?`<button class="lnk" data-act="qmig" aria-label="Move on" title="${DT.isPeriod(it)?"Move to "+(tday(it)<today()?"this ":"the next ")+DT.dueKindOf(it):"Migrate to "+(tday(it)<today()?"today":"tomorrow")}">${ic("migrate")}</button>`:""}<button class="lnk" data-act="edit" title="Open" aria-label="Open">${ic("edit")}</button></span></div>`;
+   <span class="ac">${S.fields.due&&duePill(it)?`<span class="acdue">${duePill(it)}</span>`:""}${S._unlinkFor?`<button class="lnk" data-act="unlink2" title="Unlink from this page" aria-label="Unlink from this page">${ic("unlink")}</button>`:""}<button class="lnk" data-act="star" title="Priority" aria-label="Priority">${ic("bang")}</button><button class="lnk" data-act="popout" title="Open full page" aria-label="Open full page">${ic("expand")}</button>${isOpen(it)?`<button class="lnk" data-act="qmig" aria-label="Move to ${esc(moveOnLabel(it))}" title="Move to ${esc(moveOnLabel(it))}">${ic("migrate")}</button>`:""}<button class="lnk" data-act="edit" title="Open" aria-label="Open">${ic("edit")}</button></span></div>`;
 }
 /* ---------- list / table / board with filters ---------- */
 function itemsView(items,key,defGroup,opts){
@@ -1934,12 +1934,18 @@ window.addEventListener("scroll",closeCtx,true);window.addEventListener("resize"
 /* Right-click on a task, note or event row (or Shift+F10 / the Menu key, on a focused or hovered row): the row's actions at the
    pointer. Nothing new underneath: the selection bar's actions (tselBulk, run through bulkOn), convertItems and the tag picker.
    When Select is on and the row is ticked, the menu acts on everything ticked. Touch keeps its long press. */
+/* where the row's move button (qmig) takes an open task, in words for its button: an overdue day to Today, else the next day; a week
+   or month due to this one if it has ended, else the next one. Mirrors the qmig handler. */
+function moveOnLabel(it){const pk=DT.dueKindOf(it);
+  if(pk!=="day"){const pr=DT.duePeriod(it),nd=pr.end<today()?DT.periodFrom(pk,today(),0):DT.periodFrom(pk,pr.start,1);return DT.periodLabel(pk,nd,today()).replace(/\b\w/g,c=>c.toUpperCase())}
+  const d=tday(it);return d<today()?"Today":d===today()?"Tomorrow":"Next Day"}
 function closeRowCtx(){const m=document.getElementById("rowctx");if(m)m.remove()}
 function openRowMenu(id,x,y){
   closeRowCtx();closeCtx();const it=itemById(id);if(!it||it.sensitive)return;
   const L=tselOn()&&S.tsel.ids[id]?tselItems():[it],tasks=L.every(i=>i.kind==="task"),open=L.every(isOpen);
   const b=(a,l,cls,v)=>`<button data-rm="${a}"${v!=null?` data-v="${esc(v)}"`:""}${cls?` class="${cls}"`:""} role="menuitem">${l}</button>`;
-  let h="";
+  /* on a phone the menu is a sheet (a long press or a swipe's More opens it): it names the item and starts with Open */
+  let h=L.length===1?`<div class="mhd mob" aria-hidden="true">${esc(it.text||"Untitled")}</div><button data-rm="open" class="mob" role="menuitem">Open</button><hr class="mob">`:"";
   if(tasks&&open)h+=b("move","Move to Today",0,today())+b("move","Move to Tomorrow",0,addDays(today(),1))+b("move","Move to Next Week",0,addDays(weekStart(today()),7))+b("day","Pick a Day…")+`<hr>`
     +b(it.star?"unstar":"star",it.star?"Remove Priority":"Make Priority")+`<hr>`+b("list","Next Action",0,"next")+b("list","Waiting For",0,"waiting")+b("list","Someday",0,"someday")+`<hr>`;
   h+=b("tag","Add Tag…")+b("pin",L.every(i=>pinOf("item",i.id))?"Unpin from Sidebar":"Pin to Sidebar");
@@ -1956,6 +1962,7 @@ function openRowMenu(id,x,y){
   m.addEventListener("click",async e=>{const o=e.target.closest("[data-rm]");if(!o)return;closeRowCtx();await rowAct(L,o.dataset.rm,o.dataset.v,x,y)})}
 /* one row action on the given items: the row menu's and the row swipes' (src/rowSwipe.ts) shared code, through the selection bar's */
 async function rowAct(L,k,v,x,y){const it=L[0];
+  if(k==="open"){openItem(it.id);return}
   if(k==="move"||k==="star"||k==="unstar"||k==="list"||k==="done"||k==="drop"||k==="archive")await bulkOn(L,k,v);
   else if(k==="conv")await bulkOn(L,"convert",v);
   else if(k==="pin")await pinMany(L.map(i=>["item",i.id]));
@@ -1981,7 +1988,8 @@ document.addEventListener("keydown",e=>{
   const r=(t&&t.closest&&t.closest(".it[data-id]"))||q(S.lastRow)||document.querySelector("#content .it.sel[data-id]");
   if(!r||r.dataset.id.startsWith("p:")||!itemById(r.dataset.id))return;
   e.preventDefault();const b=r.getBoundingClientRect();openRowMenu(r.dataset.id,b.left+24,b.bottom)},true);
-document.addEventListener("mousedown",e=>{if(!(e.target.closest&&e.target.closest("#rowctx")))closeRowCtx()});
+/* on a phone the menu is a sheet: the tap outside is eaten by the click (phone helpers), so it only closes the menu */
+document.addEventListener("mousedown",e=>{if(window.matchMedia("(max-width:700px)").matches)return;if(!(e.target.closest&&e.target.closest("#rowctx")))closeRowCtx()});
 window.addEventListener("scroll",closeRowCtx,true);window.addEventListener("resize",closeRowCtx);
 /* header: back/forward enabled only when there is somewhere to go */
 function updHist(){try{const n=window.navigation;if(!n)return;const b=document.querySelector('#top [data-act="back"]'),f=document.querySelector('#top [data-act="fwd"]');if(b)b.disabled=!n.canGoBack;if(f)f.disabled=!n.canGoForward}catch(e){}}
@@ -5103,7 +5111,7 @@ document.addEventListener("click",async e=>{
       const pk=DT.dueKindOf(it);if(it.kind==="task"&&pk!=="day"){const pr=DT.duePeriod(it),nd=pr.end<today()?DT.periodFrom(pk,today(),0):DT.periodFrom(pk,pr.start,1);
         it.migs=[...(it.migs||[]),{from:tday(it),to:nd,at:localIso()}];setDue(it,pk,nd);await saveItem(it);
         toastUndo("Moved to "+DT.periodLabel(pk,nd,today()).replace(/^(This|Next|Last|Week) /,m=>m.toLowerCase()),async()=>{Object.assign(it,prev);if(!prev.dueKind)delete it.dueKind;if(!prev.monthly)delete it.monthly;await saveItem(it)});break}
-      const to=tday(it)<today()?today():addDays(tday(it),1);await migrate(it,to,true);toastUndo("Migrated to "+shortDate(to),async()=>{Object.assign(it,prev);if(!prev.dueKind)delete it.dueKind;if(!prev.monthly)delete it.monthly;await saveItem(it)})}break;
+      const to=tday(it)<today()?today():addDays(tday(it),1);await migrate(it,to,true);toastUndo("Moved to "+shortDate(to),async()=>{Object.assign(it,prev);if(!prev.dueKind)delete it.dueKind;if(!prev.monthly)delete it.monthly;await saveItem(it)})}break;
     case"layout":S.layout=el.dataset.v;paintContent();break;
     case"evset":S.ev=S.ev||{};S.ev[el.dataset.k]=el.dataset.v;paintContent();break;
     case"evdir":S.ev=S.ev||{};S.ev.dir=-(S.ev.dir||1);paintContent();break;
@@ -7717,8 +7725,8 @@ document.addEventListener("toggle",e=>{if(e.target&&e.target.classList&&e.target
 document.addEventListener("click",e=>{
   if(!window.matchMedia("(max-width:700px)").matches)return;
   const open=[...document.querySelectorAll(".menu.open")];if(!open.length||e.target.closest(".menu"))return;
-  if(e.target.closest("[data-act=mmore],[data-act=smenu],[data-act=imenu]"))return;
-  e.preventDefault();e.stopImmediatePropagation();open.forEach(m=>m.classList.remove("open"));S.smenuOpen=false},true);
+  if(e.target.closest("[data-act=mmore],[data-act=smenu],[data-act=imenu],.swtray"))return; /* a swipe button may open a menu (More) */
+  e.preventDefault();e.stopImmediatePropagation();open.forEach(m=>m.id==="rowctx"?m.remove():m.classList.remove("open"));S.smenuOpen=false},true);
 /* ---------- the assistant: Ask (docs/product/plan-mobile-and-assistant.md, Part 3) ----------
    One conversation per visit (kept while the app is open; Save as Note keeps it for good). Commands come from
    src/commands.ts through window.tabulaAssistant; the app's functions go to them as window.tabulaBridge. */
@@ -7864,9 +7872,16 @@ const TD={on:null,armed:false,drag:false,used:false};
 const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_){return true}};
 (function(){
   let st=null,lp=null;
-  const rowOf=t=>t.closest&&t.closest("#content .it.prow,#content .it[data-id]");
+  const rowOf=t=>t.closest&&t.closest("#content .it.prow,#content .it[data-id],#content .tgrow[data-tid],#content .mev[data-id]");
   const act=(row,sel)=>{const b=row.querySelector(sel);if(b){b.click();return true}return false};
-  const hold=r=>{if(!act(r,"[data-act=imenu]"))act(r,"[data-act=edit]")};
+  /* hold: a task, note or event (a row or a calendar block) shows its actions, the right-click menu as a sheet; an Inbox row or a tag
+     its … menu. The finger's lift after a hold is not a tap (it would close the menu again or open the row). */
+  let held=false;
+  const hold=r=>{held=true;const it=!r.classList.contains("prow")&&r.dataset.id&&itemById(r.dataset.id);
+    if(it&&!it.sensitive&&!it.archivedAt){const q=r.getBoundingClientRect();openRowMenu(it.id,q.left+24,q.bottom);return}
+    if(!act(r,"[data-act=imenu]"))act(r,"[data-act=edit]")};
+  window.addEventListener("touchstart",()=>{held=false},true);
+  window.addEventListener("click",e=>{if(!held||!e.isTrusted)return;held=false;e.preventDefault();e.stopImmediatePropagation()},true);
   /* a row that can be dragged: the touch-drag code above times the hold, and tells us (tdhold) when it ended without a move */
   document.addEventListener("tdhold",e=>{const t=e.target,r=rowOf(t)||(t.querySelector&&t.querySelector(".it[data-id]"));if(r&&r.closest("#content"))hold(r)});
   document.addEventListener("touchstart",e=>{const row=rowOf(e.target);if(!row||e.touches.length>1||e.target.closest("input,select,textarea,.menu,.swtray"))return;
@@ -7884,7 +7899,7 @@ const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_)
         return{kind:"tag",pinned:!!pinOf("tag",id),canPin:TG.rootOf(id,c)!==TG.ROOT_SPHERES}}
       if(row.classList.contains("cprow"))return{kind:"capture",menu:false,canProcess:!!S.sample&&!row.querySelector(".cps .cl-w:first-child"),processed:!row.querySelector(".cl-bad")};
       const it=itemById(row.dataset.id);if(!it||it.sensitive||it.archivedAt)return null;
-      return{kind:it.kind==="task"?"task":"item",open:isOpen(it),star:!!it.star,pinned:!!pinOf("item",it.id),list:it.list||"next",moveOn:!!row.querySelector("[data-act=qmig]")}},
+      return{kind:it.kind==="task"?"task":"item",open:isOpen(it),star:!!it.star,pinned:!!pinOf("item",it.id),list:it.list||"next",moveOn:!!row.querySelector("[data-act=qmig]"),moveTo:it.kind==="task"&&isOpen(it)?moveOnLabel(it):undefined}},
     run:async(row,a,x,y)=>{
       if(row.classList.contains("prow")||row.classList.contains("ibcard")){const sel={confirm:"[data-act=pacc]",dismiss:"[data-act=prej]",edit:"[data-act=pedit]",snooze:'[data-act=psnzgo][data-v="tom"]',more:"[data-act=imenu]"}[a];if(sel)act(row,sel);return}
       if(row.classList.contains("pcard")){const id=(row.dataset.go||"").replace(/^person:/,"");if(a==="open")row.click();else if(a==="pin")await pinMany([["person",id]]);return}

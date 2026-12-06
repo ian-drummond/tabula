@@ -12,7 +12,7 @@ export type Tone = "green" | "accent" | "orange" | "purple" | "red" | "teal" | "
 export type Action = { id: string; label: string; icon: string; tone: Tone; kinds: RowKind[] };
 /** What the row is right now, so actions can be skipped or relabelled (Done on a done task is Reopen). */
 /** `processed` and `canProcess` are for Captures rows (Process Now on one that failed; nothing when the AI is not available); `menu: false`, a row without a … menu; `canPin: false`, one the sidebar can't hold (a sphere). */
-export type RowInfo = { kind: RowKind; open?: boolean; star?: boolean; pinned?: boolean; list?: string; moveOn?: boolean; processed?: boolean; canProcess?: boolean; menu?: boolean; canPin?: boolean };
+export type RowInfo = { kind: RowKind; open?: boolean; star?: boolean; pinned?: boolean; list?: string; moveOn?: boolean; moveTo?: string; processed?: boolean; canProcess?: boolean; menu?: boolean; canPin?: boolean };
 export type SideCfg = string[];
 export type KindCfg = { right: SideCfg; left: SideCfg };
 export type SwipeCfg = Record<RowKind, KindCfg>;
@@ -24,7 +24,7 @@ const T: RowKind[] = ["task"], TI: RowKind[] = ["task", "item"];
 /** Every action a swipe can show. Each one is also a button or menu item on the row (the visible twin). */
 export const ACTIONS: Action[] = [
   { id: "done", label: "Done", icon: "check", tone: "green", kinds: T },
-  { id: "moveon", label: "Move On", icon: "migrate", tone: "accent", kinds: T },
+  { id: "moveon", label: "Move Forward", icon: "migrate", tone: "accent", kinds: T },
   { id: "today", label: "Today", icon: "today", tone: "accent", kinds: T },
   { id: "tomorrow", label: "Tomorrow", icon: "next", tone: "accent", kinds: T },
   { id: "nextweek", label: "Next Week", icon: "chev2", tone: "accent", kinds: T },
@@ -47,7 +47,7 @@ export const ACTIONS: Action[] = [
 ];
 const BY_ID = new Map(ACTIONS.map((a) => [a.id, a]));
 
-/** The starting set: what the rows did before they could be changed (right completes or confirms, left moves on or dismisses). */
+/** The starting set: what the rows did before they could be changed (right completes or confirms, left moves forward or dismisses). */
 export const DEFAULTS: SwipeCfg = {
   task: { right: ["done", "star"], left: ["moveon", "more"] },
   item: { right: ["pin"], left: ["archive", "more"] },
@@ -96,6 +96,7 @@ function resolve(a: Action, i: RowInfo): Shown | null {
   if (i.kind === "task") {
     if (TASK_OPEN_ONLY.has(a.id) && i.open === false) return null;
     if (a.id === "moveon" && i.moveOn === false) return null;
+    if (a.id === "moveon" && i.moveTo) return { ...s, label: i.moveTo }; // the button says where the task goes (Today, Tomorrow, Next Week)
     if (a.id === "done" && i.open === false) return { ...s, id: "reopen", label: "Reopen", icon: "refresh", tone: "grey" };
     if (a.id === "star" && i.star) return { ...s, label: "Not Priority", tone: "grey" };
     if ((a.id === "next" || a.id === "waiting" || a.id === "someday") && (i.list || "next") === a.id) return null;

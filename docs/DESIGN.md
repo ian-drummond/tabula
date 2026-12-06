@@ -140,7 +140,7 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 - **Pull to refresh:** at the top of any page, pull down and let go: a spinner shows under the bar while the app fetches what
   changed on your other devices and checks for a new version. Not while a sheet, menu or editor is open.
 - **Drag by touch:** anything a mouse can drag, a finger can: hold until it lifts (a short buzz), then move. The page scrolls when
-  the finger nears the top bar or the tab bar. Hold and let go without moving does the row's hold action (its … menu or editor).
+  the finger nears the top bar or the tab bar. Hold and let go without moving does the row's hold action (its actions sheet, below).
   Mark draggable things with `DRAGA` in `app.js` (never `draggable="true"` by hand): it gives a mouse the browser's drag and a
   touch screen the hold-then-move drag, which sends the same drag events, so one set of drop code serves both.
 - **Top bar:** back (a chevron) or nothing, title (small; the large title sits in the content, see above), then Ask and …. The generic New is hidden: the tab bar's New does the same. Page-specific
@@ -166,11 +166,12 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   and past the buttons, runs the first one: its button fills the gap as you cross the line. **Settings › Swipe Actions…** chooses,
   for tasks, for notes and events, for Inbox suggestions, and for People, Tags and Captures rows (a Rows list, since six won't fit
   a segmented control on a phone), the actions for swipe right and swipe left (Long swipe, Second, Third, or None), with a preview row; follows the owner to every device (the on/off switch stays per device). Defaults keep the old behaviour: a task swipes right to Done (and Priority) and
+  left to Move Forward (and More); an Inbox suggestion right to Confirm, left to Dismiss, Snooze, Edit; a note or event right to Pin,
   left to Move On (and More); an Inbox suggestion right to Confirm, left to Dismiss, Edit; a note or event right to Pin,
   left to Archive and More; a person right to Pin, left to Open; a tag right to Pin, left to More and Rename; a capture right to
   Process Again (Process Now when it failed; left out when the AI isn't available), left to Open. Actions that don't fit a row are left out (Done on a done task is Reopen, Priority on a starred one is
-  Not Priority, Move On only on open tasks). Every action is also a button, the row's right-click menu (More opens it) or its …
-  menu, and runs the same code (`window.tabulaRows.run` in `app.js`). Hold opens a task, or an Inbox row's … menu. On an Inbox row, a tap shows the quick fields
+  Not Priority, Move Forward only on open tasks; its button names where the task goes: Today for an overdue one, Tomorrow, Next Day, or This/Next Week or Month for a week or month due. Never the bare words "Move On" or "Migrate" on a button). Every action is also a button, the row's right-click menu (More opens it) or its …
+  menu, and runs the same code (`window.tabulaRows.run` in `app.js`). **Hold shows the item's actions** (owner, 2026-12-06: "long pressing a task or an event or anything should bring up options"): on a task, note or event row, or an event block on a calendar, the right-click menu opens as a sheet titled with the item's name, starting with Open, then (on an open task) Move to Today, Tomorrow, Next Week, Pick a Day…; a tag row and an Inbox row open their … menu. The lift that ends the hold is not a tap. On an Inbox row, a tap shows the quick fields
   (type, day, time, sphere) and the quote, which are hidden otherwise. Confirm, Edit and Dismiss are always visible buttons under
   the row (the swipes are their twins); Already Done, Add to Something I Have, the Dismiss reasons and Never Suggest This Again are in the … menu. **On Today, a swipe across the page that does not start
   on a row steps one day** (a week in the week views): right for earlier, left for later; its twin is the day stepper, which has its
