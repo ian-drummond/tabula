@@ -2,7 +2,17 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
-- **Built 2026-12-06, newest (owner: "Go" on the Documents leftovers from the app review):** a document's AI summary now shows as
+- **Built 2026-12-06, newest (owner: "long press action to the app icon… quick capture… share options… email forwarding"):**
+  iPhone gives a Home Screen web app no long-press menu and no Share sheet entry, so on iPhone the `capture-in` Shortcut is the route
+  (Share sheet, Control Center, Lock Screen, Action button, Home Screen); it now takes a shared title and link too. The manifest has a
+  Quick Capture shortcut and a share target for the Mac, Android and Chrome; both open `/?capture`, which opens a capture (with
+  `?capture=text`, or the shared title, text and link, filled in). **Email**: anything sent or forwarded to the owner's Gmail
+  plus address (tag `capture`) becomes a capture when the app opens or comes back (at most every 10 minutes); Data › Capture from
+  outside the app shows the address with Copy and links the Shortcut guide (`docs/product/guide-iphone-shortcut.md`). Logic in
+  `src/inbound.ts` (tested). Checked in demo mode on an emulated iPhone 13: `/?capture=…` and a share-target link open a filled
+  capture, a stand-in forwarded email was processed into the From your note card, the Data panel. Not checked: real Gmail (needs the
+  Google functions deployed and Google connected), the Shortcut on a real iPhone, the Mac's Dock menu.
+- **Built 2026-12-06 (owner: "Go" on the Documents leftovers from the app review):** a document's AI summary now shows as
   the row's one metadata line in every list (one line, ellipsis). The AI reading that names and summarizes a document also picks the
   owner's known people, existing tags and a sphere; anything new becomes one Inbox card for that document (Document chip, People, Tags,
   Sphere; Confirm adds them with Undo; Snooze; Dismiss; Open Document). Never new people or tags, a sphere only while the document is in

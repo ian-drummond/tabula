@@ -21,6 +21,10 @@ function brandManifest(): Plugin {
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
           { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
         ],
+        // Long-press (Mac Dock, Android, Chrome) and the share sheet open a capture through /?capture (src/inbound.ts).
+        // iPhone ignores both for home-screen web apps; there an iPhone Shortcut does it (docs/product/guide-iphone-shortcut.md).
+        shortcuts: [{ name: 'Quick Capture', short_name: 'Capture', url: '/?capture', icons: [{ src: '/icon-192.png', sizes: '192x192' }] }],
+        share_target: { action: '/', method: 'GET', params: { title: 'title', text: 'text', url: 'url' } },
       },
       null,
       2,

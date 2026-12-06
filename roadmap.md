@@ -11,7 +11,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   `.claude/settings.json`, `"permissions": {"allow": ["Bash(gh api repos/ian-drummond/tabula/pulls *)", "Bash(gh api -X PUT repos/ian-drummond/tabula/pulls/*/merge *)"]}`.
 - Remove wrong person tags made before 2026-12-01's name fix (e.g. Don on notes that say "don't"): hover the link, then the unlink icon.
 - Try the assistant (deployed 2026-12-02 with streaming; the `ai_usage` migration is run). Optional Supabase function secrets: `ASSISTANT_DAILY_CAP` (default 200), `AI_DAILY_CAP` (default 1000), `ASSISTANT_MODEL`, `ASSISTANT_EFFORT`.
-- For the iPhone Shortcut: set `CAPTURE_TOKEN` and `CAPTURE_OWNER`, then build the Shortcut (`docs/product/guide-iphone-shortcut.md`).
+- For the iPhone Shortcut (Share sheet, Control Center, Action button): set `CAPTURE_TOKEN` and `CAPTURE_OWNER`, then build the Shortcut (`docs/product/guide-iphone-shortcut.md` › 2).
+- Email capture: connect Google on the Data page, then forward a test email to the address shown there.
 - On the iPhone: Share › Add to Home Screen, so the app opens full screen.
 - Turn on tracked migrations (`supabase/README.md` › One-time setup): add the secrets `SUPABASE_DB_PASSWORD` and
   `BACKUP_PASSPHRASE`, then Actions › Database migrations › Run workflow: `check`, then `baseline` once, then `check` again.
