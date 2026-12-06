@@ -116,7 +116,10 @@ function seed(): Record<string, Data[]> {
       { id: "k1", type: "quick", text: "Order seeds for the garden", title: "Order seeds", at: now - 3600e3, proc: { status: "ok", at: now - 3600e3, runs: 1 } },
       { id: "k2", type: "quick", text: "Call the plumber about the kitchen tap on Monday", title: "Call the plumber", at: now - 600e3, proc: { status: "failed", at: now - 600e3, runs: 0, why: "the connection dropped" } },
     ],
-    imgs: photos(now), orgs: [{ id: "o1", name: "Gordon College", type: "College", created: now }], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }],
+    // two photos shared from the Photos app today (capture-in), waiting for the owner to say where they go
+    imgs: photos(now).concat(["#7fb3d5", "#a9cf8f"].map((c, k): Data => ({ id: "im-sh" + k, data: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72"><rect width="96" height="72" fill="${c}"/></svg>`),
+      parent: "", src: "Shared from iPhone", name: "", desc: "", people: [], w: 96, h: 72, at: t + "T08:00", taken: t + "T07:4" + k, created: now, place: "ask", batch: "sh1" }))),
+    orgs: [{ id: "o1", name: "Gordon College", type: "College", created: now }], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }],
   };
 }
 

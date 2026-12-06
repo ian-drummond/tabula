@@ -348,6 +348,8 @@ const assets = {
     return { id };
   },
   async delete(id: string) { await supabase.storage.from("images").remove([assetPath(id)]); signed.delete(id); },
+  /** the stored bytes, e.g. to read a shared photo's EXIF date (src/exif.ts) */
+  async read(id: string) { const { data, error } = await supabase.storage.from("images").download(assetPath(id)); if (error) throw error; return data as Blob; },
 };
 
 /* ---------- downloads ---------- */
