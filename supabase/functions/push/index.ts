@@ -175,7 +175,7 @@ async function countInbox(admin: Db, owner: string): Promise<number> {
 
 /* Done or Snooze pressed on a notification */
 async function act(admin: Db, conf: Conf, body: { action?: string; t?: { o: string; id: string; exp: number; sig: string } }) {
-  if (!(await checkAct(conf.secret, body?.t, Date.now()))) return { error: "expired" };
+  if (!(await checkAct(conf.secret, body?.t, Date.now()))) return { error: "expired or not valid" };
   const owner = body.t!.o, id = body.t!.id;
   for (let tries = 0; tries < 3; tries++) {
     const { data: row } = await admin.from("records").select("data,updated_at").eq("owner", owner).eq("coll", "items").eq("id", id).is("deleted_at", null).maybeSingle();
