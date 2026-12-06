@@ -75,7 +75,7 @@ export interface AttentionInput {
 }
 
 export interface AttentionTile {
-  id: "overdue" | "inbox" | "followup" | "priorities" | "sweep";
+  id: "overdue" | "inbox" | "followup" | "priorities";
   count?: number;
   title: string;
   detail: string;
@@ -101,11 +101,12 @@ export function attentionTiles(a: AttentionInput): AttentionTile[] {
     t.push({ id: "followup", count: a.followUps, title: "Follow up", detail: "Waiting for items due or quiet for 7 days", tone: "warn", go: "list:lwait" });
   if (a.prioToday > a.cap)
     t.push({ id: "priorities", count: a.prioToday, title: "Too many priorities", detail: `${a.prioToday} marked; the limit is ${a.cap}`, tone: "warn", go: "list:prio" });
-  const age = a.lastSweepAt ? a.nowMs - a.lastSweepAt : Infinity;
-  if (age > SWEEP_STALE_MS)
-    t.push({
-      id: "sweep", title: "Sweep", tone: "warn", go: "sweeps",
-      detail: a.lastSweepAt ? `Last ran ${Math.floor(age / DAY_MS)} days ago` : "Hasn't run yet",
-    });
+  /* No sweep tile (owner, 2026-12-06): "sweep is due" is not something that needs attention, and the tile opened the
+     Sweeps settings page instead of sweeping. The refresh button on the Sweeps line shows it instead (sweepDue). */
   return t;
+}
+
+/** True when the last sweep is over a day old, or never ran: the Sweeps line's refresh button turns orange. */
+export function sweepDue(lastSweepAt: number | undefined, nowMs: number): boolean {
+  return !lastSweepAt || nowMs - lastSweepAt > SWEEP_STALE_MS;
 }
