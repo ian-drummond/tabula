@@ -14,6 +14,17 @@ The one living status file. Rewrite at the end of every session that changes cod
   only closes it, hold on a task and on an event, Move to Tomorrow from the sheet. Not checked: Safari on a real iPhone (no WebKit
   here), hold on a calendar event block.
 - **Fixed 2026-12-06 (owner, on a capture "Two tasks:\n- Send AC/DC photos to Lisa Crowell\n- Send AC/DC photos to the
+- **Fixed 2026-12-06, newest (owner, on Inbox cards: the double arrow did nothing, Confirm a button but Dismiss a tiny icon, the
+  clock unclear; "what's the date range for the sweeper?"; "Rich vacation" kept coming back after Never Suggest This Again):**
+  - Card actions: **Confirm ✓ and Dismiss ✕** are a matching pair, one tap each (44 pt on a phone); **…** holds Already Done, Add to
+    Something I Have… (was Merge Into), Dismiss with a reason and Never Suggest This Again. Snooze is gone from Inbox cards and
+    from the Inbox swipe actions. Merge Into never worked: its action name `pmerge` was caught first by the people-merge case.
+  - Never Suggest This Again was only checked by the AI reader; the calendar pull ignored it, and a plain Dismiss only blocked the
+    same day, so a multi-day event came back each day. The pull now skips ignored titles (and, since PR 119, anything from the same
+    Google event), and Never Suggest also dismisses other waiting cards with that title.
+  - A sweep reads **today's and tomorrow's** calendars (unchanged); the Calendar group and the sweep button now say so.
+  Checked in demo mode on an emulated iPhone 13 and at 1200×900: the pair is 44×44 each, … opens the menu, Add to Something I
+  Have opens the merge sheet, Never Suggest then a sweep keeps the card away. Not checked: real data, Safari.
 - **Fixed 2026-12-06, newest (owner: the Inbox offered "Ian: AC/DC Tribute Photography" from the Family calendar at 8 PM, "why did
   it pick up this event again? It was already on my events" as "Photograph AC/DC show at the Larcom"):** the calendar pull matched
   only titles, and those two share just "AC/DC". It now also skips an event when anything was ever made from the same Google event

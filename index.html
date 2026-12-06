@@ -1973,7 +1973,10 @@ button.cc-x{background:none;border:0;box-shadow:none;padding:0;margin:0;text-ali
  #content .ibcard .pc-sum:hover .pc-tog{text-decoration:underline}
  #content .ibcard .pc-acts{margin-top:var(--s1);padding-top:var(--s2);border-top:1px solid var(--sep)}
  #content .ibcard .pc-acts button.pri,#content .ibcard .pc-acts button.pri:hover{padding:4px 12px;background:var(--accent);color:var(--on-accent);font-weight:500}
+ /* Confirm and Dismiss are a matching pair (owner, 2026-12-06): same shape and size, Confirm in the accent, Dismiss in grey */
+ #content .ibcard .pc-acts button.pc-no,#content .ibcard .pc-acts button.pc-no:hover{padding:4px 12px;background:var(--fill);color:var(--ink);font-weight:500}
  #content .ibx-gh button{font-size:var(--t-small);font-weight:600;color:var(--ink)}
+ #content .ibx-gn{margin:0 0 var(--s2)}
  /* Grouped pages (Review, Data, Today's blocks) look like System Settings: each box a hairline, no shadow, the heading body-sized;
     secondary actions are bordered push buttons, not tinted pills or bare links */
  #content>.panel,#content .daysecs .panel{border:0;border-radius:var(--r2);box-shadow:0 0 0 .5px var(--sep);background:var(--surface)}
@@ -2020,12 +2023,14 @@ button.cc-x{background:none;border:0;box-shadow:none;padding:0;margin:0;text-ali
  .it .ttl.eg .etb .dot{margin-right:0;width:10px;height:10px}
  .ibcard .pc-sum{flex-wrap:wrap;column-gap:var(--s3);row-gap:0}
  .ibcard .pc-sum .sum-item{display:inline}
- /* an Inbox card's actions are one row: Confirm and Edit keep their words; Already Done, Merge Into, Snooze and Dismiss are 44 pt icon
-    buttons named by their tooltips (Dismiss is also the swipe left, docs/DESIGN.md › Phone › Gestures) */
- .ibcard .pc-acts{flex-wrap:nowrap;gap:0;align-items:center}
- .ibcard .pc-acts>button:not(.pri):not(.lnk)>span,.ibcard .pc-acts>.mwrap>button>span,.ibcard .pc-acts>.mwrap>button>svg:last-child:not(:first-child){display:none}
- .ibcard .pc-acts>button:not(.pri):not(.lnk),.ibcard .pc-acts>.mwrap>button{width:var(--tap);padding:0;justify-content:center;background:none;box-shadow:none;color:var(--accent)}
- .ibcard .pc-acts>button.pri{margin-right:var(--s1);white-space:nowrap}
+ /* an Inbox card's actions are one row: Confirm (check) and Dismiss (X) as a matching pair of 44 pt buttons, then … (Already Done,
+    Add to Something I Have, Dismiss with a reason, Never Suggest This Again), and Edit… in words (docs/DESIGN.md › Inbox cards) */
+ .ibcard .pc-acts{flex-wrap:nowrap;gap:var(--s2);align-items:center}
+ .ibcard .pc-acts>button:not(.lnk)>span{display:none}
+ #content .ibcard .pc-acts>button.pc-yes,#content .ibcard .pc-acts>button.pc-no{width:var(--tap);height:var(--tap);padding:0;justify-content:center;border-radius:var(--r3)}
+ .ibcard .pc-acts>button.pc-no,.ibcard .pc-acts>button.pc-no:hover{background:var(--fill);color:var(--ink)}
+ .ibcard .pc-acts>button.pc-yes .ic,.ibcard .pc-acts>button.pc-no .ic{width:20px;height:20px}
+ .ibcard .pc-acts>.mwrap>button{width:var(--tap);height:var(--tap);padding:0;justify-content:center;background:none;box-shadow:none;color:var(--accent)}
  /* a task row's chips wrap as whole chips, never mid-date */
  .it .ttl .cb{white-space:nowrap;display:inline-block}
 }
