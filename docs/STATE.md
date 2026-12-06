@@ -2,6 +2,14 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
 
 ## Where we are
+- **Fixed 2026-12-06, newest (owner: the Inbox offered "Ian: AC/DC Tribute Photography" from the Family calendar at 8 PM, "why did
+  it pick up this event again? It was already on my events" as "Photograph AC/DC show at the Larcom"):** the calendar pull matched
+  only titles, and those two share just "AC/DC". It now also skips an event when anything was ever made from the same Google event
+  (its link, on any day, deleted or dismissed included), or when an event or proposal that day starts at the same time and shares a
+  distinctive word ("photograph"/"photography" count as one; words like meeting, call, lunch don't count; all-day needs two). Logic in
+  `src/calMatch.ts` (tested); demo mode now has a stand-in Family calendar. Checked in demo mode: a sweep skipped a retitled choir
+  rehearsal and a retitled proposal and offered only the new event. Not checked: real Google data. The stray proposal already in his
+  Inbox stays until dismissed.
 - **Built 2026-12-06, newest (owner: "add an icon for 'sensitive' and make it easy to mark/unmark… not sure why this note was tagged
   sensitive"; then "the review process should tell me if it suggests marking something sensitive, with rationale and allow yes/no and
   even a response for why"):** the note was hidden because capture processing hid any note matching one word on a list ("laid off").
