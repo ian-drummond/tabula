@@ -22,6 +22,8 @@ let CAP=ATN.priorityCap(localStorage.getItem("bj_prio_cap"));
 const DT=window.tabulaDates;
 /* short descriptive titles (src/titles.ts): needsTitle, localTitle, splitTitle */
 const TT=window.tabulaTitles;
+/* the local reading of a capture: task, event or note and why (src/captureKind.ts), used by smartParse */
+const CK=window.tabulaKind;
 const TL=window.tabulaLessons;
 const TS=window.tabulaSensitive;
 /* the Timeline layout (src/timeline.ts): coming up, a Today line, then the past by year and month */
@@ -296,7 +298,7 @@ async function mrSave(){const m=mrState(),cut=addDays(today(),-60);
   try{await S.db.doc("meta/morning").set(m)}catch(e){toast("Couldn't save the morning review just now.")}}
 const mrWhere=()=>MR.whereOf(localStorage.getItem("bj_reflect"));
 function mrPrompts(max){if(!MR)return[];
-  return MR.reflectPrompts(S.items,{today:today(),people:S.people||[],skip:mrState().skip,max:max||3,vis:i=>vis(i),title:i=>i.kind==="event"?cleanTitle(i).t:String(i.text||"")})}
+  return MR.reflectPrompts(S.items,{today:today(),people:S.people||[],skip:mrState().skip,max:max||3,vis:i=>vis(i),withToday:S.view==="evening",title:i=>i.kind==="event"?cleanTitle(i).t:String(i.text||"")})}
 /* the prompts, as rows that open into a text box; shared by the morning review and the Inbox */
 function mrReflectHtml(where){
   const ps=mrPrompts(where==="inbox"?2:3);if(!ps.length)return"";
@@ -311,7 +313,7 @@ async function mrAnswer(key,text){
     it.detail=MR.appendReflection(it.detail,ans,td);it.people=[...new Set([...(it.people||[]),...named])];await saveItem(it);
     undo=async()=>{it.detail=before.detail;it.people=before.people;await saveItem(it)}}
   else{const evs=p.ids.map(itemById).filter(Boolean),last=evs.sort((a,b)=>b.date.localeCompare(a.date))[0]||{};
-    const n={id:uid("i"),kind:"note",text:MR.patternTitle(cleanTitle(last).t||""),detail:ans,date:td,sphere:last.sphere||DEFAULT_SPHERE,people:[...new Set([...p.people,...named])],events:p.ids,related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Morning review"}};
+    const n={id:uid("i"),kind:"note",text:MR.patternTitle(cleanTitle(last).t||""),detail:ans,date:td,sphere:last.sphere||DEFAULT_SPHERE,people:[...new Set([...p.people,...named])],events:p.ids,related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:S.view==="evening"?"Close the Day":"Morning review"}};
     await saveItem(n);undo=async()=>{n.deleted_at=new Date().toISOString();await saveItem(n)}}
   mrState().skip[key]=addDays(td,p.type==="pat"?60:3650);S.mrOpen=null;await mrSave();
   toastGo(p.type==="ev"?"Added to its notes.":"Saved as a note.","Undo",async()=>{await undo();delete mrState().skip[key];await mrSave();render()},6000);render()}
@@ -323,41 +325,82 @@ function mrPropRow(p){const it=p.item||{},td=today();
 function mrPropsHtml(props){
   const G=[["Events",p=>p.kind==="add"&&p.item&&p.item.kind==="event"],["Tasks",p=>p.kind==="add"&&p.item&&p.item.kind==="task"],["Notes",p=>p.kind==="add"&&p.item&&p.item.kind==="note"],["Other suggestions",()=>true]],used=new Set();
   return G.map(([l,f])=>{const a=props.filter(p=>!used.has(p.id)&&f(p));a.forEach(p=>used.add(p.id));return a.length?`<div class="mr-sg2 mute dsm">${l}</div><div class="panel mr-g">${a.slice(0,6).map(mrPropRow).join("")}${a.length>6?`<a class="mr-more lnk" href="#review">${a.length-6} more in the Inbox</a>`:""}</div>`:""}).join("")}
+/* Top N for a day: the day's priorities numbered, a box to add one, suggestions to pick (a pick moves the task to that day) */
+function mrPrioHtml(day,label){
+  const a=prioAdvice(day),starred=V().filter(i=>isOpen(i)&&i.star&&tday(i)===day),room=Math.max(0,CAP-starred.length),sugg=a.cand.filter(c=>!c.i.star).slice(0,room?4:0);
+  return`<h3 class="mr-h">Top ${CAP} for ${esc(label)}</h3><div class="panel mr-g mr-prio">${starred.map((i,n)=>`<div class="mr-p"><span class="mr-n">${n+1}</span><span class="mr-pt">${esc(i.text)}</span><button class="lnk" data-act="mrunstar" data-id="${esc(i.id)}" title="Remove from ${esc(label)}'s priorities" aria-label="Remove from ${esc(label)}'s priorities">${ic("close")}</button></div>`).join("")}${room?`<div class="mr-p mr-add"><span class="mr-n">${starred.length+1}</span><input class="mr-pin" placeholder="Add a priority, or pick one below" aria-label="Add a priority for ${esc(label)}"><button class="lnk" data-act="mrpadd" data-d="${day}">Add</button></div>`:""}${sugg.length?`<div class="mr-sg"><span class="mute dsm">Suggested</span>${sugg.map(c=>`<button class="mr-chip" data-act="mrstar" data-d="${day}" data-id="${esc(c.i.id)}" title="${esc(c.why)}">${ic("plus")}<span>${esc(c.i.text)}</span>${c.why&&c.why!=="open on this day"?`<span class="mute"> · ${esc(c.why.split(" · ")[0])}</span>`:""}</button>`).join("")}</div>`:""}${starred.length>CAP?`<p class="mute dsm mr-empty">Over your limit of ${CAP}: remove ${starred.length-CAP}.</p>`:""}</div>`}
+/* Start the Day · Close the Day: one review page, two modes (owner's choice, 2026-12-06) */
+const mrModes=()=>`<span class="seg mr-mode" role="group" aria-label="Day review">${[["morning","Start the Day"],["evening","Close the Day"]].map(([v,l])=>`<button data-go="${v}" class="${S.view===v?"on":""}" aria-pressed="${S.view===v}">${l}</button>`).join("")}</span>`;
+const mrFoot=()=>`<p class="mute dsm">${typeof openNotifSettings==="function"?`<button class="lnk" data-act="notifset">Reminder Times…</button> · `:""}<button class="lnk" data-act="planset">What Shows Here…</button></p>`;
+const mrBox=(rows,empty)=>`<div class="panel mr-g">${rows||`<p class="mute mr-empty">${empty}</p>`}</div>`;
+const mrDayEvents=d=>{const tm=i=>timeMin(cleanTitle(i).time||i.time)??-1;return dedupeShow(V().filter(i=>i.kind==="event"&&i.date===d)).sort((a,b)=>tm(a)-tm(b))};
+/* Close the Day (#evening): how the intention went, what got done, a one-tap choice for each open task, reflection on today,
+   and tomorrow set up after a fresh sweep. Plan: docs/product/plan-morning-review.md */
+function pageClose(){
+  const td=today(),tm=addDays(td,1),m=mrDay(td),on=MR.reviewCfg(localStorage.getItem("bj_review")).close,sec=(k,h)=>on[k]===false?"":`<section class="mr-s mr-s-${k}">${h}</section>`;
+  /* a fresh look at tomorrow's calendars once per visit, so tomorrow is set up from what is true now */
+  if(on.tom!==false&&!S.busy&&!S._mrSweptTom&&S.mcp){S._mrSweptTom=1;setTimeout(async()=>{await setupDay(tm,1);render()},0)}
+  const done=V().filter(i=>i.kind==="task"&&i.status==="done"&&String(i.doneAt||"").slice(0,10)===td);
+  const open=V().filter(i=>isOpen(i)&&tday(i)<=td).sort((a,b)=>(b.star?1:0)-(a.star?1:0)||tday(a).localeCompare(tday(b)));
+  const tEv=mrDayEvents(tm),tTasks=V().filter(i=>isOpen(i)&&tday(i)===tm),tProps=inboxNew().filter(p=>p.date===tm||(p.item&&p.item.date===tm));
+  const how=[["good","Went well"],["partly","Partly"],["no","Not really"]];
+  const b=(v,l,c)=>`<button class="mr-tb${c?" "+c:""}" data-act="mrtask" data-v="${v}">${l}</button>`;
+  let L=sec("how",`<h3 class="mr-h">${m.intention?"Your intention":"How today went"}</h3><div class="panel mr-g mr-how">${m.intention?`<p class="mr-intx">${esc(m.intention)}</p><span class="seg mr-hseg" role="group" aria-label="How it went">${how.map(([v,l])=>`<button data-act="mrhow" data-v="${v}" class="${m.how===v?"on":""}" aria-pressed="${m.how===v}">${l}</button>`).join("")}</span>`:""}<input class="mr-int" data-act="mrhownote" value="${esc(m.howNote||"")}" placeholder="${m.intention?"Anything to add…":"A line about today…"}" aria-label="How today went"></div>`)
+    +sec("done",`<h3 class="mr-h">Done today <span class="c">${done.length}</span></h3>`+mrBox(done.length?`<p class="mr-done">${done.slice(0,6).map(i=>`<span>${ic("check")}${esc(i.text)}</span>`).join("")}${done.length>6?`<span class="mute">${done.length-6} more</span>`:""}</p>`:"","Nothing ticked off today."))
+    +sec("open",`<h3 class="mr-h">Still open <span class="c">${open.length}</span></h3>`+mrBox(open.slice(0,12).map(i=>`<div class="mr-ot" data-id="${esc(i.id)}"><div class="mr-prt"><span class="ttl">${i.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${esc(i.text)}</span>${tday(i)<td?`<span class="mute dsm">Overdue · ${esc(dueText(i))}</span>`:""}</div><div class="mr-acts">${b("done","Done")}${b("tom","Tomorrow")}${b("day",`<span class="dsk">Pick a </span>Day…`)}${b("someday","Someday")}${b("drop","Drop","red")}</div></div>`).join("")+(open.length>1?`<button class="lnk mr-more" data-act="mrrest">Move ${open.length>12?"all "+open.length:"the rest"} to Tomorrow</button>`:""),"Nothing left open. Nicely done."));
+  let R=(MR.showsIn(mrWhere(),"morning")?sec("ref",mrReflectHtml("evening")):"")
+    +sec("tom",`<h3 class="mr-h">Tomorrow, ${esc(shortDate(tm))}<span class="sp"></span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></h3>`
+      +mrBox(tEv.map(i=>itemRow(i,{noDrag:1})).join("")+tTasks.map(i=>itemRow(i,{noDrag:1})).join(""),S.busy?"Looking at tomorrow…":"Nothing planned yet.")
+      +(tProps.length?`<div class="mr-sg2 mute dsm">New for tomorrow</div><div class="panel mr-g">${tProps.map(mrPropRow).join("")}</div>`:"")
+      +mrPrioHtml(tm,"tomorrow")+`<p class="mute dsm mr-foot"><button class="lnk" data-act="ask">Change something with the assistant…</button></p>`)
+    +`<div class="mr-end">${m.closed?`<p class="mute">Day closed at ${esc(new Date(m.closed).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}.</p><a class="lnk" href="#day:${tm}">See Tomorrow</a>`:`<button class="pri mr-go" data-act="mrclose">Close the Day</button>`}${mrFoot()}</div>`;
+  const sum=[done.length+" done",open.length?open.length+" still open":"nothing left open"].join(" · ");
+  return`<div class="mr mr-eve">${mrModes()}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span></p><div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
 function pageMorning(){
+  if(S.view==="evening")return pageClose();
   const td=today(),m=mrDay(td),hr=new Date().getHours();
   /* run the sweep when the review opens and the last one is over two hours old (owner: "basically be the sweep for the day") */
   if(!S.busy&&!S._mrSwept&&(!S.lastSweep||Date.now()-S.lastSweep.at>2*36e5)&&S.mcp){S._mrSwept=1;setTimeout(()=>runSweep(1),0)}
-  const tm=i=>timeMin(cleanTitle(i).time||i.time)??-1;
-  const evs=dedupeShow(V().filter(i=>i.kind==="event"&&i.date===td)).sort((a,b)=>tm(a)-tm(b));
+  const evs=mrDayEvents(td);
   const tasks=V().filter(i=>isOpen(i)&&(tday(i)===td||overdue(i))).sort((a,b)=>(b.star?1:0)-(a.star?1:0)||tday(a).localeCompare(tday(b)));
   const props=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date);
-  const a=prioAdvice(td),starred=V().filter(i=>isOpen(i)&&i.star&&tday(i)===td);
   const sum=MR.summaryLine({events:evs.length,tasks:tasks.length,inbox:props.length});
   const greet=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
-  const box=(rows,empty)=>`<div class="panel mr-g">${rows||`<p class="mute mr-empty">${empty}</p>`}</div>`;
-  const TMAX=6,slots=[...starred.map((i,n)=>`<div class="mr-p"><span class="mr-n">${n+1}</span><span class="mr-pt">${esc(i.text)}</span><button class="lnk" data-act="mrunstar" data-id="${esc(i.id)}" title="Remove from today's priorities" aria-label="Remove from today's priorities">${ic("close")}</button></div>`)];
-  const room=Math.max(0,CAP-starred.length);
-  const sugg=a.cand.filter(c=>!c.i.star).slice(0,room?4:0);
+  const box=mrBox,TMAX=6;
   /* each section is its own block so a phone can stack them in the order a morning goes: see, bring in, choose, reflect */
   const on=MR.reviewCfg(localStorage.getItem("bj_review")).start,sec=(k,h)=>on[k]===false?"":`<section class="mr-s mr-s-${k}">${h}</section>`;
   let L=sec("today",`<h3 class="mr-h">Today<span class="sp"></span><a href="#day:${td}" class="lnk">Open Today</a></h3>`+box(evs.map(i=>itemRow(i,{noDrag:1})).join(""),"No events today."))
     +sec("due",`<h3 class="mr-h">Due today <span class="c">${tasks.length}</span></h3>`+box(tasks.slice(0,TMAX).map(i=>itemRow(i,{showDate:1,noDrag:1})).join("")+(tasks.length>TMAX?`<a class="mr-more lnk" href="#day:${td}">${tasks.length-TMAX} more on Today</a>`:""),"Nothing due. A clear runway."))
-    +sec("prio",`<h3 class="mr-h">Top ${CAP} for today</h3><div class="panel mr-g mr-prio">${slots.join("")}${room?`<div class="mr-p mr-add"><span class="mr-n">${starred.length+1}</span><input class="mr-pin" data-k="mrpadd" placeholder="Add a priority, or pick one below" aria-label="Add a priority"><button class="lnk" data-act="mrpadd">Add</button></div>`:""}${sugg.length?`<div class="mr-sg"><span class="mute dsm">Suggested</span>${sugg.map(c=>`<button class="mr-chip" data-act="mrstar" data-id="${esc(c.i.id)}" title="${esc(c.why)}">${ic("plus")}<span>${esc(c.i.text)}</span>${c.why&&c.why!=="open on this day"?`<span class="mute"> · ${esc(c.why.split(" · ")[0])}</span>`:""}</button>`).join("")}</div>`:""}${starred.length>CAP?`<p class="mute dsm mr-empty">Over your limit of ${CAP}: remove ${starred.length-CAP}.</p>`:""}</div>`)
+    +sec("prio",mrPrioHtml(td,"today"))
     +sec("int",`<h3 class="mr-h">Intention</h3><div class="panel mr-g"><input class="mr-int" data-act="mrint" value="${esc(m.intention||"")}" placeholder="What would make today good?" aria-label="Intention for today"></div>`);
   let R=sec("new",`<h3 class="mr-h">New to bring in <span class="c">${props.length}</span><span class="sp"></span>${props.length>1?`<button class="lnk" data-act="mraccall">Confirm All</button>`:""}</h3>`
     +(props.length?mrPropsHtml(props)+`<p class="mute dsm mr-foot">To change one before adding it, <a href="#review" class="lnk">open the Inbox</a>.</p>`:box("",S.busy?"Sweeping…":"Nothing new from your calendars or mail.")))
     +(MR.showsIn(mrWhere(),"morning")?sec("ref",mrReflectHtml("morning")):"")
-    +`<div class="mr-end">${m.done?`<p class="mute">Day started at ${esc(new Date(m.done).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}.</p><a class="lnk" href="#day:${td}">Go to Today</a>`:`<button class="pri mr-go" data-act="mrdone">Start the Day</button>`}<p class="mute dsm">${typeof openNotifSettings==="function"?`<button class="lnk" data-act="notifset">Reminder Time…</button> · `:""}<button class="lnk" data-act="planset">What Shows Here…</button></p></div>`;
-  return`<div class="mr"><p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></p><p class="mr-hi">${greet}</p><div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
+    +`<div class="mr-end">${m.done?`<p class="mute">Day started at ${esc(new Date(m.done).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}.</p><a class="lnk" href="#day:${td}">Go to Today</a>`:`<button class="pri mr-go" data-act="mrdone">Start the Day</button>`}${mrFoot()}</div>`;
+  return`<div class="mr">${mrModes()}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></p><p class="mr-hi">${greet}</p><div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
 async function mrAct(act,el){const td=today();
   if(act==="mropen"){S.mrOpen=el.closest("[data-mk]").dataset.mk;render();setTimeout(()=>{const t=document.querySelector(".mr-q.on textarea");if(t)t.focus()},0);return}
   if(act==="mrsave"){const q=el.closest("[data-mk]"),ta=q&&q.querySelector("textarea");if(ta)ta.blur();await mrAnswer(q.dataset.mk,ta&&ta.value);return}
   if(act==="mrlater"||act==="mrnever"){const k=el.closest("[data-mk]").dataset.mk;mrState().skip[k]=act==="mrnever"?"9999-12-31":addDays(td,2);S.mrOpen=null;await mrSave();
     toastGo(act==="mrnever"?"Won't ask about that again.":"Asking again in a couple of days.","Undo",async()=>{delete mrState().skip[k];await mrSave();render()},5000);render();return}
-  if(act==="mrstar"||act==="mrunstar"){const it=itemById(el.dataset.id);if(!it)return;if(act==="mrstar"&&tday(it)!==td)await migrate(it,td,1);it.star=act==="mrstar";await saveItem(it);return}
-  if(act==="mrpadd"){const inp=el.closest(".mr-p").querySelector("input");inp.blur();const v=inp.value.trim();if(!v){inp.focus();return}inp.value="";
-    const sp=TT.splitTitle(v),n={id:uid("i"),kind:"task",text:sp.text,detail:sp.detail,date:td,status:"open",star:true,sphere:DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Morning review"}};
-    await saveItem(n);toastGo("Added as a priority for today.","Undo",async()=>{n.deleted_at=new Date().toISOString();await saveItem(n)},5000);return}
+  if(act==="mrstar"||act==="mrunstar"){const it=itemById(el.dataset.id),d=el.dataset.d||td;if(!it)return;if(act==="mrstar"&&tday(it)!==d)await migrate(it,d,1);it.star=act==="mrstar";await saveItem(it);return}
+  if(act==="mrpadd"){const inp=el.closest(".mr-p").querySelector("input"),d=el.dataset.d||td;inp.blur();const v=inp.value.trim();if(!v){inp.focus();return}inp.value="";
+    const sp=TT.splitTitle(v),n={id:uid("i"),kind:"task",text:sp.text,detail:sp.detail,date:d,status:"open",star:true,sphere:DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:S.view==="evening"?"Close the Day":"Morning review"}};
+    await saveItem(n);toastGo("Added as a priority for "+(d===td?"today":d===addDays(td,1)?"tomorrow":shortDate(d))+".","Undo",async()=>{n.deleted_at=new Date().toISOString();await saveItem(n)},5000);return}
+  /* Close the Day */
+  if(act==="mrhow"){const m=mrDay(td);m.how=m.how===el.dataset.v?"":el.dataset.v;await mrSave();render();return}
+  if(act==="mrtask"){const it=itemById(el.closest("[data-id]").dataset.id);if(!it)return;const v=el.dataset.v;
+    /* the row menu's own code (rowAct → bulkOn), so Undo and the rules for each action are the same as everywhere */
+    if(v==="done")await completeTask(it);else if(v==="tom")await rowAct([it],"move",addDays(td,1));else if(v==="day")await rowAct([it],"day");
+    else if(v==="someday")await rowAct([it],"list","someday");else if(v==="drop")await rowAct([it],"drop");render();return}
+  if(act==="mrrest"){const L=V().filter(i=>isOpen(i)&&tday(i)<=td);if(L.length)await rowAct(L,"move",addDays(td,1));render();return}
+  if(act==="mrclose"){const m=mrDay(td);m.closed=Date.now();
+    /* what the owner wrote about the day is kept as a note on the day, so it shows in the log and in search */
+    const hw=({good:"went well",partly:"went partly",no:"didn't really happen"})[m.how]||"",txt=[m.intention?"Intention: "+m.intention+(hw?" ("+hw+")":""):"",m.howNote||""].filter(Boolean).join("\n\n");
+    if(txt&&(m.how||m.howNote)){let n=m.noteId&&itemById(m.noteId);
+      if(!n)n={id:uid("i"),kind:"note",text:"How "+WDL[pd(td).getDay()]+" went",date:td,sphere:DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Close the Day"}};
+      n.detail=txt;n.people=[...new Set([...(n.people||[]),...MR.namesIn(m.howNote||"",S.people||[])])];await saveItem(n);m.noteId=n.id}
+    await mrSave();location.hash="#day:"+addDays(td,1);toast("Day closed. Here's tomorrow.");return}
   if(act==="mraccall"){const ps=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date);S.busy="Confirming "+ps.length+"…";render();try{for(const p of ps)await acceptProp(p.id,1)}finally{S.busy=""}toast(ps.length+" confirmed");render();return}
   if(act==="mrdone"){mrDay(td).done=Date.now();await mrSave();location.hash="#day:"+td;return}}
 /* ---------- item helpers ---------- */
@@ -1199,36 +1242,26 @@ const MNL3=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","d
 const WH=window.tabulaWhen,{parseWhen}=WH;
 /* hint: a one-tap date chip under a quick-add box ("today", "tomorrow", "week", "next", "someday"); it wins over the words */
 function smartParse(txt,preset,hint){
-  let t=txt.trim().replace(/^[-–•o]\s+/,m=>m),star=false;
+  let t=txt.trim();
   /* how long it takes ("30m", "1h30", "half an hour") and a week or month to do it in ("this week", "eom"), read first and taken
      out of the title, so they can't be mistaken for a time of day (src/dates.ts) */
   const dur=DT.parseDuration(t);if(dur&&dur.clean)t=dur.clean;
   let period=DT.parsePeriod(t,today());
-  if(/(^|\s)!(\s|$)/.test(t)){star=true;t=t.replace(/(^|\s)!(\s|$)/g," ").trim()}
-  if(/\b(urgent|asap|high priority|top priority|important)\b/i.test(t))star=true;
+  /* priority, cues, task / event / note and the reason, Waiting or Someday, unknown names: src/captureKind.ts (tested) */
+  const st0=CK.readStar(t),star=st0.star;t=st0.t;
   const people=findPeople(t);
-  const taskVerb=/^(call|email|send|buy|get|set|schedule|book|pay|finish|write|review|update|prepare|follow up|check|fix|make|order|renew|submit|draft|plan|pick up|drop off|ask|remind|read|clean|talk to|text|need to|have to|remember to|don't forget|todo|to do|should|edit|upload|post|print|return|pack|sort|organize|organise|file|share|publish|record|transcribe|scan|back up|backup|label|archive|create|build|design|proofread|revise|research|find|look up|look into|figure out|decide|choose|confirm|cancel|reschedule|register|sign up|sign|fill out|complete|deliver|mail|ship|wash|repair|replace|install|set up|take|bring|invite|thank|tag|caption)\b/i.test(t);
-  const evWord=/\b(lunch|dinner|breakfast|coffee|meeting|mtg|appointment|party|game|concert|flight|trip|visit|dentist|doctor|reunion|luncheon|wedding|service|class|practice|rehearsal|show|movie|brunch|date night|interview|call w|call with)\b/i.test(t);
-  const noteWord=/^(idea|note|thought|reflection|i (think|realized|noticed|wonder|learned)|remember when|quote)\b|\?\s*$/i.test(t)||(t.length>140&&!taskVerb);
-  const when=parseWhen(t,preset==="event"||(evWord&&!taskVerb));
+  const cues=CK.cuesOf(t);
+  const when=parseWhen(t,preset==="event"||(cues.evWord&&!cues.taskVerb));
   if(period&&when.date)period=null;/* an exact day ("Friday this week") wins */
-  const actCue=taskVerb||star||when.date||period||wordsOf(t)<6||/\b(need|needs|must|todo|to do|by (mon|tue|wed|thu|fri|sat|sun)\w*|due)\b/i.test(t);
-  let kind,why;
-  if(preset){kind=preset;why="you chose "+preset}
-  else if(noteWord){kind="note";why=/\?\s*$/.test(t)?"it ends in a question":t.length>140&&!taskVerb?"it is long and has no action in it":"it opens like a thought or idea"}
-  else if(when.time||(evWord&&!taskVerb)){kind="event";why=when.time?"it has a time ("+when.time+")":"it mentions an occasion with no action to take"}
-  else if(actCue){kind="task";why=taskVerb?"it starts with an action word":star?"you marked it important":when.date?"it has a date to act by":wordsOf(t)<6?"it is short, so I assumed an action":"it says something needs doing"}
-  else{kind="note";why="it describes something and I found no action or date to act on"}
+  let{kind,why}=CK.guessKind(t,{preset,cues,when,star,period});
   if(!preset){const L=learnedKind(t,kind);if(L){kind=L.kind;why=L.why}}
-  const unknown=[];const m=t.matchAll(/\b(?:w\/|with|and)\s+([A-Z][a-z]{2,}(?:\s[A-Z][a-z]+)?)/g);
-  /* "Lunch with Jen Thursday": a day or month word after the name is not part of it */
-  for(const x of m){const nm=x[1].replace(/\s(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Today|Tomorrow|Tonight|Noon|Next|This)[a-z]*$/,"");if(!S.people.some(p=>p.name.toLowerCase().startsWith(nm.split(" ")[0].toLowerCase())||(p.akas||[]).some(a=>a.toLowerCase()===nm.toLowerCase())))unknown.push(nm)}
+  const unknown=CK.unknownNames(t,S.people);
   const colls=[];S.colls.forEach(c=>{if(new RegExp("\\b"+reEsc(c.name)+"\\b","i").test(t))colls.push(c.id)});
   TG.keywordTags(t,tagCat(),TG.ROOT_COLLS).forEach(id=>{const x=tagCat().byId.get(id);if(x&&x.legacy&&x.legacy.coll&&!colls.includes(id))colls.push(id)});
   /* the people named decide first: their tags (or, until tagged, their area), Personal only when nothing more specific */
   let sphere=null;{const ps=people.map(id=>sphereOfPerson(S.people.find(p=>p.id===id))).filter(Boolean);sphere=ps.find(s=>s!==DEFAULT_SPHERE)||null}
   if(!sphere)sphere=kwSphere(t);
-  const list=/^\s*(waiting\s+(on|for)\b|wf\s*:)/i.test(t)?"waiting":/^\s*(someday\b|maybe\s*:)/i.test(t)?"someday":"";if(list&&!preset)kind="task";
+  const list=CK.listCue(t);if(list&&!preset)kind="task";
   const fuzzy=(!when.date&&kind!=="task")?parseFuzzy(t):null;
   /* a period and a length belong to tasks; anything else keeps its words */
   let text=(kind==="event"&&(when.date||when.time)&&when.clean)?when.clean:t,minutes=null,dueKind=null,list2=list;
@@ -1504,6 +1537,7 @@ function attentionItems(){
   if(stale.length)a.push({em:'🔁',n:stale.length,chip:stale.length+' migrated 3+ times',title:'Migrated 3+ times',sub:'Do it, move it to Waiting or Someday, or drop it.',act:'triage',k:'stale',daily:1});
   if(over)a.push({em:'❗',n:over,chip:'over '+CAP+' priorities',title:'Over the priority cap',sub:over+' day'+(over>1?'s have':' has')+' more than '+CAP+' starred.',hot:1,act:'triage',k:'prio',daily:1});
   if(MR&&MR.reviewDue((S.morning&&S.morning.days[td]||{}).done,td,new Date().getHours()))a.push({em:'☀️',chip:'Start the day',title:'Start the day',sub:'Your morning review: events, priorities, what the sweep found.',go:'morning',daily:1});
+  if(MR&&MR.closeDue((S.morning&&S.morning.days[td]||{}).closed,td,new Date().getHours()))a.push({em:'🌙',chip:'Close the day',title:'Close the day',sub:'Look back, settle open tasks, set up tomorrow.',go:'evening',daily:1});
   if(wkDue())a.push({em:'🧭',chip:'Weekly review due',title:'Weekly review due',sub:S.lastWeekly?'Last done '+shortDate(ymd(new Date(S.lastWeekly.at))):'Not done yet',go:'weekly',daily:1});
   if(dyn)a.push({em:'✨',n:dyn,chip:dyn+' collection'+(dyn>1?'s':'')+' to refresh',title:'Collections to refresh',sub:'Dynamic collections not swept in 30+ days.',go:'colls',daily:1});
   const cq=cuQueue(),ck=cq.length;if(ck&&sweepQuota('pc')>0)a.push({em:'👥',n:Math.min(ck,sweepQuota('pc')),chip:Math.min(ck,sweepQuota('pc'))+' people to review',title:'People to review',sub:ck+' waiting.',go:'cleanup',daily:0});
@@ -4135,8 +4169,8 @@ function openPlanSettings(){const w=workHours();
     <p class="mute dsm">Today compares the free time between your events inside these hours with the time your tasks need, once tasks have durations.</p>
     <div class="f"><label for="pl_rf">Reflection prompts</label><select id="pl_rf">${MR.WHERE.map(([k,l])=>`<option value="${k}"${mrWhere()===k?" selected":""}>${l}</option>`).join("")}</select></div>
     <p class="mute dsm">Questions about recent events and finished priorities that have nothing written yet. Answers go into the event's notes, or become a note.</p>
-    <div class="f"><label>Start the Day shows</label>${MR.SECTIONS.start.map(([k,l])=>`<label><input type="checkbox" data-rv="start.${k}" ${MR.reviewCfg(localStorage.getItem("bj_review")).start[k]?"checked":""}> ${esc(l)}</label>`).join("")}</div>
-    <p class="mute dsm">What the sweep found always shows, so nothing new slips by.</p><div class="row"><span class="sp"></span><button class="pri" id="pl_ok">Done</button></div>`);
+    ${[["start","Start the Day shows"],["close","Close the Day shows"]].map(([r,t])=>`<div class="f"><label>${t}</label>${MR.SECTIONS[r].map(([k,l])=>`<label><input type="checkbox" data-rv="${r}.${k}" ${MR.reviewCfg(localStorage.getItem("bj_review"))[r][k]?"checked":""}> ${esc(l)}</label>`).join("")}</div>`).join("")}
+    <p class="mute dsm">What the sweep found always shows in Start the Day, so nothing new slips by.</p><div class="row"><span class="sp"></span><button class="pri" id="pl_ok">Done</button></div>`);
   g("pl_rf").onchange=()=>{PREF.set("bj_reflect",g("pl_rf").value);paintContent()};
   document.querySelectorAll("#modal [data-rv]").forEach(b=>b.onchange=()=>{const c=MR.reviewCfg(localStorage.getItem("bj_review")),[r,k]=b.dataset.rv.split(".");c[r][k]=b.checked;PREF.set("bj_review",JSON.stringify(c));paintContent()});
   const put=()=>{const s=g("pl_s").value,e=g("pl_e").value;if(!s||!e||e<=s){toast("The working day must end after it starts.");return false}S.maint.workStart=s;S.maint.workEnd=e;saveMaint();return true};
@@ -4612,7 +4646,7 @@ function pageData(){
   <div class="panel"><h2>Status</h2><p class="mute">${S.items.length} items · ${S.people.length} people · ${S.events.length} events · ${S.colls.length} collections · AI ${S.sample?"on":"off"} · connectors ${S.mcp?"on":"off"} · dictation ${S.dict?"on":"off"}</p></div>`;
 }
 /* ---------- shell: sidebar, header, router ---------- */
-const TITLES={morning:"Start the Day",more:"More",img:"Image",images:"Images",captures:"Captures",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Weekly review",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
+const TITLES={morning:"Start the Day",evening:"Close the Day",more:"More",img:"Image",images:"Images",captures:"Captures",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Weekly review",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
 function pageTitle(){
   if(S.view==="list")return(LISTS[S.arg]||{}).title||"Tasks";
   if(S.view==="person")return pname(S.arg);if(S.view==="event"||S.view==="obj"){const x=itemById(S.arg);return x?kindName(x):"Item"}if(S.view==="coll")return cname(S.arg);
@@ -4876,7 +4910,7 @@ function paintTop0(){
   /* Toolbar order (docs/DESIGN.md): back/forward, title, calendar range, More, New. Density lives in More. */
   {const c=document.getElementById("content");if(c){c.dataset.w=S.pw||"m";c.dataset.density=dens();c.dataset.dash=dash().small?"small":""}}
   const pw=S.pw||"m",dc=dens()==="compact";
-  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year","morning"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("chevl")}</button>`}<h1>${(S.view==="event"||S.view==="obj")&&itemById(S.arg)?kindTile(kindKey(itemById(S.arg)),"lg")+" ":""}${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edOn()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edOn()?`<button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Done</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
+  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year","morning","evening"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("chevl")}</button>`}<h1>${(S.view==="event"||S.view==="obj")&&itemById(S.arg)?kindTile(kindKey(itemById(S.arg)),"lg")+" ":""}${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edOn()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edOn()?`<button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Done</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
@@ -4885,7 +4919,7 @@ function paintTop0(){
     +mi("mdmode","Show raw Markdown",S.mdMode==="markdown")
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
-    +(S.view==="daily"?`<hr>`+mi("setup","Review Today",null,` data-d="${S.date}"`)+mi("morning","Start the Day"):"")
+    +(S.view==="daily"?`<hr>`+mi("setup","Review Today",null,` data-d="${S.date}"`)+mi("morning","Start the Day")+mi("evening","Close the Day"):"")
     +`<hr>`+(S.view==="org"?mi("orggroup","Add a Group of People…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(S.view==="coll"?mi("cmergewith","Merge With…"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+(S.view==="list"&&S.arg==="documents"?mi("docfile","Add Document From File…"):"")+(["list","tag","coll","person","events"].includes(S.view)&&!edOn()?mi("exportview","Export This View…"):"")+(()=>{const pt=pinTarget();return pt?mi("pin",pinOf(pt.k,pt.id)?"Unpin from Sidebar":"Pin to Sidebar",null,` data-k="${esc(pt.k)}" data-id="${esc(pt.id)}"`):""})()+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
   paintBnav();
 }
@@ -4926,7 +4960,7 @@ function paintContent(){
   else{
     switch(S.view){case"daily":body=pageDaily();break;case"month":body=pageMonth();break;case"year":body=pageYear();break;
       case"list":body=pageList(S.arg);break;case"people":body=entityList("person");break;case"events":body=entityList("event");break;case"colls":body=entityList("coll");break;case"tags":body=pageTags();break;
-      case"person":case"event":body=pageEntity(S.view);break;case"coll":body=edOn()?pageEntity(S.view):pageTag();break;case"tag":body=pageTag();break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"captures":body=pageCaptures();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;case"morning":body=pageMorning();break;default:body=pageDaily()}
+      case"person":case"event":body=pageEntity(S.view);break;case"coll":body=edOn()?pageEntity(S.view):pageTag();break;case"tag":body=pageTag();break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"captures":body=pageCaptures();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;case"morning":case"evening":body=pageMorning();break;default:body=pageDaily()}
   }
   const st=window.scrollY;
   {const tb=document.getElementById("tabbar");if(tb)tb.innerHTML=tabBar()}
@@ -4939,7 +4973,7 @@ function paintContent(){
 /* Phone, the iOS way (docs/DESIGN.md › Phone): a list or hub page opens with a large title at the top of the content; as it
    scrolls under the bar, the bar's own small title fades in (body.lts) and the bar gets its hairline (body.scrl). The CSS shows
    .ltitle only on a phone. Detail pages (an item, a person, a tag) keep the small title, as iOS does. */
-const LT_VIEWS=new Set(["morning","daily","month","year","list","review","weekly","captures","more","people","events","colls","tags","images","search","archived","data","report","sweeps","cleanup"]);
+const LT_VIEWS=new Set(["morning","evening","daily","month","year","list","review","weekly","captures","more","people","events","colls","tags","images","search","archived","data","report","sweeps","cleanup"]);
 function iosTitle(c){
   const on=LT_VIEWS.has(S.view)&&!edOn()&&!S.loadErr&&S.ready;document.body.classList.toggle("lt",on);if(!on)return;
   const cal=["daily","month","year"].includes(S.view);
@@ -5049,6 +5083,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="evfsel"){setEvf(t.dataset.k,t.value);return}
   if(t.dataset.act==="evsel"||t.dataset.act==="evin"){S.ev=S.ev||{};S.ev[t.dataset.k]=t.value.trim();paintContent();return}
   if(t.dataset.act==="dgroup"){S.dgroup=t.value;paintContent();return}
+  if(t.dataset.act==="mrhownote"){const d=mrDay(today()),v=t.value.trim();if(v!==(d.howNote||"")){d.howNote=v;mrSave()}return}
   if(t.dataset.act==="mrint"){const d=mrDay(today()),v=t.value.trim();if(v!==(d.intention||"")){d.intention=v;mrSave()}return}
   if(t.dataset.act==="prioCap"){CAP=ATN.priorityCap(t.value);PREF.set("bj_prio_cap",String(CAP));paintTop();paintContent();return}
   if(t.dataset.act==="dsort"){S.sorts.daily={f:t.value,d:(S.sorts.daily||{d:1}).d};paintContent();return}
@@ -5393,7 +5428,8 @@ document.addEventListener("click",async e=>{
     case"prest":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){p.status="pending";delete p.snoozeUntil;await save("props",p);render()}break}
     case"isweep":runSweep(S.view==="morning");break;
     case"morning":MR.open();break;
-    case"mropen":case"mrsave":case"mrlater":case"mrnever":case"mrstar":case"mrunstar":case"mrpadd":case"mraccall":case"mrdone":await mrAct(act,el);break;
+    case"mropen":case"mrsave":case"mrlater":case"mrnever":case"mrstar":case"mrunstar":case"mrpadd":case"mraccall":case"mrdone":case"mrhow":case"mrtask":case"mrrest":case"mrclose":await mrAct(act,el);break;
+    case"evening":MR.openClose();break;
     case'wr':if(it)await wrApply(it,el.dataset.v);break;
     case"chipfu":e.stopPropagation();if(it){if(document.getElementById("durm"))closeDurMenu();else wrMore(it,el,"fu")}break;
     case'wrmore':e.stopPropagation();if(it){if(document.getElementById("durm"))closeDurMenu();else wrMore(it,el,el.dataset.step)}break;

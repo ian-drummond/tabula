@@ -100,7 +100,10 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   in the Inbox), Top N for today (numbered accent circles, suggestions as outlined chips), Intention (one borderless line), Reflect
   (one prompt open with its text box, the rest one line each with a chevron), and one filled button, Start the Day. Desktop has two
   columns; a phone stacks them as see, bring in, choose, reflect. Which sections show is in Settings › Planning…. Today offers it
-  as an attention tile in the morning. Close the Day will be the same page's evening mode (owner chose one review page, two modes).
+  as an attention tile in the morning. **Close the Day** (`#evening`) is the same page's evening mode, switched by a Start the Day ·
+  Close the Day segmented control at the top (owner chose one review page, two modes): how it went (a segmented Went well · Partly ·
+  Not really), done today as one quiet line of ticks, each open task with one-tap tinted capsules (Done, Tomorrow, Pick a Day…,
+  Someday; Drop in red text), Reflect, Tomorrow, and one filled button, Close the Day.
 - **Phone**: see the Phone chapter below.
 
 ## Phone

@@ -29,7 +29,12 @@ The one living status file. Rewrite at the end of every session that changes cod
   `/?open=morning-review` (the reminders thread's notification, `window.tabulaMorning.open()`). Checked in demo mode at 1440×1000
   and on an emulated iPhone 13: answering a pattern and an event prompt, Not Now, picking and adding priorities, intention,
   confirming a proposal, Start the Day, prompts in the Inbox, switching a section off. Not checked: real data, Safari, the real sweep.
-  **Close the Day** is designed (mockup in project files), not built; the owner chose one review page with two modes.
+  **Close the Day** (`#evening`, same page, Start · Close at the top; owner chose one page with two modes): how the intention went,
+  done today, each open task with Done / Tomorrow / Pick a Day… / Someday / Drop and Move the Rest to Tomorrow, reflection on
+  today, tomorrow after a fresh sweep (events, tasks, new proposals, Top N for tomorrow, the assistant for changes), then Close the
+  Day saves "How Sunday went" as a note and opens tomorrow. Offered on Today from 5 PM; `/?open=close-the-day` for the evening
+  notification. Checked in demo mode at 1440×1000 and on an emulated iPhone 13: rating the intention, a line, moving and finishing
+  tasks, Close the Day and its note. Not checked: real data, Safari, the real sweep of tomorrow.
 - **Built 2026-12-06, newest (coordinator, from the owner's go-ahead: "start on… more assistant commands"):** the Assistant can now
   pin and unpin anything to the sidebar (`pin_to_sidebar`: an item, person, organization, tag or collection, or a page such as
   Priorities), list the sidebar (`list_sidebar`), save a view from settings or from the open list (`save_view`), open and remove one
@@ -79,10 +84,11 @@ The one living status file. Rewrite at the end of every session that changes cod
 - **Started 2026-12-06, newest (owner agreed to "splitting the giant file"):** `public/legacy/app.js` is being moved into typed,
   tested modules one slice at a time, with no change in behaviour. Done so far: clock times in titles and same-event matching
   (`src/eventTime.ts`, #132), day strings and basic helpers (`src/basics.ts`, #133), rough dates (`src/roughDates.ts`, #135),
-  `parseWhen` (`src/when.ts`, #139), and the "is this really a name" checks (`src/names.ts`). Each slice was compared with the old
-  code on thousands of random inputs before the old copy was deleted, and demo mode was opened on every page at desktop and phone
-  size with no errors. `app.js` keeps the old names in one line per slice, so nothing else changed. Next candidates: the advanced
-  filter (`advTest`/`advMatch`, needs `fieldVals` and state passed in), `smartParse` (needs people, tags and lessons passed in).
+  `parseWhen` (`src/when.ts`, #139), the "is this really a name" checks (`src/names.ts`, #140), a list's filters and rules
+  (`src/rules.ts`, #142), and the local capture reading in `smartParse` (task, event or note and why; `src/captureKind.ts`). Each
+  slice was compared with the old code on thousands of random inputs before the old copy was deleted; for `smartParse` the app's own
+  results were also compared before and after (identical). Demo mode was opened on every page at desktop and phone size with no
+  errors. Next candidates: `fieldVals` and `sortItems` (need tags, people and lists passed in), `findPeople` with its state passed in.
 - **Changed 2026-12-06, newest (owner: "'how it ended' is not the right name… 'current status'? and make 'still together' just
   'married'… only makes sense for spousal relationships"):** the relationship sheet and edit rows say **Current status** with
   Married (Together for a partner), Divorced, Separated, Widowed, Ended, shown only for a spouse or partner; switching to another
