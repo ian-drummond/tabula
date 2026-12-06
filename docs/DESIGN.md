@@ -70,6 +70,14 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   View options (lists), More (…), one primary New button. Nothing else. The More menu holds
   view toggles (density, key images, details in every row, raw Markdown, page width) and Export.
 - **Calendar**: Day, Week, Month and Year are one control, not separate pages in the sidebar.
+- **A day at a glance** (2026-12-06; `src/dayActivity.ts`, plan `docs/product/plan-day-calendar.md`). Month opens as a **Grid**
+  (a List | Grid control in its header; List is the bullet-journal log, kept per device). A day with photos shows its photo (the main
+  event's own photo first); any other day one small grey mark whose length says how full it was (three sizes, relative to the month);
+  on a desktop the main event's short title in grey. No sphere or kind colours and no counts in a cell: the owner found colours
+  overpowering. Today is the accent badge on its number, the chosen day an accent outline; choosing a day shows a panel under the grid
+  (its date, photos, items by kind). The **Year** page leads with **Year in days**: one square per day, the accent in three light
+  shades (plus empty grey), a square opens that day in Month. On a person's timeline a strip of their photos sits under each week and
+  month heading. Photos belong to the day they were taken, else their item's day, else the day they were added.
 - **Today's day bar carries two small buttons, Review (with a count) and View.** Each opens its panel under the bar; both
   start closed so nothing sits above the content. Review Today is also in the More menu.
 - **Today** has, from top to bottom:
