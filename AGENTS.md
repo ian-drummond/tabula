@@ -83,6 +83,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   `PREF.set` in `app.js` (`setPref` in `src/`); it is still read from localStorage. Appearance and layout choices stay per device.
 - Records are written only through `save()` (`db.doc().set` in `src/platform.ts`), which checks the version and merges edits
   from another device. Never write to the `records` table another way from the app.
+- Offline (`src/offline.ts`): the db adapter keeps each loaded collection on the device and queues saves and deletes in an outbox
+  when the database can't be reached; `set` and `delete` then resolve without error. Any new way of reading or writing records must
+  go through the adapter so it works offline too, and a failure must be told apart with `isNetErr` (no connection: queue it) from a
+  refusal (throw). The local copy is per account and removed on sign-out (`forgetAll`).
 - Items are written only through `save("items", …)`: it stores them without `colls` (the collections live in `tags`), and
   `colls` is rebuilt on load. Never write an item record to the database any other way.
 - Documents are items with `kind: "document"` and a `doc` object (link, provider, file id). Read and build them only through
