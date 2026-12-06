@@ -900,7 +900,9 @@ async function openNotifSettings(){const N=NT();if(!N){toast("Notifications aren
   g("nt_on").onchange=async()=>{const want=g("nt_on").checked;busyOn(true);
     try{if(want){await N.enable();S.notifyOn=true;/* the first time: the morning review and Close the Day start on, at 7:30 AM and 8 PM (never set before on any device) */
       const never=k=>localStorage.getItem(k)===null&&!(localStorage.getItem("bj_prefs_t")||"").includes(k);
-      if(never(N.MORNING_KEY))PREF.set(N.MORNING_KEY,N.DEFAULT_MORNING);if(never(N.EVENING_KEY))PREF.set(N.EVENING_KEY,N.DEFAULT_EVENING);toast("Notifications are on for this device.")}
+      if(never(N.MORNING_KEY))PREF.set(N.MORNING_KEY,N.DEFAULT_MORNING);if(never(N.EVENING_KEY))PREF.set(N.EVENING_KEY,N.DEFAULT_EVENING);
+      /* send a test at once, so turning it on shows it working (owner couldn't find Send a Test below the fold) */
+      try{const n=await N.test();toast(n?"Notifications are on. A test notification is on its way.":"Notifications are on for this device.",6000)}catch(e){toast("Notifications are on, but the test didn't go through: "+(e.message||"unknown error"),8000)}}
       else{await N.disable();S.notifyOn=false;toast("Notifications are off for this device.")}}
     catch(e){g("nt_on").checked=!want;toast(e.message||"That didn't work.",7000)}
     busyOn(false);if(document.getElementById("nt_on"))openNotifSettings()};
