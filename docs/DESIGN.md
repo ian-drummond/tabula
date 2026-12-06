@@ -811,7 +811,11 @@ nothing on a page adds its own.
   The expected time is learned on the device from how long the same kind of work took before. Past it, the ring spins and says
   "Almost done". The AI always gets the countdown.
 - **A word when it's done.** When a tap's saves end and the app said nothing itself, a short "Saved" (or "Deleted") toast confirms
-  it. The app's own toasts (Undo, errors) always win.
+  it. The app's own toasts (Undo, errors) always win. With no connection it says "Saved on this device".
+- **Offline** (2026-12-06): with no connection the app keeps working from the copy on the device. A quiet glass pill in the progress
+  pill's place says **Offline**, **Offline · 3 changes waiting**, then **Syncing 3 changes…** (`src/netStatus.ts`); it steps aside
+  while the progress pill shows and is gone when there's nothing to say. When the waiting changes are sent, a toast says "Back
+  online. 3 changes synced." No banner, no dialog, and nothing is disabled for being offline except work that needs the connection.
 - Motion here follows Depth › Motion; reduced motion keeps the ring and the countdown but stops the spinning.
 
 ## Depth

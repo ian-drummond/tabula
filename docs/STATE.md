@@ -11,6 +11,18 @@ The one living status file. Rewrite at the end of every session that changes cod
   The person page lists their key dates. Assistant: `upcoming_key_dates`, `set_key_date`; `get_person` includes key dates. Logic in
   `src/keyDates.ts` (tested). Checked in demo mode at 1440×1000 and an emulated iPhone 13: the block, clicking a name, adding a
   no-year Memorial and a no-year birthday and saving. Not checked: Safari, real data, the real AI returning `--MM-DD`.
+- **Built 2026-12-06, newest (roadmap Phase 4, owner: "You can start on the off-line"):** the app now **works offline**. Every
+  collection it loads is kept on the device (IndexedDB, per account, removed on sign-out); with no connection, or one that doesn't
+  answer in 8 seconds, it opens that copy. Saves and deletes made offline wait in an outbox on the device and are sent when the
+  connection is back (on the browser's online event, on start, and every 30 seconds while anything waits), through the same version
+  check and merge as any save, so edits made on another device meanwhile are kept. A quiet pill says "Offline · 3 changes waiting",
+  then "Syncing…", and a toast says "Back online. 3 changes synced." The app also opens offline after its sign-in token has run out
+  (the stored session is used until it can be refreshed). The service worker now really keeps the app's files from the first visit
+  (it missed module scripts because of `Vary: Origin`). Checked in a production build in Chromium (emulated iPhone 13) against a
+  stand-in database: load online, cut the connection, reload (shell and data from the device), tick and rename tasks, reload again
+  offline (edits kept), reconnect (both sent, toast shown). Not checked: Safari on a real iPhone in Airplane Mode, real data.
+  Images and attachments, the AI, Google and Trash still need the connection.
+- **Changed 2026-12-06 (owner: "'how it ended' is not the right name… 'current status'? and make 'still together' just
 - **Started 2026-12-06, newest (owner agreed to "splitting the giant file"):** `public/legacy/app.js` is being moved into typed,
   tested modules one slice at a time, with no change in behaviour. Done so far: clock times in titles and same-event matching
   (`src/eventTime.ts`, #132), day strings and basic helpers (`src/basics.ts`, #133), rough dates (`src/roughDates.ts`, #135). Each
