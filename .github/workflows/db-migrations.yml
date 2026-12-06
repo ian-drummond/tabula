@@ -96,11 +96,23 @@ jobs:
             echo "Pooler settings not readable (HTTP $code); trying the project's region instead."
             region=$(curl -sS -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$PROJECT_REF" | jq -r '.region // empty')
             if [ -z "$region" ]; then echo "::error::Couldn't read the project's region with SUPABASE_ACCESS_TOKEN. Nothing was changed."; exit 1; fi
+            command -v psql >/dev/null || { sudo apt-get -qq update && sudo apt-get -qq install -y postgresql-client >/dev/null; }
+            why=""
             for c in aws-0 aws-1; do
               try="postgresql://postgres.$PROJECT_REF@$c-$region.pooler.supabase.com:5432/postgres"
-              if PGPASSWORD="$SUPABASE_DB_PASSWORD" PGCONNECT_TIMEOUT=10 psql "$try?sslmode=require" -tAc 'select 1' >/dev/null 2>&1; then url="$try"; break; fi
+              if err=$(PGPASSWORD="$SUPABASE_DB_PASSWORD" PGCONNECT_TIMEOUT=10 psql "$try?sslmode=require" -tAc 'select 1' 2>&1 >/dev/null); then url="$try"; break; fi
+              # say why without echoing anything secret: the server's reason, in a few words
+              r=$(printf '%s' "$err" | grep -oiE 'password authentication failed|tenant or user not found|could not translate host name|timeout expired|connection refused|ssl[^:]*' | head -1)
+              echo "$c-$region: ${r:-could not connect}"
+              why="$why $c: ${r:-could not connect};"
             done
-            if [ -z "$url" ]; then echo "::error::Couldn't reach the database through the pooler in $region. Check SUPABASE_DB_PASSWORD (Supabase › Project Settings › Database). Nothing was changed."; exit 1; fi
+            if [ -z "$url" ]; then
+              case "$why" in
+                *"password authentication failed"*) echo "::error::The database password was refused. Reset it in Supabase › Project Settings › Database, then save it as the repository secret SUPABASE_DB_PASSWORD. Nothing was changed." ;;
+                *) echo "::error::Couldn't reach the database through the pooler in $region ($why). Nothing was changed." ;;
+              esac
+              exit 1
+            fi
           fi
           mkdir -p supabase/.temp
           printf '%s' "$url" > supabase/.temp/pooler-url
