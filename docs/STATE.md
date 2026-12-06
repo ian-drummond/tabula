@@ -14,6 +14,14 @@ The one living status file. Rewrite at the end of every session that changes cod
   only closes it, hold on a task and on an event, Move to Tomorrow from the sheet. Not checked: Safari on a real iPhone (no WebKit
   here), hold on a calendar event block.
 - **Fixed 2026-12-06 (owner, on a capture "Two tasks:\n- Send AC/DC photos to Lisa Crowell\n- Send AC/DC photos to the
+- **Fixed 2026-12-06, newest (owner: the Inbox offered "Ian: AC/DC Tribute Photography" from the Family calendar at 8 PM, "why did
+  it pick up this event again? It was already on my events" as "Photograph AC/DC show at the Larcom"):** the calendar pull matched
+  only titles, and those two share just "AC/DC". It now also skips an event when anything was ever made from the same Google event
+  (its link, on any day, deleted or dismissed included), or when an event or proposal that day starts at the same time and shares a
+  distinctive word ("photograph"/"photography" count as one; words like meeting, call, lunch don't count; all-day needs two). Logic in
+  `src/calMatch.ts` (tested); demo mode now has a stand-in Family calendar. Checked in demo mode: a sweep skipped a retitled choir
+  rehearsal and a retitled proposal and offered only the new event. Not checked: real Google data. The stray proposal already in his
+  Inbox stays until dismissed.
 - **Fixed 2026-12-06, newest (owner: "the sweep always says one day"):** the sweep saved its time only after every step
   finished, and a step that failed (an event save in Mine / others', duplicates) or a connector call that never answered stopped
   it first; a stalled calendar call also left the app busy for good. Now each step is guarded, calendars and mail give up after

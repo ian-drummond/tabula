@@ -6174,6 +6174,11 @@ async function setupDayRun(d,quiet){
   let added=0;const existingTitles=V().filter(i=>i.date===d).map(i=>i.text);
   const rejected=S.props.filter(p=>p.status==='rejected'&&p.date===d&&p.item).map(p=>p.item.text);
   const pend=S.props.filter(p=>(p.status==="pending"||p.status==="snoozed")&&p.date===d&&p.item).map(p=>p.item.text);
+  /* titles alone miss a retitled event (src/calMatch.ts): anything made from the same Google event (its link, on any day, even
+     deleted or dismissed) is known, and so is an event that day at the same time with a distinctive word in common */
+  const CM=window.tabulaCalMatch,seenLinks=new Set([...S.items.map(i=>i.src&&i.src.link),...S.props.map(p=>(p.src&&p.src.link)||(p.item&&p.item.src&&p.item.src.link))].filter(Boolean));
+  const known=[...V().filter(i=>i.date===d&&i.kind==="event").map(i=>{const c=cleanTitle(i);return{text:c.t,time:c.time}}),
+    ...S.props.filter(p=>p.date===d&&p.item&&p.item.kind==="event"&&p.status!=="accepted").map(p=>({text:p.item.text,time:p.item.time}))];
   const note=[];
   try{await timeLimit((async()=>{
     if(!S.mcp)throw new Error("connectors off");
@@ -6186,8 +6191,11 @@ async function setupDayRun(d,quiet){
       let ev;try{ev=(await S.mcp.callTool(srv.server,"list_events",{calendarId:c.id,startTime:d+"T00:00:00",endTime:d+"T23:59:59",pageSize:50,timeZone:"America/New_York"})).payload}catch(e){continue}
       for(const e of(ev&&ev.events)||[]){
         const title=(e.summary||"").trim();if(!title||e.status==="cancelled")continue;
-        if([...existingTitles,...pend,...rejected].some(x=>sameEv(x,title)))continue;pend.push(title);
+        if([...existingTitles,...pend,...rejected].some(x=>sameEv(x,title)))continue;
         const t=e.start&&e.start.dateTime?new Date(e.start.dateTime).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"}):"all day";
+        if(e.htmlLink&&seenLinks.has(e.htmlLink))continue;
+        if(CM&&known.some(k=>CM.sameCalEvent(k,{title,time:t})))continue;
+        pend.push(title);known.push({text:title,time:t});if(e.htmlLink)seenLinks.add(e.htmlLink);
         const gs=guessSphere({title,cal:c.summary,attendees:e.attendees});
         await addProp({kind:"add",date:d,calName:c.summary,attendees:e.attendees||[],sphereWhy:gs?gs.why:[],reason:"From calendar “"+c.summary+"”",src:{name:"Google Calendar: "+c.summary,loc:t,link:e.htmlLink||""},
           item:{kind:"event",text:title,time:t,sphere:gs?gs.sphere:DEFAULT_SPHERE,...(calOwner(c.summary)?{whose:"other",whoPerson:calOwner(c.summary),whoseAuto:false}:{})}});added++;
