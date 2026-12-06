@@ -4,8 +4,9 @@
 const SPHERES=["💼 Veracross","🎓 Gordon College","🏕️ Asbury Grove","📚 Core Homeschool Learning","🏠 Personal"];
 const DEFAULT_SPHERE="🏠 Personal";
 const SPH_KEY={veracross:0,gordon:1,asbury:2,core:3,personal:4,home:4};
-const WD=["S","M","T","W","R","F","S"],WDN=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],WDL=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const WD=["S","M","T","W","R","F","S"];
+/* day strings, dates for people and small text helpers live in src/basics.ts (tested) */
+const BX=window.tabulaBasics,{WDN,WDL,MON,today,ymd,pd,addDays,esc,uid,slug,weekStart,weekNo,yrSfx,longDate,shortDate,rel,hue,initials}=BX;
 const FIELDS=[["person","People"],["coll","Collection"],["event","Event"],["sphere","Sphere"],["kind","Kind"],["list","List"],["status","Status"],["star","Priority"],["carried","Migrated"],["month","Month"],["date","Logged"],["due","Due / day"],["source","Source"]];
 const SORTS=[["date","Due / day"],["logged","Logged"],["text","Title"],["star","Priority"],["status","Status"],["created","Added"]];
 const ATN=window.tabulaAttention;
@@ -73,29 +74,13 @@ const S={imgs:[],assets:null,reveal:{},relTab:"event",orgs:[],items:[],people:[]
   view:"daily",ptabs:[],showTr:{},arg:"",date:today(),range:"day",expanded:{},moreOpen:{},detailMode:'auto',mopen:{},prioOpen:false,dgroup:null,filt:{},fq:{},adv:{},modes:{},groups:{},sorts:{},tabs:{},base:{},fields:{chips:1,detail:1,due:1},
   q:"",busy:"",loadErr:"",collapsed:{},trail:false};
 let SEED_TRIED=false,qaTarget=null;
-function today(){return ymd(new Date())}
-function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
-function pd(s){const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)}
-function addDays(s,n){const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)}
-function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function uid(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
-function slug(s){return String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||"x"}
-function weekStart(s){const d=pd(s);d.setDate(d.getDate()-d.getDay());return ymd(d)}
-function weekNo(s){const d=pd(s),j=new Date(d.getFullYear(),0,1);const st=new Date(j);st.setDate(j.getDate()-j.getDay());return Math.floor((d-st)/604800000)+1}
 /* Dates read naturally everywhere, always with the day of the week; the year only when it isn't this year (docs/DESIGN.md, Copy).
-   shortDate "Mon, Nov 9" · longDate "Monday, Nov 9" · dlabel "Today · Tuesday, Dec 1" · groupLabel for group headings. */
-const yrSfx=d=>d.getFullYear()!==new Date().getFullYear()?", "+d.getFullYear():"";
+   shortDate "Mon, Nov 9" · longDate "Monday, Nov 9" (src/basics.ts) · dlabel "Today · Tuesday, Dec 1" · groupLabel for group headings. */
 function dlabel(s){return natDay(s)}
-function longDate(s){const d=pd(s);return WDL[d.getDay()]+", "+MON[d.getMonth()]+" "+d.getDate()+yrSfx(d)}
 function groupLabel(k){k=String(k==null?"":k);if(/^\d{4}-\d\d-\d\d$/.test(k))return natDay(k);{const p=DT.groupKeyLabel(k,today());if(p)return p}
   if(/^\d{4}-\d\d$/.test(k)){const[y,m]=k.split("-");return["January","February","March","April","May","June","July","August","September","October","November","December"][+m-1]+" "+y}
   return k}
-function shortDate(s){if(!/^\d{4}-\d\d-\d\d/.test(String(s||"")))return String(s||"");const d=pd(String(s).slice(0,10));return WDN[d.getDay()]+", "+MON[d.getMonth()]+" "+d.getDate()+yrSfx(d)}
-function rel(s){if(!s)return"";const t=today(),n=Math.round((pd(s)-pd(t))/86400000);
-  if(n===0)return"Today";if(n===1)return"Tomorrow";if(n===-1)return"Yesterday";if(n>1&&n<7)return WDN[pd(s).getDay()];return shortDate(s)}
 function toast(m,ms){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display="none",ms||2800)}
-function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h}
-function initials(n){const p=String(n).trim().split(/\s+/);return((p[0]||"?")[0]+(p.length>1?p[p.length-1][0]:"")).toUpperCase()}
 function avatar(n,cls){return`<i class="av ${cls||""}" style="background:hsl(${hue(n)} 50% 42%)">${esc(initials(n))}</i>`}
 /* ---------- data layer ---------- */
 const COLS={caps:"caps",imgs:"imgs",orgs:"orgs",items:"items",people:"people",events:"events",colls:"colls",props:"props",views:"views",tags:"tags",ties:"ties",households:"households"};
