@@ -92,7 +92,20 @@ import { reviewCfg } from "./morning";
 describe("reviewCfg", () => {
   it("turns every section on unless switched off", () => {
     expect(reviewCfg(null).start).toEqual({ today: true, due: true, prio: true, int: true });
+    expect(reviewCfg('{"close":{"tom":false}}').close).toEqual({ how: true, done: true, open: true, tom: false });
     expect(reviewCfg('{"start":{"int":false}}').start.int).toBe(false);
     expect(reviewCfg("not json").start.prio).toBe(true);
+  });
+});
+
+import { closeDue } from "./morning";
+describe("Close the Day", () => {
+  it("asks about today's events too", () => {
+    const items = [ev("a", "Lunch", TD)];
+    expect(reflectPrompts(items, { today: TD, people })).toEqual([]);
+    expect(reflectPrompts(items, { today: TD, people, withToday: true })[0].q).toBe("How was Lunch today, and who was there?");
+  });
+  it("is offered from 5 PM until the day is closed", () => {
+    expect(closeDue(undefined, TD, 18)).toBe(true); expect(closeDue(undefined, TD, 12)).toBe(false); expect(closeDue(TD, TD, 20)).toBe(false);
   });
 });

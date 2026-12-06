@@ -13,7 +13,12 @@ The one living status file. Rewrite at the end of every session that changes cod
   `/?open=morning-review` (the reminders thread's notification, `window.tabulaMorning.open()`). Checked in demo mode at 1440×1000
   and on an emulated iPhone 13: answering a pattern and an event prompt, Not Now, picking and adding priorities, intention,
   confirming a proposal, Start the Day, prompts in the Inbox, switching a section off. Not checked: real data, Safari, the real sweep.
-  **Close the Day** is designed (mockup in project files), not built; the owner chose one review page with two modes.
+  **Close the Day** (`#evening`, same page, Start · Close at the top; owner chose one page with two modes): how the intention went,
+  done today, each open task with Done / Tomorrow / Pick a Day… / Someday / Drop and Move the Rest to Tomorrow, reflection on
+  today, tomorrow after a fresh sweep (events, tasks, new proposals, Top N for tomorrow, the assistant for changes), then Close the
+  Day saves "How Sunday went" as a note and opens tomorrow. Offered on Today from 5 PM; `/?open=close-the-day` for the evening
+  notification. Checked in demo mode at 1440×1000 and on an emulated iPhone 13: rating the intention, a line, moving and finishing
+  tasks, Close the Day and its note. Not checked: real data, Safari, the real sweep of tomorrow.
 - **Built 2026-12-06, newest (coordinator, from the owner's go-ahead: "start on… more assistant commands"):** the Assistant can now
   pin and unpin anything to the sidebar (`pin_to_sidebar`: an item, person, organization, tag or collection, or a page such as
   Priorities), list the sidebar (`list_sidebar`), save a view from settings or from the open list (`save_view`), open and remove one

@@ -21,7 +21,7 @@ export type Prompt = {
 };
 
 /** Where reflection prompts show (synced setting `bj_reflect`). */
-export const WHERE = [["morning", "Start the Day"], ["inbox", "Inbox"], ["both", "Both"], ["off", "Off"]] as const;
+export const WHERE = [["morning", "Day reviews"], ["inbox", "Inbox"], ["both", "Both"], ["off", "Off"]] as const;
 export type Where = (typeof WHERE)[number][0];
 export const whereOf = (v: unknown): Where => (WHERE.some(([k]) => k === v) ? (v as Where) : "morning");
 export const showsIn = (where: Where, place: "morning" | "inbox") => where === "both" || where === place;
@@ -36,6 +36,7 @@ const daysBetween = (a: string, b: string) => Math.round((pd(b).getTime() - pd(a
 /** "yesterday", "on Friday" (within the week), else "on Dec 1". */
 export function whenWords(date: string, today: string): string {
   const n = daysBetween(date, today);
+  if (n === 0) return "today";
   if (n === 1) return "yesterday";
   if (n > 1 && n < 7) return "on " + WD[pd(date).getDay()];
   const d = pd(date);
@@ -61,6 +62,8 @@ export type Skip = Record<string, string>; // key -> the day it may be asked aga
 
 export type Opts = {
   today: string; people: Person[]; skip?: Skip; max?: number;
+  /** Close the Day asks about today too. */
+  withToday?: boolean;
   title?: (it: Item) => string; vis?: (it: Item) => boolean;
 };
 
@@ -74,12 +77,13 @@ export function reflectPrompts(items: Item[], o: Opts): Prompt[] {
   const title = o.title || ((i: Item) => String(i.text || ""));
   const vis = o.vis || ((i: Item) => !i.deleted_at && !i.archived);
   const asked = (k: string) => !!skip[k] && skip[k] > td;
+  const past = (d: string) => d < td || (!!o.withToday && d === td);
   const pname = (id: string) => { const p = o.people.find((x) => x.id === id); return p ? firstName(p.name) : ""; };
   const live = items.filter((i) => vis(i) && !i.sensitive);
   const noted = new Set<string>();
   live.forEach((i) => { if (i.kind === "note") (i.events || []).forEach((e) => noted.add(e)); });
   const mine = (i: Item) => i.whose !== "other";
-  const evs = live.filter((i) => i.kind === "event" && i.date && i.date < td && mine(i));
+  const evs = live.filter((i) => i.kind === "event" && i.date && past(i.date) && mine(i));
   const out: Prompt[] = [];
 
   // something that keeps happening
@@ -112,7 +116,7 @@ export function reflectPrompts(items: Item[], o: Opts): Prompt[] {
   }
 
   // recent things with nothing written about them
-  const recent = live.filter((i) => i.date && i.date < td && daysBetween(i.date, td) <= 7 && !noted.has(i.id) && blank(i.detail) && !i.transcript && mine(i)
+  const recent = live.filter((i) => i.date && past(i.date) && daysBetween(i.date, td) <= 7 && !noted.has(i.id) && blank(i.detail) && !i.transcript && mine(i)
     && (i.kind === "event" || (i.kind === "task" && i.status === "done" && i.star)) && !inPat.has(i.id) && !asked("ev:" + i.id))
     .sort((a, b) => b.date!.localeCompare(a.date!) || String(b.time || "").localeCompare(String(a.time || "")));
   for (const i of recent) {
@@ -148,6 +152,9 @@ export function summaryLine(n: { events: number; tasks: number; inbox: number })
 /** Morning before 2 PM and the review not marked done today: Today's attention row offers it. */
 export const reviewDue = (doneOn: string | undefined, today: string, hour: number) => doneOn !== today && hour >= 4 && hour < 14;
 
+/** Evening from 5 PM until the day is closed: Today's attention row offers Close the Day. */
+export const closeDue = (closedOn: string | undefined, today: string, hour: number) => closedOn !== today && hour >= 17;
+
 /** Opens the review: what a notification tap (and `?open=morning-review`) calls. */
 export function open() { if (location.hash !== "#morning") location.hash = "#morning"; }
 /** Opens Close the Day: what the evening notification tap calls. */
@@ -169,11 +176,12 @@ export function takeOpenParam(): boolean {
  *  "New to bring in" is the minimum and always shows (owner: "the minimum should be basically an inbox for a sweep"). */
 export const SECTIONS = {
   start: [["today", "Today's events"], ["due", "Tasks due"], ["prio", "Top priorities"], ["int", "Intention"]],
+  close: [["how", "How the intention went"], ["done", "What got done"], ["open", "Tasks still open"], ["tom", "Set up tomorrow"]],
 } as const;
-export type ReviewCfg = { start: Record<string, boolean> };
+export type ReviewCfg = { start: Record<string, boolean>; close: Record<string, boolean> };
 export function reviewCfg(raw: unknown): ReviewCfg {
   let o: Record<string, Record<string, unknown>> = {};
   try { o = typeof raw === "string" ? JSON.parse(raw) || {} : {}; } catch { o = {}; }
   const pick = (k: keyof typeof SECTIONS) => Object.fromEntries(SECTIONS[k].map(([s]) => [s, !(o[k] && o[k][s] === false)]));
-  return { start: pick("start") };
+  return { start: pick("start"), close: pick("close") };
 }
