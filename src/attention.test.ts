@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attentionTiles, needsFollowUp, priorityCap, priorityMeter, priorityToast, splitPersonTasks } from "./attention";
+import { attentionTiles, sweepDue, needsFollowUp, priorityCap, priorityMeter, priorityToast, splitPersonTasks } from "./attention";
 
 const DAY = 864e5;
 const now = Date.parse("2026-12-02T12:00:00Z");
@@ -61,15 +61,23 @@ describe("attentionTiles", () => {
   it("shows nothing when all is calm", () => expect(attentionTiles(base)).toEqual([]));
   it("shows each tile only when it has something", () => {
     const ids = attentionTiles({ ...base, overdue: 2, inbox: 5, inboxNew: 2, followUps: 1, prioToday: 4, lastSweepAt: now - 2 * DAY }).map((t) => t.id);
-    expect(ids).toEqual(["overdue", "inbox", "followup", "priorities", "sweep"]);
+    expect(ids).toEqual(["overdue", "inbox", "followup", "priorities"]);
   });
   it("reports new-since-looked on the inbox tile and urgent tone on overdue", () => {
     const t = attentionTiles({ ...base, overdue: 1, inbox: 4, inboxNew: 3 });
     expect(t[0].tone).toBe("urgent");
     expect(t[1].detail).toBe("3 new since you looked");
   });
-  it("flags a sweep that never ran", () => {
-    const t = attentionTiles({ ...base, lastSweepAt: undefined });
-    expect(t[0].detail).toBe("Hasn't run yet");
+  it("never shows a sweep tile, even when the sweep is overdue", () => {
+    expect(attentionTiles({ ...base, lastSweepAt: undefined })).toEqual([]);
+    expect(attentionTiles({ ...base, lastSweepAt: now - 3 * DAY })).toEqual([]);
+  });
+});
+
+describe("sweepDue", () => {
+  it("is due after a day or when never run", () => {
+    expect(sweepDue(undefined, now)).toBe(true);
+    expect(sweepDue(now - 2 * DAY, now)).toBe(true);
+    expect(sweepDue(now - DAY / 2, now)).toBe(false);
   });
 });

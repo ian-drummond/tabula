@@ -11,6 +11,11 @@ The one living status file. Rewrite at the end of every session that changes cod
   emoji), a Sensitive token on the open page that unmarks with one click, and a Sensitive toggle in Details; all with Undo. Logic
   in `src/sensitive.ts` (tested). Checked in demo mode at 1440×900 and on an emulated iPhone 13: the auto-hidden note and a money
   note in Review, No with a reason unhid and taught "laid off", the Details toggle marked a note. Not checked: Safari, real data.
+- **Fixed 2026-12-06, newest (owner: the "Sweep" alert in Needs your attention only opened the Sweeps page, and he had swept
+  more recently):** the Sweep tile is gone from Needs your attention. Instead the refresh button on the Sweeps line turns orange
+  when the last sweep is over a day old (or never ran); tapping it sweeps, as before (`sweepDue` in `src/attention.ts`). The last
+  sweep time was read only when the app loaded, so a sweep on the phone didn't reach an open Mac tab: it is now re-read whenever
+  the app comes back into view. Checked in demo mode: no tile, orange button, tap sweeps and it turns grey.
 - **Built 2026-12-06, newest (owner: "drag and drop anything into the app to capture it… reject anything large, resize to small if an
   image, and upload to Google Docs for storage"; then yes to keeping Drive originals):** drop anything outside an item: a file becomes a
   document, a picture is shrunk to 1280 px, kept in the app and the Shared photos sheet asks where it goes, dragged words open New capture
@@ -266,7 +271,7 @@ The one living status file. Rewrite at the end of every session that changes cod
   at the top of the Inbox (progress, sweeps, select all).
 - **Built 2026-12-02, last pull request of the day (ideas from the owner's work tracker app; the owner picked all four):**
   - **Needs your attention** block first on Today: tiles for Overdue, Inbox to sort (new since you last looked), Waiting to
-    follow up, Too many priorities, Sweep; each opens its list (`src/attention.ts`, `window.tabulaAttention`).
+    follow up, Too many priorities; each opens its list (the Sweep tile was removed 2026-12-06) (`src/attention.ts`, `window.tabulaAttention`).
   - **Priority cap:** default 3 starred a day, set in Settings › Planning… (stored on the device, `bj_prio_cap`); the Tasks head
     shows "0 of 3 priorities"; starring past the cap shows a short warning (it still stars).
   - **Waiting for follow-ups:** a Waiting task shows "Follow up" once its check-back day comes or nothing changed for 7 days
