@@ -2,6 +2,12 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: "I want the auto save on all pages throughout the app"):** beyond people, organizations and
+  collections (PR 175), the **Day note** saves as you write (1 s after typing, on leaving a field, and before the page changes),
+  Save reads only what was added since Edit opened, and Cancel restores; an **item's** title, text and summary save 1.2 s after
+  typing stops (they used to wait for leaving the field; the full save on leaving still runs autoTag). Dialogs that create or
+  decide something keep Save on purpose. Checked in demo mode: note text saved without leaving the field; Day note autosave,
+  Cancel and leave-the-page.
 - **Built 2026-12-07, newest (owner: "instead of 'done' should be 'save' -- also, can pretty much everything auto-save? some of
   the fields on the ME card don't make sense. Like relationship"):** edit mode on people, organizations and collections now
   **saves as you go** (`edAuto` → `edCommit(false)`, queued in `edQueue`), with a grey "Saved" beside **Cancel / Save** (top bar

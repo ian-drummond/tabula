@@ -187,7 +187,8 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
 - **Day note** on Today (owner, 2026-12-07, after Capacities' daily note): a full-width block right after Needs your attention, one
   note per day. Read-first: "Intention" in grey before the intention, the writing formatted (long text clamped with More), "How it
   went" under a hairline, the day's counts as one grey line at the foot; an Edit link switches to Intention and Notes fields with
-  Cancel and Save. Empty, it is one grey line that opens editing. Not shown on a week, or in the Timeline and By Sphere layouts
+  Cancel and Save. What you write saves as you go (a second after typing stops, or on leaving the field or the page) with a grey
+  "Saved"; Save closes and reads what was added since Edit opened; Cancel puts back what was there. Empty, it is one grey line that opens editing. Not shown on a week, or in the Timeline and By Sphere layouts
   (the note is then listed with the other notes).
 - **Phone**: see the Phone chapter below.
 
@@ -537,7 +538,8 @@ formatted text." So **anything a person can edit is shown first as formatted tex
 - **Edit control:** a small accent **Edit** link with a pencil at the right of each section heading (`.xedb`). On a panel with no
   section headings it sits at the top right. Clicking the title of an item also starts editing it.
 - **Edit mode** swaps the same place into the existing fields, with an **Editing · Done** bar at the top (sticky in the side panel).
-  Fields save as they always did; Done (or leaving the page) goes back to reading. An untitled new item opens straight into edit mode.
+  Fields save as they always did, and the title, text and summary also save a moment after typing stops (owner, 2026-12-07:
+  "auto save on all pages throughout the app"); Done (or leaving the page) goes back to reading. An untitled new item opens straight into edit mode.
 - Where: an item's details (side panel for tasks, Details beside a full page, expanded rows; `expHtml` in `app.js`), a tag's settings
   (tag page and Tags › drawer, `tgDetails`), and an image's page (`pageImg`). People, organizations and collections already work this
   way through their page's Edit mode (below). Inbox cards keep their read-only summary with Edit details ▾.
@@ -560,6 +562,8 @@ controls per organization). Applies to people, organizations and collections. Ta
   `S.ed`). Leaving the page by a link or Back saves the rest; a draft that can't be saved yet (no first name) is kept (toast:
   "Your unsaved edits to … are kept." with Go Back). Closing or reloading the tab asks first while a field still being typed in
   hasn't saved. On a phone it is the same page.
+- **Dialogs keep Save.** A sheet that creates or decides something (New person, Start a Household, Edit Household, a
+  relationship, a reminder, a proposal, Save as a View) still saves only on Save; pages and cards save as you go.
 - **Me** leaves out what only makes sense about someone else: Relationship, Work or personal, Family (the tier) and How I know
   them, in Edit and on the page. Its Organizations say what they decide ("A job here makes the people there Work"), and the
   relationship field there asks "Job, member, student…".

@@ -479,7 +479,7 @@ function dayNoteCard(d,head){const n=dayNoteGet(d),{body,how}=MR.splitDayNote(n&
   let h=head(edB);
   if(ed)return h+`<div class="dn-ed"><label class="mute dsm" for="dn_int">Intention</label><input id="dn_int" class="dn-in" value="${esc(m.intention||"")}" placeholder="What would make today good?">
     <label class="mute dsm" for="dn_body">Notes</label><textarea id="dn_body" class="dn-ta" rows="6" placeholder="What happened, what you're thinking. Tasks and people in it come back as suggestions; nothing is added without you.">${esc(body)}</textarea>
-    <div class="row dn-acts"><span class="sp"></span><button data-act="dncancel">Cancel</button><button class="pri" data-act="dnsave" data-d="${d}">Save</button></div></div>`;
+    <div class="row dn-acts"><span class="edstat mute dsm" aria-live="polite"></span><span class="sp"></span><button data-act="dncancel" title="Put back what was there when you opened Edit">Cancel</button><button class="pri" data-act="dnsave" data-d="${d}">Save</button></div></div>`;
   if(m.intention)h+=`<p class="dn-int"><span class="mute">Intention</span> <span>${esc(m.intention)}</span></p>`;
   {const g=wkGoals(d);if(g.length)h+=`<p class="dn-int"><span class="mute">This week</span> <span>${g.map(esc).join(" · ")}</span></p>`}
   if(body){const long=body.length>420||body.split("\n").length>7,more=S.dnMore===d;
@@ -488,17 +488,32 @@ function dayNoteCard(d,head){const n=dayNoteGet(d),{body,how}=MR.splitDayNote(n&
   const howV=how.replace(/^Rated \w+\.\s*/,"");/* the rating is in the heading already */
   if(how)h+=`<div class="dn-how"><span class="mute dsm">How it went${n&&MR.ratingLabel(n.rating)?" · "+esc(MR.ratingLabel(n.rating)):""}</span>${howV?`<div class="mkd">${mdRender(n,howV)}</div>`:""}</div>`;
   return h}
+/* The Day note saves as you write (owner, 2026-12-07: "I want the auto save on all pages throughout the app"): a second after
+   typing stops, quietly, with "Saved" beside the buttons. Save closes it and reads what was added since Edit opened (S.dnBase)
+   like a capture; Cancel puts back what was there when Edit opened. */
+let dnT=0,dnQ=Promise.resolve();
+async function dnStore(d){const bi=document.getElementById("dn_body"),ii=document.getElementById("dn_int");if(!bi&&!ii)return;
+  const body=bi?bi.value:"",intent=ii?ii.value.trim():"",m=mrDay(d);if((m.intention||"")!==intent){m.intention=intent;await mrSave()}
+  const n=dayNoteGet(d),cur=MR.splitDayNote(n&&n.detail).body;if(cur!==body)await dayNoteSave(d,body,null);if(S.dnBase&&S.dnBase.d===d)S.dnBase.saved=true}
+document.addEventListener("input",e=>{const t=e.target;if(!t||(t.id!=="dn_body"&&t.id!=="dn_int")||!S.dnEdit)return;const d=S.dnEdit;clearTimeout(dnT);
+  dnT=setTimeout(()=>{if(S.dnEdit!==d)return;edStat("Saving…");dnQ=dnQ.then(()=>dnStore(d)).then(()=>edStat("Saved"),()=>edStat(""))},1000)});
+/* leaving the field (a click on a link included) saves at once, while the field is still there to read */
+document.addEventListener("change",e=>{const t=e.target;if(!t||(t.id!=="dn_body"&&t.id!=="dn_int")||!S.dnEdit)return;clearTimeout(dnT);const d=S.dnEdit;dnQ=dnQ.then(()=>dnStore(d)).then(()=>edStat("Saved"),()=>{})});
 async function dnAct(act,el){
-  if(act==="dnedit"){S.dnEdit=el.dataset.d;paintContent();setTimeout(()=>{const t=document.getElementById("dn_body");if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},0);return}
-  if(act==="dncancel"){S.dnEdit=null;render();return}
+  if(act==="dnedit"){const d=el.dataset.d,n=dayNoteGet(d);S.dnBase={d,body:MR.splitDayNote(n&&n.detail).body,intent:(S.morning&&S.morning.days[d]&&S.morning.days[d].intention)||""};
+    S.dnEdit=d;paintContent();setTimeout(()=>{const t=document.getElementById("dn_body");if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},0);return}
+  if(act==="dncancel"){clearTimeout(dnT);await dnQ;const b=S.dnBase;S.dnEdit=null;S.dnBase=null;
+    if(b&&b.saved){const m=mrDay(b.d);if((m.intention||"")!==b.intent){m.intention=b.intent;await mrSave()}await dayNoteSave(b.d,b.body,null);toast("Put back as it was.",2000)}
+    render();return}
   if(act==="dnmore"){S.dnMore=S.dnMore===el.dataset.d?null:el.dataset.d;paintContent();return}
-  if(act==="dnsave"){const d=el.dataset.d,bi=document.getElementById("dn_body"),ii=document.getElementById("dn_int");const body=bi?bi.value:"",intent=ii?ii.value.trim():"";
-    if(bi)bi.blur();if(ii)ii.blur();S.dnEdit=null;
+  if(act==="dnsave"){clearTimeout(dnT);await dnQ;const d=el.dataset.d,bi=document.getElementById("dn_body"),ii=document.getElementById("dn_int");const body=bi?bi.value:"",intent=ii?ii.value.trim():"";
+    if(bi)bi.blur();if(ii)ii.blur();S.dnEdit=null;const base=S.dnBase&&S.dnBase.d===d?S.dnBase.body:null;S.dnBase=null;
     const m=mrDay(d);if((m.intention||"")!==intent){m.intention=intent;await mrSave()}
     const r=await dayNoteSave(d,body,null);render();
     /* new lines are read like a capture: tasks, events and changes to people come back as suggestions (core rule: processing
-       looks for updates to anything) */
-    if(r.n&&r.added&&r.added.length>12&&S.sample)await processNote(r.n.id);else toast("Saved.",2000);return}}
+       looks for updates to anything); what counts as new is measured from when Edit opened, since it saved as you wrote */
+    const added=base==null?r.added:MR.addedText(base,body);
+    if(r.n&&added&&added.length>12&&S.sample)await processNote(r.n.id);else toast("Saved.",2000);return}}
 /* ---------- item helpers ---------- */
 const fname=id=>{const p=S.people.find(p=>p.id===id)||(S.arch_people||[]).find(p=>p.id===id)||{};return p.name?dispName(p):id};
 const pfull=id=>{const p=S.people.find(p=>p.id===id)||(S.arch_people||[]).find(p=>p.id===id)||{};return p.name||id};
@@ -5611,6 +5626,8 @@ function bgRender(){
   render();
 }
 function route(){
+  /* a Day note being written saves what's typed before the page changes (dnStore reads the fields before its first await) */
+  if(S.dnEdit&&document.getElementById("dn_body")){clearTimeout(dnT);const p=dnStore(S.dnEdit);dnQ=dnQ.then(()=>p)}
   S.reveal={};S.sel=null;S.panel=null;S.tsel=null;S.psel=null;S.xedit={};S.imgEdit={};S.items.forEach(i=>{if(i.sensitive)delete S.expanded[i.id]});
   {const hh=location.hash||"";if(!S.ptabs.some(t=>t.h===hh))S.mainHash=hh||"#day:"+today()}
   const h=location.hash.slice(1);const i=h.indexOf(":");const v=i<0?h:h.slice(0,i),a=i<0?"":h.slice(i+1);
@@ -5728,6 +5745,12 @@ document.addEventListener("keydown",e=>{
   if(e.key==="Escape")closeModal();
 });
 document.addEventListener("input",e=>{if(e.target.tagName==="TEXTAREA"&&e.target.closest&&e.target.closest(".nedit"))growTa(e.target)});
+/* an item's title, text and summary also save while you type (owner, 2026-12-07: "auto save on all pages throughout the app"),
+   a moment after typing stops; leaving the field still does the full save below (tags read from the text, title ownership) */
+let xfT=0;
+document.addEventListener("input",e=>{const t=e.target,f=t&&t.dataset&&t.dataset.f;if(!["text","detail","summary"].includes(f))return;const xp=t.closest&&t.closest(".exp");if(!xp)return;
+  clearTimeout(xfT);xfT=setTimeout(()=>{const it=S.items.find(i=>i.id===xp.dataset.xid);if(!it||!document.body.contains(t))return;const v=t.value;
+    if(f==="text"&&!v.trim())return;if((it[f]||"")===(f==="text"?v.trim():v))return;if(f==="summary")it.summaryAuto=false;if(f==="text")it.titleBy="you";it[f]=f==="text"?v.trim():v;saveItem(it)},1200)});
 document.addEventListener("change",e=>{
   const t=e.target,a=t.dataset.act;
   if(t.id==="jsonf"&&t.files[0]&&/\.zip$/i.test(t.files[0].name)&&window.tabulaImportZip){const f=t.files[0];t.value="";window.tabulaImportZip(f);return}
