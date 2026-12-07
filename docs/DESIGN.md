@@ -60,7 +60,9 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
       are also personal friends"). A person's page says what their links say, with the reasons: "Work (Colleague, also at Gordon
       College) · Personal (Friend)". The Work / Personal buttons in Edit, New person and the people review are an override only:
       both off means "work it out", and the help line under them shows what was worked out. The people review asks only when no
-      link says anything.
+      link says anything. How you know someone counts as a link: a job title or "works at" says Work ("Partner at Hackett" is a business partner),
+      and naming one of your own organizations there counts like sharing it. A person made from a note or meeting whose sphere is
+      Personal or unknown is filed Unsorted, never Friends.
     - **Me** (owner, 2026-12-07: "it feels weird to have me as a person card… a 'me' section… my personal relationships, my org
       relationships, key dates"). Your own record stays a person underneath (relationships and households need you at one end),
       but it is shown as **Me**: the first entry in the Settings menu (like the account card at the top of System Settings), page
@@ -449,6 +451,10 @@ Added with the people, organization and sweep work. Same components, no new cont
   **Move Out** asks Lives with now, Lives in now, Address, and who moves too (everyone else in the household, children first, all off);
   a divorce suggestion asks who moved out, then opens it. Nobody is ever moved automatically (a child turning 18 stays). The owner's own
   household (you, spouse, minor children) is suggested once on Review and the person pages, with Make Your Household and Choose….
+  **The Households page** (`#households`; owner, 2026-12-07: "Where are households accessed/managed/viewed?") lists every household
+  (yours first, marked Yours) with the same panel, plus Edit… (its own name, Lives in, Address; an empty name uses The Hales), the
+  household suggestions, and Start one with… (any person). It opens from Households beside Review People on People, from the
+  household's name on any Household panel, and from the line on Me.
 - **Family** (2026-12-06; `TI.familyTiers`): People has a Family filter beside Work and Personal. Immediate family is a spouse or
   partner, a child, a parent or a sibling of the owner; extended family is anyone reached through family ties within three steps, or
   marked with a family word (Extended family, Cousin…). The owner's choice (`fam` on the person: immediate, extended or none) wins.

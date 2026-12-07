@@ -3443,7 +3443,7 @@ let wpFTc={k:"",m:null};
 function wpFT(){const ts=tiesAll(),k=today()+"|"+S.people.length+"|"+ts.length+"|"+ts.map(t=>t.updated||t.id).join(",").length;if(wpFTc.k!==k)wpFTc={k,m:TI.familyTiers(S.people,ts,today())};return wpFTc.m}
 function wpOf(p,worked){if(!p||p.isSelf)return WP.workPersonal({rels:[]});const me=S.people.find(x=>x.isSelf),own=ptList(p);
   const ctx=String(p.context||"").trim(),ctxS=ctx.length>40?ctx.slice(0,38).replace(/\s+\S*$/,"")+"…":ctx;
-  return WP.workPersonal({rels:[...relList(p),...(ctx?[ctxS]:[])],family:wpFT().has(p.id),orgs:orgsOf(p),myOrgs:me?orgsOf(me):[],override:p.ptypeAuto||worked?null:own,weak:p.ptypeAuto?own:null})}
+  return WP.workPersonal({rels:[...relList(p),...(ctx?[ctxS]:[])],context:[ctx,p.company].filter(Boolean).join(" · "),family:wpFT().has(p.id),orgs:orgsOf(p),myOrgs:me?orgsOf(me):[],override:p.ptypeAuto||worked?null:own,weak:p.ptypeAuto?own:null})}
 function guessPtype(p){const w=new Set(),pe=new Set(),a=p.area||"";
   if(["Veracross","Gordon College"].includes(a))w.add("Work");if(["Family","Friends","Church","Asbury Grove","Core Homeschool"].includes(a))pe.add("Personal");
   const t=[p.company,relList(p).join(" "),p.context,p.role].join(" ").toLowerCase();
@@ -3753,12 +3753,20 @@ function pageOrg(){
   return head+`<p class="mute">${ppl.length} ${ppl.length===1?"person":"people"}</p><div class="row" style="align-items:center;gap:var(--s2);margin-bottom:var(--s3)"><span class="mute">Tags</span>${personTagsRow(o,"orgs")}</div>`+ppl.map(p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b><div class="mute">${esc([ent(p).rel,ent(p).role||p.role,orgRange(ent(p))||(p.org===o.id?"current":"")].filter(Boolean).join(" · "))}</div></div></div>`).join("")+(()=>{const ids=new Set(ppl.map(x=>x.id)),its=V().filter(i=>(i.people||[]).some(id=>ids.has(id)));return its.length?`<h2 class="t-body" style="margin-top:16px">Related items <span class="c">${its.length}</span></h2><p class="mute dsm">Items that tag anyone who has been here.</p>`+((S.lensPg=S.lensPg||{})["org"+o.id]={kind:"org",id:o.id,name:o.name,attrs:{type:[o.type].filter(Boolean)}},itemsView(its,"org"+o.id,"")):""})()}
 function ctxSuggest(p){const b=[];if(p.company&&(p.area==="Veracross"||/veracross/i.test(p.company)))b.push("Works with me at "+p.company+(p.role?" ("+p.role+")":""));else if(p.company)b.push("Connected through "+p.company+(p.role?" ("+p.role+")":""));
   else if(p.area==="Gordon College")b.push("Gordon College");else if(p.area==="Asbury Grove")b.push("Asbury Grove neighbor or community");else if(p.area==="Church")b.push("From church");return b[0]||""}
+/* one-time repair (owner, 2026-12-07: "why did it identify Ryan and Campbell as friends? they work at Hackett, no family"): people
+   a note or meeting made were filed under Friends whenever its sphere wasn't one of the named ones (defArea). Where the owner never
+   edited or reviewed them, how he knows them says work or names an organization, and nothing says personal, that default goes.
+   The old values stay on the record (areaWas, tagsWas). */
+function friendsByDefault(p){if(p.edited||p.reviewed)return false;const s=WP.relSides([p.context,p.role,relList(p).join(" ")].join(" · "));
+  if(s.includes("Personal")||wpFT().has(p.id))return false;return s.includes("Work")||!!p.company||orgsOf(p).some(o=>!o.end)}
 async function sweepPeople(){
   for(const p of S.people){if(!p.photoImg)continue;const m=S.imgs.find(x=>x.id===p.photoImg);if(m&&!(m.people||[]).includes(p.id)){m.people=[...(m.people||[]),p.id];upsertLocal("imgs",m);save("imgs",m)}}
   for(const p of S.people){let ch=false;
     if(p.isSelf===undefined&&/^(ian drummond|self|me|myself|ian)$/i.test(String(p.name).trim())){p.isSelf=true;ch=true}
     if(!Array.isArray(p.ptype)||(p.ptypeAuto&&!p.ptype.length)){p.ptype=guessPtype(p);p.ptypeAuto=true;ch=true}
     if(!Array.isArray(p.rels)){const r=String(p.rel||"").trim();if(r&&RELS.includes(r))p.rels=[r];else{p.rels=[];if(r&&!p.context)p.context=r;p.rel=""}ch=true}
+    if(p.area==="Friends"&&!p.areaFix&&!p.isSelf&&friendsByDefault(p)){p.areaWas=p.area;p.area="Unsorted";const c=tagCat(),t=(p.tags||[]).length===1&&c.byId.get(p.tags[0]);
+      if(t&&t.group&&/^friends$/i.test(t.name)){p.tagsWas=p.tags;p.tags=[]}if(p.ptypeAuto)p.ptype=guessPtype(p);p.areaFix=1;ch=true}
     if(!p.org&&p.email){const dm=(p.email.split("@")[1]||"").split(".")[0].toLowerCase();const o=dm.length>=4&&S.orgs.find(o=>o.name.toLowerCase().replace(/[^a-z0-9]/g,"").includes(dm));if(o){p.org=o.id;p.company=o.name;ch=true}}
     if(p.company&&!p.org){const id=await ensureOrg(p.company);if(id){p.org=id;p.company=S.orgs.find(o=>o.id===id).name;ch=true}}
     if(ch){upsertLocal("people",p);await save("people",p)}}
@@ -4070,9 +4078,32 @@ function personHousehold(x){const h=hhOfP(x.id);
   if(!h){if(!(x.isSelf||TI.familyTiers(S.people,tiesAll(),today()).get(x.id)==="immediate"))return"";
     return`<div class="panel hhp"><div class="row"><span class="mute">${x.isSelf?"You’re":esc(dispFirst(x))+" is"} not in a household yet.</span><span class="sp"></span><button data-act="hhstart" data-id="${esc(x.id)}">Start a Household…</button></div></div>`}
   const ms=h.members.filter(id=>S.people.some(p=>p.id===id)),me=id=>(pAny(id)||{}).isSelf;
-  return`<div class="panel hhp"><h2>${esc(hhName(h))}${h.place?` <span class="mute dsm">${esc([h.place,h.address].filter(Boolean).join(" · "))}</span>`:""}<span class="sp"></span><button class="lnk" data-act="hhmove" data-p="${esc(x.id)}">Move Out…</button></h2>
+  return`<div class="panel hhp"><h2><a href="#households" title="All households">${esc(hhName(h))}</a>${h.place?` <span class="mute dsm">${esc([h.place,h.address].filter(Boolean).join(" · "))}</span>`:""}<span class="sp"></span><button class="lnk" data-act="hhmove" data-p="${esc(x.id)}">Move Out…</button></h2>
   <div class="tiel">${ms.map(id=>`<span class="tiech"><span class="ch" data-go="person:${esc(id)}" style="cursor:pointer">${avatarP(id)}${esc(me(id)?"You":tnm(id))}</span>${id!==x.id?`<button class="tbi hhx" data-act="hhmove" data-p="${esc(id)}" title="Move ${esc(me(id)?"yourself":tfirst(id))} out" aria-label="Move ${esc(me(id)?"yourself":tfirst(id))} out">${ic("close")}</button>`:""}</span>`).join("")}
   <input class="hhadd" data-h="${esc(h.id)}" list="hhadd_dl" data-add="person" placeholder="Add someone…" aria-label="Add someone to this household">${hhPeopleDl("hhadd_dl",ms)}</div></div>`}
+/* ---------- the Households page (#households; owner, 2026-12-07: "Where are households accessed/managed/viewed?") ----------
+   Every household: who lives there, its town and address, Edit (name, town, address), Add someone and Move Out, the household
+   suggestions, and Start one with anybody. Reached from People (Households), the name on any Household panel, and Me. */
+function pageHouseholds(){const me=S.people.find(p=>p.isSelf),mine=me&&hhOfP(me.id);
+  const H=hhAll().map(h=>({h,ms:h.members.filter(id=>S.people.some(p=>p.id===id))})).filter(x=>x.ms.length)
+    .sort((a,b)=>(b.h===mine)-(a.h===mine)||hhName(a.h).localeCompare(hhName(b.h)));
+  const sg=tieSugs().filter(s=>s.kind==="home"||s.kind==="homeMe"||s.kind==="moveOut");
+  const who=id=>`<span class="tiech"><span class="ch" data-go="person:${esc(id)}" style="cursor:pointer">${avatarP(id)}${esc((pAny(id)||{}).isSelf?"You":tnm(id))}</span><button class="tbi hhx" data-act="hhmove" data-p="${esc(id)}" title="Move ${esc((pAny(id)||{}).isSelf?"yourself":tfirst(id))} out" aria-label="Move ${esc((pAny(id)||{}).isSelf?"yourself":tfirst(id))} out">${ic("close")}</button></span>`;
+  let h=`<div class="row"><span class="mute lsub">${H.length} ${H.length===1?"household":"households"}. Everyone in one shares its town and address.</span><span class="sp"></span><input class="hhnew" list="hh_all" data-add="person" placeholder="Start one with…" aria-label="Start a household with someone"></div>`;
+  h+=`<datalist id="hh_all">${S.people.filter(p=>!p.ignored&&p.kind!=="group").map(p=>`<option value="${esc(dispName(p))}"></option>`).join("")}</datalist>`;
+  if(sg.length)h+=`<div class="panel tiep"><h2>Suggested <span class="c">${sg.length}</span></h2><div class="tiesg">${sg.map(s=>`<div class="tiesr"><span class="mute dsm">Suggested</span><span class="tiest">${esc(tieSugTitle(s))}<span class="mute dsm"> · ${esc(tieSugWhy(s))}</span></span><span class="tiesa">${tieSugActs(s).map(([l,v])=>`<button data-act="tiesug" data-k="${esc(s.key)}" data-v="${esc(v)}">${esc(l)}</button>`).join("")}<button class="lnk" data-act="tiesug" data-k="${esc(s.key)}" data-v="no">${esc(tieSugNo(s))}</button></span></div>`).join("")}</div></div>`;
+  if(!H.length)return h+`<p class="mute">No households yet. Start one above, or from someone’s page.</p>`;
+  return h+H.map(({h:x,ms})=>`<div class="panel hhp" id="hh-${esc(x.id)}"><h2>${esc(hhName(x))}${x===mine?` <span class="chip mu">Yours</span>`:""}${x.place||x.address?` <span class="mute dsm">${esc([x.place,x.address].filter(Boolean).join(" · "))}</span>`:""}<span class="sp"></span><button class="lnk" data-act="hhedit" data-h="${esc(x.id)}">Edit…</button></h2>
+  <div class="tiel">${ms.map(who).join("")}<input class="hhadd" data-h="${esc(x.id)}" list="hh_all" data-add="person" placeholder="Add someone…" aria-label="Add someone to ${esc(hhName(x))}"></div></div>`).join("")}
+/* a household's own name, town and address */
+function openHhEdit(hid){const h=hhAll().find(x=>x.id===hid);if(!h)return;const auto=TI.householdName({...h,name:""},S.people);
+  openModal(`<h3>Edit Household</h3><div class="f"><label for="he_nm">Name</label><input id="he_nm" value="${esc(h.name||"")}" placeholder="${esc(auto)}">
+  <label for="he_pl">Lives in</label><input id="he_pl" value="${esc(h.place||"")}" placeholder="City or area"><label for="he_ad">Address</label><input id="he_ad" value="${esc(h.address||"")}" placeholder="Street and number"></div>
+  <p class="mute">Leave the name empty to use ${esc(auto)}.</p><div class="row"><button class="pri" id="he_ok">Save</button><button id="he_c">Cancel</button></div>`);
+  g("he_c").onclick=closeModal;
+  g("he_ok").onclick=async()=>{const snap=relSnap();h.name=g("he_nm").value.trim();h.place=g("he_pl").value.trim();h.address=g("he_ad").value.trim();["name","place","address"].forEach(k=>{if(!h[k])delete h[k]});
+    await hhSave(h);closeModal();toastUndo("Saved "+hhName(h)+".",()=>relRestore(snap));render()}}
+document.addEventListener("change",async e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains("hhnew"))return;const p=await hhPerson(t.value);t.value="";if(p)openHhStart(p.id)});
 document.addEventListener("change",async e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains("hhadd"))return;const p=await hhPerson(t.value);if(!p)return;t.value="";
   const snap=relSnap(),h=hhAll().find(z=>z.id===t.dataset.h);if(!h)return;await hhJoin(p.id,h.id);toastUndo(dispFirst(p)+" now lives with "+hhName(h)+".",()=>relRestore(snap));render()});
 /* Add or change one relationship: a short sheet, from the person page's edit mode or a suggestion's Other… */
@@ -4744,7 +4775,7 @@ function personList(){
   const hidden=S.people.filter(p=>p.ignored).length;
   const tail=quietLine([["Not tracked",hidden,`data-go="data"`],["Archived",(S.arch_people||[]).length,`data-go="archived"`]]);
   S.pshown=arr.map(p=>p.id);const sel=pselOn()?S.psel.ids:null;
-  let h=(sel?pselBar():"")+`<div class="row"><span class="mute lsub">${arr.length} of ${S.people.length-hidden} people</span><span class="sp"></span><button class="lnk" data-go="cleanup">Review People</button></div>
+  let h=(sel?pselBar():"")+`<div class="row"><span class="mute lsub">${arr.length} of ${S.people.length-hidden} people</span><span class="sp"></span><button class="lnk" data-go="households">Households${hhAll().length?` <span class="mute">${hhAll().length}</span>`:""}</button><button class="lnk" data-go="cleanup">Review People</button></div>
   <div class="ctlp" data-vk="people"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><button class="pillsel ${P.ptype?"":"on"}" data-act="ptfilt" data-v="">All <span class="mute">${S.people.length-hidden}</span></button>${[["Work","💼 Work"],["Personal","🏠 Personal"],["_fam","👪 Family"],["_none","Untyped"]].filter(([v])=>counts[v]||v==="_fam").map(([v,l])=>`<button class="pillsel ${P.ptype===v?"on":""}" data-act="ptfilt" data-v="${v}">${l} <span class="mute">${counts[v]}</span></button>`).join("")}</div></div><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="pq" data-q placeholder="Search people" value="${esc(P.q)}" style="width:190px"><select class="pillsel ${P.rel?"on":""}" data-act="pfsel" data-k="rel"><option value="">Relationship</option>${allRels().map(x=>`<option ${P.rel===x?"selected":""}>${esc(x)}</option>`).join("")}</select><select class="pillsel ${P.org?"on":""}" data-act="pfsel" data-k="org"><option value="">Organization</option>${[...new Set(S.people.map(p=>p.company).filter(Boolean))].sort().map(x=>`<option ${P.org===x?"selected":""}>${esc(x)}</option>`).join("")}</select></div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["list","cards","table","board"].map(m=>`<button class="${P.mode===m?"on":""}" data-act="pmode" data-v="${m}">${({table:"Table",list:"List",cards:"Cards",board:"Board"})[m]}</button>`).join("")}</div>
    <span class="mute">Group</span><select data-act="pgroup">${[["",fam?"Family":"None"],["type","Type"],...(fam?[]:[["family","Family"]]),["rel","Relationship"],["company","Organization"],["letter","Last-name letter"],["open","Open tasks"]].map(([v,l])=>`<option value="${v}" ${(P.group||"")===v?"selected":""}>${l}</option>`).join("")}</select><span class="mute">Sort</span><select data-act="psort">${[["name","Last name"],["type","Type"],["items","Most mentioned"],["company","Organization"]].map(([v,l])=>`<option value="${v}" ${P.sort===v?"selected":""}>${l}</option>`).join("")}</select><button data-act="pdir">${P.dir<0?"↓":"↑"}</button><span class="sp"></span><span class="mute">${arr.length} of ${S.people.length}</span></div></div></div>`;
   if(fam){const all=S.people.filter(p=>FT.has(p.id)&&!p.ignored),nI=all.filter(p=>FT.get(p.id)==="immediate").length;
@@ -5121,7 +5152,7 @@ function pageData(){
   <div class="panel"><h2>Status</h2><p class="mute">${S.items.length} items · ${S.people.length} people · ${S.events.length} events · ${S.colls.length} collections · AI ${S.sample?"on":"off"} · connectors ${S.mcp?"on":"off"} · dictation ${S.dict?"on":"off"}</p></div>`;
 }
 /* ---------- shell: sidebar, header, router ---------- */
-const TITLES={morning:"Start the Day",evening:"Close the Day",more:"More",img:"Image",images:"Images",captures:"Captures",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Plan the Week",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization",me:"Me"};
+const TITLES={morning:"Start the Day",evening:"Close the Day",more:"More",img:"Image",images:"Images",captures:"Captures",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Plan the Week",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization",me:"Me",households:"Households"};
 function pageTitle(){
   if(S.view==="list")return(LISTS[S.arg]||{}).title||"Tasks";
   if(S.view==="person")return(S.people.find(p=>p.id===S.arg)||{}).isSelf?"Me":pname(S.arg);if(S.view==="event"||S.view==="obj"){const x=itemById(S.arg);return x?kindWordOf(x):"Item"}if(S.view==="coll")return cname(S.arg);
@@ -5294,7 +5325,7 @@ function pageMe(){const ppl=S.people.filter(p=>!p.ignored&&p.kind!=="group").sor
   <div class="row"><select id="me_pick" aria-label="Pick yourself"><option value="">Pick a person…</option>${ppl.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select><button class="pri" data-act="mepick">This Is Me</button><span class="mute">or</span><input id="me_name" placeholder="Your name" aria-label="Your name"><button data-act="menew">Start My Page</button></div></div>`}
 /* the head of your own page (the Me page), above the usual person page; says what the app uses it for */
 function meIntro(x){const orgs=orgsOf(x).filter(o=>!o.end);
-  return`<div class="panel meintro"><p class="mute" style="margin:0">This is you. People share your current organizations to count as Work or Personal: ${orgs.length?esc(orgs.map(o=>o.name+(o.rel?" ("+o.rel+")":"")).join(", ")):"none yet, add them with Edit"}. A job there makes them Work; a church or club makes them Personal. <a href="#tags:spheres">Your spheres</a></p></div>`}
+  return`<div class="panel meintro"><p class="mute" style="margin:0">This is you. People share your current organizations to count as Work or Personal: ${orgs.length?esc(orgs.map(o=>o.name+(o.rel?" ("+o.rel+")":"")).join(", ")):"none yet, add them with Edit"}. A job there makes them Work; a church or club makes them Personal. Naming one in how you know someone counts too. <a href="#tags:spheres">Your spheres</a> · <a href="#households">Households</a></p></div>`}
 /* the phone's search box (the sidebar has its own); typing opens Search and keeps the box */
 function searchBox(){return`<input id="msq" class="mobq" type="search" placeholder="Search or ask" aria-label="Search everything, or press Enter to ask" value="${esc(S.q)}">`}
 /* row density is remembered per list (src/appearance.ts) */
@@ -5465,7 +5496,7 @@ function paintContent(){
   else{
     switch(S.view){case"daily":body=pageDaily();break;case"month":body=pageMonth();break;case"year":body=pageYear();break;
       case"list":body=pageList(S.arg);break;case"people":body=entityList("person");break;case"events":body=entityList("event");break;case"colls":body=entityList("coll");break;case"tags":body=pageTags();break;
-      case"person":case"event":body=pageEntity(S.view);break;case"coll":body=edOn()?pageEntity(S.view):pageTag();break;case"tag":body=pageTag();break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"captures":body=pageCaptures();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;case"me":body=pageMe();break;case"morning":case"evening":body=pageMorning();break;default:body=pageDaily()}
+      case"person":case"event":body=pageEntity(S.view);break;case"coll":body=edOn()?pageEntity(S.view):pageTag();break;case"tag":body=pageTag();break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"captures":body=pageCaptures();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;case"me":body=pageMe();break;case"households":body=pageHouseholds();break;case"morning":case"evening":body=pageMorning();break;default:body=pageDaily()}
   }
   const st=window.scrollY;
   {const tb=document.getElementById("tabbar");if(tb)tb.innerHTML=tabBar()}
@@ -5939,6 +5970,7 @@ document.addEventListener("click",async e=>{
     case"tiesug":await tieSugById(el.dataset.k,el.dataset.v);break;
     case"hhstart":openHhStart(el.dataset.id);break;
     case"hhmove":openMoveOut(el.dataset.p);break;
+    case"hhedit":openHhEdit(el.dataset.h);break;
     case"edhhstart":{edSync();const d=S.ed&&S.ed.d;if(!d)break;openHhStart(S.ed.id,h=>{const sel=g("ed_hh");if(sel&&![...sel.options].some(o=>o.value===h.id))sel.add(new Option(hhName(h),h.id));if(sel)sel.value=h.id;d.hh=h.id;d.place=h.place||"";d.address=h.address||"";if(g("ed_place"))g("ed_place").value=d.place;if(g("ed_address"))g("ed_address").value=d.address;paintContent()});break}
     case"rsug":await recSugDo(el.dataset.k,el.dataset.v,el);break;
     case"rsgmore":S.rsAll=S.rsAll||{};S.rsAll[el.dataset.id]=!S.rsAll[el.dataset.id];render();break;
@@ -6901,7 +6933,9 @@ function matchEvents(text,fileName){
     return{e,s}}).filter(x=>x.s>=3).sort((a,b)=>b.s-a.s)}
 /* ---------- confirm before creating: sphere + people check ---------- */
 const sphAreas=sph=>{const i=SPHERES.indexOf(sph);return i>=0&&i<4?AREA_OF_SPH[i]:["Family","Friends","Church","Asbury Grove"]};
-const defArea=sph=>{const i=SPHERES.indexOf(sph);return i===0?"Veracross":i===1?"Gordon College":i===2?"Asbury Grove":i===3?"Core Homeschool":"Friends"};
+/* a new person from a note or meeting takes the area of its sphere; the Personal sphere or none says nothing about them (it used to
+   file them under Friends, which made coworkers at a client read as friends: owner, 2026-12-07) */
+const defArea=sph=>{const i=SPHERES.indexOf(sph);return i===0?"Veracross":i===1?"Gordon College":i===2?"Asbury Grove":i===3?"Core Homeschool":"Unsorted"};
 const isSelfName=n=>{const t=String(n||"").trim().toLowerCase();if(!t)return false;const me=(S.people||[]).find(p=>p.isSelf);const nm=me?me.name.toLowerCase():"ian drummond";return t===nm||t===nm.split(/\s+/)[0]};
 const cntMentions=(text,m)=>{try{return(String(text).match(new RegExp("(^|[^A-Za-z])"+reEsc(m)+"(?![A-Za-z])","gi"))||[]).length}catch(e){return 0}};
 async function analyzeContext(text,o){
@@ -6962,7 +6996,7 @@ function contextCheck(o){
         if(!(r.core||st.showOthers)||r.sel==="skip"||!r.sel){map[k]="skip";continue}
         if(r.sel==="new"){const name=String(r.newName||"").trim();if(!name){map[k]="skip";continue}
           let e=S.people.find(p=>p.name.toLowerCase()===name.toLowerCase());
-          if(!e){const i=SPHERES.indexOf(st.sphere);e={id:slug(name)+"-"+Math.random().toString(36).slice(2,5),name,area:r.area||"Unsorted",context:r.ctx||"",created:Date.now(),ptype:i===0||i===1?["Work"]:["Personal"],ptypeAuto:true,akas:(!/\s/.test(r.mention)&&/\s/.test(name))?[r.mention]:[]};upsertLocal("people",e);await save("people",e)}
+          if(!e){const i=SPHERES.indexOf(st.sphere);e={id:slug(name)+"-"+Math.random().toString(36).slice(2,5),name,area:r.area||"Unsorted",context:r.ctx||"",created:Date.now(),ptype:i===0||i===1?["Work"]:i===2||i===3?["Personal"]:[],ptypeAuto:true,akas:(!/\s/.test(r.mention)&&/\s/.test(name))?[r.mention]:[]};upsertLocal("people",e);await save("people",e)}
           map[k]=e.id;continue}
         const p=S.people.find(x=>x.id===r.sel);if(!p){map[k]="skip";continue}
         if(r.edit){const nn=String(r.newName||"").trim();if(nn&&nn!==p.name){if(!/\s/.test(p.name))p.akas=[...new Set([...(p.akas||[]),p.name])];p.name=nn}
