@@ -569,6 +569,9 @@ controls per organization). Applies to people, organizations and collections. Ta
   relationship field there asks "Job, member, student…". **Update from a Document…** on Me (and **Update Me from This…** in a
   document's or note's … menu) reads one CV, résumé or saved LinkedIn profile and lists what it found about you (jobs, schools,
   dates, places, names) in the Find More sheet, with Add This, Not Right and Add All. Nothing changes until you add.
+  A document the AI judges to be **about you** when it is added (or summarized again) is read the same way on its own, once:
+  a toast says "“…” is about you: N updates for Me to review", and the suggestions wait in Me's Suggested box and in Review,
+  where they start "About you:". A fact found about any person also shows in that person's Suggested box.
 - **One column, labels above fields.** Two short fields may share a row (first and last name, email and phone); on a phone
   they stack.
 - **Quiet sections**, each a small heading over a hairline: for a person Name, About, Family and Relationships, Home, Organizations, Contact, Notes. No boxes,

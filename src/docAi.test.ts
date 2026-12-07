@@ -19,6 +19,21 @@ describe("the question for the AI", () => {
     expect(p).toContain('Current title: "Untitled"');
     expect(p).toContain("DOCUMENT:\n");
   });
+  it("asks whether it is about the owner only when the owner's name is given", () => {
+    expect(docPrompt("CV", "Jobs")).not.toContain("aboutOwner");
+    const p = docPrompt("CV", "Jobs", { owner: "Sam  Lee" });
+    expect(p).toContain('"aboutOwner": boolean');
+    expect(p).toContain('the owner, "Sam Lee"');
+    expect(p).toContain("CV or résumé");
+  });
+});
+
+describe("a document about the owner", () => {
+  it("is true only when the AI says so plainly", () => {
+    expect(parseAi({ title: "CV", summary: "s", aboutOwner: true }).aboutOwner).toBe(true);
+    expect(parseAi({ title: "CV", summary: "s", aboutOwner: "true" }).aboutOwner).toBe(true);
+    for (const v of [false, "false", "yes", 1, null, undefined]) expect(parseAi({ title: "CV", summary: "s", aboutOwner: v }).aboutOwner).toBeUndefined();
+  });
 });
 
 describe("what the AI said", () => {

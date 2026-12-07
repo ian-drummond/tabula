@@ -864,12 +864,25 @@ const docSay=r=>r.status==="ok"?r.words.toLocaleString()+" words saved":(r.note|
 async function aiDocument(it){const DD=window.tabulaDocuments,no=why=>({titled:false,summarized:false,why});
   if(!S.sample)return no("AI is not available here.");
   if(!it.doc||!String(it.detail||"").trim())return no("There is no saved text to read.");
-  const ctx={spheres:aiSphereText(),people:S.people.filter(p=>!p.ignored&&!p.isSelf).slice(0,250).map(p=>p.name+((p.akas||[]).length?" [also "+p.akas.slice(0,3).join(", ")+"]":"")).join("; "),tags:aiCollText(),lessons:aiLessons("document")};
+  const me=S.people.find(p=>p.isSelf);
+  const ctx={spheres:aiSphereText(),people:S.people.filter(p=>!p.ignored&&!p.isSelf).slice(0,250).map(p=>p.name+((p.akas||[]).length?" [also "+p.akas.slice(0,3).join(", ")+"]":"")).join("; "),tags:aiCollText(),lessons:aiLessons("document"),owner:me?me.name:""};
   let out=null;try{out=await S.sample.json(DD.docPrompt(it.text,it.detail,ctx),{modelTier:"quick"})}catch(e){out=null}
   const ai=DD.parseAi(out);if(!ai.title&&!ai.summary)return no("The AI couldn't read it right now.");
   const r=DD.applyAi(it,ai);await saveItem(it);
   try{r.proposed=!!(await proposeDocTags(it,ai))}catch(e){r.proposed=false}
+  /* a CV, résumé or profile of the owner: read for Me in the background; what it finds waits in Review and on Me */
+  if(ai.aboutOwner&&me){r.aboutMe=true;meFromDocAuto(it,me)}
   return r}
+/* (owner, 2026-12-07: "the review process should automatically flag something like a CV or any document that applies directly to me
+   and offer to make updates in the regular review process".) Read once per document; Me › Update from a Document… still runs it by hand. */
+const meDocSrc=doc=>({type:"item",id:doc.id,key:"focus:"+doc.id+":"+Date.now(),text:(cleanTitle(doc).t+"\n"+(doc.detail||"")).slice(0,14000),ctx:doc.kind+" written by or about the owner (a CV, résumé or profile): its jobs, schools, organizations, dates, places and names are the owner's, so suggest them for the owner",rank:"9"});
+const meDocKeep=meId=>(x,p)=>(p&&p.id===meId&&x.kind!=="tag_person")||x.kind==="new_organization";
+async function meFromDocAuto(it,me){if(!S.sample||!it.doc||it.doc.meRead)return 0;it.doc.meRead=Date.now();await saveItem(it);
+  const was=S._focus;S._focus=[];let n=0;
+  try{n=await mineNotes(1,{src:[meDocSrc(it)],keep:meDocKeep(me.id),many:12})}catch(e){n=0}
+  S._focus=was;
+  if(n){S._mm=null;toastGo("“"+shortOf(it).slice(0,40)+"” is about you: "+n+" update"+(n===1?"":"s")+" for Me to review.","Review",()=>{location.hash="#me"},15000);if(S.view==="person"||S.view==="review")render()}
+  return n}
 /* the people, tags and sphere the AI found in a document go to the Inbox as one suggestion, and only when it worked something out
    (docSuggestions in src/docAi.ts: names and tags the owner already has, nothing the document carries or was turned down). Adding a
    document never waits for this: the document is saved first. */
@@ -4060,7 +4073,7 @@ function recSugs(rec,type){
       SN.sourceChecks(it,parts,pid=>{const p=S.people.find(x=>x.id===pid);return p?{name:dispName(p),first:p.first||dispName(p).split(" ")[0]}:null}).forEach(s=>{if(L.some(x=>x.key===s.key))return;L.push(s);R[s.key]={act:(v,txt)=>recRule(it,s,v,txt)}})}}
   /* every review sweep's rows about this record; a task's own loose-end rule stands in for the "Slipped" move */
   const loose=L.some(s=>s.key==="rs|loose|"+id),mm=maintRun();
-  Object.keys(mm).forEach(k=>((mm[k]&&mm[k].rows)||[]).forEach(r=>{if(!r||!r.key||!(r.acts||[]).length||!(go.includes(r.go)||(type==="item"&&r.itemId===id)))return;if(loose&&r.key.startsWith("sf|"))return;if(type==="person"&&k==="rl")return;/* the person page shows those under Family */
+  Object.keys(mm).forEach(k=>((mm[k]&&mm[k].rows)||[]).forEach(r=>{if(!r||!r.key||!(r.acts||[]).length||!(go.includes(r.go)||(type==="item"&&r.itemId===id)||(type==="person"&&r.person===id)))return;if(loose&&r.key.startsWith("sf|"))return;if(type==="person"&&k==="rl")return;/* the person page shows those under Family */
     const w=RS.sweepWords(r.title,r.sub,own,(MAINT[k]&&MAINT[k].title)||"Review");
     L.push({key:r.key,source:"sweep",title:itSelf(w.title),why:w.why,acts:r.acts.slice(0,3).map((a,n)=>({id:a.id,label:a.label,primary:n===0})),no:"never",noLabel:r.dl||"Not Right",input:r.input||""});
     R[r.key]={sweep:r,k}}));
@@ -5492,7 +5505,7 @@ function pageMe(){const ppl=S.people.filter(p=>!p.ignored&&p.kind!=="group").sor
   <div class="row"><select id="me_pick" aria-label="Pick yourself"><option value="">Pick a person…</option>${ppl.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select><button class="pri" data-act="mepick">This Is Me</button><span class="mute">or</span><input id="me_name" placeholder="Your name" aria-label="Your name"><button data-act="menew">Start My Page</button></div></div>`}
 /* the head of your own page (the Me page), above the usual person page; says what the app uses it for */
 function meIntro(x){const orgs=orgsOf(x).filter(o=>!o.end);
-  return`<div class="panel meintro"><p class="mute" style="margin:0">This is you. People share your current organizations to count as Work or Personal: ${orgs.length?esc(orgs.map(o=>o.name+(o.rel?" ("+o.rel+")":"")).join(", ")):"none yet, add them with Edit"}. A job there makes them Work; a church or club makes them Personal. Naming one in how you know someone counts too. <a href="#tags:spheres">Your spheres</a> · <a href="#households">Households</a></p>${S.sample?`<p class="mute" style="margin:var(--s2) 0 0"><button class="lnk" data-act="medocpick">Update from a Document…</button> Your CV, a résumé or a LinkedIn profile saved as a PDF: its jobs, schools and dates come back as suggestions to add here.</p>`:""}</div>`}
+  return`<div class="panel meintro"><p class="mute" style="margin:0">This is you. People share your current organizations to count as Work or Personal: ${orgs.length?esc(orgs.map(o=>o.name+(o.rel?" ("+o.rel+")":"")).join(", ")):"none yet, add them with Edit"}. A job there makes them Work; a church or club makes them Personal. Naming one in how you know someone counts too. <a href="#tags:spheres">Your spheres</a> · <a href="#households">Households</a></p>${S.sample?`<p class="mute" style="margin:var(--s2) 0 0"><button class="lnk" data-act="medocpick">Update from a Document…</button> Your CV, a résumé or a LinkedIn profile saved as a PDF: its jobs, schools and dates come back as suggestions to add here. When you add a document that is about you, this happens on its own and the suggestions wait below and in Review.</p>`:""}</div>`}
 /* pick the document (or note) to read for Me; upload one on the Documents page first */
 function openMeDocPick(){const me=S.people.find(p=>p.isSelf);if(!me)return;
   const L=V().filter(i=>(i.kind==="document"||i.kind==="note")&&!i.sensitive&&String(i.detail||"").trim().length>80).sort((a,b)=>(a.kind===b.kind?0:a.kind==="document"?-1:1)||String(b.date||"").localeCompare(String(a.date||"")));
@@ -6820,7 +6833,9 @@ function mnWhat(sg){const k=sg.kind;if(k==="relationship")return mineTieText(sg)
 function mnRow(sg){
   const srcItem=sg.srcType==="item"?S.items.find(i=>i.id===sg.srcId):null;
   const from=srcItem?({task:"a task",note:"a note",event:"an event",document:"a document"})[srcItem.kind]+" “"+shortOf(srcItem).slice(0,40)+"”":sg.srcType==="person"?"a person record":sg.srcType==="org"?"an organization record":sg.srcType==="cap"?"a capture":"a collection record";
-  return{key:"mn|"+sg.id,go:srcItem?"item:"+srcItem.id:sg.srcType==="cap"?"person:"+sg.person:sg.srcType+":"+sg.srcId,dl:"Not Right",title:mnWhat(sg),sub:"Found in "+from+(sg.quote?" · “"+sg.quote+"”":""),acts:[{id:"apply",label:"Add This",cls:"pri",run:()=>applyMined(sg)}]}}
+  /* a fact about a person also shows in that person's Suggested box; one about the owner says so in Review */
+  const fact=["other_name","preferred_name","place","person_organization"].includes(sg.kind)&&sg.person,mine=fact&&(S.people.find(p=>p.id===sg.person)||{}).isSelf;
+  return{key:"mn|"+sg.id,go:srcItem?"item:"+srcItem.id:sg.srcType==="cap"?"person:"+sg.person:sg.srcType+":"+sg.srcId,person:fact?sg.person:"",dl:"Not Right",title:(mine?"About you: ":"")+mnWhat(sg),sub:"Found in "+from+(sg.quote?" · “"+sg.quote+"”":""),acts:[{id:"apply",label:"Add This",cls:"pri",run:()=>applyMined(sg)}]}}
 /* relationships and birth and death dates the AI found are listed with the other relationship suggestions (rlFind) */
 function mnFind(){const rows=(S.maint.mined||[]).filter(sg=>!REL_MINED.includes(sg.kind)&&(!sg.person||S.people.some(p=>p.id===sg.person))&&!mIgn("mn|"+sg.id)).map(mnRow);
   return{rows}}
@@ -6883,8 +6898,7 @@ async function findMore(view,id,fo){
   let many=0;
   try{
     if(doc){g("fm_s").textContent="Reading “"+shortOf(doc).slice(0,50)+"”…";many=12;
-      src=[{type:"item",id:doc.id,key:"focus:"+doc.id+":"+Date.now(),text:(cleanTitle(doc).t+"\n"+(doc.detail||"")).slice(0,14000),ctx:doc.kind+" written by or about the owner (a CV, résumé or profile): its jobs, schools, organizations, dates, places and names are the owner's, so suggest them for the owner",rank:"9"}];
-      keep=(x,p)=>(p&&p.id===id&&x.kind!=="tag_person")||x.kind==="new_organization"}
+      src=[meDocSrc(doc)];keep=meDocKeep(id)}
     else if(view==="person"){const terms=nameTerms().filter(a=>a[1]===id).map(a=>a[0]).filter(t=>t.length>=3),res=terms.map(reWord);
       const hits=items.filter(i=>!(i.people||[]).includes(id)&&res.some(r=>r.test(cleanTitle(i).t+" "+(i.detail||""))));
       hits.slice(0,40).forEach(i=>{const tx=cleanTitle(i).t+" "+(i.detail||""),r=res.find(x=>x.test(tx)),m=r&&tx.match(r),q=m?tx.slice(Math.max(0,m.index-30),m.index+60).replace(/\s+/g," "):"";addFocusSug({srcType:"item",srcId:i.id,person:id,kind:"tag_person",value:"",quote:q})});
