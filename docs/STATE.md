@@ -2,6 +2,19 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: "I really like the suggestions at the top of person records. Think about incorporating that
+  throughout the app… Events, tasks, docs"; mockups shown, he chose "skipped ones plus a few new rules"):** a **Suggested box** at
+  the top of every task, event, note and document (the side panel, the full page and the phone sheet), person and organization.
+  It gathers what already waits about that record (Inbox proposals aimed at it: updates read from notes, a document's people and
+  tags, event moves; and every review sweep row about it: slipped tasks, wrong person, links, possibly sensitive, things the daily
+  scan found) and adds four rules with no AI call (`src/recSuggest.ts`, tested): a loose-end task (Someday, Next Week, Drop, or Do
+  Today when only overdue), known people named in it but not linked, photos taken during an event that are attached to nothing
+  (with thumbnails), and How did it go? on an event in the last two weeks with nothing written. Up to three show, the rest behind
+  "N More". Answering runs the same code as the Inbox or Review, with Undo where those have it. Not Now hides one for 30 days,
+  Not Right for good; a person taken off an item is never suggested back onto it. Assistant: `get_suggestions`,
+  `answer_suggestion`. Checked in demo mode at 1440×1000 and on an emulated iPhone 13: Add a named person, Attach 4 photos, a line
+  on a past event, Not Now on a loose end, Update It on an Inbox update (task done, proposal accepted), Remove Priya from a
+  wrong-person row (not suggested back), both assistant commands through the real bridge. Not checked: real data, Safari.
 - **Fixed 2026-12-07, newest (owner's notes on Jennifer's person timeline):** a folded line's chevron missed clicks (every button
   shrinks 3% when pressed, so on a full-width line the chevron slid out from under the pointer; folded lines no longer shrink);
   folded lines open at once (their rows are drawn hidden, no page redraw) and say what they hold ("3 tasks done" then the titles);

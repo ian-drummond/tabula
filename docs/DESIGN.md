@@ -269,6 +269,11 @@ Added with the people, organization and sweep work. Same components, no new cont
 - **Related items** on any object page (person, organization, collection, event) use the one standard item view, with one
   segmented control for layout: List, Cards, Board, Timeline (four, never more). Cards and Timeline are layouts of the
   same rows, not new components.
+- **The Suggested box** (2026-12-07; `src/recSuggest.ts`, `.rsg`) sits at the top of a task, event, note, document, person and
+  organization: a light accent wash, a small SUGGESTED label, up to three rows (the rest behind "N More"). Each row is one line
+  saying what, one grey line saying why, the buttons (the first is primary) and a quiet link at the end: Not Now (30 days) or
+  Not Right / Not These (for good). Photos to attach show as small thumbnails. No counts, no colour per kind. Nothing shows on a
+  hidden sensitive item, or when there is nothing to suggest. Relationship suggestions stay under Family on a person's page.
 - **A person's page opens on Timeline** (2026-12-05; `src/timeline.ts`). One rail on the left with a dot per entry in its kind colour
   (`--k-*`; a hollow dot for a milestone): **Coming up** (future events and open tasks, soonest first), a **Today** line in the accent,
   then the past under year headings and quiet month labels, newest first (the sort button flips it). Entries are standard `.it` rows. On

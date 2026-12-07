@@ -305,6 +305,13 @@ table.mt td a{font-weight:500}
 .tiel{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s4)}.tiech{display:inline-flex;flex-wrap:wrap;align-items:center;gap:2px 6px}.tiech>.ch{white-space:nowrap}.pbio{white-space:pre-wrap}
 .tiesg{margin-top:var(--s3);border-top:.5px solid var(--line)}.tiesr{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);padding:var(--s2) 0;border-bottom:.5px solid var(--line)}.tiesr:last-child{border-bottom:0}.tiesr>.mute{width:110px;flex:none}.tiest{flex:1;min-width:200px}.tiesa{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center}
 @media (max-width:640px){.tiesr>.mute{display:none}.tiesa{width:100%;justify-content:flex-end}}
+/* the Suggested box at the top of a record (src/recSuggest.ts): one light accent wash, rows like the person page's suggestions */
+.rsg{margin:var(--s2) 0 var(--s3);border:.5px solid color-mix(in srgb,var(--accent) 22%,var(--sep));background:color-mix(in srgb,var(--accent) 4%,var(--surface));border-radius:var(--r3);padding:var(--s1) var(--s3)}
+.rsg-h{display:flex;align-items:center;font-size:var(--t-label);font-weight:600;color:var(--ink2);text-transform:uppercase;letter-spacing:.02em;padding:var(--s2) 0 var(--s1)}.rsg-h .lnk{text-transform:none;letter-spacing:0;font-weight:400}
+.rsg-r{padding:var(--s2) 0;border-top:.5px solid var(--sep)}.rsg-h+.rsg-r{border-top:0}
+.rsg-t{font-size:var(--t-body)}.rsg-w{font-size:var(--t-small);color:var(--ink2);margin-top:2px;overflow-wrap:anywhere}
+.rsg-im{display:flex;gap:var(--s1);margin-top:var(--s2)}.rsg-im img{width:44px;height:44px;object-fit:cover;border-radius:var(--r1);cursor:pointer}
+.rsg-a{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;margin-top:var(--s2)}.rsg-a input{flex:1 1 180px;min-width:0}
 /* People rows: name and lines on the left, four quiet facts on the right on a wide screen; the town joins the last line on a phone */
 .pmain{flex:1;min-width:0}.pfx{display:grid;grid-template-columns:210px 210px;gap:var(--s4);align-self:flex-start;padding-top:3px;font-size:var(--t-label);color:var(--ink2);flex:none}.pfx>div{min-width:0;display:flex;flex-direction:column;gap:2px}.pfx>div>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pfl{color:var(--mute)}.pfm{display:none}
 .col .pfx{display:none}.col .pfm{display:inline}

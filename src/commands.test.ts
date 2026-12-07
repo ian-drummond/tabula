@@ -387,6 +387,19 @@ describe("commands", () => {
     await expect(exec("find_more", { kind: "event", id: "a" }, app)).rejects.toThrow(/not an event/);
   });
 
+  it("reads and answers the suggestions on a record", async () => {
+    const calls: unknown[] = [];
+    app.recSugs = (kind: string, rec: { id: string }) => (kind === "item" && rec.id === "a" ? [{ key: "rs|loose|a", title: "Moved 4 times. Park it?", why: "", acts: [{ id: "some", label: "Someday" }], no: "later" }] : []);
+    app.recSugDo = async (key: string, v: string, txt: string) => { calls.push([key, v, txt]); return v !== "bad"; };
+    const r = await exec("get_suggestions", { kind: "item", id: "a" }, app);
+    expect(r.summary).toMatch(/^1 suggestion on/);
+    expect(r.data).toEqual([{ key: "rs|loose|a", suggestion: "Moved 4 times. Park it?", choices: ["some (Someday)", "later (Not Now, 30 days)"] }]);
+    expect((await exec("answer_suggestion", { kind: "item", id: "a", key: "rs|loose|a", choice: "some" }, app)).summary).toBe("Done: Moved 4 times. Park it?");
+    expect(calls).toEqual([["rs|loose|a", "some", ""]]);
+    await expect(exec("answer_suggestion", { kind: "item", id: "a", key: "nope", choice: "some" }, app)).rejects.toThrow(/No suggestion/);
+    await expect(exec("answer_suggestion", { kind: "item", id: "a", key: "rs|loose|a", choice: "bad" }, app)).rejects.toThrow(/didn't apply/);
+  });
+
   it("summarizes a meeting from its transcript, reads it back, and Undo restores the old summary", async () => {
     const ev = app.itemById("c");
     Object.assign(ev, { transcript: "We agreed to ship on Friday.", summary: "Old." });
