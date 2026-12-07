@@ -222,8 +222,9 @@ function mergeSuggest(){
   /* two records with the same full name are the same person far more often than not (owner, 2026-12-03: two "Mike Agostino"s) */
   const by=new Map(),norm=p=>String(p.name).trim().toLowerCase().replace(/\s+/g," ");
   S.people.filter(p=>!p.ignored&&norm(p)&&p.kind!=="group").forEach(p=>{const k=norm(p);if(!by.has(k))by.set(k,[]);by.get(k).push(p)});
-  by.forEach(L=>{if(L.length<2)return;const w=L.slice().sort((x,y)=>cntFor("person",y.id)-cntFor("person",x.id));w.slice(1).forEach(o=>out.push([o,w[0],"same"]))});
-  return out;
+  by.forEach(L=>{if(L.length<2)return;const kk=p=>(p.isSelf?1e9:0)+cntFor("person",p.id),w=L.slice().sort((x,y)=>kk(y)-kk(x));w.slice(1).forEach(o=>out.push([o,w[0],"same"]))});
+  /* you (the Me page) are never merged into someone else; a stray copy of you may be merged into you */
+  return out.filter(([a])=>!a.isSelf);
 }
 /* one Possible duplicates entry: why they matched, which is kept, the two records side by side, what merging does (src/personDupes.ts) */
 function dupHtml([a,b,kind]){
@@ -4441,7 +4442,8 @@ function pickMenu(inp){
   let rows="",hd="";
   if(kind==="person"){
     const near=new Set(V().filter(i=>it&&i.date===it.date).flatMap(i=>i.people||[]));
-    let pool=S.people.filter(p=>!have.has(p.id)&&(!q||[p.name,nicksOf(p).join(" "),p.rel,p.company,p.context].join(" ").toLowerCase().includes(q)));
+    /* you are not someone an item is with (every item is yours; the Me page holds you), but you can be in a photo */
+    let pool=S.people.filter(p=>!have.has(p.id)&&!(p.isSelf&&!img)&&(!q||[p.name,nicksOf(p).join(" "),p.rel,p.company,p.context].join(" ").toLowerCase().includes(q)));
     pool.sort((a,b)=>(near.has(b.id)-near.has(a.id))||lastName(a).localeCompare(lastName(b)));
     rows=pool.slice(0,60).map(p=>`<div data-act="pick" data-t="person" data-eid="${esc(p.id)}"><span style="min-width:150px">${esc(dispName(p))}</span><span class="mute">${esc(personLine(p)||p.context||"")}</span></div>`).join("")}
   else if(kind==="coll"){rows=S.colls.filter(c=>!have.has(c.id)&&(!q||c.name.toLowerCase().includes(q))).map(c=>`<div data-act="pick" data-t="coll" data-eid="${esc(c.id)}">${esc(c.name)}</div>`).join("")}
@@ -4733,11 +4735,12 @@ function personList(){
   const rk=k=>k==="Immediate family"?-2:k==="Extended family"?-1:0;
   const gkeys=(a,gf)=>{const m=new Map();a.forEach(p=>{const k=gf(p);if(!m.has(k))m.set(k,[]);m.get(k).push(p)});return[...m].sort((x,y)=>rk(x[0])-rk(y[0])||(x[0]==="—"?1:y[0]==="—"?-1:x[0].localeCompare(y[0])))};
   const grp=P.group||(fam?"family":"");
-  let arr=S.people.filter(p=>!p.ignored&&(!P.ptype||(fam?FT.has(p.id)&&(!P.fam||P.mode==="board"||FT.get(p.id)===P.fam):P.ptype==="_none"?!personTypes(p).length:personTypes(p).includes(P.ptype)))&&(!P.rel||relList(p).includes(P.rel))&&(!P.org||p.company===P.org)&&(!P.q||[p.name,p.rel,p.company,p.role,p.email].join(" ").toLowerCase().includes(P.q.toLowerCase())));
+  /* you are on the Me page, not in your own People list */
+  let arr=S.people.filter(p=>!p.ignored&&!p.isSelf&&(!P.ptype||(fam?FT.has(p.id)&&(!P.fam||P.mode==="board"||FT.get(p.id)===P.fam):P.ptype==="_none"?!personTypes(p).length:personTypes(p).includes(P.ptype)))&&(!P.rel||relList(p).includes(P.rel))&&(!P.org||p.company===P.org)&&(!P.q||[p.name,p.rel,p.company,p.role,p.email].join(" ").toLowerCase().includes(P.q.toLowerCase())));
   const n=p=>cntFor("person",p.id);
   const sorters={name:(a,b)=>lastName(a).localeCompare(lastName(b))||firstName(a).localeCompare(firstName(b)),type:(a,b)=>personTypes(a).join().localeCompare(personTypes(b).join())||a.name.localeCompare(b.name),items:(a,b)=>n(b)-n(a)||a.name.localeCompare(b.name),company:(a,b)=>(a.company||"~").localeCompare(b.company||"~")||a.name.localeCompare(b.name)};
   arr.sort(sorters[P.sort]||sorters.name);if(P.dir<0)arr.reverse();
-  const counts={Work:0,Personal:0,_none:0,_fam:FT.size};S.people.forEach(p=>{const l=personTypes(p);if(!l.length)counts._none++;l.forEach(a=>counts[a]++)});
+  const counts={Work:0,Personal:0,_none:0,_fam:FT.size};S.people.filter(p=>!p.isSelf).forEach(p=>{const l=personTypes(p);if(!l.length)counts._none++;l.forEach(a=>counts[a]++)});
   const hidden=S.people.filter(p=>p.ignored).length;
   const tail=quietLine([["Not tracked",hidden,`data-go="data"`],["Archived",(S.arch_people||[]).length,`data-go="archived"`]]);
   S.pshown=arr.map(p=>p.id);const sel=pselOn()?S.psel.ids:null;
@@ -4784,7 +4787,7 @@ function personHead(x){
      both). ‹ › steps through the People list you came from. A narrow screen stacks them as before. */
   const nav=VZ.personNav(S.pshown||[],x.id),qa=[x.email?`<a class="ppq" href="mailto:${esc(x.email)}" title="Email ${esc(dispName(x))}" aria-label="Email">${ic("mail")}</a>`:"",x.phone?`<a class="ppq" href="tel:${esc(x.phone)}" title="Call ${esc(dispName(x))}" aria-label="Call">${ic("phone")}</a>`:""].join("");
   return`<div class="pprof"><div class="pp-l">${nav?`<div class="ppnav">${nav.prev?`<button type="button" class="lnk" data-go="person:${esc(nav.prev)}" title="Previous person" aria-label="Previous person">${ic("chevl")}</button>`:`<span></span>`}<span class="mute dsm">${nav.label}</span>${nav.next?`<button type="button" class="lnk" data-go="person:${esc(nav.next)}" title="Next person" aria-label="Next person">${ic("chev")}</button>`:`<span></span>`}</div>`:""}<div class="row pphd" style="align-items:center"><span data-act="cropphoto" data-id="${esc(x.id)}" title="Click to crop or zoom" style="cursor:pointer">${pav(x,1)}</span><div class="pphn" style="flex:1"><b class="t-head" >${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div>${qa?`<div class="ppqa">${qa}</div>`:""}</div><button data-act="editent">Edit</button></div>
-  <div class="panel"><div class="pf">${fl.filter(f=>f[1]).map(([l,v])=>`<span class="mute">${l}</span><span${l==="Biography"?' class="pbio"':""}>${l==="Email"||l==="Organizations"||l==="Lives in"||l==="Key dates"?v:esc(v)}${l==="Biography"&&x.bio.length>280?` <button class="lnk" data-act="biomore" data-id="${esc(x.id)}">${(S.bioOpen||{})[x.id]?"Less":"More"}</button>`:""}</span>`).join("")}${(x.links||[]).length?`<span class="mute">Links</span><span>${x.links.map(l=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(linkLabel(l))}</a>`).join(" · ")}</span>`:""}${(x.akas||[]).length?`<span class="mute">Also appears as</span><span>${esc(x.akas.join(", "))}</span>`:""}<span class="mute">Tags</span><span>${personTagsRow(x)}</span></div></div>`+personFamily(x)+personHousehold(x)+`</div><div class="pp-r">${recSugHtml(x,"person")}`;
+  <div class="panel"><div class="pf">${fl.filter(f=>f[1]).map(([l,v])=>`<span class="mute">${l}</span><span${l==="Biography"?' class="pbio"':""}>${l==="Email"||l==="Organizations"||l==="Lives in"||l==="Key dates"?v:esc(v)}${l==="Biography"&&x.bio.length>280?` <button class="lnk" data-act="biomore" data-id="${esc(x.id)}">${(S.bioOpen||{})[x.id]?"Less":"More"}</button>`:""}</span>`).join("")}${(x.links||[]).length?`<span class="mute">Links</span><span>${x.links.map(l=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(linkLabel(l))}</a>`).join(" · ")}</span>`:""}${(x.akas||[]).length?`<span class="mute">Also appears as</span><span>${esc(x.akas.join(", "))}</span>`:""}<span class="mute">Tags</span><span>${personTagsRow(x)}</span></div></div>`+personFamily(x)+personHousehold(x)+`</div><div class="pp-r">${x.isSelf?meIntro(x):""}${recSugHtml(x,"person")}`;
 }
 function pageEntity(kind){
   if(kind==='event')return pageEvent();
@@ -5118,10 +5121,10 @@ function pageData(){
   <div class="panel"><h2>Status</h2><p class="mute">${S.items.length} items · ${S.people.length} people · ${S.events.length} events · ${S.colls.length} collections · AI ${S.sample?"on":"off"} · connectors ${S.mcp?"on":"off"} · dictation ${S.dict?"on":"off"}</p></div>`;
 }
 /* ---------- shell: sidebar, header, router ---------- */
-const TITLES={morning:"Start the Day",evening:"Close the Day",more:"More",img:"Image",images:"Images",captures:"Captures",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Plan the Week",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
+const TITLES={morning:"Start the Day",evening:"Close the Day",more:"More",img:"Image",images:"Images",captures:"Captures",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Plan the Week",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization",me:"Me"};
 function pageTitle(){
   if(S.view==="list")return(LISTS[S.arg]||{}).title||"Tasks";
-  if(S.view==="person")return pname(S.arg);if(S.view==="event"||S.view==="obj"){const x=itemById(S.arg);return x?kindWordOf(x):"Item"}if(S.view==="coll")return cname(S.arg);
+  if(S.view==="person")return(S.people.find(p=>p.id===S.arg)||{}).isSelf?"Me":pname(S.arg);if(S.view==="event"||S.view==="obj"){const x=itemById(S.arg);return x?kindWordOf(x):"Item"}if(S.view==="coll")return cname(S.arg);
   if(S.view==="tags"&&S.arg==="spheres")return"Spheres";
   if(S.view==="tag"){const t=tagCat().byId.get(S.arg);return t?t.name:"Tag"}
   if(S.view==="daily")return longDate(S.date);if(S.view==="weekly")return"Plan the Week";return TITLES[S.view]||"";
@@ -5271,6 +5274,7 @@ function navHtml(page){
     return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("planset","Planning…")+nb("notifset","Notifications…")+nb("swipeset","Swipe Actions…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
       +lk("#data","","Data &amp; export")+lk("#archived","","Archived",archCount())+lk("#report","","Task report")+`</div>`}
   h+=`</div><div class="sfoot">${ritualBox()}<button class="sfb" data-act="smenu" aria-label="Settings" aria-expanded="${!!S.smenuOpen}">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu${S.smenuOpen?" open":""}" role="menu">
+    <a href="#me" role="menuitem">Me${(()=>{const me=S.people.find(p=>p.isSelf);return me?` <span class="n">${esc(dispName(me))}</span>`:""})()}</a><hr>
     <button data-act="theme" role="menuitem">Appearance…</button>
     <button data-act="capset" role="menuitem">Capture…</button>
     <button data-act="planset" role="menuitem">Planning…</button>
@@ -5284,6 +5288,13 @@ function navHtml(page){
   return h;
 }
 function pageMore(){return`<div class="morepage">${searchBox()}${navHtml(true)}</div>`}
+/* Me with no record of you yet: pick the person who is you, or start one. Once there is one, #me opens that record's own page. */
+function pageMe(){const ppl=S.people.filter(p=>!p.ignored&&p.kind!=="group").sort((a,b)=>a.name.localeCompare(b.name));
+  return`<div class="panel"><h2 class="t-body">Who are you?</h2><p class="mute">Your page holds your organizations, family, key dates and spheres. Your organizations are how the app tells which people are Work and which are Personal.</p>
+  <div class="row"><select id="me_pick" aria-label="Pick yourself"><option value="">Pick a person…</option>${ppl.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select><button class="pri" data-act="mepick">This Is Me</button><span class="mute">or</span><input id="me_name" placeholder="Your name" aria-label="Your name"><button data-act="menew">Start My Page</button></div></div>`}
+/* the head of your own page (the Me page), above the usual person page; says what the app uses it for */
+function meIntro(x){const orgs=orgsOf(x).filter(o=>!o.end);
+  return`<div class="panel meintro"><p class="mute" style="margin:0">This is you. People share your current organizations to count as Work or Personal: ${orgs.length?esc(orgs.map(o=>o.name+(o.rel?" ("+o.rel+")":"")).join(", ")):"none yet, add them with Edit"}. A job there makes them Work; a church or club makes them Personal. <a href="#tags:spheres">Your spheres</a></p></div>`}
 /* the phone's search box (the sidebar has its own); typing opens Search and keeps the box */
 function searchBox(){return`<input id="msq" class="mobq" type="search" placeholder="Search or ask" aria-label="Search everything, or press Enter to ask" value="${esc(S.q)}">`}
 /* row density is remembered per list (src/appearance.ts) */
@@ -5424,6 +5435,8 @@ function route(){
   if(v==="day"){S.view="daily";S.date=a||today()}
   else if(v==="item"){const it=itemById(a);if(it){if(it.kind==="event"){S.view="event"}else if(it.kind==="task"){S.sel=a;S.view="daily";S.date=tday(it);S.range="day"}else{S.view="obj"}}else S.view="daily"}
   else if(v==="view"){const sv=S.views.find(x=>x.id===a);if(sv){const key="list-"+(sv.list||"tasks");S.filt[key]={...(sv.filt||{})};S.fq[key]=sv.fq||"";S.adv[key]=sv.adv?JSON.parse(JSON.stringify(sv.adv)):{m:"all",c:[]};if(sv.adv&&sv.adv.c&&sv.adv.c.length)(S.copen[key]=S.copen[key]||{}).f=true;S.groups[key]=sv.group||"";S.modes[key]=sv.mode||"list";S.sorts[key]=sv.sort||{f:"date",d:1};S.view="list";S.arg=sv.list||"tasks"}else S.view="daily";S.date=today()}
+  /* Me (owner, 2026-12-07: "it feels weird to have me as a person card… a 'me' section"): your own record's page, kept out of People */
+  else if(v==="me"){const me=S.people.find(p=>p.isSelf);if(me){S.view="person";S.arg=me.id}else S.view="me"}
   else if(!v||v==="dash"){S.view="daily";S.date=S.date||today()}else S.view=v;
   document.getElementById("side").classList.remove("open");
   scrCur=null;paintTop();paintSide();paintContent(true);
@@ -5452,7 +5465,7 @@ function paintContent(){
   else{
     switch(S.view){case"daily":body=pageDaily();break;case"month":body=pageMonth();break;case"year":body=pageYear();break;
       case"list":body=pageList(S.arg);break;case"people":body=entityList("person");break;case"events":body=entityList("event");break;case"colls":body=entityList("coll");break;case"tags":body=pageTags();break;
-      case"person":case"event":body=pageEntity(S.view);break;case"coll":body=edOn()?pageEntity(S.view):pageTag();break;case"tag":body=pageTag();break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"captures":body=pageCaptures();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;case"morning":case"evening":body=pageMorning();break;default:body=pageDaily()}
+      case"person":case"event":body=pageEntity(S.view);break;case"coll":body=edOn()?pageEntity(S.view):pageTag();break;case"tag":body=pageTag();break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"captures":body=pageCaptures();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;case"me":body=pageMe();break;case"morning":case"evening":body=pageMorning();break;default:body=pageDaily()}
   }
   const st=window.scrollY;
   {const tb=document.getElementById("tabbar");if(tb)tb.innerHTML=tabBar()}
@@ -5910,6 +5923,10 @@ document.addEventListener("click",async e=>{
       toastUndo(r.edited?"Left your edited text as it is. "+docSay(r):"Read again · "+docSay(r),async()=>{const w=JSON.parse(was);d.text=w.t;if(w.dt===undefined)delete d.detail;else d.detail=w.dt;if(w.doc===undefined)delete d.doc;else d.doc=w.doc;await saveItem(d)});break}
     case"newent":e.stopPropagation();if(el.dataset.k==="event")openNew("event");else openNewEntity(el.dataset.k);break;
     case"editent":startEdit(S.view,S.arg);break;
+    case"mepick":case"menew":{const g=document.getElementById(act==="mepick"?"me_pick":"me_name"),v=g&&g.value.trim();if(!v){toast(act==="mepick"?"Pick a person first.":"Type your name first.");break}
+      let me;if(act==="mepick")me=S.people.find(p=>p.id===v);else{const parts=v.split(/\s+/);me={id:uid("p"),name:v,first:parts[0],last:parts.slice(1).join(" "),rels:[],rel:"",ptype:[],ptypeAuto:false,created:Date.now(),edited:true}}
+      if(!me)break;for(const p of S.people.filter(p=>p.isSelf&&p.id!==me.id)){p.isSelf=false;upsertLocal("people",p);await save("people",p)}
+      me.isSelf=true;upsertLocal("people",me);await save("people",me);location.hash="#me";route();break}
     case"edcancel":edCancel();break;
     case"eddone":await edDone();break;
     case"edshow":edSync();S.ed.open[el.dataset.k]=1;paintContent();{const k=el.dataset.k,f=g("ed_"+k)||document.querySelector('#edform [data-of="notes"]');if(f)f.focus()}break;
