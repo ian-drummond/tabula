@@ -946,7 +946,20 @@ function docNote(x){const d=x.kind==="document"&&x.doc;if(!d)return"";const DD=w
   const m=d.textStatus==="ok"?DD.wordCount(x.detail).toLocaleString()+" words saved from "+(d.provider==="upload"?"the file":"the link")+(d.fetchedAt?" · "+shortDate(ymd(new Date(d.fetchedAt))):"")+(d.truncated?" · long, so the end was cut off":""):(d.note||"No text saved yet.");
   const sum=d.summary?`<p class="dsm">${esc(d.summary)}</p>`:"",canSum=!d.summary&&S.sample&&d.textStatus==="ok"&&String(x.detail||"").trim();
   return sum+`<p class="mute dsm">${esc(m)}${DD.docUrl(x)?` <button class="lnk" data-act="docread" data-id="${esc(x.id)}">Read Text Again</button>`:""}${canSum?` <button class="lnk" data-act="docsum" data-id="${esc(x.id)}">Summarize</button>`:""}</p>`}
-async function openNewDocument(){const url=await askText("Link to the document (a Google Doc, a Drive file or any web page):","https://");if(url)await addDocument(url)}
+/* New document (owner, 2026-12-07: "shouldn't this new document also provide an interface to upload a doc? And does it also accept drag
+   and drop?"): one sheet with a link box, Choose a File…, and a box to drop files on. A file dropped anywhere on the sheet is added as a
+   document (the page-wide drop handler below knows the sheet is open), and so is anything chosen. Links still paste and drop as before. */
+function openNewDocument(){const m=attachMode(),kept=m==="drive"?"Files are kept in your Google Drive.":m==="link"?"Files aren't kept, only their text (Settings › Appearance).":"Files are kept in the app.";
+  openModal(`<h3>New Document</h3><div class="f"><label for="nd_u">Link</label><input id="nd_u" type="url" inputmode="url" placeholder="https://" autocomplete="off" aria-label="Link to a Google Doc, a Drive file or any web page"></div>
+  <div class="ndrop" id="nd_drop">${ic("clip")}<b class="ndrop-t">Drop files here</b><span class="mute dsm">Word, PDF, web pages, text or pictures</span><button type="button" id="nd_f">Choose a File…</button></div>
+  <p class="mute">A link to a Google Doc, a Drive file or any web page, or a file from your computer. Its text is read and saved with it. ${esc(kept)}</p>
+  <div class="row"><button class="pri" id="nd_ok">Add</button><button id="nd_c">Cancel</button></div>`);
+  const u=g("nd_u"),z=g("nd_drop"),add=async()=>{const v=u.value.trim();if(!v||v==="https://"){u.focus();return}if(!window.tabulaDocuments.parseLink(v)){toast("That doesn't look like a web address.");u.focus();return}closeModal();await addDocument(v)};
+  g("nd_c").onclick=closeModal;g("nd_ok").onclick=add;u.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();add()}};
+  g("nd_f").onclick=()=>{const i=document.createElement("input");i.type="file";i.multiple=true;i.onchange=()=>{if(i.files.length){closeModal();addDocumentFiles(i.files)}};i.click()};
+  z.ondragover=()=>z.classList.add("over");z.ondragleave=e=>{if(!z.contains(e.relatedTarget))z.classList.remove("over")};z.ondrop=()=>z.classList.remove("over");
+  setTimeout(()=>u.focus(),50)}
+const ndocOpen=()=>!!document.getElementById("nd_drop")&&document.getElementById("modal").classList.contains("on");
 /* drag anything into the app to capture it (src/drop.ts). Outside an item: a link becomes a document, dragged words open a new capture
    with them filled in, a file becomes a document (its original kept as Settings › Appearance says), and a picture is shrunk, kept in the
    app (its original in Drive with My Google Drive on) and the Shared photos sheet asks where it goes; on the Documents page a picture is a
@@ -970,18 +983,19 @@ function captureDroppedText(text){const now=Date.now(),D={id:uid("d"),text,pill:
   const light=v=>{if(lit===v)return;lit=v;const h=document.getElementById("content");if(h)h.classList.toggle("docdrop",v)};
   const onDocs=()=>S.view==="list"&&S.arg==="documents";
   const inZone=t=>!!(t&&t.closest&&(t.closest("[data-kdz]")||t.closest(".it[data-id]")));
-  const filey=e=>{const t=types(e);return !inApp&&t.includes("Files")&&!editable(e.target)&&!inZone(e.target)};
+  /* with New Document open, a file dropped anywhere (even on its link box) is a document */
+  const filey=e=>{const t=types(e);return !inApp&&t.includes("Files")&&(ndocOpen()||!editable(e.target)&&!inZone(e.target))};
   /* a dropped folder is a file too; mark it so it is refused by name */
   const dropped=dt=>{const its=[...(dt.items||[])].filter(i=>i.kind==="file");return[...dt.files].map((f,k)=>{let d=false;try{const en=its[k]&&its[k].webkitGetAsEntry&&its[k].webkitGetAsEntry();d=!!(en&&en.isDirectory)}catch(_){}if(d)f.dir=true;return f})};
   document.addEventListener("dragstart",()=>{inApp=true},true);
   document.addEventListener("dragend",()=>{inApp=false;light(false)},true);
-  document.addEventListener("dragover",e=>{if(!wordy(e)&&!filey(e))return;e.preventDefault();try{e.dataTransfer.dropEffect="copy"}catch(_){}light(true)});
+  document.addEventListener("dragover",e=>{if(!wordy(e)&&!filey(e))return;if(ndocOpen()){const z=document.getElementById("nd_drop");if(z)z.classList.add("over")}e.preventDefault();try{e.dataTransfer.dropEffect="copy"}catch(_){}light(true)});
   document.addEventListener("dragleave",e=>{if(lit&&!e.relatedTarget)light(false)});
   document.addEventListener("drop",e=>{light(false);
-    if(filey(e)){e.preventDefault();const fs=dropped(e.dataTransfer);if(fs.length)captureDrop(fs,onDocs());return}
+    if(filey(e)){e.preventDefault();const fs=dropped(e.dataTransfer),nd=ndocOpen();if(nd)closeModal();if(fs.length)captureDrop(fs,onDocs()||nd);return}
     if(!wordy(e))return;e.preventDefault();const dt=e.dataTransfer;
     const w=window.tabulaDrop.dropIntent({uriList:dt.getData("text/uri-list"),mozUrl:dt.getData("text/x-moz-url"),text:dt.getData("text/plain"),html:dt.getData("text/html")});
-    if(w.kind==="link"){addDocument(w.link.url,w.link.title,{from:"Dropped link"});return}
+    if(w.kind==="link"){if(ndocOpen())closeModal();addDocument(w.link.url,w.link.title,{from:"Dropped link"});return}
     if(w.kind==="text"){captureDroppedText(w.text);return}
     toast("Nothing to capture in that. Try a file, a picture, a link or some text.",5000)});
   document.addEventListener("paste",e=>{if(S.view!=="list"||S.arg!=="documents"||editable(e.target))return;const c=e.clipboardData;if(!c)return;

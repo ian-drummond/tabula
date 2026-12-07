@@ -699,7 +699,9 @@ Owner, 2026-12-03: a document is an item kind that keeps a link to a file or pag
 later, its stripped-down text. Plan: `docs/product/plan-documents.md`.
 
 - **The page** has the standard header bar (Search, Select, Filter and View) and opens on Cards (see Notes and Documents pages). The
-  top bar's New says **+ New document** and asks for a link in the usual small ask bar. In List, a row's lead is the document icon;
+  top bar's New says **+ New document** and opens the **New Document** sheet (owner, 2026-12-07: "shouldn't this new document also provide an interface to upload a doc?"): a Link
+  box, a dashed drop box with **Choose a File…** (on a phone only the button shows), and a line saying where files are kept. A file
+  dropped anywhere on the open sheet, even on the Link box, is added as a document, and so is a link dropped on it. In List, a row's lead is the document icon;
   after the title a small chip names the source ("Google Doc", "Drive file", the site's name) and opens the link in a new tab.
 - **Drag anything into the app** (owner, 2026-12-06) and it is captured; the page shows an accent outline while it is over it. Outside
   an item: a **link** becomes a document; **dragged words** (a selection from another app, even one holding a link) open New capture

@@ -2,6 +2,10 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: "shouldn't this new document also provide an interface to upload a doc? And does it also accept
+  drag and drop?"):** + New document opens a New Document sheet (Link box, drop box with Choose a File…, where files are kept)
+  instead of the bare link prompt. Files dropped anywhere on the open sheet become documents (page drops on Documents already did).
+  Checked in demo mode at 1300×900 (a dropped .txt and a typed link both added) and on an emulated iPhone 13. Not checked: Safari.
 - **Built 2026-12-07, newest (owner: "anything that comes into the app… always is processed" and re-read regularly "because the
   app is changing", without extreme token cost):** `src/processing.ts` (`PX`). A new document now goes through full capture
   processing after it is named (`intakeDocs` → `autoProcess`, no card; tasks, events, people, organizations, relationships and

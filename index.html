@@ -2137,6 +2137,13 @@ button.cc-x{background:none;border:0;box-shadow:none;padding:0;margin:0;text-ali
 .dtile .ic{width:13px;height:13px}
 .dopen{display:inline-flex;color:var(--ink3)}.dopen:hover{color:var(--accent)}.dopen .ic{width:14px;height:14px}
 .ltt{display:inline-flex;align-items:center;gap:6px}.ltt .ic{width:13px;height:13px;color:var(--ink2)}
+/* New Document's drop box: dashed, grey; the accent outline while a file is over the sheet */
+.ndrop{display:flex;flex-direction:column;align-items:center;gap:4px;margin:var(--s3) 0;padding:var(--s4) var(--s3);border:1.5px dashed var(--sep);border-radius:var(--r3);background:var(--fill2);color:var(--ink2);text-align:center;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
+.ndrop>.ic{width:22px;height:22px;color:var(--ink3)}
+.ndrop-t{color:var(--ink);font-size:var(--t-body);font-weight:600}
+.ndrop>button{margin-top:var(--s2)}
+.ndrop.over{border-color:var(--accent);background:var(--accent-bg)}.ndrop.over>.ic{color:var(--accent)}
+@media (hover:none){.ndrop-t,.ndrop>.dsm{display:none}.ndrop{padding:var(--s3)}.ndrop>button{margin-top:0}}
 /* ===== Visual language (owner, 2026-12-07: "a lot of text, not a lot of visual distinction… chips and cards and clear icons that are
    consistent"; docs/DESIGN.md › Visual language). One icon per kind and per field, drawn the same on a row, a card and the task panel.
    The marks are in the markup everywhere; a phone keeps its own look (emoji tiles, label text), a desktop shows the drawn ones. */
