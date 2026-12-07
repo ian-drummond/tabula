@@ -1,0 +1,109 @@
+/* The desktop's visual language (owner, 2026-12-07: "a lot of text, not a lot of visual distinction… chips and cards and clear icons
+   that are consistent"; mockups in project files visual-desktop/). One icon per kind and per field, used the same way on a row, a
+   card and the task panel. This module holds the parts that are decisions, not drawing: the icon set, which icon a kind and a source
+   take, the Inbox layout setting, and how Review mode steps through the Inbox. app.js draws (window.tabulaVisual, `VZ` there). */
+
+/** 16×16 stroked paths, the same grid and stroke as app.js's ICON set (merged into it on load). */
+export const ICONS: Record<string, string> = {
+  kTask: '<circle cx="8" cy="8" r="5.8"/><path d="m5.4 8.2 1.8 1.8 3.5-3.7"/>',
+  kEvent: '<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.8v2.4M10.5 1.8v2.4"/>',
+  kMeet:
+    '<circle cx="5.5" cy="6" r="2.1"/><circle cx="11" cy="6" r="2.1"/><path d="M1.8 13.5c.4-2.3 2-3.5 3.7-3.5s3.3 1.2 3.7 3.5M8.8 10.3c.6-.2 1.4-.3 2.2-.3 1.7 0 3.3 1.2 3.7 3.5"/>',
+  kNote: '<path d="M4 2h5.5L12.5 5v9H4z"/><path d="M9.5 2v3h3M6 8h4.5M6 10.5h4.5"/>',
+  kDoc: '<path d="M10.5 5.5 6 10a1.6 1.6 0 0 0 2.3 2.3l5-5a3 3 0 0 0-4.3-4.3l-5 5a4.3 4.3 0 0 0 6.1 6.1l3.4-3.4"/>',
+  kPerson: '<circle cx="8" cy="5.5" r="2.7"/><path d="M2.8 14c.6-3 2.7-4.6 5.2-4.6s4.6 1.6 5.2 4.6"/>',
+  kOrg: '<path d="M3 14V3.5L8.5 2v12M8.5 6H13v8M2 14h12M5 6h1.5M5 8.5h1.5M5 11h1.5M10.5 8.5H11M10.5 11H11"/>',
+  due: '<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.8v2.4M10.5 1.8v2.4M5.5 9.5h1.5"/>',
+  hourglass: '<path d="M4.5 2h7M4.5 14h7M5 2c0 3.2 6 3.8 6 6s-6 2.8-6 6M11 2c0 3.2-6 3.8-6 6s6 2.8 6 6"/>',
+  mail: '<rect x="2" y="3.5" width="12" height="9" rx="1.6"/><path d="m2.5 4.5 5.5 4.3 5.5-4.3"/>',
+  pen: '<path d="M10.8 2.7a1.6 1.6 0 0 1 2.3 2.3L6 12.1l-3.1.8.8-3.1z"/>',
+  spark: '<path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l2 2M10 10l2 2M4 12l2-2M10 6l2-2"/>',
+  quote: '<path d="M3 9.5h3V13H3zM3 9.5c0-3 1-4.5 3-5M9.5 9.5h3V13h-3zM9.5 9.5c0-3 1-4.5 3-5"/>',
+  stack: '<rect x="3" y="5" width="10" height="9" rx="1.6"/><path d="M4.5 3h7M6 1.5h4"/>',
+  grid: '<rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>',
+  rows: '<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>',
+  place: '<path d="M8 14s4.5-4.2 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 9.8 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.6"/>',
+  photo: '<rect x="2" y="3" width="12" height="10" rx="2"/><circle cx="6" cy="6.8" r="1.3"/><path d="m2.5 11.5 3.3-3 2.5 2.2 2-1.7 3.2 2.8"/>',
+  person: '<circle cx="8" cy="5.5" r="2.7"/><path d="M2.8 14c.6-3 2.7-4.6 5.2-4.6s4.6 1.6 5.2 4.6"/>',
+};
+
+/** the icon in a kind's tile: task, event, meeting, note, document, person, org */
+export const KIND_ICON: Record<string, string> = {
+  task: "kTask",
+  event: "kEvent",
+  meeting: "kMeet",
+  note: "kNote",
+  document: "kDoc",
+  person: "kPerson",
+  org: "kOrg",
+};
+export const kindIcon = (key: string): string => KIND_ICON[key] || "kNote";
+
+export type Source = { icon: string; label: string };
+type Src = { name?: string; link?: string } | null | undefined;
+/** Where an item (or an Inbox proposal) came from, as one small icon and a word, or null when it says nothing worth showing
+ *  (made in the app by hand, added on an event, from a linked item). Reads `src.name` and, for proposals, `calName`/`srcType`. */
+export function sourceOf(x: { src?: Src; calName?: string; srcType?: string; capture?: string } | null | undefined): Source | null {
+  if (!x) return null;
+  const name = String((x.src && x.src.name) || "").trim();
+  const type = String(x.srcType || "");
+  const tail = (s: string) => s.replace(/^[^:]*:\s*/, "").trim();
+  if (x.calName) return { icon: "kEvent", label: x.calName };
+  if (/^(gmail|email|mail)\b/i.test(name) || /mail/i.test(type)) return { icon: "mail", label: tail(name) || "Email" };
+  if (/calendar/i.test(name) || /calendar/i.test(type)) return { icon: "kEvent", label: tail(name) || "Calendar" };
+  if (/^meeting\b|transcript/i.test(name)) return { icon: "kMeet", label: "Meeting" };
+  if (/^(quick add|capture|day note|assistant)$/i.test(name) || x.capture) return { icon: "pen", label: name === "Day note" ? "Day note" : "Your capture" };
+  if (/^(photo|image)/i.test(name)) return { icon: "photo", label: "Photo" };
+  if (/^(document|file)$/i.test(name)) return { icon: "kDoc", label: name };
+  if (/sweep|suggest/i.test(name) || /sweep/i.test(type)) return { icon: "spark", label: "Sweep" };
+  return null;
+}
+
+/** The Inbox's layout on a desktop, kept on the device: List (the cards one under another), Cards (a board, one column per
+ *  source) or Review (one card at a time). Anything else reads as List. */
+export type IbxLayout = "list" | "cards" | "review";
+export const IBX_LAYOUT_KEY = "bj_ibx_layout";
+export const ibxLayout = (v: string | null | undefined): IbxLayout => (v === "cards" || v === "review" ? v : "list");
+
+/** Review mode shows one proposal. Which one: the one asked for while it is still waiting; otherwise the one now at the place the
+ *  last one held (so confirming or dismissing shows the next), clamped to the end; null when nothing waits. */
+export function reviewPick(ids: string[], cur: string | null | undefined, lastIndex: number): string | null {
+  if (!ids.length) return null;
+  if (cur && ids.includes(cur)) return cur;
+  const i = Math.max(0, Math.min(ids.length - 1, Number.isFinite(lastIndex) ? lastIndex : 0));
+  return ids[i];
+}
+/** One step back (-1) or on (+1) from the current proposal, wrapping at either end. */
+export function reviewStep(ids: string[], cur: string | null | undefined, dir: number): string | null {
+  if (!ids.length) return null;
+  const i = cur ? ids.indexOf(cur) : -1;
+  if (i < 0) return ids[0];
+  return ids[(i + (dir < 0 ? -1 : 1) + ids.length) % ids.length];
+}
+/** What a key does in Review mode, or null. Typing in a field never counts; neither does a key with ⌘, Ctrl or Alt. */
+export type ReviewKey = "confirm" | "dismiss" | "edit" | "prev" | "next" | "details";
+export function reviewKey(e: { key: string; metaKey?: boolean; ctrlKey?: boolean; altKey?: boolean }, inField: boolean): ReviewKey | null {
+  if (inField || e.metaKey || e.ctrlKey || e.altKey) return null;
+  switch (e.key) {
+    case "Enter":
+      return "confirm";
+    case "x":
+    case "X":
+      return "dismiss";
+    case "e":
+    case "E":
+      return "edit";
+    case "ArrowLeft":
+    case "k":
+      return "prev";
+    case "ArrowRight":
+    case "j":
+    case "s":
+    case "S":
+      return "next";
+    case " ":
+      return "details";
+    default:
+      return null;
+  }
+}

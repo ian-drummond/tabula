@@ -2100,6 +2100,108 @@ button.cc-x{background:none;border:0;box-shadow:none;padding:0;margin:0;text-ali
  #insp .insp-k .kchip{background:none;padding:0;color:var(--ink2);font-weight:500}
  #content .wr-acts>button:not(.tbi):hover,#content .panel .row>button:not(.pri):not(.tbi):hover,#content .panel .stk>button.lnk:hover{background:var(--surface2)}
 }
+/* ===== Visual language (owner, 2026-12-07: "a lot of text, not a lot of visual distinction… chips and cards and clear icons that are
+   consistent"; docs/DESIGN.md › Visual language). One icon per kind and per field, drawn the same on a row, a card and the task panel.
+   The marks are in the markup everywhere; a phone keeps its own look (emoji tiles, label text), a desktop shows the drawn ones. */
+.ktile .kic,.ic.dk,.xchips,.rcols,.ibx-lay,.pc-from{display:none}
+@media (min-width:701px){
+ .ktile{color:var(--k-c,var(--ink2));background:color-mix(in srgb,var(--k-c,var(--ink3)) 13%,transparent)}
+ .ktile .kemo{display:none}
+ .ktile .kic{display:block;width:62%;height:62%}
+ .kchip .ktile .kic{width:100%;height:100%}
+ .ic.dk{display:inline-block;width:12px;height:12px;flex:none;color:var(--ink2)}
+ /* fields as chips: icon and value on a grey capsule; the accent only for today, red only when late, dashed when missing */
+ .pill{display:inline-flex;align-items:center;gap:5px;font:500 var(--t-label)/1.6 var(--font-ui);background:var(--fill2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--sep);border-radius:999px;padding:1px 9px;white-space:nowrap}
+ .pill.now{background:var(--accent-bg);color:var(--accent);box-shadow:none}.pill.now .ic.dk{color:var(--accent)}
+ .pill.late{background:color-mix(in srgb,var(--red) 9%,transparent);color:var(--red);box-shadow:none}.pill.late .ic.dk{color:var(--red)}
+ .it .ttl .dur:not(.ghost),.rcols .dur{display:inline-flex;align-items:center;gap:4px;background:var(--fill2);box-shadow:inset 0 0 0 1px var(--sep);border-radius:999px;padding:0 8px;color:var(--ink2)}
+ /* a wide list page lines its rows' facts up in quiet columns: how long, who, the sphere, where it came from, then the due chip */
+ .rc-dur{width:64px;display:flex;justify-content:flex-end}
+ .rc-ppl{width:56px;display:flex;justify-content:flex-end;padding-left:6px}
+ .rc-ppl>span{display:inline-flex;cursor:pointer}
+ .rc-ppl i.av{width:20px;height:20px;margin:0 0 0 -6px;box-shadow:0 0 0 1.5px var(--plain)}
+ .rc-sph{width:136px;display:flex;align-items:center;gap:6px;color:var(--ink2);font-size:var(--t-label);white-space:nowrap;overflow:hidden}
+ .rc-sph>span{overflow:hidden;text-overflow:ellipsis}
+ .rc-sph .dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+ .rc-src{width:16px;display:flex;color:var(--ink3)}.rc-src .ic{width:13px;height:13px}
+ /* the item's chip strip under its title */
+ .xchips{display:flex;flex-wrap:wrap;gap:6px;margin:var(--s2) 0 var(--s1)}
+ .xc{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:0 9px;border-radius:999px;background:var(--fill2);box-shadow:inset 0 0 0 1px var(--sep);color:var(--ink);font-size:var(--t-label);white-space:nowrap;cursor:default}
+ .xc[role=button],.xc[role=link]{cursor:pointer}
+ .xc[role=button]:hover,.xc[role=link]:hover{background:var(--fill)}
+ .xc .ic{width:13px;height:13px;color:var(--ink2)}
+ .xc i.av{margin:0 0 0 -4px}
+ .xc .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+ .xc.acc{background:var(--accent-bg);box-shadow:none;color:var(--accent)}.xc.acc .ic{color:var(--accent)}
+ .xc.bad{background:color-mix(in srgb,var(--red) 9%,transparent);box-shadow:none;color:var(--red)}.xc.bad .ic{color:var(--red)}
+ .xc.ghost{background:none;box-shadow:none;border:1px dashed var(--sep);color:var(--ink2)}
+ /* a row's inline labels (Overdue · Sun, Dec 6, Due Wed, Moved 2×, Waiting) read as chips too, whole, never split mid-date */
+ .it .ttl .cb{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;background:var(--fill2);box-shadow:inset 0 0 0 1px var(--sep);border-radius:999px;padding:0 8px;color:var(--ink2);font-size:var(--t-label);line-height:1.6;margin-left:var(--s1)}
+ .it .ttl .cb.od{background:color-mix(in srgb,var(--red) 9%,transparent);box-shadow:none;color:var(--red)}
+ .xc.q{background:none;box-shadow:none;color:var(--ink2)}
+ .xc.pmen{opacity:.6}
+ /* Inbox cards: the fields as chips, where it came from as a small grey icon and word at the top right */
+ #content .ibcard .pc-sum{gap:6px}
+ #content .ibcard .pc-sum .sum-item{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:0 9px;border-radius:999px;background:var(--fill2);box-shadow:inset 0 0 0 1px var(--sep);font-size:var(--t-label);color:var(--ink)}
+ #content .ibcard .pc-sum .sum-lab{display:none}
+ #content .ibcard .pc-sum .sum-item.now{background:var(--accent-bg);box-shadow:none;color:var(--accent)}#content .ibcard .pc-sum .sum-item.now .ic{color:var(--accent)}
+ #content .ibcard .pc-sum .sum-item.late{background:color-mix(in srgb,var(--red) 9%,transparent);box-shadow:none;color:var(--red)}#content .ibcard .pc-sum .sum-item.late .ic{color:var(--red)}
+ #content .ibcard .pc-sum .sum-item.need{background:none;box-shadow:none;border:1px dashed var(--sep);color:var(--ink2)}
+ #content .ibcard .pc-sum .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+ .pc-from{display:inline-flex;align-items:center;gap:4px;margin-left:auto;color:var(--ink3);font-size:var(--t-label);white-space:nowrap;overflow:hidden;max-width:40%;flex:none}
+ .pc-from>span{overflow:hidden;text-overflow:ellipsis}.pc-from .ic{width:13px;height:13px;flex:none}
+ .pc-from+.pc-conf{margin-left:var(--s2)}
+ /* the Inbox layouts: List, Cards, Review */
+ .ibx-lay{display:inline-flex;margin-right:var(--s2)}
+ .ibx-lay button{display:inline-flex;align-items:center;gap:4px;font-size:var(--t-label)}
+ .ibx-lay .ic{width:13px;height:13px}
+ .ibx-board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,1fr);gap:var(--s3);align-items:start;margin-top:var(--s3);overflow-x:auto;padding-bottom:var(--s2)}
+ .ibx-col{display:flex;flex-direction:column;gap:var(--s2);min-width:0}
+ .ibx-ch{display:flex;align-items:center;gap:var(--s2);font-size:var(--t-small);font-weight:600;margin:0;padding:0 var(--s1)}
+ .ibx-ch .ic{color:var(--ink2);width:15px;height:15px}.ibx-ch .c{color:var(--ink3);font-weight:400}
+ #content .ibx-board .ibcard{margin:0}
+ #content .ibx-board .capcard{margin:0}
+ #content .ibx-board .ibcard .pc-quote,#content .ibx-board .ibcard .pc-src,#content .ibx-board .ibcard .pc-tog{display:none}
+ #content .ibx-board .ibcard .pc-top{flex-wrap:wrap}
+ #content .ibx-board .ibcard .pc-top .pc-title{order:5;flex:1 1 100%;font-weight:600}
+ #content .ibx-board .ibcard .pc-top input[type=checkbox]{display:none}
+ #content .ibx-board .ibcard .pc-acts>button:not(.lnk)>span{display:none}
+ #content .ibx-board .ibcard .pc-acts>button.pc-yes,#content .ibx-board .ibcard .pc-acts>button.pc-no{width:30px;height:30px;padding:0;justify-content:center;border-radius:50%}
+ #content .ibx-board .ibcard .pc-acts>button.pc-no{order:-1}
+ .ibx-revp .ibx-l2{display:none}
+ .ibx-rev{max-width:680px;margin:var(--s4) auto 0}
+ .ibx-revtop{display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s3)}
+ .ibx-segs{flex:1;display:flex;gap:4px}
+ .ibx-segs i{flex:1;height:4px;border-radius:2px;background:var(--fill)}
+ .ibx-segs i.d{background:var(--accent)}.ibx-segs i.c{background:color-mix(in srgb,var(--accent) 35%,transparent)}
+ #content .ibx-stack>.ibcard,#content .ibx-stack>.panel{margin:0 0 var(--s5);padding:var(--s5) var(--s6);box-shadow:0 0 0 .5px var(--sep),0 10px 0 -12px var(--surface),0 10px 0 -11.5px var(--sep),0 20px 0 -24px var(--surface),0 20px 0 -23.5px var(--sep),var(--sh2)}
+ #content .ibx-stack .ibcard .pc-title{font-size:var(--t-title);font-weight:700;line-height:1.25}
+ #content .ibx-stack .ibcard .pc-top{flex-wrap:wrap}
+ #content .ibx-stack .ibcard .pc-top .pc-title{order:5;flex:1 1 100%;margin-top:var(--s2)}
+ #content .ibx-stack .ibcard .pc-top input[type=checkbox]{display:none}
+ .ibx-stack .ibcard .pc-why{-webkit-line-clamp:3}
+ #content .ibx-stack .ibcard .pc-acts{gap:var(--s2)}
+ #content .ibx-stack .ibcard .pc-acts>button.pc-yes,#content .ibx-stack .ibcard .pc-acts>button.pc-no{padding:8px 18px}
+ #content .ibx-stack .ibcard .pc-acts>button.pc-yes{order:9}
+ .ibx-next{margin-top:var(--s5)}
+ .ibx-minis{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin-top:var(--s1)}
+ .ibx-mini{display:flex;align-items:center;gap:var(--s2);text-align:left;background:var(--surface);border:0;border-radius:var(--r3);box-shadow:0 0 0 .5px var(--sep);padding:var(--s2) var(--s3);color:var(--ink);min-width:0;cursor:pointer}
+ .ibx-mini:hover{background:var(--surface2)}
+ .ibx-mini .mid{display:flex;flex-direction:column;min-width:0}
+ .ibx-mini .ttl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
+ .ibx-mini .mute .ic{width:12px;height:12px;margin-right:4px;vertical-align:-1px}
+ .ibx-keys{text-align:center;margin-top:var(--s4)}
+ .ibx-keys kbd{font:600 var(--t-foot) var(--font-ui);box-shadow:inset 0 0 0 1px var(--sep);border-radius:4px;padding:0 5px;background:var(--surface);color:var(--ink2)}
+}
+/* only a desktop list page wide enough lines the facts up; there the duration moves from the title into its column */
+@media (min-width:1000px){
+ body:not([data-view=daily]) #content .ctlp:has(>.ctlh)~* .it:not(.daysecs .it) .rcols,body:not([data-view=daily]) #content .ctlp:has(>.ctlh)~.it .rcols{display:flex;align-items:center;gap:var(--s2);flex:none;align-self:center}
+ body:not([data-view=daily]) #content .ctlp:has(>.ctlh)~* .it:not(.daysecs .it) .ttl .dur:not(.ghost):not(.rem),body:not([data-view=daily]) #content .ctlp:has(>.ctlh)~.it .ttl .dur:not(.ghost):not(.rem){display:none}
+ body:not([data-view=daily]) #content .ctlp:has(>.ctlh)~* .it:not(.daysecs .it)>.rt,body:not([data-view=daily]) #content .ctlp:has(>.ctlh)~.it>.rt{min-width:112px;align-self:center}
+}
+@media (min-width:1000px) and (max-width:1279px){.rc-sph{width:16px}.rc-sph>span{display:none}}
+/* a phone always lists the Inbox: no layout control */
+@media (max-width:700px){#content .ibx-prog .ibx-lay{display:none}}
 /* An Inbox card explains itself in one short line, on every screen (docs/DESIGN.md › Phone: the guesswork is never printed at length) */
 .ibcard .pc-why{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
 .ibcard .pc-why>b{display:none}

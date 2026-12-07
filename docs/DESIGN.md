@@ -12,7 +12,8 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
 3. **Content over chrome.** White or paper surfaces, hairline separators, no tinted panels. The data is the
    loudest thing on screen.
 4. **Color means something.** Accent = you can act or this is selected. Red = overdue or destructive.
-   Orange = needs attention. Sphere colors appear only as small dots. Nothing is colored to decorate.
+   Orange = needs attention. Sphere colors appear only as small dots. Kind colours appear only on kind tiles (Visual
+   language). Nothing is colored to decorate.
 5. **A system, not a set of choices.** Every size, gap, radius, shadow and color comes from a token in
    `index.html`. If a value isn't a token, it doesn't ship.
 
@@ -33,8 +34,31 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   - **Hubs** (Today, Inbox, Review, Data, Month) keep the grouped grey background; their boxes are flat (one hairline, no drop
     shadow, `--r2`) like System Settings, headings at body size. Today's Show / Sweeps panel is a toolbar strip over one hairline.
     Secondary actions in a box (Complete, Chased, Without Images, Not Now) are bordered push buttons; the main one is tinted or filled.
-  - **Inbox** cards read like Mail: no "Why it's here:" or "Source:" labels and no pills (kind, confidence and fields are plain
-    text, the source an accent link), details on one quiet line, and Confirm the one filled button.
+  - **Inbox** cards: no "Why it's here:" or "Source:" labels; the kind is its tile and word, the fields are chips (Visual
+    language, below; this replaced the earlier "no pills, plain text" rule on 2026-12-07), where it came from a small grey icon
+    and word at the top right, and Confirm the one filled button. **Inbox layouts**, a List · Cards · Review control at the left of
+    the Sorting bar (desktop only, kept on the device; a phone always lists): **List** is the cards one under another, grouped by
+    source; **Cards** is a board, one column per source (Your entries, Calendar, Email, Sweeps and other, Suggested changes), each
+    card compact (tile, kind, source, title, one line why, chips, round ✕ and ✓, …, Edit…; no quote, no select box); **Review** is
+    one card at a time, large, with "N of M" and a segmented progress line over it, the next two as small cards under "Up next",
+    and keys: Enter confirm, X dismiss, E edit, ← → (or J K) step, Space details. Confirming or dismissing shows the next one.
+  - **Visual language** (owner, 2026-12-07, after Akiflow and Capacities: "a lot of text, not a lot of visual distinction…
+    chips and cards and clear icons that are consistent"; mockups in project files `visual-desktop/`; `src/visual.ts`). One drawn
+    icon per kind and per field, the same everywhere on a desktop:
+    - **Kind tiles**: a rounded tile tinted 13% in the kind's colour with the kind's icon in that colour (task check circle, event
+      calendar, meeting two people, note page, document paper clip, person, organization). The only place kind colours appear.
+      The phone keeps its emoji tiles (the markup carries both; CSS picks).
+    - **Field chips**: icon and value on a grey capsule with a hairline: due (calendar), time (clock), duration (hourglass),
+      list (arrow, clock, cloud), reminder (bell), sphere (its dot), people (avatar), tag (tag). The accent fill only for today, a
+      light red for late, a dashed outline when missing, "(guess)" in grey for an AI guess. A chip that can change opens that one
+      field's menu. A row's inline labels (Overdue · date, Moved 2×, Waiting) are chips too, never split.
+    - **Where it came from**: a small grey icon (pen for your capture, envelope for email, calendar, two people for a meeting,
+      spark for a sweep), with its word on cards; `VZ.sourceOf`. Nothing for things made by hand.
+    - **List rows** on a desktop list page at least 1000 wide line up quiet columns at the right: duration chip, up to three
+      avatars (About, not Just Mentions), the sphere (dot and name; dot only under 1280 wide), the source icon, then the due chip.
+      Not on Today's blocks, which are narrow.
+    - **The item panel** has a chip strip under the title (due, duration, list, reminder; or day and time; sphere, people,
+      source). The read-first sections below still hold every field.
   - **Controls**: pop-up menus (`select`) are white rounded rectangles with a hairline, segmented controls rounded rectangles
     (`--r1`), sheets have a `--r3` corner and a grey ×; the inspector names the kind in plain grey text. Report totals are one quiet
     line of numbers, like Month's.
