@@ -104,6 +104,16 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   Close the Day segmented control at the top (owner chose one review page, two modes): how it went (a segmented Went well · Partly ·
   Not really), done today as one quiet line of ticks, each open task with one-tap tinted capsules (Done, Tomorrow, Pick a Day…,
   Someday; Drop in red text), Reflect, Tomorrow, and one filled button, Close the Day.
+- **The day reviews in the open** (owner, 2026-12-07, after Akiflow): a small white box at the foot of the sidebar, inside the sticky
+  Settings footer, with two rows (sun Start the Day, moon Close the Day); the right side is a grey tick and the time once done,
+  accent "Now" on a light accent fill when due, "5 PM" before the evening. On Today (day range, today only) a light accent strip
+  sits above the attention banner while one is due: icon, the name in bold, one grey line of what's waiting, and one filled button
+  (Start or Close). Otherwise one quiet grey line with links. Neither is repeated in the Review popover.
+- **Day note** on Today (owner, 2026-12-07, after Capacities' daily note): a full-width block right after Needs your attention, one
+  note per day. Read-first: "Intention" in grey before the intention, the writing formatted (long text clamped with More), "How it
+  went" under a hairline, the day's counts as one grey line at the foot; an Edit link switches to Intention and Notes fields with
+  Cancel and Save. Empty, it is one grey line that opens editing. Not shown on a week, or in the Timeline and By Sphere layouts
+  (the note is then listed with the other notes).
 - **Phone**: see the Phone chapter below.
 
 ## Phone

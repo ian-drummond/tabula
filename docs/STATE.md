@@ -2,6 +2,20 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: "need the review out into the open. Actually, look up Akiflow that does this… other ideas
+  from Akiflow and Capacities"; mockups `day-reviews/mockups.png` in project files; he okayed the sidebar box, the Today strip and a
+  Day note):** Start the Day and Close the Day now live in a small box at the foot of the sidebar (a tick and the time once done,
+  "Now" when due, "5 PM" before the evening; Akiflow keeps its rituals there) and as a strip at the top of Today while one is due
+  (what's waiting: events, tasks, new in Inbox, things to reflect on; Start / Close), shrinking to one quiet line otherwise
+  ("Started 7:41 AM · Close the Day from 5 PM", "Closed 9:40 PM"). They are no longer repeated in the Review popover, and the
+  attention row's "done" check was fixed (it compared a timestamp with a date, so Start the Day stayed offered after it was done).
+  **Day note** (after Capacities' daily note): a block at the top of Today, one note per day (`dayNote: true`, titled
+  "Sunday, Dec 6, 2026"): the morning intention, what he writes (read-first with Edit; Intention and Notes when editing), and
+  Close the Day's "How it went" as its last part (`MR.splitDayNote`/`joinDayNote`, tested), which used to be a separate "How Sunday
+  went" note (an old one becomes that day's Day note). Saving new lines processes the note like a capture, so tasks, events and
+  people come back as suggestions. The Day summary's counts are one grey line under it. Not built (Ian hasn't decided): a missed
+  Close the Day carried into the next morning, Rate the day, Plan the Week. Checked in demo mode at 1280×860 (morning, evening,
+  writing and processing, closing the day) and on an emulated iPhone 13. Not checked: real data, Safari.
 - **Fixed 2026-12-07, newest (owner, screenshot of Today's "Swept 9h ago · 12 new": "I have done a sweep very recently, why does
   it say last one 12 hours ago? I clicked the sweep button and it (correctly) came back zero"):** the sweep time and count could
   stay old in three ways: the start-up read of the sweep record could land after a sweep and put the older one back; a sweep on

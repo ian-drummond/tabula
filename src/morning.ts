@@ -185,3 +185,42 @@ export function reviewCfg(raw: unknown): ReviewCfg {
   const pick = (k: keyof typeof SECTIONS) => Object.fromEntries(SECTIONS[k].map(([s]) => [s, !(o[k] && o[k][s] === false)]));
   return { start: pick("start"), close: pick("close") };
 }
+
+/* ---------- the day reviews out in the open (owner, 2026-12-07: "need the review out into the open", like Akiflow's rituals) ----------
+   Start the Day and Close the Day show in a small box at the foot of the sidebar and as a strip at the top of Today. */
+export type RitualState = "due" | "done" | "later" | "missed";
+export type Rituals = { start: RitualState; close: RitualState; lead: "start" | "close" | null };
+/** Where each review stands for today: due (offered now), done, later (not yet its time) or missed (the morning passed). `lead` is
+ *  the one Today's strip offers in full; with none, the strip is one quiet line. Same hours as reviewDue and closeDue. */
+export function rituals(day: { done?: unknown; closed?: unknown } | undefined, hour: number): Rituals {
+  const d = day || {};
+  const start: RitualState = d.done ? "done" : hour >= 4 && hour < 14 ? "due" : hour < 4 ? "later" : "missed";
+  const close: RitualState = d.closed ? "done" : hour >= 17 ? "due" : "later";
+  return { start, close, lead: start === "due" ? "start" : close === "due" ? "close" : null };
+}
+
+/* The Day note: one note per day, shown at the top of Today (owner, 2026-12-07, after Capacities' daily note). What he writes is
+   the body; Close the Day keeps its "How it went" part as the last section, so editing the body never touches it. */
+const HOW_HEAD = "**How it went**";
+const HOW_RE = /\n*\*\*How it went\*\*\n[\s\S]*$/;
+/** The note's text in two parts: what the owner wrote, and the "How it went" section Close the Day wrote (or ""). */
+export function splitDayNote(detail: string | undefined): { body: string; how: string } {
+  const s = String(detail || ""), m = s.match(HOW_RE);
+  if (!m) return { body: s.trim(), how: "" };
+  return { body: s.slice(0, m.index).trim(), how: m[0].replace(/^\n*\*\*How it went\*\*\n/, "").trim() };
+}
+/** Puts the two parts back together (an empty part is left out). */
+export function joinDayNote(body: string, how: string): string {
+  const b = String(body || "").trim(), h = String(how || "").trim();
+  return h ? (b ? b + "\n\n" : "") + HOW_HEAD + "\n" + h : b;
+}
+/** The words Close the Day keeps about the day: the intention and how it went, then the owner's line. */
+export function howText(o: { intention?: string; how?: string; howNote?: string }): string {
+  const hw = ({ good: "went well", partly: "went partly", no: "didn't really happen" } as Record<string, string>)[o.how || ""] || "";
+  return [o.intention ? "Intention: " + o.intention + (hw ? " (" + hw + ")" : "") : "", String(o.howNote || "").trim()].filter(Boolean).join("\n\n");
+}
+/** The lines added since the last save, so processing reads only what is new (the rest was read already). */
+export function addedText(before: string, after: string): string {
+  const old = new Set(String(before || "").split("\n").map((l) => l.trim()).filter(Boolean));
+  return String(after || "").split("\n").filter((l) => l.trim() && !old.has(l.trim())).join("\n").trim();
+}

@@ -109,3 +109,36 @@ describe("Close the Day", () => {
     expect(closeDue(undefined, TD, 18)).toBe(true); expect(closeDue(undefined, TD, 12)).toBe(false); expect(closeDue(TD, TD, 20)).toBe(false);
   });
 });
+
+import { rituals, splitDayNote, joinDayNote, howText, addedText } from "./morning";
+describe("day reviews in the open", () => {
+  it("offers Start the Day in the morning and Close the Day from 5 PM", () => {
+    expect(rituals(undefined, 8)).toEqual({ start: "due", close: "later", lead: "start" });
+    expect(rituals({ done: 1 }, 8)).toEqual({ start: "done", close: "later", lead: null });
+    expect(rituals({ done: 1 }, 15).lead).toBe(null);
+    expect(rituals(undefined, 15).start).toBe("missed");
+    expect(rituals({ done: 1 }, 18)).toEqual({ start: "done", close: "due", lead: "close" });
+    expect(rituals({ done: 1, closed: 2 }, 21)).toEqual({ start: "done", close: "done", lead: null });
+    expect(rituals(undefined, 2)).toEqual({ start: "later", close: "later", lead: null });
+  });
+});
+describe("Day note", () => {
+  it("keeps Close the Day's section apart from what was written", () => {
+    const d = joinDayNote("Slept badly.\nCall Dad", "Intention: rest (went well)");
+    expect(d).toBe("Slept badly.\nCall Dad\n\n**How it went**\nIntention: rest (went well)");
+    expect(splitDayNote(d)).toEqual({ body: "Slept badly.\nCall Dad", how: "Intention: rest (went well)" });
+    expect(splitDayNote("Just words")).toEqual({ body: "Just words", how: "" });
+    expect(joinDayNote("", "x")).toBe("**How it went**\nx");
+    expect(joinDayNote("a", "")).toBe("a");
+    expect(splitDayNote(joinDayNote("", "x"))).toEqual({ body: "", how: "x" });
+  });
+  it("writes how the day went", () => {
+    expect(howText({ intention: "Rest", how: "good", howNote: "Nice walk" })).toBe("Intention: Rest (went well)\n\nNice walk");
+    expect(howText({})).toBe("");
+  });
+  it("finds only the new lines", () => {
+    expect(addedText("a\nb", "a\nb\nCall Dad tomorrow")).toBe("Call Dad tomorrow");
+    expect(addedText("", "x")).toBe("x");
+    expect(addedText("a", "a")).toBe("");
+  });
+});
