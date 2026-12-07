@@ -2,6 +2,14 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Fixed 2026-12-07, newest (owner: the CV "pulled out my Veracross history but seemed to make it a note… it didn't update my org
+  relationship with my title"):** since PR 179 every new document also went through full capture processing, which split a CV
+  into notes. Now a document about the owner (the AI's `aboutOwner`, or no-AI `looksLikeOwnCv`: their name near the top plus two
+  CV section words) is flagged `doc.aboutMe` and `autoProcess` reads it for Me instead (no notes, no events). A job at an
+  organization already on the record now updates that entry (title, dates, relationship: `sameOrgEntry`, `orgEntryNews` in
+  src/docAi.ts) and reads "Update Veracross: title …"; before, a finding with no new start date was dropped as already known, and
+  one with a start date made a second entry. Checked in demo mode with a stubbed AI. Ian's CV added before this keeps the note it
+  made; Update Me from This… on the CV now gives the title update.
 - **Built 2026-12-07, newest (owner: "shouldn't this new document also provide an interface to upload a doc? And does it also accept
   drag and drop?"):** + New document opens a New Document sheet (Link box, drop box with Choose a File…, where files are kept)
   instead of the bare link prompt. Files dropped anywhere on the open sheet become documents (page drops on Documents already did).

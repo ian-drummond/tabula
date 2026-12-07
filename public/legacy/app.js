@@ -871,8 +871,11 @@ async function aiDocument(it){const DD=window.tabulaDocuments,no=why=>({titled:f
   const r=DD.applyAi(it,ai);await saveItem(it);
   try{r.proposed=!!(await proposeDocTags(it,ai))}catch(e){r.proposed=false}
   /* a CV, résumé or profile of the owner: read for Me in the background; what it finds waits in Review and on Me */
-  if(ai.aboutOwner&&me){r.aboutMe=true;meFromDocAuto(it,me)}
+  if(me&&(ai.aboutOwner||DD.looksLikeOwnCv(it.text,it.detail,me.name))){r.aboutMe=true;it.doc.aboutMe=true;await saveItem(it);meFromDocAuto(it,me)}
   return r}
+/* a document about the owner (the AI said so when naming it, or it reads like their CV) */
+function docAboutMe(it){const me=S.people.find(p=>p.isSelf);if(!me||!it||it.kind!=="document"||!it.doc)return null;
+  if(!it.doc.aboutMe&&window.tabulaDocuments.looksLikeOwnCv(it.text,it.detail,me.name))it.doc.aboutMe=true;return it.doc.aboutMe?me:null}
 /* (owner, 2026-12-07: "the review process should automatically flag something like a CV or any document that applies directly to me
    and offer to make updates in the regular review process".) Read once per document; Me › Update from a Document… still runs it by hand. */
 const meDocSrc=doc=>({type:"item",id:doc.id,key:"focus:"+doc.id+":"+Date.now(),text:(cleanTitle(doc).t+"\n"+(doc.detail||"")).slice(0,14000),ctx:doc.kind+" written by or about the owner (a CV, résumé or profile): its jobs, schools, organizations, dates, places and names are the owner's, so suggest them for the owner",rank:"9"});
@@ -6828,7 +6831,9 @@ Known people (id|name):\n${people}\nKnown organizations: ${JSON.stringify(S.orgs
     if(kind==="other_name"&&([pFirst(p),pLast(p),p.name,p.preferred,...nicksOf(p),...(p.akas||[])].some(a=>String(a||"").toLowerCase()===low)))continue;
     if(kind==="preferred_name"&&(String(p.preferred||"").toLowerCase()===low||pFirst(p).toLowerCase()===low))continue;
     if(kind==="place"&&String(placeOfP(p)||"").toLowerCase()===low)continue;
-    if(kind==="person_organization"&&orgsOf(p).some(e=>String(e.name).toLowerCase()===low&&(!x.start||e.start===x.start)))continue;
+    /* an organization they already have counts only for what it adds: a title, dates (owner, 2026-12-07: a CV should "update my org
+       relationship with my title") */
+    if(kind==="person_organization"){const e=minedOrgEntry(p,{name:v,role:x.role,start:validOD(x.start),end:validOD(x.end),rel:x.relation});if(e&&!Object.keys(window.tabulaDocuments.orgEntryNews(e,{name:v,role:String(x.role||"").trim(),start:validOD(x.start),end:validOD(x.end),rel:String(x.relation||"").trim()})).length)continue}
     if(kind==="new_person"&&(engKnown(v)||isIgnored(v)))continue;
     if(kind==="new_organization"&&(orgByName(v)||(S.ign.orgs&&S.ign.orgs[ignKey(v)])))continue;
     if(kind==="tag_person"&&(!itemObj||(itemObj.people||[]).includes(p.id)||p.isSelf))continue;
@@ -6861,7 +6866,11 @@ async function applyMined(sg){
   else if(sg.kind==="preferred_name"&&p)p.preferred=sg.value;
   else if(sg.kind==="place"&&p){p.place=sg.value;const h=hhOfP(p.id);/* a household lives in one place: on their own, the household moves; otherwise they moved out */
     if(h&&(h.place||"").toLowerCase()!==sg.value.toLowerCase()){if(h.members.length<2){h.place=sg.value;await hhSave(h)}else await hhLeave(p.id)}}
-  else if(sg.kind==="person_organization"&&p){const oid=await ensureOrg(sg.value);const nm=oid?S.orgs.find(o=>o.id===oid).name:sg.value;p.orgs=p.orgs||orgsOf(p).map(e=>({...e}));p.orgs.push({id:uid("po"),org:oid||null,name:nm,rel:sg.rel||"",role:sg.role||"",start:sg.start||"",end:sg.end||"",notes:sg.notes||""});syncCurrentOrg(p);if(oid&&sg.orgType){const oo=S.orgs.find(z=>z.id===oid);if(oo&&!oo.type){oo.type=sg.orgType;upsertLocal("orgs",oo);await save("orgs",oo)}}}
+  else if(sg.kind==="person_organization"&&p){const oid=await ensureOrg(sg.value);const nm=oid?S.orgs.find(o=>o.id===oid).name:sg.value;p.orgs=p.orgs||orgsOf(p).map(e=>({...e}));
+    /* the same organization already on their record gets the title and dates, not a second entry */
+    const had=minedOrgEntry(p,{name:nm,start:sg.start},oid);
+    if(had){Object.assign(had,window.tabulaDocuments.orgEntryNews(had,{name:nm,role:sg.role,start:sg.start,end:sg.end,rel:sg.rel}));if(oid&&!had.org)had.org=oid}
+    else p.orgs.push({id:uid("po"),org:oid||null,name:nm,rel:sg.rel||"",role:sg.role||"",start:sg.start||"",end:sg.end||"",notes:sg.notes||""});syncCurrentOrg(p);if(oid&&sg.orgType){const oo=S.orgs.find(z=>z.id===oid);if(oo&&!oo.type){oo.type=sg.orgType;upsertLocal("orgs",oo);await save("orgs",oo)}}}
   else if(sg.kind==="new_person"){const x=splitName(sg.value),np={id:slug(sg.value)+"-"+Math.random().toString(36).slice(2,5),name:sg.value,first:x.first,last:x.last,area:"Unsorted",areaGuess:true,created:Date.now()};if(sg.notes)np.context=sg.notes;upsertLocal("people",np);await save("people",np);if(it){it.people=[...new Set([...(it.people||[]),np.id])];await saveItem(it)}}
   else if(sg.kind==="new_organization"){const oid=await ensureOrg(sg.value);const o=S.orgs.find(z=>z.id===oid);if(o){if(sg.notes&&!o.note)o.note=sg.notes;if(sg.orgType&&!o.type)o.type=sg.orgType;upsertLocal("orgs",o);await save("orgs",o)}}
   else if(sg.kind==="tag_person"&&it&&p){it.people=[...new Set([...(it.people||[]),p.id])];await saveItem(it)}
@@ -6869,7 +6878,11 @@ async function applyMined(sg){
   else if(sg.kind==="collection"&&it){const cid=await ensureEntity("colls",sg.value);it.colls=[...new Set([...(it.colls||[]),cid])];await saveItem(it)}
   if(p&&["other_name","preferred_name","place","person_organization","born","died"].includes(sg.kind)){upsertLocal("people",p);await save("people",p)}
   S.maint.mined=S.maint.mined.filter(x=>x.id!==sg.id);await saveMaint()}
-function mnWhat(sg){const k=sg.kind;if(k==="relationship")return mineTieText(sg);if(k==="born"||k==="died")return tnm(sg.person)+(k==="born"?" was born ":" died ")+fmtOD(sg.value);return k==="other_name"?"Other name “"+sg.value+"”":k==="preferred_name"?"Preferred name “"+sg.value+"”":k==="place"?"Lives in "+sg.value:k==="person_organization"?"Organization: "+sg.value+(sg.rel?" · "+sg.rel:"")+(sg.role?" · "+sg.role:"")+((sg.start||sg.end)?" · "+(fmtOD(sg.start)||"?")+" – "+(fmtOD(sg.end)||"present"):""):k==="new_person"?"New person: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="new_organization"?"New organization: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="link_item"?"Link to “"+(S.items.find(x=>x.id===sg.value)?shortOf(S.items.find(x=>x.id===sg.value)).slice(0,50):"another item")+"”":k==="tag_person"?"Tag "+(S.people.find(x=>x.id===sg.person)?dispName(S.people.find(x=>x.id===sg.person)):"a person")+" on this":"Add to collection “"+sg.value+"”"}
+const minedOrgEntry=(p,f,oid)=>window.tabulaDocuments.sameOrgEntry(p.orgs||orgsOf(p),f,oid||(orgByName(f.name)||{}).id);
+function mnWhat(sg){const k=sg.kind;
+  if(k==="person_organization"){const p=S.people.find(x=>x.id===sg.person),e=p&&minedOrgEntry(p,{name:sg.value,start:sg.start});
+    if(e){const nw=window.tabulaDocuments.orgEntryNews(e,{name:sg.value,role:sg.role,start:sg.start,end:sg.end,rel:sg.rel});
+      return"Update "+(e.name||sg.value)+": "+[nw.role?"title "+nw.role:"",nw.rel?nw.rel:"",(nw.start||nw.end)?(fmtOD(nw.start||e.start)||"?")+" – "+(fmtOD(nw.end||e.end)||"present"):""].filter(Boolean).join(" · ")}}if(k==="relationship")return mineTieText(sg);if(k==="born"||k==="died")return tnm(sg.person)+(k==="born"?" was born ":" died ")+fmtOD(sg.value);return k==="other_name"?"Other name “"+sg.value+"”":k==="preferred_name"?"Preferred name “"+sg.value+"”":k==="place"?"Lives in "+sg.value:k==="person_organization"?"Organization: "+sg.value+(sg.rel?" · "+sg.rel:"")+(sg.role?" · "+sg.role:"")+((sg.start||sg.end)?" · "+(fmtOD(sg.start)||"?")+" – "+(fmtOD(sg.end)||"present"):""):k==="new_person"?"New person: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="new_organization"?"New organization: "+sg.value+(sg.notes?" ("+sg.notes+")":""):k==="link_item"?"Link to “"+(S.items.find(x=>x.id===sg.value)?shortOf(S.items.find(x=>x.id===sg.value)).slice(0,50):"another item")+"”":k==="tag_person"?"Tag "+(S.people.find(x=>x.id===sg.person)?dispName(S.people.find(x=>x.id===sg.person)):"a person")+" on this":"Add to collection “"+sg.value+"”"}
 function mnRow(sg){
   const srcItem=sg.srcType==="item"?S.items.find(i=>i.id===sg.srcId):null;
   const from=srcItem?({task:"a task",note:"a note",event:"an event",document:"a document"})[srcItem.kind]+" “"+shortOf(srcItem).slice(0,40)+"”":sg.srcType==="person"?"a person record":sg.srcType==="org"?"an organization record":sg.srcType==="cap"?"a capture":"a collection record";
@@ -7628,6 +7641,10 @@ const noteCap=n=>(S.caps||[]).find(k=>k.noteId===n.id);
    The same full processing as a capture, with no card: what it finds waits in the Inbox. bg = the background re-read (silent, and
    only the first PX.DEEP_CHARS of a long document). Returns whether it was read. */
 async function autoProcess(it,o){o=o||{};if(!S.sample||!it||!String(it.detail||"").trim())return false;
+  /* a CV or profile of the owner is read for Me, not split into notes and events (owner, 2026-12-07: the CV "pulled out my
+     Veracross history but seemed to make it a note… it didn't update my org relationship with my title") */
+  const me=docAboutMe(it);
+  if(me){if(!it.doc.meRead)await meFromDocAuto(it,me);it.proc=PX.stamp(it);await saveItem(it);return true}
   let cap=noteCap(it)||(S.caps||[]).find(k=>capNoteOf(k)===it);
   if(!cap)cap=await saveCapture(it.detail||it.text,{type:"journal",src:{name:it.kind==="document"?"Document":"Capture",loc:(it.src&&it.src.loc)||""},day:it.date||today(),extra:{noteId:it.id,title:it.text}});
   if(!cap)return false;
