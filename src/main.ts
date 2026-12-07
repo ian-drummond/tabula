@@ -21,6 +21,7 @@ import * as eventTime from "./eventTime";
 import * as basics from "./basics";
 import * as roughDates from "./roughDates";
 import * as visual from "./visual";
+import * as kinds from "./kinds";
 import * as about from "./about";
 import * as sourceNotes from "./sourceNotes";
 import * as when from "./when";
@@ -82,6 +83,8 @@ import { installCombos } from "./combo";
 (window as unknown as { tabulaRough: unknown }).tabulaRough = roughDates;
 // the desktop's icons, kind tiles, source icons and Inbox layouts (src/visual.ts, `VZ` in app.js)
 (window as unknown as { tabulaVisual: unknown }).tabulaVisual = visual;
+// types and kinds: an Event is a Meeting, a Call, a Trip…; a Note is a Day note or a Source (src/kinds.ts, `KN` in app.js)
+(window as unknown as { tabulaKinds: unknown }).tabulaKinds = kinds;
 (window as unknown as { tabulaAbout: unknown }).tabulaAbout = about;
 // source notes: Day notes, long reflections across spheres, source documents (src/sourceNotes.ts)
 (window as unknown as { tabulaSources: unknown }).tabulaSources = sourceNotes;

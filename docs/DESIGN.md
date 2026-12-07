@@ -48,6 +48,14 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
     - **Kind tiles**: a rounded tile tinted 13% in the kind's colour with the kind's icon in that colour (task check circle, event
       calendar, meeting two people, note page, document paper clip, person, organization). The only place kind colours appear.
       The phone keeps its emoji tiles (the markup carries both; CSS picks).
+    - **Types and kinds** (owner, 2026-12-07: "a single 'event' type with subtypes… standardize how those are built";
+      `src/kinds.ts`). Every record has a fixed type and may have one kind from that type's short list; nobody invents types. An
+      event is an Event, Meeting, Call, Appointment, Trip, Gathering, Milestone or Visitor; a note is a Note, Day note or Source
+      note; an organization's Type box offers its kinds. A kind swaps its own emoji and icon into the type's tile (the tint stays
+      the type's), names the page ("Trip"), and is picked the same way everywhere: a chip first in the item's chip strip opens the
+      kind menu, and Details shows a Kind row (one segmented row in edit mode). A guessed kind says "(guess)" or "guessed" until a
+      tap confirms it; a plain Event is never shown as a guess. A kind may add fields: a Meeting or a Call has the transcript and
+      summary, other events don't show that section. The Events page filters and groups by Kind, and lists' rules have a Kind field.
     - **Field chips**: icon and value on a grey capsule with a hairline: due (calendar), time (clock), duration (hourglass),
       list (arrow, clock, cloud), reminder (bell), sphere (its dot), people (avatar), tag (tag). The accent fill only for today, a
       light red for late, a dashed outline when missing, "(guess)" in grey for an AI guess. A chip that can change opens that one

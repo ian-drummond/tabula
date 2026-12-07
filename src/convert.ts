@@ -17,7 +17,7 @@ export type ItemKind = "task" | "note" | "event" | "document";
 export const KINDS: ItemKind[] = ["task", "note", "event", "document"];
 export const KIND_FIELDS: Record<ItemKind, string[]> = {
   task: ["status", "list", "due", "start", "recur", "doneAt", "droppedOn", "history", "monthly", "dueKind", "minutes", "waitingOn", "listAuto"],
-  event: ["time", "end", "sub", "etype", "etypeAuto", "etypeAI", "main", "mainGuess", "mainNo", "shortTitle"],
+  event: ["time", "end", "sub", "subAuto", "subAI", "etype", "etypeAuto", "etypeAI", "main", "mainGuess", "mainNo", "shortTitle"],
   note: ["journal"],
   document: ["doc"], // the link and where its text came from (src/documents.ts)
 };
