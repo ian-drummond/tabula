@@ -626,6 +626,7 @@ function expHtml(it,o){
     const titleR=o.panel?"":`<div class="xtr"><div class="xtitle xtitle-r" data-act="xedit" data-id="${id}" data-focus="text" role="button" tabindex="0" title="Click to edit the title">${esc(it.text)||quiet("Untitled")}</div></div>`;
     return`<div class="exp xread${o.insp?" in-insp":""}${o.panel?" in-panel":""}" data-xid="${id}">
    ${titleR?`<div class="xhead">${titleR}</div>`:""}
+   ${o.panel?"":recSugHtml(it,"item")}
    ${notesH}
    ${o.panel?"":meetH}
    ${card("When",whenR)}
@@ -3476,7 +3477,7 @@ const orgLink=p=>p.company?(p.org&&S.orgs.some(o=>o.id===p.org)?`<a class="tl" d
 function pageOrg(){
   const o=S.orgs.find(x=>x.id===S.arg);if(!o)return`<p>Organization not found. <a href="#people">Back to people</a></p>`;
   const ppl=S.people.filter(p=>p.org===o.id||(p.orgs||[]).some(e=>e.org===o.id)).sort((a,b)=>lastName(a).localeCompare(lastName(b)));const ent=p=>(p.orgs||[]).find(e=>e.org===o.id)||{};
-  const head=edOn()?edForm(o)+`<div class="edrel"></div>`:`<div class="row" style="align-items:center"><b class="t-head" >${esc(o.name)}</b>${o.type?`<span class="chip">${esc(o.type)}</span>`:""}<span class="sp"></span><button data-act="editent">Edit</button></div>${o.note?`<div class="panel mkd">${inlineImgs(mdRender(null,o.note),1)}</div>`:""}`;
+  const head=edOn()?edForm(o)+`<div class="edrel"></div>`:`<div class="row" style="align-items:center"><b class="t-head" >${esc(o.name)}</b>${o.type?`<span class="chip">${esc(o.type)}</span>`:""}<span class="sp"></span><button data-act="editent">Edit</button></div>${recSugHtml(o,"org")}${o.note?`<div class="panel mkd">${inlineImgs(mdRender(null,o.note),1)}</div>`:""}`;
   return head+`<p class="mute">${ppl.length} ${ppl.length===1?"person":"people"}</p><div class="row" style="align-items:center;gap:var(--s2);margin-bottom:var(--s3)"><span class="mute">Tags</span>${personTagsRow(o,"orgs")}</div>`+ppl.map(p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b><div class="mute">${esc([ent(p).rel,ent(p).role||p.role,orgRange(ent(p))||(p.org===o.id?"current":"")].filter(Boolean).join(" · "))}</div></div></div>`).join("")+(()=>{const ids=new Set(ppl.map(x=>x.id)),its=V().filter(i=>(i.people||[]).some(id=>ids.has(id)));return its.length?`<h2 class="t-body" style="margin-top:16px">Related items <span class="c">${its.length}</span></h2><p class="mute dsm">Items that tag anyone who has been here.</p>`+((S.lensPg=S.lensPg||{})["org"+o.id]={kind:"org",id:o.id,name:o.name,attrs:{type:[o.type].filter(Boolean)}},itemsView(its,"org"+o.id,"")):""})()}
 function ctxSuggest(p){const b=[];if(p.company&&(p.area==="Veracross"||/veracross/i.test(p.company)))b.push("Works with me at "+p.company+(p.role?" ("+p.role+")":""));else if(p.company)b.push("Connected through "+p.company+(p.role?" ("+p.role+")":""));
   else if(p.area==="Gordon College")b.push("Gordon College");else if(p.area==="Asbury Grove")b.push("Asbury Grove neighbor or community");else if(p.area==="Church")b.push("From church");return b[0]||""}
@@ -3633,6 +3634,76 @@ async function applyTieSug(s,v){
   else if(s.kind==="moveOut"){const who=v==="b"?s.b:s.a;await hhLeave(who);msg=tfirst(who)+" moved out. Add where they live now with Edit on their page."}
   else if(s.kind==="end"){await applyResolved({op:"end",id:s.tieId,end:s.end,endWhy:s.endWhy});msg="Marked as "+(s.endWhy||"ended")+"."}
   toastUndo(msg,()=>relRestore(snap));render();return true}
+/* ---------- the Suggested box on a task, event, note, document or person (src/recSuggest.ts) ----------
+   What already waits elsewhere about this record (Inbox proposals aimed at it, review sweep rows about it) plus the record's own
+   rules (RS.ownRules: loose ends, people named but not linked, photos taken during an event, a recent event with nothing written).
+   Answering here answers it there: the same proposal, or the same sweep key (Not Right → S.maint.ign, Not Now → S.maint.skip). */
+const RS=window.tabulaRecSuggest;
+const RS_PROPS=["upd","docTags","moveEv","migrate","collAdd"];
+function recPropText(p){if(p.kind==="upd")return updText(p);
+  if(p.kind==="docTags")return"Add "+[...(p.tagPeople||[]),...(p.tagColls||[]),p.item&&p.item.sphere&&p.item.sphere!==p.sphereFrom?sphName(p.item.sphere):""].filter(Boolean).join(", ")+"?";
+  if(p.kind==="moveEv")return p.cancel?"Cancelled?":"Moved to "+shortDate(p.newDate||p.date)+(p.newTime?" at "+p.newTime:"")+"?";
+  if(p.kind==="migrate")return"Move to "+shortDate(p.date)+"?";
+  return"Add to “"+(p.collName||"a collection")+"”?"}
+function recSugs(rec,type){
+  if(!S.ready||!RS||!rec||(rec.sensitive&&!S.reveal[rec.id]))return[];const id=rec.id,go=type==="item"?["item:"+id,"event:"+id]:[type+":"+id],L=[],R={};
+  /* on the record itself, its own quoted name reads as "it" */
+  const own=type==="item"?shortOf(rec):type==="person"?dispName(rec):rec.name||"",itSelf=t=>String(t).split("“"+own+"”").join("it").replace(/^./,c=>c.toUpperCase());
+  (S.props||[]).filter(p=>p.status==="pending"&&p.targetId===id&&RS_PROPS.includes(p.kind)).forEach(p=>{const key="pr|"+p.id;
+    L.push({key,source:"prop",title:itSelf(recPropText(p)),why:[p.reason||"",p.quote?"“"+String(p.quote).slice(0,90)+"”":"","waiting in the Inbox"].filter(Boolean).join(" · "),acts:[{id:"yes",label:p.kind==="upd"?"Update It":p.kind==="docTags"?"Add":"Yes",primary:true}],no:"never",noLabel:p.kind==="docTags"?"Not These":"Not Right"});
+    R[key]={yes:()=>acceptProp(p.id),no:()=>rejectProp(p.id,true)}});
+  if(type==="item"&&!rec.archivedAt){const it=rec,isEv=it.kind==="event";
+    const ppl=findPeople(safeTitle(it)+"\n"+String(it.detail||"")).map(pid=>S.people.find(p=>p.id===pid)).filter(p=>p&&!p.isSelf&&!p.ignored&&!mIgn("rs|nl|"+it.id+"|"+p.id)).map(p=>({id:p.id,name:dispName(p)}));
+    const ct=isEv?cleanTitle(it):null,sp=String((ct&&ct.time)||it.time||"").split(/\s*[–-]\s*/);
+    const free=isEv?(S.imgs||[]).filter(m=>!m.parent&&!(m.links||[]).length&&m.taken).map(m=>({id:m.id,taken:String(m.taken)})):[];
+    const sameDay=isEv?V().filter(e=>e.kind==="event"&&e.id!==it.id&&e.date===it.date).length:0;
+    RS.ownRules({it:{id:it.id,kind:it.kind||"task",text:it.text||"",detail:it.detail||"",date:it.date||"",time:sp[0]||"",endTime:sp[1]||"",status:it.status||"open",list:it.kind==="task"?listOf(it):"",dueDay:it.kind==="task"&&it.due?tday(it):"",moved:it.kind==="task"?carriedN(it)-(it.carryAck||0):0,people:it.people||[],summary:it.summary||"",transcript:it.transcript||""},today:today(),named:ppl,photos:free,sameDayEvents:sameDay})
+      .forEach(s=>{L.push(s);R[s.key]={act:(v,txt)=>recRule(it,s,v,txt)}})}
+  /* every review sweep's rows about this record; a task's own loose-end rule stands in for the "Slipped" move */
+  const loose=L.some(s=>s.key==="rs|loose|"+id),mm=maintRun();
+  Object.keys(mm).forEach(k=>((mm[k]&&mm[k].rows)||[]).forEach(r=>{if(!r||!r.key||!(r.acts||[]).length||!(go.includes(r.go)||(type==="item"&&r.itemId===id)))return;if(loose&&r.key.startsWith("sf|"))return;if(type==="person"&&k==="rl")return;/* the person page shows those under Family */
+    const w=RS.sweepWords(r.title,r.sub,own,(MAINT[k]&&MAINT[k].title)||"Review");
+    L.push({key:r.key,source:"sweep",title:itSelf(w.title),why:w.why,acts:r.acts.slice(0,3).map((a,n)=>({id:a.id,label:a.label,primary:n===0})),no:"never",noLabel:r.dl||"Not Right",input:r.input||""});
+    R[r.key]={sweep:r,k}}));
+  S._rsRun=Object.assign(S._rsRun||{},R);
+  return RS.pick(L,k=>mIgn(k))}
+/* what a rule's button does; each change has Undo */
+async function recRule(it,s,v,txt){
+  if(s.key.startsWith("rs|loose|"))return wrApply(it,v);
+  if(v==="people"){const before=(it.people||[]).slice(),ids=(s.ids||[]).filter(x=>!before.includes(x));it.people=[...before,...ids];await saveItem(it);
+    toastUndo("Added "+ids.map(pname).join(", ")+".",async()=>{it.people=before;await saveItem(it);render()});return}
+  if(v==="photos"){const ms=(s.ids||[]).map(x=>(S.imgs||[]).find(m=>m.id===x)).filter(m=>m&&!m.parent);if(!ms.length)return;
+    if(imgsOf(it.id).length+ms.length>MAXIMG){toast("Limit is "+MAXIMG+" images per item");return false}
+    const snap=ms.map(m=>({m,place:m.place}));for(const m of ms){m.parent=it.id;delete m.place;upsertLocal("imgs",m);await save("imgs",m)}
+    const th=!it.thumb;if(th){it.thumb=ms[0].id;await saveItem(it)}
+    toastUndo("Attached "+ms.length+" photo"+(ms.length===1?"":"s")+".",async()=>{for(const x of snap){x.m.parent="";if(x.place)x.m.place=x.place;upsertLocal("imgs",x.m);await save("imgs",x.m)}if(th){delete it.thumb;await saveItem(it)}render()});return}
+  if(v==="write"){if(!String(txt||"").trim())return false;const before=it.detail||"";it.detail=(before?before+"\n\n":"")+txt;await saveItem(it);toastUndo("Saved to the event's notes.",async()=>{it.detail=before;await saveItem(it);render()});return}
+  return false}
+/* someone taken off an item is never suggested back onto it by the "named in it" rule */
+async function recNoLink(itemId,pids){if(!(pids||[]).length)return;pids.forEach(pid=>{S.maint.ign["rs|nl|"+itemId+"|"+pid]=Date.now()});await saveMaint()}
+/* answer one suggestion: v is a button id, "later" (Not Now, 30 days) or "never" (Not Right). Returns false when it didn't happen.
+   recSugs must have run for the record first (it fills S._rsRun); the box's buttons and the assistant both come through here */
+async function recSugAnswer(key,v,txt){const r=(S._rsRun||{})[key];if(!r)return false;txt=String(txt||"").trim();
+  const tgt=r.sweep&&r.sweep.itemId?itemById(r.sweep.itemId):r.sweep&&/^(item|event):/.test(r.sweep.go||"")?itemById(r.sweep.go.split(":")[1]):null,had=tgt?(tgt.people||[]).slice():[];
+  if(v==="later"||v==="never"){if(r.no)await r.no();else{if(v==="later")(S.maint.skip=S.maint.skip||{})[key]=Date.now()+30*864e5;else S.maint.ign[key]=Date.now();
+      if(r.sweep&&r.sweep.no)await r.sweep.no(txt);if(r.k)sweepStat(r.k,"dismissed");await saveMaint()}
+    S._mm=null;return true}
+  let ok;
+  if(r.yes)ok=await r.yes();else if(r.act)ok=await r.act(v,txt);else if(r.sweep){const a=r.sweep.acts.find(x=>x.id===v);if(!a)return false;ok=await a.run(txt);if(ok!==false&&r.k)sweepStat(r.k,"acted")}
+  if(ok===false)return false;
+  if(tgt)await recNoLink(tgt.id,had.filter(x=>!(tgt.people||[]).includes(x)));
+  S._mm=null;return true}
+async function recSugDo(key,v,el){if(!(S._rsRun||{})[key]){render();return}
+  const row=el.closest(".rsg-r"),inp=row&&row.querySelector("input"),txt=inp?inp.value.trim():"";
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+  if(inp&&!txt&&v==="write"){inp.focus();return}
+  el.disabled=true;let ok=false;
+  try{ok=await recSugAnswer(key,v,txt)}catch(e){toast("That didn't work: "+(e&&e.message||e))}
+  if(!ok){el.disabled=false;return}
+  render()}
+function recSugHtml(rec,type){let L=[];try{L=recSugs(rec,type)}catch(e){console.warn("suggestions",e);return""}if(!L.length)return"";
+  const all=!!(S.rsAll&&S.rsAll[rec.id]),sh=all?L:L.slice(0,3),k=esc;
+  return`<div class="rsg" role="region" aria-label="Suggested"><div class="rsg-h"><span>Suggested</span><span class="sp"></span>${L.length>3?`<button type="button" class="lnk" data-act="rsgmore" data-id="${k(rec.id)}">${all?"Fewer":(L.length-3)+" More"}</button>`:""}</div>${sh.map(s=>`<div class="rsg-r"><div class="rsg-t">${k(s.title)}</div>${s.why?`<div class="rsg-w">${k(s.why)}</div>`:""}${s.key.startsWith("rs|ph|")?`<div class="rsg-im">${(s.ids||[]).slice(0,6).map(x=>(S.imgs||[]).find(m=>m.id===x)).filter(Boolean).map(m=>`<img src="${k(imgSrc(m))}" alt="${k(m.desc||"Photo")}" data-act="imgview" data-iid="${k(m.id)}" draggable="false">`).join("")}</div>`:""}<div class="rsg-a">${s.input?`<input type="text" placeholder="${k(s.input)}" aria-label="${k(s.input)}">`:""}${s.acts.map(a=>`<button type="button"${a.primary?' class="pri"':""} data-act="rsug" data-k="${k(s.key)}" data-v="${k(a.id)}">${k(a.label)}</button>`).join("")}<button type="button" class="lnk" data-act="rsug" data-k="${k(s.key)}" data-v="${s.no}">${k(s.noLabel||(s.no==="later"?"Not Now":"Not Right"))}</button></div></div>`).join("")}</div>`}
 async function tieSugById(key,v){const s=tieSugs().find(x=>x.key===key);if(!s){render();return}if(v==="no"){S.maint.ign[key]=Date.now();await saveMaint();render();return}await applyTieSug(s,v)}
 /* the person page: their family and other relationships, grouped by what each person is to them, then suggestions */
 const ROLE_PL={Child:"Children",Parent:"Parents",Sibling:"Siblings",Grandchild:"Grandchildren",Grandparent:"Grandparents",Relative:"Relatives",Friend:"Friends",Colleague:"Colleagues",Neighbor:"Neighbors"};
@@ -4340,7 +4411,7 @@ function personList(){
 }
 function personHead(x){
   const fl=[["How I know them",x.context],["Type",ptList(x).join(", ")],["Relationship",relList(x).join(", ")],["Family",{immediate:"Immediate family",extended:"Extended family"}[TI.familyTiers(S.people,tiesAll(),today()).get(x.id)]||""],[x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,"")],["Key dates",(x.dates||[]).filter(r=>KD.isKeyOD(r.date)).map(r=>`<div>${esc(r.label||"Key date")} <span class="mute">${esc(KD.fmtKey(r.date))}</span></div>`).join("")],["Biography",x.bio&&x.bio.length>280&&!(S.bioOpen||{})[x.id]?x.bio.slice(0,260).replace(/\s+\S*$/,"")+"…":x.bio],["Organizations",orgHist(x)],["Lives in",personHome(x)],["Address",hhOfP(x.id)?"":x.address],["Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:""],["Phone",x.phone]];
-  return`<div class="row" style="align-items:center"><span data-act="cropphoto" data-id="${esc(x.id)}" title="Click to crop or zoom" style="cursor:pointer">${pav(x,1)}</span><div style="flex:1"><b class="t-head" >${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div></div><button data-act="editent">Edit</button></div>
+  return`<div class="row" style="align-items:center"><span data-act="cropphoto" data-id="${esc(x.id)}" title="Click to crop or zoom" style="cursor:pointer">${pav(x,1)}</span><div style="flex:1"><b class="t-head" >${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div></div><button data-act="editent">Edit</button></div>${recSugHtml(x,"person")}
   <div class="panel"><div class="pf">${fl.filter(f=>f[1]).map(([l,v])=>`<span class="mute">${l}</span><span${l==="Biography"?' class="pbio"':""}>${l==="Email"||l==="Organizations"||l==="Lives in"||l==="Key dates"?v:esc(v)}${l==="Biography"&&x.bio.length>280?` <button class="lnk" data-act="biomore" data-id="${esc(x.id)}">${(S.bioOpen||{})[x.id]?"Less":"More"}</button>`:""}</span>`).join("")}${(x.links||[]).length?`<span class="mute">Links</span><span>${x.links.map(l=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(linkLabel(l))}</a>`).join(" · ")}</span>`:""}${(x.akas||[]).length?`<span class="mute">Also appears as</span><span>${esc(x.akas.join(", "))}</span>`:""}<span class="mute">Tags</span><span>${personTagsRow(x)}</span></div></div>`+personFamily(x);
 }
 function pageEntity(kind){
@@ -4887,7 +4958,7 @@ function docPage(x){
     <button class="tbtn ${S.pp?"on":""}" data-act="pp" aria-pressed="${!!S.pp}" title="Show every property (⌘I)">Details</button>${itemMenu(x)}</div>
    <div class="exp doc-exp" data-xid="${id}">
     <div class="doc-h">${chk}<textarea class="xtitle doc-t" data-f="text" rows="1" aria-label="Title">${esc(x.text)}</textarea></div>
-    <div class="toks">${docTokens(x)}</div>${docNote(x)}
+    <div class="toks">${docTokens(x)}</div>${docNote(x)}${recSugHtml(x,"item")}
     <div class="doc-body">${keyHero(x)}${noteEditor(x)}<div class="doc-imgs">${imagesRow(x)}</div></div>
     ${k==="event"?expHtml(x,{meetOnly:1}):""}
    </div>
@@ -5363,7 +5434,7 @@ document.addEventListener("click",async e=>{
     case"resync":resyncFromNote(el.dataset.id||id);break;
     case"procnote":processNote(el.dataset.id||id);break;
     case"unlink2":{const cur=S.items.find(i=>i.id===S.arg);if(cur&&it&&it.id!==cur.id&&await ask("Unlink “"+shortOf(it).slice(0,50)+"” from “"+shortOf(cur).slice(0,50)+"”? Both stay; only the link is removed.","Unlink")){for(const[a,b]of[[cur,it],[it,cur]]){a.events=(a.events||[]).filter(y=>y!==b.id);a.related=(a.related||[]).filter(y=>y!==b.id);await saveItem(a)}toast("Unlinked.")}break}
-    case"rment":if(it){const e=el.dataset.ent,x=el.dataset.eid;if(e==="link")it.links=(it.links||[]).filter((_,n)=>n!==+x);else{const f=e==="person"?"people":e==="event"?"events":e==="rel"?"related":"colls";it[f]=(it[f]||[]).filter(y=>y!==x)}await saveItem(it)}break;
+    case"rment":if(it){const e=el.dataset.ent,x=el.dataset.eid;if(e==="person")await recNoLink(it.id,[x]);if(e==="link")it.links=(it.links||[]).filter((_,n)=>n!==+x);else{const f=e==="person"?"people":e==="event"?"events":e==="rel"?"related":"colls";it[f]=(it[f]||[]).filter(y=>y!==x)}await saveItem(it)}break;
     case"ptfilt":S.pf=S.pf||{};S.pf.ptype=el.dataset.v;paintContent();break;
     case"ptog":el.classList.toggle("on");break;
     case"pdir":S.pf=S.pf||{};S.pf.dir=S.pf.dir<0?1:-1;paintContent();break;
@@ -5408,6 +5479,8 @@ document.addEventListener("click",async e=>{
     case"edkdadd":edSync();(S.ed.d.dates=S.ed.d.dates||[]).push({id:"",label:"",date:""});paintContent();{const r=[...document.querySelectorAll("#edform .edkd")].pop();if(r)r.querySelector("input").focus()}break;
     case"edkdrm":edSync();S.ed.d.dates.splice(+el.dataset.i,1);paintContent();break;
     case"tiesug":await tieSugById(el.dataset.k,el.dataset.v);break;
+    case"rsug":await recSugDo(el.dataset.k,el.dataset.v,el);break;
+    case"rsgmore":S.rsAll=S.rsAll||{};S.rsAll[el.dataset.id]=!S.rsAll[el.dataset.id];render();break;
     case"odp":odToggle(el.closest(".odp"));break;
     case"odpy":odPart(el.closest(".odp"),(y,m,d)=>[y+(+el.dataset.d),m,d],true);break;
     case"odpny":{const w=el.closest(".odp"),[,m,d]=odParts(w.querySelector("input[type=hidden]").value);odSet(w,"--"+(m?String(m).padStart(2,"0")+(d?"-"+String(d).padStart(2,"0"):""):""));break}
@@ -8153,6 +8226,7 @@ document.addEventListener("click",e=>{
 })();
 /* the app's functions, for the assistant's commands (src/commands.ts) */
 window.tabulaBridge={S,V:()=>V(),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
+  recSugs:(type,rec)=>recSugs(rec,type),recSugDo:(key,v,txt)=>recSugAnswer(key,v,txt),
   saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,imgInh,imgLinks,
   get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,lensOpen,lensFields,
   pinMany,pinOf,findMore,summarizeMeeting,attachTranscript,listNames:()=>Object.fromEntries(Object.entries(LISTS).map(([k,v])=>[k,v.title])),

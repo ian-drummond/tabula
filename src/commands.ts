@@ -113,6 +113,8 @@ function tieMatch(app: Bridge, a: any, any = false): any[] {
   return (app.S.ties || []).filter((t: any) => ((t.a === a.person_id && t.b === a.other_id) || (t.a === a.other_id && t.b === a.person_id)) && (shape ? t.type === shape.type && (t.type !== "parent" && t.type !== "grandparent" || t.a === shape.a) : any));
 }
 const needOrg = (app: Bridge, id: string) => { const o = (app.S.orgs || []).find((x: any) => x.id === id); if (!o) throw new Error("No organization with id " + id); return o; };
+/* the record a Suggested box sits on: an item, a person or an organization */
+const recOf = (app: Bridge, kind: string, id: string) => (kind === "person" ? needPerson(app, id) : kind === "org" ? needOrg(app, id) : needItem(app, id));
 /* the person or organization a tag command is about, and where it is stored */
 const contactOf = (app: Bridge, a: any): [string, any] => (a.org_id ? ["orgs", needOrg(app, a.org_id)] : a.person_id ? ["people", needPerson(app, a.person_id)] : (() => { throw new Error("Give person_id or org_id"); })());
 const contactTouches = (a: any): [string, string][] => (a.org_id ? [["orgs", a.org_id]] : a.person_id ? [["people", a.person_id]] : []);
@@ -978,6 +980,42 @@ export const COMMANDS: Command[] = [
       await app.findMore(k, obj.id);
       const n = new Set((S._focus || []).map((x: any) => x.id)).size, title = obj.name || String(obj.text || "").slice(0, 60);
       return { summary: n ? (n === 1 ? "1 suggestion" : n + " suggestions") + " for " + title + (n === 1 ? " is" : " are") + " on the Find More sheet" : "Nothing new found for " + title };
+    },
+  },
+  /* ---------- the Suggested box on a record (src/recSuggest.ts) ---------- */
+  {
+    id: "get_suggestions", title: "Read the suggestions waiting on a record", kind: "read",
+    description: "What the Suggested box at the top of a task, event, note, document, person or organization offers: updates read from notes, moves, people to add, photos to attach, review items. Each has a key and the choices it takes.",
+    input: { type: "object", properties: { kind: str("What it is.", { enum: ["item", "person", "org"] }), id: str("Its id.") }, required: ["kind", "id"] },
+    async run(a, app) {
+      const rec = recOf(app, a.kind, a.id);
+      if (!app.recSugs) throw new Error("Suggestions aren't available here");
+      const L = app.recSugs(a.kind, rec) as { key: string; title: string; why: string; acts: { id: string; label: string }[]; no: string; input?: string }[];
+      const name = rec.name || label(rec);
+      return { summary: L.length ? L.length + (L.length === 1 ? " suggestion" : " suggestions") + " on " + name : "No suggestions on " + name,
+        data: L.map((s) => ({ key: s.key, suggestion: s.title, why: s.why || undefined, choices: [...s.acts.map((x) => x.id + " (" + x.label + ")"), s.no === "later" ? "later (Not Now, 30 days)" : "never (Not Right, for good)"], needs_text: s.input || undefined })) };
+    },
+  },
+  {
+    id: "answer_suggestion", title: "Answer a suggestion on a record", kind: "change",
+    description: "Take or turn down one suggestion from get_suggestions: choice is one of its button ids, \"later\" (hide 30 days) or \"never\" (never again). A choice that needs text (How did it go?) takes it in text.",
+    input: { type: "object", properties: { kind: str("What the record is.", { enum: ["item", "person", "org"] }), id: str("The record's id."), key: str("The suggestion's key."), choice: str("A choice id, later or never."), text: str("Text, when the suggestion asks for it.") }, required: ["kind", "id", "key", "choice"] },
+    touches: (a) => {
+      const col = a.kind === "person" ? "people" : a.kind === "org" ? "orgs" : "items", t: [string, string][] = [[col, a.id]];
+      const k = String(a.key || "");
+      if (k.startsWith("rs|ph|")) k.split("|")[3]?.split(",").filter(Boolean).forEach((x) => t.push(["imgs", x]));
+      if (k.startsWith("pr|")) t.push(["props", k.slice(3)]);
+      return t;
+    },
+    async run(a, app) {
+      const rec = recOf(app, a.kind, a.id);
+      if (!app.recSugs || !app.recSugDo) throw new Error("Suggestions aren't available here");
+      const s = (app.recSugs(a.kind, rec) as { key: string; title: string }[]).find((x) => x.key === a.key);
+      if (!s) throw new Error("No suggestion with that key on " + (rec.name || label(rec)) + " (it may be answered already)");
+      const ok = await app.recSugDo(a.key, a.choice, a.text || "");
+      if (!ok) throw new Error("That choice didn't apply to “" + s.title + "”");
+      app.render?.();
+      return { summary: (a.choice === "later" ? "Hid for 30 days: " : a.choice === "never" ? "Won't suggest again: " : "Done: ") + s.title };
     },
   },
   {
