@@ -130,7 +130,7 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   the document carries or the owner dismissed, and what is left becomes one Inbox proposal (`kind: "docTags"`, `proposeDocTags`).
 - Every item has a short descriptive title (`text`, at most 60 characters) and its full wording in `detail`. Anything that makes
   items from text (AI prompts, quick add, imports) follows that; the local rule and fallback are `needsTitle`, `localTitle` and
-  `splitTitle` in `src/titles.ts` (`window.tabulaTitles`, `TT` in `app.js`). Never cut a long title without moving the full text to the body.
+  `splitTitle` in `src/titles.ts` (`window.tabulaTitles`, `TT` in `app.js`). Never cut a long title without moving the full text to the body. A title the owner typed is marked `titleBy: "you"` and no sweep or AI may replace it; the note title sweep keeps what it replaced in `retitled` so it can be undone.
 - Capture from outside the app arrives three ways, all as captures: the `capture-in` function (iPhone Shortcut, token), mail to the
   owner's Gmail plus address (`pullForwarded`), and `/?capture` links (manifest shortcut and share target, `launchCapture`). Parsing
   lives in `src/inbound.ts` (`window.tabulaInbound`). iPhone has no long-press menu or Share sheet for Home Screen web apps; don't
@@ -212,7 +212,7 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   `body` or a wrapper its own scroll box, and never turn off overscroll (it kills pull to refresh).
 - The Timeline layout decides what goes on the rail and its order only in `src/timeline.ts` (`window.tabulaTimeline`, `TLN` in
   `app.js`); `tlBody` in `app.js` only draws it.
-- Every list page (Tasks, Events, Collections, Captures, and any new one) uses the shared `.ctlp` panel: Show (the standard views, with counts), Filter (search and pills), View (group, sort, reverse), and standard `.it` rows. No card rows or one-off list styles for a list page.
+- Every list page (Tasks, Events, Collections, Captures, and any new one) uses the shared `.ctlp` panel: Show (the standard views, with counts), Filter (search and pills), View (group, sort, reverse), and standard `.it` rows. No card rows or one-off list styles for a list page; a gallery is a Cards layout chosen in View (People, Notes, Documents). What Notes and Documents offer in View and Filter, a note's preview line, a document's type, and the note title sweep live in `src/library.ts` (`window.tabulaLibrary`, `LB` in `app.js`; `libView` draws); a new layout there needs a name the quick view switch knows.
 - Anything shown only on hover (a row's hover bar, a × or ▾ that fades in) goes inside `@media (hover:hover)`, and a hover card is
   started only by a mouse pointer. On iPhone a tap that reveals something counts as a hover, and Safari waits for a second tap before
   it clicks; a `(hover:none)` rule after it does not help, because the `:hover` selector is more specific.

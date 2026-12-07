@@ -2,6 +2,16 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: Notes "view options make no sense… notes don't seem to have titles… sweep them all and break
+  out titles… just a big block of text"; Documents "boring, just lists"):** Notes and Documents pages redesigned (`src/library.ts`,
+  `libView` in `app.js`). Each page's View has one layout row (Notes List · Cards · Timeline; Documents Cards · List · Table, ready
+  for the quick view switch from PR 172) and only groupings, sorts and filter pills that fit. Notes list by month with a grey
+  preview line; note cards; document cards with a small-page glimpse of the saved text, a type icon (Google Doc, Sheet, PDF, Word,
+  Web page…), summary, where and words; a documents table. **Note title sweep** runs by itself after load: passage, empty, "Note" or
+  import-cut titles get a local title then a better AI one (12 per call, 30 calls a session); the old title is kept in `retitled`;
+  Undo on the toast and Notes › … › Undo Note Titles…; owner-typed titles are now marked `titleBy: "you"` and never touched. Checked
+  in demo mode at 1300×900 (all five layouts, View panel, undo) and on an emulated iPhone 13. Not checked: Ian's real notes (how many
+  get swept, and the real AI's titles), Safari.
 - **Built 2026-12-07, newest (owner: two people who "work at Hackett, no family" showed as friends; "Where are households
   accessed?"):** new people from a note or meeting with a Personal or unknown sphere are now Unsorted (they were filed Friends +
   Personal); a one-time load repair undoes that default where nothing says personal and something says work (old values kept in
