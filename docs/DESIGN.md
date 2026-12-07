@@ -562,7 +562,9 @@ controls per organization). Applies to people, organizations and collections. Ta
   hasn't saved. On a phone it is the same page.
 - **Me** leaves out what only makes sense about someone else: Relationship, Work or personal, Family (the tier) and How I know
   them, in Edit and on the page. Its Organizations say what they decide ("A job here makes the people there Work"), and the
-  relationship field there asks "Job, member, student…".
+  relationship field there asks "Job, member, student…". **Update from a Document…** on Me (and **Update Me from This…** in a
+  document's or note's … menu) reads one CV, résumé or saved LinkedIn profile and lists what it found about you (jobs, schools,
+  dates, places, names) in the Find More sheet, with Add This, Not Right and Add All. Nothing changes until you add.
 - **One column, labels above fields.** Two short fields may share a row (first and last name, email and phone); on a phone
   they stack.
 - **Quiet sections**, each a small heading over a hairline: for a person Name, About, Family and Relationships, Home, Organizations, Contact, Notes. No boxes,
