@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner feedback on the desktop redesign: per-field Edit, photos too prominent, layout choices,
+  view options as quick icons, Events Images button and detail levels):** a person's page is **cards** (About, Contact, Home,
+  Work, Key dates, Family, Household, Photos), each with its own pencil (edits just those fields in place) and, on a desktop, a
+  grab handle to reorder them; a small photo in the head; a layout switch (cards beside the timeline, or on top). Every list page's
+  layout seg (List / Cards / Table / Board…) is now **icon buttons with hover text** beside Filter, and the rest of View is a
+  dropdown. Events got a **Cards** gallery with key images, small thumbnails in the list, and a single "Notes under titles" switch.
+  Not done here: the same per-card Edit on organization and event pages; the Notes and Documents pages (another thread).
 - **Built 2026-12-07, newest (owner: Work/Personal "should be derivative… depend on the context"; "yes please"):** Work or
   Personal is worked out per link (`src/workPersonal.ts`, `wpOf`): relationship and "How I know them", family, and organizations
   shared with the owner's own (self person's `orgs`; a job says Work, a church says Personal). Both is normal. The person page shows

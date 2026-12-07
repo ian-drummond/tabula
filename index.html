@@ -2216,25 +2216,83 @@ button.cc-x{background:none;border:0;box-shadow:none;padding:0;margin:0;text-ali
 .pgc-b{position:absolute;top:var(--s2);right:var(--s2);display:inline-flex;align-items:center;gap:4px;padding:0 8px;border-radius:999px;background:var(--accent-bg);color:var(--accent);font-size:var(--t-label);line-height:1.7}
 .pgc-b .ic{width:12px;height:12px}
 .pgc>input.tsb{position:absolute;top:var(--s2);left:var(--s2)}
-/* a person's page in the profile layout (mockup E): a facts column on the left, the timeline on the right, on a wide desktop */
-.ppnav,.ppqa{display:none}
+/* a person's page (owner, 2026-12-07): a head with a modest photo, then cards, one per group of fields, each with its own Edit
+   (pencil) and, on a desktop, a grab handle to move it. Two layouts: the cards in a column beside the timeline, or across the top. */
+.pptools,.pcd-g,.ppnav,.ppqa{display:none}
+.pcds{display:flex;flex-direction:column}
+.pcd{position:relative}
+.panel h2 .pcd-e{width:26px;height:26px;min-height:26px;padding:0;border:0;background:none;box-shadow:none;border-radius:var(--r1);color:var(--ink3);display:grid;place-items:center;flex:none}
+.panel h2 .pcd-e:hover{background:var(--fill);color:var(--ink)}
+.panel h2 .pcd-e .ic{width:14px;height:14px}
+.pcd-add{display:flex;align-items:center;flex-wrap:wrap;gap:var(--s1) var(--s3);margin:var(--s1) 0 var(--s3)}
+.pcd-ed .pcd-edb{gap:var(--s2);margin-top:var(--s3)}
+.pcd-ed .edpg{margin:0;padding:0;max-width:none}
+.pcd-ed .eds{margin:0;padding:0;border:0;box-shadow:none;background:none}
+@media (min-width:701px){
+ .pptools{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s2)}
+ .ppnav{display:inline-flex;align-items:center;gap:2px}
+ .ppnav .tbi{width:26px;height:26px;min-height:26px}
+ .pplay{display:inline-flex;gap:1px;padding:2px;border-radius:var(--r2);background:var(--fill2)}
+ .pplay .tbi{width:30px;height:24px;min-height:24px;padding:0;border:0;border-radius:var(--r1);background:none;box-shadow:none;color:var(--ink2);display:grid;place-items:center}
+ .pplay .tbi .ic{width:15px;height:15px}
+ .pplay .tbi.on{background:var(--surface);color:var(--ink);box-shadow:0 0 0 .5px var(--sep),0 1px 2px var(--shade)}
+ .pphd{gap:var(--s3);align-items:center;margin-bottom:var(--s2)}
+ .pphd .pphav{cursor:pointer;flex:none}
+ .pphd .pphn{flex:1;min-width:0}
+ .ppqa{display:flex;gap:var(--s2);margin-top:var(--s2)}
+ .ppq{width:28px;height:28px;border-radius:50%;background:var(--accent-bg);color:var(--accent);display:grid;place-items:center}
+ .ppq .ic{width:14px;height:14px}
+ .pcd-g{display:grid;place-items:center;position:absolute;top:1px;left:50%;z-index:var(--z-in);width:22px;height:16px;transform:translateX(-50%) rotate(90deg);color:var(--ink3);opacity:0;cursor:grab;transition:opacity .15s var(--ease)}
+ .pcd:hover>.pcd-g{opacity:1}
+ .pcd-g .ic{width:14px;height:14px}
+ .pcd.dragging{opacity:.4}
+ .pcd.dropb::before,.pcd.dropa::after{content:"";position:absolute;left:0;right:0;height:2px;border-radius:1px;background:var(--accent)}
+ .pcd.dropb::before{top:-5px}
+ .pcd.dropa::after{bottom:-5px}
+ .pl-top .pcds{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:var(--s3);align-items:start;margin-bottom:var(--s3)}
+ .pl-top .pcds .panel{margin:0}
+}
 @media (min-width:1100px){
- .pprof{display:grid;grid-template-columns:300px minmax(0,1fr);gap:var(--s5);align-items:start}
- .pp-l{display:flex;flex-direction:column;gap:var(--s3);min-width:0}
- .pp-l>.panel{margin:0}
- .pp-r{min-width:0}
- .pp-l .pphd{position:relative;flex-direction:column;text-align:center;gap:var(--s2);background:var(--surface);border-radius:var(--r3);box-shadow:0 0 0 .5px var(--sep);padding:var(--s5) var(--s4) var(--s4);margin:0}
- .pp-l .pphd .avatar{zoom:1.5}
- .pp-l .pphd>button[data-act=editent]{position:absolute;top:var(--s2);right:var(--s2)}
- .pp-l .pphd .pphn{flex:none}
- .ppqa{display:flex;justify-content:center;gap:var(--s2);margin-top:var(--s3)}
- .ppq{width:34px;height:34px;border-radius:50%;background:var(--accent-bg);color:var(--accent);display:grid;place-items:center}
- .ppq .ic{width:16px;height:16px}
- .ppnav{display:flex;align-items:center;justify-content:space-between;padding:0 var(--s1)}
- .ppnav .ic{width:16px;height:16px}
- .pp-l .pf{grid-template-columns:minmax(0,1fr);gap:0}
- .pp-l .pf>.mute{font-size:var(--t-label);margin-top:var(--s2)}
- .pp-l .pf>.mute:first-child{margin-top:0}
+ .pprof.pl-side{display:grid;grid-template-columns:320px minmax(0,1fr);gap:0 var(--s5);align-items:start}
+ .pprof.pl-side>.pptools{grid-column:1/-1}
+ .pl-side .pp-l,.pl-side .pp-r{min-width:0}
+ .pl-side .pp-l .pf{grid-template-columns:minmax(0,1fr);gap:0}
+ .pl-side .pp-l .pf>.mute{font-size:var(--t-label);margin-top:var(--s2)}
+ .pl-side .pp-l .pf>.mute:first-child{margin-top:0}
+}
+/* Events as cards: the key image (else the kind's tile), when, the title, who */
+.evgal{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:var(--s3);align-items:start;margin:var(--s2) 0 var(--s4)}
+.evc{background:var(--surface);border-radius:var(--r3);overflow:hidden;box-shadow:0 0 0 .5px var(--sep),0 1px 2px var(--shade);cursor:pointer;display:flex;flex-direction:column;min-width:0;transition:box-shadow .15s var(--ease)}
+.evc:hover{box-shadow:0 0 0 .5px var(--sep),var(--sh2)}
+.evc-i{position:relative;aspect-ratio:16/9;background:var(--fill2);display:grid;place-items:center;overflow:hidden}
+.evc-i img{width:100%;height:100%;object-fit:cover;display:block}
+.evc-n{position:absolute;right:var(--s1);bottom:var(--s1);display:inline-flex;align-items:center;gap:3px;padding:0 6px;border-radius:999px;background:var(--surface);color:var(--ink2);font-size:var(--t-label);line-height:1.6}
+.evc-n .ic{width:11px;height:11px}
+.evc-b{padding:var(--s2) var(--s3) var(--s3);display:flex;flex-direction:column;gap:2px;min-width:0}
+.evc-w{font-size:var(--t-label);color:var(--ink2)}
+.evc-b>b{font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.evc-p{display:flex;gap:2px;margin-top:var(--s1)}
+label.evnotes{display:inline-flex;align-items:center;gap:6px;font-size:var(--t-small);cursor:pointer}
+/* an event's key image on a list row: a small square, not a card (owner, 2026-12-07: the Images toggle was "laughably bad") */
+#content .it>.evthumb{width:36px;height:36px;margin:0 var(--s1);border-radius:var(--r1);align-self:center}
+.pphd .pphn{flex:1;min-width:0}
+.evc-i.none{aspect-ratio:auto;height:64px}
+/* quick view switches and the View dropdown (owner, 2026-12-07: view options as "beautiful icons, clearly showing their function,
+   with hover-text", one click; not "a gazillion separate buttons"). A desktop only: the phone keeps its View sheet row. */
+.ctlvs{display:none}
+@media (min-width:701px){
+ #content .ctlh .ctlvs{display:inline-flex;align-items:center;gap:1px;padding:2px;margin-right:var(--s1);border-radius:var(--r2);background:var(--fill2)}
+ #content .ctlh .ctlvs .tbi{width:30px;height:24px;min-height:24px;padding:0;border:0;border-radius:var(--r1);background:none;box-shadow:none;color:var(--ink2);display:grid;place-items:center}
+ #content .ctlh .ctlvs .tbi .ic{width:15px;height:15px}
+ #content .ctlh .ctlvs .tbi:hover{color:var(--ink)}
+ #content .ctlh .ctlvs .tbi.on{background:var(--surface);color:var(--ink);box-shadow:0 0 0 .5px var(--sep),0 1px 2px var(--shade)}
+ #content .ctlr.cv .seg.vsrc{display:none}
+ #content .ctlh .ctlvw{position:relative;display:inline-flex}
+ #content .ctlh .ctlvw>.ctlr.cv{display:none;position:absolute;right:0;top:calc(100% + 6px);z-index:var(--z-float);width:max-content;max-width:min(560px,80vw);margin:0;padding:var(--s2) var(--s3);flex-direction:column;align-items:stretch;gap:var(--s2);background:var(--surface);border-radius:var(--r3);box-shadow:0 0 0 .5px var(--sep),var(--sh2)}
+ #content .ctlp.vopen .ctlh .ctlvw>.ctlr.cv{display:flex}
+ #content .ctlh .ctlvw>.ctlr.cv>.ctll{display:none}
+ #content .ctlh .ctlvw>.ctlr.cv>.ctlc{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);max-width:440px}
+ #content .ctlh .ctlvw>.ctlr.cv>.ctlc>.sp{display:none}
 }
 /* a phone always lists the Inbox: no layout control */
 @media (max-width:700px){#content .ibx-prog .ibx-lay{display:none}}

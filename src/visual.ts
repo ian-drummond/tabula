@@ -138,3 +138,58 @@ export function personNav(ids: string[], id: string): { prev: string | null; nex
   if (i < 0 || ids.length < 2) return null;
   return { prev: i > 0 ? ids[i - 1] : null, next: i < ids.length - 1 ? ids[i + 1] : null, label: `${i + 1} of ${ids.length}` };
 }
+
+/* ---------- quick view switches (owner, 2026-12-07: "break out the view options… beautiful icons, clearly showing their
+   function, with hover-text", without "a gazillion separate buttons") ----------
+   A page's layout seg (List, Table, Board…) is mirrored as icon buttons beside Filter; everything else in View is a dropdown. */
+export const VIEW_SVGS: Record<string, string> = {
+  vList: '<path d="M5.5 4h8M5.5 8h8M5.5 12h8"/><circle cx="2.8" cy="4" r=".6"/><circle cx="2.8" cy="8" r=".6"/><circle cx="2.8" cy="12" r=".6"/>',
+  vTable: '<rect x="2" y="2.5" width="12" height="11" rx="1.6"/><path d="M2 6h12M2 9.5h12M6.5 6v7.5"/>',
+  vBoard: '<rect x="2" y="2.5" width="3.5" height="11" rx="1"/><rect x="6.25" y="2.5" width="3.5" height="7.5" rx="1"/><rect x="10.5" y="2.5" width="3.5" height="9" rx="1"/>',
+  vCards: '<rect x="2" y="2" width="5.2" height="5.2" rx="1.2"/><rect x="8.8" y="2" width="5.2" height="5.2" rx="1.2"/><rect x="2" y="8.8" width="5.2" height="5.2" rx="1.2"/><rect x="8.8" y="8.8" width="5.2" height="5.2" rx="1.2"/>',
+  vCal: '<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M6 6.5V14M10 6.5V14M2 10.2h12"/>',
+  vTime: '<path d="M4 2v12"/><circle cx="4" cy="4.5" r="1.3"/><circle cx="4" cy="11" r="1.3"/><path d="M7 4.5h6.5M7 11h6.5"/>',
+  vOpts: '<path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/>',
+  laySide: '<rect x="2" y="2.5" width="12" height="11" rx="1.6"/><path d="M6.5 2.5v11"/>',
+  layTop: '<rect x="2" y="2.5" width="12" height="11" rx="1.6"/><path d="M2 7h12"/>',
+};
+/* layout labels (as a seg's buttons read) to their icon */
+export const VIEW_ICONS: Record<string, string> = {
+  list: "vList",
+  table: "vTable",
+  board: "vBoard",
+  cards: "vCards",
+  gallery: "vCards",
+  grid: "vCards",
+  calendar: "vCal",
+  timeline: "vTime",
+};
+/* the quick switches for a seg whose buttons read these labels: null unless there are two or more and every one is a layout */
+export function viewSwitch(labels: string[]): { icon: string; title: string }[] | null {
+  const t = labels.map((l) => String(l || "").trim().toLowerCase().replace(/\s+\d+$/, ""));
+  if (t.length < 2 || t.some((l) => !VIEW_ICONS[l])) return null;
+  return t.map((l) => ({ icon: VIEW_ICONS[l], title: l[0].toUpperCase() + l.slice(1) }));
+}
+
+/* ---------- the person page's cards (owner, 2026-12-07: "different 'cards' that can be moved around the page or re-ordered
+   with grab handle icons"; "an option to put their info at the top, with related stuff below") ---------- */
+export const PCARDS_KEY = "bj_pcards";
+export const PLAYOUT_KEY = "bj_play";
+export type PersonLayout = "side" | "top";
+export const personLayout = (v: string | null | undefined): PersonLayout => (v === "top" ? "top" : "side");
+/* the saved order first (dropping ids that no longer exist), then any new ids in their default order */
+export function cardOrder(saved: unknown, ids: string[]): string[] {
+  const s = Array.isArray(saved) ? saved.filter((x): x is string => typeof x === "string" && ids.includes(x)) : [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const x of [...s, ...ids]) if (!seen.has(x)) { seen.add(x); out.push(x); }
+  return out;
+}
+/* move one card before another (or to the end when before is null) */
+export function moveCard(order: string[], id: string, before: string | null): string[] {
+  if (!order.includes(id) || id === before) return order.slice();
+  const rest = order.filter((x) => x !== id);
+  const i = before ? rest.indexOf(before) : -1;
+  if (i < 0) return [...rest, id];
+  return [...rest.slice(0, i), id, ...rest.slice(i)];
+}

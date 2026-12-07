@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { ICONS, kindIcon, sourceOf, ibxLayout, reviewPick, reviewStep, reviewKey } from "./visual";
+import * as V from "./visual";
 
 describe("visual language", () => {
   it("every kind has an icon in the set", () => {
@@ -76,5 +77,26 @@ describe("people cards", () => {
     expect(personNav(["a", "b", "c"], "a")).toEqual({ prev: null, next: "b", label: "1 of 3" });
     expect(personNav(["a"], "a")).toBeNull();
     expect(personNav(["a", "b"], "z")).toBeNull();
+  });
+});
+
+describe("quick view switches and person cards", () => {
+  it("mirrors a layout seg only when every label is a layout", () => {
+    expect(V.viewSwitch(["List", "Cards", "Table", "Board"])!.map((x) => x.icon)).toEqual(["vList", "vCards", "vTable", "vBoard"]);
+    expect(V.viewSwitch(["List", "Table"])![1].title).toBe("Table");
+    expect(V.viewSwitch(["Upcoming 14", "Past 3"])).toBeNull();
+    expect(V.viewSwitch(["List"])).toBeNull();
+  });
+  it("orders cards by the saved order, then new ones", () => {
+    expect(V.cardOrder(["b", "x", "a"], ["a", "b", "c"])).toEqual(["b", "a", "c"]);
+    expect(V.cardOrder(null, ["a", "b"])).toEqual(["a", "b"]);
+    expect(V.cardOrder("junk", ["a"])).toEqual(["a"]);
+  });
+  it("moves a card before another or to the end", () => {
+    expect(V.moveCard(["a", "b", "c"], "c", "a")).toEqual(["c", "a", "b"]);
+    expect(V.moveCard(["a", "b", "c"], "a", null)).toEqual(["b", "c", "a"]);
+    expect(V.moveCard(["a", "b"], "a", "a")).toEqual(["a", "b"]);
+    expect(V.personLayout("top")).toBe("top");
+    expect(V.personLayout("x")).toBe("side");
   });
 });

@@ -72,7 +72,7 @@ const ICON={
 Object.assign(ICON,{clip:'<path d="M12.6 7.6 8 12.2a3.1 3.1 0 0 1-4.4-4.4l5-5a2.1 2.1 0 0 1 3 3l-5 5a1 1 0 0 1-1.5-1.4l4.4-4.4"/>',chain:'<path d="M6.8 9.2a2.3 2.3 0 0 0 3.2 0l2.4-2.4a2.3 2.3 0 0 0-3.2-3.2l-.8.8M9.2 6.8a2.3 2.3 0 0 0-3.2 0L3.6 9.2a2.3 2.3 0 0 0 3.2 3.2l.8-.8"/>'});
 Object.assign(ICON,{pin:'<path d="M6 2.5h4l-.6 4.2 2.1 2H4.5l2.1-2z"/><path d="M8 8.7v4.8"/>',search:'<circle cx="7" cy="7" r="4.3"/><path d="m10.3 10.3 3.2 3.2"/>',chev2:'<path d="m3.5 4 4 4-4 4M8.5 4l4 4-4 4"/>',edit:'<path d="M2.5 13.5l.7-3.1L10.9 2.7a1.6 1.6 0 0 1 2.3 2.3L5.6 12.8z"/><path d="M9.6 4l2.4 2.4"/>',migrate:'<path d="M3 12.5V9.5a3 3 0 0 1 3-3h7M10 3.5l3 3-3 3"/>',clock:'<circle cx="8" cy="8.5" r="5.3"/><path d="M8 5.8v2.9l1.9 1.2"/>',tag:'<path d="M2.5 3.2v4.1l6.2 6.2a1 1 0 0 0 1.4 0l3.4-3.4a1 1 0 0 0 0-1.4L7.3 2.5H3.2a.7.7 0 0 0-.7.7z"/><circle cx="5.4" cy="5.4" r="1"/>',selbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/>',swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',lock:'<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2 4h3.5M8.5 4H14M2 8h7.5M12.5 8H14M2 12h1.5M6.5 12H14"/><circle cx="7" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
 /* the desktop's visual language: kind and field icons, where things came from, the Inbox layouts (src/visual.ts) */
-const VZ=window.tabulaVisual;Object.assign(ICON,VZ.ICONS);
+const VZ=window.tabulaVisual;Object.assign(ICON,VZ.ICONS,VZ.VIEW_SVGS);
 /* types and kinds (src/kinds.ts): an event's kind is read only through KN.eventKind (or subKindOf,
    kindKey), never it.sub or it.etype, and set only through KN.setEventKind */
 const KN=window.tabulaKinds;Object.assign(ICON,KN.KIND_ICONS);
@@ -4507,26 +4507,30 @@ function eventsPage(){
   const sel=(k,opts)=>`<select data-act="evsel" data-k="${k}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(E[k])===String(v)?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
   let h=`<div class="ctlp"><div class="ctlr"><div class="ctll">Show</div><div class="ctlc"><div class="seg">${[["upcoming","Upcoming"],["past","Past"],["all","All"]].map(([k,l])=>`<button data-act="evset" data-k="range" data-v="${k}" class="${E.range===k?"on":""}">${l} <span class="mute">${cnt[k]}</span></button>`).join("")}</div>
    <button class="pillsel ${E.main?"on":""}" data-act="evset" data-k="main" data-v="${E.main?"":"1"}">★ Main events only</button></div></div>
-  <div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="evq" placeholder="Search events" value="${esc(E.q)}" style="width:170px">
+  <div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="evq" data-q placeholder="Search events" value="${esc(E.q)}" style="width:170px">
    <select class="pillsel ${E.type?"on":""}" data-act="evsel" data-k="type"><option value="">Kind</option>${KN.kindsOf("event").map(x=>`<option value="${x.id}" ${E.type===x.id?"selected":""}>${x.emoji} ${esc(x.label)}</option>`).join("")}<option value="_guess" ${E.type==="_guess"?"selected":""}>Guessed, not confirmed</option></select>
    <input class="pillsel ${E.person?"on":""}" list="ev-pl" data-act="evin" data-k="person" placeholder="Person…" value="${esc(E.person)}" style="width:120px"><datalist id="ev-pl">${pplNames.map(n=>`<option value="${esc(n)}"></option>`).join("")}</datalist>
    ${collNames.length?`<input class="pillsel ${E.coll?"on":""}" list="ev-cl" data-act="evin" data-k="coll" placeholder="Collection…" value="${esc(E.coll)}" style="width:120px"><datalist id="ev-cl">${collNames.map(n=>`<option value="${esc(n)}"></option>`).join("")}</datalist>`:""}
    <select class="pillsel ${E.sphere?"on":""}" data-act="evsel" data-k="sphere"><option value="">Sphere</option>${SPHERES.map(x=>`<option ${E.sphere===x?"selected":""}>${esc(x)}</option>`).join("")}</select>
    <select class="pillsel ${E.whose?"on":""}" data-act="evsel" data-k="whose"><option value="">Whose</option><option value="mine" ${E.whose==="mine"?"selected":""}>Mine</option><option value="other" ${E.whose==="other"?"selected":""}>Others'</option></select></div></div>
-  <div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["list","table","board"].map(m=>`<button class="${E.mode===m?"on":""}" data-act="evset" data-k="mode" data-v="${m}">${({table:"Table",list:"List",board:"Board"})[m]}</button>`).join("")}</div>
+  <div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg">${["list","cards","table","board"].map(m=>`<button class="${E.mode===m?"on":""}" data-act="evset" data-k="mode" data-v="${m}">${({table:"Table",list:"List",cards:"Cards",board:"Board"})[m]}</button>`).join("")}</div>
    <span class="mute">Group</span>${sel("group",[["day","Day"],["week","Week"],["month","Month"],["type","Kind"],["sphere","Sphere"],["person","Person"],["","None"]])}
    <button data-act="evdir">${E.dir>0?"Earliest first":"Latest first"}</button>
-   <span class="mute">Detail</span>${sel("detail",[["compact","Less"],["normal","Normal"],["full","More"]])}
-   <button class="pillsel ${E.imgs?"on":""}" data-act="evset" data-k="imgs" data-v="${E.imgs?"":"1"}" title="Show an image card on events that have images">🖼 Images</button>
+   ${/* notes under titles on or off (owner, 2026-12-07: Less / Normal / More "aren't that helpful"); images now show on every event that has one, and Cards shows them large */""}<label class="evnotes"><input type="checkbox" data-act="evset" data-k="detail" data-v="${E.detail==="compact"?"normal":"compact"}" ${E.detail==="compact"?"":"checked"}> Notes under titles</label>
    <span class="sp"></span><span class="mute">${list.length} events</span>${guessN?`<button data-act="evai" title="Let AI pick the kind of events whose kind is only guessed">✨ Categorize ${guessN} with AI</button>`:""}</div></div></div>`;
   if(!list.length)return h+`<p class="mute">No events match.</p>`;
-  const o={showDate:G!=="day",detail:E.detail,imgs:E.imgs,grid:E.mode==="list"};
+  const anyImg=list.some(i=>imgsOf(i.id).length);E.imgs=anyImg;
+  const o={showDate:G!=="day",detail:E.detail==="full"?"normal":E.detail,imgs:true,grid:E.mode==="list"};
   const hd=(l,a,k)=>l?`<div class="dh${k&&G==="day"&&k===t?" now":""}">${esc(l)} <span class="c">${a.length}</span></div>`:"";
   if(E.mode==="table"){
     const row=i=>{const c=cleanTitle(i);return`<tr data-id="${esc(i.id)}"><td>${esc(shortDate(i.date))}</td><td>${esc(c.time||"")}</td><td>${i.main?"★ ":""}<span data-act="edit" style="cursor:pointer">${esc(c.t)}</span></td><td>${(()=>{const ek=KN.eventKind(i);return esc(KN.kindDef("event",ek.id).emoji+" "+KN.kindLabel("event",ek.id))+(ek.by?" <span class='mute'>·guess</span>":"")})()}</td><td>${esc((i.people||[]).map(fname).join(", "))}</td><td>${esc(i.sphere||"")}</td>${E.imgs?`<td>${(()=>{const ms=imgsOf(i.id),m=ms.find(x=>x.id===i.thumb)||ms[0];return m?`<img class="evthumb" style="margin:0" data-act="imgview" data-iid="${esc(m.id)}" src="${esc(imgSrc(m))}">`:""})()}</td>`:""}</tr>`};
     h+=`<div class="tw"><table><thead><tr><th>Date</th><th>Time</th><th>Event</th><th>Kind</th><th>People</th><th>Sphere</th>${E.imgs?"<th>Image</th>":""}</tr></thead><tbody>${groups.map(([l,a,k])=>(l?`<tr><td colspan="${E.imgs?7:6}" class="dh" style="display:table-cell">${esc(l)} <span class="c">${a.length}</span></td></tr>`:"")+a.map(row).join("")).join("")}</tbody></table></div>`;
     return h}
   if(E.mode==="board"){h+=`<div class="board">${groups.map(([l,a])=>`<div class="col"><h3>${esc(l||"Events")} <span class="mute">${a.length}</span></h3>${a.map(i=>evRow(i,{...o,showDate:true})).join("")}</div>`).join("")}</div>`;return h}
+  /* Cards: a gallery of events, the key image (else the kind's tile) on top, then when, the title and who was there */
+  if(E.mode==="cards"){const card=i=>{const c=cleanTitle(i),ms=imgsOf(i.id),m=ms.find(x=>x.id===i.thumb)||ms[0],pp=(i.people||[]).slice(0,4);
+      return`<div class="evc" data-id="${esc(i.id)}" data-go="event:${esc(i.id)}" role="link" tabindex="0"><div class="evc-i${m?"":" none"}">${m?`<img src="${esc(imgSrc(m))}" alt="" loading="lazy">`:kindTileOf(i,"lg")}${ms.length>1?`<span class="evc-n">${ic("photo")}${ms.length}</span>`:""}</div><div class="evc-b"><div class="evc-w">${esc(rel(i.date))}${c.time?" · "+esc(c.time):""}</div><b>${i.main?"★ ":""}${esc(c.t)}</b>${pp.length?`<div class="evc-p">${pp.map(p=>`<span title="${esc(pname(p))}">${avatarP(p)}</span>`).join("")}</div>`:""}</div></div>`};
+    h+=groups.map(([l,a,k])=>hd(l,a,k)+`<div class="evgal">${a.map(card).join("")}</div>`).join("");return h}
   h+=groups.map(([l,a,k])=>hd(l,a,k)+a.map(i=>evRow(i,o)).join("")).join("");
   return h;
 }
@@ -4781,21 +4785,67 @@ function personList(){
   return h+arr.map(card).join("")+tail;
 }
 function personHead(x){
-  const fl=[["How I know them",x.context],["Work or personal",x.isSelf?"":WP.wpWhy(wpOf(x))],["Relationship",relList(x).join(", ")],["Family",{immediate:"Immediate family",extended:"Extended family"}[TI.familyTiers(S.people,tiesAll(),today()).get(x.id)]||""],[x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,"")],["Key dates",(x.dates||[]).filter(r=>KD.isKeyOD(r.date)).map(r=>`<div>${esc(r.label||"Key date")} <span class="mute">${esc(KD.fmtKey(r.date))}</span></div>`).join("")],["Biography",x.bio&&x.bio.length>280&&!(S.bioOpen||{})[x.id]?x.bio.slice(0,260).replace(/\s+\S*$/,"")+"…":x.bio],["Organizations",orgHist(x)],["Lives in",personHome(x)],["Address",hhOfP(x.id)?"":x.address],["Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:""],["Phone",x.phone]];
-  /* the profile layout (mockup E, after Capacities' profile page): on a wide desktop the photo, name, ways to reach them, the facts,
-     family and household are a column on the left; the Suggested box, photos and the timeline fill the right (pageEntity closes
-     both). ‹ › steps through the People list you came from. A narrow screen stacks them as before. */
+  const tier=TI.familyTiers(S.people,tiesAll(),today()).get(x.id),bioCut=x.bio&&x.bio.length>280&&!(S.bioOpen||{})[x.id];
+  /* a label and its value; raw values are already HTML */
+  const F=(l,v,raw,cls)=>v?`<span class="mute">${l}</span><span${cls?` class="${cls}"`:""}>${raw?v:esc(v)}</span>`:"";
+  const bio=x.bio?esc(bioCut?x.bio.slice(0,260).replace(/\s+\S*$/,"")+"…":x.bio)+(x.bio.length>280?` <button class="lnk" data-act="biomore" data-id="${esc(x.id)}">${(S.bioOpen||{})[x.id]?"Less":"More"}</button>`:""):"";
+  const kd=(x.dates||[]).filter(r=>KD.isKeyOD(r.date)).map(r=>`<div>${esc(r.label||"Key date")} <span class="mute">${esc(KD.fmtKey(r.date))}</span></div>`).join("");
+  const links=(x.links||[]).map(l=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(linkLabel(l))}</a>`).join(" · ");
+  /* the page is cards, one per group of fields (owner, 2026-12-07): each has its own Edit (only that group's fields open, in place)
+     and a grab handle to move it; the order is kept per device (VZ.cardOrder). Edit at the top still opens every field. */
+  const G={
+    about:["About",["Name","About"],F("How I know them",x.context)+F("Work or personal",x.isSelf?"":WP.wpWhy(wpOf(x)))+F("Relationship",relList(x).join(", "))+F("Family",{immediate:"Immediate family",extended:"Extended family"}[tier]||"")+F(x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,""))+F("Biography",bio,1,"pbio")+F("Also appears as",(x.akas||[]).join(", "))+`<span class="mute">Tags</span><span>${personTagsRow(x)}</span>`],
+    contact:["Contact",["Contact"],F("Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:"",1)+F("Phone",x.phone)+F("Links",links,1)],
+    home:["Home",["Home"],F("Lives in",personHome(x),1)+F("Address",hhOfP(x.id)?"":x.address)],
+    work:["Work",["Organizations"],F("Organizations",orgHist(x),1)],
+    dates:["Key dates",["Key Dates"],F("Dates",kd,1)]};
+  const ed=edOn()&&S.ed.only?S.ed.only:null,edCard=k=>ed&&ed.join()===(G[k]||[])[1].join();
+  const tools=(k,t)=>`<span class="pcd-g" data-pcd-grip="${k}" title="Drag to move ${esc(t)}" aria-label="Move ${esc(t)}" role="button" tabindex="-1">${ic("grip")}</span>`;
+  const pen=(k,t)=>`<button type="button" class="tbi pcd-e" data-act="edsec" data-s="${k}" title="Edit ${esc(t)}" aria-label="Edit ${esc(t)}">${ic("edit")}</button>`;
+  const edPanel=(t)=>`<div class="panel pcd-ed"><h2>${esc(t)}</h2>${edForm(x)}<div class="row pcd-edb"><span class="sp"></span><button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Save</button></div></div>`;
+  const cards={},empty=[];
+  Object.entries(G).forEach(([k,[t,,b]])=>{if(edCard(k)){cards[k]=edPanel(t);return}if(!b){empty.push([k,t]);return}
+    cards[k]=`<div class="panel"><h2>${esc(t)}<span class="sp"></span>${pen(k,t)}</h2><div class="pf">${b}</div></div>`});
+  {const fm=personFamily(x);if(ed&&ed.join()==="Family and Relationships")cards.family=edPanel("Family and relationships");
+    else if(fm)cards.family=fm.replace("<h2>Family and relationships</h2>",`<h2>Family and relationships<span class="sp"></span>${pen("family","family and relationships")}</h2>`);else empty.push(["family","Relationship"])}
+  {const hh=personHousehold(x);if(hh)cards.household=hh}
+  cards.photos=personPhotos(x);
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(VZ.PCARDS_KEY)||"null")}catch(_){}
+  const order=VZ.cardOrder(saved,["about","contact","home","work","dates","family","household","photos"]).filter(k=>cards[k]);
+  const body=order.map(k=>`<section class="pcd" data-pcd="${k}">${tools(k,({about:"About",contact:"Contact",home:"Home",work:"Work",dates:"Key dates",family:"Family",household:"Household",photos:"Photos"})[k])}${cards[k]}</section>`).join("");
+  const adds=empty.length&&!ed?`<div class="pcd-add"><span class="mute dsm">Add</span>${empty.map(([k,t])=>`<button type="button" class="lnk" data-act="edsec" data-s="${k}">${esc(t)}</button>`).join("")}</div>`:"";
+  /* two layouts (owner, 2026-12-07): the info as a column beside the timeline, or across the top with the timeline below */
+  const lay=VZ.personLayout(localStorage.getItem(VZ.PLAYOUT_KEY));
   const nav=VZ.personNav(S.pshown||[],x.id),qa=[x.email?`<a class="ppq" href="mailto:${esc(x.email)}" title="Email ${esc(dispName(x))}" aria-label="Email">${ic("mail")}</a>`:"",x.phone?`<a class="ppq" href="tel:${esc(x.phone)}" title="Call ${esc(dispName(x))}" aria-label="Call">${ic("phone")}</a>`:""].join("");
-  return`<div class="pprof"><div class="pp-l">${nav?`<div class="ppnav">${nav.prev?`<button type="button" class="lnk" data-go="person:${esc(nav.prev)}" title="Previous person" aria-label="Previous person">${ic("chevl")}</button>`:`<span></span>`}<span class="mute dsm">${nav.label}</span>${nav.next?`<button type="button" class="lnk" data-go="person:${esc(nav.next)}" title="Next person" aria-label="Next person">${ic("chev")}</button>`:`<span></span>`}</div>`:""}<div class="row pphd" style="align-items:center"><span data-act="cropphoto" data-id="${esc(x.id)}" title="Click to crop or zoom" style="cursor:pointer">${pav(x,1)}</span><div class="pphn" style="flex:1"><b class="t-head" >${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div>${qa?`<div class="ppqa">${qa}</div>`:""}</div><button data-act="editent">Edit</button></div>
-  <div class="panel"><div class="pf">${fl.filter(f=>f[1]).map(([l,v])=>`<span class="mute">${l}</span><span${l==="Biography"?' class="pbio"':""}>${l==="Email"||l==="Organizations"||l==="Lives in"||l==="Key dates"?v:esc(v)}${l==="Biography"&&x.bio.length>280?` <button class="lnk" data-act="biomore" data-id="${esc(x.id)}">${(S.bioOpen||{})[x.id]?"Less":"More"}</button>`:""}</span>`).join("")}${(x.links||[]).length?`<span class="mute">Links</span><span>${x.links.map(l=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(linkLabel(l))}</a>`).join(" · ")}</span>`:""}${(x.akas||[]).length?`<span class="mute">Also appears as</span><span>${esc(x.akas.join(", "))}</span>`:""}<span class="mute">Tags</span><span>${personTagsRow(x)}</span></div></div>`+personFamily(x)+personHousehold(x)+`</div><div class="pp-r">${x.isSelf?meIntro(x):""}${recSugHtml(x,"person")}`;
+  const navH=nav?`<span class="ppnav">${nav.prev?`<button type="button" class="tbi" data-go="person:${esc(nav.prev)}" title="Previous person" aria-label="Previous person">${ic("chevl")}</button>`:`<span class="tbi"></span>`}<span class="mute dsm">${nav.label}</span>${nav.next?`<button type="button" class="tbi" data-go="person:${esc(nav.next)}" title="Next person" aria-label="Next person">${ic("chev")}</button>`:`<span class="tbi"></span>`}</span>`:"";
+  const layH=`<span class="pplay" role="group" aria-label="Page layout">${[["side","laySide","Info beside the timeline"],["top","layTop","Info above the timeline"]].map(([v,i,t])=>`<button type="button" class="tbi${lay===v?" on":""}" data-act="playout" data-v="${v}" title="${t}" aria-label="${t}" aria-pressed="${lay===v}">${ic(i)}</button>`).join("")}</span>`;
+  /* the head: a modest photo beside the name (owner: photos were "weirdly prominent"), ways to reach them, Edit for everything */
+  const head=`<div class="row pphd"><span class="pphav" data-act="cropphoto" data-id="${esc(x.id)}" title="Click to crop or zoom">${pav(x,1)}</span><div class="pphn"><b class="t-head">${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div>${qa?`<div class="ppqa">${qa}</div>`:""}</div><button data-act="editent" title="Edit every field">Edit</button></div>`;
+  return`<div class="pprof pl-${lay}"><div class="pptools">${navH}<span class="sp"></span>${layH}</div><div class="pp-l">${head}<div class="pcds" data-pcds="1">${body}</div>${adds}</div><div class="pp-r">${x.isSelf?meIntro(x):""}${recSugHtml(x,"person")}`;
 }
+/* moving a person page's cards by their grab handle (drag and drop); the order is saved for this device */
+(function(){let drag=null;
+  const ALL=["about","contact","home","work","dates","family","household","photos"];
+  const saved=()=>{try{return JSON.parse(localStorage.getItem(VZ.PCARDS_KEY)||"null")}catch(_){return null}};
+  const side=(c,e)=>{const r=c.getBoundingClientRect();return e.clientY<r.top+r.height/2||(e.clientX<r.left+r.width/2&&e.clientY<r.bottom)?"before":"after"};
+  document.addEventListener("mousedown",e=>{const g=e.target.closest&&e.target.closest("[data-pcd-grip]");if(!g)return;const c=g.closest(".pcd");if(c)c.draggable=true});
+  document.addEventListener("mouseup",()=>document.querySelectorAll(".pcd[draggable=true]").forEach(c=>{if(c!==drag)c.draggable=false}));
+  document.addEventListener("dragstart",e=>{const c=e.target.closest&&e.target.closest(".pcd[draggable=true]");if(!c)return;drag=c;c.classList.add("dragging");e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",c.dataset.pcd)}catch(_){}});
+  document.addEventListener("dragover",e=>{if(!drag)return;const c=e.target.closest&&e.target.closest(".pcds .pcd");if(!c||c===drag||c.parentNode!==drag.parentNode)return;e.preventDefault();
+    document.querySelectorAll(".pcd.dropb,.pcd.dropa").forEach(x=>x.classList.remove("dropb","dropa"));c.classList.add(side(c,e)==="before"?"dropb":"dropa")});
+  document.addEventListener("drop",e=>{if(!drag)return;const c=e.target.closest&&e.target.closest(".pcds .pcd");if(!c||c===drag)return;e.preventDefault();
+    const before=side(c,e)==="before"?c:c.nextElementSibling===drag?drag.nextElementSibling:c.nextElementSibling;c.parentNode.insertBefore(drag,before);
+    const nx=drag.nextElementSibling,order=VZ.moveCard(VZ.cardOrder(saved(),ALL),drag.dataset.pcd,nx?nx.dataset.pcd:null);
+    try{localStorage.setItem(VZ.PCARDS_KEY,JSON.stringify(order))}catch(_){}});
+  document.addEventListener("dragend",()=>{if(!drag)return;drag.classList.remove("dragging");drag.draggable=false;drag=null;document.querySelectorAll(".pcd.dropb,.pcd.dropa").forEach(x=>x.classList.remove("dropb","dropa"))});
+})();
 function pageEntity(kind){
   if(kind==='event')return pageEvent();
   const arr=kind==="person"?S.people:kind==="event"?S.events:S.colls;const x=arr.find(a=>a.id===S.arg);
   if(!x)return`<p>Not found. <a href="#${kind==="person"?"people":kind==="event"?"events":"colls"}">Back</a></p>`;
   const f=kind==="person"?"people":kind==="event"?"events":"colls";const items=V().filter(i=>(i[f]||[]).includes(x.id));
-  if(edOn())return edForm(x)+`<div class="row edrel"><span class="mute">${items.length} items</span></div>`+itemsView(items,kind+x.id,"month");
-  let h=kind==="person"?personHead(x)+personPhotos(x)+`<div class="row"><span class="mute">${items.length} items</span></div>`:`<div class="row"><button data-act="editent">Edit</button>${kind==="coll"&&x.dynamic?`<button class="pri" data-act="sweep">✨ Refresh with AI</button>`:""}<span class="mute">${items.length} items</span><span class="sp"></span></div>`;
+  if(edFull())return edForm(x)+`<div class="row edrel"><span class="mute">${items.length} items</span></div>`+itemsView(items,kind+x.id,"month");
+  let h=kind==="person"?personHead(x)+`<div class="row"><span class="mute">${items.length} items</span></div>`:`<div class="row"><button data-act="editent">Edit</button>${kind==="coll"&&x.dynamic?`<button class="pri" data-act="sweep">✨ Refresh with AI</button>`:""}<span class="mute">${items.length} items</span><span class="sp"></span></div>`;
   if(x.definition)h+=`<p class="mute">Definition: ${esc(x.definition)}${x.lastRun?" · last refreshed "+new Date(x.lastRun).toLocaleDateString():""}</p>`;
   if(x.start)h+=`<p class="mute">${esc(x.start)}${x.end?" → "+esc(x.end):""}</p>`;
   if(x.note)h+=`<div class="panel mkd">${inlineImgs(mdRender(null,x.note),1)}</div>`;
@@ -5405,7 +5455,7 @@ function paintTop0(){
   /* Toolbar order (docs/DESIGN.md): back/forward, title, calendar range, More, New. Density lives in More. */
   {const c=document.getElementById("content");if(c){c.dataset.w=S.pw||"m";c.dataset.density=dens();c.dataset.dash=dash().small?"small":""}}
   const pw=S.pw||"m",dc=dens()==="compact";
-  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year","morning","evening"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("chevl")}</button>`}<h1>${(S.view==="event"||S.view==="obj")&&itemById(S.arg)?kindTileOf(itemById(S.arg),"lg")+" ":""}${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edOn()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edOn()?`<button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Done</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
+  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year","morning","evening"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("chevl")}</button>`}<h1>${(S.view==="event"||S.view==="obj")&&itemById(S.arg)?kindTileOf(itemById(S.arg),"lg")+" ":""}${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edFull()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edFull()?`<button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Done</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
@@ -5480,7 +5530,7 @@ function paintContent(){
    .ltitle only on a phone. Detail pages (an item, a person, a tag) keep the small title, as iOS does. */
 const LT_VIEWS=new Set(["morning","evening","daily","month","year","list","review","weekly","captures","more","people","events","colls","tags","images","search","archived","data","report","sweeps","cleanup"]);
 function iosTitle(c){
-  const on=LT_VIEWS.has(S.view)&&!edOn()&&!S.loadErr&&S.ready;document.body.classList.toggle("lt",on);if(!on)return;
+  const on=LT_VIEWS.has(S.view)&&!edFull()&&!S.loadErr&&S.ready;document.body.classList.toggle("lt",on);if(!on)return;
   const cal=["daily","month","year"].includes(S.view);
   c.insertAdjacentHTML("afterbegin",`<h1 class="ltitle"${cal?' data-act="daysheet" role="button" tabindex="0" aria-label="Choose a day or view"':""}>${esc(pageTitle())}${cal?ic("chevd"):""}</h1>`)}
 function iosScroll(){const b=document.body,t=document.querySelector("#content>.ltitle"),top=document.getElementById("top");
@@ -5923,6 +5973,8 @@ document.addEventListener("click",async e=>{
       toastUndo(r.edited?"Left your edited text as it is. "+docSay(r):"Read again · "+docSay(r),async()=>{const w=JSON.parse(was);d.text=w.t;if(w.dt===undefined)delete d.detail;else d.detail=w.dt;if(w.doc===undefined)delete d.doc;else d.doc=w.doc;await saveItem(d)});break}
     case"newent":e.stopPropagation();if(el.dataset.k==="event")openNew("event");else openNewEntity(el.dataset.k);break;
     case"editent":startEdit(S.view,S.arg);break;
+    case"edsec":{if(S.ed)edLeave();const only={about:["Name","About"],contact:["Contact"],home:["Home"],work:["Organizations"],dates:["Key Dates"],family:["Family and Relationships"]}[el.dataset.s];if(only)startEdit(S.view,S.arg,only);break}
+    case"playout":try{localStorage.setItem(VZ.PLAYOUT_KEY,el.dataset.v)}catch(_){}paintContent();break;
     case"mepick":case"menew":{const g=document.getElementById(act==="mepick"?"me_pick":"me_name"),v=g&&g.value.trim();if(!v){toast(act==="mepick"?"Pick a person first.":"Type your name first.");break}
       let me;if(act==="mepick")me=S.people.find(p=>p.id===v);else{const parts=v.split(/\s+/);me={id:uid("p"),name:v,first:parts[0],last:parts.slice(1).join(" "),rels:[],rel:"",ptype:[],ptypeAuto:false,created:Date.now(),edited:true}}
       if(!me)break;for(const p of S.people.filter(p=>p.isSelf&&p.id!==me.id)){p.isSelf=false;upsertLocal("people",p);await save("people",p)}
@@ -6230,16 +6282,18 @@ function openNewEntity(kind){
    S.ed = {kind, id, d: draft values, open: optional fields the owner revealed}. The draft is read back from the form before
    every repaint (edSync), so background redraws never lose what was typed. Done saves; Cancel or Esc discards. */
 const edOn=()=>!!(S.ed&&S.view===S.ed.kind&&S.arg===S.ed.id);
+/* every field open (Edit at the top) rather than one card's fields in place (S.ed.only, the card's own Edit) */
+const edFull=()=>edOn()&&!S.ed.only;
 const odPrec=v=>/^--/.test(v||"")?"md":/^\d{4}-\d\d-\d\d$/.test(v||"")?"day":/^\d{4}-\d\d$/.test(v||"")?"month":"year";
 const odVal=(v,p)=>{v=String(v||"").trim();return(p==="md"?/^--\d\d-\d\d$/:p==="day"?/^\d{4}-\d\d-\d\d$/:p==="month"?/^\d{4}-\d\d$/:/^\d{4}$/).test(v)?v:""};
-function startEdit(kind,id){const c=kind==="person"?"people":kind==="org"?"orgs":"colls",x=S[c].find(a=>a.id===id);if(!x)return;S.panel=null;
+function startEdit(kind,id,only){const c=kind==="person"?"people":kind==="org"?"orgs":"colls",x=S[c].find(a=>a.id===id);if(!x)return;S.panel=null;
   const sp=splitName(x.name);
   const d=kind==="org"?{name:x.name||"",otype:x.type||"",note:x.note||""}:kind==="person"?{first:x.first!==undefined?x.first:sp.first,last:x.last!==undefined?x.last:sp.last,preferred:x.preferred||"",nick:x.nick||"",ptype:x.ptypeAuto?[]:ptList(x),rels:relList(x),context:x.context||"",place:placeOfP(x),address:(hhOfP(x.id)||x).address||"",hh:(hhOfP(x.id)||{}).id||"",fam:x.fam||"",born:x.born||"",bornP:odPrec(x.born),died:x.died||"",diedP:odPrec(x.died),bio:x.bio||"",
       dates:(x.dates||[]).map(r=>({id:r.id,label:r.label||"",date:r.date||""})),
       ties:tiesOfP(x.id).map(t=>({id:t.id,other:tnm(TI.other(t,x.id)),role:TI.roleKey(t,x.id),label:t.label||"",start:t.start||"",end:t.end||"",endWhy:t.endWhy||"",sp:odPrec(t.start),ep:odPrec(t.end)})),
       email:x.email||"",phone:x.phone||"",links:(x.links||[]).join(", "),orgs:orgsOf(x).map(e=>({...e,sp:odPrec(e.start),ep:odPrec(e.end)})),note:x.note||""}
     :{name:x.name||"",dynamic:!!x.dynamic,definition:x.definition||"",note:x.note||""};
-  S.ed={kind,id,d,open:{}};paintContent();edSync();if(S.ed)S.ed.base=JSON.stringify(S.ed.d);const f=document.querySelector("#edform input");if(f)f.focus()}
+  S.ed={kind,id,d,open:{},only:only||null};paintContent();edSync();if(S.ed)S.ed.base=JSON.stringify(S.ed.d);const f=document.querySelector("#edform input");if(f)f.focus()}
 /* Leaving the page while editing keeps the draft (S.edKept, by kind:id) instead of dropping it; opening that page again
    reopens edit mode with it. A draft with no changes is simply closed. Closing or reloading the tab warns while any changed
    draft is unsaved, since drafts live only in memory. */
@@ -6316,14 +6370,16 @@ function edForm(x){edSync();const{kind,d,open}=S.ed;
   const fld=(k,label,v,ph,type,hint)=>`<div class="edf"><label for="ed_${k}">${label}</label>${inp(k,v,ph,type)}${hint?`<div class="edhint">${hint}</div>`:""}</div>`;
   const shown=k=>!!(d[k]||open[k]);
   const adds=(...a)=>{const h=a.filter(([k])=>!shown(k)).map(([k,l])=>`<button type="button" class="lnk" data-act="edshow" data-k="${k}">+ ${l}</button>`).join("");return h?`<div class="edadd">${h}</div>`:""};
-  const sec=(t,b)=>`<section class="eds"><h4>${t}</h4>${b}</section>`;
+  /* one card's Edit opens only its sections, in place on the page (S.ed.only); the head and Notes then stay as they are */
+  const only=S.ed.only;
+  const sec=(t,b)=>only&&!only.includes(t)?"":`<section class="eds">${only&&only.length===1?"":`<h4>${t}</h4>`}${b}</section>`;
   let h="";
   if(kind==="org"){
     h+=`<div class="edhead"><b class="t-title">${esc(x.name)}</b></div>`;
     h+=sec("Name",fld("name","Name",d.name,"","","Renaming updates everyone who is listed here."));
     h+=sec("About",`<div class="edf"><label for="ed_otype">Type</label><input id="ed_otype" data-ef="otype" list="orgtypes" data-add="type" value="${esc(d.otype)}" placeholder="School, Business, Church…"></div><datalist id="orgtypes">${ORG_TYPES.map(t=>`<option value="${esc(t)}"></option>`).join("")}</datalist>`);
   }else if(kind==="person"){
-    h+=`<div class="edhead"><span class="edav">${pav(x,1)}<button type="button" class="lnk" data-act="imgpick">${x.photoImg?"Change Photo":"Add Photo"}</button><input type="file" accept="image/*" hidden data-act="imgfile" data-id="${esc(x.id)}" data-person="1" data-set="1"></span><b class="t-title">${esc(dispName(x))}</b></div>`;
+    if(!only)h+=`<div class="edhead"><span class="edav">${pav(x,1)}<button type="button" class="lnk" data-act="imgpick">${x.photoImg?"Change Photo":"Add Photo"}</button><input type="file" accept="image/*" hidden data-act="imgfile" data-id="${esc(x.id)}" data-person="1" data-set="1"></span><b class="t-title">${esc(dispName(x))}</b></div>`;
     h+=sec("Name",`<div class="ed2">${fld("first","First name",d.first)}${fld("last","Last name",d.last)}</div>`
       +(shown("preferred")?fld("preferred","Preferred name",d.preferred,"Shown instead of the first name"):"")
       +(shown("nick")?fld("nick","Other names",d.nick,"Nicknames, separated by commas","","Only helps the AI recognise this person in your writing."):"")
@@ -8679,8 +8735,18 @@ document.addEventListener("click",e=>{
     /* Select sits beside Filter and View on the page's main list (its twin is More › Select …) */
     const selAct=S.view==="colls"&&vk==="colls"?"cselect":S.view==="people"&&vk==="people"?"pselect":S.view==="tags"&&vk==="tags"?"tgselect":tselOk()&&S.view!=="daily"&&vk===(S.view==="list"?"list-"+S.arg:S.view+S.arg)?"tselect":null;
     if(selAct){const on=selAct==="cselect"?cselOn():selAct==="pselect"?pselOn():selAct==="tgselect"?tgselOn():tselOn(),b=document.createElement("button");b.className="tbtn"+(on?" on":"");b.dataset.act=selAct;b.setAttribute("aria-pressed",String(on));b.title=on?"Stop selecting":"Select several to act on them together";b.setAttribute("aria-label","Select");b.innerHTML=`${ic("selbox")}<span>Select</span>`;head.appendChild(b)}
+    /* quick view switches (owner, 2026-12-07): the View row's layout seg (List, Cards, Table, Board…) as icon buttons with hover
+       text beside Filter, so changing layout is one click; a click forwards to the seg's own button. The rest of View is a dropdown. */
+    if(vr){const seg=[...vr.querySelectorAll(".seg")].find(s=>VZ.viewSwitch([...s.querySelectorAll(":scope>button")].map(b=>b.textContent)));
+      if(seg){const bs=[...seg.querySelectorAll(":scope>button")],sw=VZ.viewSwitch(bs.map(b=>b.textContent)),w=document.createElement("span");
+        w.className="ctlvs";w.setAttribute("role","group");w.setAttribute("aria-label","Layout");seg.classList.add("vsrc");
+        bs.forEach((o,i)=>{const b=document.createElement("button");b.type="button";b.className="tbi"+(o.classList.contains("on")?" on":"");b.title=sw[i].title;b.setAttribute("aria-label",sw[i].title);b.setAttribute("aria-pressed",String(o.classList.contains("on")));b.innerHTML=ic(sw[i].icon);
+          b.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();o.click()});w.appendChild(b)});
+        head.appendChild(w)}}
     if(fr){const b=document.createElement("button");b.className="tbtn"+(st.f?" on":"");b.dataset.act="ctlf";b.setAttribute("aria-expanded",String(!!st.f));b.setAttribute("aria-label","Filter");b.title="Filter";b.innerHTML=`${ic("filter")}<span>Filter${on.length+rules.length?" · "+(on.length+rules.length):""}</span>`;head.appendChild(b)}
-    if(vr){const b=document.createElement("button");b.className="tbtn"+(st.v?" on":"");b.dataset.act="ctlv";b.setAttribute("aria-expanded",String(!!st.v));b.setAttribute("aria-label","View");b.title="View";b.innerHTML=`${ic("viewopts")}<span>View</span>`;head.appendChild(b)}
+    if(vr){const b=document.createElement("button");b.className="tbtn"+(st.v?" on":"");b.dataset.act="ctlv";b.setAttribute("aria-expanded",String(!!st.v));b.setAttribute("aria-haspopup","true");b.setAttribute("aria-label","View options");b.title="Group, sort and other view options";b.innerHTML=`${ic("vOpts")}<span>View</span>`;
+      /* a desktop opens the View row as a dropdown under its button instead of a row across the page */
+      if(window.matchMedia("(min-width:701px)").matches){const w=document.createElement("span");w.className="ctlvw";w.appendChild(b);w.appendChild(vr);head.appendChild(w)}else head.appendChild(b)}
     p.insertBefore(head,p.querySelector(":scope>.ctlr:not(.cshow)"));
     if(on.length||rules.length){const chips=document.createElement("div");chips.className="ctlchips";
       rules.forEach(r=>{const c=document.createElement("span");c.className="chip";c.innerHTML=`${esc(r.dataset.sum||"Rule")}<button class="lnk" aria-label="Remove this rule">×</button>`;
@@ -8694,6 +8760,11 @@ document.addEventListener("click",e=>{
   document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest('[data-act="ctlf"],[data-act="ctlv"]');if(!b)return;e.preventDefault();e.stopPropagation();
     const p=b.closest(".ctlp"),vk=p.dataset.vk||"x",st=S.copen[vk]=S.copen[vk]||{},k=b.dataset.act==="ctlf"?"f":"v";st[k]=!st[k];
     p.classList.toggle(k==="f"?"fopen":"vopen",st[k]);b.classList.toggle("on",st[k]);b.setAttribute("aria-expanded",String(st[k]))},true);
+  /* on a desktop View is a dropdown: a click outside it (or Escape) closes it */
+  const vclose=p=>{const vk=p.dataset.vk||"x";if(S.copen[vk])S.copen[vk].v=false;p.classList.remove("vopen");const b=p.querySelector('[data-act="ctlv"]');if(b){b.classList.remove("on");b.setAttribute("aria-expanded","false")}};
+  const desk=()=>window.matchMedia("(min-width:701px)").matches;
+  document.addEventListener("click",e=>{if(!desk())return;document.querySelectorAll("#content .ctlp.vopen").forEach(p=>{const cv=p.querySelector(":scope>.ctlr.cv");if(e.target.closest&&(e.target.closest('[data-act="ctlv"]')||(cv&&cv.contains(e.target))||e.target.closest(".menu,.pickmenu")))return;vclose(p)})},true);
+  document.addEventListener("keydown",e=>{if(e.key!=="Escape"||!desk())return;const p=document.querySelector("#content .ctlp.vopen");if(!p)return;e.preventDefault();e.stopPropagation();vclose(p);const b=p.querySelector('[data-act="ctlv"]');if(b)b.focus()},true);
 })();
 /* the app's functions, for the assistant's commands (src/commands.ts) */
 window.tabulaBridge={S,V:()=>V(),isSrc:i=>isSrc(i),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
