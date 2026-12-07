@@ -611,7 +611,7 @@ function srcChip(it){const s=it.src;if(!s||!(s.name||s.link))return"";if(/^(Quic
   return s.link&&/^https?:|^evernote:/.test(s.link)?`<a class="chip src" title="${tip}" href="${esc(s.link)}" target="_blank" rel="noopener">⎘ ${esc(lab)}</a>`:`<span class="chip mu" title="${tip}">⎘ ${esc(lab)}</span>`}
 function chips(it){
   let h="";
-  (it.people||[]).forEach(p=>h+=`<span class="chip" data-go="person:${esc(p)}">${avatarP(p)}${esc(pname(p))}</span>`);
+  (it.people||[]).forEach(p=>h+=`<span class="chip${pLinkKind(it,p)==="mention"?" pmen":""}" data-go="person:${esc(p)}"${pLinkKind(it,p)==="mention"?` title="Only mentions ${esc(pname(p))}"`:""}>${avatarP(p)}${esc(pname(p))}</span>`);
   (it.events||[]).forEach(p=>h+=`<span class="chip" data-go="event:${esc(p)}">🗓️ ${esc(ename(p))}</span>`);
   collsOfIt(it).forEach(p=>h+=`<span class="chip" data-go="coll:${esc(p)}">${collMark(p)} ${esc(cname(p))}</span>`);
   plainTagsOfIt(it).forEach(t=>h+=`<span class="chip" data-go="tag:${esc(t.id)}">${ic("tag")} ${esc(t.name)}</span>`);
@@ -702,7 +702,8 @@ function expHtml(it,o){
     /* Connections */
     const lkR=[];{const sc=srcChip(it);if(sc)lkR.push(sc)}(it.links||[]).forEach(l=>lkR.push(`<a class="ch" href="${esc(l.url)}" target="_blank" rel="noopener">${ic("chain")}${esc(l.label||linkLabel(l.url))}</a>`));
     const relR=(it.events||[]).map(x=>rch("event:"+esc(x),ename(x))).join("")+(it.related||[]).map(x=>{const r=itemById(x);return rch("item:"+esc(x),r?itemLabel(r):x)}).join("");
-    const conR=vrow("People",(it.people||[]).map(p=>rch("person:"+esc(p),pname(p),avatarP(p))).join(""))
+    /* a person the item only mentions shows fainter; About or Mentions… sets it (src/about.ts) */
+    const conR=vrow("People",(it.people||[]).map(p=>pLinkKind(it,p)==="mention"?`<span class="ch pmen" data-go="person:${esc(p)}" role="link" tabindex="0" title="Only mentions ${esc(pname(p))}">${avatarP(p)}${esc(pname(p))}</span>`:rch("person:"+esc(p),pname(p),avatarP(p))).join("")+((it.people||[]).length?`<button class="lnk xpk" data-act="plsheet" data-id="${esc(it.id)}">About or Mentions…</button>`:""))
       +vrow("Related",relR)
       +(back.length?vrow(isEv?"Linked here":"Linked from",back.slice(0,16).map(b=>rch((b.kind==="event"?"event:":"item:")+esc(b.id),itemLabel(b))).join("")+(back.length>16?quiet(" and "+(back.length-16)+" more"):"")):"")
       +vrow("Links",lkR.join(""));
@@ -1249,7 +1250,10 @@ function tlCopies(list){const by=new Map(),keep=[],cp=S._tlCopies=S._tlCopies||{
   return keep}
 function tlBody(list,key){
   const x=(S.tlx||{})[key]||{},c=(S.lens||{})[key],sp=(c&&c.spec)||{},s=S.sorts[key]||{f:"date",d:1},detail=sp.detail||"all",group=S.groups[key]||"";
-  const men=x.mentions&&sp.mentions!=="no"&&!group?applyFilters(x.mentions,key):[],items=sp.mentions==="only"?[]:tlCopies(list);
+  /* on a person's page, an item linked to them that only mentions them (src/about.ts) joins the mentions: dimmed, and folded in
+     Story; Highlights and Between Us leave mentions out */
+  const just=x.pid&&!group?list.filter(i=>pLinkKind(i,x.pid)==="mention"):[];if(just.length){const js=new Set(just);list=list.filter(i=>!js.has(i))}
+  const men=sp.mentions!=="no"&&!group?[...(x.mentions?applyFilters(x.mentions,key):[]),...just]:[],items=sp.mentions==="only"?[]:tlCopies(list);
   /* organization changes join the rail only when nothing narrows the page */
   const plain=!advLive(S.adv[key]).length&&!S.fq[key]&&!Object.values(S.filt[key]||{}).some(Boolean)&&!(sp.kinds||[]).length&&sp.scope!=="open"&&sp.mentions!=="only"&&!group;
   const from=LNS.spanStart(sp.span,today()),ms=plain?(x.milestones||[]).filter(m=>!from||m.day>=from):[];
@@ -1273,7 +1277,7 @@ function tlDraw(r,key,g,x){
     /* a mention names the person in its text without being linked to them; "Link" makes it a real link (owner asked what the chain
        icon was, 2026-12-06, so it says so in words). Copies (same kind, title, day and time) show once, with a Merge. */
     const nm=x.name||"this person",cp=(S._tlCopies||{})[i.id];
-    return`<div class="tle k-${esc(k)}${e.mention?" tlx":""}${e.sub?" dgsub":""}"><span class="tld"></span><div class="tlt">${esc(when(e))}${e.mention?` · Mentioned, not linked <button class="lnk tlln" data-act="tllink" data-id="${esc(i.id)}" title="This names ${esc(nm)} but isn't linked to them. Link it.">Link</button>`:""}${cp?` · ${cp.length+1} copies <button class="lnk tlln" data-act="tlcopies" data-id="${esc(i.id)}" title="The same ${esc(kindWord(k).toLowerCase())} was saved ${cp.length+1} times. Merge them.">Merge</button>`:""}</div>${itemRow(i,{showDate:0})}</div>`};
+    return`<div class="tle k-${esc(k)}${e.mention?" tlx":""}${e.sub?" dgsub":""}"><span class="tld"></span><div class="tlt">${esc(when(e))}${e.mention&&x.pid&&(i.people||[]).includes(x.pid)?` · Just mentions ${esc(String(nm).split(" ")[0])} <button class="lnk tlln" data-act="tlabout" data-id="${esc(i.id)}" data-p="${esc(x.pid)}" title="This is about ${esc(nm)}, not only a mention">It's About Them</button>`:e.mention?` · Mentioned, not linked <button class="lnk tlln" data-act="tllink" data-id="${esc(i.id)}" title="This names ${esc(nm)} but isn't linked to them. Link it.">Link</button>`:""}${cp?` · ${cp.length+1} copies <button class="lnk tlln" data-act="tlcopies" data-id="${esc(i.id)}" title="The same ${esc(kindWord(k).toLowerCase())} was saved ${cp.length+1} times. Merge them.">Merge</button>`:""}</div>${itemRow(i,{showDate:0})}</div>`};
   return`${sum&&!g?dgSummary(sum):""}<div class="tlv" data-vk="${esc(key)}">${rows.filter(e=>!e.sub).map(row).join("")}${r.more?`<button class="lnk tlmore" data-act="tlmore">Show Earlier (${r.more})</button>`:""}</div>`}
 function itemsBody(list,mode,group,key){
   if(!list.length&&!(mode==="timeline"&&((S.tlx||{})[key]||{}).pid))return`<p class="mute">Nothing matches.</p>`;
@@ -1346,6 +1350,39 @@ const dueText=(i,long)=>DT.dueLabel(i,today())||(long?longDate:shortDate)(tday(i
 function itemById(id){if(!S._m){S._m=new Map();S.items.forEach(i=>S._m.set(i.id,i))}return S._m.get(id)}
 function evLabel(it){return safeTitle(it)+" · "+shortDate(it.date)}
 function itemLabel(it){return(it.kind==="event"?"◯ ":it.kind==="task"?"• ":"– ")+safeTitle(it).slice(0,60)+" · "+shortDate(it.date)}
+/* About or Mentions (src/about.ts; owner, 2026-12-07). A link to a person is About unless the item only mentions them. A rule settles
+   the plain cases; a long note that names someone only in its body is asked of the AI in the background, once (two at a time, up to
+   40 a session), and the call is saved on the item (`plink`). The owner's choice, from About or Mentions… or the Inbox review, wins. */
+const AB=window.tabulaAbout,pLinkKind=(it,pid)=>AB.linkKind(it,pid);
+const abState={busy:0,asked:0,want:[],did:0};
+function abTerms(){const m={};nameTerms().forEach(([n,id])=>(m[id]=m[id]||[]).push(n));return m}
+function abScan(){if(!S.ready||!S.sample||!S.sample.json||abState.want.length||abState.busy||abState.asked>=40)return;const T=abTerms();
+  for(const it of V()){if(it.kind!=="note"||!(it.people||[]).length)continue;const ps=it.people.filter(pid=>AB.needsJudge(it,pid,T[pid]||[pname(pid)]));if(ps.length)abState.want.push({id:it.id,ps})}
+  abPump()}
+async function abPump(){
+  if(!abState.want.length){if(!abState.busy&&abState.did){abState.did=0;bgRender()}return}
+  if(abState.busy>=2||abState.asked>=40)return;const nx=abState.want.shift();abState.busy++;abState.asked++;
+  try{const it=itemById(nx.id);if(it){const people=nx.ps.map(id=>({id,name:pname(id)})),r=AB.parseAbout(await S.sample.json(AB.aboutPrompt(it,people),{modelTier:"quick"}),people);
+    const cur=itemById(nx.id);if(cur&&Object.keys(r).length){const n=AB.textLen(cur),pl={...(cur.plink||{})};
+      for(const[pid,k]of Object.entries(r))if(!(pl[pid]&&pl[pid].by==="you"))pl[pid]={k,by:"ai",n,at:Date.now()};
+      cur.plink=pl;upsertLocal("items",cur);await save("items",cur);abState.did++}}}
+  catch(e){/* quota or network: asked again next session */}
+  finally{abState.busy--;setTimeout(abPump,300);abPump()}}
+setTimeout(()=>abScan(),15000);setInterval(()=>{if(document.visibilityState==="visible")abScan()},5*60*1000);
+/* set links by hand: one row per person, About or Just Mentions */
+function openPlinkSheet(it){const ps=it.people||[];if(!ps.length)return;
+  openModal(`<h3 style="margin-top:0">About or Mentions</h3><p class="mute">Is this ${esc(kindWord(it.kind||"task").toLowerCase())} about each person, or does it only mention them? Pages and Story lead with what is about someone.</p>
+  <div class="f">${ps.map((p,n)=>{const e=(it.plink||{})[p];return`<label for="plk_${n}">${esc(pname(p))}${e&&e.by==="ai"?` <span class="mute dsm">AI</span>`:""}</label><select id="plk_${n}" data-p="${esc(p)}"><option value="about"${pLinkKind(it,p)==="about"?" selected":""}>About</option><option value="mention"${pLinkKind(it,p)==="mention"?" selected":""}>Just Mentions</option></select>`}).join("")}</div>
+  <div class="row"><button class="pri" id="plk_ok">Save</button><button id="plk_c">Cancel</button></div>`);
+  g("plk_c").onclick=closeModal;g("plk_ok").onclick=async()=>{const was=JSON.parse(JSON.stringify(it.plink||{})),pl={...(it.plink||{})};
+    document.querySelectorAll("#mbox select[data-p]").forEach(s=>{const p=s.dataset.p,k=s.value,e=pl[p];if(!e&&k==="about")return;if(e&&e.k===k&&e.by==="you")return;if(e&&e.k===k&&e.by==="ai"){pl[p]={...e,ok:true};return}pl[p]={k,by:"you",at:Date.now()}});
+    closeModal();it.plink=pl;await saveItem(it);toastUndo("Saved.",async()=>{it.plink=was;await saveItem(it)})}}
+/* the Inbox lists the AI's Just Mentions calls until each is kept or changed */
+function abPending(){const out=[];for(const it of V())for(const[p,e]of Object.entries(it.plink||{}))if(e.by==="ai"&&e.k==="mention"&&!e.ok&&(it.people||[]).includes(p))out.push({it,p});return out}
+function abReviewPanel(){const L=abPending();if(!L.length)return"";const open=!!S.abOpen,show=open?L:L.slice(0,4);
+  return`<div class="panel abrv"><h2>Just mentions <span class="c">${L.length}</span></h2><p class="mute dsm">The AI marked ${L.length===1?"this note":"these notes"} as only mentioning someone, so ${L.length===1?"it is":"they are"} folded away on their page. Keep the call, or say it is about them.</p>
+  ${show.map(({it,p})=>`<div class="abr"><span class="abt" data-go="item:${esc(it.id)}" role="link" tabindex="0">${esc(safeTitle(it))}</span><span class="mute dsm">mentions ${esc(pname(p))}</span><span class="sp"></span><button class="lnk" data-act="abkeep" data-id="${esc(it.id)}" data-p="${esc(p)}">Keep</button><button class="lnk" data-act="ababout" data-id="${esc(it.id)}" data-p="${esc(p)}">It's About Them</button></div>`).join("")}
+  ${L.length>4?`<button class="lnk" data-act="abmore">${open?"Show Fewer":"Show All "+L.length}</button>`:""}${L.length>1?`<button class="lnk" data-act="abkeepall">Keep All</button>`:""}</div>`}
 function nameTerms(){
   const fc={};S.people.filter(p=>!p.isSelf).forEach(p=>{const f=p.name.split(/\s+/)[0].toLowerCase();fc[f]=(fc[f]||0)+1});
   const m=[];S.people.filter(p=>!p.isSelf).forEach(p=>{const names=new Set([p.name,...(p.akas||[]),...nicksOf(p),...(p.preferred?[p.preferred,p.preferred+" "+pLast(p)]:[])]);const f=pFirst(p);if(f.length>=3&&fc[f.toLowerCase()]===1)names.add(f);names.forEach(n=>{if(!n||n.length<2)return;if(!/\s/.test(n)&&(fc[n.toLowerCase()]||0)>1)return;m.push([n,p.id])})});return m;
@@ -4833,7 +4870,7 @@ function pageReview(){
     ...(tab==="New"?[]:[{l:"Show",c:quietBack("Inbox","",`data-act="itab" data-v="New"`)+`<span class="mute">${esc(tab)} · ${sets[tab].length}</span>`}]),
     {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}])+`
 `+trustPanel()+(tab==="New"?photoSortPanel():"");
-  const qline=tab==="New"?quietLine(["Snoozed","Dismissed","Confirmed","Added for you"].map(t=>[t,sets[t].length,`data-act="itab" data-v="${t}"`])):"",fin=x=>x+(tab==="New"&&MR&&MR.showsIn(mrWhere(),"inbox")?`<div class="mr mr-inbox">${mrReflectHtml("inbox")}</div>`:"")+qline;
+  const qline=tab==="New"?quietLine(["Snoozed","Dismissed","Confirmed","Added for you"].map(t=>[t,sets[t].length,`data-act="itab" data-v="${t}"`])):"",fin=x=>x+(tab==="New"?abReviewPanel():"")+(tab==="New"&&MR&&MR.showsIn(mrWhere(),"inbox")?`<div class="mr mr-inbox">${mrReflectHtml("inbox")}</div>`:"")+qline;
   /* a sticky "Sorting the inbox · N left" bar while there's anything to sort; the line fills as the count falls (since this visit) */
   if(tab==="New"&&ps.length){S.ibxStart=Math.max(S.ibxStart||0,ps.length);const done=S.ibxStart-ps.length;
     /* progress, sweep status and select all live in one header, not three stacked cards (owner, 2026-12-04) */
@@ -5492,6 +5529,15 @@ document.addEventListener("click",async e=>{
     case"dgfold":{const O=(S.dgOpen=S.dgOpen||{})[key]=((S.dgOpen||{})[key]||new Set()),id=el.dataset.id;if(O.has(id))O.delete(id);else O.add(id);
       const host=el.closest(".tle,.stch"),inner=host&&host.nextElementSibling;
       if(!el.dataset.yr&&inner&&inner.classList.contains("dgin")){const on=inner.hidden;inner.hidden=!on;el.setAttribute("aria-expanded",String(on));if(el.title)el.title=(on?"Fold":"Show")+" these"}else paintContent();break}
+    case"plsheet":if(it)openPlinkSheet(it);break;
+    case"abmore":S.abOpen=!S.abOpen;paintContent();break;
+    case"abkeep":case"ababout":{const x=itemById(el.dataset.id),p=el.dataset.p;if(!x||!x.plink||!x.plink[p])break;const was=JSON.parse(JSON.stringify(x.plink));
+      x.plink={...x.plink,[p]:act==="abkeep"?{...x.plink[p],ok:true}:{k:"about",by:"you",at:Date.now()}};await saveItem(x);toastUndo(act==="abkeep"?"Kept: only mentions "+pname(p)+".":"Marked as about "+pname(p)+".",async()=>{x.plink=was;await saveItem(x)});break}
+    case"abkeepall":{const L=abPending(),snap=L.map(({it:x})=>[x,JSON.parse(JSON.stringify(x.plink))]);for(const{it:x,p}of L)x.plink={...x.plink,[p]:{...x.plink[p],ok:true}};
+      const xs=[...new Set(L.map(l=>l.it))];xs.forEach(x=>{x.updated=Date.now();upsertLocal("items",x)});await saveItemsBatch(xs);render();
+      toastUndo("Kept "+L.length+".",async()=>{for(const[x,pl]of snap){x.plink=pl;upsertLocal("items",x)}await saveItemsBatch(xs);render()});break}
+    case"tlabout":{const x=itemById(el.dataset.id),p=el.dataset.p;if(!x)break;const was=JSON.parse(JSON.stringify(x.plink||{}));x.plink={...(x.plink||{}),[p]:{k:"about",by:"you",at:Date.now()}};await saveItem(x);
+      toastUndo("Marked as about "+pname(p)+".",async()=>{x.plink=was;await saveItem(x)});break}
     case"tlcopies":{const cp=(S._tlCopies||{})[id];if(it&&cp&&cp.length){const L=[it,...cp.map(c=>S.items.find(x=>x.id===c.id))].filter((i,n,a)=>i&&!i.deleted_at&&a.indexOf(i)===n);if(L.length>1)openMergeItemsMany(L);else paintContent()}break}
     case"tlmore":(S.tlLim=S.tlLim||{})[key]=(((S.tlLim||{})[key])||60)+200;paintContent();break;
     case"tllink":{const t=S.items.find(i=>i.id===el.dataset.id),pid=((S.tlx||{})[key]||{}).pid;if(t&&pid&&!(t.people||[]).includes(pid)){t.people=[...(t.people||[]),pid];await saveItem(t);toastUndo("Linked to "+pname(pid)+".",async()=>{t.people=(t.people||[]).filter(p=>p!==pid);await saveItem(t)})}break}

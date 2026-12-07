@@ -304,6 +304,14 @@ Added with the people, organization and sweep work. Same components, no new cont
   appears on the items shown (collections, spheres, other people, kinds) with counts; a tap adds it as a rule, which then shows as
   a removable filter chip like any other. Never add a second row of scopes or a page-specific filter bar; a new way to look at a
   page is a lens.
+- **About or Mentions** (2026-12-07; `src/about.ts`). A link from an item to a person is **About** (they are a main subject) or
+  **Just Mentions** (named in passing). Anything but a note, a note naming them in its title, a short note, or one that never names
+  them is About by rule. A long note that names them only in its body is asked of the AI once, in the background, and the call is
+  saved on the item (`plink`: kind, set by AI or you). On a person's timeline a Just Mentions item joins the mentions: dimmed, with
+  "Just mentions Jen · It's About Them", folded in Story, left out of Highlights and Between Us. On the item, a Just Mentions
+  person chip is fainter, and **About or Mentions…** under People opens a sheet with About / Just Mentions per person. The Inbox
+  lists the AI's Just Mentions calls under **Just mentions** (Keep, It's About Them, Keep All) until each is settled. The owner's
+  choice always wins over the AI's.
 - **Story** (2026-12-07, was Digest; stored as detail `"digest"`; `src/digest.ts`) is a Detail level of the Timeline layout:
   **Story**, **Highlights** or **Everything** (every row). In Story each month is a **chapter**: the month's name (with a chevron;
   this month and last open, older ones closed) and one **recap line**. A finished month's recap is one sentence written once by the

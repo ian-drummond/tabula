@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: a long note that names Jen in passing isn't *about* her; "sure, then proceed" to About /
+  Mentions with an AI judgment and a review list):** each person link on an item is About or Just Mentions (`plink`, `src/about.ts`).
+  A rule settles the plain cases; long notes naming someone only in the body go to the AI in the background (quick tier, two at a
+  time, up to 40 a session, first pass 15 s after opening, then every 5 minutes), and the call is saved. Person timelines treat Just
+  Mentions items as mentions (folded in Story, dimmed with It's About Them); item details show a fainter chip and About or
+  Mentions…; the Inbox lists the AI's calls (Keep, It's About Them, Keep All). Checked in demo mode with a stand-in AI answer: the
+  call is saved, the timeline row, the Inbox list and the sheet. Not checked: the real AI's calls on Ian's notes, Safari, phone.
 - **Built 2026-12-07, newest (owner: Digest "as a simple filter isn't quite doing it… I like the idea of collapsing related items";
   mockups in project files `digest-rethink/` approved with "proceed"; he chose AI recaps written once a month):** **Story** replaces
   Digest on timelines (still stored as detail `"digest"`, so saved lenses keep working; Recent uses it). Each month is a chapter with

@@ -20,6 +20,7 @@ import * as dates from "./dates";
 import * as eventTime from "./eventTime";
 import * as basics from "./basics";
 import * as roughDates from "./roughDates";
+import * as about from "./about";
 import * as when from "./when";
 import * as names from "./names";
 import * as rules from "./rules";
@@ -77,6 +78,7 @@ import { installCombos } from "./combo";
 (window as unknown as { tabulaBasics: unknown }).tabulaBasics = basics;
 // rough dates ("summer 1998"), moved out of app.js (`RD` there)
 (window as unknown as { tabulaRough: unknown }).tabulaRough = roughDates;
+(window as unknown as { tabulaAbout: unknown }).tabulaAbout = about;
 // a day and a time in typed words ("lunch Friday at noon"), moved out of app.js (`WH` there)
 (window as unknown as { tabulaWhen: unknown }).tabulaWhen = when;
 // is a word really someone's name, moved out of app.js (`NM` there)
