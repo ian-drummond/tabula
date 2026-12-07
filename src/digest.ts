@@ -26,6 +26,10 @@ export interface DgFold {
   parts?: Record<string, number>;
   /** a run that is still to come: its soonest day */
   next?: string;
+  /** the distinct titles inside, most recent first (up to 4), so a closed line says what it holds */
+  titles?: string[];
+  /** the rows inside, always (the page draws them hidden while the fold is closed, so opening needs no redraw) */
+  inside?: DgRow[];
 }
 
 export interface DgSummary {
@@ -156,9 +160,15 @@ export function buildDigest(items: TLItem[], o: DgOptions): DgResult {
   const put = (out: { day: string; rows: DgRow[] }[], f: Omit<DgFold, "type" | "open" | "first" | "last"> & { first?: string; last?: string }, es: TLEntry[]) => {
     const s = span(es);
     const open = opened.has(f.id);
-    const fold: DgFold = { type: "fold", open, first: f.first ?? s.first, last: f.last ?? s.last, ...f };
-    const inside = open ? es.slice().sort(byDay).map((e) => ({ ...e, sub: true })) : [];
-    out.push({ day: newest ? fold.last : fold.first, rows: [fold, ...inside] });
+    const sorted = es.slice().sort(byDay).map((e) => ({ ...e, sub: true }));
+    const titles: string[] = [];
+    for (const e of es.slice().sort((a, b) => b.day.localeCompare(a.day))) {
+      const t = (isItem(e) ? titleOf(e.item) : e.text).replace(/\s+/g, " ").trim();
+      if (t && !titles.includes(t)) titles.push(t);
+      if (titles.length >= 4) break;
+    }
+    const fold: DgFold = { type: "fold", open, first: f.first ?? s.first, last: f.last ?? s.last, titles, inside: sorted, ...f };
+    out.push({ day: newest ? fold.last : fold.first, rows: [fold, ...(open ? sorted : [])] });
   };
 
   // --- coming up: runs of the same event fold to one line; open tasks always show
@@ -196,8 +206,8 @@ export function buildDigest(items: TLItem[], o: DgOptions): DgResult {
   }
 
   /** fold one period's entries; a week shows every single thing (and folds a thing done twice), a month keeps four and counts the rest */
-  const foldBucket = (bk: string, es: TLEntry[], tight: boolean): DgRow[] => {
-    const out: { day: string; rows: DgRow[] }[] = [];
+  const foldBucket = (bk: string, es: TLEntry[], tight: boolean, extra: { day: string; rows: DgRow[] }[] = []): DgRow[] => {
+    const out: { day: string; rows: DgRow[] }[] = [...extra];
     const single = (e: TLEntry, hl?: boolean) => out.push({ day: e.day, rows: [hl ? { ...e, hl: true } : e] });
     let rest: Item[] = [];
     for (const e of es) {
@@ -259,7 +269,7 @@ export function buildDigest(items: TLItem[], o: DgOptions): DgResult {
       const prec = e.type === "milestone" ? e.prec : e.item.datePrec;
       let k: string, label: string, tight = true;
       if (!e.day || prec === "year") { k = y; label = ""; }
-      else if (e.day >= recent && y === thisYear) {
+      else if (e.day >= recent && e.day < addDays(thisWeek, 7) && y === thisYear) {
         const ws = weekStart(e.day);
         k = "w" + ws; tight = false;
         label = ws === thisWeek ? "This week" : "Last week";
@@ -287,12 +297,31 @@ export function buildDigest(items: TLItem[], o: DgOptions): DgResult {
       yearRuns.sort((a, b) => (b.rows[0] as DgFold).n - (a.rows[0] as DgFold).n);
       for (const x of yearRuns) rows.push(...x.rows);
     }
+    // finished tasks are one line per month, even where the month is shown by week: a week of "3 tasks done" is detail, not a digest
+    const doneIn = new Map<string, Item[]>();
+    for (const b of buckets.values())
+      for (const e of b.es)
+        if (isItem(e) && e.day && e.item.datePrec !== "year" && !e.mention && !isHl(e) && isDone(e.item) && !inTrip.has(e) && !trips.has(e)) {
+          const m = e.day.slice(0, 7);
+          doneIn.set(m, [...(doneIn.get(m) || []), e]);
+        }
+    const extra = new Map<string, { day: string; rows: DgRow[] }[]>();
+    for (const [m, es2] of doneIn) {
+      if (es2.length < 2) continue;
+      const latest = es2.reduce((a, b) => (b.day > a.day ? b : a));
+      const home = [...buckets.entries()].find(([, b]) => b.es.includes(latest));
+      if (!home) continue;
+      for (const b of buckets.values()) b.es = b.es.filter((e) => !es2.includes(e as Item));
+      const out: { day: string; rows: DgRow[] }[] = [];
+      put(out, { id: "m" + m + "|done", what: "done", kind: "task", title: "", n: es2.length }, es2);
+      extra.set(home[0], [...(extra.get(home[0]) || []), ...out]);
+    }
     for (const [k, b] of buckets) {
-      if (!b.es.length) continue;
+      if (!b.es.length && !extra.has(k)) continue;
       // the span a heading covers, so the page can show that period's photos under it
       const span = k.startsWith("w") ? { from: k.slice(1), to: addDays(k.slice(1), 6) } : /^\d{4}-\d\d$/.test(k) ? { from: k + "-01", to: k + "-31" } : {};
       if (b.label) rows.push({ type: "month", label: b.label, ...span });
-      rows.push(...foldBucket(k, b.es, b.tight));
+      rows.push(...foldBucket(k, b.es, b.tight, extra.get(k)));
     }
   };
 

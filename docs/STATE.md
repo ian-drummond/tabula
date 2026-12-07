@@ -1,7 +1,15 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-06.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Fixed 2026-12-07, newest (owner's notes on Jennifer's person timeline):** a folded line's chevron missed clicks (every button
+  shrinks 3% when pressed, so on a full-width line the chevron slid out from under the pointer; folded lines no longer shrink);
+  folded lines open at once (their rows are drawn hidden, no page redraw) and say what they hold ("3 tasks done" then the titles);
+  the Digest gathers a month's finished tasks into one line, even across This week and Last week; a Someday task dated later sits
+  under Coming up (it was filed under a second "Last week"); the same note or event saved twice shows once with "2 copies · Merge";
+  a mention says "Mentioned, not linked · Link" instead of a bare chain icon; Back and Forward return to where each page was
+  scrolled (per history entry, kept for the session). Checked in demo mode at 1400×1000 and on an emulated iPhone 13. Not checked:
+  Safari, the owner's real data (the doubled Family Furniture note is two saved copies; what saved it twice is not traced).
 - **Fixed 2026-12-06, newest (owner: "I moved this John Rodgers item to tomorrow but it stayed on the page"):** on Review's
   Loose ends, Tomorrow, This Week, Next Week, Pick a Date and Do Today left a task that had been moved 3+ times on the list,
   because re-dating adds one more carry. Any choice made on a Review row now settles the carries so far (`carryAck`, as the

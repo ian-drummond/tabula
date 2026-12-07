@@ -49,6 +49,21 @@ describe("buildDigest", () => {
     expect(r).toEqual(["summary", "month:Coming up", "open", "today", "year:2026", "month:Oct", "fold:done::2", "fold:mention::2"]);
   });
 
+  it("gathers a month's finished tasks into one line, even across this week and last week, and names what is inside", () => {
+    const r = buildDigest(
+      [task("a", "2026-11-25", "done", "Call the plumber"), task("b", "2026-11-30", "done", "Buy gifts"), task("c", "2026-11-12", "done", "Book flights"), note("n", "2026-12-02"), note("o", "2026-11-26")],
+      { today: T },
+    ).rows;
+    expect(r.map(label)).toEqual(["summary", "year:2026", "month:This week", "n", "fold:done::3", "month:Last week", "o"]);
+    const f = r.find((x) => x.type === "fold") as { titles: string[]; inside: DgRow[] };
+    expect(f.titles).toEqual(["Buy gifts", "Call the plumber", "Book flights"]);
+    expect(f.inside.map(label)).toEqual(["b~", "a~", "c~"]);
+  });
+
+  it("puts a Someday task dated later under Coming up, not under a week heading", () => {
+    expect(rows([task("s", "2026-12-31", "someday"), note("n", "2026-12-01")])).toEqual(["summary", "month:Coming up", "s", "today", "year:2026", "month:This week", "n"]);
+  });
+
   it("shows this week and last week by week, with every single thing in them, and folds a thing done twice", () => {
     const many = ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-11-29"].map((d, i) => note("n" + i, d, "Note " + "abcdef"[i]));
     const r = rows([...many, note("lw", "2026-11-24", "Last week"), note("old", "2026-11-10", "Earlier")]);
