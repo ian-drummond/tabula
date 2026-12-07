@@ -2,6 +2,15 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: "what does 'start a household' do? does it override location… automatically connect with
+  spouses/kids? should suggest but also have different households if needed, e.g. divorce, adult kids living elsewhere"; he chose
+  "Build as proposed"):** Start a Household now lists who probably lives there as switches (spouse or partner, minor children and
+  anyone at the same address on; grown children, exes and people who live elsewhere off), plus Someone else, Lives in and Address;
+  the household gets a name like "The Hales". The owner's own household is suggested once (Make Your Household / Choose…). Each
+  member's page has a Household panel with members, Add someone and Move Out…; Move Out asks who they live with now, where, and who
+  goes too, and a divorce suggestion opens it. Nobody is moved automatically. Every step has Undo. Demo data has an owner record
+  (Chris Hale). Checked in demo mode at 1440×900 and on an emulated iPhone 13: the suggestion, the sheet, Kate moving out with Nora,
+  Theo moving in with Raj, Dan moving out and Undo, Add someone, and Start a Household from Edit.
 - **Fixed 2026-12-07, newest (owner, screenshot of This week headed "Sunday, Nov 1", "Tuesday, Nov 17": "odd to have them sorted
   that way or group that way"):** This week and Next week grouped by the day a task was first logged. They now group by the day it
   is due (Yesterday, Today, Tomorrow, Wednesday…), then a "This week" / "December" group for week or month due dates (sorted after

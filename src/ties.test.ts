@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { suggest, resolveChange, roleOf, fromRole, roleKey, spanText, placeOf, householdName, ageOf, lifeText, roleFromPhrase, changeText, meTies, changeFrom, parseOD, familyTiers, type Tie, type Household, type PersonLite } from "./ties";
+import { suggest, resolveChange, roleOf, fromRole, roleKey, spanText, placeOf, householdName, ageOf, lifeText, roleFromPhrase, changeText, meTies, changeFrom, parseOD, familyTiers, householdCandidates, type Tie, type Household, type PersonLite } from "./ties";
 
 const od = (v: string) => v;
 const T = "2026-12-06";
@@ -221,5 +221,44 @@ describe("familyTiers", () => {
     expect(t.get("r")).toBe("immediate");
     expect(t.has("w")).toBe(false);
     expect(t.get("f")).toBe("extended");
+  });
+});
+
+describe("households", () => {
+  const today = "2026-12-07";
+  const people = [
+    { id: "self", name: "Ian Drummond", isSelf: true, place: "Salem" },
+    { id: "k", name: "Kate Hale", rels: ["Spouse"] },
+    { id: "n", name: "Nora Hale", rels: ["Child"], born: "2014-03-22" },
+    { id: "a", name: "Alex Hale", rels: ["Child"], born: "1999" },
+    { id: "x", name: "Ex Wife" },
+    { id: "s", name: "Sam Stranger", address: "12 Elm" },
+    { id: "d", name: "Dan Moss", address: "12 Elm" },
+  ];
+  const ties: Tie[] = [{ id: "e", a: "me", b: "x", type: "spouse", end: "2005", endWhy: "divorced" }];
+  it("suggests the owner's household with a spouse and minor children, not grown ones", () => {
+    const s = suggest({ people, ties, households: [], today }).find((x) => x.kind === "homeMe");
+    expect(s?.members).toEqual(["k", "n"]);
+    expect(s?.place).toBe("Salem");
+  });
+  it("suggests a missing spouse or child into the owner's household once it exists", () => {
+    const hh: Household[] = [{ id: "h1", members: ["self", "k"], place: "Salem" }];
+    const s = suggest({ people, ties, households: hh, today });
+    expect(s.some((x) => x.kind === "homeMe")).toBe(false);
+    expect(s.find((x) => x.kind === "home" && x.a === "n")?.household).toBe("h1");
+  });
+  it("lists household candidates: spouse and minor kids ticked, grown kids and exes not", () => {
+    const c = householdCandidates("self", { people, ties, households: [], today });
+    const on = (id: string) => c.find((x) => x.id === id)?.on;
+    expect(on("k")).toBe(true);
+    expect(on("n")).toBe(true);
+    expect(on("a")).toBe(false);
+    expect(on("x")).toBe(false);
+  });
+  it("ticks people at the same address, and leaves people in another household unticked", () => {
+    const hh: Household[] = [{ id: "h2", members: ["d", "z"], place: "Topsfield" }];
+    const c = householdCandidates("s", { people, ties: [], households: hh, today });
+    expect(c.find((x) => x.id === "d")?.on).toBe(false);
+    expect(householdCandidates("d", { people, ties: [], households: [], today }).find((x) => x.id === "s")?.on).toBe(true);
   });
 });
