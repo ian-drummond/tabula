@@ -4927,7 +4927,7 @@ function personHead(x){
   /* the page is cards, one per group of fields (owner, 2026-12-07): each has its own Edit (only that group's fields open, in place)
      and a grab handle to move it; the order is kept per device (VZ.cardOrder). Edit at the top still opens every field. */
   const G={
-    about:["About",["Name","About"],F("How I know them",x.context)+F("Work or personal",x.isSelf?"":WP.wpWhy(wpOf(x)))+F("Relationship",relList(x).join(", "))+F("Family",{immediate:"Immediate family",extended:"Extended family"}[tier]||"")+F(x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,""))+F("Biography",bio,1,"pbio")+F("Also appears as",(x.akas||[]).join(", "))+`<span class="mute">Tags</span><span>${personTagsRow(x)}</span>`],
+    about:["About",["Name","About"],(x.isSelf?"":F("How I know them",x.context)+F("Work or personal",WP.wpWhy(wpOf(x)))+F("Relationship",relList(x).join(", "))+F("Family",{immediate:"Immediate family",extended:"Extended family"}[tier]||""))+F(x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,""))+F("Biography",bio,1,"pbio")+F("Also appears as",(x.akas||[]).join(", "))+`<span class="mute">Tags</span><span>${personTagsRow(x)}</span>`],
     contact:["Contact",["Contact"],F("Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:"",1)+F("Phone",x.phone)+F("Links",links,1)],
     home:["Home",["Home"],F("Lives in",personHome(x),1)+F("Address",hhOfP(x.id)?"":x.address)],
     work:["Work",["Organizations"],F("Organizations",orgHist(x),1)],
@@ -4935,12 +4935,12 @@ function personHead(x){
   const ed=edOn()&&S.ed.only?S.ed.only:null,edCard=k=>ed&&ed.join()===(G[k]||[])[1].join();
   const tools=(k,t)=>`<span class="pcd-g" data-pcd-grip="${k}" title="Drag to move ${esc(t)}" aria-label="Move ${esc(t)}" role="button" tabindex="-1">${ic("grip")}</span>`;
   const pen=(k,t)=>`<button type="button" class="tbi pcd-e" data-act="edsec" data-s="${k}" title="Edit ${esc(t)}" aria-label="Edit ${esc(t)}">${ic("edit")}</button>`;
-  const edPanel=(t)=>`<div class="panel pcd-ed"><h2>${esc(t)}</h2>${edForm(x)}<div class="row pcd-edb"><span class="sp"></span><button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Save</button></div></div>`;
+  const edPanel=(t)=>`<div class="panel pcd-ed"><h2>${esc(t)}</h2>${edForm(x)}<div class="row pcd-edb"><span class="edstat mute dsm" aria-live="polite"></span><span class="sp"></span><button data-act="edcancel" title="Put back what was there when you opened Edit">Cancel</button><button class="pri" data-act="eddone">Save</button></div></div>`;
   const cards={},empty=[];
   Object.entries(G).forEach(([k,[t,,b]])=>{if(edCard(k)){cards[k]=edPanel(t);return}if(!b){empty.push([k,t]);return}
     cards[k]=`<div class="panel"><h2>${esc(t)}<span class="sp"></span>${pen(k,t)}</h2><div class="pf">${b}</div></div>`});
   {const fm=personFamily(x);if(ed&&ed.join()==="Family and Relationships")cards.family=edPanel("Family and relationships");
-    else if(fm)cards.family=fm.replace("<h2>Family and relationships</h2>",`<h2>Family and relationships<span class="sp"></span>${pen("family","family and relationships")}</h2>`);else empty.push(["family","Relationship"])}
+    else if(fm)cards.family=fm.replace("<h2>Family and relationships</h2>",`<h2>Family and relationships<span class="sp"></span>${pen("family","family and relationships")}</h2>`);else empty.push(["family",x.isSelf?"Family":"Relationship"])}
   {const hh=personHousehold(x);if(hh)cards.household=hh}
   cards.photos=personPhotos(x);
   let saved=null;try{saved=JSON.parse(localStorage.getItem(VZ.PCARDS_KEY)||"null")}catch(_){}
@@ -4953,7 +4953,7 @@ function personHead(x){
   const navH=nav?`<span class="ppnav">${nav.prev?`<button type="button" class="tbi" data-go="person:${esc(nav.prev)}" title="Previous person" aria-label="Previous person">${ic("chevl")}</button>`:`<span class="tbi"></span>`}<span class="mute dsm">${nav.label}</span>${nav.next?`<button type="button" class="tbi" data-go="person:${esc(nav.next)}" title="Next person" aria-label="Next person">${ic("chev")}</button>`:`<span class="tbi"></span>`}</span>`:"";
   const layH=`<span class="pplay" role="group" aria-label="Page layout">${[["side","laySide","Info beside the timeline"],["top","layTop","Info above the timeline"]].map(([v,i,t])=>`<button type="button" class="tbi${lay===v?" on":""}" data-act="playout" data-v="${v}" title="${t}" aria-label="${t}" aria-pressed="${lay===v}">${ic(i)}</button>`).join("")}</span>`;
   /* the head: a modest photo beside the name (owner: photos were "weirdly prominent"), ways to reach them, Edit for everything */
-  const head=`<div class="row pphd"><span class="pphav" data-act="cropphoto" data-id="${esc(x.id)}" title="${photoUrl(x)?"Crop, zoom or change the photo":"Add a photo"}">${pav(x,1)}</span><div class="pphn"><b class="t-head">${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div>${qa?`<div class="ppqa">${qa}</div>`:""}</div><button data-act="editent" title="Edit every field">Edit</button></div>`;
+  const head=`<div class="row pphd"><span class="pphav" data-act="cropphoto" data-id="${esc(x.id)}" title="${photoUrl(x)?"Crop, zoom or change the photo":"Add a photo"}">${pav(x,1)}</span><div class="pphn"><b class="t-head">${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.isSelf?[x.role,x.company].filter(Boolean).join(", "):x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div>${qa?`<div class="ppqa">${qa}</div>`:""}</div><button data-act="editent" title="Edit every field">Edit</button></div>`;
   return`<div class="pprof pl-${lay}"><div class="pptools">${navH}<span class="sp"></span>${layH}</div><div class="pp-l">${head}<div class="pcds" data-pcds="1">${body}</div>${adds}</div><div class="pp-r">${x.isSelf?meIntro(x):""}${recSugHtml(x,"person")}`;
 }
 /* moving a person page's cards by their grab handle (drag and drop); the order is saved for this device */
@@ -5588,7 +5588,7 @@ function paintTop0(){
   /* Toolbar order (docs/DESIGN.md): back/forward, title, calendar range, More, New. Density lives in More. */
   {const c=document.getElementById("content");if(c){c.dataset.w=S.pw||"m";c.dataset.density=dens();c.dataset.dash=dash().small?"small":""}}
   const pw=S.pw||"m",dc=dens()==="compact";
-  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year","morning","evening"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("chevl")}</button>`}<h1>${(S.view==="event"||S.view==="obj")&&itemById(S.arg)?kindTileOf(itemById(S.arg),"lg")+" ":""}${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edFull()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edFull()?`<button data-act="edcancel">Cancel</button><button class="pri" data-act="eddone">Done</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
+  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year","morning","evening"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("chevl")}</button>`}<h1>${(S.view==="event"||S.view==="obj")&&itemById(S.arg)?kindTileOf(itemById(S.arg),"lg")+" ":""}${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edFull()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edFull()?`<span class="edstat mute dsm" aria-live="polite"></span><button data-act="edcancel" title="Put back what was there when you opened Edit">Cancel</button><button class="pri" data-act="eddone">Save</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
@@ -6109,8 +6109,8 @@ document.addEventListener("click",async e=>{
       const r=await readDocument(d);
       toastUndo(r.edited?"Left your edited text as it is. "+docSay(r):"Read again · "+docSay(r),async()=>{const w=JSON.parse(was);d.text=w.t;if(w.dt===undefined)delete d.detail;else d.detail=w.dt;if(w.doc===undefined)delete d.doc;else d.doc=w.doc;await saveItem(d)});break}
     case"newent":e.stopPropagation();if(el.dataset.k==="event")openNew("event");else openNewEntity(el.dataset.k);break;
-    case"editent":startEdit(S.view,S.arg);break;
-    case"edsec":{if(S.ed)edLeave();const only={about:["Name","About"],contact:["Contact"],home:["Home"],work:["Organizations"],dates:["Key Dates"],family:["Family and Relationships"]}[el.dataset.s];if(only)startEdit(S.view,S.arg,only);break}
+    case"editent":if(S.ed){edLeave();await edQ}startEdit(S.view,S.arg);break;
+    case"edsec":{if(S.ed){edLeave();await edQ}const only={about:["Name","About"],contact:["Contact"],home:["Home"],work:["Organizations"],dates:["Key Dates"],family:["Family and Relationships"]}[el.dataset.s];if(only)startEdit(S.view,S.arg,only);break}
     case"playout":try{localStorage.setItem(VZ.PLAYOUT_KEY,el.dataset.v)}catch(_){}paintContent();break;
     case"mepick":case"menew":{const g=document.getElementById(act==="mepick"?"me_pick":"me_name"),v=g&&g.value.trim();if(!v){toast(act==="mepick"?"Pick a person first.":"Type your name first.");break}
       let me;if(act==="mepick")me=S.people.find(p=>p.id===v);else{const parts=v.split(/\s+/);me={id:uid("p"),name:v,first:parts[0],last:parts.slice(1).join(" "),rels:[],rel:"",ptype:[],ptypeAuto:false,created:Date.now(),edited:true}}
@@ -6431,17 +6431,19 @@ function startEdit(kind,id,only){const c=kind==="person"?"people":kind==="org"?"
       ties:tiesOfP(x.id).map(t=>({id:t.id,other:tnm(TI.other(t,x.id)),role:TI.roleKey(t,x.id),label:t.label||"",start:t.start||"",end:t.end||"",endWhy:t.endWhy||"",sp:odPrec(t.start),ep:odPrec(t.end)})),
       email:x.email||"",phone:x.phone||"",links:(x.links||[]).join(", "),orgs:orgsOf(x).map(e=>({...e,sp:odPrec(e.start),ep:odPrec(e.end)})),note:x.note||""}
     :{name:x.name||"",dynamic:!!x.dynamic,definition:x.definition||"",note:x.note||""};
-  S.ed={kind,id,d,open:{},only:only||null};paintContent();edSync();if(S.ed)S.ed.base=JSON.stringify(S.ed.d);const f=document.querySelector("#edform input");if(f)f.focus()}
+  S.ed={kind,id,d,open:{},only:only||null,orig:JSON.parse(JSON.stringify(x)),rel:kind==="person"?relSnap():null};paintContent();edSync();if(S.ed)S.ed.base=JSON.stringify(S.ed.d);const f=document.querySelector("#edform input");if(f)f.focus()}
 /* Leaving the page while editing keeps the draft (S.edKept, by kind:id) instead of dropping it; opening that page again
    reopens edit mode with it. A draft with no changes is simply closed. Closing or reloading the tab warns while any changed
    draft is unsaved, since drafts live only in memory. */
 const edKey=(k,id)=>k+":"+id;
 const edDirty=e=>!!e&&JSON.stringify(e.d)!==e.base;
 function edLeave(){edSync();const f=g("edform");if(f)f.removeAttribute("id");/* the old form is still on screen until the repaint; don't let a resumed draft read it */
-  const e=S.ed;S.ed=null;if(!edDirty(e))return;
-  (S.edKept=S.edKept||{})[edKey(e.kind,e.id)]=e;
-  const c=e.kind==="person"?"people":e.kind==="org"?"orgs":"colls",x=S[c].find(a=>a.id===e.id),nm=x?(e.kind==="person"?dispName(x):x.name):"this page";
-  toastGo("Your unsaved edits to "+nm+" are kept.","Go Back",()=>{location.hash="#"+e.kind+":"+e.id},6000)}
+  clearTimeout(edT);const e=S.ed;S.ed=null;if(!edDirty(e))return;
+  /* changes save as you go (edAuto), so leaving saves the rest; only a draft that can't be saved yet is kept */
+  edQueue(()=>edCommit(false,e)).then(ok=>{if(ok)return;
+    (S.edKept=S.edKept||{})[edKey(e.kind,e.id)]=e;
+    const c=e.kind==="person"?"people":e.kind==="org"?"orgs":"colls",x=S[c].find(a=>a.id===e.id),nm=x?(e.kind==="person"?dispName(x):x.name):"this page";
+    toastGo("Your unsaved edits to "+nm+" are kept.","Go Back",()=>{location.hash="#"+e.kind+":"+e.id},6000)})}
 function edResume(){const k=edKey(S.view,S.arg),e=S.edKept&&S.edKept[k];if(!e)return;delete S.edKept[k];S.ed=e}
 window.addEventListener("beforeunload",e=>{edSync();if(edDirty(S.ed)||Object.values(S.edKept||{}).some(edDirty)){e.preventDefault();e.returnValue=""}});
 function edSync(){const f=g("edform");if(!f||!S.ed)return;const d=S.ed.d;
@@ -6522,23 +6524,26 @@ function edForm(x){edSync();const{kind,d,open}=S.ed;
       +(shown("preferred")?fld("preferred","Preferred name",d.preferred,"Shown instead of the first name"):"")
       +(shown("nick")?fld("nick","Other names",d.nick,"Nicknames, separated by commas","","Only helps the AI recognise this person in your writing."):"")
       +adds(["preferred","Preferred Name"],["nick","Other Names"]));
-    h+=sec("About",`<div class="edf"><label>Relationship</label>${relMulti("ed_rel",d.rels)}</div><div class="edf"><label>Work or personal</label><div>${ptypeMulti("ed_type",d.ptype)}</div><p class="mute dsm">Worked out from relationships, family and shared organizations: ${esc(WP.wpWhy(wpOf(x,true)))}. Turn one on only to set it yourself.</p></div>`
+    /* your own page (Me) has no relationship to you, no Work or personal, no family tier and no "how I know them" (owner,
+       2026-12-07: "some of the fields on the ME card don't make sense. Like relationship") */
+    const me=!!x.isSelf;
+    h+=sec("About",(me?"":`<div class="edf"><label>Relationship</label>${relMulti("ed_rel",d.rels)}</div><div class="edf"><label>Work or personal</label><div>${ptypeMulti("ed_type",d.ptype)}</div><p class="mute dsm">Worked out from relationships, family and shared organizations: ${esc(WP.wpWhy(wpOf(x,true)))}. Turn one on only to set it yourself.</p></div>`
       +(()=>{const auto=TI.familyTiers(S.people.map(p=>p.id===x.id?{...p,fam:""}:p),tiesAll(),today()).get(x.id);
         return`<div class="edf"><label for="ed_fam">Family</label><select id="ed_fam" data-ef="fam"><option value="">Automatic: ${auto?auto+" family":"not family"}</option>${[["immediate","Immediate family"],["extended","Extended family"],["none","Not family"]].map(([v,l])=>`<option value="${v}" ${d.fam===v?"selected":""}>${l}</option>`).join("")}</select><div class="edhint">Worked out from relationships. Pick one to set it yourself.</div></div>`})()
-      +`<div class="edf"><label for="ed_context">How I know them</label><textarea id="ed_context" data-ef="context" placeholder="Where you met, or what you share">${esc(d.context)}</textarea></div>`
+      +`<div class="edf"><label for="ed_context">How I know them</label><textarea id="ed_context" data-ef="context" placeholder="Where you met, or what you share">${esc(d.context)}</textarea></div>`)
       +(shown("born")||shown("died")?`<div class="ed2">${shown("born")?edOD("born","Born",d.born,d.bornP,1):""}${shown("died")?edOD("died","Died",d.died,d.diedP):""}</div>`:"")
-      +(shown("bio")?`<div class="edf"><label for="ed_bio">Biography</label><textarea id="ed_bio" data-ef="bio" placeholder="Who they are: family background, work, life story">${esc(d.bio)}</textarea><div class="edhint">What you know about them, apart from how you know them.</div></div>`:"")
+      +(shown("bio")?`<div class="edf"><label for="ed_bio">Biography</label><textarea id="ed_bio" data-ef="bio" placeholder="${me?"Your background, work and life story":"Who they are: family background, work, life story"}">${esc(d.bio)}</textarea>${me?"":`<div class="edhint">What you know about them, apart from how you know them.</div>`}</div>`:"")
       +(()=>{/* a date of death is rare outside family history, so it sits in a menu rather than beside Birthday (owner, 2026-12-06) */
         const a=adds(["born","Birthday"],["bio","Biography"]),m=shown("died")?"":`<details class="edmenu"><summary class="lnk" aria-label="More fields">More</summary><div class="edmenu-l"><button type="button" class="lnk" data-act="edshow" data-k="died">Add Date of Death</button></div></details>`;
         return m?(a?a.replace(/<\/div>$/,m+"</div>"):`<div class="edadd">${m}</div>`):a})());
     h+=sec("Key Dates",`<div class="edhint">Birthdays come from Born and wedding anniversaries from a spouse's Married date. Add any other day to remember here; upcoming ones show on Today.</div>${(d.dates||[]).map(edKdRow).join("")}<div class="edadd"><button type="button" class="lnk" data-act="edkdadd">+ Add Key Date</button></div><datalist id="kdlabels">${KD.LABELS.map(l=>`<option value="${esc(l)}"></option>`).join("")}</datalist>`);
     h+=sec("Family and Relationships",`${(d.ties||[]).map(edTieRow).join("")}<div class="edadd"><button type="button" class="lnk" data-act="edtieadd">+ Add Relationship</button></div><datalist id="tiepl">${S.people.filter(p=>p.id!==x.id&&!p.ignored&&p.kind!=="group").map(p=>`<option value="${esc(dispName(p))}"></option>`).join("")}</datalist>`);
     {const hs=hhAll(),cur=hs.find(z=>z.id===d.hh),mates=cur?cur.members.filter(id=>id!==x.id).map(tfirst):[];
-    h+=sec("Home",`<div class="ed2"><div class="edf"><label for="ed_hh">Household</label><select id="ed_hh" data-ef="hh" data-edrep="1"><option value="">${esc(dispFirst(x)||"They")} lives on their own</option>${hs.filter(z=>z.members.some(id=>id!==x.id)||z.id===d.hh).map(z=>`<option value="${esc(z.id)}" ${z.id===d.hh?"selected":""}>${esc(hhName(z)+(z.place?" · "+z.place:""))}</option>`).join("")}</select></div>${fld("place","Lives in",d.place,"City or area")}</div>`
+    h+=sec("Home",`<div class="ed2"><div class="edf"><label for="ed_hh">Household</label><select id="ed_hh" data-ef="hh" data-edrep="1"><option value="">${x.isSelf?"You live on your own":esc(dispFirst(x)||"They")+" lives on their own"}</option>${hs.filter(z=>z.members.some(id=>id!==x.id)||z.id===d.hh).map(z=>`<option value="${esc(z.id)}" ${z.id===d.hh?"selected":""}>${esc(hhName(z)+(z.place?" · "+z.place:""))}</option>`).join("")}</select></div>${fld("place","Lives in",d.place,"City or area")}</div>`
       +(mates.length?`<div class="edhint">Shared with ${esc(mates.join(", "))}: a change here applies to all of them.</div>`:"")
       +(shown("address")?fld("address","Address",d.address,"Street and number"):"")
       +(()=>{const a=adds(["address","Address"]),b=`<button type="button" class="lnk" data-act="edhhstart">Start a Household…</button>`;return a?a.replace(/<\/div>$/,b+"</div>"):`<div class="edadd">${b}</div>`})())}
-    h+=sec("Organizations",`<div class="edhint">Leave the end empty while it's current.</div>${(d.orgs||[]).map(edOrgRow).join("")}<div class="edadd"><button type="button" class="lnk" data-act="edorgadd">+ Add Organization</button></div><datalist id="orglist">${S.orgs.map(o=>`<option value="${esc(o.name)}"></option>`).join("")}</datalist><datalist id="orgrels">${ORG_RELS.map(r=>`<option value="${r}"></option>`).join("")}</datalist>`);
+    h+=sec("Organizations",`<div class="edhint">${me?"Where you work, study or belong. Leave the end empty while it's current. A job here makes the people there Work; a church or club makes them Personal.":"Leave the end empty while it's current."}</div>${(d.orgs||[]).map((e,i)=>me?edOrgRow(e,i).replace('placeholder="Relationship" aria-label="Relationship to the organization"','placeholder="Job, member, student…" aria-label="How you belong to it"'):edOrgRow(e,i)).join("")}<div class="edadd"><button type="button" class="lnk" data-act="edorgadd">+ Add Organization</button></div><datalist id="orglist">${S.orgs.map(o=>`<option value="${esc(o.name)}"></option>`).join("")}</datalist><datalist id="orgrels">${ORG_RELS.map(r=>`<option value="${r}"></option>`).join("")}</datalist>`);
     h+=sec("Contact",`<div class="ed2">${fld("email","Email",d.email,"","email")}${fld("phone","Phone",d.phone,"","tel")}</div>`
       +(shown("links")?fld("links","Links",d.links,"LinkedIn, a website… separated by commas"):"")+adds(["links","Links"]));
   }else{
@@ -6547,39 +6552,62 @@ function edForm(x){edSync();const{kind,d,open}=S.ed;
   }
   h+=sec("Notes",mdField("ed_note",d.note,90));
   return`<div id="edform" class="edpg">${h}</div>`}
-function edCancel(){S.ed=null;paintContent()}
-async function edDone(){if(!S.ed)return;edSync();const{kind,id,d}=S.ed,c=kind==="person"?"people":kind==="org"?"orgs":"colls",x=S[c].find(a=>a.id===id);if(!x){S.ed=null;render();return}
+/* Saving an edit (owner, 2026-12-07: "instead of 'done' should be 'save' -- also, can pretty much everything auto-save?").
+   Changes save as you go: a moment after a field changes or a button in the form is used (edAuto), quietly, without leaving
+   edit mode, and a small "Saved" shows beside the buttons. Save saves and closes. Cancel puts the record, its relationships and
+   its household back as they were when Edit opened (S.ed.orig, S.ed.rel). Saves run one at a time (edQueue) so a quick Save
+   after a change never makes a relationship or a person twice. A draft that can't be saved yet (no first name) stays a draft. */
+let edQ=Promise.resolve(),edT=0;
+const edQueue=f=>(edQ=edQ.then(f,f));
+const edStat=t=>document.querySelectorAll(".edstat").forEach(e=>{e.textContent=t});
+function edAuto(){clearTimeout(edT);edT=setTimeout(()=>{if(!edOn())return;edSync();if(edDirty(S.ed)){edStat("Saving…");edQueue(()=>edCommit(false)).then(ok=>edStat(ok?"Saved":""))}},700)}
+document.addEventListener("change",e=>{const t=e.target;if(t&&t.closest&&t.closest("#edform"))edAuto()});
+document.addEventListener("click",e=>{const t=e.target;if(t&&t.closest&&t.closest("#edform button, #edform .odpp"))edAuto()});
+async function edCancel(){clearTimeout(edT);const E=S.ed;S.ed=null;await edQ;
+  if(E&&E.saved&&E.orig){const c=E.kind==="person"?"people":E.kind==="org"?"orgs":"colls";upsertLocal(c,E.orig);await save(c,E.orig);if(E.rel)await relRestore(E.rel);
+    /* people this edit made for a new relationship go again, unless something else now uses them */
+    for(const pid of E.made||[]){if(V().some(i=>(i.people||[]).includes(pid))||tiesAll().some(t=>TI.touches(t,pid))||hhOfP(pid))continue;S.people=S.people.filter(z=>z.id!==pid);await del("people",pid)}
+    toast("Put back as it was.")}
+  paintContent()}
+async function edDone(){clearTimeout(edT);const E=S.ed;if(!E)return;edSync();await edQueue(()=>edCommit(true,E))}
+async function edCommit(close,E){E=E||S.ed;if(!E)return false;if(E===S.ed)edSync();const{kind,id,d}=E,c=kind==="person"?"people":kind==="org"?"orgs":"colls",x=S[c].find(a=>a.id===id);
+  const shut=()=>{if(close&&S.ed===E)S.ed=null};
+  if(!x){shut();if(close)render();return false}
   const o={...x,note:d.note};
   if(kind==="org"){const name=String(d.name||"").trim(),ty=String(d.otype||"").trim();
-    if(!name){toast("An organization needs a name.");const f=g("ed_name");if(f)f.focus();return}
+    if(!name){if(!close)return false;toast("An organization needs a name.");const f=g("ed_name");if(f)f.focus();return false}
     o.name=name;if(ty)o.type=ty;else delete o.type;
     if(name!==x.name)for(const p of S.people.filter(p=>p.org===x.id||(p.orgs||[]).some(e=>e.org===x.id))){if(p.org===x.id)p.company=name;(p.orgs||[]).forEach(e=>{if(e.org===x.id)e.name=name});upsertLocal("people",p);await save("people",p)}}
   else if(kind==="person"){const first=String(d.first||"").trim(),last=String(d.last||"").trim(),name=[first,last].filter(Boolean).join(" ");
-    if(!first){toast("A person needs a first name.");const f=g("ed_first");if(f)f.focus();return}
+    if(!first){if(!close)return false;toast("A person needs a first name.");const f=g("ed_first");if(f)f.focus();return false}
     Object.assign(o,{name,first,last,preferred:d.preferred.trim(),nick:d.nick.trim(),rels:d.rels,rel:d.rels.join(", "),.../* Work or personal is set only when the owner turns one on; none on means work it out (wpOf) */(d.ptype.length?{ptype:d.ptype,ptypeAuto:false}:o.ptypeAuto?{}:{ptype:[],ptypeAuto:false}),email:d.email.trim(),phone:d.phone.trim(),context:d.context.trim(),place:d.place.trim(),links:d.links.split(",").map(z=>z.trim()).filter(Boolean),edited:true});
-    const ents=[];for(const e of d.orgs||[]){const{sp,ep,...r}=e;const en={...r,name:String(r.name||"").trim(),rel:String(r.rel||"").trim(),role:String(r.role||"").trim(),notes:String(r.notes||"").trim(),start:odVal(r.start,sp),end:odVal(r.end,ep)};if(!en.name)continue;if(!en.id)en.id=uid("po");
+    /* new rows get their ids written back into the draft, so the next save updates them instead of adding them again */
+    const ents=[];for(const e of d.orgs||[]){const{sp,ep,...r}=e;const en={...r,name:String(r.name||"").trim(),rel:String(r.rel||"").trim(),role:String(r.role||"").trim(),notes:String(r.notes||"").trim(),start:odVal(r.start,sp),end:odVal(r.end,ep)};if(!en.name)continue;if(!en.id)en.id=e.id=uid("po");
       const oid=await ensureOrg(en.name);en.org=oid||null;if(oid)en.name=S.orgs.find(z=>z.id===oid).name;ents.push(en)}
     o.orgs=ents;syncCurrentOrg(o);
     Object.assign(o,{born:odVal(d.born,d.bornP),died:odVal(d.died,d.diedP),bio:String(d.bio||"").trim(),fam:d.fam||""});["born","died","bio","fam"].forEach(k=>{if(!o[k])delete o[k]});
-    o.dates=(d.dates||[]).map(r=>({id:r.id||uid("kd"),label:String(r.label||"").trim(),date:String(r.date||"")})).filter(r=>KD.isKeyOD(r.date));if(!o.dates.length)delete o.dates;
-    S.ed=null;upsertLocal(c,o);await save(c,o);await edSaveHome(o,d);await edSaveTies(o,d.ties||[]);render();toast("Saved.");return}
-  else{const name=String(d.name||"").trim();if(!name){toast("A collection needs a name.");return}Object.assign(o,{name,dynamic:!!d.dynamic,definition:d.definition})}
-  S.ed=null;upsertLocal(c,o);await save(c,o);render();toast("Saved.")}
+    o.dates=(d.dates||[]).map(r=>{if(!r.id)r.id=uid("kd");return{id:r.id,label:String(r.label||"").trim(),date:String(r.date||"")}}).filter(r=>KD.isKeyOD(r.date));if(!o.dates.length)delete o.dates;
+    shut();upsertLocal(c,o);await save(c,o);await edSaveHome(o,d);await edSaveTies(o,d.ties||[],E.made=E.made||[])}
+  else{const name=String(d.name||"").trim();if(!name){if(close)toast("A collection needs a name.");return false}Object.assign(o,{name,dynamic:!!d.dynamic,definition:d.definition})}
+  if(kind!=="person"){shut();upsertLocal(c,o);await save(c,o)}
+  E.saved=true;E.base=JSON.stringify(E.d);
+  if(close){render();toast("Saved.")}
+  return true}
 /* Home on Done: a household's town and address are shared, so editing them here changes them for everyone in it */
 async function edSaveHome(p,d){const want=d.hh||"",cur=hhOfP(p.id),place=String(d.place||"").trim(),addr=String(d.address||"").trim();
   if(!want){if(cur)await hhLeave(p.id);if(p.address!==addr){p.address=addr;if(!addr)delete p.address;upsertLocal("people",p);await save("people",p)}return}
-  let h=want==="new"?await hhStart([p.id],place):hhAll().find(z=>z.id===want);if(!h)return;
+  let h=want==="new"?await hhStart([p.id],place):hhAll().find(z=>z.id===want);if(!h)return;d.hh=h.id;
   if(!h.members.includes(p.id))await hhJoin(p.id,h.id);
   if((h.place||"")!==place||(h.address||"")!==addr){h.place=place;h.address=addr;if(!addr)delete h.address;await hhSave(h)}}
 /* relationships on Done: rows are matched to stored ties by id; a name nobody has yet becomes a new person */
-async function edSaveTies(p,rows){const keep=new Set();
+async function edSaveTies(p,rows,made){const keep=new Set();
   for(const e of rows){const nm=String(e.other||"").trim();if(!nm)continue;
     let o=S.people.find(z=>z.id!==p.id&&[dispName(z),z.name].some(n=>String(n).toLowerCase()===nm.toLowerCase()));
-    if(!o){const sp=splitName(nm);o={id:slug(nm)+"-"+Math.random().toString(36).slice(2,5),name:nm,first:sp.first,last:sp.last,area:"Unsorted",areaGuess:true,created:Date.now()};upsertLocal("people",o);await save("people",o)}
+    if(!o){const sp=splitName(nm);o={id:slug(nm)+"-"+Math.random().toString(36).slice(2,5),name:nm,first:sp.first,last:sp.last,area:"Unsorted",areaGuess:true,created:Date.now()};upsertLocal("people",o);await save("people",o);if(made)made.push(o.id)}
     const shape=TI.fromRole(p.id,o.id,e.role);if(!shape)continue;
     const t=e.id&&tiesAll().find(z=>z.id===e.id),start=odVal(e.start,e.sp),end=odVal(e.end,e.ep),endWhy=e.endWhy||"";
     const next={...(t||{id:uid("ti"),src:{type:"you"}}),...shape,start,end:endWhy&&!end?today().slice(0,4):end,endWhy,label:e.role==="Other"?String(e.label||"").trim():""};
-    keep.add(next.id);if(!t||["a","b","type","start","end","endWhy","label"].some(k=>(t[k]||"")!==(next[k]||"")))await tieSave(next)}
+    e.id=next.id;keep.add(next.id);if(!t||["a","b","type","start","end","endWhy","label"].some(k=>(t[k]||"")!==(next[k]||"")))await tieSave(next)}
   for(const t of tiesOfP(p.id))if(!keep.has(t.id))await tieDrop(t.id)}
 async function edArchive(){const kind=S.view,c=kind==="person"?"people":"colls",x=S[c].find(a=>a.id===S.arg);if(!x)return;
   if(await ask("Archive "+x.name+"? "+ARCH_MSG,"Archive")){S.ed=null;await archiveEnt(c,x);location.hash=kind==="person"?"#people":"#colls"}}
