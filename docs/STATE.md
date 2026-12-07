@@ -10,6 +10,10 @@ The one living status file. Rewrite at the end of every session that changes cod
   src/docAi.ts) and reads "Update Veracross: title …"; before, a finding with no new start date was dropped as already known, and
   one with a start date made a second entry. Checked in demo mode with a stubbed AI. Ian's CV added before this keeps the note it
   made; Update Me from This… on the CV now gives the title update.
+- **Built 2026-12-07, newest (owner: "shouldn't this new document also provide an interface to upload a doc? And does it also accept
+  drag and drop?"):** + New document opens a New Document sheet (Link box, drop box with Choose a File…, where files are kept)
+  instead of the bare link prompt. Files dropped anywhere on the open sheet become documents (page drops on Documents already did).
+  Checked in demo mode at 1300×900 (a dropped .txt and a typed link both added) and on an emulated iPhone 13. Not checked: Safari.
 - **Built 2026-12-07, newest (owner: "anything that comes into the app… always is processed" and re-read regularly "because the
   app is changing", without extreme token cost):** `src/processing.ts` (`PX`). A new document now goes through full capture
   processing after it is named (`intakeDocs` → `autoProcess`, no card; tasks, events, people, organizations, relationships and
