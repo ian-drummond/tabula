@@ -2,6 +2,12 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: Work/Personal "should be derivative… depend on the context"; "yes please"):** Work or
+  Personal is worked out per link (`src/workPersonal.ts`, `wpOf`): relationship and "How I know them", family, and organizations
+  shared with the owner's own (self person's `orgs`; a job says Work, a church says Personal). Both is normal. The person page shows
+  it with reasons; the Edit / New person / people review buttons are an override (both off = work it out); the review asks only
+  when nothing says. People page filters, groups and sorts use it. Demo self person now works at Gordon College. Checked in demo
+  mode at 1300×900. Next: a Me page.
 - **Built 2026-12-07, newest (owner: "a single 'event' type with subtypes… standardize how those are built"; "yes please"):**
   **types and kinds** (`src/kinds.ts`, `KN`). Events have one Kind (Event, Meeting, Call, Appointment, Trip, Gathering, Milestone,
   Visitor) instead of two fields; notes read as Note, Day note or Source note; organization types come from the same list. The kind
