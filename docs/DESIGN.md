@@ -627,14 +627,39 @@ one catalog (`src/tags.ts`); collections are stored as tags.
   following the lens, search and filters. The AI's picks wait on the image as one quiet "Suggested … Add · Not These" line.
 - Commands: `move_tag`, `create_tag`, `merge_collections`, `search_images`, `tag_image`, `untag_image`.
 
+## Notes and Documents pages (`#list:notes`, `#list:documents`)
+
+Owner, 2026-12-07: "Notes page bad: view options make no sense… Notes don't seem to have titles… the notes page as a list just a big
+block of text, gross. No differentiation"; "Documents page also bad. Boring, just lists." Both keep the standard header bar (Search,
+Select, Filter, View); what each offers is decided in `src/library.ts`.
+
+- **View offers only what fits the page.** One layout row, first in View, so the quick view switch shows it as icons: Notes List ·
+  Cards · Timeline; Documents Cards · List · Table. Group, sort and the Filter pills are the page's own short lists (no Due, Status,
+  List, Priority or Migrated for a note). Sort direction reads in words: Newest First, Oldest First, A to Z.
+- **Notes, List** (the default): grouped by month, newest first. Each row is the standard row with a grey preview under the title:
+  the body's opening words, two lines at most, without the title repeated. A title that stops mid-sentence keeps the body whole.
+- **Notes, Cards**: a card per note, by month: the kind tile and date (and "Source note" for a source), the title, up to five lines
+  of the body, then who it is about, the sphere and collections. A key image becomes the card's top. Sensitive notes are a closed card.
+- **Documents, Cards** (the default): the top of each card is a glimpse of the saved text drawn as a small page (its title, then the
+  first lines, fading out), or the document's image, or a large type icon when nothing was read. Below: the type (Google Doc, Sheet,
+  Slides, PDF, Word, Web page, File) with its icon in the document tint, an open-in-new-tab icon, the title, the summary, then where
+  it lives, the day added and how many words were saved. On a phone, two cards a row with the title and where it lives only.
+- **Documents, Table**: Title, Type, Where (the link), Added, Words, Sphere, People. **Documents, List**: the standard rows.
+- **Note titles** (owner, "sweep them all and break out titles"): a note whose title is its whole text, is empty, only says "Note",
+  or was cut from the body's first characters by an import gets a short title. The sweep runs by itself once the data has loaded:
+  first the local title (first short sentence or words), then the AI names them better in the background, a dozen per call. The
+  full text always stays in the body. Never touched: a title the owner typed (`titleBy: "you"`), a Day note; a sensitive note is never
+  sent to the AI. A toast says how many with Undo, and Notes › More (…) › **Undo Note Titles…** puts every old title back (a title the
+  owner changed since is kept, and an undone note is left alone after that).
+
 ## Documents (Library › Documents, `#list:documents`)
 
 Owner, 2026-12-03: a document is an item kind that keeps a link to a file or page held elsewhere (Google Drive or anything else) and,
 later, its stripped-down text. Plan: `docs/product/plan-documents.md`.
 
-- **The page is the standard list** (header bar with Search, Select, Filter and View; rows are standard rows). The top bar's New
-  says **+ New document** and asks for a link in the usual small ask bar. A row's lead is the document icon; after the title a
-  small chip names the source ("Google Doc", "Drive file", the site's name) and opens the link in a new tab.
+- **The page** has the standard header bar (Search, Select, Filter and View) and opens on Cards (see Notes and Documents pages). The
+  top bar's New says **+ New document** and asks for a link in the usual small ask bar. In List, a row's lead is the document icon;
+  after the title a small chip names the source ("Google Doc", "Drive file", the site's name) and opens the link in a new tab.
 - **Drag anything into the app** (owner, 2026-12-06) and it is captured; the page shows an accent outline while it is over it. Outside
   an item: a **link** becomes a document; **dragged words** (a selection from another app, even one holding a link) open New capture
   with them filled in; a **file** becomes a document; a **picture** is shrunk to 1280 px and kept in the app, and the Shared photos sheet

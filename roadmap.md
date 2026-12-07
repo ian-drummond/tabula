@@ -81,6 +81,10 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 4. App Store distribution (Option B) or home-screen install (Option A, now built).
 
 ## 5. Verification backlog (things Claude cannot check itself)
+- Note titles and the Notes and Documents pages (2026-12-07), on the live app: after opening, a toast should say how many notes got
+  a short title. Skim Notes (List by month, then Cards): titles should name each note and the grey line show the body. A minute or two
+  later the AI's better titles replace the first-words ones. If any title is worse, rename it (it then stays yours); if the sweep is
+  wrong overall, Notes › … › Undo Note Titles…. Then Documents: Cards, List and Table.
 - Image tags (2026-12-06), on the live app: open an image with a description, tap Suggest with AI, check the sphere and tags make
   sense, Add them; open that tag's page and see it in the Images strip. Try Library › Images › Filter › a sphere.
 Short version for the work of 2026-12-03 to 12-05: `docs/iphone-test.md` (about 15 minutes on the iPhone, then Safari). Tick items
