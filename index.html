@@ -476,6 +476,14 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 .mr-mode{margin:0 0 var(--s3)}.mr-intx{margin:var(--s3) 0 var(--s2);font-weight:600}.mr-hseg{display:flex;width:100%;margin-bottom:var(--s1)}.mr-hseg button{flex:1;white-space:nowrap}
 .mr-done{margin:0;padding:var(--s3) 0;display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);color:var(--ink2)}.mr-done span{display:inline-flex;align-items:center;gap:var(--s1)}.mr-done .ic{color:var(--ok)}
 .mr-ot{border-top:1px solid var(--sep);padding:var(--s2) 0}.mr-ot:first-child{border-top:0}
+/* Rate the day, yesterday not closed, and Plan the Week (owner, 2026-12-07) */
+.mr-rate{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) 0 var(--s1)}.mr-rseg{display:flex;flex:1}.mr-rseg button{flex:1;white-space:nowrap}
+.mr-carry{max-width:760px;margin:0 0 var(--s4)}.mr-cy{margin:var(--s2) 0 0;text-align:right}
+.wk-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:var(--s1)}
+.wk-d{display:flex;flex-direction:column;align-items:center;gap:2px;padding:var(--s2) 0;border-radius:var(--r2);background:var(--fill2);color:var(--ink3);text-decoration:none;font-size:var(--t-small)}
+.wk-d b{font-weight:500}.wk-d.r-good,.wk-d.r-great{background:var(--accent-bg);color:var(--ink)}.wk-d.r-great b{font-weight:700}.wk-d.r-meh,.wk-d.r-rough{color:var(--ink2)}
+.wk-ev{display:flex;gap:var(--s3);padding:var(--s1) 0;align-items:baseline}.wk-ev a{min-width:84px;flex:none}
+.wk-goal{display:block;border-bottom:1px solid var(--sep)}
 .mr-acts{display:flex;flex-wrap:wrap;gap:var(--s1);margin-top:var(--s1)}
 .mr-tb{font-size:var(--t-small);padding:var(--s1) var(--s3);border-radius:999px;border:0;box-shadow:none;background:var(--accent-bg);color:var(--accent);min-height:0}.mr-tb.red{background:none;color:var(--red)}.mr .panel.mr-g{background:var(--surface);border-radius:var(--r3);border:1px solid var(--sep)}
 @media (max-width:700px){.mr-cols{display:flex;flex-direction:column;gap:0}.mr-c{display:contents}.mr-s,.mr-end{min-width:0;width:100%}.mr-s-today{order:1}.mr-s-new{order:2}.mr-s-due{order:3}.mr-s-prio{order:4}.mr-s-int{order:5}.mr-s-ref{order:6}.mr-s-how{order:1}.mr-s-done{order:2}.mr-s-open{order:3}.mr-s-tom{order:7}.mr-end{order:8}.mr-tb{min-height:32px;padding:0 var(--s2);white-space:nowrap;flex:none;font-size:var(--t-label)}.mr-acts{flex-wrap:nowrap;overflow-x:auto;gap:var(--s1)}.mr-hi{display:none}.mr-end{text-align:center}.mr-end .mr-go{width:100%}}

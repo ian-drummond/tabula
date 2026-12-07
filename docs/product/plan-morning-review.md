@@ -52,4 +52,6 @@ minimum and every other section can be switched off; an evening **Close the Day*
 - **Day note**: one note per day (`dayNote: true`), a block on Today: intention (from `meta/morning`), what the owner writes, and
   Close the Day's "How it went" as the last part (`MR.splitDayNote`, `joinDayNote`, `howText`). Close the Day writes there instead
   of its own "How Sunday went" note; an old one is adopted. Saving new lines runs `processNote` (suggestions only).
-- Not decided (owner): a missed Close the Day as step one of the next morning (Akiflow), Rate the day, Plan the Week.
+- Built after (owner: "proceed"): yesterday not closed leads Start the Day (`MR.carryDue`, section `carry`); Rate the day in
+  Close the Day (`m.rate`, the Day note's `rating`); Plan the Week = `#weekly` with Last week, This week and goals
+  (`meta/morning.weeks[sunday].goals`), in the sidebar box and Today's strip on Sundays (`MR.rituals` › week).

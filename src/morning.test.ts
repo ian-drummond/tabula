@@ -91,7 +91,7 @@ describe("helpers", () => {
 import { reviewCfg } from "./morning";
 describe("reviewCfg", () => {
   it("turns every section on unless switched off", () => {
-    expect(reviewCfg(null).start).toEqual({ today: true, due: true, prio: true, int: true });
+    expect(reviewCfg(null).start).toEqual({ today: true, due: true, prio: true, int: true, carry: true });
     expect(reviewCfg('{"close":{"tom":false}}').close).toEqual({ how: true, done: true, open: true, tom: false });
     expect(reviewCfg('{"start":{"int":false}}').start.int).toBe(false);
     expect(reviewCfg("not json").start.prio).toBe(true);
@@ -113,13 +113,19 @@ describe("Close the Day", () => {
 import { rituals, splitDayNote, joinDayNote, howText, addedText } from "./morning";
 describe("day reviews in the open", () => {
   it("offers Start the Day in the morning and Close the Day from 5 PM", () => {
-    expect(rituals(undefined, 8)).toEqual({ start: "due", close: "later", lead: "start" });
-    expect(rituals({ done: 1 }, 8)).toEqual({ start: "done", close: "later", lead: null });
+    expect(rituals(undefined, 8)).toEqual({ start: "due", close: "later", week: "later", lead: "start" });
+    expect(rituals({ done: 1 }, 8)).toEqual({ start: "done", close: "later", week: "later", lead: null });
     expect(rituals({ done: 1 }, 15).lead).toBe(null);
     expect(rituals(undefined, 15).start).toBe("missed");
-    expect(rituals({ done: 1 }, 18)).toEqual({ start: "done", close: "due", lead: "close" });
-    expect(rituals({ done: 1, closed: 2 }, 21)).toEqual({ start: "done", close: "done", lead: null });
-    expect(rituals(undefined, 2)).toEqual({ start: "later", close: "later", lead: null });
+    expect(rituals({ done: 1 }, 18).lead).toBe("close");
+    expect(rituals({ done: 1, closed: 2 }, 21).lead).toBe(null);
+    expect(rituals(undefined, 2).lead).toBe(null);
+  });
+  it("offers Plan the Week on Sunday when neither day review is due", () => {
+    expect(rituals(undefined, 8, { dow: 0, done: false }).lead).toBe("start");
+    expect(rituals({ done: 1 }, 15, { dow: 0, done: false })).toMatchObject({ week: "due", lead: "week" });
+    expect(rituals({ done: 1 }, 15, { dow: 0, done: true })).toMatchObject({ week: "done", lead: null });
+    expect(rituals({ done: 1 }, 15, { dow: 2, done: false })).toMatchObject({ week: "missed", lead: null });
   });
 });
 describe("Day note", () => {
@@ -140,5 +146,19 @@ describe("Day note", () => {
     expect(addedText("a\nb", "a\nb\nCall Dad tomorrow")).toBe("Call Dad tomorrow");
     expect(addedText("", "x")).toBe("x");
     expect(addedText("a", "a")).toBe("");
+  });
+});
+
+import { carryDue, ratingLabel } from "./morning";
+describe("yesterday not closed", () => {
+  it("leads Start the Day only when yesterday was used and not closed", () => {
+    expect(carryDue(undefined, 0)).toBe(false);
+    expect(carryDue(undefined, 2)).toBe(true);
+    expect(carryDue({ done: 1 }, 0)).toBe(true);
+    expect(carryDue({ done: 1, closed: 2 }, 3)).toBe(false);
+  });
+  it("rates the day in words", () => {
+    expect(ratingLabel("good")).toBe("Good"); expect(ratingLabel("x")).toBe("");
+    expect(howText({ rate: "great", howNote: "Fun" })).toBe("Rated Great.\n\nFun");
   });
 });

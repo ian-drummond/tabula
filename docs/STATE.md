@@ -2,6 +2,16 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: "proceed" on the three left from the day reviews):** **Yesterday not closed** leads Start the
+  Day when yesterday was used (started, an intention, or tasks still open from it or before) and not closed: each open task with
+  Today, Pick a Day…, Someday, Done, Drop (and Move Them All to Today), Rate and a line about it, then Close Sunday or Skip (with
+  Undo); those tasks leave Due today meanwhile (`MR.carryDue`; a Settings › Planning switch). **Rate the day**: Rough, Meh, Good,
+  Great in Close the Day (tap again to clear), kept on the Day note as `rating` and shown as "How it went · Great". **Plan the Week**:
+  the weekly Review page (`#weekly`) is now titled Plan the Week: Last week first (the seven days with their ratings, tasks done,
+  day notes, last week's goals), the existing clean-up steps, then This week (events by day, up to three goals that show on Today's
+  Day note all week, `meta/morning.weeks`) and Finish Planning. It is the third row in the sidebar box (Now on Sunday, "Not yet"
+  later in a week it was skipped, a tick once done) and leads Today's strip on Sunday when neither day review is due. Checked in
+  demo mode at 1280×900 and on an emulated iPhone 13. Not built: ratings tinting the Year page.
 - **Built 2026-12-07, newest (owner: "need the review out into the open. Actually, look up Akiflow that does this… other ideas
   from Akiflow and Capacities"; mockups `day-reviews/mockups.png` in project files; he okayed the sidebar box, the Today strip and a
   Day note):** Start the Day and Close the Day now live in a small box at the foot of the sidebar (a tick and the time once done,

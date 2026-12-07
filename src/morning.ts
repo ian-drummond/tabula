@@ -175,7 +175,7 @@ export function takeOpenParam(): boolean {
 /** The sections of each review that can be switched off in Settings › Planning (synced `bj_review`, JSON). The sweep's
  *  "New to bring in" is the minimum and always shows (owner: "the minimum should be basically an inbox for a sweep"). */
 export const SECTIONS = {
-  start: [["today", "Today's events"], ["due", "Tasks due"], ["prio", "Top priorities"], ["int", "Intention"]],
+  start: [["today", "Today's events"], ["due", "Tasks due"], ["prio", "Top priorities"], ["int", "Intention"], ["carry", "Yesterday, when it wasn't closed"]],
   close: [["how", "How the intention went"], ["done", "What got done"], ["open", "Tasks still open"], ["tom", "Set up tomorrow"]],
 } as const;
 export type ReviewCfg = { start: Record<string, boolean>; close: Record<string, boolean> };
@@ -189,14 +189,28 @@ export function reviewCfg(raw: unknown): ReviewCfg {
 /* ---------- the day reviews out in the open (owner, 2026-12-07: "need the review out into the open", like Akiflow's rituals) ----------
    Start the Day and Close the Day show in a small box at the foot of the sidebar and as a strip at the top of Today. */
 export type RitualState = "due" | "done" | "later" | "missed";
-export type Rituals = { start: RitualState; close: RitualState; lead: "start" | "close" | null };
-/** Where each review stands for today: due (offered now), done, later (not yet its time) or missed (the morning passed). `lead` is
- *  the one Today's strip offers in full; with none, the strip is one quiet line. Same hours as reviewDue and closeDue. */
-export function rituals(day: { done?: unknown; closed?: unknown } | undefined, hour: number): Rituals {
+export type Rituals = { start: RitualState; close: RitualState; week: RitualState; lead: "start" | "close" | "week" | null };
+/** Where each review stands: due (offered now), done, later (not yet its time) or missed (the morning passed). `lead` is the one
+ *  Today's strip offers in full; with none, the strip is one quiet line. Same hours as reviewDue and closeDue. Plan the Week
+ *  (owner, 2026-12-07) is due on Sunday, the first day of his week, until it is done that week, and also any later day of a
+ *  week it was skipped; it leads only when neither day review is due. */
+export function rituals(day: { done?: unknown; closed?: unknown } | undefined, hour: number, wk?: { dow: number; done: boolean }): Rituals {
   const d = day || {};
   const start: RitualState = d.done ? "done" : hour >= 4 && hour < 14 ? "due" : hour < 4 ? "later" : "missed";
   const close: RitualState = d.closed ? "done" : hour >= 17 ? "due" : "later";
-  return { start, close, lead: start === "due" ? "start" : close === "due" ? "close" : null };
+  const week: RitualState = !wk ? "later" : wk.done ? "done" : wk.dow === 0 ? (hour >= 4 ? "due" : "later") : "missed";
+  return { start, close, week, lead: start === "due" ? "start" : close === "due" ? "close" : week === "due" ? "week" : null };
+}
+
+/** Rate the day (owner, 2026-12-07): four words, no numbers. */
+export const RATINGS = [["rough", "Rough"], ["meh", "Meh"], ["good", "Good"], ["great", "Great"]] as const;
+export const ratingLabel = (v: unknown) => (RATINGS.find(([k]) => k === v) || [, ""])[1] as string;
+
+/** Start the Day leads with yesterday when it wasn't closed (owner, 2026-12-07, after Akiflow): only when yesterday was used
+ *  (started, an intention, or something still open from it or before) and not closed or skipped. */
+export function carryDue(y: { done?: unknown; closed?: unknown; intention?: string } | undefined, openBefore: number): boolean {
+  const d = y || {};
+  return !d.closed && (!!d.done || !!d.intention || openBefore > 0);
 }
 
 /* The Day note: one note per day, shown at the top of Today (owner, 2026-12-07, after Capacities' daily note). What he writes is
@@ -215,9 +229,9 @@ export function joinDayNote(body: string, how: string): string {
   return h ? (b ? b + "\n\n" : "") + HOW_HEAD + "\n" + h : b;
 }
 /** The words Close the Day keeps about the day: the intention and how it went, then the owner's line. */
-export function howText(o: { intention?: string; how?: string; howNote?: string }): string {
+export function howText(o: { intention?: string; how?: string; howNote?: string; rate?: string }): string {
   const hw = ({ good: "went well", partly: "went partly", no: "didn't really happen" } as Record<string, string>)[o.how || ""] || "";
-  return [o.intention ? "Intention: " + o.intention + (hw ? " (" + hw + ")" : "") : "", String(o.howNote || "").trim()].filter(Boolean).join("\n\n");
+  return [ratingLabel(o.rate) ? "Rated " + ratingLabel(o.rate) + "." : "", o.intention ? "Intention: " + o.intention + (hw ? " (" + hw + ")" : "") : "", String(o.howNote || "").trim()].filter(Boolean).join("\n\n");
 }
 /** The lines added since the last save, so processing reads only what is new (the rest was read already). */
 export function addedText(before: string, after: string): string {

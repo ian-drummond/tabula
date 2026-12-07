@@ -292,11 +292,14 @@ function prioPanel(date){
    One page to set up the day, bullet-journal style: today's events and due tasks, what the sweep found, top priorities, an
    intention, and reflection prompts about recent things with nothing written. State lives in meta/morning:
    {days:{date:{intention,done}}, skip:{promptKey:askAgainOn}}. Where prompts show is the synced setting bj_reflect. */
-function mrClean(x){x=x&&typeof x==="object"?x:{};return{days:x.days&&typeof x.days==="object"?x.days:{},skip:x.skip&&typeof x.skip==="object"?x.skip:{}}}
+function mrClean(x){x=x&&typeof x==="object"?x:{};return{days:x.days&&typeof x.days==="object"?x.days:{},skip:x.skip&&typeof x.skip==="object"?x.skip:{},weeks:x.weeks&&typeof x.weeks==="object"?x.weeks:{}}}
+/* Plan the Week's goals, by the week's Sunday: weeks:{"2026-12-06":{goals:["…","…","…"]}} (owner, 2026-12-07) */
+const wkPlan=w=>{const m=mrState();m.weeks=m.weeks||{};return m.weeks[w]=m.weeks[w]||{goals:[]}};
+const wkGoals=d=>(((S.morning&&S.morning.weeks)||{})[weekStart(d)]||{goals:[]}).goals.filter(g=>String(g||"").trim());
 const mrState=()=>S.morning=S.morning||mrClean(null);
 const mrDay=d=>{const m=mrState();return m.days[d]=m.days[d]||{}};
 async function mrSave(){const m=mrState(),cut=addDays(today(),-60);
-  Object.keys(m.days).forEach(d=>{if(d<cut)delete m.days[d]});Object.keys(m.skip).forEach(k=>{if(m.skip[k]<today())delete m.skip[k]});
+  Object.keys(m.days).forEach(d=>{if(d<cut)delete m.days[d]});Object.keys(m.weeks||{}).forEach(w=>{if(w<addDays(cut,-300))delete m.weeks[w]});Object.keys(m.skip).forEach(k=>{if(m.skip[k]<today())delete m.skip[k]});
   try{await S.db.doc("meta/morning").set(m)}catch(e){toast("Couldn't save the morning review just now.")}}
 const mrWhere=()=>MR.whereOf(localStorage.getItem("bj_reflect"));
 function mrPrompts(max){if(!MR)return[];
@@ -336,6 +339,8 @@ const mrModes=()=>`<span class="seg mr-mode" role="group" aria-label="Day review
 const mrFoot=()=>`<p class="mute dsm">${typeof openNotifSettings==="function"?`<button class="lnk" data-act="notifset">Reminder Times…</button> · `:""}<button class="lnk" data-act="planset">What Shows Here…</button></p>`;
 const mrBox=(rows,empty)=>`<div class="panel mr-g">${rows||`<p class="mute mr-empty">${empty}</p>`}</div>`;
 const mrDayEvents=d=>{const tm=i=>timeMin(cleanTitle(i).time||i.time)??-1;return dedupeShow(V().filter(i=>i.kind==="event"&&i.date===d)).sort((a,b)=>tm(a)-tm(b))};
+/* Rate the day (owner, 2026-12-07): four words as a segmented control; tap again to clear. Kept on the Day note as `rating`. */
+const mrRateHtml=(d,m)=>`<div class="mr-rate"><span class="mute dsm">${d===today()?"Rate today":"Rate "+esc(WDL[pd(d).getDay()])}</span><span class="seg mr-rseg" role="group" aria-label="Rate the day">${MR.RATINGS.map(([v,l])=>`<button data-act="mrrate" data-d="${d}" data-v="${v}" class="${m.rate===v?"on":""}" aria-pressed="${m.rate===v}">${l}</button>`).join("")}</span></div>`;
 /* Close the Day (#evening): how the intention went, what got done, a one-tap choice for each open task, reflection on today,
    and tomorrow set up after a fresh sweep. Plan: docs/product/plan-morning-review.md */
 function pageClose(){
@@ -347,7 +352,7 @@ function pageClose(){
   const tEv=mrDayEvents(tm),tTasks=V().filter(i=>isOpen(i)&&tday(i)===tm),tProps=inboxNew().filter(p=>p.date===tm||(p.item&&p.item.date===tm));
   const how=[["good","Went well"],["partly","Partly"],["no","Not really"]];
   const b=(v,l,c)=>`<button class="mr-tb${c?" "+c:""}" data-act="mrtask" data-v="${v}">${l}</button>`;
-  let L=sec("how",`<h3 class="mr-h">${m.intention?"Your intention":"How today went"}</h3><div class="panel mr-g mr-how">${m.intention?`<p class="mr-intx">${esc(m.intention)}</p><span class="seg mr-hseg" role="group" aria-label="How it went">${how.map(([v,l])=>`<button data-act="mrhow" data-v="${v}" class="${m.how===v?"on":""}" aria-pressed="${m.how===v}">${l}</button>`).join("")}</span>`:""}<input class="mr-int" data-act="mrhownote" value="${esc(m.howNote||"")}" placeholder="${m.intention?"Anything to add…":"A line about today…"}" aria-label="How today went"></div>`)
+  let L=sec("how",`<h3 class="mr-h">${m.intention?"Your intention":"How today went"}</h3><div class="panel mr-g mr-how">${mrRateHtml(td,m)}${m.intention?`<p class="mr-intx">${esc(m.intention)}</p><span class="seg mr-hseg" role="group" aria-label="How it went">${how.map(([v,l])=>`<button data-act="mrhow" data-v="${v}" class="${m.how===v?"on":""}" aria-pressed="${m.how===v}">${l}</button>`).join("")}</span>`:""}<input class="mr-int" data-act="mrhownote" value="${esc(m.howNote||"")}" placeholder="${m.intention?"Anything to add…":"A line about today…"}" aria-label="How today went"></div>`)
     +sec("done",`<h3 class="mr-h">Done today <span class="c">${done.length}</span></h3>`+mrBox(done.length?`<p class="mr-done">${done.slice(0,6).map(i=>`<span>${ic("check")}${esc(i.text)}</span>`).join("")}${done.length>6?`<span class="mute">${done.length-6} more</span>`:""}</p>`:"","Nothing ticked off today."))
     +sec("open",`<h3 class="mr-h">Still open <span class="c">${open.length}</span></h3>`+mrBox(open.slice(0,12).map(i=>`<div class="mr-ot" data-id="${esc(i.id)}"><div class="mr-prt"><span class="ttl">${i.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${esc(i.text)}</span>${tday(i)<td?`<span class="mute dsm">Overdue · ${esc(dueText(i))}</span>`:""}</div><div class="mr-acts">${b("done","Done")}${b("tom","Tomorrow")}${b("day",`<span class="dsk">Pick a </span>Day…`)}${b("someday","Someday")}${b("drop","Drop","red")}</div></div>`).join("")+(open.length>1?`<button class="lnk mr-more" data-act="mrrest">Move ${open.length>12?"all "+open.length:"the rest"} to Tomorrow</button>`:""),"Nothing left open. Nicely done."));
   let R=(MR.showsIn(mrWhere(),"morning")?sec("ref",mrReflectHtml("evening")):"")
@@ -364,7 +369,10 @@ function pageMorning(){
   /* run the sweep when the review opens and the last one is over two hours old (owner: "basically be the sweep for the day") */
   if(!S.busy&&!S._mrSwept&&(!S.lastSweep||Date.now()-S.lastSweep.at>2*36e5)&&S.mcp){S._mrSwept=1;setTimeout(()=>runSweep(1),0)}
   const evs=mrDayEvents(td);
-  const tasks=V().filter(i=>isOpen(i)&&(tday(i)===td||overdue(i))).sort((a,b)=>(b.star?1:0)-(a.star?1:0)||tday(a).localeCompare(tday(b)));
+  /* yesterday wasn't closed: it comes first, to settle what it left open and say how it went (owner, 2026-12-07, after Akiflow) */
+  const y=addDays(td,-1),ym=(S.morning&&S.morning.days[y])||{},yOpen=V().filter(i=>isOpen(i)&&tday(i)<td).sort((a,b)=>(b.star?1:0)-(a.star?1:0)||tday(b).localeCompare(tday(a)));
+  const onS=MR.reviewCfg(localStorage.getItem("bj_review")).start,carry=onS.carry!==false&&MR.carryDue(ym,yOpen.length);
+  const tasks=V().filter(i=>isOpen(i)&&(tday(i)===td||(!carry&&overdue(i)))).sort((a,b)=>(b.star?1:0)-(a.star?1:0)||tday(a).localeCompare(tday(b)));
   const props=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date);
   const sum=MR.summaryLine({events:evs.length,tasks:tasks.length,inbox:props.length});
   const greet=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
@@ -379,7 +387,12 @@ function pageMorning(){
     +(props.length?mrPropsHtml(props)+`<p class="mute dsm mr-foot">To change one before adding it, <a href="#review" class="lnk">open the Inbox</a>.</p>`:box("",S.busy?"Sweeping…":"Nothing new from your calendars or mail.")))
     +(MR.showsIn(mrWhere(),"morning")?sec("ref",mrReflectHtml("morning")):"")
     +`<div class="mr-end">${m.done?`<p class="mute">Day started at ${esc(new Date(m.done).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}.</p><a class="lnk" href="#day:${td}">Go to Today</a>`:`<button class="pri mr-go" data-act="mrdone">Start the Day</button>`}${mrFoot()}</div>`;
-  return`<div class="mr">${mrModes()}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></p><p class="mr-hi">${greet}</p><div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
+  const yb=(v,l,c)=>`<button class="mr-tb${c?" "+c:""}" data-act="mrtask" data-v="${v}">${l}</button>`;
+  const C=carry?`<section class="mr-s mr-carry"><h3 class="mr-h">${esc(WDL[pd(y).getDay()])} wasn't closed<span class="sp"></span><button class="lnk" data-act="mrskipy" data-d="${y}">Skip</button></h3>
+    ${yOpen.length?`<div class="panel mr-g">${yOpen.slice(0,10).map(i=>`<div class="mr-ot" data-id="${esc(i.id)}"><div class="mr-prt"><span class="ttl">${i.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${esc(i.text)}</span><span class="mute dsm">${tday(i)===y?"From "+esc(WDL[pd(y).getDay()]):"Overdue · "+esc(dueText(i))}</span></div><div class="mr-acts">${yb("today","Today")}${yb("day",`<span class="dsk">Pick a </span>Day…`)}${yb("someday","Someday")}${yb("done","Done")}${yb("drop","Drop","red")}</div></div>`).join("")}${yOpen.length>1?`<button class="lnk mr-more" data-act="mrresty">Move ${yOpen.length>10?"all "+yOpen.length:"them all"} to Today</button>`:""}</div>`:""}
+    <div class="panel mr-g mr-how">${mrRateHtml(y,ym)}<input class="mr-int" data-act="mrhownote" data-d="${y}" value="${esc(ym.howNote||"")}" placeholder="A line about ${esc(WDL[pd(y).getDay()])}…" aria-label="How yesterday went"></div>
+    <p class="mr-cy"><button data-act="mrclosey" data-d="${y}">Close ${esc(WDL[pd(y).getDay()])}</button></p></section>`:"";
+  return`<div class="mr">${mrModes()}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></p><p class="mr-hi">${greet}</p>${C}<div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
 async function mrAct(act,el){const td=today();
   if(act==="mropen"){S.mrOpen=el.closest("[data-mk]").dataset.mk;render();setTimeout(()=>{const t=document.querySelector(".mr-q.on textarea");if(t)t.focus()},0);return}
   if(act==="mrsave"){const q=el.closest("[data-mk]"),ta=q&&q.querySelector("textarea");if(ta)ta.blur();await mrAnswer(q.dataset.mk,ta&&ta.value);return}
@@ -393,12 +406,19 @@ async function mrAct(act,el){const td=today();
   if(act==="mrhow"){const m=mrDay(td);m.how=m.how===el.dataset.v?"":el.dataset.v;await mrSave();render();return}
   if(act==="mrtask"){const it=itemById(el.closest("[data-id]").dataset.id);if(!it)return;const v=el.dataset.v;
     /* the row menu's own code (rowAct → bulkOn), so Undo and the rules for each action are the same as everywhere */
-    if(v==="done")await completeTask(it);else if(v==="tom")await rowAct([it],"move",addDays(td,1));else if(v==="day")await rowAct([it],"day");
+    if(v==="done")await completeTask(it);else if(v==="today")await rowAct([it],"move",td);else if(v==="tom")await rowAct([it],"move",addDays(td,1));else if(v==="day")await rowAct([it],"day");
     else if(v==="someday")await rowAct([it],"list","someday");else if(v==="drop")await rowAct([it],"drop");render();return}
   if(act==="mrrest"){const L=V().filter(i=>isOpen(i)&&tday(i)<=td);if(L.length)await rowAct(L,"move",addDays(td,1));render();return}
+  /* rate a day (today in Close the Day, yesterday when it wasn't closed); tapping the chosen word again clears it */
+  if(act==="mrrate"){const m=mrDay(el.dataset.d||td);m.rate=m.rate===el.dataset.v?"":el.dataset.v;await mrSave();render();return}
+  /* yesterday wasn't closed: settle it from Start the Day (owner, 2026-12-07, after Akiflow) */
+  if(act==="mrresty"){const L=V().filter(i=>isOpen(i)&&tday(i)<td);if(L.length)await rowAct(L,"move",td);render();return}
+  if(act==="mrclosey"||act==="mrskipy"){const y=el.dataset.d,m=mrDay(y);m.closed=Date.now();
+    if(act==="mrskipy")m.skipped=true;else{const txt=MR.howText(m);if(txt&&(m.how||m.howNote||m.rate))await dayNoteSave(y,null,txt,{rating:m.rate||null})}
+    await mrSave();toastGo(act==="mrskipy"?"Skipped yesterday.":"Yesterday closed.","Undo",async()=>{delete m.closed;delete m.skipped;await mrSave();render()},5000);render();return}
   if(act==="mrclose"){const m=mrDay(td);m.closed=Date.now();
     /* what the owner wrote about the day goes into the day's Day note as its "How it went" part (owner, 2026-12-07) */
-    const txt=MR.howText(m);if(txt&&(m.how||m.howNote))await dayNoteSave(td,null,txt);
+    const txt=MR.howText(m);if(txt&&(m.how||m.howNote||m.rate))await dayNoteSave(td,null,txt,{rating:m.rate||null});
     await mrSave();location.hash="#day:"+addDays(td,1);toast("Day closed. Here's tomorrow.");return}
   if(act==="mraccall"){const ps=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date);S.busy="Confirming "+ps.length+"…";render();try{for(const p of ps)await acceptProp(p.id,1)}finally{S.busy=""}toast(ps.length+" confirmed");render();return}
   if(act==="mrdone"){mrDay(td).done=Date.now();await mrSave();location.hash="#day:"+td;return}}
@@ -408,10 +428,13 @@ async function mrAct(act,el){const td=today();
    writes; Close the Day keeps "How it went" as its last part. New lines are processed like a capture, so tasks and people in it
    come back as suggestions. */
 const rtTime=ms=>new Date(ms).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
-const rtNow=()=>{const td=today();return{td,m:(S.morning&&S.morning.days[td])||{},R:MR.rituals((S.morning&&S.morning.days[td])||{},new Date().getHours())}};
+/* Plan the Week (#weekly) counts as done once finished on or after this week's Sunday */
+const wkDoneThisWeek=()=>!!(S.lastWeekly&&ymd(new Date(S.lastWeekly.at))>=weekStart(today()));
+const rtNow=()=>{const td=today();return{td,m:(S.morning&&S.morning.days[td])||{},R:MR.rituals((S.morning&&S.morning.days[td])||{},new Date().getHours(),{dow:pd(td).getDay(),done:wkDoneThisWeek()})}};
 function ritualBox(){if(!MR||!MR.rituals)return"";const{m,R}=rtNow();
   const row=(go,icn,l,st,at,later)=>`<a href="#${go}" class="rb-r${st==="due"?" due":""}${S.view===go?" on":""}">${ic(icn)}<span class="lbl">${l}</span><span class="n">${st==="done"?ic("check")+esc(rtTime(at)):st==="due"?"Now":later}</span></a>`;
-  return`<div class="rbox" role="group" aria-label="Day reviews">${row("morning","sun","Start the Day",R.start,m.done,"")}${row("evening","moon","Close the Day",R.close,m.closed,"5 PM")}</div>`}
+  const wk=`<a href="#weekly" class="rb-r${R.week==="due"?" due":""}${S.view==="weekly"?" on":""}">${ic("events")}<span class="lbl">Plan the Week</span><span class="n">${R.week==="done"?ic("check")+esc(shortDate(ymd(new Date(S.lastWeekly.at))).split(", ")[0]):R.week==="due"?"Now":R.week==="missed"?"Not yet":"Sun"}</span></a>`;
+  return`<div class="rbox" role="group" aria-label="Day reviews">${row("morning","sun","Start the Day",R.start,m.done,"")}${row("evening","moon","Close the Day",R.close,m.closed,"5 PM")}${wk}</div>`}
 function ritualStrip(){if(!MR||!MR.rituals)return"";const{td,m,R}=rtNow(),refl=MR.showsIn(mrWhere(),"morning")?mrPrompts(3).length:0;
   const n=(k,one,many)=>k?k+" "+(k===1?one:many):"";
   if(R.lead==="start"){const ev=mrDayEvents(td).length,tk=V().filter(i=>isOpen(i)&&(tday(i)===td||overdue(i))).length,nw=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date).length;
@@ -420,6 +443,9 @@ function ritualStrip(){if(!MR||!MR.rituals)return"";const{td,m,R}=rtNow(),refl=M
   if(R.lead==="close"){const open=V().filter(i=>isOpen(i)&&tday(i)<=td).length,tm=addDays(td,1),tev=mrDayEvents(tm).length;
     const sum=[n(open,"task to settle","tasks to settle")||"Nothing left open",n(refl,"thing to reflect on","things to reflect on"),tev?"tomorrow has "+n(tev,"event","events"):""].filter(Boolean).join(" · ");
     return`<div class="rstrip"><span class="rs-ic">${ic("moon")}</span><div class="rs-m"><b>Close the Day</b><span class="mute">${esc(sum)}</span></div><button class="pri" data-go="evening">Close</button></div>`}
+  if(R.lead==="week"){const a1=td,a2=addDays(td,6),ev=V().filter(i=>i.kind==="event"&&i.date>=a1&&i.date<=a2).length,loose=V().filter(i=>isOpen(i)&&listOf(i)==="next"&&(overdue(i)||(carriedN(i)-(i.carryAck||0))>=3)).length;
+    const sum=[n(ev,"event this week","events this week"),n(loose,"loose end","loose ends"),inboxNew().length?inboxNew().length+" in Inbox":""].filter(Boolean).join(" · ")||"A quiet week ahead";
+    return`<div class="rstrip"><span class="rs-ic">${ic("events")}</span><div class="rs-m"><b>Plan the Week</b><span class="mute">${esc(sum)}</span></div><button class="pri" data-go="weekly">Plan</button></div>`}
   /* in between, or both done: one quiet line */
   const bits=[R.start==="done"?"Started "+esc(rtTime(m.done)):R.start==="missed"&&R.close!=="done"?`<a href="#morning" class="lnk">Start the Day</a>`:"",
     R.close==="done"?"Closed "+esc(rtTime(m.closed)):`<a href="#evening" class="lnk">Close the Day</a>${R.close==="later"?" from 5 PM":""}`].filter(Boolean);
@@ -427,11 +453,12 @@ function ritualStrip(){if(!MR||!MR.rituals)return"";const{td,m,R}=rtNow(),refl=M
 function dayNoteGet(d){const n=S.items.find(i=>i.kind==="note"&&i.dayNote&&i.date===d&&!i.deleted_at);if(n)return n;
   /* the "How Sunday went" note Close the Day made before there was a Day note becomes that day's Day note */
   const m=S.morning&&S.morning.days[d],o=m&&m.noteId&&itemById(m.noteId);return o&&!o.deleted_at&&o.kind==="note"?o:null}
-async function dayNoteSave(d,body,how){let n=dayNoteGet(d);const cur=MR.splitDayNote(n&&n.detail);
+async function dayNoteSave(d,body,how,extra){let n=dayNoteGet(d);const cur=MR.splitDayNote(n&&n.detail);
   const nb=body==null?cur.body:String(body),nh=how==null?cur.how:String(how);
   if(!n){if(!nb.trim()&&!nh.trim())return{n:null,added:""};
     n={id:uid("i"),kind:"note",dayNote:true,text:longDate(d),date:d,sphere:DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Day note"}}}
   if(!n.dayNote){n.dayNote=true;n.text=longDate(d)}
+  if(extra&&"rating" in extra){if(extra.rating)n.rating=extra.rating;else delete n.rating}
   n.detail=MR.joinDayNote(nb,nh);n.people=[...new Set([...(n.people||[]),...MR.namesIn(n.detail,S.people||[])])];
   await saveItem(n);const m=mrDay(d);if(m.noteId!==n.id){m.noteId=n.id;await mrSave()}
   return{n,added:body==null?"":MR.addedText(cur.body,nb)}}
@@ -442,10 +469,12 @@ function dayNoteCard(d,head){const n=dayNoteGet(d),{body,how}=MR.splitDayNote(n&
     <label class="mute dsm" for="dn_body">Notes</label><textarea id="dn_body" class="dn-ta" rows="6" placeholder="What happened, what you're thinking. Tasks and people in it come back as suggestions; nothing is added without you.">${esc(body)}</textarea>
     <div class="row dn-acts"><span class="sp"></span><button data-act="dncancel">Cancel</button><button class="pri" data-act="dnsave" data-d="${d}">Save</button></div></div>`;
   if(m.intention)h+=`<p class="dn-int"><span class="mute">Intention</span> <span>${esc(m.intention)}</span></p>`;
+  {const g=wkGoals(d);if(g.length)h+=`<p class="dn-int"><span class="mute">This week</span> <span>${g.map(esc).join(" · ")}</span></p>`}
   if(body){const long=body.length>420||body.split("\n").length>7,more=S.dnMore===d;
     h+=`<div class="dn-body mkd${long&&!more?" clamp":""}">${mdRender(n,body)}</div>${long?`<button class="lnk dn-more" data-act="dnmore" data-d="${d}">${more?"Less":"More"}</button>`:""}`}
   else h+=`<button class="dn-empty" data-act="dnedit" data-d="${d}">${m.intention?"Write about the day…":"Set an intention, or write about the day…"}</button>`;
-  if(how)h+=`<div class="dn-how"><span class="mute dsm">How it went</span><div class="mkd">${mdRender(n,how)}</div></div>`;
+  const howV=how.replace(/^Rated \w+\.\s*/,"");/* the rating is in the heading already */
+  if(how)h+=`<div class="dn-how"><span class="mute dsm">How it went${n&&MR.ratingLabel(n.rating)?" · "+esc(MR.ratingLabel(n.rating)):""}</span>${howV?`<div class="mkd">${mdRender(n,howV)}</div>`:""}</div>`;
   return h}
 async function dnAct(act,el){
   if(act==="dnedit"){S.dnEdit=el.dataset.d;paintContent();setTimeout(()=>{const t=document.getElementById("dn_body");if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},0);return}
@@ -1689,13 +1718,20 @@ function pageWeekly(){
   const more=(arr,k,go)=>arr.length>k?`<p class='mute'>+${arr.length-k} more · <a class='acc' data-go='${go}' style='cursor:pointer'>see all</a></p>`:'';
   const lw=S.lastWeekly?ymd(new Date(S.lastWeekly.at)):'';
   let h=`<p class='mute' style='margin:0 0 6px'>${lw?'Last review '+esc(shortDate(lw))+' ('+agoDays(lw)+' days ago).':'No review recorded yet.'} Work top to bottom. Each step ticks itself off as you clear it.</p>`;
+  /* Plan the Week (owner, 2026-12-07, after Akiflow's weekly rituals): last week at a glance first, the plan for this week last */
+  {const w0=addDays(weekStart(td),-7),ds=[...Array(7)].map((_,k)=>addDays(w0,k)),dn=d=>dayNoteGet(d),rt=d=>(dn(d)&&dn(d).rating)||((S.morning&&S.morning.days[d])||{}).rate||"";
+   const doneN=V().filter(i=>i.kind==="task"&&i.status==="done"&&String(i.doneAt||"").slice(0,10)>=w0&&String(i.doneAt||"").slice(0,10)<addDays(w0,7)).length,notesN=ds.filter(dn).length,lg=wkGoals(w0);
+   h+=`<div class='panel'><h2>Last week <span class='c'>${esc(shortDate(w0))} – ${esc(shortDate(addDays(w0,6)))}</span></h2><div class='wk-days'>${ds.map(d=>`<a class='wk-d${rt(d)?" r-"+rt(d):""}' href='#day:${d}' title='${esc(longDate(d))}'><span class='mute dsm'>${WDN[pd(d).getDay()]}</span><b>${esc(MR.ratingLabel(rt(d))||"·")}</b></a>`).join("")}</div><p class='mute dsm' style='margin:var(--s2) 0 0'>${doneN} task${doneN===1?"":"s"} done · ${notesN} day note${notesN===1?"":"s"}${lg.length?" · goals were: "+lg.map(esc).join(", "):""}</p></div>`}
   h+=`<div class='panel'>${hd(1,'Clear the Inbox',inbox,!inbox)}${inbox?`<p class='mute'>${inbox} item${inbox>1?'s':''} waiting to be confirmed, snoozed or dismissed.</p><button class='pri' data-go='review'>Open Inbox</button>`:`<p class='mute'>Inbox is clear.</p>`}</div>`;
   h+=`<div class='panel'>${hd(2,'Loose ends: overdue or migrated 3+ times',loose.length,!loose.length)}<p class='mute' style='margin:0 0 4px'>For each one: do it, move it to Waiting for, park it as Someday, or drop it.</p>${loose.slice(0,12).map(i=>wrRow(i,nb('today','Do Today','pri')+nb('done','Complete','','Already done: mark it complete')+mb('loose'),(overdue(i)?'Overdue · '+esc(shortDate(tday(i))):'')+((carriedN(i)-(i.carryAck||0))>=3?(overdue(i)?' · ':'')+'Moved '+carriedN(i)+'×':''))).join('')||`<p class='mute'>Nothing stuck.</p>`}${more(loose,12,'list:overdue')}</div>`;
   h+=`<div class='panel'>${hd(3,'Waiting for: chase or close',wait.length,!wait.length)}${wait.slice(0,15).map(i=>wrRow(i,nb('done','Complete','pri','They did it: mark it complete')+nb('chase','Chased','','You nudged them: check back in a week')+mb('wait'),'waiting '+agoDays(loggedOf(i))+' days'+((i.people||[]).length?' · '+esc((i.people||[]).map(pname).join(', ')):'')+' · check back '+esc(shortDate(tday(i))))).join('')||`<p class='mute'>Nothing waiting.</p>`}${more(wait,15,'list:lwait')}</div>`;
   h+=`<div class='panel'>${hd(4,'Skim Someday/Maybe',some.length,!some.length)}${some.length?`<p class='mute' style='margin:0 0 4px'>Oldest first. Make one a next action if it is time, or drop it.</p>`:''}${some.slice(0,8).map(i=>wrRow(i,nb('next','Make Next Action','pri','Bring it back to your Next actions')+mb('some'),'parked '+agoDays(i.created?ymd(new Date(i.created)):i.date)+' days')).join('')||`<p class='mute'>Nothing parked.</p>`}${more(some,8,'list:lsome')}</div>`;
-  h+=`<div class='panel'>${hd(5,'Look ahead','',false)}<p class='mute'>Next 7 days: ${aT} task${aT===1?'':'s'} and ${aE} event${aE===1?'':'s'}.</p><button data-act='wrahead'>See next week</button></div>`;
   { const sw=maintCats().length,sg=sweepSuggestions().length; h+=`<div class='panel'><h2>Sweeps <span class='c'>${sw}</span></h2><p class='mute'>${sw?sw+' regular review'+(sw>1?'s have':' has')+' items waiting.':'Nothing waiting.'}${sg?' '+sg+' suggestion'+(sg>1?'s':'')+' from the app.':''}</p><button data-go='sweeps'>Open Sweeps</button></div>` }
-  h+=`<div class='panel'><h2>Finish</h2><p class='mute'>Mark the review done so the reminder resets for a week.</p><button class='pri' data-act='wrdone'>Finish review</button></div>`;
+  /* this week's events by day, and up to three goals that show on Today's Day note all week */
+  {const w=weekStart(td),ds=[...Array(7)].map((_,k)=>addDays(w,k)).filter(d=>d>=td),g=wkPlan(w).goals;
+   const evd=ds.map(d=>{const e=mrDayEvents(d);return e.length?`<div class='wk-ev'><a class='mute dsm' href='#day:${d}'>${esc(shortDate(d))}</a><span>${e.slice(0,4).map(i=>esc(cleanTitle(i).t)).join(" · ")}${e.length>4?` <span class='mute'>+${e.length-4}</span>`:""}</span></div>`:""}).join("");
+   h+=`<div class='panel'>${hd(5,'This week','',false)}${evd||`<p class='mute'>No events for the rest of this week.</p>`}<p class='mute dsm'>Next 7 days: ${aT} task${aT===1?'':'s'} and ${aE} event${aE===1?'':'s'}. <button class='lnk' data-act='wrahead'>See next week</button></p><div class='sub'>Goals for the week</div>${[0,1,2].map(i=>`<input class='mr-int wk-goal' data-act='wkgoal' data-i='${i}' value='${esc(g[i]||"")}' placeholder='${i?"Another goal (optional)":"What would make this week good?"}' aria-label='Goal ${i+1} for this week'>`).join("")}</div>`}
+  h+=`<div class='panel'><h2>Finish</h2><p class='mute'>Mark the week planned so the reminder resets until next Sunday.</p><button class='pri' data-act='wrdone'>Finish Planning</button></div>`;
   return h;
 }
 function attStripOld(){
@@ -4892,13 +4928,13 @@ function pageData(){
   <div class="panel"><h2>Status</h2><p class="mute">${S.items.length} items · ${S.people.length} people · ${S.events.length} events · ${S.colls.length} collections · AI ${S.sample?"on":"off"} · connectors ${S.mcp?"on":"off"} · dictation ${S.dict?"on":"off"}</p></div>`;
 }
 /* ---------- shell: sidebar, header, router ---------- */
-const TITLES={morning:"Start the Day",evening:"Close the Day",more:"More",img:"Image",images:"Images",captures:"Captures",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Weekly review",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
+const TITLES={morning:"Start the Day",evening:"Close the Day",more:"More",img:"Image",images:"Images",captures:"Captures",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Plan the Week",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization"};
 function pageTitle(){
   if(S.view==="list")return(LISTS[S.arg]||{}).title||"Tasks";
   if(S.view==="person")return pname(S.arg);if(S.view==="event"||S.view==="obj"){const x=itemById(S.arg);return x?kindName(x):"Item"}if(S.view==="coll")return cname(S.arg);
   if(S.view==="tags"&&S.arg==="spheres")return"Spheres";
   if(S.view==="tag"){const t=tagCat().byId.get(S.arg);return t?t.name:"Tag"}
-  if(S.view==="daily")return longDate(S.date);if(S.view==="weekly")return"Read it again.";return TITLES[S.view]||"";
+  if(S.view==="daily")return longDate(S.date);if(S.view==="weekly")return"Plan the Week";return TITLES[S.view]||"";
 }
 function gh(key,label,extra){const c=S.collapsed[key];return`<div class="gh${c?" shut":""}" data-act="coll" data-k="${key}" role="button" aria-expanded="${!c}"><span class="ghl">${label}</span>${ic("chev","ghc")}${extra||""}</div>`}
 function paintSide(){
@@ -5337,7 +5373,8 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="evfsel"){setEvf(t.dataset.k,t.value);return}
   if(t.dataset.act==="evsel"||t.dataset.act==="evin"){S.ev=S.ev||{};S.ev[t.dataset.k]=t.value.trim();paintContent();return}
   if(t.dataset.act==="dgroup"){S.dgroup=t.value;paintContent();return}
-  if(t.dataset.act==="mrhownote"){const d=mrDay(today()),v=t.value.trim();if(v!==(d.howNote||"")){d.howNote=v;mrSave()}return}
+  if(t.dataset.act==="wkgoal"){const p=wkPlan(weekStart(today())),i=+t.dataset.i,v=t.value.trim();if(v!==(p.goals[i]||"")){p.goals[i]=v;mrSave()}return}
+  if(t.dataset.act==="mrhownote"){const d=mrDay(t.dataset.d||today()),v=t.value.trim();if(v!==(d.howNote||"")){d.howNote=v;mrSave()}return}
   if(t.dataset.act==="mrint"){const d=mrDay(today()),v=t.value.trim();if(v!==(d.intention||"")){d.intention=v;mrSave()}return}
   if(t.dataset.act==="prioCap"){CAP=ATN.priorityCap(t.value);PREF.set("bj_prio_cap",String(CAP));paintTop();paintContent();return}
   if(t.dataset.act==="dsort"){S.sorts.daily={f:t.value,d:(S.sorts.daily||{d:1}).d};paintContent();return}
@@ -5690,14 +5727,14 @@ document.addEventListener("click",async e=>{
     case"prest":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){p.status="pending";delete p.snoozeUntil;await save("props",p);render()}break}
     case"isweep":runSweep(S.view==="morning");break;
     case"morning":MR.open();break;
-    case"mropen":case"mrsave":case"mrlater":case"mrnever":case"mrstar":case"mrunstar":case"mrpadd":case"mraccall":case"mrdone":case"mrhow":case"mrtask":case"mrrest":case"mrclose":await mrAct(act,el);break;
+    case"mropen":case"mrsave":case"mrlater":case"mrnever":case"mrstar":case"mrunstar":case"mrpadd":case"mraccall":case"mrdone":case"mrhow":case"mrtask":case"mrrest":case"mrclose":case"mrrate":case"mrclosey":case"mrskipy":case"mrresty":await mrAct(act,el);break;
     case"dnedit":case"dncancel":case"dnmore":case"dnsave":await dnAct(act,el);break;
     case"evening":MR.openClose();break;
     case'wr':if(it)await wrApply(it,el.dataset.v);break;
     case"chipfu":e.stopPropagation();if(it){if(document.getElementById("durm"))closeDurMenu();else wrMore(it,el,"fu")}break;
     case'wrmore':e.stopPropagation();if(it){if(document.getElementById("durm"))closeDurMenu();else wrMore(it,el,el.dataset.step)}break;
     case'attt':S.attOpen=!S.attOpen;paintContent();break;
-    case'wrdone':{S.lastWeekly={at:Date.now()};try{await S.db.doc('meta/weekly').set(S.lastWeekly)}catch(x){}toast('Weekly review done');render();break}
+    case'wrdone':{S.lastWeekly={at:Date.now()};try{await S.db.doc('meta/weekly').set(S.lastWeekly)}catch(x){}toast('Week planned');render();break}
     case'wrahead':S.range='next';location.hash='#day:'+today();break;
     case"ibulk":inboxBulk(el.dataset.v);break;
     case"pacc":acceptProp(el.closest("[data-pid]").dataset.pid);break;
