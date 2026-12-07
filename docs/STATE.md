@@ -2,6 +2,12 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: could uploading a CV update me?; "yes, please add the Me feature"):** the AI's Known people
+  now include the owner (marked as "I/me" and the subject of a CV), so mining and Find More can suggest jobs, schools, dates and
+  places for Me; the owner is never tagged from it. **Update from a Document…** on Me and **Update Me from This…** in a
+  document's or note's menu read one document (up to 14,000 characters, up to 12 suggestions) and show them in the Find More
+  sheet with Add All. Checked in demo mode with a stubbed AI answer (three organizations added; a self tag and a new person
+  named like the owner dropped). Not checked with the real AI on a real CV.
 - **Built 2026-12-07, newest (owner: "instead of 'done' should be 'save' -- also, can pretty much everything auto-save? some of
   the fields on the ME card don't make sense. Like relationship"):** edit mode on people, organizations and collections now
   **saves as you go** (`edAuto` → `edCommit(false)`, queued in `edQueue`), with a grey "Saved" beside **Cancel / Save** (top bar
