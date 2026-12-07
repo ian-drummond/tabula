@@ -2,6 +2,12 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: "I want the auto save on all pages throughout the app"):** beyond people, organizations and
+  collections (PR 175), the **Day note** saves as you write (1 s after typing, on leaving a field, and before the page changes),
+  Save reads only what was added since Edit opened, and Cancel restores; an **item's** title, text and summary save 1.2 s after
+  typing stops (they used to wait for leaving the field; the full save on leaving still runs autoTag). Dialogs that create or
+  decide something keep Save on purpose. Checked in demo mode: note text saved without leaving the field; Day note autosave,
+  Cancel and leave-the-page.
 - **Built 2026-12-07, newest (owner: could uploading a CV update me?; "yes, please add the Me feature"):** the AI's Known people
   now include the owner (marked as "I/me" and the subject of a CV), so mining and Find More can suggest jobs, schools, dates and
   places for Me; the owner is never tagged from it. **Update from a Document…** on Me and **Update Me from This…** in a
