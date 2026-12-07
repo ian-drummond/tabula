@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isGenericTitle, docPrompt, parseAi, applyAi, docSuggestions, worthAsking, AI_TEXT, MAX_AI_SUMMARY, MAX_SUG_PEOPLE } from "./docAi";
+import { isGenericTitle, docPrompt, parseAi, applyAi, docSuggestions, worthAsking, AI_TEXT, MAX_AI_SUMMARY, MAX_SUG_PEOPLE, looksLikeOwnCv, sameOrgEntry, orgEntryNews } from "./docAi";
 
 describe("a title worth replacing", () => {
   it("knows names that say nothing", () => {
@@ -122,5 +122,33 @@ describe("what is worth an Inbox suggestion", () => {
   it("asks nothing when nothing was worked out", () => {
     const s = docSuggestions({ title: "T", summary: "S" }, opts());
     expect(worthAsking(s)).toBe(false);
+  });
+});
+
+
+describe("a CV about the owner, without the AI", () => {
+  const cv = "Sam Lee\nBoston, MA\nProfessional Summary\nLeader in education technology.\nExperience\nVeracross, Director, 2019–present\nEducation\nWheaton College, BA";
+  it("needs the owner's name near the top and CV sections", () => {
+    expect(looksLikeOwnCv("Document", cv, "Sam Lee")).toBe(true);
+    expect(looksLikeOwnCv("Lee CV", "Experience: lots. Education: some.", "Sam Lee")).toBe(true);
+  });
+  it("is false for someone else's CV, a memo, or a one-word owner name", () => {
+    expect(looksLikeOwnCv("Document", cv.replace("Sam Lee", "Pat Kim"), "Sam Lee")).toBe(false);
+    expect(looksLikeOwnCv("Memo", "Sam Lee wrote this memo about the budget.", "Sam Lee")).toBe(false);
+    expect(looksLikeOwnCv("Document", cv, "Sam")).toBe(false);
+  });
+});
+
+describe("a job the CV names that the owner already has", () => {
+  const mine = [{ id: "a", name: "Veracross", rel: "employee", role: "", start: "", end: "" }, { id: "b", name: "Acme", role: "Analyst", start: "2005", end: "2008" }];
+  it("is found by name, unless the dates say it was another stint", () => {
+    expect(sameOrgEntry(mine, { name: "veracross", role: "Director", start: "2019" })?.id).toBe("a");
+    expect(sameOrgEntry(mine, { name: "Acme", start: "2005-09" })?.id).toBe("b");
+    expect(sameOrgEntry(mine, { name: "Acme", start: "2012" })).toBeNull();
+    expect(sameOrgEntry(mine, { name: "Other" })).toBeNull();
+  });
+  it("adds the title and dates it doesn't have, and nothing it has", () => {
+    expect(orgEntryNews(mine[0], { name: "Veracross", role: "Director of Product", start: "2019", rel: "employee" })).toEqual({ role: "Director of Product", start: "2019" });
+    expect(orgEntryNews(mine[1], { name: "Acme", role: "analyst", start: "2005", end: "2008" })).toEqual({});
   });
 });

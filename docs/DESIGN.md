@@ -571,7 +571,9 @@ controls per organization). Applies to people, organizations and collections. Ta
   dates, places, names) in the Find More sheet, with Add This, Not Right and Add All. Nothing changes until you add.
   A document the AI judges to be **about you** when it is added (or summarized again) is read the same way on its own, once:
   a toast says "“…” is about you: N updates for Me to review", and the suggestions wait in Me's Suggested box and in Review,
-  where they start "About you:". A fact found about any person also shows in that person's Suggested box.
+  where they start "About you:". A fact found about any person also shows in that person's Suggested box. A document about you
+  is not also split into notes and events. A job at an organization you already have reads "Update Veracross: title …" and
+  fills in that entry rather than adding a second one.
 - **One column, labels above fields.** Two short fields may share a row (first and last name, email and phone); on a phone
   they stack.
 - **Quiet sections**, each a small heading over a hairline: for a person Name, About, Family and Relationships, Home, Organizations, Contact, Notes. No boxes,

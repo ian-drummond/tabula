@@ -162,3 +162,44 @@ export function applyAi(it: Record<string, any>, ai: { title?: string; summary?:
   if (ai.title && isGenericTitle(it.text)) { it.text = ai.title; delete doc.titleAuto; titled = true; }
   return { titled, summarized };
 }
+
+/* ---------- a CV about the owner, and what it adds to the owner's organizations ----------
+   (owner, 2026-12-07: "I added the cv and it pulled out my Veracross history but seemed to make it a note or something? it didn't
+   update my org relationship with my title, which I would have expected".) */
+
+const CV_WORDS = /\b(experience|education|employment|work history|skills|résumé|resume|curriculum vitae|cv|professional summary|publications|certifications|qualifications|references)\b/gi;
+
+/** no AI: the owner's name near the top (or in the title) and at least two CV section words */
+export function looksLikeOwnCv(title: string, text: string, owner: string): boolean {
+  const nm = String(owner || "").replace(/\s+/g, " ").trim().toLowerCase();
+  if (!nm || !nm.includes(" ")) return false;
+  const top = (String(title || "") + "\n" + String(text || "").slice(0, 600)).replace(/\s+/g, " ").toLowerCase();
+  const last = nm.split(" ").pop() as string;
+  const named = top.includes(nm) || (top.includes(last) && /\b(cv|résumé|resume|curriculum vitae)\b/i.test(String(title || "")));
+  if (!named) return false;
+  const words = new Set((String(text || "").slice(0, 8000).match(CV_WORDS) || []).map((w) => w.toLowerCase().replace("résumé", "resume")));
+  return words.size >= 2;
+}
+
+export interface OrgEntry { id?: string; org?: string | null; name?: string; rel?: string; role?: string; start?: string; end?: string }
+export interface OrgFind { name: string; role?: string; rel?: string; start?: string; end?: string }
+
+const lowName = (s: unknown) => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/** the owner's entry at the same organization that this finding is about: same name, and dates that don't say it was another
+    stint (either side may have no start) */
+export function sameOrgEntry<T extends OrgEntry>(entries: T[], f: OrgFind, orgId?: string | null): T | null {
+  const n = lowName(f.name);
+  const hits = (entries || []).filter((e) => ((orgId && e.org === orgId) || lowName(e.name) === n) && (!e.start || !f.start || String(e.start).slice(0, 4) === String(f.start).slice(0, 4)));
+  return hits.find((e) => !e.end) || hits[0] || null;
+}
+
+/** what the finding adds to that entry: a title, dates or a relationship it doesn't have (an empty object: nothing new) */
+export function orgEntryNews(e: OrgEntry, f: OrgFind): Partial<OrgEntry> {
+  const out: Partial<OrgEntry> = {};
+  if (f.role && lowName(f.role) !== lowName(e.role)) out.role = f.role;
+  if (f.start && !e.start) out.start = f.start;
+  if (f.end && !e.end) out.end = f.end;
+  if (f.rel && !e.rel) out.rel = f.rel;
+  return out;
+}
