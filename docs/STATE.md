@@ -2,7 +2,16 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
-- **Built 2026-12-07, newest (owner: a long note that names Jen in passing isn't *about* her; "sure, then proceed" to About /
+- **Built 2026-12-07, newest (owner, screenshot of a Dec 3 work-and-family note flagged "Alex usually appears in personal items":
+  "treat this as a source note… with a link back to that source"; "Please switch and proceed"):** **source notes**
+  (`src/sourceNotes.ts`, `isSrc`). Day notes are always sources; a long note whose made items sit in two or more spheres is one by a
+  no-AI rule; the item menu's Mark as Source Note / Not a Source Note sets it by hand. A source is left out of the person × sphere
+  check and Story recaps, its people links are mentions (timeline row reads "Source note"), the About AI skips it, and the
+  assistant's search_items leaves it out unless `include_sources`. Its page has Made from this note; what was made from it shows
+  From "title" (token, and Made from in Details). New assistant command `set_source`. Checked in demo mode (new demo note `n7`) at
+  1300×900 and on an emulated iPhone 13: no flags while a source, Nora and Kate flagged once unmarked, search, timeline row. Next
+  (separate PR): processing marks sources itself and splits them into one note per sphere.
+- **Built 2026-12-07 (owner: a long note that names Jen in passing isn't *about* her; "sure, then proceed" to About /
   Mentions with an AI judgment and a review list):** each person link on an item is About or Just Mentions (`plink`, `src/about.ts`).
   A rule settles the plain cases; long notes naming someone only in the body go to the AI in the background (quick tier, two at a
   time, up to 40 a session, first pass 15 s after opening, then every 5 minutes), and the call is saved. Person timelines treat Just
