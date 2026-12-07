@@ -13,8 +13,7 @@ The one living status file. Rewrite at the end of every session that changes cod
   Visitor) instead of two fields; notes read as Note, Day note or Source note; organization types come from the same list. The kind
   shows in the tile (its own emoji and icon), the page title, a chip that opens a kind menu, Details, the Events page (filter, group,
   table) and list rules. Meeting and Call keep the transcript section; other kinds don't show it. Checked in demo mode at 1300×900
-  (chip menu, edit row, Events grouped by kind) and on an emulated iPhone 13. Next in this thread: Work/Personal worked out per
-  link, then a Me page (owner approved both). Not checked: older events' `etype` on real data.
+  (chip menu, edit row, Events grouped by kind) and on an emulated iPhone 13. Not checked: older events' `etype` on real data.
 - **Built 2026-12-07, newest (owner: "continue with the desktop redesign"; mockups D and E):** People › View › **Cards**, a
   gallery of photo cards with two icon facts and a key-date badge, and a person's page as a **profile** on a desktop 1100+ wide
   (left column: ‹ N of M ›, head card with Email/Call, facts, family; right: photos, Suggested, timeline). Phone unchanged.
