@@ -182,6 +182,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   live only there. Read an event's kind only through `KN.eventKind` (or `subKindOf`, `kindWordOf`, `kindKey` in `app.js`), never
   `it.sub` or the older `it.etype`, and set it only through `KN.setEventKind`, which folds `etype` away. A new kind is a line in
   `KINDS` with a test, never a new type of record or a one-off flag. Tiles show it through `kindTileOf(it)`.
+- Whether someone is Work, Personal or both is worked out per link in `src/workPersonal.ts` (`window.tabulaWP`, `WP` in `app.js`):
+  read it only through `wpOf(p)` / `personTypes(p)`, never `p.ptype`. Their relationship, family, and organizations they share with
+  the owner's own (the self person's `orgs`) decide; a stored `ptype` the owner chose (`ptypeAuto` false, non-empty) wins; the older
+  stored guess counts only when no link says anything. Never ask the owner to type Work or Personal when a link already says it.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process

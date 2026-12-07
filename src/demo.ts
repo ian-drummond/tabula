@@ -125,7 +125,7 @@ function seed(): Record<string, Data[]> {
       { id: "p13", name: "Priya Shah", first: "Priya", last: "Shah", email: "priya.shah@example.com", place: "Beverly" },
       { id: "p14", name: "Dan", first: "Dan", rel: "friend" },
       // the owner (This Is Me): with Kate, Nora and Theo it brings the “Your household” suggestion (src/ties.ts rule 8)
-      { id: "p0", name: "Chris Hale", first: "Chris", last: "Hale", isSelf: true, area: "Family", place: "Hamilton" },
+      { id: "p0", name: "Chris Hale", first: "Chris", last: "Hale", isSelf: true, area: "Family", place: "Hamilton", orgs: [{ id: "po0", org: "o1", name: "Gordon College", rel: "Teacher", role: "Lecturer", start: "2018", end: "", notes: "" }] },
     ],
     ties: [
       { id: "ti1", a: "p7", b: "p8", type: "spouse", start: "2009-06" }, // a note can tell the app they divorced

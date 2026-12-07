@@ -56,6 +56,11 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
       kind menu, and Details shows a Kind row (one segmented row in edit mode). A guessed kind says "(guess)" or "guessed" until a
       tap confirms it; a plain Event is never shown as a guess. A kind may add fields: a Meeting or a Call has the transcript and
       summary, other events don't show that section. The Events page filters and groups by Kind, and lists' rules have a Kind field.
+    - **Work or personal** is not a type of person (owner, 2026-12-07: "work friends… at several different orgs, and some of them
+      are also personal friends"). A person's page says what their links say, with the reasons: "Work (Colleague, also at Gordon
+      College) · Personal (Friend)". The Work / Personal buttons in Edit, New person and the people review are an override only:
+      both off means "work it out", and the help line under them shows what was worked out. The people review asks only when no
+      link says anything.
     - **Field chips**: icon and value on a grey capsule with a hairline: due (calendar), time (clock), duration (hourglass),
       list (arrow, clock, cloud), reminder (bell), sphere (its dot), people (avatar), tag (tag). The accent fill only for today, a
       light red for late, a dashed outline when missing, "(guess)" in grey for an AI guess. A chip that can change opens that one

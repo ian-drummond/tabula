@@ -2437,7 +2437,8 @@ async function saveMaint(){S._mm=null;try{await S.db.doc("meta/maint").set({...S
 async function loadMaint(){try{const d=await S.db.doc("meta/maint").get();if(d.exists){const x=d.data()||{};{const D=MAINT_DEF();S.maint={...D,orgTypeGuess:{},...x,rv:{...D.rv,...(x.rv||{})},daily:x.daily||D.daily};delete S.maint.at}registerCustomSweeps();S._mm=null;if(S.ready)render()}}catch(e){}}
 (function w(n){if(S.db){loadMaint();return}if(n<80)setTimeout(()=>w(n+1),500)})(0);
 const sphType=s=>/veracross|gordon/i.test(s||"")?"Work":"Personal";
-const personTypes=p=>{const t=ptList(p);return t.length?t:guessPtype(p)};
+/* Work, Personal or both, worked out per link (wpOf, src/workPersonal.ts); the owner's own setting wins */
+const personTypes=p=>wpOf(p).types;
 const mLinked=(a,b)=>(a.events||[]).includes(b.id)||(b.events||[]).includes(a.id)||(a.related||[]).includes(b.id)||(b.related||[]).includes(a.id);
 const MSTOP=new Set("this that with from have they them then than were been will would could should about after before into over under your their there here what when where which while also just like some more most only very much many such each other another again still back down even well need needs make made going went come came take took want wants call called talk talked meeting meet email text send sent follow check update review plan prepare finish write work week today tomorrow yesterday morning afternoon evening night".split(" "));
 const mtok=s=>(String(s||"").toLowerCase().match(/[a-z][a-z'’-]{3,}/g)||[]).filter(w=>!MSTOP.has(w));
@@ -3431,7 +3432,17 @@ function tgOpenTag(id){const c=tagCat(),t=c.byId.get(id);if(!t)return;
     if(z==="inside")await tagMove([a],t.id);else await tagMove([a],null,z,t.id)},true);
   document.addEventListener("dragend",end,true)})();
 const PTYPES=["Work","Personal"];
+/* the stored `ptype`: the owner's own setting when ptypeAuto is false, else an older guess. Read Work/Personal through wpOf. */
 const ptList=p=>Array.isArray(p&&p.ptype)?p.ptype:[];
+/* Work or Personal, worked out per link (owner, 2026-12-07; src/workPersonal.ts): the owner's relationship to them, family, and
+   organizations they share with the owner's own (the self person's). Both can be true. A stored ptype the owner chose wins; the
+   older stored guess counts only when no link says anything. */
+const WP=window.tabulaWP;
+let wpFTc={k:"",m:null};
+function wpFT(){const ts=tiesAll(),k=today()+"|"+S.people.length+"|"+ts.length+"|"+ts.map(t=>t.updated||t.id).join(",").length;if(wpFTc.k!==k)wpFTc={k,m:TI.familyTiers(S.people,ts,today())};return wpFTc.m}
+function wpOf(p,worked){if(!p||p.isSelf)return WP.workPersonal({rels:[]});const me=S.people.find(x=>x.isSelf),own=ptList(p);
+  const ctx=String(p.context||"").trim(),ctxS=ctx.length>40?ctx.slice(0,38).replace(/\s+\S*$/,"")+"…":ctx;
+  return WP.workPersonal({rels:[...relList(p),...(ctx?[ctxS]:[])],family:wpFT().has(p.id),orgs:orgsOf(p),myOrgs:me?orgsOf(me):[],override:p.ptypeAuto||worked?null:own,weak:p.ptypeAuto?own:null})}
 function guessPtype(p){const w=new Set(),pe=new Set(),a=p.area||"";
   if(["Veracross","Gordon College"].includes(a))w.add("Work");if(["Family","Friends","Church","Asbury Grove","Core Homeschool"].includes(a))pe.add("Personal");
   const t=[p.company,relList(p).join(" "),p.context,p.role].join(" ").toLowerCase();
@@ -3699,8 +3710,10 @@ function pickPerson(tok,ids,t,ctx){
 function ambigTokens(){const m={};S.people.filter(p=>!p.isSelf).forEach(p=>{const f=p.name.split(/\s+/)[0].toLowerCase();(m[f]=m[f]||[]).push(p.id);nicksOf(p).forEach(nk=>{if(nk.toLowerCase()!==f)(m[nk.toLowerCase()]=m[nk.toLowerCase()]||[]).push(p.id)})});Object.keys(m).forEach(k=>{m[k]=[...new Set(m[k])];if(m[k].length<2||k.length<3)delete m[k]});return m}
 /* ---------- people review ---------- */
 const rvOpt=()=>(S.maint&&S.maint.rv)||{last:false,rel:false,ctx:false,type:false};
-function cuNeeds(p){const o=rvOpt(),n=[];if(!pFirst(p))n.push("a first name");if(o.last&&!pLast(p))n.push("a last name");if(o.rel&&!relList(p).length)n.push("relationship");if(o.ctx&&!p.context)n.push("how you know them");if(o.type){if(!ptList(p).length)n.push("Work / Personal type");else if(p.ptypeAuto)n.push("confirm Work / Personal (I guessed)")}return n}
-function cuNeedsOld(p){const n=[];if(!p.name.trim().includes(" "))n.push("a full name");if(!relList(p).length)n.push("relationship");if(!p.context)n.push("how you know them");if(!ptList(p).length)n.push("Work / Personal type");else if(p.ptypeAuto)n.push("confirm Work / Personal (I guessed)");return n}
+function cuNeeds(p){const o=rvOpt(),n=[];if(!pFirst(p))n.push("a first name");if(o.last&&!pLast(p))n.push("a last name");if(o.rel&&!relList(p).length)n.push("relationship");if(o.ctx&&!p.context)n.push("how you know them");if(o.type&&wpUnsure(p))n.push("a relationship or organization that says Work or Personal");return n}
+/* Work or Personal can't be worked out from any link yet (wpOf): only then does the people review ask */
+const wpUnsure=p=>["","guess"].includes(wpOf(p).by);
+function cuNeedsOld(p){const n=[];if(!p.name.trim().includes(" "))n.push("a full name");if(!relList(p).length)n.push("relationship");if(!p.context)n.push("how you know them");if(wpUnsure(p))n.push("a relationship or organization that says Work or Personal");return n}
 function cuQueue(){return S.people.filter(p=>p.kind!=="group"&&!p.isSelf&&!p.ignored&&!p.reviewed&&cuNeeds(p).length&&!(S.cuSkip||[]).includes(p.id))}
 function whyRow(i,a,b){const ppl=(i.people||[]).filter(x=>x===a||x===b||!b);return`<div class="panel" style="margin:var(--s2) 0"><div class="mute">${esc(shortDate(i.date))} · ${esc(i.kind)}</div><div>${i.sensitive?ic("lock","lk")+" Sensitive entry":esc(cleanTitle(i).t.slice(0,160))}</div><div style="margin-top:var(--s1)">Tagged: ${(i.people||[]).map(x=>`<span class="chip">${esc(fname(x))} <button data-act="whyun" data-id="${esc(i.id)}" data-p="${esc(x)}" data-a="${esc(a)}" ${b?`data-b="${esc(b)}"`:""} title="Remove ${esc(fname(x))} from this entry" style="padding:0 4px">✕</button></span>`).join(" ")||"nobody"}</div></div>`}
 function whyCo(a,b){const its=V().filter(i=>(i.people||[]).includes(a)&&(i.people||[]).includes(b)).sort((x,y)=>y.date.localeCompare(x.date));
@@ -3709,7 +3722,7 @@ function whyIt(id,a){const i=S.items.find(x=>x.id===id);if(!i)return;openModal(`
 function pageCleanup(){
   const q=cuQueue();S.cuTotal=S.cuTotal||q.length;
   if(!q.length&&!S.cuCur)return`<h2 class="t-head" >All caught up</h2><p class="mute">Everyone has what you asked this review to check, or you skipped them. You can change what it checks on the Sweeps page. <button data-act="curesetskip">Review skipped again</button> <a href="#people">Back to people</a></p>`;
-  const p=(S.cuCur&&S.people.find(x=>x.id===S.cuCur&&!x.isSelf))||q[0];S.cuCur=p.id;const inQ=q.includes(p),nd0=cuNeeds(p),nd={name:!pFirst(p)||(rvOpt().last&&!pLast(p)),rel:rvOpt().rel&&!relList(p).length,ctx:rvOpt().ctx&&!p.context,type:rvOpt().type&&(!ptList(p).length||!!p.ptypeAuto)},rv=k=>nd[k]?"rv":"";
+  const p=(S.cuCur&&S.people.find(x=>x.id===S.cuCur&&!x.isSelf))||q[0];S.cuCur=p.id;const inQ=q.includes(p),nd0=cuNeeds(p),nd={name:!pFirst(p)||(rvOpt().last&&!pLast(p)),rel:rvOpt().rel&&!relList(p).length,ctx:rvOpt().ctx&&!p.context,type:rvOpt().type&&wpUnsure(p)},rv=k=>nd[k]?"rv":"";
   const mine=V().filter(i=>(i.people||[]).includes(p.id)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);
   const co={};V().filter(i=>(i.people||[]).includes(p.id)).forEach(i=>(i.people||[]).forEach(x=>{if(x!==p.id)co[x]=(co[x]||0)+1}));
   const seen=Object.entries(co).sort((a,b)=>b[1]-a[1]).slice(0,4);
@@ -3721,8 +3734,8 @@ function pageCleanup(){
   <div class="panel" data-cu="${esc(p.id)}"><div class="row" style="align-items:center">${pav(p,1)}<div style="flex:1"><b class="t-head" >${esc(dispName(p))}</b><div class="mute">${esc([p.rel,p.role,p.company].filter(Boolean).join(" · ")||"Nothing recorded yet")}</div></div></div>
    <div class="edpg" style="margin-top:var(--s3)"><div class="ed2"><div class="edf"><label class="${rv("name")}" for="cu_first">First name</label><input class="${rv("name")}" id="cu_first" value="${esc(pFirst(p))}"></div><div class="edf"><label class="${rv("name")}" for="cu_last">Last name</label><input class="${rv("name")}" id="cu_last" value="${esc(pLast(p))}"></div></div>
    <details class="edmore" ${p.preferred||p.nick?"open":""}><summary>+ Preferred Name and Other Names</summary><div class="edf"><label for="cu_pref">Preferred name</label><input id="cu_pref" value="${esc(p.preferred||"")}" placeholder="Shown instead of the first name"></div><div class="edf"><label for="cu_nick">Other names</label><input id="cu_nick" value="${esc(p.nick||"")}" placeholder="Nicknames, separated by commas"><div class="edhint">Only helps the AI recognise this person in your writing.</div></div></details>
-   <div class="edf"><label class="${rv("type")}">Type</label><div class="${rv("type")}">${ptypeMulti("cu_type",ptList(p).length?ptList(p):guessPtype(p))}</div></div>
    <div class="edf"><label class="${rv("rel")}">Relationship</label><div class="${rv("rel")}">${relMulti("cu_rel",relList(p))}</div></div>
+   <div class="edf"><label class="${rv("type")}">Work or personal</label><div class="${rv("type")}">${ptypeMulti("cu_type",p.ptypeAuto?[]:ptList(p))}</div><div class="edhint">${esc(WP.wpWhy(wpOf(p,true)))}. Turn one on only to set it yourself.</div></div>
    <div class="edf"><label class="${rv("ctx")}" for="cu_ctx">How I know them</label><textarea class="${rv("ctx")}" id="cu_ctx" placeholder="e.g. I work with them at Veracross">${esc(p.context||"")}</textarea>${!p.context&&ctxSuggest(p)?`<div class="edhint">Suggested: ${esc(ctxSuggest(p))} <button class="lnk" data-act="cuuse" data-v="${esc(ctxSuggest(p))}">Use</button></div>`:""}</div>
    <div class="edf"><label for="cu_co">Organization</label><div class="ed2"><select id="cu_co" data-addnew="organization"><option value="">—</option>${[...new Set([...(p.company?[p.company]:[]),...S.orgs.map(o=>o.name)])].sort().map(n=>`<option ${p.company===n?"selected":""}>${esc(n)}</option>`).join("")}</select><input id="cu_role" placeholder="Title there" aria-label="Title there" value="${esc(p.role||"")}"></div></div>
    <div class="edf"><label for="cu_email">Email</label><input id="cu_email" value="${esc(p.email||"")}"></div></div>
@@ -4716,15 +4729,15 @@ function personList(){
   const P=S.pf=S.pf||{area:"",q:"",sort:"name",mode:"list",group:""};
   /* Family: immediate and extended, worked out from relationships (TI.familyTiers) unless the owner set it (p.fam) */
   const FT=TI.familyTiers(S.people,tiesAll(),today()),fam=P.ptype==="_fam",FTL={immediate:"Immediate family",extended:"Extended family"};
-  const GK={type:p=>ptList(p).join(" + ")||"Untyped",rel:p=>relList(p)[0]||"—",company:p=>p.company||"—",letter:p=>(lastName(p)[0]||"#").toUpperCase(),open:p=>personStats(p).open.length?"Has open tasks":"No open tasks",family:p=>FTL[FT.get(p.id)]||"Not family"};
+  const GK={type:p=>personTypes(p).join(" + ")||"Untyped",rel:p=>relList(p)[0]||"—",company:p=>p.company||"—",letter:p=>(lastName(p)[0]||"#").toUpperCase(),open:p=>personStats(p).open.length?"Has open tasks":"No open tasks",family:p=>FTL[FT.get(p.id)]||"Not family"};
   const rk=k=>k==="Immediate family"?-2:k==="Extended family"?-1:0;
   const gkeys=(a,gf)=>{const m=new Map();a.forEach(p=>{const k=gf(p);if(!m.has(k))m.set(k,[]);m.get(k).push(p)});return[...m].sort((x,y)=>rk(x[0])-rk(y[0])||(x[0]==="—"?1:y[0]==="—"?-1:x[0].localeCompare(y[0])))};
   const grp=P.group||(fam?"family":"");
-  let arr=S.people.filter(p=>!p.ignored&&(!P.ptype||(fam?FT.has(p.id)&&(!P.fam||P.mode==="board"||FT.get(p.id)===P.fam):P.ptype==="_none"?!ptList(p).length:ptList(p).includes(P.ptype)))&&(!P.rel||relList(p).includes(P.rel))&&(!P.org||p.company===P.org)&&(!P.q||[p.name,p.rel,p.company,p.role,p.email].join(" ").toLowerCase().includes(P.q.toLowerCase())));
+  let arr=S.people.filter(p=>!p.ignored&&(!P.ptype||(fam?FT.has(p.id)&&(!P.fam||P.mode==="board"||FT.get(p.id)===P.fam):P.ptype==="_none"?!personTypes(p).length:personTypes(p).includes(P.ptype)))&&(!P.rel||relList(p).includes(P.rel))&&(!P.org||p.company===P.org)&&(!P.q||[p.name,p.rel,p.company,p.role,p.email].join(" ").toLowerCase().includes(P.q.toLowerCase())));
   const n=p=>cntFor("person",p.id);
-  const sorters={name:(a,b)=>lastName(a).localeCompare(lastName(b))||firstName(a).localeCompare(firstName(b)),type:(a,b)=>ptList(a).join().localeCompare(ptList(b).join())||a.name.localeCompare(b.name),items:(a,b)=>n(b)-n(a)||a.name.localeCompare(b.name),company:(a,b)=>(a.company||"~").localeCompare(b.company||"~")||a.name.localeCompare(b.name)};
+  const sorters={name:(a,b)=>lastName(a).localeCompare(lastName(b))||firstName(a).localeCompare(firstName(b)),type:(a,b)=>personTypes(a).join().localeCompare(personTypes(b).join())||a.name.localeCompare(b.name),items:(a,b)=>n(b)-n(a)||a.name.localeCompare(b.name),company:(a,b)=>(a.company||"~").localeCompare(b.company||"~")||a.name.localeCompare(b.name)};
   arr.sort(sorters[P.sort]||sorters.name);if(P.dir<0)arr.reverse();
-  const counts={Work:0,Personal:0,_none:0,_fam:FT.size};S.people.forEach(p=>{const l=ptList(p);if(!l.length)counts._none++;l.forEach(a=>counts[a]++)});
+  const counts={Work:0,Personal:0,_none:0,_fam:FT.size};S.people.forEach(p=>{const l=personTypes(p);if(!l.length)counts._none++;l.forEach(a=>counts[a]++)});
   const hidden=S.people.filter(p=>p.ignored).length;
   const tail=quietLine([["Not tracked",hidden,`data-go="data"`],["Archived",(S.arch_people||[]).length,`data-go="archived"`]]);
   S.pshown=arr.map(p=>p.id);const sel=pselOn()?S.psel.ids:null;
@@ -4758,14 +4771,14 @@ function personList(){
       return`<div class="pgc${sel?" pcrow selrow"+(sel[p.id]?" picked":""):""}" ${sel?`data-pid="${esc(p.id)}"`:`data-go="person:${esc(p.id)}"`} role="link" tabindex="0">${lead(p)}${r.badge?`<span class="pgc-b" title="${esc(u.label)}">${ic(r.badge.icon)}${esc(r.badge.text)}</span>`:""}${pav(p,2)}<b>${esc(dispName(p))}</b><span class="mute pgc-s">${esc(famRole(p,FT)||sub(p))||"&nbsp;"}</span><div class="pgc-f">${r.facts.map(f=>`<div>${ic(f.icon)}<span>${esc(f.text)}</span></div>`).join("")}</div></div>`};
     const gal=a=>`<div class="pgal">${a.map(gcard).join("")}</div>`;
     return h+(grp&&GK[grp]?gkeys(arr,GK[grp]).map(([k,a])=>`<div class="gt">${esc(k)} <span class="c">${a.length}</span></div>`+gal(a)).join(""):gal(arr))+tail}
-  if(P.mode==="table"){const row=p=>`<tr class="${sel?"pcrow selrow"+(sel[p.id]?" picked":""):""}" ${sel?`data-pid="${esc(p.id)}"`:`data-go="person:${esc(p.id)}"`} style="cursor:pointer"><td>${lead(p)}${avatar(p.name)} ${esc(dispName(p))}</td><td>${esc(ptList(p).join(" + "))}</td><td>${esc(p.rel||"")}</td><td>${esc(p.company||"")}${p.role?` <span class='mute'>· ${esc(p.role)}</span>`:""}</td><td>${esc(placeOfP(p))}</td><td>${esc(p.email||"")}</td><td>${personStats(p).open.length||""}</td><td>${personStats(p).n}</td></tr>`;
+  if(P.mode==="table"){const row=p=>`<tr class="${sel?"pcrow selrow"+(sel[p.id]?" picked":""):""}" ${sel?`data-pid="${esc(p.id)}"`:`data-go="person:${esc(p.id)}"`} style="cursor:pointer"><td>${lead(p)}${avatar(p.name)} ${esc(dispName(p))}</td><td>${esc(personTypes(p).join(" + "))}</td><td>${esc(p.rel||"")}</td><td>${esc(p.company||"")}${p.role?` <span class='mute'>· ${esc(p.role)}</span>`:""}</td><td>${esc(placeOfP(p))}</td><td>${esc(p.email||"")}</td><td>${personStats(p).open.length||""}</td><td>${personStats(p).n}</td></tr>`;
     const body=grp&&GK[grp]?gkeys(arr,GK[grp]).map(([k,a])=>`<tr><td class="bg2" colspan="8" ><b>${esc(k)}</b> <span class="mute">${a.length}</span></td></tr>`+a.map(row).join("")).join(""):arr.map(row).join("");
     return h+`<div class="tw"><table><thead><tr><th>Name</th><th>Type</th><th>Relationship</th><th>Org · role</th><th>Lives in</th><th>Email</th><th>Open</th><th>Items</th></tr></thead><tbody>${body}</tbody></table></div>`+tail}
   if(grp&&GK[grp])return h+gkeys(arr,GK[grp]).map(([k,a])=>`<div class="gt">${esc(k)} <span class="c">${a.length}</span></div>`+a.map(card).join("")).join("")+tail;
   return h+arr.map(card).join("")+tail;
 }
 function personHead(x){
-  const fl=[["How I know them",x.context],["Type",ptList(x).join(", ")],["Relationship",relList(x).join(", ")],["Family",{immediate:"Immediate family",extended:"Extended family"}[TI.familyTiers(S.people,tiesAll(),today()).get(x.id)]||""],[x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,"")],["Key dates",(x.dates||[]).filter(r=>KD.isKeyOD(r.date)).map(r=>`<div>${esc(r.label||"Key date")} <span class="mute">${esc(KD.fmtKey(r.date))}</span></div>`).join("")],["Biography",x.bio&&x.bio.length>280&&!(S.bioOpen||{})[x.id]?x.bio.slice(0,260).replace(/\s+\S*$/,"")+"…":x.bio],["Organizations",orgHist(x)],["Lives in",personHome(x)],["Address",hhOfP(x.id)?"":x.address],["Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:""],["Phone",x.phone]];
+  const fl=[["How I know them",x.context],["Work or personal",x.isSelf?"":WP.wpWhy(wpOf(x))],["Relationship",relList(x).join(", ")],["Family",{immediate:"Immediate family",extended:"Extended family"}[TI.familyTiers(S.people,tiesAll(),today()).get(x.id)]||""],[x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,"")],["Key dates",(x.dates||[]).filter(r=>KD.isKeyOD(r.date)).map(r=>`<div>${esc(r.label||"Key date")} <span class="mute">${esc(KD.fmtKey(r.date))}</span></div>`).join("")],["Biography",x.bio&&x.bio.length>280&&!(S.bioOpen||{})[x.id]?x.bio.slice(0,260).replace(/\s+\S*$/,"")+"…":x.bio],["Organizations",orgHist(x)],["Lives in",personHome(x)],["Address",hhOfP(x.id)?"":x.address],["Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:""],["Phone",x.phone]];
   /* the profile layout (mockup E, after Capacities' profile page): on a wide desktop the photo, name, ways to reach them, the facts,
      family and household are a column on the left; the Suggested box, photos and the timeline fill the right (pageEntity closes
      both). ‹ › steps through the People list you came from. A narrow screen stacks them as before. */
@@ -4790,7 +4803,7 @@ function pageEntity(kind){
     const sp=ATN.splitPersonTasks(V().filter(i=>i.kind==="task"),x.id),wid=new Set(sp.waitingOnThem.map(i=>i.id)),rest=items.filter(i=>!wid.has(i.id));
     /* the page opens on the Timeline layout, newest first (owner, 2026-12-05); mentions and organization changes join the rail */
     const key=kind+x.id;if(!S.sorts[key])S.sorts[key]={f:"date",d:-1};
-    (S.lensPg=S.lensPg||{})[key]={kind:"person",id:x.id,name:pname(x.id),attrs:{rel:relList(x),type:ptList(x),area:[x.area].filter(Boolean),org:orgsOf(x).map(o=>o.name||(o.org&&((S.orgs||[]).find(g=>g.id===o.org)||{}).name)||"").filter(Boolean)}};
+    (S.lensPg=S.lensPg||{})[key]={kind:"person",id:x.id,name:pname(x.id),attrs:{rel:relList(x),type:personTypes(x),area:[x.area].filter(Boolean),org:orgsOf(x).map(o=>o.name||(o.org&&((S.orgs||[]).find(g=>g.id===o.org)||{}).name)||"").filter(Boolean)}};
     const terms=nameTerms().filter(a=>a[1]===x.id).map(a=>a[0]).concat([x.name]);
     const men=TLN.mentionsCached(x.id+"|"+S.items.length+"|"+(S._tlv||0)+"|"+terms.join(","),()=>TLN.findMentions(V().filter(i=>!i.sensitive&&!wid.has(i.id)),x.id,terms,i=>cleanTitle(i).t+" "+(i.detail||""))).filter(i=>!(i.people||[]).includes(x.id));
     (S.tlx=S.tlx||{})[key]={pid:x.id,name:dispName(x),mentions:men,milestones:TLN.orgMilestones(orgsOf(x).map(o=>({name:o.name||(o.org&&((S.orgs||[]).find(g=>g.id===o.org)||{}).name)||"",role:o.role,rel:o.rel,start:o.start,end:o.end})))};
@@ -5825,7 +5838,7 @@ document.addEventListener("click",async e=>{
       case"srcset":{const m=itemById(el.dataset.id);if(m)await setSource(m,!isSrc(m));break}
     case"lognow":{const m=S.items.find(i=>i.id===el.dataset.id);if(m){m.loggedAt=localIso();m.logged=m.loggedAt.slice(0,10);await saveItem(m)}break}
     case"sphadd":S.addIn=(S.addIn==="sph|"+el.dataset.s+"|"+el.dataset.k)?null:"sph|"+el.dataset.s+"|"+el.dataset.k;paintContent();break;
-    case"cusave":{const p=S.people.find(x=>x.id===el.dataset.id);if(p){const v=i=>document.getElementById(i).value.trim();{const f=v("cu_first"),l=v("cu_last");p.first=f;p.last=l;if(f||l)p.name=[f,l].filter(Boolean).join(" ");p.preferred=v("cu_pref")}p.nick=v("cu_nick");p.rels=relVals("cu_rel");p.rel=p.rels.join(", ");p.ptype=ptVals("cu_type");p.ptypeAuto=false;p.reviewed=true;p.context=v("cu_ctx");p.company=v("cu_co");{const oid=await ensureOrg(p.company);p.org=oid||null;if(oid)p.company=S.orgs.find(z=>z.id===oid).name}p.role=v("cu_role");reconcileCurrent(p);p.email=v("cu_email");nicksOf(p).forEach(nk=>{if(nk!==pFirst(p))p.akas=[...new Set([...(p.akas||[]),nk])]});upsertLocal("people",p);await save("people",p);sweepStat("pc","acted");toast("Confirmed "+p.name);(S.cuStack=S.cuStack||[]).push(p.id);S.cuCur=null;paintContent()}break}
+    case"cusave":{const p=S.people.find(x=>x.id===el.dataset.id);if(p){const v=i=>document.getElementById(i).value.trim();{const f=v("cu_first"),l=v("cu_last");p.first=f;p.last=l;if(f||l)p.name=[f,l].filter(Boolean).join(" ");p.preferred=v("cu_pref")}p.nick=v("cu_nick");p.rels=relVals("cu_rel");p.rel=p.rels.join(", ");{const wv=ptVals("cu_type");if(wv.length){p.ptype=wv;p.ptypeAuto=false}else if(!p.ptypeAuto)p.ptype=[]}p.reviewed=true;p.context=v("cu_ctx");p.company=v("cu_co");{const oid=await ensureOrg(p.company);p.org=oid||null;if(oid)p.company=S.orgs.find(z=>z.id===oid).name}p.role=v("cu_role");reconcileCurrent(p);p.email=v("cu_email");nicksOf(p).forEach(nk=>{if(nk!==pFirst(p))p.akas=[...new Set([...(p.akas||[]),nk])]});upsertLocal("people",p);await save("people",p);sweepStat("pc","acted");toast("Confirmed "+p.name);(S.cuStack=S.cuStack||[]).push(p.id);S.cuCur=null;paintContent()}break}
     case"whyco":whyCo(el.dataset.a,el.dataset.b);break;
     case"whyit":whyIt(el.dataset.id,el.dataset.a);break;
     case"whyun":{const i=S.items.find(x=>x.id===el.dataset.id);if(i){i.people=(i.people||[]).filter(x=>x!==el.dataset.p);await saveItem(i);toast("Removed "+fname(el.dataset.p)+" from that entry");const a=el.dataset.a,b=el.dataset.b;if(b)whyCo(a,b);else whyIt(i.id,a);paintContent()}break}
@@ -6184,7 +6197,7 @@ function openMergeInto(id){
 function openNewEntity(kind){
   const c=kind==="person"?"people":"colls";
   openModal(`<h3 style="margin-top:0">New ${kind==="coll"?"collection":"person"}</h3><div class="f st">${kind==="person"?`<label for="n_first">First name</label><input id="n_first"><label for="n_last">Last name</label><input id="n_last">
-  <label>Type</label><div>${ptypeMulti("n_type",[])}</div><label>Relationship</label>${relMulti("n_rel",[])}
+  <label>Work or personal</label><div>${ptypeMulti("n_type",[])}<p class="mute dsm">Leave both off to work it out from the relationship and organization.</p></div><label>Relationship</label>${relMulti("n_rel",[])}
   <label for="n_ctx">How I know them</label><textarea id="n_ctx" style="min-height:50px" placeholder="Where you met, or what you share"></textarea>
   <label for="n_email">Email</label><input id="n_email" type="email"><label for="n_phone">Phone</label><input id="n_phone" type="tel">`
   :`<label for="n_name">Name</label><input id="n_name"><label for="n_dyn">Definition</label><label><input type="checkbox" id="n_dyn"> Fill from a plain-language definition</label><textarea id="n_def" style="min-height:60px" placeholder="e.g. moments with family at Asbury Grove"></textarea><label>Notes</label>${mdField("n_note","",70)}`}</div>
@@ -6204,7 +6217,7 @@ const odPrec=v=>/^--/.test(v||"")?"md":/^\d{4}-\d\d-\d\d$/.test(v||"")?"day":/^\
 const odVal=(v,p)=>{v=String(v||"").trim();return(p==="md"?/^--\d\d-\d\d$/:p==="day"?/^\d{4}-\d\d-\d\d$/:p==="month"?/^\d{4}-\d\d$/:/^\d{4}$/).test(v)?v:""};
 function startEdit(kind,id){const c=kind==="person"?"people":kind==="org"?"orgs":"colls",x=S[c].find(a=>a.id===id);if(!x)return;S.panel=null;
   const sp=splitName(x.name);
-  const d=kind==="org"?{name:x.name||"",otype:x.type||"",note:x.note||""}:kind==="person"?{first:x.first!==undefined?x.first:sp.first,last:x.last!==undefined?x.last:sp.last,preferred:x.preferred||"",nick:x.nick||"",ptype:ptList(x).length?ptList(x):guessPtype(x),rels:relList(x),context:x.context||"",place:placeOfP(x),address:(hhOfP(x.id)||x).address||"",hh:(hhOfP(x.id)||{}).id||"",fam:x.fam||"",born:x.born||"",bornP:odPrec(x.born),died:x.died||"",diedP:odPrec(x.died),bio:x.bio||"",
+  const d=kind==="org"?{name:x.name||"",otype:x.type||"",note:x.note||""}:kind==="person"?{first:x.first!==undefined?x.first:sp.first,last:x.last!==undefined?x.last:sp.last,preferred:x.preferred||"",nick:x.nick||"",ptype:x.ptypeAuto?[]:ptList(x),rels:relList(x),context:x.context||"",place:placeOfP(x),address:(hhOfP(x.id)||x).address||"",hh:(hhOfP(x.id)||{}).id||"",fam:x.fam||"",born:x.born||"",bornP:odPrec(x.born),died:x.died||"",diedP:odPrec(x.died),bio:x.bio||"",
       dates:(x.dates||[]).map(r=>({id:r.id,label:r.label||"",date:r.date||""})),
       ties:tiesOfP(x.id).map(t=>({id:t.id,other:tnm(TI.other(t,x.id)),role:TI.roleKey(t,x.id),label:t.label||"",start:t.start||"",end:t.end||"",endWhy:t.endWhy||"",sp:odPrec(t.start),ep:odPrec(t.end)})),
       email:x.email||"",phone:x.phone||"",links:(x.links||[]).join(", "),orgs:orgsOf(x).map(e=>({...e,sp:odPrec(e.start),ep:odPrec(e.end)})),note:x.note||""}
@@ -6298,7 +6311,7 @@ function edForm(x){edSync();const{kind,d,open}=S.ed;
       +(shown("preferred")?fld("preferred","Preferred name",d.preferred,"Shown instead of the first name"):"")
       +(shown("nick")?fld("nick","Other names",d.nick,"Nicknames, separated by commas","","Only helps the AI recognise this person in your writing."):"")
       +adds(["preferred","Preferred Name"],["nick","Other Names"]));
-    h+=sec("About",`<div class="edf"><label>Type</label><div>${ptypeMulti("ed_type",d.ptype)}</div></div><div class="edf"><label>Relationship</label>${relMulti("ed_rel",d.rels)}</div>`
+    h+=sec("About",`<div class="edf"><label>Relationship</label>${relMulti("ed_rel",d.rels)}</div><div class="edf"><label>Work or personal</label><div>${ptypeMulti("ed_type",d.ptype)}</div><p class="mute dsm">Worked out from relationships, family and shared organizations: ${esc(WP.wpWhy(wpOf(x,true)))}. Turn one on only to set it yourself.</p></div>`
       +(()=>{const auto=TI.familyTiers(S.people.map(p=>p.id===x.id?{...p,fam:""}:p),tiesAll(),today()).get(x.id);
         return`<div class="edf"><label for="ed_fam">Family</label><select id="ed_fam" data-ef="fam"><option value="">Automatic: ${auto?auto+" family":"not family"}</option>${[["immediate","Immediate family"],["extended","Extended family"],["none","Not family"]].map(([v,l])=>`<option value="${v}" ${d.fam===v?"selected":""}>${l}</option>`).join("")}</select><div class="edhint">Worked out from relationships. Pick one to set it yourself.</div></div>`})()
       +`<div class="edf"><label for="ed_context">How I know them</label><textarea id="ed_context" data-ef="context" placeholder="Where you met, or what you share">${esc(d.context)}</textarea></div>`
@@ -6332,7 +6345,7 @@ async function edDone(){if(!S.ed)return;edSync();const{kind,id,d}=S.ed,c=kind===
     if(name!==x.name)for(const p of S.people.filter(p=>p.org===x.id||(p.orgs||[]).some(e=>e.org===x.id))){if(p.org===x.id)p.company=name;(p.orgs||[]).forEach(e=>{if(e.org===x.id)e.name=name});upsertLocal("people",p);await save("people",p)}}
   else if(kind==="person"){const first=String(d.first||"").trim(),last=String(d.last||"").trim(),name=[first,last].filter(Boolean).join(" ");
     if(!first){toast("A person needs a first name.");const f=g("ed_first");if(f)f.focus();return}
-    Object.assign(o,{name,first,last,preferred:d.preferred.trim(),nick:d.nick.trim(),rels:d.rels,rel:d.rels.join(", "),ptype:d.ptype,ptypeAuto:false,email:d.email.trim(),phone:d.phone.trim(),context:d.context.trim(),place:d.place.trim(),links:d.links.split(",").map(z=>z.trim()).filter(Boolean),edited:true});
+    Object.assign(o,{name,first,last,preferred:d.preferred.trim(),nick:d.nick.trim(),rels:d.rels,rel:d.rels.join(", "),.../* Work or personal is set only when the owner turns one on; none on means work it out (wpOf) */(d.ptype.length?{ptype:d.ptype,ptypeAuto:false}:o.ptypeAuto?{}:{ptype:[],ptypeAuto:false}),email:d.email.trim(),phone:d.phone.trim(),context:d.context.trim(),place:d.place.trim(),links:d.links.split(",").map(z=>z.trim()).filter(Boolean),edited:true});
     const ents=[];for(const e of d.orgs||[]){const{sp,ep,...r}=e;const en={...r,name:String(r.name||"").trim(),rel:String(r.rel||"").trim(),role:String(r.role||"").trim(),notes:String(r.notes||"").trim(),start:odVal(r.start,sp),end:odVal(r.end,ep)};if(!en.name)continue;if(!en.id)en.id=uid("po");
       const oid=await ensureOrg(en.name);en.org=oid||null;if(oid)en.name=S.orgs.find(z=>z.id===oid).name;ents.push(en)}
     o.orgs=ents;syncCurrentOrg(o);

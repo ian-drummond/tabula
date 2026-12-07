@@ -2,13 +2,18 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: Work/Personal "should be derivative… depend on the context"; "yes please"):** Work or
+  Personal is worked out per link (`src/workPersonal.ts`, `wpOf`): relationship and "How I know them", family, and organizations
+  shared with the owner's own (self person's `orgs`; a job says Work, a church says Personal). Both is normal. The person page shows
+  it with reasons; the Edit / New person / people review buttons are an override (both off = work it out); the review asks only
+  when nothing says. People page filters, groups and sorts use it. Demo self person now works at Gordon College. Checked in demo
+  mode at 1300×900. Next: a Me page.
 - **Built 2026-12-07, newest (owner: "a single 'event' type with subtypes… standardize how those are built"; "yes please"):**
   **types and kinds** (`src/kinds.ts`, `KN`). Events have one Kind (Event, Meeting, Call, Appointment, Trip, Gathering, Milestone,
   Visitor) instead of two fields; notes read as Note, Day note or Source note; organization types come from the same list. The kind
   shows in the tile (its own emoji and icon), the page title, a chip that opens a kind menu, Details, the Events page (filter, group,
   table) and list rules. Meeting and Call keep the transcript section; other kinds don't show it. Checked in demo mode at 1300×900
-  (chip menu, edit row, Events grouped by kind) and on an emulated iPhone 13. Next in this thread: Work/Personal worked out per
-  link, then a Me page (owner approved both). Not checked: older events' `etype` on real data.
+  (chip menu, edit row, Events grouped by kind) and on an emulated iPhone 13. Not checked: older events' `etype` on real data.
 - **Built 2026-12-07, newest (owner: "continue with the desktop redesign"; mockups D and E):** People › View › **Cards**, a
   gallery of photo cards with two icon facts and a key-date badge, and a person's page as a **profile** on a desktop 1100+ wide
   (left column: ‹ N of M ›, head card with Email/Call, facts, family; right: photos, Suggested, timeline). Phone unchanged.
