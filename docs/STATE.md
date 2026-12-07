@@ -10,6 +10,9 @@ The one living status file. Rewrite at the end of every session that changes cod
   Family tier and How I know them (edit and page); its Organizations explain what they decide. Checked in demo mode at 1300×900:
   email, a new organization row (one entry after two saves), a new relationship (one tie, one new person), Cancel, card Save.
   Open question to the owner: let processing a CV/document update Me (today the AI never sees the owner as a known person).
+- **Built 2026-12-07, newest (owner: adding a profile photo "should offer option to use an existing image"):** a Profile Photo
+  sheet with Upload New, photos already tagged with the person, and any other image (searchable); opened from the head photo,
+  Edit's Add/Change Photo, and the crop sheet's Choose Another…. Picking tags them on the image, with Undo.
 - **Built 2026-12-07, newest (owner feedback on the desktop redesign: per-field Edit, photos too prominent, layout choices,
   view options as quick icons, Events Images button and detail levels):** a person's page is **cards** (About, Contact, Home,
   Work, Key dates, Family, Household, Photos), each with its own pencil (edits just those fields in place) and, on a desktop, a

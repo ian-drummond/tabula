@@ -4415,13 +4415,36 @@ async function suggestImgTags(m){if(!S.sample||!S.sample.json||!m||!m.desc)retur
   if(!s.sphere&&!s.tags.length){if(m.sug){delete m.sug;upsertLocal("imgs",m);await save("imgs",m)}return false}
   m.sug={sphere:s.sphere||undefined,tags:s.tags,at:Date.now()};if(!m.sug.sphere)delete m.sug.sphere;upsertLocal("imgs",m);await save("imgs",m);paintContent();return true}
 
+/* choosing a profile photo (owner, 2026-12-07: "offer option to use an existing image. Look for photos tagged with the person or
+   choose others. And obvi can upload a new one"): photos with them first, then any other image (searchable), and Upload New */
+function photoPick(pid){const p=S.people.find(x=>x.id===pid);if(!p)return;const nm=dispFirst(p)||dispName(p);
+  const mine=(S.imgs||[]).filter(m=>(m.people||[]).includes(pid)),rest=(S.imgs||[]).filter(m=>!(m.people||[]).includes(pid)).sort((a,b)=>(b.created||0)-(a.created||0));
+  const tile=m=>`<button type="button" class="ppk-t${p.photoImg===m.id?" on":""}" data-ppk="${esc(m.id)}" title="${esc(m.desc||m.src||"Use this image")}" aria-label="Use ${esc(m.desc||"this image")}"><img src="${esc(imgSrc(m))}" alt="" loading="lazy"></button>`;
+  const others=q=>{q=String(q||"").trim().toLowerCase();const a=q?rest.filter(m=>[m.desc,m.src,m.place,(m.people||[]).map(pname).join(" ")].join(" ").toLowerCase().includes(q)):rest;
+    return a.length?a.slice(0,60).map(tile).join(""):`<p class="mute dsm">${q?"No images match.":"No other images yet."}</p>`};
+  openModal(`<h3>Profile Photo</h3>
+  <div class="row ppk-up"><button type="button" class="pri" data-act="imgpick">Upload New…</button><input type="file" accept="image/*" hidden data-act="imgfile" data-id="${esc(pid)}" data-person="1" data-set="1">${p.photoImg?`<button type="button" class="lnk" id="ppk_rm">Remove Photo</button>`:""}</div>
+  <div class="ppk-h">Photos with ${esc(nm)} <span class="c">${mine.length}</span></div>
+  ${mine.length?`<div class="ppk-g">${mine.map(tile).join("")}</div>`:`<p class="mute dsm">No photos of ${esc(nm)} yet. Tag ${esc(nm)} on an image, or pick one below.</p>`}
+  ${rest.length?`<div class="ppk-h">Other images</div><input id="ppk_q" placeholder="Search images" aria-label="Search images"><div class="ppk-g" id="ppk_o">${others("")}</div>`:""}
+  <div class="row" style="margin-top:var(--s3)"><span class="sp"></span><button type="button" id="ppk_c">Cancel</button></div>`);
+  const box=document.getElementById("mbox");
+  g("ppk_c").onclick=closeModal;
+  const q=g("ppk_q");if(q)q.oninput=()=>{g("ppk_o").innerHTML=others(q.value)};
+  const rm=g("ppk_rm");if(rm)rm.onclick=async()=>{const was=p.photoImg;delete p.photoImg;upsertLocal("people",p);await save("people",p);closeModal();paintContent();
+    toastUndo(nm+": photo removed.",async()=>{p.photoImg=was;upsertLocal("people",p);await save("people",p);paintContent()})};
+  box.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-ppk]");if(!b)return;e.preventDefault();e.stopPropagation();
+    const m=S.imgs.find(x=>x.id===b.dataset.ppk);if(!m)return;const was=p.photoImg;p.photoImg=m.id;
+    if(!(m.people||[]).includes(p.id)){m.people=[...(m.people||[]),p.id];upsertLocal("imgs",m);await save("imgs",m)}
+    upsertLocal("people",p);await save("people",p);closeModal();paintContent();
+    toastUndo(nm+": profile photo set.",async()=>{p.photoImg=was;if(!was)delete p.photoImg;upsertLocal("people",p);await save("people",p);paintContent()})})}
 function cropModal(pid){
-  const p=S.people.find(x=>x.id===pid),u=p&&photoUrl(p);if(!u){toast("Add a photo first");return}
+  const p=S.people.find(x=>x.id===pid),u=p&&photoUrl(p);if(!u){photoPick(pid);return}
   const old=document.getElementById("cropm");if(old)old.remove();
   const V=240,o=document.createElement("div");o.id="cropm";o.className="cropm";
   o.innerHTML=`<div class="cropbox"><b>Crop profile photo</b><div class="cropv" style="width:${V}px;height:${V}px"><img src="${esc(u)}" alt="" draggable="false"></div>
    <label class="mute dsm">Zoom <input type="range" min="1" max="4" step="0.01" value="1" id="cropz"></label>
-   <div class="mute dsm">Drag to move, slide to zoom.</div><div class="row"><button class="pri" id="cropok">Save</button><button id="cropno">Cancel</button></div></div>`;
+   <div class="mute dsm">Drag to move, slide to zoom.</div><div class="row"><button class="pri" id="cropok">Save</button><button id="cropno">Cancel</button><span class="sp"></span><button class="lnk" id="cropch">Choose Another…</button></div></div>`;
   document.body.appendChild(o);
   const im=o.querySelector("img"),z=o.querySelector("#cropz");let z0=1,x=0,y=0,nw=1,nh=1,base=1;
   const clamp=()=>{const w=nw*base*z0,h=nh*base*z0;x=Math.min(0,Math.max(V-w,x));y=Math.min(0,Math.max(V-h,y))};
@@ -4434,6 +4457,7 @@ function cropModal(pid){
   vp.onpointermove=e=>{if(!dr)return;x=dr.x+e.clientX-dr.px;y=dr.y+e.clientY-dr.py;paint()};
   vp.onpointerup=()=>{dr=null};
   o.querySelector("#cropno").onclick=()=>o.remove();
+  o.querySelector("#cropch").onclick=()=>{o.remove();photoPick(pid)};
   o.querySelector("#cropok").onclick=async()=>{
     try{const OUT=400,c=document.createElement("canvas");c.width=c.height=OUT;const k=OUT/V,g=c.getContext("2d");g.drawImage(im,x*k,y*k,nw*base*z0*k,nh*base*z0*k);
       const blob=await new Promise(r=>c.toBlob(r,"image/jpeg",.88));if(!blob)throw 0;const up=await storeBlob(blob);if(!up)throw 0;
@@ -4929,7 +4953,7 @@ function personHead(x){
   const navH=nav?`<span class="ppnav">${nav.prev?`<button type="button" class="tbi" data-go="person:${esc(nav.prev)}" title="Previous person" aria-label="Previous person">${ic("chevl")}</button>`:`<span class="tbi"></span>`}<span class="mute dsm">${nav.label}</span>${nav.next?`<button type="button" class="tbi" data-go="person:${esc(nav.next)}" title="Next person" aria-label="Next person">${ic("chev")}</button>`:`<span class="tbi"></span>`}</span>`:"";
   const layH=`<span class="pplay" role="group" aria-label="Page layout">${[["side","laySide","Info beside the timeline"],["top","layTop","Info above the timeline"]].map(([v,i,t])=>`<button type="button" class="tbi${lay===v?" on":""}" data-act="playout" data-v="${v}" title="${t}" aria-label="${t}" aria-pressed="${lay===v}">${ic(i)}</button>`).join("")}</span>`;
   /* the head: a modest photo beside the name (owner: photos were "weirdly prominent"), ways to reach them, Edit for everything */
-  const head=`<div class="row pphd"><span class="pphav" data-act="cropphoto" data-id="${esc(x.id)}" title="Click to crop or zoom">${pav(x,1)}</span><div class="pphn"><b class="t-head">${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.isSelf?[x.role,x.company].filter(Boolean).join(", "):x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div>${qa?`<div class="ppqa">${qa}</div>`:""}</div><button data-act="editent" title="Edit every field">Edit</button></div>`;
+  const head=`<div class="row pphd"><span class="pphav" data-act="cropphoto" data-id="${esc(x.id)}" title="${photoUrl(x)?"Crop, zoom or change the photo":"Add a photo"}">${pav(x,1)}</span><div class="pphn"><b class="t-head">${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.isSelf?[x.role,x.company].filter(Boolean).join(", "):x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div>${qa?`<div class="ppqa">${qa}</div>`:""}</div><button data-act="editent" title="Edit every field">Edit</button></div>`;
   return`<div class="pprof pl-${lay}"><div class="pptools">${navH}<span class="sp"></span>${layH}</div><div class="pp-l">${head}<div class="pcds" data-pcds="1">${body}</div>${adds}</div><div class="pp-r">${x.isSelf?meIntro(x):""}${recSugHtml(x,"person")}`;
 }
 /* moving a person page's cards by their grab handle (drag and drop); the order is saved for this device */
@@ -5741,7 +5765,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="filepick"){const files=[...t.files],cap=t.dataset.cap,iid=t.closest("[data-id]")&&t.closest("[data-id]").dataset.id;t.value="";(async()=>{const out=[];for(const f of files){const r=await fileFromUpload(f);if(r)out.push(r)}if(!out.length)return;
       if(cap){const cp=(S.caps||[]).find(k=>k.id===cap);if(cp){cp.files=[...(cp.files||[]),...out];await save("caps",cp);render()}}
       else{const it2=S.items.find(i=>i.id===iid);if(it2){it2.files=[...(it2.files||[]),...out];await saveItem(it2)}}})();return}
-  if(t.dataset.act==="imgfile"){const files=[...t.files],pid=t.dataset.id,isP=!!t.dataset.person;t.value="";(async()=>{for(const f of files){const m=await addImage(f,pid,isP?{people:[pid]}:{people:[]});if(m&&isP){const p=S.people.find(x=>x.id===pid);if(p&&(!p.photoImg||t.dataset.set)){p.photoImg=m.id;upsertLocal("people",p);await save("people",p)}}}paintContent()})();return}
+  if(t.dataset.act==="imgfile"){const files=[...t.files],pid=t.dataset.id,isP=!!t.dataset.person;t.value="";(async()=>{for(const f of files){const m=await addImage(f,pid,isP?{people:[pid]}:{people:[]});if(m&&isP){const p=S.people.find(x=>x.id===pid);if(p&&(!p.photoImg||t.dataset.set)){p.photoImg=m.id;upsertLocal("people",p);await save("people",p)}}}if(t.closest("#mbox"))closeModal();paintContent()})();return}
   if(t.dataset.act==="edimgfile"){const f=t.files[0],box=t.closest(".nedit"),ta=box.querySelector("textarea"),xp=t.closest(".exp");t.value="";if(f&&xp){(async()=>{const m=await addImage(f,xp.dataset.xid,{});if(m){ta.setRangeText("[img:"+m.id+"]\n",ta.selectionStart,ta.selectionEnd,"end");ta.dispatchEvent(new Event("change",{bubbles:true}))}})()}return}
   if(t.dataset.imgf){const c=t.closest(".imc"),m=c&&S.imgs.find(x=>x.id===c.dataset.iid);if(m){m[t.dataset.imgf]=t.value;upsertLocal("imgs",m);save("imgs",m)}return}
   if(t.dataset.act==="tint"){setTint(t.dataset.k,t.value);return}
@@ -5992,6 +6016,7 @@ document.addEventListener("click",async e=>{
     case"conv":{const x=itemById(el.dataset.id);if(x)await convertItems([x],el.dataset.v);break}
     case"splittask":{const x=itemById(el.dataset.id);if(x)await splitTask(x);break}
     case"cropphoto":cropModal(el.dataset.id);break;
+    case"ppick":photoPick(el.dataset.id);break;
     case"imgprofile":{const m=S.imgs.find(x=>x.id===el.dataset.iid),p=S.people.find(x=>x.id===el.dataset.eid);if(m&&p){p.photoImg=m.id;if(!m.people.includes(p.id)){m.people.push(p.id);upsertLocal("imgs",m);await save("imgs",m)}upsertLocal("people",p);await save("people",p);toast(p.name+": profile photo set");paintContent()}break}
     case"imgrm":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m&&await ask("Remove this image? It will be deleted for good.","Remove")){S.imgs=S.imgs.filter(x=>x.id!==m.id);S.people.filter(p=>p.photoImg===m.id).forEach(p=>{delete p.photoImg;save("people",p)});await del("imgs",m.id);try{S.assets&&S.assets.delete&&S.assets.delete(m.aid)}catch(x){}paintContent()}break}
     case"reveal":{const rid=el.dataset.id||id;if(rid){S.reveal[rid]=true;S.expanded[rid]=true;paintContent()}break}
@@ -6494,7 +6519,7 @@ function edForm(x){edSync();const{kind,d,open}=S.ed;
     h+=sec("Name",fld("name","Name",d.name,"","","Renaming updates everyone who is listed here."));
     h+=sec("About",`<div class="edf"><label for="ed_otype">Type</label><input id="ed_otype" data-ef="otype" list="orgtypes" data-add="type" value="${esc(d.otype)}" placeholder="School, Business, Church…"></div><datalist id="orgtypes">${ORG_TYPES.map(t=>`<option value="${esc(t)}"></option>`).join("")}</datalist>`);
   }else if(kind==="person"){
-    if(!only)h+=`<div class="edhead"><span class="edav">${pav(x,1)}<button type="button" class="lnk" data-act="imgpick">${x.photoImg?"Change Photo":"Add Photo"}</button><input type="file" accept="image/*" hidden data-act="imgfile" data-id="${esc(x.id)}" data-person="1" data-set="1"></span><b class="t-title">${esc(dispName(x))}</b></div>`;
+    if(!only)h+=`<div class="edhead"><span class="edav">${pav(x,1)}<button type="button" class="lnk" data-act="ppick" data-id="${esc(x.id)}">${x.photoImg?"Change Photo":"Add Photo"}</button></span><b class="t-title">${esc(dispName(x))}</b></div>`;
     h+=sec("Name",`<div class="ed2">${fld("first","First name",d.first)}${fld("last","Last name",d.last)}</div>`
       +(shown("preferred")?fld("preferred","Preferred name",d.preferred,"Shown instead of the first name"):"")
       +(shown("nick")?fld("nick","Other names",d.nick,"Nicknames, separated by commas","","Only helps the AI recognise this person in your writing."):"")
