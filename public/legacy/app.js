@@ -65,7 +65,9 @@ const ICON={
  chevd:'<path d="m4 6 4 4 4-4"/>',
  chevl:'<path d="M10 2.5 4.5 8l5.5 5.5"/>',
  mic:'<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.6a4.5 4.5 0 0 0 9 0M8 12.1v2.1"/>',
- up:'<path d="M8 13.5v-11M3.5 7 8 2.5 12.5 7"/>'
+ up:'<path d="M8 13.5v-11M3.5 7 8 2.5 12.5 7"/>',
+ sun:'<circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>',
+ moon:'<path d="M13.2 9.9A5.6 5.6 0 0 1 6.1 2.8a5.6 5.6 0 1 0 7.1 7.1z"/>'
 };
 Object.assign(ICON,{clip:'<path d="M12.6 7.6 8 12.2a3.1 3.1 0 0 1-4.4-4.4l5-5a2.1 2.1 0 0 1 3 3l-5 5a1 1 0 0 1-1.5-1.4l4.4-4.4"/>',chain:'<path d="M6.8 9.2a2.3 2.3 0 0 0 3.2 0l2.4-2.4a2.3 2.3 0 0 0-3.2-3.2l-.8.8M9.2 6.8a2.3 2.3 0 0 0-3.2 0L3.6 9.2a2.3 2.3 0 0 0 3.2 3.2l.8-.8"/>'});
 Object.assign(ICON,{pin:'<path d="M6 2.5h4l-.6 4.2 2.1 2H4.5l2.1-2z"/><path d="M8 8.7v4.8"/>',search:'<circle cx="7" cy="7" r="4.3"/><path d="m10.3 10.3 3.2 3.2"/>',chev2:'<path d="m3.5 4 4 4-4 4M8.5 4l4 4-4 4"/>',edit:'<path d="M2.5 13.5l.7-3.1L10.9 2.7a1.6 1.6 0 0 1 2.3 2.3L5.6 12.8z"/><path d="M9.6 4l2.4 2.4"/>',migrate:'<path d="M3 12.5V9.5a3 3 0 0 1 3-3h7M10 3.5l3 3-3 3"/>',clock:'<circle cx="8" cy="8.5" r="5.3"/><path d="M8 5.8v2.9l1.9 1.2"/>',tag:'<path d="M2.5 3.2v4.1l6.2 6.2a1 1 0 0 0 1.4 0l3.4-3.4a1 1 0 0 0 0-1.4L7.3 2.5H3.2a.7.7 0 0 0-.7.7z"/><circle cx="5.4" cy="5.4" r="1"/>',selbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/>',swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',lock:'<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2 4h3.5M8.5 4H14M2 8h7.5M12.5 8H14M2 12h1.5M6.5 12H14"/><circle cx="7" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
@@ -395,14 +397,67 @@ async function mrAct(act,el){const td=today();
     else if(v==="someday")await rowAct([it],"list","someday");else if(v==="drop")await rowAct([it],"drop");render();return}
   if(act==="mrrest"){const L=V().filter(i=>isOpen(i)&&tday(i)<=td);if(L.length)await rowAct(L,"move",addDays(td,1));render();return}
   if(act==="mrclose"){const m=mrDay(td);m.closed=Date.now();
-    /* what the owner wrote about the day is kept as a note on the day, so it shows in the log and in search */
-    const hw=({good:"went well",partly:"went partly",no:"didn't really happen"})[m.how]||"",txt=[m.intention?"Intention: "+m.intention+(hw?" ("+hw+")":""):"",m.howNote||""].filter(Boolean).join("\n\n");
-    if(txt&&(m.how||m.howNote)){let n=m.noteId&&itemById(m.noteId);
-      if(!n)n={id:uid("i"),kind:"note",text:"How "+WDL[pd(td).getDay()]+" went",date:td,sphere:DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Close the Day"}};
-      n.detail=txt;n.people=[...new Set([...(n.people||[]),...MR.namesIn(m.howNote||"",S.people||[])])];await saveItem(n);m.noteId=n.id}
+    /* what the owner wrote about the day goes into the day's Day note as its "How it went" part (owner, 2026-12-07) */
+    const txt=MR.howText(m);if(txt&&(m.how||m.howNote))await dayNoteSave(td,null,txt);
     await mrSave();location.hash="#day:"+addDays(td,1);toast("Day closed. Here's tomorrow.");return}
   if(act==="mraccall"){const ps=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date);S.busy="Confirming "+ps.length+"…";render();try{for(const p of ps)await acceptProp(p.id,1)}finally{S.busy=""}toast(ps.length+" confirmed");render();return}
   if(act==="mrdone"){mrDay(td).done=Date.now();await mrSave();location.hash="#day:"+td;return}}
+/* ---------- the day reviews out in the open, and the Day note (owner, 2026-12-07; src/morning.ts › rituals, splitDayNote) ----------
+   Start the Day and Close the Day: a small box at the foot of the sidebar and a strip at the top of Today, after Akiflow's rituals.
+   The Day note: one note per day (dayNote: true) shown at the top of Today, after Capacities' daily note. It holds what the owner
+   writes; Close the Day keeps "How it went" as its last part. New lines are processed like a capture, so tasks and people in it
+   come back as suggestions. */
+const rtTime=ms=>new Date(ms).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+const rtNow=()=>{const td=today();return{td,m:(S.morning&&S.morning.days[td])||{},R:MR.rituals((S.morning&&S.morning.days[td])||{},new Date().getHours())}};
+function ritualBox(){if(!MR||!MR.rituals)return"";const{m,R}=rtNow();
+  const row=(go,icn,l,st,at,later)=>`<a href="#${go}" class="rb-r${st==="due"?" due":""}${S.view===go?" on":""}">${ic(icn)}<span class="lbl">${l}</span><span class="n">${st==="done"?ic("check")+esc(rtTime(at)):st==="due"?"Now":later}</span></a>`;
+  return`<div class="rbox" role="group" aria-label="Day reviews">${row("morning","sun","Start the Day",R.start,m.done,"")}${row("evening","moon","Close the Day",R.close,m.closed,"5 PM")}</div>`}
+function ritualStrip(){if(!MR||!MR.rituals)return"";const{td,m,R}=rtNow(),refl=MR.showsIn(mrWhere(),"morning")?mrPrompts(3).length:0;
+  const n=(k,one,many)=>k?k+" "+(k===1?one:many):"";
+  if(R.lead==="start"){const ev=mrDayEvents(td).length,tk=V().filter(i=>isOpen(i)&&(tday(i)===td||overdue(i))).length,nw=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date).length;
+    const sum=[MR.summaryLine({events:ev,tasks:tk,inbox:nw}),n(refl,"thing to reflect on","things to reflect on")].filter(Boolean).join(" · ");
+    return`<div class="rstrip"><span class="rs-ic">${ic("sun")}</span><div class="rs-m"><b>Start the Day</b><span class="mute">${esc(sum)}</span></div><button class="pri" data-go="morning">Start</button></div>`}
+  if(R.lead==="close"){const open=V().filter(i=>isOpen(i)&&tday(i)<=td).length,tm=addDays(td,1),tev=mrDayEvents(tm).length;
+    const sum=[n(open,"task to settle","tasks to settle")||"Nothing left open",n(refl,"thing to reflect on","things to reflect on"),tev?"tomorrow has "+n(tev,"event","events"):""].filter(Boolean).join(" · ");
+    return`<div class="rstrip"><span class="rs-ic">${ic("moon")}</span><div class="rs-m"><b>Close the Day</b><span class="mute">${esc(sum)}</span></div><button class="pri" data-go="evening">Close</button></div>`}
+  /* in between, or both done: one quiet line */
+  const bits=[R.start==="done"?"Started "+esc(rtTime(m.done)):R.start==="missed"&&R.close!=="done"?`<a href="#morning" class="lnk">Start the Day</a>`:"",
+    R.close==="done"?"Closed "+esc(rtTime(m.closed)):`<a href="#evening" class="lnk">Close the Day</a>${R.close==="later"?" from 5 PM":""}`].filter(Boolean);
+  return`<p class="rstrip calm mute dsm">${ic(R.close==="done"?"moon":"sun")}<span>${bits.join(" · ")}</span></p>`}
+function dayNoteGet(d){const n=S.items.find(i=>i.kind==="note"&&i.dayNote&&i.date===d&&!i.deleted_at);if(n)return n;
+  /* the "How Sunday went" note Close the Day made before there was a Day note becomes that day's Day note */
+  const m=S.morning&&S.morning.days[d],o=m&&m.noteId&&itemById(m.noteId);return o&&!o.deleted_at&&o.kind==="note"?o:null}
+async function dayNoteSave(d,body,how){let n=dayNoteGet(d);const cur=MR.splitDayNote(n&&n.detail);
+  const nb=body==null?cur.body:String(body),nh=how==null?cur.how:String(how);
+  if(!n){if(!nb.trim()&&!nh.trim())return{n:null,added:""};
+    n={id:uid("i"),kind:"note",dayNote:true,text:longDate(d),date:d,sphere:DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Day note"}}}
+  if(!n.dayNote){n.dayNote=true;n.text=longDate(d)}
+  n.detail=MR.joinDayNote(nb,nh);n.people=[...new Set([...(n.people||[]),...MR.namesIn(n.detail,S.people||[])])];
+  await saveItem(n);const m=mrDay(d);if(m.noteId!==n.id){m.noteId=n.id;await mrSave()}
+  return{n,added:body==null?"":MR.addedText(cur.body,nb)}}
+function dayNoteCard(d,head){const n=dayNoteGet(d),{body,how}=MR.splitDayNote(n&&n.detail),m=(S.morning&&S.morning.days[d])||{},ed=S.dnEdit===d;
+  const edB=ed?"":`<button type="button" class="xedb" data-act="dnedit" data-d="${d}" title="Write in the Day note">${ic("edit")}Edit</button>`;
+  let h=head(edB);
+  if(ed)return h+`<div class="dn-ed"><label class="mute dsm" for="dn_int">Intention</label><input id="dn_int" class="dn-in" value="${esc(m.intention||"")}" placeholder="What would make today good?">
+    <label class="mute dsm" for="dn_body">Notes</label><textarea id="dn_body" class="dn-ta" rows="6" placeholder="What happened, what you're thinking. Tasks and people in it come back as suggestions; nothing is added without you.">${esc(body)}</textarea>
+    <div class="row dn-acts"><span class="sp"></span><button data-act="dncancel">Cancel</button><button class="pri" data-act="dnsave" data-d="${d}">Save</button></div></div>`;
+  if(m.intention)h+=`<p class="dn-int"><span class="mute">Intention</span> <span>${esc(m.intention)}</span></p>`;
+  if(body){const long=body.length>420||body.split("\n").length>7,more=S.dnMore===d;
+    h+=`<div class="dn-body mkd${long&&!more?" clamp":""}">${mdRender(n,body)}</div>${long?`<button class="lnk dn-more" data-act="dnmore" data-d="${d}">${more?"Less":"More"}</button>`:""}`}
+  else h+=`<button class="dn-empty" data-act="dnedit" data-d="${d}">${m.intention?"Write about the day…":"Set an intention, or write about the day…"}</button>`;
+  if(how)h+=`<div class="dn-how"><span class="mute dsm">How it went</span><div class="mkd">${mdRender(n,how)}</div></div>`;
+  return h}
+async function dnAct(act,el){
+  if(act==="dnedit"){S.dnEdit=el.dataset.d;paintContent();setTimeout(()=>{const t=document.getElementById("dn_body");if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},0);return}
+  if(act==="dncancel"){S.dnEdit=null;render();return}
+  if(act==="dnmore"){S.dnMore=S.dnMore===el.dataset.d?null:el.dataset.d;paintContent();return}
+  if(act==="dnsave"){const d=el.dataset.d,bi=document.getElementById("dn_body"),ii=document.getElementById("dn_int");const body=bi?bi.value:"",intent=ii?ii.value.trim():"";
+    if(bi)bi.blur();if(ii)ii.blur();S.dnEdit=null;
+    const m=mrDay(d);if((m.intention||"")!==intent){m.intention=intent;await mrSave()}
+    const r=await dayNoteSave(d,body,null);render();
+    /* new lines are read like a capture: tasks, events and changes to people come back as suggestions (core rule: processing
+       looks for updates to anything) */
+    if(r.n&&r.added&&r.added.length>12&&S.sample)await processNote(r.n.id);else toast("Saved.",2000);return}}
 /* ---------- item helpers ---------- */
 const fname=id=>{const p=S.people.find(p=>p.id===id)||(S.arch_people||[]).find(p=>p.id===id)||{};return p.name?dispName(p):id};
 const pfull=id=>{const p=S.people.find(p=>p.id===id)||(S.arch_people||[]).find(p=>p.id===id)||{};return p.name||id};
@@ -1557,8 +1612,8 @@ function attentionItems(){
   if(chase.length)a.push({em:'📨',n:chase.length,chip:chase.length+' waiting to chase',title:'Waiting for: time to chase',sub:chase[0].text,act:'triage',k:'chase',daily:1});
   if(stale.length)a.push({em:'🔁',n:stale.length,chip:stale.length+' migrated 3+ times',title:'Migrated 3+ times',sub:'Do it, move it to Waiting or Someday, or drop it.',act:'triage',k:'stale',daily:1});
   if(over)a.push({em:'❗',n:over,chip:'over '+CAP+' priorities',title:'Over the priority cap',sub:over+' day'+(over>1?'s have':' has')+' more than '+CAP+' starred.',hot:1,act:'triage',k:'prio',daily:1});
-  if(MR&&MR.reviewDue((S.morning&&S.morning.days[td]||{}).done,td,new Date().getHours()))a.push({em:'☀️',chip:'Start the day',title:'Start the day',sub:'Your morning review: events, priorities, what the sweep found.',go:'morning',daily:1});
-  if(MR&&MR.closeDue((S.morning&&S.morning.days[td]||{}).closed,td,new Date().getHours()))a.push({em:'🌙',chip:'Close the day',title:'Close the day',sub:'Look back, settle open tasks, set up tomorrow.',go:'evening',daily:1});
+  if(MR&&MR.reviewDue((S.morning&&S.morning.days[td]||{}).done?td:undefined,td,new Date().getHours()))a.push({em:'☀️',chip:'Start the day',title:'Start the day',sub:'Your morning review: events, priorities, what the sweep found.',go:'morning',daily:1});
+  if(MR&&MR.closeDue((S.morning&&S.morning.days[td]||{}).closed?td:undefined,td,new Date().getHours()))a.push({em:'🌙',chip:'Close the day',title:'Close the day',sub:'Look back, settle open tasks, set up tomorrow.',go:'evening',daily:1});
   if(wkDue())a.push({em:'🧭',chip:'Weekly review due',title:'Weekly review due',sub:S.lastWeekly?'Last done '+shortDate(ymd(new Date(S.lastWeekly.at))):'Not done yet',go:'weekly',daily:1});
   if(dyn)a.push({em:'✨',n:dyn,chip:dyn+' collection'+(dyn>1?'s':'')+' to refresh',title:'Collections to refresh',sub:'Dynamic collections not swept in 30+ days.',go:'colls',daily:1});
   const cq=cuQueue(),ck=cq.length;if(ck&&sweepQuota('pc')>0)a.push({em:'👥',n:Math.min(ck,sweepQuota('pc')),chip:Math.min(ck,sweepQuota('pc'))+' people to review',title:'People to review',sub:ck+' waiting.',go:'cleanup',daily:0});
@@ -1729,7 +1784,9 @@ function pageDaily(){
   const evs=evsAll.filter(evfPass);
   const tasks=V().filter(i=>isOpen(i)&&(inT(i)||(S.range==="day"&&d===today()&&overdue(i))));
   const done=V().filter(i=>i.kind==="task"&&i.status==="done"&&!heldDone(i)&&inT(i));
-  const notes=V().filter(i=>i.kind==="note"&&inR(i));
+  /* a single day shows its Day note in its own block, so it isn't listed again under Notes & ideas */
+  const dnB=S.range==="day"&&(S.layout||"cols")==="cols"&&dash().blocks.some(b=>b.id==="daynote"&&b.on&&!b.min);
+  const notes=V().filter(i=>i.kind==="note"&&inR(i)&&!(i.dayNote&&dnB));
   const props=S.props.filter(p=>p.status==="pending"&&p.date>=a&&p.date<=b);
   const trail=S.range==="day"?V().filter(i=>i.kind==="task"&&(i.history||[]).includes(d)&&tday(i)!==d):[];
   const title=S.range==="day"?dlabel(d):shortDate(a)+" – "+shortDate(b);
@@ -1741,11 +1798,11 @@ function pageDaily(){
      <span class="mute dsm">Week ${weekNo(d)} · <a href="#month:${monthOf(d)}">${monthLog(d)}</a></span>`,
     x:`${dayStepper(S.range,"stepm",d,title)}${S.range==="day"&&(S.layout||"cols")!=="cols"?prioChip(d):""}<button class="tbtn${S.attOpen?" on":""}" data-act="attopen" aria-expanded="${!!S.attOpen}" title="Things that need you">Review${nrev?` · ${nrev}`:""}</button><button class="tbtn${vOpen?" on":""}" data-act="dayview" aria-expanded="${vOpen}">${ic("viewopts")}<span>View</span></button>`},
    {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:`<button class="lnk" data-go="review">Inbox${inboxNew().length?" ("+inboxNew().length+")":""}</button>`}]);
-  h+=attStrip(d,props.length)+(S.prioOpen&&S.range==="day"?prioPanel(d):"");
+  h+=(S.range==="day"&&d===today()?ritualStrip():"")+attStrip(d,props.length)+(S.prioOpen&&S.range==="day"?prioPanel(d):"");
   if(tselOn()){S.tsel.shown=tasks.map(i=>i.id);h+=tselBar("daily")}
-  const blank=S.range==="day"&&d===today()&&!S.addIn&&!(evsAll.length+tasks.length+done.length+notes.length);
+  const blank=S.range==="day"&&d===today()&&!S.addIn&&S.dnEdit!==d&&!dayNoteGet(d)&&!(evsAll.length+tasks.length+done.length+notes.length);
   /* empty Today: the tagline, and the three sections collapsed to one line each; Add opens the full layout */
-  const lb=blank?`<p class="empty">${esc(BR().tagline)}</p><div class="panel blank">${[["Events","event"],["Tasks","task"],["Notes &amp; ideas","note"]].map(([l,k])=>`<h2>${l} <span class="c">0</span><span class="sp"></span><button class="lnk" data-act="addin" data-k="${k}">Add</button></h2>`).join("")}</div>`:layoutBody({evs,evsAll,tasks,done,notes,days});
+  const lb=blank?`<p class="empty">${esc(BR().tagline)}</p><div class="panel blank">${[["Events","event"],["Tasks","task"],["Notes &amp; ideas","note"]].map(([l,k])=>`<h2>${l} <span class="c">0</span><span class="sp"></span><button class="lnk" data-act="addin" data-k="${k}">Add</button></h2>`).join("")}<h2>Day note<span class="sp"></span><button class="lnk" data-act="dnedit" data-d="${d}">Write</button></h2></div>`:layoutBody({evs,evsAll,tasks,done,notes,days});
   h+=`<div class="ctlp" data-vk="daily"><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><span class="mute">Layout</span><div class="seg">${[["cols","Columns"],["sphere","By Sphere"],["flow","Timeline"]].map(([k,l])=>`<button data-act="layout" data-v="${k}" class="${(S.layout||"cols")===k?"on":""}">${l}</button>`).join("")}</div>${S.layout==="sphere"?S._ctl:""}</div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc dashopts"><span class="mute">Blocks</span>${dash().blocks.map(b=>`<label class="dopt"><input type="checkbox" data-act="dashon" data-id="${b.id}" ${b.on?"checked":""}> ${esc(DASH_BLOCKS[b.id])}</label>`).join("")}<span class="sp"></span><label class="dopt"><input type="checkbox" data-act="dashsmall" ${dash().small?"checked":""}> Smaller text</label><label class="dopt"><input type="checkbox" data-act="dashmore" ${dash().more?"checked":""}> More detail</label><button class="lnk" data-act="dashreset">Reset Layout</button></div></div></div>`;
   h+=lb;
   if(trail.length)h+=`<label class="mute"><input type="checkbox" data-act="trail" ${S.trail?"checked":""}> Show ${trail.length} task${trail.length>1?"s":""} migrated away from this day (history only) (not counted)</label>`+(S.trail?`<div class="panel">${trail.map(i=>`<div class="it"><span class="gl">↪</span><div class="mid"><div class="ttl ink2" >${esc(i.text)}</div><div class="dt">now on <a href="#day:${esc(i.date)}">${esc(shortDate(i.date))}</a></div></div></div>`).join("")}</div>`:"");
@@ -2679,7 +2736,8 @@ function revRow(c){if(c.err)return`<div class="nrow"><div class="nmid"><b>${esc(
 function attStrip(d,nProps,countOnly){
   /* one quiet banner instead of two panels (docs/DESIGN.md: summary before detail); closed until the Review button opens it */
   d=d||today();if(!countOnly&&!S.attOpen)return"";
-  const att=attentionItems().filter(x=>!(x.act==="setup"&&!x.daily)&&x.act!=="dupes"&&!(x.act==="triage"&&x.k==="stale")&&x.go!=="colls");
+  /* Start the Day and Close the Day have their own strip on Today and box in the sidebar, so they aren't repeated here */
+  const att=attentionItems().filter(x=>!(x.act==="setup"&&!x.daily)&&x.act!=="dupes"&&!(x.act==="triage"&&x.k==="stale")&&x.go!=="colls"&&x.go!=="morning"&&x.go!=="evening");
   const all=maintCats(),rev=all.filter(c=>!mSnoozed(c.id)),snz=all.length-rev.length,o=S.dpan;
   const chip=x=>`<button class="att-i${x.hot?" hot":""}" ${x.go?`data-go="${esc(x.go)}"`:`data-act="${x.act}"${x.d?` data-d="${x.d}"`:""}${x.k?` data-k="${x.k}"`:""}`} title="${esc(x.sub||"")}">${x.n!=null?`<b>${x.n}</b>`:""}${esc(x.title)}</button>`;
   const bits=att.map(chip);
@@ -4358,11 +4416,12 @@ function openPlanSettings(){const w=workHours();
   document.querySelectorAll("#modal [data-rv]").forEach(b=>b.onchange=()=>{const c=MR.reviewCfg(localStorage.getItem("bj_review")),[r,k]=b.dataset.rv.split(".");c[r][k]=b.checked;PREF.set("bj_review",JSON.stringify(c));paintContent()});
   const put=()=>{const s=g("pl_s").value,e=g("pl_e").value;if(!s||!e||e<=s){toast("The working day must end after it starts.");return false}S.maint.workStart=s;S.maint.workEnd=e;saveMaint();return true};
   g("pl_s").onchange=g("pl_e").onchange=put;g("pl_ok").onclick=()=>{if(put()){closeModal();paintContent()}}}
-const DASH_BLOCKS={attention:"Needs your attention",events:"Events",dates:"Key dates",tasks:"Tasks",notes:"Notes & ideas",review:"Needs review",summary:"Day summary",collections:"Collections"};
-const DASH_DEF=[{id:"attention",on:true,w:2},{id:"events",on:true,w:1},{id:"dates",on:true,w:1},{id:"tasks",on:true,w:1},{id:"notes",on:true,w:2},{id:"review",on:false,w:1},{id:"summary",on:false,w:1},{id:"collections",on:false,w:1}];
+const DASH_BLOCKS={attention:"Needs your attention",daynote:"Day note",events:"Events",dates:"Key dates",tasks:"Tasks",notes:"Notes & ideas",review:"Needs review",summary:"Day summary",collections:"Collections"};
+const DASH_DEF=[{id:"attention",on:true,w:2},{id:"daynote",on:true,w:2},{id:"events",on:true,w:1},{id:"dates",on:true,w:1},{id:"tasks",on:true,w:1},{id:"notes",on:true,w:2},{id:"review",on:false,w:1},{id:"summary",on:false,w:1},{id:"collections",on:false,w:1}];
 function dash(){if(S._dash)return S._dash;let d=null;try{d=JSON.parse(localStorage.getItem("bj_dash")||"null")}catch(e){}
   const ids=Object.keys(DASH_BLOCKS),b=(d&&Array.isArray(d.blocks)?d.blocks:[]).filter(x=>ids.includes(x.id)).map(x=>({id:x.id,on:!!x.on,w:x.w===2?2:1,min:!!x.min}));
   DASH_DEF.forEach(x=>{if(!b.some(y=>y.id===x.id)){if(x.id==="attention")b.unshift({...x,min:false});
+    else if(x.id==="daynote"){const i=b.findIndex(y=>y.id==="attention");b.splice(i+1,0,{...x,min:false})}/* right under the attention tiles */
     else if(x.id==="dates"){const i=b.findIndex(y=>y.id==="events");b.splice(i<0?b.length:i+1,0,{...x,min:false})}/* a block added later goes where it belongs */
     else b.push({...x,min:false})}});
   S._dash={blocks:b,small:!!(d&&d.small),more:!!(d&&d.more)};if(S._dash.more)S.detailMode="all";return S._dash}
@@ -4395,6 +4454,10 @@ function layoutBlocks(c){
   const atnT=S.range==="day"?attnTiles():[];
   const kdl=keyDatesIn(days);
   const panel={
+   daynote:()=>{const d=days[0],ev=evs.length,pr=V().filter(i=>isOpen(i)&&i.star&&i.date===d).length;
+     /* the Day summary's counts, as one quiet line (owner, 2026-12-07) */
+     const line=[ev+" event"+(ev===1?"":"s"),tasks.length+" open task"+(tasks.length===1?"":"s"),done.length?done.length+" done":"",pr+" of "+CAP+" priorities"].filter(Boolean).join(" · ");
+     return`<div class="panel dnote">${dayNoteCard(d,eb=>head("daynote","Day note","",eb))}<p class="mute dsm dn-foot">${esc(line)}</p></div>`},
    dates:()=>`<div class="panel">${head("dates","Key dates",kdl.length)}${kdl.map(kdRow).join("")}</div>`,
    attention:()=>`<div class="panel">${head("attention","Needs your attention",atnT.length)}<div class="atns">${atnT.map(x=>`<button class="atn${x.tone?" "+x.tone:""}" data-go="${esc(x.go)}"><span class="atn-n">${x.count!=null?x.count:"·"}</span><span class="atn-t"><b>${esc(x.title)}</b><span class="mute">${esc(x.detail)}</span></span></button>`).join("")}</div></div>`,
    events:()=>`<div class="panel">${head("events","Events",evs.length+(evs.length!==evsAll.length?" of "+evsAll.length:""),addBtn("event"))}${evfBar(evsAll)}${addRow("event","e.g. Lunch with Chris tomorrow at noon")}${evHtml}</div>`,
@@ -4407,8 +4470,8 @@ function layoutBlocks(c){
      return`<div class="panel">${head("review","Needs review",att.length+cats.length,`<button class="lnk" data-act="setup" data-d="${S.date}">Review Today</button>`)}${att.map(arow).join("")}${cats.map(revRow).join("")||(att.length?"":`<p class="mute">Nothing needs you right now.</p>`)}</div>`},
    collections:()=>{const cs=S.colls.slice().sort((a,b)=>cntFor("coll",b.id)-cntFor("coll",a.id)||a.name.localeCompare(b.name)).slice(0,10);
      return`<div class="panel">${head("collections","Collections",S.colls.length,`<button class="lnk" data-go="colls">All Collections</button>`)}${cs.map(co=>{const its=V().filter(i=>(i.colls||[]).includes(co.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),l=its[0];return`<div class="it"><div class="mid"><div class="ttl"><span data-go="coll:${esc(co.id)}" style="cursor:pointer">${collEmoji(co.id)?esc(collEmoji(co.id))+" ":""}${esc(co.name)}</span> <span class="mute dsm">${its.length}</span></div>${l?`<div class="mute dsm">Latest: ${esc(shortOf(l).slice(0,70))} · ${esc(shortDate(l.date))}</div>`:""}</div></div>`}).join("")||`<p class="mute">No collections yet.</p>`}</div>`}};
-  const on=D.blocks.filter(b=>b.on&&(b.id!=="attention"||atnT.length)&&(b.id!=="dates"||kdl.length)),vis=on.filter(b=>!b.min),tray=on.filter(b=>b.min);
-  const cnt={attention:atnT.length,events:evs.length,dates:kdl.length,tasks:tasks.length,notes:notes.length,review:"",summary:"",collections:S.colls.length};
+  const on=D.blocks.filter(b=>b.on&&(b.id!=="attention"||atnT.length)&&(b.id!=="daynote"||S.range==="day")&&(b.id!=="dates"||kdl.length)),vis=on.filter(b=>!b.min),tray=on.filter(b=>b.min);
+  const cnt={attention:atnT.length,daynote:"",events:evs.length,dates:kdl.length,tasks:tasks.length,notes:notes.length,review:"",summary:"",collections:S.colls.length};
   return`<div class="cols2 daysecs">${vis.map(b=>`<div class="sec${(b.w===2||(b.id==="events"&&wideEv)||(b.id==="tasks"&&wideTk))?" full":""}" data-sec="${b.id}">${panel[b.id]()}</div>`).join("")}</div>${tray.length?`<div class="daytray"><span class="mute dsm">Minimized</span>${tray.map(b=>`<button class="pillb" data-act="blkmin" data-id="${b.id}" title="Show ${esc(DASH_BLOCKS[b.id])}">${esc(DASH_BLOCKS[b.id])}${cnt[b.id]!==""?" "+cnt[b.id]:""}</button>`).join("")}</div>`:""}`}
 (function(){let drag=null;
   document.addEventListener("dragstart",e=>{const g=e.target.closest&&e.target.closest(".grip");if(!g)return;drag=g.dataset.sec;e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",drag)}catch(x){}});
@@ -4979,7 +5042,7 @@ function navHtml(page){
   if(page){const nb=(act,l)=>`<button class="navb" data-act="${act}">${l}</button>`;
     return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("planset","Planning…")+nb("notifset","Notifications…")+nb("swipeset","Swipe Actions…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
       +lk("#data","","Data &amp; export")+lk("#archived","","Archived",archCount())+lk("#report","","Task report")+`</div>`}
-  h+=`</div><div class="sfoot"><button class="sfb" data-act="smenu" aria-label="Settings" aria-expanded="${!!S.smenuOpen}">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu${S.smenuOpen?" open":""}" role="menu">
+  h+=`</div><div class="sfoot">${ritualBox()}<button class="sfb" data-act="smenu" aria-label="Settings" aria-expanded="${!!S.smenuOpen}">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu${S.smenuOpen?" open":""}" role="menu">
     <button data-act="theme" role="menuitem">Appearance…</button>
     <button data-act="capset" role="menuitem">Capture…</button>
     <button data-act="planset" role="menuitem">Planning…</button>
@@ -5628,6 +5691,7 @@ document.addEventListener("click",async e=>{
     case"isweep":runSweep(S.view==="morning");break;
     case"morning":MR.open();break;
     case"mropen":case"mrsave":case"mrlater":case"mrnever":case"mrstar":case"mrunstar":case"mrpadd":case"mraccall":case"mrdone":case"mrhow":case"mrtask":case"mrrest":case"mrclose":await mrAct(act,el);break;
+    case"dnedit":case"dncancel":case"dnmore":case"dnsave":await dnAct(act,el);break;
     case"evening":MR.openClose();break;
     case'wr':if(it)await wrApply(it,el.dataset.v);break;
     case"chipfu":e.stopPropagation();if(it){if(document.getElementById("durm"))closeDurMenu();else wrMore(it,el,"fu")}break;

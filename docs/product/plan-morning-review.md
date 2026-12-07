@@ -45,3 +45,11 @@ minimum and every other section can be switched off; an evening **Close the Day*
   (a fresh sweep of tomorrow on opening, tomorrow's events and tasks, new proposals for tomorrow with ✓ ✕, Top N for tomorrow,
   "Change something with the assistant…"), then Close the Day: saves "How Sunday went" as a note on the day when anything was
   written, marks the day closed, and opens tomorrow.
+
+## Out in the open, and the Day note (built 2026-12-07)
+- Both reviews also open from the sidebar's foot (a box with Start the Day and Close the Day, done time or "Now") and from a strip at
+  the top of Today while one is due (`ritualBox`, `ritualStrip`; `MR.rituals` gives due, done, later or missed by the hour).
+- **Day note**: one note per day (`dayNote: true`), a block on Today: intention (from `meta/morning`), what the owner writes, and
+  Close the Day's "How it went" as the last part (`MR.splitDayNote`, `joinDayNote`, `howText`). Close the Day writes there instead
+  of its own "How Sunday went" note; an old one is adopted. Saving new lines runs `processNote` (suggestions only).
+- Not decided (owner): a missed Close the Day as step one of the next morning (Akiflow), Rate the day, Plan the Week.
