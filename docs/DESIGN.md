@@ -61,6 +61,12 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
       College) · Personal (Friend)". The Work / Personal buttons in Edit, New person and the people review are an override only:
       both off means "work it out", and the help line under them shows what was worked out. The people review asks only when no
       link says anything.
+    - **Me** (owner, 2026-12-07: "it feels weird to have me as a person card… a 'me' section… my personal relationships, my org
+      relationships, key dates"). Your own record stays a person underneath (relationships and households need you at one end),
+      but it is shown as **Me**: the first entry in the Settings menu (like the account card at the top of System Settings), page
+      title "Me", and a line saying what the app uses it for (your current organizations decide who counts as Work or Personal).
+      It is the person page otherwise, edited the same way. You are left out of People, the item person picker (not the photo one)
+      and are never merged into someone else. With no record of you, `#me` asks who you are (pick a person or start your page).
     - **Field chips**: icon and value on a grey capsule with a hairline: due (calendar), time (clock), duration (hourglass),
       list (arrow, clock, cloud), reminder (bell), sphere (its dot), people (avatar), tag (tag). The accent fill only for today, a
       light red for late, a dashed outline when missing, "(guess)" in grey for an AI guess. A chip that can change opens that one
