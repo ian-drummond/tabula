@@ -273,7 +273,8 @@ Added with the people, organization and sweep work. Same components, no new cont
   (`--k-*`; a hollow dot for a milestone): **Coming up** (future events and open tasks, soonest first), a **Today** line in the accent,
   then the past under year headings and quiet month labels, newest first (the sort button flips it). Entries are standard `.it` rows. On
   the desktop the date sits in a left gutter; on the phone it is a small line above the row. Mentions (named, not linked) are dimmed
-  with "Mentioned" and a chain icon that links them. Organization changes are one-line milestones with no actions. Long histories
+  with "Mentioned, not linked" and a **Link** text button that links them. The same note or event saved twice (same kind, title, day
+  and time) shows once, with "2 copies" and a **Merge** text button (the ordinary Merge sheet). Organization changes are one-line milestones with no actions. Long histories
   show 60 past entries and **Show Earlier (N)**.
 - **Lenses** (2026-12-05; `src/lens.ts`, `docs/product/plan-connected-views.md`). On a person, organization, tag or collection page
   the Show row is the page's lenses, with counts: **Recent, Between Us** (people only)**, Highlights, Notes, By Sphere, Everything**,
@@ -287,11 +288,15 @@ Added with the people, organization and sweep work. Same components, no new cont
   page is a lens.
 - **Digest** (2026-12-05; `src/digest.ts`) is a Detail level of the Timeline layout: Everything (every row), **Digest**, or
   **Highlights**. Digest folds routine into one line each, by rule and with no AI: three or more of the same thing in a month
-  ("Soccer practice · 9 times", two in a week), finished tasks ("5 tasks done"), mentions, and a multi-day event with what happened
+  ("Soccer practice · 9 times", two in a week), finished tasks (one line per month, even where the month is shown by week:
+  "5 tasks done" followed by their titles), mentions, and a multi-day event with what happened
   during it. This week and last week are shown by week, the rest of the year by month, and a busy earlier year is one line ("122
   other things · mostly Soccer practice") under its highlights. Highlights (main events, starred notes and events, milestones)
-  never fold. A folded line is a quiet button on the rail with a chevron and a hollow dot in the kind's colour; it opens in place
-  to standard rows, indented one step. One counted summary line sits above the rail (since when, what is next, open tasks, where
+  never fold. A folded line is a quiet button on the rail with a chevron and a hollow dot in the kind's colour; it says what it
+  holds (a count, then the first titles, cut with an ellipsis) and opens in place to standard rows, indented one step, without
+  redrawing the page (the rows are already drawn, hidden). A folded line never shrinks when pressed. Clicking a folded line opens
+  the group; clicking a row inside opens the item. **Everything** is every row; **Digest** is the story (events and notes as rows,
+  routine and finished tasks folded); **Highlights** is only the highlights, with one line per year for the rest. One counted summary line sits above the rail (since when, what is next, open tasks, where
   most of it sits). Nothing is ever hidden without a line that says how much and opens it. A thing that recurs through a year
   but too thinly to fold in any month is one line under **Through the year**, above the months.
 - **The lens menu** (… at the end of the Show row; on a phone it stays in reach while the lenses scroll under it) holds
