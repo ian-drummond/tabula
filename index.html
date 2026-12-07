@@ -228,6 +228,8 @@ th{color:var(--mute);font-weight:600;font-size:var(--t-label)}
 #rowctx{position:fixed}
 .selmenu input{width:calc(100% - 12px);margin:6px;box-sizing:border-box}
 .selmenu .opts{max-height:300px;overflow:auto}
+/* the text box menu (src/combo.ts) sits over form rows, so it is solid, not glass, and scrolls as a whole */
+.selmenu.combomenu{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none;overflow:auto;padding:var(--s1)}.combomenu .opts{max-height:none}
 .selmenu .opt{padding:6px 12px;cursor:pointer;font-size:var(--t-small)}.selmenu .opt:hover,.selmenu .opt.hl{background:var(--accbg)}.selmenu .opt.cur{font-weight:600}
 .exp select[data-f]{width:auto;max-width:230px}
 .imc{display:flex;gap:10px;margin:0 0 8px;align-items:flex-start}.imc>a img{width:120px;max-height:140px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}.imc .imb{flex:1;min-width:0}
@@ -544,8 +546,6 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 @media (hover:hover){.kth:hover .kx{opacity:1}}
 @media(hover:none){.kth .kx{opacity:1}}
 .kth .kk{display:block;width:100%;margin-top:3px;font-size:var(--t-foot);padding:.1em .2em;text-align:left}
-.sphft{display:flex;gap:var(--s2);justify-content:flex-end;padding:var(--s1) var(--s2);border-top:1px solid var(--line)}
-.sphft button{flex:none;font-size:var(--t-small);padding:var(--s1) var(--s2);background:none;box-shadow:none;color:var(--accent)}
 .sphr{display:flex;gap:6px;align-items:center;margin:4px 0}
 .sphe{width:56px;text-align:center;flex:none}
 .sphn{flex:1;min-width:0}

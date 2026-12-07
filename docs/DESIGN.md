@@ -765,7 +765,12 @@ One set of paddings everywhere. Added after a review found closed dropdowns cram
 
 - Controls and menu rows use `--s2` (8) above and below and `--s3` (12) at the sides. A menu has `--s1` (4) inside it. Rows round with
   `--r2`, the menu with `--r3`. A native select gets the same padding and a hairline border.
-- A menu's footer actions are small plain links at the right ("New", "Edit"), never wide buttons, and never repeat the noun.
+- **Every dropdown filters as you type and adds in place** (owner, 2026-12-07). A pop-up with five or more choices (or one that can
+  grow, such as spheres or organizations) opens the filter menu, on a phone too; a text box that offers a list (`list=` on an input)
+  shows the same menu (`src/combo.ts`), best matches first. When what is typed matches nothing and the list can take a new entry
+  (`data-add="person"` on the box, `data-addnew` on a select), the last row is "＋ Add new person “Dan Lassen”". No New or Edit
+  links in a dropdown: an added entry becomes a link to its own page, where it is edited. Filters only filter (no add row).
+- A menu's footer actions, where a menu that is not a dropdown needs them, are small plain links at the right, never wide buttons.
 - A picker (people, collections, related items) is never wider than the screen. It opens at least 360 wide and shifts left to fit.
 - Any new popup must reuse these classes; a one-off padding is a bug.
 - **Dates in edit mode** (born, died, organization and relationship spans) are a button showing the date as text that opens a small

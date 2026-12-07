@@ -56,6 +56,7 @@ import { installGestures } from "./gestures";
 import * as notify from "./notify";
 import * as reminders from "./reminders";
 import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
+import { installCombos } from "./combo";
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
 (window as unknown as { tabulaAssistant: unknown }).tabulaAssistant = { ...commands, Conversation };
@@ -136,6 +137,8 @@ installGestures();
 installSheets();
 // swipe actions on rows, chosen in Settings › Swipe Actions… (src/rowSwipe.ts, src/swipeActions.ts)
 installRowSwipes();
+// every text box with a list filters as you type and offers "Add new …" (src/combo.ts)
+installCombos();
 (window as unknown as { tabulaSwipe: unknown }).tabulaSwipe = { openSettings: openSwipeSettings };
 
 // development only: /?demo opens the app on made-up sample data, with no sign-in (see src/demo.ts)
