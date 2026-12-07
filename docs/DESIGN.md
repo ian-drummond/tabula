@@ -108,7 +108,10 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   Settings footer, with two rows (sun Start the Day, moon Close the Day); the right side is a grey tick and the time once done,
   accent "Now" on a light accent fill when due, "5 PM" before the evening. On Today (day range, today only) a light accent strip
   sits above the attention banner while one is due: icon, the name in bold, one grey line of what's waiting, and one filled button
-  (Start or Close). Otherwise one quiet grey line with links. Neither is repeated in the Review popover.
+  (Start or Close). Otherwise one quiet grey line with links. Neither is repeated in the Review popover. A third row, Plan the Week
+  (calendar icon, #weekly), is due on Sunday and leads the strip only when neither day review is due. Rate the day is a segmented
+  control of four words (Rough, Meh, Good, Great) beside a grey "Rate today"; Plan the Week's Last week is seven equal grey cells,
+  a Good or Great day in the light accent. Yesterday not closed is a full-width section at the top of Start the Day.
 - **Day note** on Today (owner, 2026-12-07, after Capacities' daily note): a full-width block right after Needs your attention, one
   note per day. Read-first: "Intention" in grey before the intention, the writing formatted (long text clamped with More), "How it
   went" under a hairline, the day's counts as one grey line at the foot; an Edit link switches to Intention and Notes fields with
