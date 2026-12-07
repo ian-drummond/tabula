@@ -2,6 +2,14 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: Digest "as a simple filter isn't quite doing it… I like the idea of collapsing related items";
+  mockups in project files `digest-rethink/` approved with "proceed"; he chose AI recaps written once a month):** **Story** replaces
+  Digest on timelines (still stored as detail `"digest"`, so saved lenses keep working; Recent uses it). Each month is a chapter with
+  a recap line, this month and last open; an event with what is linked to it, what one capture made, and repeats are story cards;
+  finished tasks are one line per month. A finished month's recap is asked of the AI in the background (two at a time, quick tier),
+  saved in the `st-recaps` views record, and redrawn in place; until then the line is counted. Checked in demo mode at 1300×1000 and
+  on an emulated iPhone 13 with a stand-in AI answer: chapters, cards, opening in place, recaps landing. Not checked: the real AI's
+  wording, Ian's real data, Safari.
 - **Built 2026-12-07, newest (owner: "proceed" on the three left from the day reviews):** **Yesterday not closed** leads Start the
   Day when yesterday was used (started, an intention, or tasks still open from it or before) and not closed: each open task with
   Today, Pick a Day…, Someday, Done, Drop (and Move Them All to Today), Rate and a line about it, then Close Sunday or Skip (with

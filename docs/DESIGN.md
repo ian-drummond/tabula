@@ -304,19 +304,21 @@ Added with the people, organization and sweep work. Same components, no new cont
   appears on the items shown (collections, spheres, other people, kinds) with counts; a tap adds it as a rule, which then shows as
   a removable filter chip like any other. Never add a second row of scopes or a page-specific filter bar; a new way to look at a
   page is a lens.
-- **Digest** (2026-12-05; `src/digest.ts`) is a Detail level of the Timeline layout: Everything (every row), **Digest**, or
-  **Highlights**. Digest folds routine into one line each, by rule and with no AI: three or more of the same thing in a month
-  ("Soccer practice · 9 times", two in a week), finished tasks (one line per month, even where the month is shown by week:
-  "5 tasks done" followed by their titles), mentions, and a multi-day event with what happened
-  during it. This week and last week are shown by week, the rest of the year by month, and a busy earlier year is one line ("122
-  other things · mostly Soccer practice") under its highlights. Highlights (main events, starred notes and events, milestones)
-  never fold. A folded line is a quiet button on the rail with a chevron and a hollow dot in the kind's colour; it says what it
-  holds (a count, then the first titles, cut with an ellipsis) and opens in place to standard rows, indented one step, without
-  redrawing the page (the rows are already drawn, hidden). A folded line never shrinks when pressed. Clicking a folded line opens
-  the group; clicking a row inside opens the item. **Everything** is every row; **Digest** is the story (events and notes as rows,
-  routine and finished tasks folded); **Highlights** is only the highlights, with one line per year for the rest. One counted summary line sits above the rail (since when, what is next, open tasks, where
-  most of it sits). Nothing is ever hidden without a line that says how much and opens it. A thing that recurs through a year
-  but too thinly to fold in any month is one line under **Through the year**, above the months.
+- **Story** (2026-12-07, was Digest; stored as detail `"digest"`; `src/digest.ts`) is a Detail level of the Timeline layout:
+  **Story**, **Highlights** or **Everything** (every row). In Story each month is a **chapter**: the month's name (with a chevron;
+  this month and last open, older ones closed) and one **recap line**. A finished month's recap is one sentence written once by the
+  AI from the month's titles and saved (`st-recaps` views record; written again only if the month's count changes); the month still
+  running, and any month before its recap arrives, gets a counted line instead: its biggest story in bold, then how many of each
+  kind and tasks done. Under it, what belongs together is a **story card** (a thin border, a hollow accent dot on the rail): an
+  event with what is linked to it (notes that name the event, related items, what the same capture made), what one capture made
+  (named for its event, or its first titles), or the same thing three or more times in the month ("Soccer game · 4 times"). A
+  card shows its name, dates and what is inside, then the first titles; it opens in place. Finished tasks are one quiet line per
+  month ("5 tasks done" and their titles), and mentions fold the same way. Everything else is an ordinary row. Clicking a chapter,
+  card or folded line opens it in place without redrawing the page (the rows are already drawn, hidden); clicking a row inside
+  opens the item. Folded lines and chapter headings never shrink when pressed. Highlights (main events, starred notes and events,
+  milestones) keeps the year view: highlights only, with one line per year for the rest. A busy earlier year is one line ("122
+  other things · mostly Soccer practice") under its highlights. One counted summary line sits above the rail (since when, what
+  is next, open tasks, where most of it sits). Nothing is ever hidden without a line that says how much and opens it.
 - **The lens menu** (… at the end of the Show row; on a phone it stays in reach while the lenses scroll under it) holds
   **Describe a View…**, **Save as a Lens…** (with Save Changes, Rename or Move and Delete for a saved lens) and **Groupings…**.
   Each opens the standard sheet. Save as a Lens asks for a name, where to use it (only this page, pages a rule picks, every page

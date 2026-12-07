@@ -38,8 +38,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   it. A new sweep or proposal kind about one record therefore shows there by itself; keep its row's `go`/`itemId` and its `acts`.
   A new suggestion worked out from the record alone is a rule in `ownRules`, with a test, never an AI call when a page opens.
 
-- Connected items on object pages: what a lens is and how it filters lives in `src/lens.ts`; what the Digest folds lives in
-  `src/digest.ts` (both tested; `app.js` only draws). A page gets lenses by registering itself in `S.lensPg`. Saved lenses and
+- Connected items on object pages: what a lens is and how it filters lives in `src/lens.ts`; what Story (the Digest detail level) folds, its month chapters and the
+  recap prompt live in `src/digest.ts` (both tested; `app.js` only draws). A page gets lenses by registering itself in `S.lensPg`. Saved lenses and
   the groupings record (`dg-groups`) are `views` records and stay out of the sidebar's Views. The AI may only return lens
   settings or title groups, passed through `cleanSpec` / `parseGroups`; it never writes what the page shows.
 - Appearance settings (theme, mode, accent, font, text size, surface, density) live in `src/appearance.ts`,

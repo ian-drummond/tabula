@@ -1198,6 +1198,26 @@ function dgSummary(s){const p=[];if(s.since&&s.since<today().slice(0,4))p.push("
   if(s.next)p.push("Next: "+(s.next.type==="item"?cleanTitle(s.next.item).t||s.next.item.text:s.next.text)+", "+shortDate(s.next.day));
   if(s.open)p.push(s.open+" open task"+(s.open===1?"":"s"));if(s.mostly.length)p.push("Mostly "+s.mostly.join(", "));
   return p.length?`<p class="dgs">${esc(p.join(" · "))}</p>`:""}
+/* Story chapters (src/digest.ts): a month is a heading and one recap line, its rows under it (drawn hidden while closed). A finished
+   month's recap is written once by the AI and saved in the `st-recaps` views record (owner chose this, 2026-12-07); until then, and
+   for the month still running, the line is counted: the biggest story, then how many of each kind. */
+const ST_ID="st-recaps",stRecaps=()=>(((S.views||[]).find(v=>v.id===ST_ID)||{}).dg||{}).recaps||{};
+function stCounts(c){const one={task:"task",event:"event",note:"note",document:"document"},p=Object.entries(c.parts||{}).sort((a,b)=>b[1]-a[1]).map(([k,n])=>n+" "+(n===1?one[k]||k:(KINDS_PL[k]||k).toLowerCase()));
+  return p.join(", ")+(c.done?(p.length?" · ":"")+c.done+" task"+(c.done===1?"":"s")+" done":"")}
+function stChapter(c,g,row,key,x){
+  const rk=key+"|"+(g||"")+"|"+c.month,rc=stRecaps()[rk],n=c.entries.length,ended=c.month<today().slice(0,7),cnt=stCounts(c);
+  const fresh=rc&&rc.n===n;if(ended&&n>=3&&!fresh)stQueue(rk,c,x&&x.name||pageTitle());
+  const line=rc?`<b>${esc(rc.lead)}</b> ${esc(rc.rest)} <span class="stn">${esc(cnt)}</span>`:`${c.top?`<b>${esc(c.top)}</b> · `:""}${esc(cnt)}`;
+  return`<div class="stch"><button class="stb" data-act="dgfold" data-id="${esc(g+"§"+c.id)}" aria-expanded="${!!c.open}">${ic("chev")}<span class="stl">${esc(c.label)}</span></button><p class="strc" data-rk="${esc(rk)}">${line}</p></div><div class="dgin"${c.open?"":" hidden"}>${c.inside.map(row).join("")}</div>`}
+/* recaps are asked for a few at a time, in the background; each lands in its own line without redrawing the page */
+const stWant=new Map();let stBusy=0;
+function stQueue(rk,c,page){if(stWant.has(rk)||!S.sample||!S.sample.json)return;stWant.set(rk,{c,page,at:0});setTimeout(stPump,400)}
+async function stPump(){if(stBusy>=2)return;const nx=[...stWant.entries()].find(([,v])=>!v.at);if(!nx)return;const[rk,v]=nx;v.at=Date.now();stBusy++;
+  try{const lbl=v.c.label+(/\d{4}$/.test(v.c.label)?"":" "+v.c.month.slice(0,4)),r=DG.parseRecap(await S.sample.json(DG.recapPrompt(v.page,lbl,v.c.entries,i=>cleanTitle(i).t||i.text||""),{modelTier:"quick"}));
+    if(r){const rec={id:ST_ID,dg:{recaps:{...stRecaps(),[rk]:{...r,n:v.c.entries.length,at:Date.now()}}}};upsertLocal("views",rec);await save("views",rec);
+      const el=document.querySelector(`.strc[data-rk="${CSS.escape(rk)}"]`);if(el)el.innerHTML=`<b>${esc(r.lead)}</b> ${esc(r.rest)} <span class="stn">${esc(stCounts(v.c))}</span>`}}
+  catch(e){/* quota or network: the counted line stays, and the app asks again the next time it opens */}
+  finally{stBusy--;setTimeout(stPump,200)}}
 /* a folded line says what it holds ("3 tasks done" then their titles), and its rows are drawn under it already, hidden while it is
    closed, so the chevron opens it at once without redrawing the page (owner, 2026-12-06: the arrows were slow and the line said
    nothing about what was inside). A year's line still redraws, since opening a year lays out its months. */
@@ -1208,9 +1228,14 @@ function dgFoldRow(f,g,row){const n=f.n,one={task:"task",event:"event",note:"not
   else if(f.what==="mention"){t="Mentioned "+n+" times";m=names}
   else if(f.what==="more"){t=n+" more";m=names||parts}
   else if(f.what==="bundle"){t=f.title||"From one capture";m=f.title?parts:names||parts}
+  else if(f.what==="story"){t=f.title;m=parts}
   else{t=n+(f.hl?" other":"")+" thing"+(n===1?"":"s");m=f.mostly&&f.mostly.length?"mostly "+f.mostly.join(", "):parts}
   const when=f.next?"Next "+shortDate(f.next):f.what==="year"||!f.first?"":f.first===f.last?shortDate(f.first):DG.rangeLabel(f.first,f.last);
   const inner=f.what!=="year"&&f.inside&&row?`<div class="dgin"${f.open?"":" hidden"}>${f.inside.map(row).join("")}</div>`:"";
+  /* Story: what belongs together (an event and what is linked to it, what one capture made, the same thing repeated) is a card
+     named for its event, with what kinds are inside and the first titles; it opens in place like any folded line */
+  if(f.what==="story"||f.what==="run"||(f.what==="bundle"&&f.title)){const meta=[when,f.what==="run"?m:parts].filter(Boolean).join(" · "),why=f.what==="run"?"":names;
+    return`<div class="dgcard${f.kind?" k-"+esc(f.kind):""}"><div class="tle dgf"><span class="tld"></span><button class="dgb dgcb" data-act="dgfold" data-id="${esc(g+"§"+f.id)}" aria-expanded="${!!f.open}">${ic("chev")}<span class="dgcx"><span class="dgch"><span class="dgt">${esc(t)}</span><span class="dgm">${esc(meta)}</span></span>${why?`<span class="dgw">${esc(why)}</span>`:""}</span></button></div>${inner}</div>`}
   return`<div class="tle dgf${f.kind?" k-"+esc(f.kind):""}"><span class="tld"></span><div class="tlt">${esc(when)}</div><button class="dgb" data-act="dgfold" data-id="${esc(g+"§"+f.id)}" data-yr="${f.what==="year"?1:""}" aria-expanded="${!!f.open}" title="${f.open?"Fold":"Show"} these ${n}">${ic("chev")}<span class="dgt">${esc(t)}</span>${m?`<span class="dgm">${esc(m)}</span>`:""}</button></div>${inner}`}
 /* the same note or event saved twice (same kind, title, day and time) shows once on the rail; S._tlCopies notes the others for its Merge */
 function tlCopies(list){const by=new Map(),keep=[],cp=S._tlCopies=S._tlCopies||{};
@@ -1226,7 +1251,7 @@ function tlBody(list,key){
   const from=LNS.spanStart(sp.span,today()),ms=plain?(x.milestones||[]).filter(m=>!from||m.day>=from):[];
   const base={today:today(),dayOf:i=>tday(i)||"",isOpen,order:s.d<0?"newest":"oldest",mentions:men,milestones:ms},O=(S.dgOpen||{})[key]||new Set();
   const build=(its,g)=>detail==="all"?TLN.buildTimeline(its,{...base,limit:((S.tlLim||{})[key])||60})
-    :DG.buildDigest(its,{...base,detail,isHighlight:isHl,isDone:i=>i.kind==="task"&&(i.status==="done"||i.status==="dropped")&&!heldDone(i),titleOf:i=>cleanTitle(i).t||i.text||"",areaOf:i=>sphName(sphereOfIt(i)),open:new Set([...O].filter(k=>k.startsWith(g+"§")).map(k=>k.slice(g.length+1))),groups:dgGroups()});
+    :DG.buildDigest(its,{...base,detail,story:detail==="digest",isHighlight:isHl,isDone:i=>i.kind==="task"&&(i.status==="done"||i.status==="dropped")&&!heldDone(i),titleOf:i=>cleanTitle(i).t||i.text||"",areaOf:i=>sphName(sphereOfIt(i)),open:new Set([...O].filter(k=>k.startsWith(g+"§")).map(k=>k.slice(g.length+1))),groups:dgGroups()});
   if(group){const gs=groupOf(items.slice(),group,key).filter(([,a])=>a.length);if(!gs.length)return`<p class="mute">Nothing matches.</p>`;
     return gs.map(([k,a])=>`<div class="gt">${esc(groupLabel(k))} <span class="c">${a.length}</span></div>${tlDraw(build(a,k),key,k,x)}`).join("")}
   return tlDraw(build(items,""),key,"",x)}
@@ -1238,6 +1263,7 @@ function tlDraw(r,key,g,x){
   const when=e=>e.type==="milestone"?(e.prec==="year"?e.day.slice(0,4):shortDate(e.day)):e.item.datePrec&&e.item.datePrec!=="day"?dateLabel(e.item):e.day?shortDate(e.day):"";
   const row=e=>{if(e.type==="year")return`<h3 class="tly">${esc(e.label)}</h3>`;if(e.type==="month")return`<div class="tlm">${esc(e.label)}</div>${tlPhotos(phM,e)}`;if(e.type==="today")return`<div class="tlnow"><span>Today</span></div>`;
     if(e.type==="fold")return dgFoldRow(e,g,row);
+    if(e.type==="chapter")return stChapter(e,g,row,key,x);
     if(e.type==="milestone")return`<div class="tle tlms${e.sub?" dgsub":""}"><span class="tld"></span><div class="tlt">${esc(when(e))}</div><div class="tlmt">${esc(e.text)}</div></div>`;
     const i=e.item,k=i.kind||"task";
     /* a mention names the person in its text without being linked to them; "Link" makes it a real link (owner asked what the chain
@@ -5458,8 +5484,8 @@ document.addEventListener("click",async e=>{
     case"lens":{const l=lensList(key).find(x=>x.id===el.dataset.v);if(l){lensUse(key,l);paintContent()}break}
     case"facet":{const A=S.adv[key]=S.adv[key]||{m:"all",c:[]};if(!advLive(A).length)A.m="all";A.c.push({f:el.dataset.f,o:"is",v:el.dataset.v});paintContent();break}
     case"dgfold":{const O=(S.dgOpen=S.dgOpen||{})[key]=((S.dgOpen||{})[key]||new Set()),id=el.dataset.id;if(O.has(id))O.delete(id);else O.add(id);
-      const inner=el.closest(".tle").nextElementSibling;
-      if(!el.dataset.yr&&inner&&inner.classList.contains("dgin")){const on=O.has(id);inner.hidden=!on;el.setAttribute("aria-expanded",String(on));el.title=(on?"Fold":"Show")+" these"}else paintContent();break}
+      const host=el.closest(".tle,.stch"),inner=host&&host.nextElementSibling;
+      if(!el.dataset.yr&&inner&&inner.classList.contains("dgin")){const on=inner.hidden;inner.hidden=!on;el.setAttribute("aria-expanded",String(on));if(el.title)el.title=(on?"Fold":"Show")+" these"}else paintContent();break}
     case"tlcopies":{const cp=(S._tlCopies||{})[id];if(it&&cp&&cp.length){const L=[it,...cp.map(c=>S.items.find(x=>x.id===c.id))].filter((i,n,a)=>i&&!i.deleted_at&&a.indexOf(i)===n);if(L.length>1)openMergeItemsMany(L);else paintContent()}break}
     case"tlmore":(S.tlLim=S.tlLim||{})[key]=(((S.tlLim||{})[key])||60)+200;paintContent();break;
     case"tllink":{const t=S.items.find(i=>i.id===el.dataset.id),pid=((S.tlx||{})[key]||{}).pid;if(t&&pid&&!(t.people||[]).includes(pid)){t.people=[...(t.people||[]),pid];await saveItem(t);toastUndo("Linked to "+pname(pid)+".",async()=>{t.people=(t.people||[]).filter(p=>p!==pid);await saveItem(t)})}break}

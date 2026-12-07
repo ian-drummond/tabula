@@ -57,9 +57,9 @@ export const SPANS: [Span, string][] = [
   ["all", "All Time"],
 ];
 export const DETAILS: [Detail, string][] = [
-  ["all", "Everything"],
-  ["digest", "Digest"],
+  ["digest", "Story"],
   ["highlights", "Highlights"],
+  ["all", "Everything"],
 ];
 const KINDS = ["task", "event", "note", "document", "image"]; // images show as a photo strip above the rows
 const MODES = ["list", "cards", "board", "timeline"];
@@ -284,7 +284,7 @@ Return JSON:
 {"name": "2 to 4 words in Title Case that name this view",
  "kinds": [] for every kind, or any of "task", "event", "note", "document", "image" (photos),
  "span": "30d" | "90d" | "year" | "all",
- "detail": "all" (every row) | "digest" (repeated things, finished tasks and earlier years fold into single lines) | "highlights" (only main events and starred things; the rest is counted),
+ "detail": "all" (every row) | "digest" (Story: each month a chapter with a recap; an event and what is linked to it, repeated things and finished tasks fold into single lines) | "highlights" (only main events and starred things; the rest is counted),
  "scope": "all" | "open" (only open tasks and events still to come),
  "mentions": "with" | "only" | "no" (items that name the person without being linked),
  "group": "" | "sphere" | "kinds" | "person" | "coll" | "status",
@@ -295,7 +295,7 @@ Return JSON:
 
 How to choose:
 - "leave out", "hide" or "without" something: a rule with "not", and match "all". "Only A or B": rules with "is", and match "any".
-- "fold", "condense", "summarize", "don't list every": detail "digest". "Just the big things": detail "highlights".
+- "fold", "condense", "summarize", "don't list every": detail "digest" (shown as Story). "Just the big things": detail "highlights".
 - A period ("this year", "lately", "the last month") sets span; otherwise "all".
 - "by sphere", "by kind", "by collection" sets group. Keep mode "timeline" unless they ask for a list, board or cards.
 - "what's open", "what I owe", "between us": scope "open".

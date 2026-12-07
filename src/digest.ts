@@ -5,7 +5,7 @@
 
 import { MON, splitEntries, type TLEntry, type TLItem, type TLOptions, type TLRow } from "./timeline";
 
-export type FoldWhat = "run" | "done" | "mention" | "more" | "year" | "bundle";
+export type FoldWhat = "run" | "done" | "mention" | "more" | "year" | "bundle" | "story";
 
 export interface DgFold {
   type: "fold";
@@ -45,7 +45,26 @@ export interface DgSummary {
   total: number;
 }
 
-export type DgRow = TLRow | DgFold | DgSummary;
+/** Story (the Digest detail level as of 2026-12-07): a month is a chapter, one heading and a recap line, with its rows inside */
+export interface DgChapter {
+  type: "chapter";
+  id: string;
+  /** "2026-11" */
+  month: string;
+  /** "November" */
+  label: string;
+  open: boolean;
+  /** how many of each kind, finished tasks counted apart */
+  parts: Record<string, number>;
+  done: number;
+  /** the biggest story or run in the month, for the counted recap ("Jen's 50th") */
+  top: string;
+  /** every entry in the month, for the AI recap */
+  entries: TLEntry[];
+  inside: DgRow[];
+}
+
+export type DgRow = TLRow | DgFold | DgSummary | DgChapter;
 
 export interface DgOptions extends TLOptions {
   /** "highlights" folds every year down to its highlights and one line for the rest */
@@ -64,6 +83,9 @@ export interface DgOptions extends TLOptions {
   groups?: Record<string, string>;
   /** how many of the same thing in one period make a run (default 3) */
   minRun?: number;
+  /** Story: months are chapters (no week headings), and what belongs together (an event and what is linked to it, what one
+   *  capture made) is one story card */
+  story?: boolean;
 }
 
 export interface DgResult {
@@ -85,6 +107,7 @@ const addDays = (day: string, n: number) => {
 const weekStart = (day: string) => addDays(day, -at(day).getDay());
 const md = (day: string) => MON[+day.slice(5, 7) - 1] + " " + +day.slice(8, 10);
 /** "Nov 8 to 14", "Nov 29 to Dec 5" */
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const rangeLabel = (a: string, b: string) => (a.slice(0, 7) === b.slice(0, 7) ? md(a) + " to " + +b.slice(8, 10) : md(a) + " to " + md(b));
 
 /** A title with what varies taken out, so "Soccer practice (field 3)" and "Soccer practice 4:30pm" are the same thing. */
@@ -226,6 +249,31 @@ export function buildDigest(items: TLItem[], o: DgOptions): DgResult {
       rest = rest.filter((e) => !pick(e));
       put(out, { id: bk + "|" + id, what, kind, title: "", n: es2.length }, es2);
     };
+    if (o.story) {
+      // an event and what hangs off it (linked notes and tasks, what the same capture made) is one story, named for the event
+      const linked = (a: TLItem, b: TLItem) => {
+        const has = (x: TLItem, f: string, id: string) => Array.isArray(x[f]) && (x[f] as unknown[]).includes(id);
+        return has(a, "events", b.id) || has(b, "events", a.id) || has(a, "related", b.id) || has(b, "related", a.id) || (!!a.capture && a.capture === b.capture);
+      };
+      const evs = [...rest, ...es.filter((e): e is Item => isItem(e) && isHl(e) && !inTrip.has(e) && !trips.has(e))]
+        .filter((e) => e.item.kind === "event" && !e.mention)
+        .sort((a, b) => b.day.localeCompare(a.day));
+      const used = new Set<TLEntry>();
+      for (const ev of evs) {
+        if (used.has(ev)) continue;
+        const ms = [...rest, ...es.filter((e): e is Item => isItem(e) && isHl(e))].filter((e) => e !== ev && !used.has(e) && !e.mention && linked(ev.item, e.item));
+        if (ms.length < 2) continue;
+        const all = [ev, ...ms];
+        all.forEach((e) => used.add(e));
+        put(out, { id: bk + "|story|" + ev.item.id, what: "story", kind: "event", title: titleOf(ev.item), n: all.length, parts: kindsOf(all) }, all);
+      }
+      if (used.size) {
+        rest = rest.filter((e) => !used.has(e));
+        for (let i = out.length - 1; i >= 0; i--) { const r = out[i].rows[0]; if (r.type === "item" && used.has(r as TLEntry)) out.splice(i, 1); }
+        // highlights pulled into a story were already placed as single rows; drop those
+        for (let i = out.length - 1; i >= 0; i--) { const r = out[i].rows[0] as TLEntry; if (r.type === "item" && [...used].some((u) => isItem(u) && u.item === r.item)) out.splice(i, 1); }
+      }
+    }
     take("done", "done", (e) => !e.mention && isDone(e.item), "task");
     take("mention", "mention", (e) => !!e.mention, "note");
     const runs = new Map<string, Item[]>();
@@ -241,9 +289,13 @@ export function buildDigest(items: TLItem[], o: DgOptions): DgResult {
     for (const [c, es2] of caps)
       if (es2.length >= 3) {
         rest = rest.filter((e) => !es2.includes(e));
-        put(out, { id: bk + "|cap|" + c, what: "bundle", kind: "", title: "", n: es2.length, parts: kindsOf(es2) }, es2);
+        if (o.story) {
+          const ev = es2.find((e) => e.item.kind === "event");
+          const name = ev ? titleOf(ev.item) : es2.map((e) => titleOf(e.item)).slice(0, 2).join(", ");
+          put(out, { id: bk + "|cap|" + c, what: "story", kind: "", title: name, n: es2.length, parts: kindsOf(es2) }, es2);
+        } else put(out, { id: bk + "|cap|" + c, what: "bundle", kind: "", title: "", n: es2.length, parts: kindsOf(es2) }, es2);
       }
-    if (tight && rest.length > 5) {
+    if (tight && !o.story && rest.length > 5) {
       const more = rest.slice(4);
       rest = rest.slice(0, 4);
       put(out, { id: bk + "|more", what: "more", kind: "", title: "", n: more.length, parts: kindsOf(more) }, more);
@@ -269,11 +321,11 @@ export function buildDigest(items: TLItem[], o: DgOptions): DgResult {
       const prec = e.type === "milestone" ? e.prec : e.item.datePrec;
       let k: string, label: string, tight = true;
       if (!e.day || prec === "year") { k = y; label = ""; }
-      else if (e.day >= recent && e.day < addDays(thisWeek, 7) && y === thisYear) {
+      else if (!o.story && e.day >= recent && e.day < addDays(thisWeek, 7) && y === thisYear) {
         const ws = weekStart(e.day);
         k = "w" + ws; tight = false;
         label = ws === thisWeek ? "This week" : "Last week";
-      } else { k = e.day.slice(0, 7); label = MON[+e.day.slice(5, 7) - 1] || ""; }
+      } else { k = e.day.slice(0, 7); label = (o.story ? MONTHS : MON)[+e.day.slice(5, 7) - 1] || ""; }
       if (!buckets.has(k)) buckets.set(k, { label, es: [], tight });
       buckets.get(k)!.es.push(e);
     }
@@ -281,7 +333,7 @@ export function buildDigest(items: TLItem[], o: DgOptions): DgResult {
     // is one line for the year, above the months
     const thin = new Map<string, Item[]>();
     for (const b of buckets.values()) {
-      if (!b.tight) continue;
+      if (!b.tight || o.story) continue; // in Story each month stands on its own
       const per = new Map<string, Item[]>();
       for (const e of b.es) if (isItem(e) && !e.mention && !isHl(e) && !isDone(e.item) && !inTrip.has(e) && !trips.has(e)) { const k = keyOf(e); per.set(k, [...(per.get(k) || []), e]); }
       for (const [k, es2] of per) if (es2.length < minRun && k.split("|")[1]) thin.set(k, [...(thin.get(k) || []), ...es2]);
@@ -318,6 +370,20 @@ export function buildDigest(items: TLItem[], o: DgOptions): DgResult {
     }
     for (const [k, b] of buckets) {
       if (!b.es.length && !extra.has(k)) continue;
+      if (o.story && /^\d{4}-\d\d$/.test(k)) {
+        const all = [...b.es, ...(extra.get(k) || []).flatMap((x) => ((x.rows[0] as DgFold).inside || []) as TLEntry[])].map((e) => ({ ...e, sub: undefined }) as TLEntry);
+        const inside = foldBucket(k, b.es, b.tight, extra.get(k));
+        const id = "ch|" + k;
+        const recentMonth = k >= addDays(o.today.slice(0, 7) + "-01", -1).slice(0, 7);
+        const open = recentMonth !== opened.has(id);
+        const folds = inside.filter((r): r is DgFold => r.type === "fold" && (r.what === "story" || r.what === "run" || r.what === "bundle"));
+        const top = folds.sort((a, c) => c.n - a.n)[0]?.title || "";
+        const items = all.filter(isItem);
+        const done = items.filter((e) => !e.mention && isDone(e.item)).length;
+        const parts = kindsOf(items.filter((e) => !(e.item.kind === "task" && isDone(e.item))));
+        rows.push({ type: "chapter", id, month: k, label: b.label + (y !== thisYear ? " " + y : ""), open, parts, done, top, entries: all, inside });
+        continue;
+      }
       // the span a heading covers, so the page can show that period's photos under it
       const span = k.startsWith("w") ? { from: k.slice(1), to: addDays(k.slice(1), 6) } : /^\d{4}-\d\d$/.test(k) ? { from: k + "-01", to: k + "-31" } : {};
       if (b.label) rows.push({ type: "month", label: b.label, ...span });
@@ -412,4 +478,39 @@ export function parseGroups(x: unknown, titles: TitleCount[], already: Record<st
     if (out.length >= 20) break;
   }
   return out;
+}
+
+/* ---------- Story recaps: one line per finished month, written once by the AI and saved (owner chose this on 2026-12-07).
+   The titles are data, sent as a list; the answer is two short strings, cleaned here, never HTML. ---------- */
+
+export interface Recap {
+  /** the main thing, 1 to 6 words, shown in bold ("Jen's 50th") */
+  lead: string;
+  /** the rest of the sentence ("in Asbury Grove over Thanksgiving; appointments with Nathan and Nick.") */
+  rest: string;
+}
+
+/** the prompt for one month on one page */
+export function recapPrompt(page: string, month: string, entries: TLEntry[], titleOf: (it: TLItem) => string = (it) => String(it.text || "")): string {
+  const lines = entries
+    .filter((e): e is Item => isItem(e))
+    .slice()
+    .sort((a, b) => a.day.localeCompare(b.day))
+    .slice(0, 80)
+    .map((e) => `${e.day ? md(e.day) : "?"} · ${e.item.kind || "task"}${e.item.kind === "task" && e.item.status === "done" ? " (done)" : ""}${e.mention ? " (mentions them)" : ""} · ${titleOf(e.item).replace(/\s+/g, " ").slice(0, 120)}`);
+  return `This is what a personal planner holds for "${page}" in ${month}: events, notes and tasks, one per line. Write the month's recap as one short sentence, the way a person would sum up the month in a diary: lead with the biggest thing, then one or two other things. Use only what the list says; do not guess feelings or details. No more than 22 words. Do not start with the month's name.
+
+Return JSON {"lead":"the biggest thing, 1 to 6 words","rest":"the rest of the sentence, continuing straight after the lead"} and nothing else.
+
+ITEMS:
+${lines.join("\n")}`;
+}
+
+/** the AI's answer as a recap, or null */
+export function parseRecap(x: unknown): Recap | null {
+  const r = x as { lead?: unknown; rest?: unknown } | null;
+  const clean = (v: unknown, n: number) => String(v ?? "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+  const lead = clean(r?.lead, 60), rest = clean(r?.rest, 200);
+  if (!lead) return null;
+  return { lead, rest };
 }
