@@ -25,6 +25,8 @@ export const ICONS: Record<string, string> = {
   place: '<path d="M8 14s4.5-4.2 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 9.8 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.6"/>',
   photo: '<rect x="2" y="3" width="12" height="10" rx="2"/><circle cx="6" cy="6.8" r="1.3"/><path d="m2.5 11.5 3.3-3 2.5 2.2 2-1.7 3.2 2.8"/>',
   person: '<circle cx="8" cy="5.5" r="2.7"/><path d="M2.8 14c.6-3 2.7-4.6 5.2-4.6s4.6 1.6 5.2 4.6"/>',
+  cake: '<path d="M3 14V9.5A1.5 1.5 0 0 1 4.5 8h7A1.5 1.5 0 0 1 13 9.5V14M2 14h12M3 11c1.2.9 2.2.9 3.3 0s2.2-.9 3.4 0 2.2.9 3.3 0M8 5.5V8M8 2.5c.8.8.8 1.8 0 2.2-.8-.4-.8-1.4 0-2.2z"/>',
+  phone: '<path d="M4 2.5h2l1 3-1.5 1a7 7 0 0 0 3.5 3.5l1-1.5 3 1v2a1.5 1.5 0 0 1-1.5 1.5A10.5 10.5 0 0 1 2.5 4 1.5 1.5 0 0 1 4 2.5z"/>',
 };
 
 /** the icon in a kind's tile: task, event, meeting, note, document, person, org */
@@ -106,4 +108,33 @@ export function reviewKey(e: { key: string; metaKey?: boolean; ctrlKey?: boolean
     default:
       return null;
   }
+}
+
+/** A person's card in the People gallery (mockup D): at most two quiet facts with icons and, when a key date is a week away or
+ *  less, one badge. Where they live first; then the next thing with them (an event to come, else an open task), else when you
+ *  last had something with them, else when they were born. */
+export type Fact = { icon: string; text: string };
+export function personFacts(o: {
+  place?: string;
+  keyDate?: { when: string; inDays: number; label?: string } | null;
+  nextEvent?: { text: string; when: string } | null;
+  openTask?: string | null;
+  last?: string | null;
+  life?: string;
+}): { facts: Fact[]; badge: Fact | null } {
+  const facts: Fact[] = [];
+  if (o.place) facts.push({ icon: "place", text: o.place });
+  if (o.nextEvent) facts.push({ icon: "kEvent", text: o.nextEvent.text + " · " + o.nextEvent.when });
+  else if (o.openTask) facts.push({ icon: "kTask", text: o.openTask });
+  else if (o.last) facts.push({ icon: "kEvent", text: "Last: " + o.last });
+  else if (o.life) facts.push({ icon: "cake", text: o.life });
+  const k = o.keyDate;
+  const badge = k && k.inDays >= 0 && k.inDays <= 7 ? { icon: "cake", text: k.when } : null;
+  return { facts: facts.slice(0, 2), badge };
+}
+/** Where a person sits in the list you came from, for ‹ › on their page: the ids before and after, and "3 of 15". */
+export function personNav(ids: string[], id: string): { prev: string | null; next: string | null; label: string } | null {
+  const i = ids.indexOf(id);
+  if (i < 0 || ids.length < 2) return null;
+  return { prev: i > 0 ? ids[i - 1] : null, next: i < ids.length - 1 ? ids[i + 1] : null, label: `${i + 1} of ${ids.length}` };
 }

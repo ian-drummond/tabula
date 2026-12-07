@@ -28,7 +28,7 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   - **List pages** (any `.ctlp` with a search row) sit on the plain window colour: the standard views as a scope bar (plain text,
     the chosen one on a grey fill, counts in grey), then a filled search field and borderless Select, Filter and View, then one
     hairline. Rows have no box: a hairline that starts where the text does (`--lead`), none under the last. People are
-    Contacts-style rows, not cards.
+    Contacts-style rows by default; View › Cards shows them as a gallery (see Visual language).
   - **Month and Year** read like Calendar: totals as one quiet line (a number, then its word in grey), plain ‹ › beside the
     month, today marked only by the accent badge on its number (no row fill or bar), a day's ▾ toggle and quick add shown on hover.
   - **Hubs** (Today, Inbox, Review, Data, Month) keep the grouped grey background; their boxes are flat (one hairline, no drop
@@ -67,6 +67,14 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
       Not on Today's blocks, which are narrow.
     - **The item panel** has a chip strip under the title (due, duration, list, reminder; or day and time; sphere, people,
       source). The read-first sections below still hold every field.
+    - **People as cards** (People › View › Cards, any screen): a gallery of centred cards, photo (88 px) first, then the name,
+      how they fit (family role, else relationship or role) and at most two facts with icons: where they live, then the next event
+      with them, else an open task, else when you last met, else born or lived years (`VZ.personFacts`). A key date in the next
+      week (birthday, anniversary) is an accent badge at the top right. Grouping still works (headings over each gallery).
+    - **A person's page** on a desktop at least 1100 wide is a profile: a 300 px column on the left with ‹ N of M › (through the
+      people list as last shown, `VZ.personNav`), a head card (large photo, name, how they fit, round Email and Call buttons,
+      Edit at the top right), the facts with labels above values, Family and Household; the photos, Suggested and timeline fill
+      the right. Narrower screens and the phone keep the single column without ‹ › or the round buttons.
   - **Controls**: pop-up menus (`select`) are white rounded rectangles with a hairline, segmented controls rounded rectangles
     (`--r1`), sheets have a `--r3` corner and a grey ×; the inspector names the kind in plain grey text. Report totals are one quiet
     line of numbers, like Month's.

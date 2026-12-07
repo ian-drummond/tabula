@@ -9,7 +9,10 @@ The one living status file. Rewrite at the end of every session that changes cod
   table) and list rules. Meeting and Call keep the transcript section; other kinds don't show it. Checked in demo mode at 1300×900
   (chip menu, edit row, Events grouped by kind) and on an emulated iPhone 13. Next in this thread: Work/Personal worked out per
   link, then a Me page (owner approved both). Not checked: older events' `etype` on real data.
-- **Built 2026-12-07, newest (owner: the app is "a lot of text, not a lot of visual distinction… more visual… cards to tap
+- **Built 2026-12-07, newest (owner: "continue with the desktop redesign"; mockups D and E):** People › View › **Cards**, a
+  gallery of photo cards with two icon facts and a key-date badge, and a person's page as a **profile** on a desktop 1100+ wide
+  (left column: ‹ N of M ›, head card with Email/Call, facts, family; right: photos, Suggested, timeline). Phone unchanged.
+- **Built 2026-12-07 (owner: the app is "a lot of text, not a lot of visual distinction… more visual… cards to tap
   through… chips and cards and clear icons that are consistent", desktop first; mockups A–F in project files `visual-desktop/`,
   then "proceed" on building F + C, then A and B):** a desktop **visual language** (`src/visual.ts`, `VZ` in `app.js`): kind tiles
   draw an icon in the kind's colour instead of an emoji (the phone keeps emoji), due and duration are icon chips (accent today, red
