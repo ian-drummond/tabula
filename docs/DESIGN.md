@@ -288,7 +288,10 @@ Added with the people, organization and sweep work. Same components, no new cont
   Not Right / Not These (for good). Photos to attach show as small thumbnails. No counts, no colour per kind. Nothing shows on a
   hidden sensitive item, or when there is nothing to suggest. Relationship suggestions stay under Family on a person's page.
 - **Source notes** (2026-12-07; `src/sourceNotes.ts`). A Day note, a long reflection across spheres or a source document shows one
-  plain token after its date ("Day note", "Source note", "Source document"); its people tokens stay as they are. Its page ends with
+  plain token after its date ("Day note", "Source note", "Source document"); its people tokens stay as they are. Under the tokens, one grey line says why it is treated differently ("Covers several parts of
+  your life, so it is kept whole as a source. Checked only against itself and the notes made from it, never against your other
+  notes.") with a **Not a Source Note** text button. Its Suggested box checks it only against its parts (add someone a part names;
+  swap a namesake no part names for the one a part means). Its page ends with
   **Made from this note** (standard rows, the notes per sphere first) and leaves out an empty Linked here. Anything made from a note
   shows a **From "title"** token and a Made from line in Details. On a person's timeline a source is a dimmed mention reading
   "Source note" with It's About Them. The item menu's **Mark as Source Note / Not a Source Note** sets it by hand, with Undo. A

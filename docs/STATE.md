@@ -2,6 +2,12 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Changed 2026-12-07, newest (owner: source notes "should still trigger mismatch flags BUT only internally… different Davids
+  based on the internal evidence of the note"; "clear in the interface… it's obvious"):** a source's Suggested box now checks its
+  people against the notes made from it only (`sourceChecks`): someone a part names but the source doesn't link (Add), and someone
+  the source links whom no part names while a part means a namesake (Swap to …, with Undo). The reading is told that one first
+  name can be two people in different parts and to decide each from its passage. A source's page has a grey line saying why it's
+  treated differently, with Not a Source Note. Checked in demo mode (two Sams) on desktop and iPhone 13. Not checked: the real AI.
 - **Built 2026-12-07, newest (owner, screenshot of a Dec 3 work-and-family note flagged "Alex usually appears in personal items":
   "treat this as a source note… with a link back to that source"; "Please switch and proceed"):** **source notes**
   (`src/sourceNotes.ts`, `isSrc`). Day notes are always sources; a long note whose made items sit in two or more spheres is one by a

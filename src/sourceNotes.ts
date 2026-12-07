@@ -120,6 +120,80 @@ export function madeFrom<T extends SrcItem>(items: T[], id: string): T[] {
   return live.sort((a, b) => Number(!!b.part) - Number(!!a.part) || String(a.date || "").localeCompare(String(b.date || "")));
 }
 
+/** one note per sphere made from a source, as the internal check reads it */
+export interface PartInfo {
+  id: string;
+  title: string;
+  people: string[];
+}
+
+/** a suggestion on the source's own page (the Suggested box's shape, src/recSuggest.ts Sug) */
+export interface SrcSug {
+  key: string;
+  source: "rule";
+  title: string;
+  why: string;
+  acts: { id: string; label: string; primary?: boolean }[];
+  no: "never";
+  ids: string[];
+}
+
+/** The check inside a source (owner, 2026-12-07: "I might be talking mostly about family… mentioning my son David… then veer over to
+ *  a thought about Veracross, mentioning David with whom I work. I'd want the note to figure out that those are different Davids
+ *  based on the internal evidence of the note, but not flag it because 'David usually appears in family notes'"). A source is checked
+ *  only against itself and its parts, never against the rest of the owner's notes:
+ *  - someone a part names but the source doesn't link: add them;
+ *  - someone the source links whom no part names, while a part names someone else with the same first name: probably that one
+ *    (the reading of each passage decided who it was from that passage's context), so offer the swap.
+ *  Two people with one first name, each in their own part, is the normal case and needs nothing. */
+export function sourceChecks(src: { id: string; people?: string[] }, parts: PartInfo[], who: (pid: string) => { name: string; first: string } | null): SrcSug[] {
+  if (!parts.length) return [];
+  const on = new Set(src.people || []), out: SrcSug[] = [];
+  const partOf = (pid: string) => parts.find((p) => p.people.includes(pid));
+  const inParts = [...new Set(parts.flatMap((p) => p.people))];
+  const swapped = new Set<string>();
+  for (const pid of src.people || []) {
+    if (partOf(pid)) continue;
+    const me = who(pid);
+    if (!me) continue;
+    const twin = inParts.find((q) => q !== pid && !on.has(q) && who(q)?.first.toLowerCase() === me.first.toLowerCase());
+    if (!twin) continue;
+    const t = who(twin)!, pt = partOf(twin)!;
+    swapped.add(twin);
+    out.push({
+      key: "sn|swap|" + src.id + "|" + pid + "|" + twin,
+      source: "rule",
+      title: `${t.name}, not ${me.name}?`,
+      why: `The “${pt.title}” part means ${t.name}; ${me.name} isn't in any part`,
+      acts: [{ id: "swap", label: "Swap to " + t.first, primary: true }],
+      no: "never",
+      ids: [pid, twin],
+    });
+  }
+  const add = inParts.filter((q) => !on.has(q) && !swapped.has(q) && who(q));
+  if (add.length) {
+    const names = add.slice(0, 4).map((q) => who(q)!.name);
+    out.push({
+      key: "sn|add|" + src.id + "|" + add.slice().sort().join(","),
+      source: "rule",
+      title: add.length === 1 ? `Add ${names[0]}?` : `Add ${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}?`,
+      why: add.length === 1 ? `Named in the “${partOf(add[0])!.title}” part` : "Named in the notes made from it",
+      acts: [{ id: "people", label: add.length === 1 ? "Add" : "Add All", primary: true }],
+      no: "never",
+      ids: add,
+    });
+  }
+  return out;
+}
+
+/** the plain-words line a source shows on its own page, so it is clear why it is treated differently */
+export function sourceExplain(it: SrcItem, ruled = false): string {
+  const k = sourceKind(it, ruled);
+  if (!k) return "";
+  const what = k === "day" ? "Day note, kept whole as a source." : k === "document" ? "Kept whole as a source document." : "Covers several parts of your life, so it is kept whole as a source.";
+  return `${what} Checked only against itself and the notes made from it, never against your other notes.`;
+}
+
 /** what the reader is asked for a journal entry or a source document: the spheres it covers, and when it covers two or more, one
  *  note per sphere. Added to the reading's guide; the text itself stays data. */
-export const SPLIT_RULE = `Also return "areas": the spheres the text really covers (where it says something of substance about that part of life, not a name in passing). When it covers two or more spheres, the text is a SOURCE: besides the events and tasks, output one note per sphere it covers ("kind":"note","part":true,"sphere": that sphere), titled for what the text says about that sphere (e.g. "Release planning and the case form", "Weekend with the kids"), whose "detail" gathers every passage about that sphere VERBATIM with Markdown structure, and whose "people" are only the people in those passages. These sphere notes may retell the text and do not count toward the note limit. When it covers one sphere, return that one in "areas" and no sphere notes.`;
+export const SPLIT_RULE = `Also return "areas": the spheres the text really covers (where it says something of substance about that part of life, not a name in passing). When it covers two or more spheres, the text is a SOURCE: besides the events and tasks, output one note per sphere it covers ("kind":"note","part":true,"sphere": that sphere), titled for what the text says about that sphere (e.g. "Release planning and the case form", "Weekend with the kids"), whose "detail" gathers every passage about that sphere VERBATIM with Markdown structure, and whose "people" are only the people in those passages. The same first name can be two different people in different parts (a son called David at home, a colleague called David at work): decide who each passage means from that passage's own context, give that person's full name, and never assume one person because the name repeats. These sphere notes may retell the text and do not count toward the note limit. When it covers one sphere, return that one in "areas" and no sphere notes.`;

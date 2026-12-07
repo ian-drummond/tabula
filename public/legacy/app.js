@@ -3895,7 +3895,10 @@ function recSugs(rec,type){
     const free=isEv?(S.imgs||[]).filter(m=>!m.parent&&!(m.links||[]).length&&m.taken).map(m=>({id:m.id,taken:String(m.taken)})):[];
     const sameDay=isEv?V().filter(e=>e.kind==="event"&&e.id!==it.id&&e.date===it.date).length:0;
     RS.ownRules({it:{id:it.id,kind:it.kind||"task",text:it.text||"",detail:it.detail||"",date:it.date||"",time:sp[0]||"",endTime:sp[1]||"",status:it.status||"open",list:it.kind==="task"?listOf(it):"",dueDay:it.kind==="task"&&it.due?tday(it):"",moved:it.kind==="task"?carriedN(it)-(it.carryAck||0):0,people:it.people||[],summary:it.summary||"",transcript:it.transcript||""},today:today(),named:ppl,photos:free,sameDayEvents:sameDay})
-      .forEach(s=>{L.push(s);R[s.key]={act:(v,txt)=>recRule(it,s,v,txt)}})}
+      .forEach(s=>{L.push(s);R[s.key]={act:(v,txt)=>recRule(it,s,v,txt)}});
+    /* a source is checked only against itself and the notes made from it (src/sourceNotes.ts sourceChecks) */
+    if(isSrc(it)){const parts=SN.madeFrom(V(),it.id).filter(i=>i.kind==="note").map(i=>({id:i.id,title:shortOf(i),people:i.people||[]}));
+      SN.sourceChecks(it,parts,pid=>{const p=S.people.find(x=>x.id===pid);return p?{name:dispName(p),first:p.first||dispName(p).split(" ")[0]}:null}).forEach(s=>{if(L.some(x=>x.key===s.key))return;L.push(s);R[s.key]={act:(v,txt)=>recRule(it,s,v,txt)}})}}
   /* every review sweep's rows about this record; a task's own loose-end rule stands in for the "Slipped" move */
   const loose=L.some(s=>s.key==="rs|loose|"+id),mm=maintRun();
   Object.keys(mm).forEach(k=>((mm[k]&&mm[k].rows)||[]).forEach(r=>{if(!r||!r.key||!(r.acts||[]).length||!(go.includes(r.go)||(type==="item"&&r.itemId===id)))return;if(loose&&r.key.startsWith("sf|"))return;if(type==="person"&&k==="rl")return;/* the person page shows those under Family */
@@ -3914,6 +3917,8 @@ async function recRule(it,s,v,txt){
     const snap=ms.map(m=>({m,place:m.place}));for(const m of ms){m.parent=it.id;delete m.place;upsertLocal("imgs",m);await save("imgs",m)}
     const th=!it.thumb;if(th){it.thumb=ms[0].id;await saveItem(it)}
     toastUndo("Attached "+ms.length+" photo"+(ms.length===1?"":"s")+".",async()=>{for(const x of snap){x.m.parent="";if(x.place)x.m.place=x.place;upsertLocal("imgs",x.m);await save("imgs",x.m)}if(th){delete it.thumb;await saveItem(it)}render()});return}
+  if(v==="swap"){const[from,to]=s.ids||[];if(!from||!to)return false;const before=(it.people||[]).slice();it.people=[...new Set(before.map(x=>x===from?to:x))];await saveItem(it);
+    toastUndo("Swapped to "+pname(to)+".",async()=>{it.people=before;await saveItem(it);render()});return}
   if(v==="write"){if(!String(txt||"").trim())return false;const before=it.detail||"";it.detail=(before?before+"\n\n":"")+txt;await saveItem(it);toastUndo("Saved to the event's notes.",async()=>{it.detail=before;await saveItem(it);render()});return}
   return false}
 /* someone taken off an item is never suggested back onto it by the "named in it" rule */
@@ -5262,7 +5267,7 @@ function docPage(x){
     <button class="tbtn ${S.pp?"on":""}" data-act="pp" aria-pressed="${!!S.pp}" title="Show every property (⌘I)">Details</button>${itemMenu(x)}</div>
    <div class="exp doc-exp" data-xid="${id}">
     <div class="doc-h">${chk}<textarea class="xtitle doc-t" data-f="text" rows="1" aria-label="Title">${esc(x.text)}</textarea></div>
-    <div class="toks">${docTokens(x)}</div>${docNote(x)}${recSugHtml(x,"item")}
+    <div class="toks">${docTokens(x)}</div>${isSrc(x)?`<p class="mute dsm srcx">${esc(SN.sourceExplain(x,true))} <button class="lnk" data-act="srcset" data-id="${id}">Not a Source Note</button></p>`:""}${docNote(x)}${recSugHtml(x,"item")}
     <div class="doc-body">${keyHero(x)}${noteEditor(x)}<div class="doc-imgs">${imagesRow(x)}</div></div>
     ${k==="event"?expHtml(x,{meetOnly:1}):""}
    </div>
