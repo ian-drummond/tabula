@@ -79,6 +79,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - A row's swipe actions are listed in `src/swipeActions.ts` (`ACTIONS`, which rows each fits, `DEFAULTS`) and run through
   `window.tabulaRows.run` in `app.js`, which clicks the row's own button or calls `rowAct` (the right-click menu's code). A new swipe
   action is added there, never as its own copy. Gestures for pages and sheets live in `src/gestures.ts`.
+- Whether an item is About a person or Just Mentions them is read only through `linkKind` in `src/about.ts` (`pLinkKind` in
+  `app.js`); the rule, the prompt and when to ask again live there, with tests. An owner's call (`by: "you"`) is never overwritten.
 - Every database change is a new file in `supabase/migrations` (see `supabase/README.md`); never edit one that has been
   applied, and never tell the owner to paste SQL into the dashboard. It reaches the live database only through the Database
   migrations workflow's `apply` run, which the owner starts.
