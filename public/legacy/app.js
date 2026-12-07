@@ -73,6 +73,8 @@ Object.assign(ICON,{clip:'<path d="M12.6 7.6 8 12.2a3.1 3.1 0 0 1-4.4-4.4l5-5a2.
 Object.assign(ICON,{pin:'<path d="M6 2.5h4l-.6 4.2 2.1 2H4.5l2.1-2z"/><path d="M8 8.7v4.8"/>',search:'<circle cx="7" cy="7" r="4.3"/><path d="m10.3 10.3 3.2 3.2"/>',chev2:'<path d="m3.5 4 4 4-4 4M8.5 4l4 4-4 4"/>',edit:'<path d="M2.5 13.5l.7-3.1L10.9 2.7a1.6 1.6 0 0 1 2.3 2.3L5.6 12.8z"/><path d="M9.6 4l2.4 2.4"/>',migrate:'<path d="M3 12.5V9.5a3 3 0 0 1 3-3h7M10 3.5l3 3-3 3"/>',clock:'<circle cx="8" cy="8.5" r="5.3"/><path d="M8 5.8v2.9l1.9 1.2"/>',tag:'<path d="M2.5 3.2v4.1l6.2 6.2a1 1 0 0 0 1.4 0l3.4-3.4a1 1 0 0 0 0-1.4L7.3 2.5H3.2a.7.7 0 0 0-.7.7z"/><circle cx="5.4" cy="5.4" r="1"/>',selbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/>',swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',lock:'<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2 4h3.5M8.5 4H14M2 8h7.5M12.5 8H14M2 12h1.5M6.5 12H14"/><circle cx="7" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
 /* the desktop's visual language: kind and field icons, where things came from, the Inbox layouts (src/visual.ts) */
 const VZ=window.tabulaVisual;Object.assign(ICON,VZ.ICONS,VZ.VIEW_SVGS);
+/* the Notes and Documents pages and the note title sweep (src/library.ts) */
+const LB=window.tabulaLibrary;
 /* types and kinds (src/kinds.ts): an event's kind is read only through KN.eventKind (or subKindOf,
    kindKey), never it.sub or it.etype, and set only through KN.setEventKind */
 const KN=window.tabulaKinds;Object.assign(ICON,KN.KIND_ICONS);
@@ -573,6 +575,7 @@ function fieldVals(it,f){
     case"event":return(it.events&&it.events.length)?it.events.map(ename):["—"];
     case"coll":{const cs=collsOfIt(it);return cs.length?cs.map(cname):["—"]}
     case"source":return[(it.src&&it.src.name)||"—"];
+    case"doctype":return[it.kind==="document"?LB.docType(it).label:"—"];
   }return["—"];
 }
 /* ---------- a list's search: filters, the words box and rules (docs/DESIGN.md › Views; src/rules.ts, tested). Rules are matched
@@ -1104,6 +1107,7 @@ function itemRow(it,o){
   return`<div class="it ${k==="task"?st:""}${S.sel===it.id?" sel":""}${sr?" selrow"+(S.tsel.ids[it.id]?" picked":""):""}" data-id="${esc(it.id)}"${!it.sensitive&&!o.noDrag&&!sr?DRAGA:""}>${sr?`<input type="checkbox" class="tsb" data-act="tsel" ${S.tsel.ids[it.id]?"checked":""} aria-label="Select this ${k==="task"?"task":k==="event"?"event":"note"}">`:lead}
    <div class="mid"><div class="ttl">${it.sensitive?`<span class="sens" title="${sensTip(it)}">${ic("lock")}</span>`:""}${it.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${c.time&&k==="event"?`<span class="tm">${esc(c.time)}</span>`:lt}<span data-act="edit">${mdTitle(it,c.t)}</span>${durPill(it)}${remPill(it)}${left}${car}${lbadge(it)}${onEv}${docChip(it)}</div>
     ${k==="document"&&it.doc&&it.doc.summary?`<div class="dt dsum" title="${esc(it.doc.summary)}">${esc(it.doc.summary)}</div>`:""}
+    ${k==="note"&&o.snip&&!full?(s=>s?`<div class="dt nsn">${esc(s)}</div>`:"")(LB.noteSnippet(it,o.snip)):""}
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
    ${keyThumb(it)}${rowCols(it)}<div class="rt">${heldDone(it)?`<button class="lnk undo-i" data-act="undone" data-id="${esc(it.id)}">Undo</button>`:""}${S.fields.due?duePill(it):""}</div>
@@ -1121,6 +1125,7 @@ function itemsView(items,key,defGroup,opts){
   const sort=S.sorts[key]||{f:"date",d:1};
   const opt=f=>{const set=new Set();items.forEach(i=>fieldVals(i,f).forEach(v=>set.add(v)));return[...set].sort()};
   let h="";
+  if(opts.lib)return libView(items,key,opts.lib,filt,q,opt,group,sort,mode);
   if(opts.tabs){const tab=S.tabs[key]||"Open";
     if(tab!=="Open")h+=quietBack("Open tasks",` data-vk="${key}"`,`data-act="tab" data-v="Open"`)+`<h2 class="quiettitle">${esc(tab)} <span class="c">${opts.counts[tab]}</span></h2>`}
   h+=`<div class="ctlp" data-vk="${key}">${opts.pre?`<div class="ctlr"><div class="ctll">Show</div><div class="ctlc">${opts.pre}</div></div>`:""}${lp?lensChips(key,applyFilters(items,key)):""}<div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="fq" placeholder="Search" value="${esc(q)}" style="width:170px">
@@ -1342,6 +1347,47 @@ function itemsBody(list,mode,group,key){
     return`<div class="tw"><table><thead><tr><th>Due / day</th><th>Type</th><th>Status</th><th>Title</th><th>Sphere</th><th>Due</th><th>Migrated</th><th>Links</th></tr></thead><tbody>${gs.map(([k,a])=>(group?`<tr><td class="bg2" colspan="8" ><b>${esc(groupLabel(k))}</b> <span class="mute">${a.length}</span></td></tr>`:"")+rows(sortItems(a,key))).join("")}</tbody></table></div>`}
   return gs.map(([k,a])=>`${group?`<div class="gt">${esc(groupLabel(k))} <span class="c">${a.length}</span></div>`:""}<div>${a.map(i=>itemRow(i,{showDate:!group||group!=="date",sphere:1})).join("")}</div>`).join("");
 }
+/* ---------- Notes and Documents (docs/DESIGN.md › Notes and Documents; src/library.ts). Each page offers only the layouts, groupings,
+   sorts and filters that mean something for it (owner, 2026-12-07: "view options make no sense"), one layout row first in View so
+   the quick view switch mirrors it. Notes: rows with a preview line, grouped by month, or cards. Documents: cards with a glimpse of
+   the saved text, rows, or a table. ---------- */
+const libOf=key=>key==="list-notes"?"notes":key==="list-documents"?"documents":"";
+function libPrep(key){const lib=libOf(key);if(!lib)return"";S.modes[key]=LB.layoutOf(lib,S.modes[key]);
+  if(S.groups[key]==null)S.groups[key]=LB.DEFAULTS[lib].group;if(!S.sorts[key])S.sorts[key]={...LB.DEFAULTS[lib].sort};return lib}
+function libView(items,key,lib,filt,q,opt,group,sort,mode){
+  const pill=([f,l])=>{const o=opt(f).filter(v=>v!=="—");if(o.length<2&&!filt[f])return"";
+    return o.length>12?`<input class="pillsel ${filt[f]?"on":""}" list="fl-${key}-${f}" data-act="filtq" data-f="${f}" placeholder="${l}…" value="${esc(filt[f]||"")}" style="width:${filt[f]?150:110}px"><datalist id="fl-${key}-${f}">${o.map(v=>`<option value="${esc(v)}"></option>`).join("")}</datalist>`
+      :`<select class="pillsel ${filt[f]?"on":""}" data-act="filt" data-f="${f}" aria-label="${l}"><option value="">${l}</option>${o.map(v=>`<option ${filt[f]===v?"selected":""}>${esc(v)}</option>`).join("")}</select>`};
+  const sel=(act,L,cur,lab)=>`<span class="mute">${lab}</span><select data-act="${act}" aria-label="${lab}">${L.map(([v,l])=>`<option value="${v}" ${cur===v?"selected":""}>${l}</option>`).join("")}</select>`;
+  const dir=sort.f==="text"?(sort.d>0?"A to Z":"Z to A"):(sort.d<0?"Newest First":"Oldest First");
+  let h=`<div class="ctlp" data-vk="${key}"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="fq" placeholder="Search" value="${esc(q)}" style="width:170px">${LB.FILTERS[lib].map(pill).join("")}</div></div>${advHtml(key,items)}<div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg" role="radiogroup" aria-label="Layout">${LB.LAYOUTS[lib].map(([v,l])=>`<button data-act="mode" data-v="${v}" role="radio" aria-checked="${mode===v}" class="${mode===v?"on":""}">${l}</button>`).join("")}</div>${mode==="table"||mode==="timeline"?"":sel("group",LB.GROUPS[lib],group,"Group")}${sel("sortf",LB.SORTS[lib],sort.f,"Sort")}<button data-act="sortdir">${dir}</button><span class="sp"></span><span class="mute" id="cnt-${key}"></span></div></div></div>`;
+  return h+`<div id="res-${key}">${photoStrip(key)}${libBody(applyFilters(items,key),mode,group,key,lib)}</div>`}
+function libBody(list,mode,group,key,lib){
+  if(!list.length)return`<p class="mute">${lib==="notes"?"No notes match.":"No documents match."}</p>`;
+  if(mode==="timeline")return tlBody(list,key);
+  if(mode==="table")return libTable(sortItems(list.slice(),key));
+  let gs=groupOf(list,group,key);
+  if((group==="month")&&(S.sorts[key]||{}).d<0)gs=gs.reverse();
+  gs=[...gs.filter(([k])=>k!=="—"),...gs.filter(([k])=>k==="—")];
+  const draw=a=>mode==="cards"?`<div class="lgrid ${lib==="notes"?"ngrid":"dgrid"}">${a.map(lib==="notes"?noteCard:docCard).join("")}</div>`
+    :`<div class="lrows">${a.map(i=>itemRow(i,{showDate:1,snip:lib==="notes"?180:0})).join("")}</div>`;
+  return gs.map(([k,a])=>`${group?`<div class="gt">${esc(k==="—"?"None":groupLabel(k))} <span class="c">${a.length}</span></div>`:""}${draw(a)}`).join("")}
+/* a card's foot: who it is about (not mentions), its sphere, its first collections */
+function libFoot(it){const ppl=(it.people||[]).filter(p=>pLinkKind(it,p)!=="mention").slice(0,4),sp=sphereOfIt(it),cs=collsOfIt(it).slice(0,2);
+  return`${ppl.length?`<span class="lppl">${ppl.map(p=>`<span data-go="person:${esc(p)}" title="${esc(pname(p))}">${avatarP(p)}</span>`).join("")}</span>`:""}${sp?`<span class="lsph"><i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>${esc(sphName(sp))}</span>`:""}${cs.map(c=>`<span class="lcol" data-go="coll:${esc(c)}">${esc(cname(c))}</span>`).join("")}`}
+const libMask=(it,cls,head)=>`<div class="lcard ${cls} lmask" data-id="${esc(it.id)}" data-act="edit" role="button" tabindex="0">${head}<b class="lct">${ic("lock")} Sensitive ${esc(kindWordOf(it).toLowerCase())}</b></div>`;
+function noteCard(it){const when=it.date?(isFuzzy(it)?dateLabel(it):shortDate(it.date)):"";
+  const head=`<div class="lch">${kindTileOf(it,"sm")}<span class="lcd">${esc(when)}</span>${isSrc(it)&&!it.dayNote?`<span class="lcx">${esc(srcKindLabel(it))}</span>`:""}</div>`;
+  if(it.sensitive)return libMask(it,"ncard",head);const sn=LB.noteSnippet(it,320),foot=libFoot(it);
+  return`<div class="lcard ncard" data-id="${esc(it.id)}" data-act="edit" role="button" tabindex="0"${DRAGA}>${keyThumb(it,"lcimg")}${head}<b class="lct">${mdTitle(it,safeTitle(it))}</b>${sn?`<p class="lcs">${esc(sn)}</p>`:""}${foot?`<div class="lcf">${foot}</div>`:""}</div>`}
+function docCard(it){const t=LB.docType(it),u=window.tabulaDocuments.docUrl(it);
+  const head=`<div class="lch"><span class="dtile k-document">${ic(t.icon)}</span><span class="lcd">${esc(t.label)}</span><span class="sp"></span>${u&&!it.sensitive?`<a class="lnk dopen" data-act="docopen" href="${esc(u)}" target="_blank" rel="noopener" title="Open the ${esc(t.label)}" aria-label="Open the ${esc(t.label)}">${ic("expand")}</a>`:""}</div>`;
+  if(it.sensitive)return libMask(it,"dcard",head);
+  const sum=(it.doc&&it.doc.summary)||LB.noteSnippet({text:it.text,detail:it.detail},200),w=LB.words(it.detail),prev=LB.noteSnippet({text:it.text,detail:it.detail},480),img=keyThumb(it,"dprimg");
+  const where=(u&&linkLabel(u))||(it.doc&&it.doc.fileName)||"",meta=[where,shortDate(it.date),w?w.toLocaleString()+" words":""].filter(Boolean).join(" · ");
+  return`<div class="lcard dcard" data-id="${esc(it.id)}" data-act="edit" role="button" tabindex="0"${DRAGA}><div class="dprev">${img||(prev?`<p><b>${esc(safeTitle(it))}</b>${esc(prev)}</p>`:`<span class="dbig">${ic(t.icon)}</span>`)}</div><div class="dcb">${head}<b class="lct">${esc(safeTitle(it))}</b>${sum?`<p class="lcs">${esc(sum)}</p>`:""}<div class="lcm">${esc(meta)}</div>${(f=>f?`<div class="lcf">${f}</div>`:"")(libFoot(it))}</div></div>`}
+function libTable(a){return`<div class="tw"><table class="ltab"><thead><tr><th>Title</th><th>Type</th><th>Where</th><th>Added</th><th>Words</th><th>Sphere</th><th>People</th></tr></thead><tbody>${a.map(i=>{const t=LB.docType(i),u=window.tabulaDocuments.docUrl(i);
+  return`<tr data-id="${esc(i.id)}"><td><span data-act="edit" style="cursor:pointer">${esc(safeTitle(i))}</span></td><td><span class="ltt">${ic(t.icon)}${esc(t.label)}</span></td><td>${u&&!i.sensitive?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(linkLabel(u))}</a>`:esc((i.doc&&i.doc.fileName)||"")}</td><td>${esc(shortDate(i.date))}</td><td>${LB.words(i.detail)||""}</td><td>${esc(sphName(sphereOfIt(i)||""))}</td><td>${esc((i.people||[]).slice(0,3).map(pname).join(", "))}</td></tr>`}).join("")}</tbody></table></div>`}
 /* ---------- lists (task pages) ---------- */
 const LISTS={
  tasks:{title:"All tasks",sub:"Every task. A migrated task lives only on its latest day.",base:i=>i.kind==="task",tabs:1,group:""},
@@ -1381,6 +1427,7 @@ function pageList(k){
   const sub=typeof L.sub==="function"?L.sub():L.sub;
   const tq=k==="notes"||k==="documents"||k==="all"?"":[["today","Due today"],["week","This week"],["next","Next week"],["prio","Priorities"],["overdue","Overdue"],["lnext","Next actions"],["lwait","Waiting for"],["lsome","Someday"],["tasks","All tasks"]].map(([v,l])=>{const n=V().filter(LISTS[v].base).filter(i=>v==="tasks"?isOpen(i):true).length;return`<a href="#list:${v}" class="${k===v?"on":""}">${l} <span class="mute">${n}</span></a>`}).join("");
   if(tq)opts.pre=`<div class="seg">${tq}</div>`;
+  {const lib=libPrep(key);if(lib)opts.lib=lib}
   return`<p class="mute lsub" style="margin:0 0 4px">${esc(sub)} · ${items.length} item${items.length===1?"":"s"}</p>`+quickBar()+(tselOn()?tselBar(key):"")+itemsView(items,key,L.group||"",opts)+tail;
 }
 /* ---------- quick add ---------- */
@@ -2793,6 +2840,37 @@ function otFind(){
   const rows=V().filter(i=>KW[i.kind]&&!i.sensitive&&TT.needsTitle(i.text)&&!mIgn("ot|"+i.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,500).map(i=>({key:"ot|"+i.id,go:"item:"+i.id,dl:"Leave it",title:"“"+String(i.text).slice(0,90)+(String(i.text).length>90?"…":"")+"”",sub:KW[i.kind]+" · "+shortDate(i.date)+" · the whole text is in the title. Proposal: move it into the "+(i.kind==="note"?"note":"description")+" and give it a short title.",acts:[{id:"retitle",label:"Move into Body, Add Short Title",cls:"pri",run:()=>retitleNote(i)}]}));
   return{rows};
 }
+/* The note title sweep (owner, 2026-12-07: "Notes don't seem to have titles… go ahead and sweep them all and break out titles";
+   src/library.ts). Once the data has loaded, every note whose title is its whole text (or empty, or only "Note") gets a short title
+   from its first sentence or words; its full text stays in the body, and what it was is kept on the note (`retitled`) for Undo. The
+   AI then names them better, a dozen notes per call, in the background. Never touched: a title the owner typed (`titleBy: "you"`),
+   a Day note; a sensitive note is never sent to the AI. The … menu on Notes has Undo Note Titles. */
+const tsw={ran:0,ai:0,asked:0,seen:new Set()};
+async function titleSweep(){if(tsw.ran||!S.ready||!S.items.length)return;tsw.ran=1;
+  const did=[];for(const it of S.items.filter(vis)){const r=LB.sweepTitle(it);if(!r)continue;it.text=r.text;it.detail=r.detail;it.retitled=r.retitled;it.updated=Date.now();upsertLocal("items",it);did.push(it)}
+  if(did.length){await saveItemsBatch(did);bgRender();toastUndo("Gave "+did.length+" note"+(did.length===1?"":"s")+" a short title. Each note keeps its full text.",()=>undoTitles(did.map(i=>i.id)))}
+  titleAi()}
+async function titleAi(){if(tsw.ai||!S.sample||!S.sample.json)return;tsw.ai=1;
+  try{while(tsw.asked<30){const L=S.items.filter(i=>vis(i)&&!tsw.seen.has(i.id)&&LB.wantsAiTitle(i)).slice(0,12);if(!L.length)break;tsw.asked++;L.forEach(i=>tsw.seen.add(i.id));
+    let r=null;try{r=await S.sample.json(LB.titlesPrompt(L.map(i=>({id:i.id,text:String(i.detail||i.text||"")}))),{modelTier:"quick"})}catch(e){break/* quota or network: asked again next session */}
+    const m=LB.parseTitles(r,L.map(i=>i.id)),ch=[];
+    for(const i of L){const t=m.get(i.id),cur=t&&itemById(i.id);if(!cur)continue;
+      if(cur.retitled){const x=LB.aiRetitle(cur,t);if(!x)continue;cur.text=x.text;cur.retitled=x.retitled}
+      else{const x=LB.sweepTitle(cur,t);if(!x)continue;cur.text=x.text;cur.detail=x.detail;cur.retitled=x.retitled}
+      cur.updated=Date.now();upsertLocal("items",cur);ch.push(cur)}
+    if(ch.length){await saveItemsBatch(ch);bgRender()}}}
+  finally{tsw.ai=0}}
+/* Undo: the old titles back (and the bodies as they were, keeping anything written since). A title the owner changed since stays.
+   An undone note is marked as the owner's choice (`titleBy: "you"`), so the sweep leaves it alone from then on. */
+async function undoTitles(ids){const want=ids?new Set(ids):null,ch=[];let kept=0;
+  for(const it of S.items){if(!it.retitled||(want&&!want.has(it.id)))continue;const u=LB.undoTitle(it);if(!u){kept++;continue}
+    it.text=u.text;it.detail=u.detail;delete it.retitled;it.titleBy="you";it.updated=Date.now();upsertLocal("items",it);ch.push(it)}
+  await saveItemsBatch(ch);render();toast("Put back "+ch.length+" note title"+(ch.length===1?"":"s")+(kept?". "+kept+" you retitled since stay as they are.":"."),6000)}
+const sweptN=()=>S.items.filter(i=>i.retitled&&vis(i)).length;
+function openUndoTitles(){const n=sweptN();
+  openModal(`<h3>Undo Note Titles</h3><p class="mute">${n} note${n===1?" was":"s were"} given a short title by the title sweep. Put back what ${n===1?"it":"they"} had before? Each note's text stays as it is, and a title you changed since is kept.</p><div class="row"><button class="pri" id="tsu_ok">Put Back</button><button id="tsu_c">Cancel</button></div>`);
+  g("tsu_c").onclick=closeModal;g("tsu_ok").onclick=()=>{closeModal();undoTitles()}}
+{const t=setInterval(()=>{if(S.ready&&S.items.length){clearInterval(t);titleSweep()}},4000)}
 function imFind(){
   const rows=S.imgs.filter(m=>!m.desc&&!/profile photo/i.test(m.src||"")&&!mIgn("im|"+m.id)).sort((a,b)=>(b.created||0)-(a.created||0)).slice(0,500).map(m=>({key:"im|"+m.id,img:imgSrc(m),input:"Describe it",dl:"No description needed",title:m.name||m.src||"Image",sub:"Added "+(m.at?String(m.at).slice(0,10):"")+" · no description"+((m.people||[]).length?"":" or people tagged"),acts:[{id:"desc",label:"Save description",cls:"pri",run:async v=>{if(!String(v).trim()){toast("Type a short description first");return false}m.desc=String(v).trim();upsertLocal("imgs",m);await save("imgs",m)}}]}));
   return{rows};
@@ -5496,7 +5574,7 @@ function paintTop0(){
     +`<hr class="dsk">`+[["n","Narrow page"],["m","Medium page"],["w","Wide page"]].map(([v,l])=>mi("pw",l,pw===v,` data-v="${v}" class="dsk"`)).join("")
     +`<hr>`+mi("density","Compact rows",dc,` data-v="toggle"`)
     +(S.view==="daily"?`<hr>`+mi("setup","Review Today",null,` data-d="${S.date}"`)+mi("morning","Start the Day")+mi("evening","Close the Day"):"")
-    +`<hr>`+(S.view==="org"?mi("orggroup","Add a Group of People…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(S.view==="coll"?mi("cmergewith","Merge With…"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+(S.view==="list"&&S.arg==="documents"?mi("docfile","Add Document From File…"):"")+(["list","tag","coll","person","events"].includes(S.view)&&!edOn()?mi("exportview","Export This View…"):"")+(()=>{const pt=pinTarget();return pt?mi("pin",pinOf(pt.k,pt.id)?"Unpin from Sidebar":"Pin to Sidebar",null,` data-k="${esc(pt.k)}" data-id="${esc(pt.id)}"`):""})()+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
+    +`<hr>`+(S.view==="org"?mi("orggroup","Add a Group of People…")+mi("orgign","Don't Track"):"")+(S.view==="person"?mi("mergeinto","Merge Into…")+mi("selfme","This Is Me",!!(S.people.find(p=>p.id===S.arg)||{}).isSelf):"")+(S.view==="coll"?mi("cmergewith","Merge With…"):"")+(["person","org","event","coll"].includes(S.view)?mi("findmore","Find More About This…"):"")+(S.view==="daily"?mi("backfill","Add or Import Info…"):"")+(S.view==="list"&&S.arg==="documents"?mi("docfile","Add Document From File…"):"")+(S.view==="list"&&S.arg==="notes"&&sweptN()?mi("titleundo","Undo Note Titles…"):"")+(["list","tag","coll","person","events"].includes(S.view)&&!edOn()?mi("exportview","Export This View…"):"")+(()=>{const pt=pinTarget();return pt?mi("pin",pinOf(pt.k,pt.id)?"Unpin from Sidebar":"Pin to Sidebar",null,` data-k="${esc(pt.k)}" data-id="${esc(pt.id)}"`):""})()+mi("exportmd","Export…")+(["person","coll"].includes(S.view)?`<hr>`+mi("entarch","Archive…",null,' class="red"'):"")+`</div>`;
   paintBnav();
 }
 /* a redraw caused by a background update (live sync, saves from sweeps) must never replace the page under a finger or an open
@@ -5646,6 +5724,8 @@ document.addEventListener("change",e=>{
     if(f==="remindAt"){const at=RMD()&&RMD().fromLocalInput(v);if(at)it.remindAt=at;else if(!v)delete it.remindAt;else return;saveItem(it);return}
     if(f==="loggedAt"){it.loggedAt=v?v+":00":null;if(v)it.logged=v.slice(0,10);saveItem(it);return}
     if(f==="summary")it.summaryAuto=false;
+    /* a title the owner typed is theirs: the title sweep (src/library.ts) never touches it again */
+    if(f==="text"&&v.trim()&&v.trim()!==String(it.text||"").trim())it.titleBy="you";
     it[f]=(f==="due"||f==="recur"||f==="end")?(v||null):f==="text"?(v.trim()||it.text):v;Promise.resolve(saveItem(it)).then(()=>{if(f==="detail"||f==="text")return autoTag(it)})}return}
   if(t.dataset.act==="filtq"){const key=t.closest("[data-vk]").dataset.vk,v=t.value.trim();const opts=[...new Set(S.base[key].flatMap(i=>fieldVals(i,t.dataset.f)))];const hit=!v?"":(opts.find(o=>o.toLowerCase()===v.toLowerCase())||opts.find(o=>o.toLowerCase().includes(v.toLowerCase()))||"");(S.filt[key]=S.filt[key]||{})[t.dataset.f]=hit;paintContent();return}
   if(t.dataset.act==="imf"){S.imf=S.imf||{};S.imf[t.dataset.k]=t.value;paintContent();return}
@@ -5995,6 +6075,7 @@ document.addEventListener("click",async e=>{
     case"findmore":findMore(S.view,S.arg);break;
     case"backfill":openBackfill(S.date);break;
     case"docfile":pickDocumentFiles();break;
+    case"titleundo":openUndoTitles();break;
     case"docsum":{const d=itemById(el.dataset.id);if(!d||d.kind!=="document")break;const was=JSON.stringify({t:d.text,doc:d.doc});toast("Reading it…",20000);
       const r=await aiDocument(d);
       if(!r.summarized&&!r.titled){toast(r.why||"Nothing to add.",5000);break}

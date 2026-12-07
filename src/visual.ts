@@ -27,6 +27,13 @@ export const ICONS: Record<string, string> = {
   person: '<circle cx="8" cy="5.5" r="2.7"/><path d="M2.8 14c.6-3 2.7-4.6 5.2-4.6s4.6 1.6 5.2 4.6"/>',
   cake: '<path d="M3 14V9.5A1.5 1.5 0 0 1 4.5 8h7A1.5 1.5 0 0 1 13 9.5V14M2 14h12M3 11c1.2.9 2.2.9 3.3 0s2.2-.9 3.4 0 2.2.9 3.3 0M8 5.5V8M8 2.5c.8.8.8 1.8 0 2.2-.8-.4-.8-1.4 0-2.2z"/>',
   phone: '<path d="M4 2.5h2l1 3-1.5 1a7 7 0 0 0 3.5 3.5l1-1.5 3 1v2a1.5 1.5 0 0 1-1.5 1.5A10.5 10.5 0 0 1 2.5 4 1.5 1.5 0 0 1 4 2.5z"/>',
+  /* document types (src/library.ts docType): a page with its corner turned, and what is on it */
+  fDoc: '<path d="M4 1.8h5.3L12 4.5v9.7H4z"/><path d="M9.3 1.8v2.7H12M6 7.5h4M6 9.7h4M6 11.9h2.6"/>',
+  fSheet: '<path d="M4 1.8h5.3L12 4.5v9.7H4z"/><path d="M9.3 1.8v2.7H12M5.8 7h4.4v5.2H5.8zM5.8 9.6h4.4M8 7v5.2"/>',
+  fSlides: '<path d="M4 1.8h5.3L12 4.5v9.7H4z"/><path d="M9.3 1.8v2.7H12"/><rect x="5.6" y="7.2" width="4.8" height="3.6" rx=".6"/>',
+  fPdf: '<path d="M4 1.8h5.3L12 4.5v9.7H4z"/><path d="M9.3 1.8v2.7H12M5.7 12c1.3-.6 3.2-3.6 2.6-5.1-.5-1.2-1.6.4-.4 2.1.9 1.3 2.4 2 2.6 1.3.2-.8-2.2-.6-4.8 1.7z"/>',
+  fWeb: '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.8 1.8 2.6 3.8 2.6 6S9.8 12.2 8 14M8 2C6.2 3.8 5.4 5.8 5.4 8s.8 4.2 2.6 6"/>',
+  fFile: '<path d="M4 1.8h5.3L12 4.5v9.7H4z"/><path d="M9.3 1.8v2.7H12"/>',
 };
 
 /** the icon in a kind's tile: task, event, meeting, note, document, person, org */
