@@ -3647,7 +3647,8 @@ document.addEventListener("change",async e=>{const t=e.target;if(!t||!t.classLis
 const tieSays=(t,viewer)=>tfirst(TI.other(t,viewer))+" is "+tfirst(viewer)+"’s "+TI.roleOf(t,viewer,today()).toLowerCase();
 function tieSugTitle(s){const A=tnm(s.a),B=tnm(s.b);
   if(s.kind==="tie")return s.type==="parent"?A+" is probably "+tfirst(s.b)+"’s parent":s.type==="sibling"?A+" and "+B+": siblings?":s.type==="spouse"?A+" and "+B+": married?":A+" and "+B+": family?";
-  if(s.kind==="home")return A+(s.place?" probably lives in "+s.place+" too":" probably lives with "+tfirst(s.b));
+  if(s.kind==="homeMe")return"Your household: "+["you",...(s.members||[]).map(tfirst)].join(", ").replace(/, ([^,]*)$/," and $1");
+  if(s.kind==="home")return(pAny(s.b)||{}).isSelf?A+" probably lives with you":A+(s.place?" probably lives in "+s.place+" too":" probably lives with "+tfirst(s.b));
   if(s.kind==="moveOut")return A+" and "+B+" still share a household";
   const alive=[s.a,s.b].find(id=>!(pAny(id)||{}).died)||s.a;
   return s.endWhy==="widowed"?tnm(alive)+" was widowed"+(s.end?" in "+fmtOD(s.end):""):A+" and "+B+": ended"+(s.end?" in "+fmtOD(s.end):"")}
@@ -3656,16 +3657,22 @@ const tieSugWhy=s=>(s.why.charAt(0).toUpperCase()+s.why.slice(1))+(s.kind==="mov
 function tieSugActs(s){
   if(s.kind==="tie"&&s.type)return[["Add",s.type,1],["Other…","other"]];
   if(s.kind==="tie")return[["Spouses","spouse",1],["Siblings","sibling"],["Other…","other"]];
-  if(s.kind==="home"){const h=s.household&&hhAll().find(x=>x.id===s.household);return[[h?"Add to "+(h.members.length>1?hhName(h):tfirst(s.b)+"’s Household"):"Make One Household","home",1]]}
+  if(s.kind==="home"){const h=s.household&&hhAll().find(x=>x.id===s.household);return[[h?"Add to "+(h.members.length>1?hhName(h):(pAny(s.b)||{}).isSelf?"Your Household":tfirst(s.b)+"’s Household"):"Make One Household","home",1]]}
+  if(s.kind==="homeMe")return[["Make Your Household","home",1],["Choose…","pick"]];
   if(s.kind==="moveOut")return[[tfirst(s.a)+" Moved Out","a"],[tfirst(s.b)+" Moved Out","b"]];
   return[["Add","end",1]]}
 const tieSugNo=s=>s.kind==="tie"&&!s.type?"Not Related":s.kind==="moveOut"?"Both Still There":"Not Right";
 async function applyTieSug(s,v){
   if(v==="other"){closeModal();openTieSheet(s.a,null,{other:s.b});return false}
+  if(v==="pick"){closeModal();openHhStart(s.a);return false}
+  /* who moved out: then where they live now, and which children go with them */
+  if(s.kind==="moveOut"){closeModal();openMoveOut(v==="b"?s.b:s.a);return false}
   const snap=relSnap();let msg="";
+  if(s.kind==="homeMe"){const ids=[s.a,...(s.members||[])];let h=s.household&&hhAll().find(x=>x.id===s.household);
+    if(h){for(const id of ids)await hhJoin(id,h.id)}else h=await hhStart(ids,s.place);
+    msg="Your household: "+["you",...(s.members||[]).map(tfirst)].join(", ").replace(/, ([^,]*)$/," and $1")+(h.place?" in "+h.place:"")+"."}
   if(s.kind==="tie"){const t=await applyResolved({op:"add",tie:{a:s.a,b:s.b,type:v||s.type}},{type:"rule"});msg=tieSays(t,s.a)+"."}
   else if(s.kind==="home"){if(s.household)await hhJoin(s.a,s.household);else await hhStart([s.b,s.a],s.place);msg=tfirst(s.a)+" now lives with "+tfirst(s.b)+(s.place?" in "+s.place:"")+"."}
-  else if(s.kind==="moveOut"){const who=v==="b"?s.b:s.a;await hhLeave(who);msg=tfirst(who)+" moved out. Add where they live now with Edit on their page."}
   else if(s.kind==="end"){await applyResolved({op:"end",id:s.tieId,end:s.end,endWhy:s.endWhy});msg="Marked as "+(s.endWhy||"ended")+"."}
   toastUndo(msg,()=>relRestore(snap));render();return true}
 /* ---------- the Suggested box on a task, event, note, document or person (src/recSuggest.ts) ----------
@@ -3752,10 +3759,63 @@ function personFamily(x){
   if(!rows.length&&!sg.length)return"";
   return`<div class="panel tiep"><h2>Family and relationships</h2>${rows.length?`<div class="pf">${rows.map(([r,L])=>`<span class="mute">${esc(r)}</span><span class="tiel">${L.map(who).join("")}</span>`).join("")}</div>`:""}
   ${sg.length?`<div class="tiesg">${sg.map(s=>`<div class="tiesr"><span class="mute dsm">Suggested</span><span class="tiest">${esc(tieSugTitle(s))}<span class="mute dsm"> · ${esc(tieSugWhy(s))}</span></span><span class="tiesa">${tieSugActs(s).map(([l,v])=>`<button data-act="tiesug" data-k="${esc(s.key)}" data-v="${esc(v)}">${esc(l)}</button>`).join("")}<button class="lnk" data-act="tiesug" data-k="${esc(s.key)}" data-v="no">${esc(tieSugNo(s))}</button></span></div>`).join("")}</div>`:""}</div>`}
-/* where they live: their household's town (and who else is in it), else their own */
+/* where they live: their household's town and address (the Household panel lists who else is in it), else their own */
 function personHome(x){const h=hhOfP(x.id),pl=placeOfP(x);if(!h)return pl?esc(pl):"";
-  const others=h.members.filter(id=>id!==x.id&&S.people.some(p=>p.id===id));
-  return[pl?esc(pl)+(h.address?` <span class="mute dsm">${esc(h.address)}</span>`:""):"",others.length?`<span class="mute">${esc(hhName(h))}, with ${others.map(id=>`<a href="#person:${esc(id)}">${esc(tfirst(id))}</a>`).join(", ")}</span>`:""].filter(Boolean).join(" · ")}
+  return pl?esc(pl)+(h.address?` <span class="mute dsm">${esc(h.address)}</span>`:""):""}
+/* ---------- households: start one, move out, add someone (owner, 2026-12-07) ----------
+   A person is in at most one household. Starting one lists who probably lives there (TI.householdCandidates) with the likely
+   ones ticked; moving out asks where they live now and which children go too. Each step has Undo. */
+const hhMinor=id=>{const p=pAny(id);if(!p||p.died)return false;const a=TI.ageOf(p.born,today());return a===null||a<18};
+async function hhPerson(nm){nm=String(nm||"").trim();if(!nm)return null;const v=nm.toLowerCase();
+  let p=S.people.find(x=>!x.ignored&&(dispName(x).toLowerCase()===v||String(x.name||"").toLowerCase()===v));
+  if(!p){const sp=splitName(nm);p={id:slug(nm)+"-"+Math.random().toString(36).slice(2,5),name:nm,first:sp.first,last:sp.last,area:"Unsorted",areaGuess:true,created:Date.now()};upsertLocal("people",p);await save("people",p)}
+  return p}
+const hhPeopleDl=(id,not)=>`<datalist id="${id}">${S.people.filter(p=>!p.ignored&&p.kind!=="group"&&!(not||[]).includes(p.id)).map(p=>`<option value="${esc(dispName(p))}"></option>`).join("")}</datalist>`;
+function openHhStart(pid,done){const x=pAny(pid);if(!x)return;
+  const C=TI.householdCandidates(pid,{people:S.people,ties:tiesAll(),households:hhAll(),today:today()}),who=x.isSelf?"you":dispFirst(x);
+  openModal(`<h3>Start a Household</h3><div class="f">${C.map(c=>`<label><input type="checkbox" data-hm="${esc(c.id)}" ${c.on?"checked":""}><span>${esc(tnm(c.id))} <span class="mute dsm">${esc(c.why)}</span></span></label>`).join("")}
+  <label for="hs_add">${C.length?"Someone else":"Who lives with "+esc(who)}</label><input id="hs_add" list="hs_dl" data-add="person" placeholder="Name">${hhPeopleDl("hs_dl",[pid,...C.map(c=>c.id)])}
+  <label for="hs_pl">Lives in</label><input id="hs_pl" value="${esc(placeOfP(x))}" placeholder="City or area">
+  <label for="hs_ad">Address</label><input id="hs_ad" value="${esc((hhOfP(pid)||x).address||"")}" placeholder="Street and number"></div>
+  <p class="mute">${C.length?"Ticked: who probably lives with "+esc(who)+". ":""}Everyone in a household shares its town and address.</p>
+  <div class="row"><button class="pri" id="hs_ok">Save</button><button id="hs_c">Cancel</button></div>`);
+  g("hs_c").onclick=closeModal;
+  g("hs_ok").onclick=async()=>{const snap=relSnap(),ids=[pid,...[...document.querySelectorAll("#mbox [data-hm]")].filter(c=>c.checked).map(c=>c.dataset.hm)];
+    const extra=await hhPerson(g("hs_add").value);if(extra&&!ids.includes(extra.id))ids.push(extra.id);
+    const h=await hhStart(ids,g("hs_pl").value.trim()),ad=g("hs_ad").value.trim();if(ad){h.address=ad;await hhSave(h)}
+    closeModal();toastUndo(hhName(h)+(ids.length>1?": "+ids.map(id=>pAny(id)&&pAny(id).isSelf?"you":tfirst(id)).join(", ").replace(/, ([^,]*)$/," and $1"):"")+(h.place?" in "+h.place:"")+".",()=>relRestore(snap));
+    if(done)done(h);else render()}}
+function openMoveOut(pid){const x=pAny(pid),h=hhOfP(pid);if(!x||!h)return;
+  /* everyone else in the household can go too (children first): after a divorce, this is where the kids live */
+  const kids=h.members.filter(id=>id!==pid&&S.people.some(p=>p.id===id)).sort((a,b)=>hhMinor(b)-hhMinor(a)),nm=x.isSelf?"You":dispFirst(x);
+  openModal(`<h3>Move Out</h3><p class="mute">${esc(nm)} ${x.isSelf?"leave":"leaves"} ${esc(hhName(h))}.</p><div class="f">
+  <label for="mo_w">Lives with now</label><input id="mo_w" list="mo_dl" data-add="person" placeholder="Nobody, or a name">${hhPeopleDl("mo_dl",h.members)}
+  <label for="mo_pl">Lives in now</label><input id="mo_pl" placeholder="City or area">
+  <label for="mo_ad">Address</label><input id="mo_ad" placeholder="Street and number">
+  ${kids.map(id=>`<label><input type="checkbox" data-mk="${esc(id)}"><span>${esc((pAny(id)||{}).isSelf?"You move":tfirst(id)+" moves")} too</span></label>`).join("")}</div>
+  ${kids.length?`<p class="mute">Anyone ticked moves with ${esc(x.isSelf?"you":dispFirst(x))}.</p>`:""}
+  <div class="row"><button class="pri" id="mo_ok">Move Out</button><button id="mo_c">Cancel</button></div>`);
+  g("mo_c").onclick=closeModal;
+  g("mo_ok").onclick=async()=>{const snap=relSnap(),was={place:x.place,address:x.address},pl=g("mo_pl").value.trim(),ad=g("mo_ad").value.trim();
+    const go=[...document.querySelectorAll("#mbox [data-mk]")].filter(c=>c.checked).map(c=>c.dataset.mk);
+    const w=await hhPerson(g("mo_w").value);
+    for(const id of[pid,...go])await hhLeave(id);
+    if(w){let n=hhOfP(w.id);if(n){for(const id of[pid,...go])await hhJoin(id,n.id)}else n=await hhStart([w.id,pid,...go],pl||placeOfP(w));
+      if(pl&&!n.place)n.place=pl;if(ad)n.address=ad;if(pl||ad)await hhSave(n)}
+    else if(go.length){const n=await hhStart([pid,...go],pl);if(ad){n.address=ad;await hhSave(n)}}
+    else if(pl||ad){if(pl)x.place=pl;if(ad)x.address=ad;upsertLocal("people",x);await save("people",x)}
+    closeModal();toastUndo(nm+" moved out"+(go.length?" with "+go.map(tfirst).join(" and "):"")+(w?", to live with "+dispFirst(w):"")+(pl?", to "+pl:"")+".",async()=>{x.place=was.place;x.address=was.address;["place","address"].forEach(k=>{if(!x[k])delete x[k]});upsertLocal("people",x);await save("people",x);await relRestore(snap)});
+    render()}}
+/* the person page: who lives with them, with Move Out and Add; for the owner and immediate family with no household, a way to start one */
+function personHousehold(x){const h=hhOfP(x.id);
+  if(!h){if(!(x.isSelf||TI.familyTiers(S.people,tiesAll(),today()).get(x.id)==="immediate"))return"";
+    return`<div class="panel hhp"><div class="row"><span class="mute">${x.isSelf?"You’re":esc(dispFirst(x))+" is"} not in a household yet.</span><span class="sp"></span><button data-act="hhstart" data-id="${esc(x.id)}">Start a Household…</button></div></div>`}
+  const ms=h.members.filter(id=>S.people.some(p=>p.id===id)),me=id=>(pAny(id)||{}).isSelf;
+  return`<div class="panel hhp"><h2>${esc(hhName(h))}${h.place?` <span class="mute dsm">${esc([h.place,h.address].filter(Boolean).join(" · "))}</span>`:""}<span class="sp"></span><button class="lnk" data-act="hhmove" data-p="${esc(x.id)}">Move Out…</button></h2>
+  <div class="tiel">${ms.map(id=>`<span class="tiech"><span class="ch" data-go="person:${esc(id)}" style="cursor:pointer">${avatarP(id)}${esc(me(id)?"You":tnm(id))}</span>${id!==x.id?`<button class="tbi hhx" data-act="hhmove" data-p="${esc(id)}" title="Move ${esc(me(id)?"yourself":tfirst(id))} out" aria-label="Move ${esc(me(id)?"yourself":tfirst(id))} out">${ic("close")}</button>`:""}</span>`).join("")}
+  <input class="hhadd" data-h="${esc(h.id)}" list="hhadd_dl" data-add="person" placeholder="Add someone…" aria-label="Add someone to this household">${hhPeopleDl("hhadd_dl",ms)}</div></div>`}
+document.addEventListener("change",async e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains("hhadd"))return;const p=await hhPerson(t.value);if(!p)return;t.value="";
+  const snap=relSnap(),h=hhAll().find(z=>z.id===t.dataset.h);if(!h)return;await hhJoin(p.id,h.id);toastUndo(dispFirst(p)+" now lives with "+hhName(h)+".",()=>relRestore(snap));render()});
 /* Add or change one relationship: a short sheet, from the person page's edit mode or a suggestion's Other… */
 /* "Current status" of a couple: Married (or Together for partners) until it ends; then divorced, separated, widowed, ended */
 const tieStatusOpts=(role,v)=>`<option value="">${role==="Partner"?"Together":"Married"}</option>`+TI.END_WHY.map(([k,l])=>`<option value="${k}" ${v===k?"selected":""}>${l}</option>`).join("");
@@ -4446,7 +4506,7 @@ function personList(){
 function personHead(x){
   const fl=[["How I know them",x.context],["Type",ptList(x).join(", ")],["Relationship",relList(x).join(", ")],["Family",{immediate:"Immediate family",extended:"Extended family"}[TI.familyTiers(S.people,tiesAll(),today()).get(x.id)]||""],[x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,"")],["Key dates",(x.dates||[]).filter(r=>KD.isKeyOD(r.date)).map(r=>`<div>${esc(r.label||"Key date")} <span class="mute">${esc(KD.fmtKey(r.date))}</span></div>`).join("")],["Biography",x.bio&&x.bio.length>280&&!(S.bioOpen||{})[x.id]?x.bio.slice(0,260).replace(/\s+\S*$/,"")+"…":x.bio],["Organizations",orgHist(x)],["Lives in",personHome(x)],["Address",hhOfP(x.id)?"":x.address],["Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:""],["Phone",x.phone]];
   return`<div class="row" style="align-items:center"><span data-act="cropphoto" data-id="${esc(x.id)}" title="Click to crop or zoom" style="cursor:pointer">${pav(x,1)}</span><div style="flex:1"><b class="t-head" >${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div></div><button data-act="editent">Edit</button></div>${recSugHtml(x,"person")}
-  <div class="panel"><div class="pf">${fl.filter(f=>f[1]).map(([l,v])=>`<span class="mute">${l}</span><span${l==="Biography"?' class="pbio"':""}>${l==="Email"||l==="Organizations"||l==="Lives in"||l==="Key dates"?v:esc(v)}${l==="Biography"&&x.bio.length>280?` <button class="lnk" data-act="biomore" data-id="${esc(x.id)}">${(S.bioOpen||{})[x.id]?"Less":"More"}</button>`:""}</span>`).join("")}${(x.links||[]).length?`<span class="mute">Links</span><span>${x.links.map(l=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(linkLabel(l))}</a>`).join(" · ")}</span>`:""}${(x.akas||[]).length?`<span class="mute">Also appears as</span><span>${esc(x.akas.join(", "))}</span>`:""}<span class="mute">Tags</span><span>${personTagsRow(x)}</span></div></div>`+personFamily(x);
+  <div class="panel"><div class="pf">${fl.filter(f=>f[1]).map(([l,v])=>`<span class="mute">${l}</span><span${l==="Biography"?' class="pbio"':""}>${l==="Email"||l==="Organizations"||l==="Lives in"||l==="Key dates"?v:esc(v)}${l==="Biography"&&x.bio.length>280?` <button class="lnk" data-act="biomore" data-id="${esc(x.id)}">${(S.bioOpen||{})[x.id]?"Less":"More"}</button>`:""}</span>`).join("")}${(x.links||[]).length?`<span class="mute">Links</span><span>${x.links.map(l=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(linkLabel(l))}</a>`).join(" · ")}</span>`:""}${(x.akas||[]).length?`<span class="mute">Also appears as</span><span>${esc(x.akas.join(", "))}</span>`:""}<span class="mute">Tags</span><span>${personTagsRow(x)}</span></div></div>`+personFamily(x)+personHousehold(x);
 }
 function pageEntity(kind){
   if(kind==='event')return pageEvent();
@@ -5524,6 +5584,9 @@ document.addEventListener("click",async e=>{
     case"edkdadd":edSync();(S.ed.d.dates=S.ed.d.dates||[]).push({id:"",label:"",date:""});paintContent();{const r=[...document.querySelectorAll("#edform .edkd")].pop();if(r)r.querySelector("input").focus()}break;
     case"edkdrm":edSync();S.ed.d.dates.splice(+el.dataset.i,1);paintContent();break;
     case"tiesug":await tieSugById(el.dataset.k,el.dataset.v);break;
+    case"hhstart":openHhStart(el.dataset.id);break;
+    case"hhmove":openMoveOut(el.dataset.p);break;
+    case"edhhstart":{edSync();const d=S.ed&&S.ed.d;if(!d)break;openHhStart(S.ed.id,h=>{const sel=g("ed_hh");if(sel&&![...sel.options].some(o=>o.value===h.id))sel.add(new Option(hhName(h),h.id));if(sel)sel.value=h.id;d.hh=h.id;d.place=h.place||"";d.address=h.address||"";if(g("ed_place"))g("ed_place").value=d.place;if(g("ed_address"))g("ed_address").value=d.address;paintContent()});break}
     case"rsug":await recSugDo(el.dataset.k,el.dataset.v,el);break;
     case"rsgmore":S.rsAll=S.rsAll||{};S.rsAll[el.dataset.id]=!S.rsAll[el.dataset.id];render();break;
     case"odp":odToggle(el.closest(".odp"));break;
@@ -5921,9 +5984,10 @@ function edForm(x){edSync();const{kind,d,open}=S.ed;
     h+=sec("Key Dates",`<div class="edhint">Birthdays come from Born and wedding anniversaries from a spouse's Married date. Add any other day to remember here; upcoming ones show on Today.</div>${(d.dates||[]).map(edKdRow).join("")}<div class="edadd"><button type="button" class="lnk" data-act="edkdadd">+ Add Key Date</button></div><datalist id="kdlabels">${KD.LABELS.map(l=>`<option value="${esc(l)}"></option>`).join("")}</datalist>`);
     h+=sec("Family and Relationships",`${(d.ties||[]).map(edTieRow).join("")}<div class="edadd"><button type="button" class="lnk" data-act="edtieadd">+ Add Relationship</button></div><datalist id="tiepl">${S.people.filter(p=>p.id!==x.id&&!p.ignored&&p.kind!=="group").map(p=>`<option value="${esc(dispName(p))}"></option>`).join("")}</datalist>`);
     {const hs=hhAll(),cur=hs.find(z=>z.id===d.hh),mates=cur?cur.members.filter(id=>id!==x.id).map(tfirst):[];
-    h+=sec("Home",`<div class="ed2"><div class="edf"><label for="ed_hh">Household</label><select id="ed_hh" data-ef="hh" data-edrep="1"><option value="">${esc(dispFirst(x)||"They")} lives on their own</option>${hs.filter(z=>z.members.some(id=>id!==x.id)||z.id===d.hh).map(z=>`<option value="${esc(z.id)}" ${z.id===d.hh?"selected":""}>${esc(hhName(z)+(z.place?" · "+z.place:""))}</option>`).join("")}<option value="new" ${d.hh==="new"?"selected":""}>Start a Household…</option></select></div>${fld("place","Lives in",d.place,"City or area")}</div>`
+    h+=sec("Home",`<div class="ed2"><div class="edf"><label for="ed_hh">Household</label><select id="ed_hh" data-ef="hh" data-edrep="1"><option value="">${esc(dispFirst(x)||"They")} lives on their own</option>${hs.filter(z=>z.members.some(id=>id!==x.id)||z.id===d.hh).map(z=>`<option value="${esc(z.id)}" ${z.id===d.hh?"selected":""}>${esc(hhName(z)+(z.place?" · "+z.place:""))}</option>`).join("")}</select></div>${fld("place","Lives in",d.place,"City or area")}</div>`
       +(mates.length?`<div class="edhint">Shared with ${esc(mates.join(", "))}: a change here applies to all of them.</div>`:"")
-      +(shown("address")?fld("address","Address",d.address,"Street and number"):"")+adds(["address","Address"]))}
+      +(shown("address")?fld("address","Address",d.address,"Street and number"):"")
+      +(()=>{const a=adds(["address","Address"]),b=`<button type="button" class="lnk" data-act="edhhstart">Start a Household…</button>`;return a?a.replace(/<\/div>$/,b+"</div>"):`<div class="edadd">${b}</div>`})())}
     h+=sec("Organizations",`<div class="edhint">Leave the end empty while it's current.</div>${(d.orgs||[]).map(edOrgRow).join("")}<div class="edadd"><button type="button" class="lnk" data-act="edorgadd">+ Add Organization</button></div><datalist id="orglist">${S.orgs.map(o=>`<option value="${esc(o.name)}"></option>`).join("")}</datalist><datalist id="orgrels">${ORG_RELS.map(r=>`<option value="${r}"></option>`).join("")}</datalist>`);
     h+=sec("Contact",`<div class="ed2">${fld("email","Email",d.email,"","email")}${fld("phone","Phone",d.phone,"","tel")}</div>`
       +(shown("links")?fld("links","Links",d.links,"LinkedIn, a website… separated by commas"):"")+adds(["links","Links"]));

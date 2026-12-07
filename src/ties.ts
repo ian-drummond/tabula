@@ -50,6 +50,7 @@ export interface PersonLite {
   first?: string;
   last?: string;
   place?: string;
+  address?: string;
   rels?: string[];
   rel?: string;
   born?: string;
@@ -214,7 +215,7 @@ export function lifeText(p: Pick<PersonLite, "born" | "died">, today: string, od
 }
 
 /* ---------- suggestions ---------- */
-export type SugKind = "tie" | "home" | "moveOut" | "end";
+export type SugKind = "tie" | "home" | "homeMe" | "moveOut" | "end";
 export interface Suggestion {
   key: string;
   kind: SugKind;
@@ -229,6 +230,8 @@ export interface Suggestion {
   place?: string;
   end?: string;
   endWhy?: EndWhy;
+  /* homeMe: who goes in the owner's household with them */
+  members?: string[];
 }
 
 export interface SugInput {
@@ -329,6 +332,34 @@ export function suggest(inp: SugInput): Suggestion[] {
     add({ key: "rl|end|" + t.id, kind: "end", a: t.a, b: t.b, type: t.type, tieId: t.id, end: died, endWhy: "widowed", sure: 0.9,
       why: name(d) + " died, so the marriage ends then" });
   }
+  /* 8. the owner's own household: their own person record ("This Is Me"), a current spouse or partner and children under 18.
+        Suggested once as a whole; once it exists, a spouse or minor child with no home of their own is suggested into it. */
+  const self = inp.people.find((p) => p.isSelf && !p.archivedAt);
+  if (self) {
+    const minor = (id: string) => {
+      const p = byId.get(id);
+      if (!p || p.died) return false;
+      const a = ageOf(p.born, today);
+      return a === null || a < 18;
+    };
+    const near = [...spouseOf(ME).filter((id) => byId.has(id) && !dead(id)), ...childrenOf(ME).filter(minor)];
+    const mine = hhOf(self.id);
+    if (!mine && near.length) {
+      /* someone already living elsewhere (a household with people outside this family) stays out of it */
+      const free = near.filter((id) => !hhOf(id) || hhOf(id)!.members.every((m) => near.includes(m)));
+      const joinH = near.map(hhOf).find((h) => h && h.members.every((m) => near.includes(m))) || null;
+      if (free.length)
+        add({ key: "rl|homeMe|" + self.id, kind: "homeMe", a: self.id, b: free[0], type: null, sure: 0.85, members: free, household: joinH ? joinH.id : undefined,
+          place: placeOf(self, inp.households) || (joinH && joinH.place) || placeId(free[0]),
+          why: whoList(near.map((id) => firstOf(byId.get(id)!) + " is your " + (spouseOf(ME).includes(id) ? roleOf(couples.find((c) => touches(c, ME) && touches(c, id))!, ME).toLowerCase() : "child"))) });
+    } else if (mine) {
+      for (const id of near) {
+        if (mine.members.includes(id) || hhOf(id) || placeId(id)) continue;
+        add({ key: "rl|home|" + id + "|" + mine.id, kind: "home", a: id, b: self.id, type: null, sure: 0.75, household: mine.id, place: mine.place || "",
+          why: firstOf(byId.get(id)!) + " is your " + (spouseOf(ME).includes(id) ? "spouse" : "child") });
+      }
+    }
+  }
   /* 7. the same last name: family? A guess at what kind, from what else is known */
   const byLast = new Map<string, PersonLite[]>();
   for (const p of people) {
@@ -360,6 +391,56 @@ export function suggest(inp: SugInput): Suggestion[] {
   }
   return [...out.values()].sort((p, q) => q.sure - p.sure);
 }
+const whoList = (a: string[]) => (a.length <= 2 ? a.join(", and ") : a.slice(0, -1).join(", ") + ", and " + a[a.length - 1]);
+
+/* ---------- starting a household ---------- */
+/* Who probably lives with someone, for the Start a Household sheet: a current spouse or partner and children under 18 (or of
+   unknown age) come ticked, and so does anyone at the same address; grown children, former spouses and parents are listed
+   unticked. Someone already in another household is listed unticked, with where they live now. */
+export interface HouseholdCandidate {
+  id: string;
+  why: string;
+  on: boolean;
+}
+export function householdCandidates(pid: string, inp: Omit<SugInput, "dismissed">): HouseholdCandidate[] {
+  const { today } = inp;
+  const people = inp.people.filter((p) => !p.ignored && p.kind !== "group" && !p.archivedAt);
+  const byId = new Map(people.map((p) => [p.id, p]));
+  const self = people.find((p) => p.isSelf);
+  /* the owner's family words tie to "me"; on the owner's own page "me" is them */
+  const alias = (id: string) => (id === ME && self ? self.id : id);
+  const all = [...inp.ties, ...meTies(people.filter((p) => !p.isSelf))].map((t) => ({ ...t, a: alias(t.a), b: alias(t.b) }));
+  const out = new Map<string, HouseholdCandidate>();
+  const put = (id: string, why: string, on: boolean) => {
+    const p = byId.get(id);
+    if (!p || id === pid || p.died || out.has(id)) return;
+    const h = householdOf(inp.households, id);
+    const mine = householdOf(inp.households, pid);
+    if (h && h !== mine) {
+      out.set(id, { id, why: why + " · lives with " + householdName(h, people), on: false });
+      return;
+    }
+    out.set(id, { id, why, on });
+  };
+  const age = (id: string) => ageOf(byId.get(id)?.born, today);
+  for (const t of all.filter((t) => touches(t, pid))) {
+    const o = other(t, pid);
+    if (isCouple(t.type)) put(o, roleOf(t, pid, today), isActive(t, today));
+  }
+  for (const t of all.filter((t) => t.type === "parent" && t.a === pid)) {
+    const a = age(t.b);
+    put(t.b, a === null ? "Child" : a < 18 ? "Child, " + a : "Child, " + a + ", grown", a === null || a < 18);
+  }
+  const mineAge = age(pid);
+  for (const t of all.filter((t) => t.type === "parent" && t.b === pid)) put(t.a, "Parent", mineAge !== null && mineAge < 18);
+  const me = byId.get(pid);
+  const addr = String((me && (householdOf(inp.households, pid)?.address || me.address)) || "").trim().toLowerCase();
+  if (addr)
+    for (const p of people) if (String(p.address || "").trim().toLowerCase() === addr) put(p.id, "Same address", true);
+  const order = (c: HouseholdCandidate) => (c.on ? 0 : 1);
+  return [...out.values()].sort((x, y) => order(x) - order(y));
+}
+
 function samePair(t: Pick<Tie, "a" | "b">, u: Pick<Tie, "a" | "b">) {
   return (t.a === u.a && t.b === u.b) || (t.a === u.b && t.b === u.a);
 }
