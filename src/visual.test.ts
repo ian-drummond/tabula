@@ -52,3 +52,29 @@ describe("visual language", () => {
     expect(reviewKey({ key: "q" }, false)).toBeNull();
   });
 });
+
+import { personFacts, personNav } from "./visual";
+describe("people cards", () => {
+  it("place first, then what's next, at most two", () => {
+    const r = personFacts({ place: "Beverly", nextEvent: { text: "Coffee", when: "Thu" }, openTask: "Send article", last: "Dec 1" });
+    expect(r.facts).toEqual([
+      { icon: "place", text: "Beverly" },
+      { icon: "kEvent", text: "Coffee · Thu" },
+    ]);
+    expect(personFacts({ openTask: "Send article", last: "Dec 1" }).facts[0]).toEqual({ icon: "kTask", text: "Send article" });
+    expect(personFacts({ last: "Dec 1" }).facts[0].text).toBe("Last: Dec 1");
+    expect(personFacts({ life: "1944 · 82" }).facts[0].icon).toBe("cake");
+    expect(personFacts({}).facts).toEqual([]);
+  });
+  it("a key date gets a badge only within a week", () => {
+    expect(personFacts({ keyDate: { when: "Thu", inDays: 3 } }).badge).toEqual({ icon: "cake", text: "Thu" });
+    expect(personFacts({ keyDate: { when: "Dec 30", inDays: 20 } }).badge).toBeNull();
+    expect(personFacts({ keyDate: { when: "This month", inDays: -1 } }).badge).toBeNull();
+  });
+  it("steps through the list you came from", () => {
+    expect(personNav(["a", "b", "c"], "b")).toEqual({ prev: "a", next: "c", label: "2 of 3" });
+    expect(personNav(["a", "b", "c"], "a")).toEqual({ prev: null, next: "b", label: "1 of 3" });
+    expect(personNav(["a"], "a")).toBeNull();
+    expect(personNav(["a", "b"], "z")).toBeNull();
+  });
+});
