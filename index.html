@@ -2308,6 +2308,16 @@ button.cc-x{background:none;border:0;box-shadow:none;padding:0;margin:0;text-ali
 .evc-b>b{font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .evc-p{display:flex;gap:2px;margin-top:var(--s1)}
 label.evnotes{display:inline-flex;align-items:center;gap:6px;font-size:var(--t-small);cursor:pointer}
+/* the profile photo picker: Upload New, then photos with them, then other images (searchable) */
+.ppk-up{gap:var(--s2);margin-bottom:var(--s2)}
+.ppk-h{font-size:var(--t-label);color:var(--ink2);font-weight:600;margin:var(--s3) 0 var(--s1)}
+.ppk-h .c{color:var(--ink3);font-weight:400}
+#ppk_q{width:100%;margin-bottom:var(--s2)}
+.ppk-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:var(--s1);max-height:260px;overflow:auto}
+.ppk-t{padding:0;border:0;background:var(--fill2);border-radius:var(--r2);aspect-ratio:1;overflow:hidden;cursor:pointer;box-shadow:none}
+.ppk-t img{width:100%;height:100%;object-fit:cover;display:block}
+.ppk-t:hover,.ppk-t:focus-visible{box-shadow:0 0 0 2px var(--accent)}
+.ppk-t.on{box-shadow:0 0 0 2px var(--accent)}
 /* an event's key image on a list row: a small square, not a card (owner, 2026-12-07: the Images toggle was "laughably bad") */
 #content .it>.evthumb{width:36px;height:36px;margin:0 var(--s1);border-radius:var(--r1);align-self:center}
 .pphd .pphn{flex:1;min-width:0}
