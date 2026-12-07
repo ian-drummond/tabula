@@ -10,6 +10,11 @@ The one living status file. Rewrite at the end of every session that changes cod
   saved in the `st-recaps` views record, and redrawn in place; until then the line is counted. Checked in demo mode at 1300×1000 and
   on an emulated iPhone 13 with a stand-in AI answer: chapters, cards, opening in place, recaps landing. Not checked: the real AI's
   wording, Ian's real data, Safari.
+- **Changed 2026-12-07, newest (owner: "yes" to removing the old Review link and to not counting review moves as slips):** the
+  sidebar's Review link is gone (Plan the Week is in the box at its foot; the phone's More page keeps a Plan the Week row, since it
+  has no box). A move chosen in Start the Day or Close the Day (Today, Tomorrow, Pick a Day, Someday, Move All) settles the task's
+  carries (`carryAck`, `mrAck`), so it no longer counts toward Loose ends "moved 3+ times" or the Slipped sweep. Checked in demo
+  mode: Move Them All to Today took "Call the plumber" out of Loose ends.
 - **Built 2026-12-07, newest (owner: "proceed" on the three left from the day reviews):** **Yesterday not closed** leads Start the
   Day when yesterday was used (started, an intention, or tasks still open from it or before) and not closed: each open task with
   Today, Pick a Day…, Someday, Done, Drop (and Move Them All to Today), Rate and a line about it, then Close Sunday or Skip (with
