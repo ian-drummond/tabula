@@ -26,11 +26,17 @@ export type WPInput = {
   override?: string[] | null;
   /** the older stored guess, used only when no link says anything */
   weak?: string[] | null;
+  /** "how I know them", in full: naming one of the owner's organizations there counts like sharing it ("Director at Hackett") */
+  context?: string;
 };
 export type WPBy = "you" | "rule" | "guess" | "";
 export type WP = { types: Side[]; work: string[]; personal: string[]; by: WPBy };
 
 const WORK_REL = /\b(colleague|co-?worker|manager|boss|direct report|report|student|teacher|professor|client|mentor|mentee|employee|employer|work|business|vendor|consultant|coach)\b/i;
+/* a job title or "works at" in how the owner knows them says Work ("Director of Technology at Hackett", "Partner at Hackett") */
+const JOB = /\b(works? (?:at|for|with)|director|head of|president|ceo|cfo|cto|coo|vp|vice president|dean|provost|principal|superintendent|administrator|engineer|developer|analyst|sales|account (?:manager|executive)|(?:managing|founding|senior|junior|equity) partner|partner (?:at|with|in))\b/i;
+/* "Partner at Hackett" and "family business" are not a life partner or family */
+const NOT_PERSONAL = /client\s*\/\s*partner|business partner|(?:managing|founding|senior|junior|equity) partner|partner (?:at|with|in)\b|family (?:business|office|foundation|firm)/gi;
 const PERSONAL_REL = /\b(spouse|wife|husband|partner|child|son|daughter|parent|mother|father|mom|dad|sibling|brother|sister|family|friend|neighbou?r|church|cousin|aunt|uncle|grand\w*|niece|nephew|in-law|godparent|godchild)\b/i;
 /** how the owner belongs to an organization: these say it is a workplace; anything else (member, attends, volunteer, parent,
  *  alumnus, neighbour) says it is part of personal life. An entry with no relation and no role reads as a workplace, since that is
@@ -50,8 +56,8 @@ export const isWorkPlace = (mine: OrgLink): boolean => {
 export function relSides(rel: string): Side[] {
   const r = String(rel || "");
   const out: Side[] = [];
-  if (WORK_REL.test(r)) out.push("Work");
-  if (PERSONAL_REL.test(r.replace(/client\s*\/\s*partner|business partner/gi, ""))) out.push("Personal");
+  if (WORK_REL.test(r) || JOB.test(r)) out.push("Work");
+  if (PERSONAL_REL.test(r.replace(NOT_PERSONAL, ""))) out.push("Personal");
   return out;
 }
 
@@ -75,6 +81,17 @@ export function workPersonal(x: WPInput): WP {
     const nm = String(m.name || o.name || "").trim() || "an organization of yours";
     (isWorkPlace(m) ? work : personal).push("also at " + nm);
   }
+  /* an organization of the owner's named in how they know them, when it isn't on their record yet */
+  const ctx = norm(x.context);
+  if (ctx)
+    for (const m of mine) {
+      const nm = String(m.name || "").trim();
+      if (nm.length < 3 || seen.has(orgKey(m))) continue;
+      const re = new RegExp("(^|[^a-z0-9])" + norm(nm).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^a-z0-9])");
+      if (!re.test(ctx)) continue;
+      seen.add(orgKey(m));
+      (isWorkPlace(m) ? work : personal).push("also at " + nm);
+    }
   const ruled: Side[] = [...(work.length ? ["Work" as Side] : []), ...(personal.length ? ["Personal" as Side] : [])];
   const own = (x.override || []).filter((t): t is Side => t === "Work" || t === "Personal");
   if (own.length) return { types: own, work, personal, by: "you" };
