@@ -71,6 +71,8 @@ const ICON={
 };
 Object.assign(ICON,{clip:'<path d="M12.6 7.6 8 12.2a3.1 3.1 0 0 1-4.4-4.4l5-5a2.1 2.1 0 0 1 3 3l-5 5a1 1 0 0 1-1.5-1.4l4.4-4.4"/>',chain:'<path d="M6.8 9.2a2.3 2.3 0 0 0 3.2 0l2.4-2.4a2.3 2.3 0 0 0-3.2-3.2l-.8.8M9.2 6.8a2.3 2.3 0 0 0-3.2 0L3.6 9.2a2.3 2.3 0 0 0 3.2 3.2l.8-.8"/>'});
 Object.assign(ICON,{pin:'<path d="M6 2.5h4l-.6 4.2 2.1 2H4.5l2.1-2z"/><path d="M8 8.7v4.8"/>',search:'<circle cx="7" cy="7" r="4.3"/><path d="m10.3 10.3 3.2 3.2"/>',chev2:'<path d="m3.5 4 4 4-4 4M8.5 4l4 4-4 4"/>',edit:'<path d="M2.5 13.5l.7-3.1L10.9 2.7a1.6 1.6 0 0 1 2.3 2.3L5.6 12.8z"/><path d="M9.6 4l2.4 2.4"/>',migrate:'<path d="M3 12.5V9.5a3 3 0 0 1 3-3h7M10 3.5l3 3-3 3"/>',clock:'<circle cx="8" cy="8.5" r="5.3"/><path d="M8 5.8v2.9l1.9 1.2"/>',tag:'<path d="M2.5 3.2v4.1l6.2 6.2a1 1 0 0 0 1.4 0l3.4-3.4a1 1 0 0 0 0-1.4L7.3 2.5H3.2a.7.7 0 0 0-.7.7z"/><circle cx="5.4" cy="5.4" r="1"/>',selbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/>',swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',lock:'<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2 4h3.5M8.5 4H14M2 8h7.5M12.5 8H14M2 12h1.5M6.5 12H14"/><circle cx="7" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
+/* the desktop's visual language: kind and field icons, where things came from, the Inbox layouts (src/visual.ts) */
+const VZ=window.tabulaVisual;Object.assign(ICON,VZ.ICONS);
 function ic(n,c){return`<svg class="ic${c?" "+c:""}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]||""}</svg>`}
 function sphLabel(sp){return`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>${esc(sphName(sp))}`}
 function sphName(sp){return String(sp).replace(/^[\p{Extended_Pictographic}️‍\s]+/u,"")||String(sp)}
@@ -622,9 +624,24 @@ function duePill(it){
   if(it.kind!=="task"||!isOpen(it)||!it.due)return"";const d=it.due,late=d<today();
   if(isFuzzy(it))return`<span class="pill" data-go="month:${esc(monthOf(d))}" title="Approximate date">${esc(dateLabel(it))}</span>`;
   /* due within a week or a month: "This week", "December"; late only once it has ended */
-  const pr=DT.duePeriod(it);if(pr&&pr.kind!=="day")return`<span class="pill ${pr.end<today()?"late":""}" role="button" tabindex="0" data-act="chipdue" title="Due any time ${pr.kind==="week"?"in the week of "+esc(shortDate(pr.start)):"in "+esc(groupLabel(pr.start.slice(0,7)))}. Click to change">${esc(DT.dueLabel(it,today()))}</span>`;
-  return`<span class="pill ${late?"late":""}" role="button" tabindex="0" data-act="chipdue" title="Due ${esc(shortDate(d))}. Click to change">${esc(rel(d))}</span>`;
+  const pr=DT.duePeriod(it);if(pr&&pr.kind!=="day")return`<span class="pill ${pr.end<today()?"late":""}" role="button" tabindex="0" data-act="chipdue" title="Due any time ${pr.kind==="week"?"in the week of "+esc(shortDate(pr.start)):"in "+esc(groupLabel(pr.start.slice(0,7)))}. Click to change">${ic("due","dk")}${esc(DT.dueLabel(it,today()))}</span>`;
+  return`<span class="pill ${late?"late":""}${d===today()?" now":""}" role="button" tabindex="0" data-act="chipdue" title="Due ${esc(shortDate(d))}. Click to change">${ic("due","dk")}${esc(rel(d))}</span>`;
 }
+/* the chip strip under an item's title (docs/DESIGN.md › Visual language; shown on a desktop): each field as an icon chip, and a click
+   changes just that field through the same menus as a row's chips. The sections below still hold every field. */
+function xChips(it){const k=it.kind||"task",id=esc(it.id),act=a=>` role="button" tabindex="0" data-act="${a}" data-id="${id}"`;
+  const c=(icn,txt,cls,attrs)=>`<span class="xc${cls?" "+cls:""}"${attrs||""}>${ic(icn)}<span>${txt}</span></span>`,b=[];
+  if(k==="task"){const late=isOpen(it)&&!!it.due&&tday(it)<today(),now=!!it.due&&!DT.isPeriod(it)&&tday(it)===today();
+    b.push(c("due",it.due?esc(dueText(it)):"No due date",late?"bad":now?"acc":it.due?"":"ghost",act("chipdue")));
+    if(+it.minutes>0)b.push(c("hourglass",esc(DT.fmtMinutes(+it.minutes)),"",act("durpick")));
+    if(isOpen(it)){const l=listOf(it);b.push(c(({waiting:"waiting",someday:"someday"})[l]||"next",({waiting:"Waiting for",someday:"Someday"})[l]||"Next action","",act("chiplist")))}
+    const R=RMD();if(R&&R.pending(it.remindAt))b.push(c("bell",esc(R.remindShort(it.remindAt)),"",act("rempick")))}
+  else if(it.date){const ct=k==="event"?cleanTitle(it):null,tm=(ct&&ct.time)||it.time;
+    b.push(c("due",esc(isFuzzy(it)?dateLabel(it):shortDate(it.date)),it.date===today()?"acc":""));if(tm)b.push(c("clock",esc(tm)))}
+  const sp=sphereOfIt(it);if(sp)b.push(`<span class="xc"><i class="dot" style="background:${tintFor("sphere:"+sp)}"></i><span>${esc(sphName(sp))}</span></span>`);
+  (it.people||[]).slice(0,4).forEach(p=>b.push(`<span class="xc${pLinkKind(it,p)==="mention"?" pmen":""}" data-go="person:${esc(p)}" role="link" tabindex="0">${avatarP(p)}<span>${esc(pname(p))}</span></span>`));
+  const src=VZ.sourceOf(it);if(src)b.push(c(src.icon,esc(src.label),"q"));
+  return`<div class="xchips">${b.join("")}</div>`}
 function nextMon(){const d=pd(today());let n=(8-d.getDay())%7;if(n===0)n=7;return addDays(today(),n)}
 function expHtml(it,o){
   o=o||{};
@@ -715,7 +732,7 @@ function expHtml(it,o){
       +(k==="task"&&nmig(it)?vrow("Migrated",`${nmig(it)}×${(it.migs||[]).length?` <span class="mute dsm">${(it.migs||[]).map(m=>esc(shortDate(m.from)+" → "+shortDate(m.to))).join(", ")}</span>`:""}`):"");
     const titleR=o.panel?"":`<div class="xtr"><div class="xtitle xtitle-r" data-act="xedit" data-id="${id}" data-focus="text" role="button" tabindex="0" title="Click to edit the title">${esc(it.text)||quiet("Untitled")}</div></div>`;
     return`<div class="exp xread${o.insp?" in-insp":""}${o.panel?" in-panel":""}" data-xid="${id}">
-   ${titleR?`<div class="xhead">${titleR}</div>`:""}
+   ${titleR?`<div class="xhead">${titleR}${xChips(it)}</div>`:""}
    ${o.panel?"":recSugHtml(it,"item")}
    ${notesH}
    ${o.panel?"":meetH}
@@ -781,7 +798,8 @@ const SVGI={
    task's own mark on a row stays its check circle, which also completes it. kindKey: task, event, meeting, note or document. */
 const KIND_EMO={task:"✅",event:"🗓️",meeting:"🤝",note:"📝",document:"📄"},KIND_WORD={task:"Task",event:"Event",meeting:"Meeting",note:"Note",document:"Document"};
 const kindKey=it=>{const k=it.kind||"task";return k==="event"&&(it.sub==="meeting"||it.transcript||it.summary)?"meeting":k};
-const kindTile=(key,cls)=>`<span class="ktile k-${key}${cls?" "+cls:""}" aria-hidden="true">${KIND_EMO[key]||"📝"}</span>`;
+/* the tile carries both marks: a drawn icon in the kind's colour on a desktop (docs/DESIGN.md › Visual language), the emoji on a phone */
+const kindTile=(key,cls)=>`<span class="ktile k-${key}${cls?" "+cls:""}" aria-hidden="true"><span class="kemo">${KIND_EMO[key]||"📝"}</span>${ic(VZ.kindIcon(key),"kic")}</span>`;
 function leadIcon(it){
   const k=it.kind||"task",st=it.status||"open",kk=kindKey(it);
   if(k==="task"){const dn=st==="done";return`<span class="chk ${st}" data-act="cycle" data-tip="${dn?"Mark not done":"Mark complete"}" role="button" aria-label="${dn?"Mark not done":"Mark complete"}">${dn?"✓":st==="dropped"?"–":""}</span>`}
@@ -929,7 +947,7 @@ async function reopenTask(it){
 /* how long a task takes: a small quiet pill after the title ("30m", "1h30"); on an open task without one, "+ time" shows only
    while the row is hovered. Either opens the duration picker. */
 function durPill(it){if((it.kind||"task")!=="task")return"";const m=+it.minutes||0;
-  if(m>0)return`<button type="button" class="dur" data-act="durpick" title="Takes about ${esc(DT.fmtMinutes(m))}. Click to change" aria-label="Duration ${esc(DT.fmtMinutes(m))}. Change">${esc(DT.fmtMinutes(m))}</button>`;
+  if(m>0)return`<button type="button" class="dur" data-act="durpick" title="Takes about ${esc(DT.fmtMinutes(m))}. Click to change" aria-label="Duration ${esc(DT.fmtMinutes(m))}. Change">${ic("hourglass","dk")}${esc(DT.fmtMinutes(m))}</button>`;
   return isOpen(it)&&!it.sensitive?`<button type="button" class="dur ghost" data-act="durpick" title="How long will it take?" aria-label="Add a duration">+ time</button>`:""}
 const DUR_PICKS=[15,30,45,60,90,120];
 function durMenu(it,el){closeDurMenu();const m=document.createElement("div");m.id="durm";m.className="selmenu";m.setAttribute("role","menu");
@@ -1039,6 +1057,11 @@ function listMenu(it,el){const cur=listOf(it);
 document.addEventListener("mousedown",e=>{if(!(e.target.closest&&e.target.closest("#durm,[data-heard],[data-act=durpick],[data-act=chipdue],[data-act=chiplist],[data-act=wrmore],[data-act=chipfu]")))closeDurMenu()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDurMenu()});
 window.addEventListener("scroll",e=>{if(!(e.target&&e.target.closest&&e.target.closest("#durm")))closeDurMenu()},true);
+/* a row's quiet columns on a wide list page (docs/DESIGN.md › Visual language): how long, who (About, not Just Mentions), the sphere,
+   where it came from. Every row carries them; index.html shows them only on a desktop list page wide enough, so they line up. */
+function rowCols(it){if(it.sensitive)return"";const k=it.kind||"task";
+  const ppl=(it.people||[]).filter(p=>pLinkKind(it,p)!=="mention").slice(0,3),sp=sphereOfIt(it),src=VZ.sourceOf(it);
+  return`<span class="rcols"><span class="rc-dur">${k==="task"&&+it.minutes>0?durPill(it):""}</span><span class="rc-ppl">${ppl.map(p=>`<span data-go="person:${esc(p)}" title="${esc(pname(p))}">${avatarP(p)}</span>`).join("")}</span><span class="rc-sph">${sp?`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i><span>${esc(sphName(sp))}</span>`:""}</span><span class="rc-src">${src?`<span title="From ${esc(src.label)}">${ic(src.icon)}</span>`:""}</span></span>`}
 function itemRow(it,o){
   o=o||{};const k=it.kind||"task",st=it.status||"open",open=S.expanded[it.id];
   const lead=leadIcon(it);
@@ -1056,7 +1079,7 @@ function itemRow(it,o){
     ${k==="document"&&it.doc&&it.doc.summary?`<div class="dt dsum" title="${esc(it.doc.summary)}">${esc(it.doc.summary)}</div>`:""}
     ${full?detailHtml(it):""}
     ${full?`<div>${chips(it)}</div>`:""}</div>
-   ${keyThumb(it)}<div class="rt">${heldDone(it)?`<button class="lnk undo-i" data-act="undone" data-id="${esc(it.id)}">Undo</button>`:""}${S.fields.due?duePill(it):""}</div>
+   ${keyThumb(it)}${rowCols(it)}<div class="rt">${heldDone(it)?`<button class="lnk undo-i" data-act="undone" data-id="${esc(it.id)}">Undo</button>`:""}${S.fields.due?duePill(it):""}</div>
    <span class="ac">${S.fields.due&&duePill(it)?`<span class="acdue">${duePill(it)}</span>`:""}${S._unlinkFor?`<button class="lnk" data-act="unlink2" title="Unlink from this page" aria-label="Unlink from this page">${ic("unlink")}</button>`:""}<button class="lnk" data-act="star" title="Priority" aria-label="Priority">${ic("bang")}</button><button class="lnk" data-act="popout" title="Open full page" aria-label="Open full page">${ic("expand")}</button>${isOpen(it)?`<button class="lnk" data-act="qmig" aria-label="Move to ${esc(moveOnLabel(it))}" title="Move to ${esc(moveOnLabel(it))}">${ic("migrate")}</button>`:""}<button class="lnk" data-act="edit" title="Open" aria-label="Open">${ic("edit")}</button></span></div>`;
 }
 /* ---------- list / table / board with filters ---------- */
@@ -4850,8 +4873,11 @@ function propCard(p,sel,inCard){const it=p.item,k=it.kind||"note",open=S.pOpen==
   const people=p.tagPeople||[],dayV=k==="task"?it.due:(it.date||p.date),late=k==="task"&&it.due&&DT.isOverdue({...it,kind:"task"},td);
   const rel=d=>d===td?"today":d===addDays(td,1)?"tomorrow":d===addDays(td,-1)?"yesterday":"";
   const dayTxt=k==="task"&&dayV&&DT.dueLabel({...it,kind:"task"},td)?DT.dueLabel({...it,kind:"task"},td)+(it.minutes?" · "+DT.fmtMinutes(it.minutes):""):dayV?shortDate(dayV)+(rel(dayV)?" ("+rel(dayV)+")":"")+(k==="task"&&it.minutes?" · "+DT.fmtMinutes(it.minutes):""):(k==="task"?"Needs a date":"No day");
-  const L=(lab,v,cls)=>`<span class="sum-item${cls?" "+cls:""}"><span class="sum-lab">${lab}:</span> ${v}</span>`;
-  const sum=`<button type="button" class="pc-sum" data-act="pdet" aria-expanded="${open}">${L(k==="task"?"Due":"Day",esc(dayTxt)+(k==="task"&&p.dueGuess&&it.due?` <span class="mute">(guess)</span>`:""),late?"late":!dayV&&k==="task"?"need":"")}${k==="event"&&it.time?L("Time",esc(it.time)):""}${k==="task"?L("List",esc(({next:"Next action",waiting:"Waiting for",someday:"Someday"})[it.list||"next"])):""}${L("Sphere",esc(sphName(it.sphere||DEFAULT_SPHERE)))}${people.length?L("People",esc(people.slice(0,3).join(", "))+(people.length>3?" +"+(people.length-3):"")):""}${(p.tagColls||[]).length?L("Tags",esc(p.tagColls.join(", "))):""}${files.length?L("Attached",files.length+" file"+(files.length>1?"s":"")):""}<span class="sp"></span><span class="pc-tog">${open?"Hide details":"Edit details"} ${ic("chevd")}</span></button>`;
+  /* each field is a label on a phone and an icon chip on a desktop (docs/DESIGN.md › Visual language): the icon is drawn either way, CSS picks */
+  const L=(lab,v,cls,icn)=>`<span class="sum-item${cls?" "+cls:""}"><span class="sum-lab">${lab}:</span>${icn?ic(icn,"dk"):""} ${v}</span>`;
+  const sphV=it.sphere||DEFAULT_SPHERE,lst=it.list||"next";
+  const sum=`<button type="button" class="pc-sum" data-act="pdet" aria-expanded="${open}">${L(k==="task"?"Due":"Day",esc(dayTxt)+(k==="task"&&p.dueGuess&&it.due?` <span class="mute">(guess)</span>`:""),late?"late":!dayV&&k==="task"?"need":dayV===td?"now":"","due")}${k==="event"&&it.time?L("Time",esc(it.time),"","clock"):""}${k==="task"?L("List",esc(({next:"Next action",waiting:"Waiting for",someday:"Someday"})[lst]),"",({waiting:"waiting",someday:"someday"})[lst]||"next"):""}${L("Sphere",`<i class="dot dk" style="background:${tintFor("sphere:"+sphV)}"></i>`+esc(sphName(sphV)))}${people.length?L("People",esc(people.slice(0,3).join(", "))+(people.length>3?" +"+(people.length-3):""),"","person"):""}${(p.tagColls||[]).length?L("Tags",esc(p.tagColls.join(", ")),"","tag"):""}${files.length?L("Attached",files.length+" file"+(files.length>1?"s":""),"","clip"):""}<span class="sp"></span><span class="pc-tog">${open?"Hide details":"Edit details"} ${ic("chevd")}</span></button>`;
+  const so=VZ.sourceOf(p)||(cp?{icon:"pen",label:"Your capture"}:null);
   const det=open?`<div class="pc-grid">
     <label>Title</label><textarea data-act="pfield" data-f="text" rows="${Math.min(3,Math.max(1,Math.ceil(String(it.text||"").length/80)))}" aria-label="Title">${esc(it.text||"")}</textarea>
     <label>${k==="task"?"Due":"Day"}</label><div class="pc-line"><input type="date" data-act="pfield" data-f="${k==="task"?"due":"date"}" value="${esc(dayV||"")}" aria-label="${k==="task"?"Due":"Day"}">${[["Today",td],["Tomorrow",addDays(td,1)],["Next week",addDays(weekStart(td),7)]].map(([l,d])=>`<button type="button" class="chip${dayV===d?" on":""}" data-act="pset" data-f="${k==="task"?"due":"date"}" data-v="${d}">${l}</button>`).join("")}${k==="task"&&it.due?`<button type="button" class="lnk" data-act="pset" data-f="due" data-v="">No due date</button>`:""}</div>
@@ -4865,7 +4891,7 @@ function propCard(p,sel,inCard){const it=p.item,k=it.kind||"note",open=S.pOpen==
      easy to press on mobile"); the rest is in … . No Snooze in the Inbox: a suggestion comes in or it doesn't. */
   const acts=`<div class="pc-acts"><button class="pri pc-yes" data-act="pacc" title="Confirm: add it" aria-label="Confirm">${ic("check")}<span>Confirm</span></button><button class="pc-no" data-act="prej" title="Dismiss" aria-label="Dismiss">${ic("close")}<span>Dismiss</span></button><span class="mwrap"><button class="pc-more" data-act="imenu" aria-haspopup="menu" title="More: already done, add to something you have, dismiss with a reason" aria-label="More actions">${ic("more")}</button><div class="menu imenu" role="menu">${k==="task"?`<button data-act="pdone" role="menuitem">Already Done</button>`:""}<button data-act="pmergeinto" role="menuitem">Add to Something I Have…</button><hr>${PDISMISS.map(([v,l])=>`<button data-act="prejr" data-v="${v}" role="menuitem">Dismiss: ${l}</button>`).join("")}<hr><button data-act="prejign" role="menuitem" class="red">Never Suggest This Again</button></div></span><span class="sp"></span><button class="lnk" data-act="pedit" title="Open the full editor">Edit…</button></div>`;
   return`<article class="ibcard${sel[p.id]?" picked":""}${open?" open":""}${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}" data-g="${esc(propGroup(p))}">
-   <div class="pc-top"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><span class="kchip pc-kind k-${k}" title="${esc(KIND_WORD[k]||"Note")}">${kindTile(k)}${esc(KIND_WORD[k]||"Note")}</span><span class="pc-title" data-act="pdet" title="Edit details">${esc(k==="event"&&it.time?c.t:it.text)}</span>${conf?`<span class="pc-conf ${conf.toLowerCase()}" title="How sure the AI is">${conf}</span>`:""}</div>
+   <div class="pc-top"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><span class="kchip pc-kind k-${k}" title="${esc(KIND_WORD[k]||"Note")}">${kindTile(k)}${esc(KIND_WORD[k]||"Note")}</span><span class="pc-title" data-act="pdet" title="Edit details">${esc(k==="event"&&it.time?c.t:it.text)}</span>${so?`<span class="pc-from" title="From ${esc(so.label)}">${ic(so.icon)}<span>${esc(so.label)}</span></span>`:""}${conf?`<span class="pc-conf ${conf.toLowerCase()}" title="How sure the AI is">${conf}</span>`:""}</div>
    ${p.reason&&!(inCard&&/^Read by AI|^From your capture/i.test(p.reason))?`<div class="pc-why"><b>Why it's here:</b> ${esc(p.reason)}${/[.!?”"]$/.test(p.reason)?"":"."}${p.sphereWhy&&p.sphereWhy.length?` <span class="mute">Sphere from ${esc(p.sphereWhy.join(", "))}.</span>`:""}</div>`:""}
    ${inCard||!(propSrcSays(p)||p.created)?"":`<div class="pc-src">${propSrcSays(p)?`<span class="sum-lab">Source:</span>${propSrc(p)}`:""}${p.created?`<span class="mute dsm">Found ${esc(agoText(p.created))}</span>`:""}</div>`}
    ${p.quote&&!inCard?`<blockquote class="pc-quote">${esc(p.quote)}</blockquote>`:""}
@@ -4898,11 +4924,15 @@ function pageReview(){
     {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}])+`
 `+trustPanel()+(tab==="New"?photoSortPanel():"");
   const qline=tab==="New"?quietLine(["Snoozed","Dismissed","Confirmed","Added for you"].map(t=>[t,sets[t].length,`data-act="itab" data-v="${t}"`])):"",fin=x=>x+(tab==="New"?abReviewPanel():"")+(tab==="New"&&MR&&MR.showsIn(mrWhere(),"inbox")?`<div class="mr mr-inbox">${mrReflectHtml("inbox")}</div>`:"")+qline;
+  /* the layout on a desktop (docs/DESIGN.md › Inbox layouts): List, Cards (a board, one column per source) or Review (one card at a
+     time, with keys); kept on the device. A phone always lists. */
+  const lay=tab==="New"&&!matchMedia("(max-width:700px)").matches?VZ.ibxLayout(localStorage.getItem(VZ.IBX_LAYOUT_KEY)):"list";
+  const layH=`<span class="seg ibx-lay" role="radiogroup" aria-label="Inbox layout">${[["list","rows","List"],["cards","grid","Cards"],["review","stack","Review"]].map(([v,i,l])=>`<button type="button" data-act="ibxlay" data-v="${v}" role="radio" aria-checked="${lay===v}" class="${lay===v?"on":""}" title="${l}">${ic(i)}<span>${l}</span></button>`).join("")}</span>`;
   /* a sticky "Sorting the inbox · N left" bar while there's anything to sort; the line fills as the count falls (since this visit) */
   if(tab==="New"&&ps.length){S.ibxStart=Math.max(S.ibxStart||0,ps.length);const done=S.ibxStart-ps.length;
     /* progress, sweep status and select all live in one header, not three stacked cards (owner, 2026-12-04) */
     const n0=ps.filter(p=>sel[p.id]).length;
-    h=`<div class="ibx-prog"><div class="ibx-l1"><b>Sorting the inbox</b><span class="mute">${ps.length} left</span><span class="ibx-bar"><i style="width:${Math.round(100*done/S.ibxStart)}%"></i></span>${done?`<span class="mute dsm">${done} done</span>`:""}<span class="sp"></span><span class="ibx-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>${S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}</span></div><div class="ibx-l2"><label><input type="checkbox" data-act="iall" ${n0===ps.length?"checked":""}> Select all</label><span class="mute dsm">${n0?n0+" selected":ps.length+" waiting"}</span><span class="sp"></span>${n0?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n0}</button><button data-act="ibulk" data-v="snooze">Snooze ${n0}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n0}</button>`:""}</div></div>`+trustPanel()+photoSortPanel()}
+    h=`<div class="ibx-prog${lay==="review"?" ibx-revp":""}"><div class="ibx-l1">${layH}<b>Sorting the inbox</b><span class="mute">${ps.length} left</span><span class="ibx-bar"><i style="width:${Math.round(100*done/S.ibxStart)}%"></i></span>${done?`<span class="mute dsm">${done} done</span>`:""}<span class="sp"></span><span class="ibx-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>${S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}</span></div><div class="ibx-l2"><label><input type="checkbox" data-act="iall" ${n0===ps.length?"checked":""}> Select all</label><span class="mute dsm">${n0?n0+" selected":ps.length+" waiting"}</span><span class="sp"></span>${n0?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n0}</button><button data-act="ibulk" data-v="snooze">Snooze ${n0}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n0}</button>`:""}</div></div>`+trustPanel()+photoSortPanel()}
   else if(tab==="New")S.ibxStart=0;
   if(!ps.length)return fin(h+`<p class="mute">${tab==="New"?"Inbox is clear. Captures the AI is sure about are added directly, with Undo; everything else waits here until you confirm it. It learns from what you confirm, change and dismiss. Dismiss remembers your no; Snooze brings it back later.":"Nothing here."}</p>`);
   const card=p=>{
@@ -4919,18 +4949,35 @@ function pageReview(){
   if(tab==="New"){const shut=ibxShut(),gHead=(g,n)=>`<h3 class="ibx-gh"><button type="button" data-act="ibxg" data-g="${esc(g)}" aria-expanded="${!shut.has(g)}">${ic("chevd","ibx-car")}<span>${esc(g)}</span><span class="c">${n}</span></button></h3>`;
     const bund=new Map(),rest=[];ps.forEach(p=>{const cp=p.capture&&(S.caps||[]).find(k=>k.id===p.capture&&k.type==="quick");if(cp){if(!bund.has(cp.id))bund.set(cp.id,{cp,list:[]});bund.get(cp.id).list.push(p)}else rest.push(p)});
     const nIn=[...bund.values()].reduce((a,b)=>a+b.list.length,0);
-    if(bund.size){h+=gHead("Your entries",nIn);if(!shut.has("Your entries"))
-      /* one card per thing the owner wrote: their words once, attachments beside them, Revise… on demand, and what the AI made
-         of it inside the card (owner, 2026-12-02) */
-      [...bund.values()].sort((a,b)=>b.cp.at-a.cp.at).forEach(({cp,list})=>{const busy=S.capBusy===cp.id,open=busy||S.capFixOpen===cp.id;
+    /* one card per thing the owner wrote: their words once, attachments beside them, Revise… on demand, and what the AI made
+       of it inside the card (owner, 2026-12-02) */
+    const bundles=[...bund.values()].sort((a,b)=>b.cp.at-a.cp.at);
+    const capHtml=({cp,list})=>{const busy=S.capBusy===cp.id,open=busy||S.capFixOpen===cp.id;
         const when=cp.at?new Date(cp.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):"";
-        h+=`<div class="panel capcard" data-cap="${esc(cp.id)}">
+        return`<div class="panel capcard" data-cap="${esc(cp.id)}">
          <div class="row capk"><span class="mute dsm">You wrote${cp.src&&cp.src.loc?" · "+esc(cp.src.loc):""}${when?" · "+esc(when):""}</span><span class="sp"></span>${fileChips(cp.files,cp.id)}${S.sample&&!open?`<button class="lnk" data-act="capfixopen">Revise…</button>`:""}</div>
          <div class="capq">${esc(cp.text.slice(0,1200))}${cp.text.length>1200?"…":""}</div>
          ${open&&S.sample?`<div class="row capfixrow"><input class="capfix" placeholder="${busy?"Reading it again…":"Tell me what to change, e.g. make that two tasks, the second due Friday"}" ${busy?"disabled":""}>${S.dict?`<button class="lnk" data-act="capmic" title="Dictate a correction">Dictate</button>`:""}<button data-act="capfix" ${busy?"disabled":""}>${list.length&&!busy?"Revise":"Read"}</button>${busy?"":`<button class="lnk" data-act="capfixclose">Cancel</button>`}</div><div class="row" style="gap:var(--s2);flex-wrap:wrap">${fileAddBtns(cp.id)}</div>`:""}
          <div class="caprows">${list.map(p=>propRow(p,tab,sel,true)).join("")}</div>
-         ${list.length>1?`<div class="row"><span class="sp"></span><button class="lnk" data-act="capacc">Confirm All ${list.length}</button></div>`:""}</div>`})}
+         ${list.length>1?`<div class="row"><span class="sp"></span><button class="lnk" data-act="capacc">Confirm All ${list.length}</button></div>`:""}</div>`};
     const groups=new Map();["Calendar","Email","Sweeps and other","Suggested changes"].forEach(g=>groups.set(g,[]));rest.forEach(p=>groups.get(propGroup(p)).push(p));
+    const GICON={"Your entries":"pen",Calendar:"kEvent",Email:"mail","Sweeps and other":"refresh","Suggested changes":"spark"};
+    /* Review: one proposal at a time, big, with keys (Enter confirm, X dismiss, E edit, ← → step); the next two wait underneath */
+    if(lay==="review"){const order=[...bundles.flatMap(b=>b.list),...[...groups.values()].flat()],ids=order.map(p=>p.id);
+      const cur=VZ.reviewPick(ids,S.ibxRev,S.ibxRevI);S.ibxRev=cur;S.ibxRevI=ids.indexOf(cur);S.ibxRevIds=ids;
+      const p=order[S.ibxRevI],done=Math.max(0,S.ibxStart-ps.length),tot=S.ibxStart,nx=[1,2].map(n=>order[(S.ibxRevI+n)%order.length]).filter((x,i,a)=>x&&x.id!==p.id&&a.indexOf(x)===i);
+      const mini=q=>{const it=q.item||{},kk=it.kind||"note",so=VZ.sourceOf(q);return`<button type="button" class="ibx-mini" data-act="ibxrevgo" data-v="${esc(q.id)}">${kindTile(kk)}<span class="mid"><span class="ttl">${esc(it.text||propLabel(q))}</span>${so?`<span class="mute dsm">${ic(so.icon)}${esc(so.label)}</span>`:""}</span></button>`};
+      h+=`<div class="ibx-rev"><div class="ibx-revtop"><b>${S.ibxRevI+1} of ${ids.length}</b><span class="ibx-segs">${Array.from({length:Math.min(tot,24)},(_,i)=>`<i class="${i<done?"d":i===done?"c":""}"></i>`).join("")}</span><span class="mute dsm">${done?done+" done":""}</span></div>
+        <div class="ibx-stack">${card(p)}</div>
+        ${nx.length?`<div class="ibx-next"><div class="mute dsm">Up next</div><div class="ibx-minis">${nx.map(mini).join("")}</div></div>`:""}
+        <p class="mute dsm ibx-keys"><kbd>↵</kbd> confirm · <kbd>X</kbd> dismiss · <kbd>E</kbd> edit · <kbd>←</kbd> <kbd>→</kbd> step through · <kbd>Space</kbd> details</p></div>`;
+      return fin(h)}
+    /* Cards: a board, one column per source; Your entries keep one card per thing written */
+    if(lay==="cards"){const cols=[];if(bundles.length)cols.push(["Your entries",nIn,bundles.map(capHtml).join("")]);
+      groups.forEach((a,g)=>{if(a.length)cols.push([g,a.length,(g==="Calendar"?`<p class="mute dsm ibx-gn">Each sweep reads today's and tomorrow's events.</p>`:"")+a.map(card).join("")])});
+      h+=`<div class="ibx-board">${cols.map(([g,n,body])=>`<section class="ibx-col"><h3 class="ibx-ch">${ic(GICON[g]||"inbox")}<span>${esc(g)}</span><span class="c">${n}</span></h3>${body}</section>`).join("")}</div>`;
+      return fin(h)}
+    if(bundles.length){h+=gHead("Your entries",nIn);if(!shut.has("Your entries"))h+=bundles.map(capHtml).join("")}
     /* a sweep reads today's and tomorrow's calendars (runSweep); the group says so (owner, 2026-12-06: "it should be clear") */
     groups.forEach((a,g)=>{if(!a.length)return;h+=gHead(g,a.length);if(!shut.has(g))h+=(g==="Calendar"?`<p class="mute dsm ibx-gn">Each sweep reads today's and tomorrow's events from your calendars.</p>`:"")+a.map(card).join("")});
     return fin(h)}
@@ -5529,6 +5576,16 @@ document.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.isComposing||!e.ta
 /* Edit and Done keep focus where it is on press, so the field being typed in isn't blurred (and the panel redrawn) before the click
    lands; the click then lets go of the field itself, which saves it, and switches modes */
 document.addEventListener("mousedown",e=>{if(e.target.closest&&e.target.closest(".xedb,.xtitle-r"))e.preventDefault()});
+/* the Inbox's Review mode is driven by keys (src/visual.ts reviewKey): Enter confirm, X dismiss, E edit, ← → step, Space details */
+document.addEventListener("keydown",e=>{const box=S.view==="review"&&document.querySelector("#content .ibx-rev");if(!box)return;
+  if(document.getElementById("modal").classList.contains("on")||document.querySelector(".menu.open,#durm"))return;
+  /* typing in a field never counts; on a focused button or link, Enter and Space keep pressing that button */
+  const t=e.target,cl=s=>!!(t&&t.closest&&t.closest(s));
+  const inField=cl("input,textarea,select,[contenteditable=true]")||((e.key==="Enter"||e.key===" ")&&cl("button,a,[role=button]"));
+  const k=VZ.reviewKey(e,inField);if(!k)return;
+  const c=box.querySelector(".ibx-stack");e.preventDefault();e.stopPropagation();
+  if(k==="prev"||k==="next"){S.ibxRev=VZ.reviewStep(S.ibxRevIds||[],S.ibxRev,k==="prev"?-1:1);paintContent();return}
+  const b=c&&c.querySelector(k==="confirm"?"[data-act=pacc]":k==="dismiss"?"[data-act=prej]":k==="edit"?"[data-act=pedit],[data-act=edit]":"[data-act=pdet]");if(b)b.click()},true);
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches(".xtitle-r,.xv .ch[role=link],.tgread .ch[role=link]")){e.preventDefault();e.target.click()}});
 document.addEventListener("click",async e=>{
   const go=e.target.closest("[data-go]");
@@ -5831,6 +5888,8 @@ document.addEventListener("click",async e=>{
     case"entarch":await edArchive();break;
     case"selfme":{const p=S.people.find(x=>x.id===S.arg);if(p){p.isSelf=!p.isSelf;upsertLocal("people",p);await save("people",p);toast(p.isSelf?"Marked as you: skipped in review and never tagged automatically.":"No longer marked as you.");render()}break}
     case"sweep":sweepCollection(S.arg);break;
+    case"ibxlay":localStorage.setItem(VZ.IBX_LAYOUT_KEY,el.dataset.v);S.ibxRev=null;S.ibxRevI=0;paintContent();break;
+    case"ibxrevgo":S.ibxRev=el.dataset.v;paintContent();break;
     case"itab":S.inboxTab=el.dataset.v;S.inboxSel={};S.snzFor=null;paintContent();break;
     case"psnz":{const pid=el.closest("[data-pid]").dataset.pid;S.snzFor=S.snzFor===pid?null:pid;paintContent();break}
     case"ppadd":{const inp=el.closest(".pw").querySelector("input"),box=el.closest("#pe_ppl,#pe_cl"),k=el.dataset.k==="colls"?"colls":"people";closePick();const n=el.dataset.n;

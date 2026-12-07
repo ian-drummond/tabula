@@ -21,6 +21,9 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - **(confirm)** Dependabot's first weekly pull requests appear (Mondays) and pass CI.
 
 ## 2. Next product work (in order)
+0. Visual desktop, next (mockups D and E in project files `visual-desktop/`): People as a gallery of cards (photo, how they fit,
+   where they live, what's next) beside the Contacts-style list, and a person page in a profile layout (photo and facts on the left,
+   timeline on the right, ‹ › to click through people). Then the same chips and Review mode on the phone, if the owner wants it.
 0. Day reviews, next: the AI rewording reflection prompts in the owner's voice; on the live app, check Start the Day and Close
    the Day with real data and the two notifications (`docs/product/plan-morning-review.md`). Maybe later: day ratings lightly
    tinting the Year page's day squares.

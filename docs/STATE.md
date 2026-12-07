@@ -2,6 +2,17 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: the app is "a lot of text, not a lot of visual distinction… more visual… cards to tap
+  through… chips and cards and clear icons that are consistent", desktop first; mockups A–F in project files `visual-desktop/`,
+  then "proceed" on building F + C, then A and B):** a desktop **visual language** (`src/visual.ts`, `VZ` in `app.js`): kind tiles
+  draw an icon in the kind's colour instead of an emoji (the phone keeps emoji), due and duration are icon chips (accent today, red
+  late), a row's Overdue / Moved / Waiting labels are chips, and a wide list page (1000+ wide, not Today) lines up quiet columns:
+  duration, avatars, sphere, source icon, due. The item panel has a chip strip under the title (each chip opens that field's menu).
+  The **Inbox** has a List · Cards · Review control: fields as chips and the source at the top right of every card; **Cards** is a
+  board with a column per source; **Review** is one large card at a time with "N of M", Up next, and keys (Enter, X, E, ← →, Space).
+  Checked in demo mode at 1440×900 and 1100×800 (Tasks, the task panel, Today, all three Inbox layouts, dismissing with X shows the
+  next card) and on an emulated iPhone 13 (unchanged, no layout control). Not built from the mockups yet: People as cards (D) and
+  the person profile layout (E). Not checked: Safari, real data.
 - **Changed 2026-12-07, newest (owner: source notes "should still trigger mismatch flags BUT only internally… different Davids
   based on the internal evidence of the note"; "clear in the interface… it's obvious"):** a source's Suggested box now checks its
   people against the notes made from it only (`sourceChecks`): someone a part names but the source doesn't link (Add), and someone

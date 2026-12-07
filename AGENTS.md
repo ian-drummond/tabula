@@ -42,6 +42,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   recap prompt live in `src/digest.ts` (both tested; `app.js` only draws). A page gets lenses by registering itself in `S.lensPg`. Saved lenses and
   the groupings record (`dg-groups`) are `views` records and stay out of the sidebar's Views. The AI may only return lens
   settings or title groups, passed through `cleanSpec` / `parseGroups`; it never writes what the page shows.
+- The desktop's visual language (docs/DESIGN.md › Visual language) lives in `src/visual.ts` (`window.tabulaVisual`, `VZ` in `app.js`):
+  the icon set (merged into `ICON`), which icon a kind takes (`kindIcon`, drawn by `kindTile`), where an item came from (`sourceOf`),
+  the Inbox layout setting and Review mode's stepping and keys. A new kind or source gets its icon there, with a test; a new field
+  on a row or the item panel is a chip in `rowCols` / `xChips`, never a new label style.
 - Appearance settings (theme, mode, accent, font, text size, surface, density) live in `src/appearance.ts`,
   with a small inline script in `index.html` that applies them before first paint.
 - Sign-in, password reset and the Account panel live in `src/auth.ts`. Messages there must never reveal whether

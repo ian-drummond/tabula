@@ -20,6 +20,7 @@ import * as dates from "./dates";
 import * as eventTime from "./eventTime";
 import * as basics from "./basics";
 import * as roughDates from "./roughDates";
+import * as visual from "./visual";
 import * as about from "./about";
 import * as sourceNotes from "./sourceNotes";
 import * as when from "./when";
@@ -79,6 +80,8 @@ import { installCombos } from "./combo";
 (window as unknown as { tabulaBasics: unknown }).tabulaBasics = basics;
 // rough dates ("summer 1998"), moved out of app.js (`RD` there)
 (window as unknown as { tabulaRough: unknown }).tabulaRough = roughDates;
+// the desktop's icons, kind tiles, source icons and Inbox layouts (src/visual.ts, `VZ` in app.js)
+(window as unknown as { tabulaVisual: unknown }).tabulaVisual = visual;
 (window as unknown as { tabulaAbout: unknown }).tabulaAbout = about;
 // source notes: Day notes, long reflections across spheres, source documents (src/sourceNotes.ts)
 (window as unknown as { tabulaSources: unknown }).tabulaSources = sourceNotes;
