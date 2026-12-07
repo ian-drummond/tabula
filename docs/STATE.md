@@ -2,6 +2,14 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: "instead of 'done' should be 'save' -- also, can pretty much everything auto-save? some of
+  the fields on the ME card don't make sense. Like relationship"):** edit mode on people, organizations and collections now
+  **saves as you go** (`edAuto` → `edCommit(false)`, queued in `edQueue`), with a grey "Saved" beside **Cancel / Save** (top bar
+  and a card's own Edit). Save closes; Cancel puts the record, ties and household back as they were when Edit opened and removes
+  people the edit made for a new relationship. Leaving the page saves the rest. **Me** drops Relationship, Work or personal,
+  Family tier and How I know them (edit and page); its Organizations explain what they decide. Checked in demo mode at 1300×900:
+  email, a new organization row (one entry after two saves), a new relationship (one tie, one new person), Cancel, card Save.
+  Open question to the owner: let processing a CV/document update Me (today the AI never sees the owner as a known person).
 - **Built 2026-12-07, newest (owner feedback on the desktop redesign: per-field Edit, photos too prominent, layout choices,
   view options as quick icons, Events Images button and detail levels):** a person's page is **cards** (About, Contact, Home,
   Work, Key dates, Family, Household, Photos), each with its own pencil (edits just those fields in place) and, on a desktop, a

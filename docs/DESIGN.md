@@ -548,10 +548,17 @@ controls per organization). Applies to people, organizations and collections. Ta
 (a side panel for tasks, inline properties on a full page for notes and events), so they have no edit mode.
 
 - **Edit happens on the object's own page.** Edit turns the page's details into a form in the same place; the related items
-  stay below it. The top bar swaps New for **Cancel** and **Done** (Done is the one primary button). Esc cancels. Nothing saves
-  until Done, and nothing typed is lost to a redraw (the draft lives in `S.ed`). Leaving the page by a link or Back keeps a changed
-  draft (toast: "Your unsaved edits to … are kept." with Go Back); opening the page again reopens edit mode with it. Closing or
-  reloading the tab asks first while a changed draft is unsaved. On a phone it is the same page.
+  stay below it. The top bar swaps New for **Cancel** and **Save** (Save is the one primary button; a card's own Edit has the
+  same pair under it). Changes **save as you go** (owner, 2026-12-07: "instead of 'done' should be 'save' -- also, can pretty much
+  everything auto-save?"): a moment after a field changes or a button in the form is used, quietly, with a small grey "Saved"
+  beside the buttons; edit mode stays open. Save saves what's left and closes. **Cancel** (and Esc) puts the record, its
+  relationships and its household back as they were when Edit opened. Nothing typed is lost to a redraw (the draft lives in
+  `S.ed`). Leaving the page by a link or Back saves the rest; a draft that can't be saved yet (no first name) is kept (toast:
+  "Your unsaved edits to … are kept." with Go Back). Closing or reloading the tab asks first while a field still being typed in
+  hasn't saved. On a phone it is the same page.
+- **Me** leaves out what only makes sense about someone else: Relationship, Work or personal, Family (the tier) and How I know
+  them, in Edit and on the page. Its Organizations say what they decide ("A job here makes the people there Work"), and the
+  relationship field there asks "Job, member, student…".
 - **One column, labels above fields.** Two short fields may share a row (first and last name, email and phone); on a phone
   they stack.
 - **Quiet sections**, each a small heading over a hairline: for a person Name, About, Family and Relationships, Home, Organizations, Contact, Notes. No boxes,
