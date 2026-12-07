@@ -94,6 +94,10 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
       (the people list as last shown, `VZ.personNav`) and a two-icon layout switch, kept per device (`bj_play`): **beside** (a
       320 px column of cards, labels above values, with Suggested and the timeline on the right, 1100+ wide) or **on top** (the
       cards in a grid across the top, the timeline below). The phone keeps one column, with pencils but no handles or switch.
+    - **Choosing a profile photo** (owner, 2026-12-07: "offer option to use an existing image… photos tagged with the person or
+      choose others… can upload a new one"): the head's photo with none yet, Add/Change Photo in Edit, and Choose Another… in
+      the crop sheet open one sheet (`photoPick`): Upload New…, Photos with them, then Other images (newest first, searchable by
+      description, source, place and people). Picking one sets it, tags them on it if they weren't, and offers Undo.
     - **Quick view switches** (owner, 2026-12-07: view options as "beautiful icons, clearly showing their function, with
       hover-text"; not "a gazillion separate buttons"): on a desktop, any list page whose View row starts with a layout seg (List,
       Cards, Table, Board, Gallery, Grid, Calendar, Timeline) shows it as a small icon segmented control beside Filter, with the
