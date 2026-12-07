@@ -291,8 +291,9 @@ Added with the people, organization and sweep work. Same components, no new cont
   plain token after its date ("Day note", "Source note", "Source document"); its people tokens stay as they are. Its page ends with
   **Made from this note** (standard rows, the notes per sphere first) and leaves out an empty Linked here. Anything made from a note
   shows a **From "title"** token and a Made from line in Details. On a person's timeline a source is a dimmed mention reading
-  "Source note" with It's About Them. The item menu's **Mark as Source Note / Not a Source Note** sets it by hand, with Undo. No
-  new colour, badge or container.
+  "Source note" with It's About Them. The item menu's **Mark as Source Note / Not a Source Note** sets it by hand, with Undo. A
+  document's menu has **Process as a Source**. Notes per sphere wait on the From your note card like any note. No new colour,
+  badge or container.
 - **A person's page opens on Timeline** (2026-12-05; `src/timeline.ts`). One rail on the left with a dot per entry in its kind colour
   (`--k-*`; a hollow dot for a milestone): **Coming up** (future events and open tasks, soonest first), a **Today** line in the accent,
   then the past under year headings and quiet month labels, newest first (the sort button flips it). Entries are standard `.it` rows. On

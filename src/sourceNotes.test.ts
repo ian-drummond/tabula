@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSource, sourceKind, sourceLabel, ruleSource, readAreas, markFromReading, ownerMark, sourceLinkKind, madeFrom, LONG_SRC } from "./sourceNotes";
+import { isSource, sourceKind, sourceLabel, ruleSource, readAreas, markFromReading, processedDocMark, ownerMark, sourceLinkKind, madeFrom, LONG_SRC } from "./sourceNotes";
 
 const long = "Office day. Removed the case form and fixed dictation. ".repeat(14);
 const note = (extra = {}) => ({ id: "n1", kind: "note", text: "Office day", detail: long, journal: true, ...extra });
@@ -59,6 +59,15 @@ describe("markFromReading", () => {
   it("a Day note or document of any length is marked when it covers two spheres", () => {
     expect(markFromReading({ id: "d", kind: "note", dayNote: true, detail: "Ran. Called Mike." }, ["Veracross", "Family"], [])?.k).toBe("day");
     expect(markFromReading({ id: "x", kind: "document", detail: "Letter" }, ["Family", "Church"], [])?.k).toBe("document");
+  });
+});
+
+describe("processedDocMark", () => {
+  it("a processed document is a source unless the owner said not", () => {
+    expect(processedDocMark({ id: "x", kind: "document" }, 2)).toEqual({ on: true, k: "document", by: "rule", at: 2 });
+    expect(processedDocMark({ id: "x", kind: "document", source: { on: false, by: "you" } })).toBeNull();
+    expect(processedDocMark({ id: "x", kind: "document", source: { on: true, by: "ai" } })).toBeNull();
+    expect(processedDocMark(note())).toBeNull();
   });
 });
 

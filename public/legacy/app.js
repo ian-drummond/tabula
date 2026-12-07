@@ -1625,7 +1625,8 @@ async function reviseCapture(capId,fix,o){
       +"\nRe-read the original text above the line and apply the correction. Output the full corrected set.";}
   const day=cap.day||today(),lo=addDays(day,-400),hi=addDays(day,400),evs=V().filter(i=>i.kind==="event"&&!i.archivedAt&&i.date>=lo&&i.date<=hi).sort((a,b)=>Math.abs(pd(a.date)-pd(day))-Math.abs(pd(b.date)-pd(day))).slice(0,150);
   let res=null,err=null;
-  try{res=await engineRun({type:jr?"journal":"quick",text,day,events:evs,what:jr?"a spoken or typed journal entry":"a quick entry typed or dictated into a planner",entities:true})}catch(e){res=null;err=e}
+  const asDoc=!!(note0&&note0.kind==="document");
+  try{res=await engineRun({type:jr?"journal":"quick",text,day,events:evs,split:jr,what:asDoc?"a document kept as source material (family history, letters, an old email thread)":jr?"a spoken or typed journal entry":"a quick entry typed or dictated into a planner",entities:true})}catch(e){res=null;err=e}
   S.capBusy=null;
   const empty=res&&!((res.outputs||[]).length||(res.moves||[]).length||(res.contacts||[]).length||(res.updates||[]).length||(res.ties||[]).length||(res.facts||[]).length);
   /* the AI didn't answer: a capture never processed is marked failed (with why); one already processed keeps what it has */
@@ -1644,6 +1645,7 @@ async function reviseCapture(capId,fix,o){
   if(!jr&&!fix){const L=TT.listItems(cap.formatted||cap.text),outs=(res.outputs||[]).filter(Boolean);
     if(L&&outs.length<L.items.length&&old.length>=L.items.length){if(L.lead)cap.title=L.lead;res.outputs=old.map(p=>({kind:p.item.kind,text:p.item.text,detail:p.item.detail||"",date:p.item.date||null,due:p.item.due||null,list:p.item.list||"",time:p.item.time||"",people:p.tagPeople||[],collections:p.tagColls||[],confidence:0.85}))}}
   capPrepare(res);
+  if(jr&&note0)await srcAfterRead(note0,res);
   const keepFocus=old.find(p=>p.id===S.inboxFocus);
   for(const p of old){S.props=S.props.filter(x=>x.id!==p.id);await del("props",p.id)}
   for(const p of capMoves(capId).filter(p=>p.status!=="accepted")){S.props=S.props.filter(x=>x.id!==p.id);await del("props",p.id)}
@@ -1662,6 +1664,12 @@ async function reviseCapture(capId,fix,o){
   else toastGo((r.auto?r.auto+" added · ":"")+(r.n===1?"1 item in your Inbox for review":r.n+" items in your Inbox for review"),"Review",()=>{S.inboxTab="New";location.hash="#review";render()},12000);
   render();
 }
+/* after processing reads a long note, Day note or document: it becomes a source when it covers two or more spheres (a processed
+   document always is), and only a source keeps the notes per sphere the reading split out (src/sourceNotes.ts) */
+async function srcAfterRead(n,res){const parts=(res.outputs||[]).filter(x=>x&&x.part===true);
+  const mk=SN.markFromReading(n,res.areas||[],parts.map(x=>aiSphere(x.sphere)).filter(Boolean))||SN.processedDocMark(n);
+  if(mk){n.source=mk;await saveItem(n)}
+  if(!isSrc(n))res.outputs=(res.outputs||[]).filter(x=>!(x&&x.part===true))}
 async function acceptCapture(capId){const ps=S.props.filter(p=>p.capture===capId&&isNew(p));for(const p of ps)await acceptProp(p.id,1);toast("Confirmed "+ps.length);render()}
 /* ---------- pages ---------- */
 function bySphere(items){const m=new Map();SPHERES.forEach(s=>m.set(s,[]));items.forEach(i=>{const s=i.sphere||DEFAULT_SPHERE;if(!m.has(s))m.set(s,[]);m.get(s).push(i)});return m}
@@ -5202,7 +5210,7 @@ function closePanel(){S.panel=null;paintInsp(true)}
 function itemMenu(x){const id=esc(x.id),open=isOpen(x);
   return`<span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">
    ${x.kind==="task"&&!isDocView()?`<button data-act="openfull" data-id="${id}" role="menuitem">Open Full Page<kbd>⌘↩</kbd></button>`:""}
-   ${x.kind==="note"&&S.sample&&String(x.detail||"").trim()?`<button data-act="procnote" data-id="${id}" role="menuitem">${derivedFrom(x).length||(noteCap(x)&&capProc(noteCap(x)).status==="ok")?"Process Again":"Process This Note"}</button>`:""}${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${splitList(x)?`<button data-act="splittask" data-id="${id}" role="menuitem">Split into ${splitList(x).items.length} Tasks</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${JOINABLE.includes(x.kind)?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}
+   ${(x.kind==="note"||x.kind==="document")&&S.sample&&String(x.detail||"").trim()?`<button data-act="procnote" data-id="${id}" role="menuitem">${derivedFrom(x).length||(noteCap(x)&&capProc(noteCap(x)).status==="ok")?"Process Again":x.kind==="document"?"Process as a Source":"Process This Note"}</button>`:""}${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${splitList(x)?`<button data-act="splittask" data-id="${id}" role="menuitem">Split into ${splitList(x).items.length} Tasks</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${JOINABLE.includes(x.kind)?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}
    ${JOINABLE.includes(x.kind)?JOINABLE.filter(k=>k!==x.kind).map(k=>`<button data-act="conv" data-id="${id}" data-v="${k}" role="menuitem">Convert to ${kindWord(k)}</button>`).join(""):""}
    ${x.sensitive?"":`<button data-act="pin" data-k="item" data-id="${id}" role="menuitem">${pinOf("item",x.id)?"Unpin from Sidebar":"Pin to Sidebar"}</button>`}
    ${x.kind==="note"||x.kind==="document"?`<button data-act="srcset" data-id="${id}" role="menuitem">${isSrc(x)?"Not a Source Note":"Mark as Source Note"}</button>`:""}
@@ -5243,9 +5251,10 @@ function docTokens(x){
 }
 function docPage(x){
   const k=x.kind||"task",id=esc(x.id),open=isOpen(x);
-  const linked=V().filter(i=>i.id!==x.id&&((i.events||[]).includes(x.id)||(x.events||[]).includes(i.id)||(x.related||[]).includes(i.id)||(i.related||[]).includes(x.id)));
-  /* what processing made from a note or document; when there is some and nothing else is linked, the empty Linked here is left out */
-  const made=k==="note"||k==="document"?SN.madeFrom(V(),x.id):[];
+  /* what processing made from a note or document shows under Made from, not again under Linked here; when nothing else is
+     linked, the empty Linked here is left out */
+  const made=k==="note"||k==="document"?SN.madeFrom(V(),x.id):[],madeIds=new Set(made.map(i=>i.id));
+  const linked=V().filter(i=>i.id!==x.id&&!madeIds.has(i.id)&&((i.events||[]).includes(x.id)||(x.events||[]).includes(i.id)||(x.related||[]).includes(i.id)||(i.related||[]).includes(x.id)));
   const icon=k==="event"?"events":k==="note"?"notes":k==="document"?"docs":"tasks";
   const chk=k==="task"?`<button class="doc-chk ${x.status||"open"}" data-act="cycle" data-id="${id}" title="${open?"Mark done":"Mark not done"}" aria-label="${open?"Mark done":"Mark not done"}">${x.status==="done"?ic("check"):""}</button>`:"";
   return`<article class="doc">
@@ -7065,11 +7074,12 @@ Open tasks (id|due|title):
 ${tks||"(none)"}`:""}
 Existing tags (return a tag's exact name in "collections"; where it sits and what belongs in it where known): ${colls||"(none)"}${aiTagText()?`
 Other tags you may add the same way, by name in "collections", only when one clearly fits (at most one from a branch marked one per item): ${aiTagText()}`:""}
-${ENG_GUIDE[type]}${fixEx?"\nHow the owner corrected earlier readings of similar entries (learn from these):\n"+fixEx:""}${learned?"\n"+learned:""}
+${ENG_GUIDE[type]}${o.split?"\n"+SN.SPLIT_RULE:""}${fixEx?"\nHow the owner corrected earlier readings of similar entries (learn from these):\n"+fixEx:""}${learned?"\n"+learned:""}
 Rules for every output: link an existing event (\"match\" or \"events\") only when the text is clearly about that same occasion; never link because of a shared topic, word or person alone; when unsure, leave it unlinked. When the writer is vague about when something happened (a year, a season, a month, \"around 2011\"), set \"date\" to YYYY or YYYY-MM and add \"datePrec\":\"year|month|season\", \"dateText\":\"their words\" and \"dateApprox\":true when they say around; copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; a title never repeats its date or time (the date is its own field: "Call the plumber", not "Call the plumber tomorrow"); every "text" is a short descriptive title, 2 to 8 words and at most 60 characters, that says what the output is about (a task starts with its verb: "Ask Sam about the lease renewal"; an event names the occasion: "Lunch with Maria"; a note names its topic, and a note that covers several topics reads "Note about A, B and C"); "text" is never the whole passage or a long sentence: everything else goes in "detail", in the writer's words;${o.entities?" when the writer says an existing event moved or was cancelled, put that in \"moves\" and do not also output a new event for it; "+TU.UPDATE_RULE:""} "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted.
-Return JSON {"title":"short descriptive title for the whole text, max 8 words, never its first words copied; when it covers several unrelated topics, 'Note about A, B and C'","sphere":"best sphere or null","people":["people mentioned, full name if known"],"outputs":[{"kind":"task|event|note","list":"next|waiting|someday or empty","text":"short descriptive title, max 60 characters","detail":"Markdown, verbatim where it comes from the text, or empty","date":"YYYY-MM-DD or null","due":"YYYY-MM-DD or null","dueGuess":true,"time":"e.g. 7:00 AM-12:00 PM, or empty","sphere":"one of the spheres or null","people":["names"],"who":"for waiting tasks the owner's name as spoken, else empty","uncertain":false,"match":"id of an existing event when this output IS that event, else empty","events":["ids of existing events it relates to"],"collections":["existing or sensible new collection names"],"quote":"…","confidence":0.8}]${o.entities?entSpec():""}}. If there is nothing, return an empty outputs list.\n\nTEXT:\n${chunks[ci]}`);
+Return JSON {"title":"short descriptive title for the whole text, max 8 words, never its first words copied; when it covers several unrelated topics, 'Note about A, B and C'","sphere":"best sphere or null",${o.split?`"areas":["every sphere the text covers"],`:""}"people":["people mentioned, full name if known"],"outputs":[{"kind":"task|event|note",${o.split?`"part":false,`:""}"list":"next|waiting|someday or empty","text":"short descriptive title, max 60 characters","detail":"Markdown, verbatim where it comes from the text, or empty","date":"YYYY-MM-DD or null","due":"YYYY-MM-DD or null","dueGuess":true,"time":"e.g. 7:00 AM-12:00 PM, or empty","sphere":"one of the spheres or null","people":["names"],"who":"for waiting tasks the owner's name as spoken, else empty","uncertain":false,"match":"id of an existing event when this output IS that event, else empty","events":["ids of existing events it relates to"],"collections":["existing or sensible new collection names"],"quote":"…","confidence":0.8}]${o.entities?entSpec():""}}. If there is nothing, return an empty outputs list.\n\nTEXT:\n${chunks[ci]}`);
     if(!out)continue;
     if(ci===0){res.title=String(out.title||"").trim();res.sphere=aiSphere(out.sphere)}
+    if(o.split)res.areas=[...new Set([...(res.areas||[]),...SN.readAreas(out.areas,aiSphere)])];
     (Array.isArray(out.people)?out.people:[]).forEach(n=>{n=String(n||"").trim();if(n&&!res.people.includes(n))res.people.push(n)});
     if(o.entities){res.contacts=res.contacts||[];res.orgs=res.orgs||[];res.moves=res.moves||[];
       const evIds=new Set((o.events||[]).map(e=>e.id));
@@ -7108,6 +7118,8 @@ async function engineFile(outs,o){
     const sphere=aiSphere(x.sphere)||o.sphere||DEFAULT_SPHERE;
     const people=[...new Set((Array.isArray(x.people)?x.people:[]).map(mapName).filter(Boolean))].filter(n=>engKnown(n)||!isIgnored(n));
     const item={kind,text:String(x.text||String(x.detail||"").split("\n")[0]).trim().slice(0,kind==="task"?300:600),detail:String(x.detail||""),sphere,date};
+    /* one sphere's part of a source note (src/sourceNotes.ts SPLIT_RULE); it links back through parent like everything made from it */
+    if(kind==="note"&&x.part===true&&o.parent)item.part=true;
     /* every item gets a short descriptive title: when the AI still put the whole passage in the title, it moves into the body (src/titles.ts) */
     {const st=TT.splitTitle(item.text,item.detail);if(st.changed){item.text=st.text;item.detail=st.detail}}
     {const fz=kind==="task"?null:fuzzyFromOutput(x);if(fz){date=fz.date;item.date=date;item.datePrec=fz.prec;if(fz.label)item.dateText=fz.label;if(fz.approx)item.dateApprox=true}}
@@ -8258,13 +8270,14 @@ async function captureJournal(text,o){
   const evs=V().filter(i=>i.kind==="event"&&i.date>=lo&&i.date<=hi).slice(0,120);
   let res=null;
   const cap=await saveCapture(raw,{type:"journal",src:capSrc,day,extra:{noteId:it.id,title:it.text}});
-  try{res=await engineRun({type:"journal",text,day,events:evs,what:"a spoken or typed journal entry",entities:true})}
+  try{res=await engineRun({type:"journal",text,day,events:evs,split:true,what:"a spoken or typed journal entry",entities:true})}
   catch(e){const why=aiWhy(e);
     if(!cap){toast("Saved. Processing didn't work ("+why+"), but the note is safe.",8000);return}
     cap.titleAuto=true;setProc(cap,"failed",why);await save("caps",cap);render();
     toastGo("Saved, but processing didn't work ("+why+"). The note is safe.","Try Again",()=>processCapture(cap.id),15000);return}
   res=res||{outputs:[]};capPrepare(res);
   if(res.title)it.text=res.title.slice(0,100);
+  await srcAfterRead(it,res);
   if(!o.sphere&&aiSphere(res.sphere))it.sphere=aiSphere(res.sphere);
   const known=new Set(it.people||[]);(res.people||[]).forEach(n=>{const l=String(n).toLowerCase();const p=S.people.find(x=>x.name.toLowerCase()===l);if(p)known.add(p.id)});it.people=[...known];
   const r=await engineFile(res.outputs,{type:"journal",day,taskOnDue:true,src:{name:"Capture",loc:it.text},parent:it.id,sphere:it.sphere,evIds:new Set(evs.map(e=>e.id)),reason:"From your capture “"+it.text+"”",capture:cap&&cap.id,noDirect:true,mapName:capMapName});
