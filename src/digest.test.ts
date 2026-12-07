@@ -12,7 +12,7 @@ const label = (r: DgRow): string =>
   : r.type === "summary" ? "summary"
   : r.type === "fold" ? `fold:${r.what}:${r.title}:${r.n}${r.open ? ":open" : ""}`
   : r.type === "item" ? r.item.id + (r.hl ? "*" : "") + (r.sub ? "~" : "")
-  : r.text;
+  : r.type === "chapter" ? "chapter:" + r.label : r.text;
 const rows = (items: TLItem[], o = {}) => buildDigest(items, { today: T, ...o }).rows.map(label);
 
 describe("normTitle", () => {
@@ -152,5 +152,55 @@ describe("groupings", () => {
     const g = parseGroups({ groups: [{ name: "Orthodontist", titles: [1, 2, 9] }, { name: "Alone", titles: [3] }, { name: "Again", titles: [1, 3] }, { titles: [1, 2] }] }, tc, {});
     expect(g).toEqual([{ name: "Orthodontist", titles: ["braces check", "ortho appt"], shown: ["Braces check", "Ortho appt"] }]);
     expect(parseGroups("no", tc, {})).toEqual([]);
+  });
+});
+
+describe("Story", () => {
+  const story = (items: TLItem[], o = {}) => buildDigest(items, { today: T, story: true, ...o }).rows;
+  const chap = (r: DgRow[]) => r.filter((x) => x.type === "chapter") as Extract<DgRow, { type: "chapter" }>[];
+
+  it("makes each month a chapter, with no week headings, and opens this month and last by default", () => {
+    const r = story([note("a", "2026-12-02"), note("b", "2026-11-25"), note("c", "2026-10-03")]);
+    expect(r.map(label)).toEqual(["summary", "year:2026", "chapter:December", "chapter:November", "chapter:October"]);
+    const cs = chap(r);
+    expect(cs.map((c) => [c.label, c.open])).toEqual([["December", true], ["November", true], ["October", false]]);
+    expect(cs[2].inside.map(label)).toEqual(["c"]);
+  });
+
+  it("flips a chapter open or closed when asked", () => {
+    const r = story([note("a", "2026-12-02"), note("c", "2026-10-03")], { open: new Set(["ch|2026-10", "ch|2026-12"]) });
+    expect(chap(r).map((c) => c.open)).toEqual([false, true]);
+  });
+
+  it("gathers an event and what is linked to it into one story named for the event", () => {
+    const party = ev("p", "2026-11-29", "Jen's 50th party", { main: true });
+    const r = story(
+      [party, note("n1", "2026-11-30", "Thanksgiving weekend", { events: ["p"] }), { ...task("t1", "2026-11-23", "done", "Gifts for Jen"), related: ["p"] }, note("x", "2026-11-10", "Unrelated")],
+      { isHighlight: (i: TLItem) => !!i.main },
+    );
+    const nov = chap(r)[0];
+    expect(nov.inside.map(label)).toEqual(["fold:story:Jen's 50th party:3", "x"]);
+    expect(nov.top).toBe("Jen's 50th party");
+    expect(nov.parts).toEqual({ event: 1, note: 2 });
+    expect(nov.done).toBe(1);
+    const f = nov.inside[0] as { inside: DgRow[] };
+    expect(f.inside.map(label)).toEqual(["n1~", "p*~", "t1~"].map((s) => s.replace("*", "")));
+  });
+
+  it("names what one capture made after its event", () => {
+    const c = { capture: "cap1" };
+    const r = story([note("a", "2026-12-04", "Anchor Breakfast", c), note("b", "2026-12-04", "Family Furniture", c), ev("e", "2026-12-04", "Craft fair", c)]);
+    expect(chap(r)[0].inside.map(label)).toEqual(["fold:story:Craft fair:3"]);
+  });
+});
+
+describe("recaps", () => {
+  it("lists the month's items in day order and cleans the answer", async () => {
+    const { recapPrompt, parseRecap } = await import("./digest");
+    const p = recapPrompt("Jen", "November 2026", [{ type: "item", item: ev("b", "2026-11-29", "Party"), day: "2026-11-29" }, { type: "item", item: task("a", "2026-11-03", "done", "Gifts"), day: "2026-11-03" }]);
+    expect(p).toContain("Nov 3 · task (done) · Gifts\nNov 29 · event · Party");
+    expect(parseRecap({ lead: " Jen's <b>50th</b> ", rest: "in Asbury Grove." })).toEqual({ lead: "Jen's b50th/b", rest: "in Asbury Grove." });
+    expect(parseRecap({ rest: "x" })).toBeNull();
+    expect(parseRecap(null)).toBeNull();
   });
 });

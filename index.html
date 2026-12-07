@@ -418,6 +418,16 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 .tlv .dgb{flex-wrap:nowrap}.tlv .dgb:active{transform:none}/* a full-width line shrunk by the press slid its chevron out from under the pointer, so the click missed */.tlv .dgt{font-weight:500;color:var(--ink2);flex:none}.tlv .dgm{color:var(--ink3);font-size:var(--t-small);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tlv .dgf .tld{background:var(--bg);box-shadow:0 0 0 1.5px var(--k-c,var(--ink3))}
 .tlv .dgsub{margin-left:var(--s4)}
+/* Story (2026-12-07): a month is a chapter (heading, recap line, its rows); what belongs together is a quiet card with a hollow accent dot */
+.tlv .stch{margin:var(--s5) 0 var(--s1)}.tlv .stb{display:flex;align-items:center;gap:var(--s2);background:none;border:0;box-shadow:none;padding:0;margin:0;font:inherit;color:var(--ink);cursor:pointer;min-height:0}
+.tlv .stb:active{transform:none}.tlv .stb .ic{color:var(--ink3);flex:none;transition:transform .15s}.tlv .stb[aria-expanded=true] .ic{transform:rotate(90deg)}
+.tlv .stl{font-size:var(--t-head);font-weight:700}.tlv .strc{margin:var(--s1) 0 var(--s2);color:var(--ink2);font-size:var(--t-small);line-height:1.4}.tlv .strc b{color:var(--ink);font-weight:600}.tlv .stn{color:var(--ink3)}
+.tlv .dgcard{position:relative;border:1px solid var(--line);border-radius:var(--r3);padding:var(--s1) var(--s2);margin:var(--s2) 0}
+.tlv .dgcard>.tle{display:block}.tlv .dgcard>.tle>.tld{left:calc(-1*var(--s5) + 3px - var(--s2) - 1px);top:var(--s3);background:var(--bg);box-shadow:0 0 0 1.5px var(--accent)}
+.tlv .dgcb{align-items:flex-start}.tlv .dgcb .ic{margin-top:3px;align-self:flex-start}.tlv .dgcx{display:flex;flex-direction:column;min-width:0;flex:1;gap:2px}
+.tlv .dgch{display:flex;gap:var(--s2);align-items:baseline;flex-wrap:wrap;min-width:0}.tlv .dgcard .dgt{color:var(--ink);font-weight:600;flex:0 1 auto}
+.tlv .dgw{color:var(--ink2);font-size:var(--t-small);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tlv .dgcard>.dgin{border-top:1px solid var(--line);margin:var(--s1) 0 0;padding-top:var(--s1)}.tlv .dgcard .dgsub{margin-left:0}.tlv .dgcard .dgin .tld{display:none}
 .dgs{color:var(--ink2);font-size:var(--t-small);margin:var(--s2) 0 0}
 .lensch{display:flex;flex-wrap:wrap;gap:var(--s1);align-items:center;margin:var(--s1) 0 var(--s2)}.lfc{display:inline-flex;align-items:center;gap:var(--s1);padding:0 var(--s2);border-radius:var(--r1);background:var(--fill2);box-shadow:inset 0 0 0 var(--bw) var(--edge);font-size:var(--t-label);line-height:1.75;color:var(--ink2);cursor:pointer;white-space:nowrap}.lfc:hover{color:var(--ink)}.lnw{display:inline-flex;align-items:center;gap:var(--s2);white-space:nowrap}.lfc .c{color:var(--ink3)}
 @media(min-width:701px){.tlv .tle{display:grid;grid-template-columns:8em minmax(0,1fr);column-gap:var(--s3);align-items:start}.tlv .tle>.tlt{padding-top:var(--s3)}.tlv .tlms>.tlmt{padding-top:var(--s3)}}

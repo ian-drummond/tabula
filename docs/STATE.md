@@ -2,6 +2,14 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: Digest "as a simple filter isn't quite doing it… I like the idea of collapsing related items";
+  mockups in project files `digest-rethink/` approved with "proceed"; he chose AI recaps written once a month):** **Story** replaces
+  Digest on timelines (still stored as detail `"digest"`, so saved lenses keep working; Recent uses it). Each month is a chapter with
+  a recap line, this month and last open; an event with what is linked to it, what one capture made, and repeats are story cards;
+  finished tasks are one line per month. A finished month's recap is asked of the AI in the background (two at a time, quick tier),
+  saved in the `st-recaps` views record, and redrawn in place; until then the line is counted. Checked in demo mode at 1300×1000 and
+  on an emulated iPhone 13 with a stand-in AI answer: chapters, cards, opening in place, recaps landing. Not checked: the real AI's
+  wording, Ian's real data, Safari.
 - **Changed 2026-12-07, newest (owner: "yes" to removing the old Review link and to not counting review moves as slips):** the
   sidebar's Review link is gone (Plan the Week is in the box at its foot; the phone's More page keeps a Plan the Week row, since it
   has no box). A move chosen in Start the Day or Close the Day (Today, Tomorrow, Pick a Day, Someday, Move All) settles the task's
