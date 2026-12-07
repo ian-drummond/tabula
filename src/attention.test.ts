@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attentionTiles, sweepDue, needsFollowUp, priorityCap, priorityMeter, priorityToast, splitPersonTasks } from "./attention";
+import { attentionTiles, sweepDue, newerSweep, needsFollowUp, priorityCap, priorityMeter, priorityToast, splitPersonTasks } from "./attention";
 
 const DAY = 864e5;
 const now = Date.parse("2026-12-02T12:00:00Z");
@@ -79,5 +79,26 @@ describe("sweepDue", () => {
     expect(sweepDue(undefined, now)).toBe(true);
     expect(sweepDue(now - 2 * DAY, now)).toBe(true);
     expect(sweepDue(now - DAY / 2, now)).toBe(false);
+  });
+});
+
+describe("newerSweep", () => {
+  const t = Date.parse("2026-12-06T22:40:00Z");
+  it("keeps a newer sweep this device ran over an older record read later", () => {
+    const mine = { at: t, n: 0 };
+    expect(newerSweep(mine, { at: t - 9 * 36e5, n: 12 })).toBe(mine);
+  });
+  it("takes a newer record from another device", () => {
+    expect(newerSweep({ at: t - 9 * 36e5, n: 12 }, { at: t, n: 0 })).toEqual({ at: t, n: 0 });
+  });
+  it("takes the first record when nothing was known", () => {
+    expect(newerSweep(null, { at: t, n: 3 })).toEqual({ at: t, n: 3 });
+    expect(newerSweep(undefined, { at: t })).toEqual({ at: t, n: null });
+  });
+  it("ignores an empty or broken record", () => {
+    const mine = { at: t, n: 1 };
+    expect(newerSweep(mine, null)).toBe(mine);
+    expect(newerSweep(mine, {})).toBe(mine);
+    expect(newerSweep(null, { at: "yesterday" })).toBe(null);
   });
 });

@@ -1702,7 +1702,19 @@ function sweptAgo(){if(S.busy)return esc(S.busy);if(!S.lastSweep)return"Not swep
 /* turns orange when the last sweep is over a day old (replaces the old "Sweep" attention tile, owner 2026-12-06) */
 const sweepBtn=()=>{const due=!S.busy&&ATN.sweepDue(S.lastSweep&&S.lastSweep.at,Date.now());return`<button class="tbi${due?" due":""}" data-act="isweep" ${S.busy?"disabled":""} title="${due?"Sweep is due. ":""}Sweep now: check today's and tomorrow's calendars, mail and duplicates for new proposals" aria-label="Sweep now">${ic("refresh")}</button>`};
 /* another device may have swept since this one loaded: re-read when the app comes back into view */
-document.addEventListener("visibilitychange",async()=>{if(document.hidden||!S.db)return;try{const sw=await S.db.doc("meta/sweep").get();const v=sw.exists?sw.data():null;if(v&&(!S.lastSweep||v.at>S.lastSweep.at)){S.lastSweep=v;render()}}catch(e){}});
+/* Every Sweeps line (Today, Inbox, Sweeps page, morning review) repaints in place, so it stays true even while render() waits
+   for a text box, and "9m ago" keeps counting on a page left open. A record read from the database only wins when it is newer
+   (ATN.newerSweep): a slow read at start can't put back an older sweep (owner, 2026-12-07: "I have done a sweep very
+   recently, why does it say last one 12 hours ago?"). Another device's sweep arrives live (watch), on return to the tab, and
+   on return to the window (a Mac doesn't hide a window behind another app, so visibilitychange never fires). */
+function paintSweep(){const due=!S.busy&&ATN.sweepDue(S.lastSweep&&S.lastSweep.at,Date.now());
+  document.querySelectorAll('[data-act="isweep"]').forEach(b=>{b.classList.toggle("due",due);b.disabled=!!S.busy;const s=b.nextElementSibling;if(s&&s.classList.contains("dsm"))s.innerHTML=sweptAgo()})}
+function takeSweep(v){const nv=ATN.newerSweep(S.lastSweep,v);if(nv!==S.lastSweep){S.lastSweep=nv;paintSweep()}}
+let _swReadAt=0;
+async function rereadSweep(){if(!S.db||Date.now()-_swReadAt<5000)return;_swReadAt=Date.now();try{const sw=await S.db.doc("meta/sweep").get();takeSweep(sw.exists?sw.data():null)}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)rereadSweep()});
+window.addEventListener("focus",()=>rereadSweep());
+setInterval(()=>{if(!document.hidden)paintSweep()},60000);
 /* Today's stepper (docs/DESIGN.md › Page header bar): earlier or later by a day or by a week. It is not the toolbar's back and forward,
    which walk your history. In the week views one step is a week. A swipe across the page (phone), a trackpad swipe or ← → (desktop) are its twins (src/gestures.ts). */
 function dayStepper(range,cls,d,title){
@@ -3408,7 +3420,8 @@ function pageObj(){
 const TINT0={events:"#3b82f6",tasks:"#22c55e",notes:"#f59e0b"},SPH_PAL=["#6366f1","#0ea5e9","#84cc16","#f97316","#ec4899","#14b8a6","#a855f7"];
 function tintFor(k){if(S.colors&&S.colors[k])return S.colors[k];if(TINT0[k])return TINT0[k];const n=k.replace(/^sphere:/,"");const i=SPHERES.indexOf(n);return SPH_PAL[(i<0?hue(n)%SPH_PAL.length:i)%SPH_PAL.length]}
 const tintSw=k=>`<input type="color" class="swatch" data-act="tint" data-k="${esc(k)}" value="${tintFor(k)}" title="Change this box's background colour">`;
-async function loadColors(){try{const wk=await S.db.doc("meta/weekly").get();S.lastWeekly=wk.exists?wk.data():null}catch(e){}try{const sw=await S.db.doc("meta/sweep").get();S.lastSweep=sw.exists?sw.data():null}catch(e){}try{const m=await S.db.doc("meta/colors").get();S.colors=m.exists?(m.data().c||{}):{}}catch(e){S.colors={}}try{const mr=await S.db.doc("meta/morning").get();S.morning=mrClean(mr.exists?mr.data():null)}catch(e){}}
+async function loadColors(){try{const wk=await S.db.doc("meta/weekly").get();S.lastWeekly=wk.exists?wk.data():null}catch(e){}try{const sw=await S.db.doc("meta/sweep").get();S.lastSweep=ATN.newerSweep(S.lastSweep,sw.exists?sw.data():null)}catch(e){}
+  if(S.db.watch&&!S._swWatch){S._swWatch=1;try{S.db.watch("meta","sweep",d=>takeSweep(d))}catch(e){}}try{const m=await S.db.doc("meta/colors").get();S.colors=m.exists?(m.data().c||{}):{}}catch(e){S.colors={}}try{const mr=await S.db.doc("meta/morning").get();S.morning=mrClean(mr.exists?mr.data():null)}catch(e){}}
 async function setTint(k,v){S.colors=S.colors||{};S.colors[k]=v;try{await S.db.doc("meta/colors").set({c:S.colors})}catch(e){}paintContent()}
 /* ---------- sensitive ---------- */
 /* Possibly sensitive: src/sensitive.ts finds it, Review asks (sxFind); the app never hides an item by itself. */
@@ -4754,7 +4767,7 @@ async function runSweep(stay){
   try{await resweepSpheres()}catch(e){}
   try{await proposeMerges()}catch(e){}
   const n=Math.max(0,inboxNew().length-before),notes=[...new Set(S._sweepNotes)];S._sweepNotes=null;
-  S.lastSweep={at:Date.now(),n};let saved=true;try{await S.db.doc("meta/sweep").set(S.lastSweep)}catch(e){saved=false}
+  S.lastSweep={at:Date.now(),n};paintSweep();let saved=true;try{await S.db.doc("meta/sweep").set(S.lastSweep)}catch(e){saved=false}
   toast((n?n+" new in Inbox.":"Sweep done. Nothing new.")+(notes.length?" "+notes.join(" · "):"")+(saved?"":" (Couldn't save the sweep time.)"),notes.length?7000:undefined);render();
   /* the morning review shows what the sweep found on its own page */
   if(n&&!(stay&&S.view==="morning"))location.hash="#review";

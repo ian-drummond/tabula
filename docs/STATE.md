@@ -2,6 +2,15 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Fixed 2026-12-07, newest (owner, screenshot of Today's "Swept 9h ago · 12 new": "I have done a sweep very recently, why does
+  it say last one 12 hours ago? I clicked the sweep button and it (correctly) came back zero"):** the sweep time and count could
+  stay old in three ways: the start-up read of the sweep record could land after a sweep and put the older one back; a sweep on
+  another device only reached this one when the tab was hidden and shown again (a Mac window behind another app never is); and a
+  page left open never recounted "9h ago". Now a record read from the database only wins when newer (`ATN.newerSweep`, tested),
+  the sweep record is watched live and re-read when the window gets focus, and every Sweeps line repaints in place (`paintSweep`)
+  after a sweep and once a minute, even while render() waits for a text box. Checked in demo mode at 1300×900: a sweep while a
+  text box had focus, an older record arriving later (ignored), a newer one from "another device" (shown). Not reproducible live
+  from the cloud: which of the three Ian hit is a guess.
 - **Built 2026-12-07, newest (owner: "what does 'start a household' do? does it override location… automatically connect with
   spouses/kids? should suggest but also have different households if needed, e.g. divorce, adult kids living elsewhere"; he chose
   "Build as proposed"):** Start a Household now lists who probably lives there as switches (spouse or partner, minor children and
