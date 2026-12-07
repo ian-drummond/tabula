@@ -135,6 +135,13 @@ export function dueGroupKey(it: DueItem): string {
   if (p && p.kind !== "day") return p.start + (p.kind === "week" ? "w" : "m");
   return effDay(it) || "—";
 }
+/* where a "Due / day" group sorts: a day by itself, a week or month group after the last day it covers
+   ("This week" after Saturday's tasks, not before Sunday's); "—" (no date) last */
+export function dueGroupOrder(k: string): string {
+  const m = /^(\d{4}-\d\d-\d\d)([wm])$/.exec(k);
+  if (!m) return k;
+  return (m[2] === "w" ? addDays(m[1], 6) : lastOfMonth(m[1])) + (m[2] === "w" ? "~1" : "~2");
+}
 export function groupKeyLabel(k: string, today: string): string | null {
   const m = /^(\d{4}-\d\d-\d\d)([wm])$/.exec(k);
   return m ? periodLabel(m[2] === "w" ? "week" : "month", m[1], today) : null;
