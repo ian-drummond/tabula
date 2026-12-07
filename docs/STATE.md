@@ -12,6 +12,13 @@ The one living status file. Rewrite at the end of every session that changes cod
   Undo on the toast and Notes › … › Undo Note Titles…; owner-typed titles are now marked `titleBy: "you"` and never touched. Checked
   in demo mode at 1300×900 (all five layouts, View panel, undo) and on an emulated iPhone 13. Not checked: Ian's real notes (how many
   get swept, and the real AI's titles), Safari.
+- **Built 2026-12-07, newest (owner: two people who "work at Hackett, no family" showed as friends; "Where are households
+  accessed?"):** new people from a note or meeting with a Personal or unknown sphere are now Unsorted (they were filed Friends +
+  Personal); a one-time load repair undoes that default where nothing says personal and something says work (old values kept in
+  `areaWas`/`tagsWas`). Job titles and "works at" in How I know them say Work; naming one of your own organizations there counts.
+  **Households page** `#households` (People › Households, any Household panel's name, Me): every household, Edit (name, town,
+  address), Add, Move Out, suggestions, Start one with…. Checked in demo mode at 1300×900 and iPhone 13. Not checked on real data:
+  those two records weren't readable from the session, so the cause is the likeliest path in the code, not a confirmed one.
 - **Built 2026-12-07, newest (owner: Work/Personal "should be derivative… depend on the context"; "yes please"):** Work or
   Personal is worked out per link (`src/workPersonal.ts`, `wpOf`): relationship and "How I know them", family, and organizations
   shared with the owner's own (self person's `orgs`; a job says Work, a church says Personal). Both is normal. The person page shows

@@ -62,3 +62,21 @@ describe("workPersonal", () => {
     expect(wpWhy(workPersonal({ rels: [] }))).toMatch(/Not known/);
   });
 });
+
+describe("how the owner knows them (owner, 2026-12-07: two people at Hackett read as friends)", () => {
+  const hackett = { org: "o3", name: "Hackett", rel: "Client" };
+  it("a job title or partner at a firm is Work, not a life partner", () => {
+    expect(relSides("Partner at Hackett")).toEqual(["Work"]);
+    expect(relSides("Managing partner")).toEqual(["Work"]);
+    expect(relSides("Director of Technology at Hackett")).toEqual(["Work"]);
+    expect(relSides("Works at Hackett")).toEqual(["Work"]);
+    expect(relSides("Runs the family business")).toEqual(["Work"]);
+    expect(relSides("Kate's partner")).toEqual(["Personal"]);
+  });
+  it("naming one of my organizations in how I know them counts like sharing it", () => {
+    const r = workPersonal({ rels: [], context: "Ryan from Hackett", myOrgs: [hackett], weak: ["Personal"] });
+    expect(r).toMatchObject({ types: ["Work"], by: "rule", work: ["also at Hackett"] });
+    expect(workPersonal({ rels: [], context: "Hacketts' neighbour", myOrgs: [hackett] }).work).toEqual([]);
+    expect(workPersonal({ rels: [], context: "met at Hackett", orgs: [{ org: "o3", name: "Hackett" }], myOrgs: [hackett] }).work).toEqual(["also at Hackett"]);
+  });
+});
