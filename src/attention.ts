@@ -110,3 +110,15 @@ export function attentionTiles(a: AttentionInput): AttentionTile[] {
 export function sweepDue(lastSweepAt: number | undefined, nowMs: number): boolean {
   return !lastSweepAt || nowMs - lastSweepAt > SWEEP_STALE_MS;
 }
+
+export type SweepRecord = { at: number; n?: number | null };
+/** The sweep record to show: whichever of the two ran last. A record read from the database (at start, on return to the
+ *  app, or from another device) never replaces a newer sweep this device has already run (owner, 2026-12-07: "I have
+ *  done a sweep very recently, why does it say last one 12 hours ago?"). */
+export function newerSweep(cur: SweepRecord | null | undefined, got: unknown): SweepRecord | null {
+  const g = got as SweepRecord | null | undefined;
+  const ok = !!g && typeof g.at === "number" && isFinite(g.at);
+  if (!ok) return cur || null;
+  if (!cur || !(cur.at >= g!.at)) return { at: g!.at, n: g!.n ?? null };
+  return cur;
+}
