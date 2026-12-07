@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isSource, sourceKind, sourceLabel, ruleSource, readAreas, markFromReading, processedDocMark, ownerMark, sourceLinkKind, madeFrom, LONG_SRC } from "./sourceNotes";
+import { sourceChecks, sourceExplain, isSource, sourceKind, sourceLabel, ruleSource, readAreas, markFromReading, processedDocMark, ownerMark, sourceLinkKind, madeFrom, LONG_SRC } from "./sourceNotes";
 
 const long = "Office day. Removed the case form and fixed dictation. ".repeat(14);
 const note = (extra = {}) => ({ id: "n1", kind: "note", text: "Office day", detail: long, journal: true, ...extra });
@@ -92,5 +92,43 @@ describe("madeFrom", () => {
       { id: "o", kind: "task", parent: "other" },
     ];
     expect(madeFrom(items, "n1").map((i) => i.id)).toEqual(["p", "t"]);
+  });
+});
+
+describe("sourceChecks", () => {
+  const P: Record<string, { name: string; first: string }> = {
+    son: { name: "David Drummond", first: "David" },
+    dev: { name: "David Lee", first: "David" },
+    alex: { name: "Alex Drummond", first: "Alex" },
+  };
+  const who = (id: string) => P[id] || null;
+  const parts = [
+    { id: "f", title: "Weekend with the kids", people: ["son", "alex"] },
+    { id: "w", title: "Release planning", people: ["dev"] },
+  ];
+  it("two Davids, each in their own part, need nothing", () => {
+    expect(sourceChecks({ id: "s", people: ["son", "dev", "alex"] }, parts, who)).toEqual([]);
+  });
+  it("adds someone a part names", () => {
+    const r = sourceChecks({ id: "s", people: ["son", "alex"] }, parts, who);
+    expect(r.map((x) => [x.title, x.why, x.ids])).toEqual([["Add David Lee?", "Named in the “Release planning” part", ["dev"]]]);
+  });
+  it("offers the namesake a part means instead of one no part names", () => {
+    const r = sourceChecks({ id: "s", people: ["son", "alex"] }, [{ id: "w", title: "Release planning", people: ["dev"] }, { id: "f", title: "Kids", people: ["alex"] }], who);
+    expect(r).toHaveLength(1);
+    expect(r[0].title).toBe("David Lee, not David Drummond?");
+    expect(r[0].acts[0]).toEqual({ id: "swap", label: "Swap to David", primary: true });
+    expect(r[0].ids).toEqual(["son", "dev"]);
+  });
+  it("without parts there is nothing to check against", () => {
+    expect(sourceChecks({ id: "s", people: ["son"] }, [], who)).toEqual([]);
+  });
+});
+
+describe("sourceExplain", () => {
+  it("says in plain words why it is treated differently", () => {
+    expect(sourceExplain({ id: "d", kind: "note", dayNote: true })).toMatch(/^Day note, kept whole as a source\. .*never against your other notes/);
+    expect(sourceExplain(note())).toBe("");
+    expect(sourceExplain(note(), true)).toMatch(/^Covers several parts of your life/);
   });
 });

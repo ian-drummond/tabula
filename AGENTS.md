@@ -170,6 +170,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   through `isSrc` in `app.js` (`src/sourceNotes.ts`, `window.tabulaSources`, `SN`). A new check that judges an item as one record
   about one thing (a person in the wrong sphere, who it is about, a recap, anything the assistant searches) leaves sources out or
   treats their people as mentions. Items made from a note keep `parent` = its id; never drop it. The owner's mark (`by: "you"`) wins.
+  A source is checked only against itself and its parts (`sourceChecks`), never against the owner's other notes; anywhere a source
+  is treated differently, the interface says so in words (`sourceExplain`, the "Source note" label).
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process
