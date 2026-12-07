@@ -29,6 +29,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 
 ## Code
 
+- Dropdowns: every text box that offers a list is `<input list="…">` plus a `<datalist>`; `src/combo.ts` turns it into the app's
+  filter menu (never the browser's popup). Add `data-add="person"` (the noun) when a new entry is welcome, and make whatever reads the
+  box create it (a person, an organization) when the name is new. A select gets the filter menu by itself (five or more options, or
+  `data-addnew`). No New or Edit links inside a dropdown.
 - The Suggested box on a record (`recSugs` in `app.js`, rules in `src/recSuggest.ts`, `window.tabulaRecSuggest`, `RS`) shows what
   already waits about that record: pending Inbox proposals with its `targetId`, and any sweep row whose `go` or `itemId` points at
   it. A new sweep or proposal kind about one record therefore shows there by itself; keep its row's `go`/`itemId` and its `acts`.

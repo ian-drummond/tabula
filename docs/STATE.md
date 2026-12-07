@@ -2,6 +2,17 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner, with a screenshot of the person editor: "didn't let me add a new person here. make sure that all
+  drop-downs are quick filtering and allow quick adds. no need to include add and edit"):** every text box that offers a list (a
+  relationship's person, Add Relationship, Add to family, organizations and their relationship, organization type, key date labels,
+  image source, merge names, "Someone else…" in a capture's name check, and the filters on lists and Events) now shows the app's own
+  menu (`src/combo.ts`, tested): best matches first as you type, and where a new entry makes sense a last row "＋ Add new person
+  “Dan Lassen”". Add to family and "Someone else…" now create the person when the name is new (relationships and organizations already
+  did on Done). Pop-ups with five or more choices already filtered on a desktop; on a phone they now open the same filter menu instead
+  of the iPhone wheel, kept on screen. The sphere pop-up's New and Edit links are gone: typing a new name offers "Add new sphere", which
+  opens the new-sphere sheet with the name filled in. Checked in demo mode at 1440×1000 (a new spouse Dan Lassen saved as a person
+  with the tie; an Events person filter; a new sphere from the pop-up) and on an emulated iPhone 13 (Add Relationship with a new name,
+  the role pop-up, Add to family with a new name). Not checked: Safari on a real iPhone (taking the tap before the wheel opens).
 - **Built 2026-12-07, newest (owner: "I really like the suggestions at the top of person records. Think about incorporating that
   throughout the app… Events, tasks, docs"; mockups shown, he chose "skipped ones plus a few new rules"):** a **Suggested box** at
   the top of every task, event, note and document (the side panel, the full page and the phone sheet), person and organization.
