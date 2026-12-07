@@ -910,7 +910,12 @@ async function addDocument(url,title,o){o=o||{};const DD=window.tabulaDocuments,
   const r=await readDocument(it);
   let ai=null;if(r.status==="ok"&&S.sample){toast("Naming it…",20000);ai=await aiDocument(it)}
   toastUndo("Added document: "+shortOf(it).slice(0,50)+" · "+docSay(r)+(ai&&ai.proposed?" · suggestions in the Inbox":""),async()=>{S.items=S.items.filter(i=>i.id!==it.id);S._m=null;await del("items",it.id);render()},()=>openItem(it.id));
+  if(r.status==="ok")intakeDocs([it]);
   return it}
+/* a new document goes through full processing, like a capture, after it is saved and named: tasks, events, people, organizations,
+   relationships and changes to records it mentions wait in the Inbox (src/processing.ts). In the background, one at a time. */
+async function intakeDocs(list){if(!S.sample)return;await new Promise(r=>setTimeout(r,2500));
+  for(const it of list){const cur=S.items.find(i=>i.id===it.id);if(!cur||cur.sensitive||cur.archivedAt)continue;try{await autoProcess(cur)}catch(e){}}}
 /* documents from files on the computer: the text is read here. The original goes where Settings › Appearance says: in the owner's Drive
    (the document is then a Drive document, linked by file id, so Read Text Again works), in the app's storage, or nowhere (links only).
    A file with no readable text is only added if its original is kept somewhere. */
@@ -933,7 +938,8 @@ async function addDocumentFiles(files){const DD=window.tabulaDocuments,DP=window
     added.push({it,res:{status:res.status,note:res.note,words:DD.wordCount(res.text)}})}
   if(!added.length)return;
   const first=added[0];
-  toastUndo(added.length===1?"Added document: "+shortOf(first.it).slice(0,50)+" · "+docSay(first.res):"Added "+added.length+" documents.",async()=>{for(const a of added){S.items=S.items.filter(i=>i.id!==a.it.id);await del("items",a.it.id)}S._m=null;render()},added.length===1?()=>openItem(first.it.id):null)}
+  toastUndo(added.length===1?"Added document: "+shortOf(first.it).slice(0,50)+" · "+docSay(first.res):"Added "+added.length+" documents.",async()=>{for(const a of added){S.items=S.items.filter(i=>i.id!==a.it.id);await del("items",a.it.id)}S._m=null;render()},added.length===1?()=>openItem(first.it.id):null);
+  intakeDocs(added.filter(a=>a.res.status==="ok").map(a=>a.it))}
 function pickDocumentFiles(){const i=document.createElement("input");i.type="file";i.multiple=true;i.onchange=()=>{if(i.files.length)addDocumentFiles(i.files)};i.click()}
 /* under a document's property line: what was read, and a way to read it again */
 function docNote(x){const d=x.kind==="document"&&x.doc;if(!d)return"";const DD=window.tabulaDocuments;
@@ -1484,6 +1490,8 @@ function itemLabel(it){return(it.kind==="event"?"◯ ":it.kind==="task"?"• ":"
    one thing: out of the person × sphere check, its people links are mentions, out of the assistant's search unless asked. isSrc is
    the only test; the no-AI rule (made items in two or more spheres) covers long notes saved before this. */
 const SN=window.tabulaSources;
+/* everything is processed when it arrives, and read again when processing learns something new (src/processing.ts) */
+const PX=window.tabulaProc;
 function srcKids(){itemById("");if(S._kidsFor!==S._m){const m=new Map();for(const i of S.items){if(!i.parent||i.archivedAt||i.deleted_at||i.status==="migrated")continue;const a=m.get(i.parent)||[];a.push(sphereOfIt(i));m.set(i.parent,a)}S._kids=m;S._kidsFor=S._m}return S._kids}
 const srcRuled=it=>it.kind==="note"&&!!(it.journal||it.dayNote)&&SN.ruleSource(it,srcKids().get(it.id)||[]);
 function isSrc(it){if(!it||(it.kind!=="note"&&it.kind!=="document"))return false;return SN.isSource(it)||(!(it.source&&it.source.by==="you")&&srcRuled(it))}
@@ -1743,6 +1751,8 @@ async function reviseCapture(capId,fix,o){
   /* a long capture is read from its note as it is now (edited, formatted), so processing again picks up your changes */
   const note0=jr?capNoteOf(cap):null;if(note0&&!cap.noteId)cap.noteId=note0.id;
   let text=(note0&&String(note0.detail||"").trim()?note0.detail:"")||cap.formatted||cap.text;
+  /* the background re-read reads a long document only up to PX.DEEP_CHARS, to keep its cost down */
+  if(o.maxChars)text=text.slice(0,o.maxChars);
   if(fix&&fix.trim()){const F=capFound(cap),done=capProps(capId).filter(p=>p.status==="accepted");
     text+="\n\n---\nThe owner looked at my first reading and says: "+fix.trim()+"\nMy current reading (JSON): "+JSON.stringify(old.map(p=>({kind:p.item.kind,text:p.item.text,date:p.item.date,due:p.item.due||null,list:p.item.list||null,people:p.tagPeople||[]})))
       +(done.length?"\nAlready added by the owner (do not output these again unless the correction changes them): "+JSON.stringify(done.map(p=>({kind:p.item.kind,text:p.item.text}))):"")
@@ -1751,8 +1761,10 @@ async function reviseCapture(capId,fix,o){
   const day=cap.day||today(),lo=addDays(day,-400),hi=addDays(day,400),evs=V().filter(i=>i.kind==="event"&&!i.archivedAt&&i.date>=lo&&i.date<=hi).sort((a,b)=>Math.abs(pd(a.date)-pd(day))-Math.abs(pd(b.date)-pd(day))).slice(0,150);
   let res=null,err=null;
   const asDoc=!!(note0&&note0.kind==="document");
-  try{res=await engineRun({type:jr?"journal":"quick",text,day,events:evs,split:jr,what:asDoc?"a document kept as source material (family history, letters, an old email thread)":jr?"a spoken or typed journal entry":"a quick entry typed or dictated into a planner",entities:true})}catch(e){res=null;err=e}
+  try{res=await engineRun({type:jr?"journal":"quick",text,day,events:evs,split:jr,what:asDoc?"a document the owner saved (a CV or profile, a report, letters, family history, an old email thread)":jr?"a spoken or typed journal entry":"a quick entry typed or dictated into a planner",entities:true})}catch(e){res=null;err=e}
   S.capBusy=null;
+  /* read at this version of processing: the background re-read skips it until its text changes or processing learns more */
+  if(res&&!fix&&note0){note0.proc=PX.stamp(note0);await saveItem(note0)}
   const empty=res&&!((res.outputs||[]).length||(res.moves||[]).length||(res.contacts||[]).length||(res.updates||[]).length||(res.ties||[]).length||(res.facts||[]).length);
   /* the AI didn't answer: a capture never processed is marked failed (with why); one already processed keeps what it has */
   if(!res&&!fix){const was=capProc(cap).status;if(was!=="ok"){setProc(cap,"failed",aiWhy(err));await save("caps",cap)}
@@ -1770,7 +1782,7 @@ async function reviseCapture(capId,fix,o){
   if(!jr&&!fix){const L=TT.listItems(cap.formatted||cap.text),outs=(res.outputs||[]).filter(Boolean);
     if(L&&outs.length<L.items.length&&old.length>=L.items.length){if(L.lead)cap.title=L.lead;res.outputs=old.map(p=>({kind:p.item.kind,text:p.item.text,detail:p.item.detail||"",date:p.item.date||null,due:p.item.due||null,list:p.item.list||"",time:p.item.time||"",people:p.tagPeople||[],collections:p.tagColls||[],confidence:0.85}))}}
   capPrepare(res);
-  if(jr&&note0)await srcAfterRead(note0,res);
+  if(jr&&note0)await srcAfterRead(note0,res,!o.auto);
   const keepFocus=old.find(p=>p.id===S.inboxFocus);
   for(const p of old){S.props=S.props.filter(x=>x.id!==p.id);await del("props",p.id)}
   for(const p of capMoves(capId).filter(p=>p.status!=="accepted")){S.props=S.props.filter(x=>x.id!==p.id);await del("props",p.id)}
@@ -1783,6 +1795,9 @@ async function reviseCapture(capId,fix,o){
   if(o.card&&!fix){S.capBusy=null;await capAfterRead(cap,res,r,"");return}
   await capFileMoves(cap,res);await capFileUpdates(cap,res);await capFindEntities(cap,res);
   if(o.inCard){toast("Updated.",3000);render();paintCapCard();return}
+  /* the background re-read says nothing; what it found waits in the Inbox */
+  if(o.bg){render();return}
+  if(o.auto&&!r.n&&!r.auto){render();return}
   if(!r.n&&!r.auto){toast("Everything in it is already there.",5000)}
   else if(r.auto&&!r.n)addedToast(r.autoIds||[]);
   else if(fix)toast("Updated.",4000);
@@ -1791,8 +1806,10 @@ async function reviseCapture(capId,fix,o){
 }
 /* after processing reads a long note, Day note or document: it becomes a source when it covers two or more spheres (a processed
    document always is), and only a source keeps the notes per sphere the reading split out (src/sourceNotes.ts) */
-async function srcAfterRead(n,res){const parts=(res.outputs||[]).filter(x=>x&&x.part===true);
-  const mk=SN.markFromReading(n,res.areas||[],parts.map(x=>aiSphere(x.sphere)).filter(Boolean))||SN.processedDocMark(n);
+async function srcAfterRead(n,res,asked){const parts=(res.outputs||[]).filter(x=>x&&x.part===true);
+  /* a document processed on its own (when added, or by the re-read) is a source only when the reading finds two or more spheres;
+     one the owner chose Process as a Source on always is */
+  const mk=SN.markFromReading(n,res.areas||[],parts.map(x=>aiSphere(x.sphere)).filter(Boolean))||(asked?SN.processedDocMark(n):null);
   if(mk){n.source=mk;await saveItem(n)}
   if(!isSrc(n))res.outputs=(res.outputs||[]).filter(x=>!(x&&x.part===true))}
 async function acceptCapture(capId){const ps=S.props.filter(p=>p.capture===capId&&isNew(p));for(const p of ps)await acceptProp(p.id,1);toast("Confirmed "+ps.length);render()}
@@ -2980,6 +2997,7 @@ function pageSweeps(){
   let pre=`<div class="panel"><h2>How reviews reach you</h2>
    <div class="setrow"><div class="setl"><label for="sw_pace">Maintenance reviews, by default</label><p class="mute dsm">Time-sensitive items (overdue, due dates, today's calendar and mail) always show. Data upkeep (people details, links, notes) is spread over days at this pace. Each sweep below can have its own pace.</p></div><select id="sw_pace" data-act="swpace" data-id="">${PACES.map(([v,l])=>`<option value="${v}" ${String(S.maint.pace===undefined?5:S.maint.pace)===v?"selected":""}>${l}</option>`).join("")}</select></div>
    <div class="setrow"><div class="setl"><label for="sw_mine">Scan my data for people, organizations and links</label><p class="mute dsm">The AI reads a few records a day (tasks, notes, events, people, organizations, collections) for names, organizations over time, new people, relationships, birth and death dates, links and collections. It only suggests.</p></div><select id="sw_mine" data-act="swmine">${[["off","Off"],["suggest","Suggest in review"]].map(([v,l])=>`<option value="${v}" ${(S.maint.mine||"suggest")===v?"selected":""}>${l}</option>`).join("")}</select></div>
+   ${(S.maint.mine||"suggest")!=="off"?`<div class="setrow"><div class="setl"><label for="sw_reread">Read older things again</label><p class="mute dsm">New documents and captures are processed when they arrive. When the app learns to find something new, older records are read again a few a day, with long documents and notes processed in full, so they get the same suggestions. ${esc(rereadText())}</p></div><select id="sw_reread" data-act="swreread">${PX.PACES.map(([v,l])=>`<option value="${v}" ${PX.paceOf(S.maint.reread)===v?"selected":""}>${l}</option>`).join("")}</select></div>`:""}
    <div class="setrow"><div class="setl"><label for="sw_enr">Fill in people's details from Google</label><p class="mute dsm">Runs quietly once a day. Automatic fills only empty fields, and only for names that match one contact exactly. You can undo any of it below.</p></div><select id="sw_enr" data-act="swenrich">${[["off","Off"],["suggest","Suggest in review"],["auto","Fill in automatically"]].map(([v,l])=>`<option value="${v}" ${(S.maint.enrich||"suggest")===v?"selected":""}>${l}</option>`).join("")}</select></div>
    <div class="setrow setcol"><div class="setl"><b>People review checks</b><p class="mute dsm">A first name is always needed. Tick anything else you want asked about.</p></div><div class="ckrow">${[["last","Last name"],["rel","Relationship"],["ctx","How I know them"],["type","Work or personal"]].map(([k,l])=>`<label><input type="checkbox" data-act="swrv" data-k="${k}" ${rv[k]?"checked":""}> ${l}</label>`).join("")}</div></div>
    ${autoList.length?`<div class="setrow setcol"><b>Filled in automatically</b>${autoList.map(p=>`<div class="row" style="margin:4px 0"><span>${esc(dispName(p))}</span><span class="mute dsm">${esc(p.gAuto.fields.join(", "))}</span><span class="sp"></span><button data-act="gundo" data-id="${esc(p.id)}">Undo</button></div>`).join("")}</div>`:""}</div>`;
@@ -5803,6 +5821,7 @@ document.addEventListener("change",e=>{
   if(t.dataset.act==="dashmore"){dash().more=t.checked;S.detailMode=t.checked?"all":"auto";saveDash();return}
   if(t.dataset.act==="swpace"){const v=t.value;if(t.dataset.id){const c=sweepCfg(t.dataset.id);if(v==="")delete c.pace;else c.pace=+v}else S.maint.pace=+v;saveMaint();render();return}
   if(t.dataset.act==="swmine"){S.maint.mine=t.value;saveMaint();render();return}
+  if(t.dataset.act==="swreread"){S.maint.reread=PX.paceOf(t.value);saveMaint();render();return}
   if(t.dataset.act==="swenrich"){S.maint.enrich=t.value;S.maint.lastEnrich="";saveMaint();render();return}
   if(t.dataset.act==="swrv"){S.maint.rv={...rvOpt(),[t.dataset.k]:t.checked};S.cuTotal=0;saveMaint();render();return}
   if(t.dataset.act==="swcad"){sweepCfg(t.dataset.id).cadence=+t.value;saveMaint();return}
@@ -6755,17 +6774,23 @@ function gFind(){ensureGContacts();if(!(S.gcon||[]).length)return{rows:[]};
 /* ---------- mining everything: the AI reads a few records a day (tasks, notes, events, people, organizations, collections)
    and suggests facts, new people and organizations, links, and collections. It only suggests; you confirm. ---------- */
 const hashStr=t=>{let h=0;t=String(t);for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return h.toString(36)};
-function mineSources(max){const m=S.maint,seen=new Set(m.minedSeen),out=[];
-  const push=(type,id,text,ctx,rank)=>{const key=type+":"+id+":"+hashStr(text);if(seen.has(key)||String(text).trim().length<25)return;out.push({type,id,key,text:String(text).slice(0,1500),ctx,rank})};
+/* every record the light pass covers, with its state against what was read before (PX.seenFrom: new, stale or done) */
+function mineCands(seen){const out=[];
+  const push=(type,id,text,ctx,rank)=>{text=String(text);if(text.trim().length<25)return;const state=seen.state(type,id,text);out.push({type,id,key:PX.mineKey(type,id,text),text:text.slice(0,1500),ctx,rank,state})};
   V().filter(i=>!i.sensitive&&!i.archivedAt).forEach(i=>push("item",i.id,cleanTitle(i).t+"\n"+(i.detail||""),i.kind+" dated "+i.date+"; people tagged: "+((i.people||[]).map(pfull).join("; ")||"none")+"; collections: "+((i.colls||[]).map(cname).join("; ")||"none"),(i.date||"")));
   S.people.filter(p=>!p.ignored).forEach(p=>push("person",p.id,[p.context,p.note].filter(Boolean).join("\n"),"record for "+p.name,"9"));
   S.orgs.forEach(o=>push("org",o.id,o.note||"","record for organization "+o.name,"8"));
   S.colls.forEach(c=>push("coll",c.id,[c.definition,c.note].filter(Boolean).join("\n"),"collection "+c.name,"8"));
-  const by={item:[],person:[],org:[],coll:[]};out.forEach(x=>by[x.type].push(x));by.item.sort((a,b)=>b.rank.localeCompare(a.rank));
-  const pick=[...by.item.slice(0,Math.max(4,max-5)),...by.person.slice(0,3),...by.org.slice(0,1),...by.coll.slice(0,1)];
-  return pick.slice(0,max)}
-async function mineNotes(max,opt){
-  const m=S.maint;if(!S.sample)return 0;const src=(opt&&opt.src)||mineSources(max||12);if(!src.length)return 0;
+  return out}
+/* the light pass's pick: up to max never-read or changed records (mostly items, newest first, a few people and others), then up to
+   `stale` records last read before processing learned something new (src/processing.ts) */
+function mineSources(max,stale){const all=mineCands(PX.seenFrom(S.maint.minedSeen||[]));
+  const fresh=all.filter(x=>x.state==="new"),by={item:[],person:[],org:[],coll:[]};fresh.forEach(x=>by[x.type].push(x));by.item.sort((a,b)=>b.rank.localeCompare(a.rank));
+  const pick=max>0?[...by.item.slice(0,Math.max(4,max-5)),...by.person.slice(0,3),...by.org.slice(0,1),...by.coll.slice(0,1)].slice(0,max):[];
+  const old=all.filter(x=>x.state==="stale").sort((a,b)=>b.rank.localeCompare(a.rank));
+  return PX.pickLight([...pick,...old],max,stale||0)}
+async function mineNotes(max,opt,stale){
+  const m=S.maint;if(!S.sample)return 0;const src=(opt&&opt.src)||mineSources(max===undefined?12:max,stale);if(!src.length)return 0;
   /* the owner is a known person too, so a CV or a note can fill in Me (owner, 2026-12-07: "yes, please add the Me feature");
      the owner is never tagged on a record from this (tag_person is skipped for them below) */
   const people=S.people.filter(p=>p.kind!=="group").map(p=>p.id+"|"+p.name+(p.isSelf?" (the owner: \"I\", \"me\" and \"my\" in the text, and the subject of a CV or résumé)":"")+(p.preferred?" (prefers "+p.preferred+")":"")+(p.nick?" (also "+p.nick+")":"")+(p.company?" @ "+p.company:"")).join("\n");
@@ -6805,7 +6830,8 @@ Known people (id|name):\n${people}\nKnown organizations: ${JSON.stringify(S.orgs
     const rr=updRec(u);if(rr&&rr.id===sc.id&&!(u.target==="task"&&(u.field==="done"||u.field==="drop")))continue;
     const si=sc.type==="item"?S.items.find(i=>i.id===sc.id):null,from=si?({task:"a task",note:"a note",event:"an event",document:"a document"})[si.kind]+" “"+shortOf(si).slice(0,40)+"”":"a "+(sc.type==="org"?"organization":sc.type==="coll"?"collection":"person")+" record";
     n+=await fileUpdates([u],{srcType:"notes",srcItem:si?si.id:null,src:null,reason:"Found in "+from})}
-  if(!opt)src.forEach(x=>m.minedSeen.push(x.key));m.minedSeen=m.minedSeen.slice(-4000);m.mined=m.mined.slice(-400);await saveMaint();S._mm=null;return n}
+  /* one key per record: reading it again replaces what was kept for its older text or version */
+  if(!opt){const rb=new Set(src.map(x=>x.type+":"+x.id+":"));m.minedSeen=(m.minedSeen||[]).filter(k=>!rb.has(k.split(":").slice(0,2).join(":")+":"));src.forEach(x=>m.minedSeen.push(x.key))}m.minedSeen=m.minedSeen.slice(-6000);m.mined=m.mined.slice(-400);await saveMaint();S._mm=null;return n}
 /* a relationship the AI read: the other person (known, or only a name so far) and what it changes against what is stored */
 function mineOther(sg){const o=sg.other&&S.people.find(p=>p.id===sg.other&&p.id!==sg.person);if(o)return o;const m=sg.value?matchPerson(sg.value):null;return m&&m.id!==sg.person?m:null}
 function mineTie(sg,o){o=o||mineOther(sg);const ch=TI.changeFrom(sg.person,o?o.id:"?new",sg.rel,sg.ended,validOD(sg.start),validOD(sg.end));if(!ch)return null;const r=TI.resolveChange(ch,tiesAll(),today());return r.op==="none"?null:r}
@@ -6839,7 +6865,13 @@ function mnRow(sg){
 /* relationships and birth and death dates the AI found are listed with the other relationship suggestions (rlFind) */
 function mnFind(){const rows=(S.maint.mined||[]).filter(sg=>!REL_MINED.includes(sg.kind)&&(!sg.person||S.people.some(p=>p.id===sg.person))&&!mIgn("mn|"+sg.id)).map(mnRow);
   return{rows}}
-async function bgMine(){const m=S.maint;if(!S.ready||!S.sample||(m.mine||"suggest")==="off"||m.lastMine===today())return;m.lastMine=today();await saveMaint();const n=await mineNotes(12);if(n)render()}
+/* once a day: the light pass over new and changed records, then the re-read of older ones (Settings › Sweeps › Read older records
+   again sets how many), then the deep pass over a few long things (src/processing.ts) */
+async function bgMine(){const m=S.maint;if(!S.ready||!S.sample||(m.mine||"suggest")==="off"||m.lastMine===today())return;m.lastMine=today();await saveMaint();
+  const b=PX.budget(PX.paceOf(m.reread));let n=await mineNotes(b.fresh);
+  for(let left=b.stale;left>0;left-=12)n+=await mineNotes(0,null,Math.min(12,left));
+  if(n)render();
+  try{await bgDeep(b)}catch(e){}}
 /* ---------- organizations: bulk "a group of people belongs here" and AI-guessed types ---------- */
 function matchPerson(name){const k=normNm(name);if(!k)return null;const hit=S.people.filter(p=>[p.name,dispName(p),...(p.akas||[]),...nicksOf(p)].some(n=>normNm(n)===k));return hit.length===1?hit[0]:null}
 async function openOrgGroup(orgId){
@@ -7577,6 +7609,29 @@ async function processNote(noteId){const n=itemById(noteId);if(!n)return;if(!S.s
   if(!cap)cap=await saveCapture(n.detail||n.text,{type:"journal",src:{name:"Capture",loc:(n.src&&n.src.loc)||""},day:n.date||today(),extra:{noteId:n.id,title:n.text}});
   if(cap)await processCapture(cap.id)}
 const noteCap=n=>(S.caps||[]).find(k=>k.noteId===n.id);
+/* ---------- everything is processed (owner, 2026-12-07: "anything that comes into the app… always is processed… to see how it affects
+   existing data", and read again later "because the app is changing"; src/processing.ts) ----------
+   The same full processing as a capture, with no card: what it finds waits in the Inbox. bg = the background re-read (silent, and
+   only the first PX.DEEP_CHARS of a long document). Returns whether it was read. */
+async function autoProcess(it,o){o=o||{};if(!S.sample||!it||!String(it.detail||"").trim())return false;
+  let cap=noteCap(it)||(S.caps||[]).find(k=>capNoteOf(k)===it);
+  if(!cap)cap=await saveCapture(it.detail||it.text,{type:"journal",src:{name:it.kind==="document"?"Document":"Capture",loc:(it.src&&it.src.loc)||""},day:it.date||today(),extra:{noteId:it.id,title:it.text}});
+  if(!cap)return false;
+  await reviseCapture(cap.id,"",{quiet:true,auto:true,bg:!!o.bg,maxChars:o.bg?PX.DEEP_CHARS:0});
+  return !!(it.proc&&it.proc.v===PX.PROC_V&&it.proc.h===PX.hashStr(it.detail||""))}
+/* what a record was processed at: stamped, or (from before stamps) its capture says processed */
+const procBefore=it=>{const c=noteCap(it);return !!(c&&capProc(c).status==="ok")};
+function deepCands(){return V().filter(i=>PX.deepEligible(i,isSrc(i))&&!(i.dayNote&&i.date===today())).map(i=>({it:i,id:i.id,date:i.date||"",state:PX.deepState(i,procBefore(i))}))}
+/* the deep pass, once a day after the light one: a few long things (documents, sources, long notes) processed in full, never-read first.
+   One that fails three times is left for the owner's Process Again. */
+async function bgDeep(b){const m=S.maint;m.deepFail=m.deepFail||{};
+  const pick=PX.pickDeep(deepCands().filter(c=>(m.deepFail[c.id]||0)<3),b.deep,b.stale>0);
+  for(const c of pick){let ok=false;try{ok=await autoProcess(c.it,{bg:true})}catch(e){ok=false}
+    if(ok)delete m.deepFail[c.id];else m.deepFail[c.id]=(m.deepFail[c.id]||0)+1}
+  if(pick.length)await saveMaint()}
+/* Settings' line on how far the re-read has got */
+function rereadText(){const seen=PX.seenFrom(S.maint.minedSeen||[]),st=mineCands(seen).map(x=>x.state),ds=deepCands().map(c=>c.state);
+  return PX.progressText(PX.progress(st),PX.progress(ds),PX.paceOf(S.maint.reread))}
 async function finishCapture(c,r){c.result={n:r.n,auto:r.auto,dup:r.dup};await save("caps",c)}
 function engToast(r,lead,extra){
   const bits=[];if(r.auto)bits.push(r.auto+" added");if(r.n)bits.push(r.n+" in your Inbox for review");if(r.dup)bits.push(r.dup+" already there, skipped");if(extra)bits.push(extra);
