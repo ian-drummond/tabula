@@ -81,7 +81,7 @@ let SEED_TRIED=false,qaTarget=null;
 /* Dates read naturally everywhere, always with the day of the week; the year only when it isn't this year (docs/DESIGN.md, Copy).
    shortDate "Mon, Nov 9" · longDate "Monday, Nov 9" (src/basics.ts) · dlabel "Today · Tuesday, Dec 1" · groupLabel for group headings. */
 function dlabel(s){return natDay(s)}
-function groupLabel(k){k=String(k==null?"":k);if(/^\d{4}-\d\d-\d\d$/.test(k))return natDay(k);{const p=DT.groupKeyLabel(k,today());if(p)return p}
+function groupLabel(k){k=String(k==null?"":k);if(k==="later")return"Started, due later";if(/^\d{4}-\d\d-\d\d$/.test(k))return natDay(k);{const p=DT.groupKeyLabel(k,today());if(p)return p}
   if(/^\d{4}-\d\d$/.test(k)){const[y,m]=k.split("-");return["January","February","March","April","May","June","July","August","September","October","November","December"][+m-1]+" "+y}
   return k}
 function toast(m,ms){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display="none",ms||2800)}
@@ -994,13 +994,18 @@ function itemsView(items,key,defGroup,opts){
 function applyFilters(items,key){const A=S.adv[key],lc=(S.lensPg||{})[key]&&(S.lens||{})[key],hd=hideDoneIn(key);return(lc?lensPassOf(items,lc.spec):items).filter(i=>!(hd&&doneNow(i))&&matches(i,S.filt[key],S.fq[key]||"")&&advMatch(i,A))}
 function groupOf(list,group,key){
   if(!group)return[["",list]];const m=new Map();
-  list.forEach(it=>fieldVals(it,group).forEach(v=>{if(!m.has(v))m.set(v,[]);m.get(v).push(it)}));
+  /* This week / Next week by due day: a task started earlier but due after the week goes in one "Started, due later" group at the
+     end, not under a day outside the week */
+  const wEnd=group==="due"&&(key==="list-week"||key==="list-next")?addDays(weekStart(today()),key==="list-week"?6:13):"";
+  const gv=(it,v)=>wEnd&&/^\d{4}-\d\d-\d\d$/.test(v)&&v>wEnd?"later":v;
+  list.forEach(it=>fieldVals(it,group).map(v=>gv(it,v)).forEach(v=>{if(!m.has(v))m.set(v,[]);m.get(v).push(it)}));
   let ks=[...m.keys()];
   if(group==="kinds")ks.sort((a,b)=>KINDS_ORDER.indexOf(a)-KINDS_ORDER.indexOf(b));
   else if(group==="status")ks.sort((a,b)=>["Open","Done","Dropped","—"].indexOf(a)-["Open","Done","Dropped","—"].indexOf(b));
   else if(group==="sphere")ks.sort((a,b)=>SPHERES.indexOf(a)-SPHERES.indexOf(b));
   else if(group==="dueband"){const B=["Overdue","Today","Next 7 days","Later","No date"];ks.sort((a,b)=>B.indexOf(a)-B.indexOf(b))}
-  else if(group==="carried")ks.sort().reverse();else ks.sort();
+  else if(group==="carried")ks.sort().reverse();
+  else if(group==="due")ks.sort((a,b)=>{const x=DT.dueGroupOrder(a),y=DT.dueGroupOrder(b);return x<y?-1:x>y?1:0});else ks.sort();
   return ks.map(k=>[k,sortItems(m.get(k),key)]);
 }
 /* Timeline layout (src/timeline.ts; docs/product/plan-person-timeline.md): coming up, a Today line, then the past by year and month.
@@ -1172,8 +1177,8 @@ function itemsBody(list,mode,group,key){
 const LISTS={
  tasks:{title:"All tasks",sub:"Every task. A migrated task lives only on its latest day.",base:i=>i.kind==="task",tabs:1,group:""},
  today:{title:"Due today",sub:"Open tasks sitting on or due today, and those due within this week or month.",base:i=>isOpen(i)&&dueOn(i,today())},
- week:{title:"This week",sub:()=>shortDate(weekStart(today()))+" to "+shortDate(addDays(weekStart(today()),6)),base:i=>isOpen(i)&&inRange(i,weekStart(today()),addDays(weekStart(today()),6)),group:"date"},
- next:{title:"Next week",sub:()=>shortDate(addDays(weekStart(today()),7))+" to "+shortDate(addDays(weekStart(today()),13)),base:i=>isOpen(i)&&inRange(i,addDays(weekStart(today()),7),addDays(weekStart(today()),13)),group:"date"},
+ week:{title:"This week",sub:()=>shortDate(weekStart(today()))+" to "+shortDate(addDays(weekStart(today()),6)),base:i=>isOpen(i)&&inRange(i,weekStart(today()),addDays(weekStart(today()),6)),group:"due"},
+ next:{title:"Next week",sub:()=>shortDate(addDays(weekStart(today()),7))+" to "+shortDate(addDays(weekStart(today()),13)),base:i=>isOpen(i)&&inRange(i,addDays(weekStart(today()),7),addDays(weekStart(today()),13)),group:"due"},
  prio:{title:"Priorities",sub:"Open tasks marked high priority (cap "+CAP+" per day).",base:i=>isOpen(i)&&i.star},
  notes:{title:"Notes",sub:"Notes and ideas, newest first.",base:i=>i.kind==="note",group:""},
  documents:{title:"Documents",sub:"Files and pages kept elsewhere, with a link and the saved text. Drop a link or a file here, or paste a link.",base:i=>i.kind==="document",group:""},

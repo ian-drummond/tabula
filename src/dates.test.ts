@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  normDue, dueKindOf, duePeriod, effDay, dueFrom, isOverdue, dueCovers, periodLabel, dueLabel, dueGroupKey, groupKeyLabel,
+  normDue, dueKindOf, duePeriod, effDay, dueFrom, isOverdue, dueCovers, periodLabel, dueLabel, dueGroupKey, groupKeyLabel, dueGroupOrder,
   parsePeriod, parseDuration, parseDurationInput, fmtMinutes, timeRange, freeMinutes, capacity, capacityLine, periodFrom, spanDaysIn,
 } from "./dates";
 
@@ -75,6 +75,11 @@ describe("due periods", () => {
     expect(groupKeyLabel("2026-11-29w", T)).toBe("This week");
     expect(groupKeyLabel("2026-12-04", T)).toBeNull();
     expect(["2026-12-01", "2026-11-30w", "2026-12-01m", "2026-11-30"].sort()).toEqual(["2026-11-30", "2026-11-30w", "2026-12-01", "2026-12-01m"]);
+  });
+  it("sorts a week or month group after the last day it covers, no date last", () => {
+    const by = (a: string, b: string) => { const x = dueGroupOrder(a), y = dueGroupOrder(b); return x < y ? -1 : x > y ? 1 : 0; };
+    expect(["—", "2026-12-01m", "2026-11-29w", "2026-12-05", "2026-11-29", "2026-12-06", "2026-12-31"].sort(by))
+      .toEqual(["2026-11-29", "2026-12-05", "2026-11-29w", "2026-12-06", "2026-12-31", "2026-12-01m", "—"]);
   });
 });
 

@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Fixed 2026-12-07, newest (owner, screenshot of This week headed "Sunday, Nov 1", "Tuesday, Nov 17": "odd to have them sorted
+  that way or group that way"):** This week and Next week grouped by the day a task was first logged. They now group by the day it
+  is due (Yesterday, Today, Tomorrow, Wednesday…), then a "This week" / "December" group for week or month due dates (sorted after
+  the days they cover, `DT.dueGroupOrder`, tested), then "Started, due later" for a task started earlier but due after the week.
+  Other task lists checked: Next actions and Someday by sphere, Waiting by person, Due today, Priorities and Overdue ungrouped,
+  all sorted by due day. Checked in demo mode on an emulated iPhone 13 with two added tasks like the screenshot's. A group the owner
+  picked by hand in View still wins over the default.
 - **Built 2026-12-07, newest (owner, with a screenshot of the person editor: "didn't let me add a new person here. make sure that all
   drop-downs are quick filtering and allow quick adds. no need to include add and edit"):** every text box that offers a list (a
   relationship's person, Add Relationship, Add to family, organizations and their relationship, organization type, key date labels,
