@@ -705,6 +705,7 @@ function expHtml(it,o){
     /* a person the item only mentions shows fainter; About or Mentions… sets it (src/about.ts) */
     const conR=vrow("People",(it.people||[]).map(p=>pLinkKind(it,p)==="mention"?`<span class="ch pmen" data-go="person:${esc(p)}" role="link" tabindex="0" title="Only mentions ${esc(pname(p))}">${avatarP(p)}${esc(pname(p))}</span>`:rch("person:"+esc(p),pname(p),avatarP(p))).join("")+((it.people||[]).length?`<button class="lnk xpk" data-act="plsheet" data-id="${esc(it.id)}">About or Mentions…</button>`:""))
       +vrow("Related",relR)
+      +(()=>{const sp=it.parent&&itemById(it.parent);return sp&&!sp.archivedAt&&!sp.deleted_at?vrow("Made from",rch("item:"+esc(sp.id),itemLabel(sp))):""})()
       +(back.length?vrow(isEv?"Linked here":"Linked from",back.slice(0,16).map(b=>rch((b.kind==="event"?"event:":"item:")+esc(b.id),itemLabel(b))).join("")+(back.length>16?quiet(" and "+(back.length-16)+" more"):"")):"")
       +vrow("Links",lkR.join(""));
     /* More: rarely needed, folded */
@@ -1218,7 +1219,7 @@ function stChapter(c,g,row,key,x){
 const stWant=new Map();let stBusy=0;
 function stQueue(rk,c,page){if(stWant.has(rk)||!S.sample||!S.sample.json)return;stWant.set(rk,{c,page,at:0});setTimeout(stPump,400)}
 async function stPump(){if(stBusy>=2)return;const nx=[...stWant.entries()].find(([,v])=>!v.at);if(!nx)return;const[rk,v]=nx;v.at=Date.now();stBusy++;
-  try{const lbl=v.c.label+(/\d{4}$/.test(v.c.label)?"":" "+v.c.month.slice(0,4)),r=DG.parseRecap(await S.sample.json(DG.recapPrompt(v.page,lbl,v.c.entries,i=>cleanTitle(i).t||i.text||""),{modelTier:"quick"}));
+  try{const lbl=v.c.label+(/\d{4}$/.test(v.c.label)?"":" "+v.c.month.slice(0,4)),r=DG.parseRecap(await S.sample.json(DG.recapPrompt(v.page,lbl,v.c.entries.filter(e=>!(e.item&&isSrc(e.item))),i=>cleanTitle(i).t||i.text||""),{modelTier:"quick"}));
     if(r){const rec={id:ST_ID,dg:{recaps:{...stRecaps(),[rk]:{...r,n:v.c.entries.length,at:Date.now()}}}};upsertLocal("views",rec);await save("views",rec);
       const el=document.querySelector(`.strc[data-rk="${CSS.escape(rk)}"]`);if(el)el.innerHTML=`<b>${esc(r.lead)}</b> ${esc(r.rest)} <span class="stn">${esc(stCounts(v.c))}</span>`}}
   catch(e){/* quota or network: the counted line stays, and the app asks again the next time it opens */}
@@ -1277,7 +1278,7 @@ function tlDraw(r,key,g,x){
     /* a mention names the person in its text without being linked to them; "Link" makes it a real link (owner asked what the chain
        icon was, 2026-12-06, so it says so in words). Copies (same kind, title, day and time) show once, with a Merge. */
     const nm=x.name||"this person",cp=(S._tlCopies||{})[i.id];
-    return`<div class="tle k-${esc(k)}${e.mention?" tlx":""}${e.sub?" dgsub":""}"><span class="tld"></span><div class="tlt">${esc(when(e))}${e.mention&&x.pid&&(i.people||[]).includes(x.pid)?` · Just mentions ${esc(String(nm).split(" ")[0])} <button class="lnk tlln" data-act="tlabout" data-id="${esc(i.id)}" data-p="${esc(x.pid)}" title="This is about ${esc(nm)}, not only a mention">It's About Them</button>`:e.mention?` · Mentioned, not linked <button class="lnk tlln" data-act="tllink" data-id="${esc(i.id)}" title="This names ${esc(nm)} but isn't linked to them. Link it.">Link</button>`:""}${cp?` · ${cp.length+1} copies <button class="lnk tlln" data-act="tlcopies" data-id="${esc(i.id)}" title="The same ${esc(kindWord(k).toLowerCase())} was saved ${cp.length+1} times. Merge them.">Merge</button>`:""}</div>${itemRow(i,{showDate:0})}</div>`};
+    return`<div class="tle k-${esc(k)}${e.mention?" tlx":""}${e.sub?" dgsub":""}"><span class="tld"></span><div class="tlt">${esc(when(e))}${e.mention&&x.pid&&(i.people||[]).includes(x.pid)?` · ${isSrc(i)?esc(srcKindLabel(i)):"Just mentions "+esc(String(nm).split(" ")[0])} <button class="lnk tlln" data-act="tlabout" data-id="${esc(i.id)}" data-p="${esc(x.pid)}" title="This is about ${esc(nm)}, not only a mention">It's About Them</button>`:e.mention?` · Mentioned, not linked <button class="lnk tlln" data-act="tllink" data-id="${esc(i.id)}" title="This names ${esc(nm)} but isn't linked to them. Link it.">Link</button>`:""}${cp?` · ${cp.length+1} copies <button class="lnk tlln" data-act="tlcopies" data-id="${esc(i.id)}" title="The same ${esc(kindWord(k).toLowerCase())} was saved ${cp.length+1} times. Merge them.">Merge</button>`:""}</div>${itemRow(i,{showDate:0})}</div>`};
   return`${sum&&!g?dgSummary(sum):""}<div class="tlv" data-vk="${esc(key)}">${rows.filter(e=>!e.sub).map(row).join("")}${r.more?`<button class="lnk tlmore" data-act="tlmore">Show Earlier (${r.more})</button>`:""}</div>`}
 function itemsBody(list,mode,group,key){
   if(!list.length&&!(mode==="timeline"&&((S.tlx||{})[key]||{}).pid))return`<p class="mute">Nothing matches.</p>`;
@@ -1353,11 +1354,20 @@ function itemLabel(it){return(it.kind==="event"?"◯ ":it.kind==="task"?"• ":"
 /* About or Mentions (src/about.ts; owner, 2026-12-07). A link to a person is About unless the item only mentions them. A rule settles
    the plain cases; a long note that names someone only in its body is asked of the AI in the background, once (two at a time, up to
    40 a session), and the call is saved on the item (`plink`). The owner's choice, from About or Mentions… or the Inbox review, wins. */
-const AB=window.tabulaAbout,pLinkKind=(it,pid)=>AB.linkKind(it,pid);
+/* Source notes (src/sourceNotes.ts; owner, 2026-12-07): a Day note, a long reflection across spheres, a source document. Kept whole
+   with every person and tag, split by processing into notes per sphere (`parent` = the source), and never read as one record about
+   one thing: out of the person × sphere check, its people links are mentions, out of the assistant's search unless asked. isSrc is
+   the only test; the no-AI rule (made items in two or more spheres) covers long notes saved before this. */
+const SN=window.tabulaSources;
+function srcKids(){itemById("");if(S._kidsFor!==S._m){const m=new Map();for(const i of S.items){if(!i.parent||i.archivedAt||i.deleted_at||i.status==="migrated")continue;const a=m.get(i.parent)||[];a.push(sphereOfIt(i));m.set(i.parent,a)}S._kids=m;S._kidsFor=S._m}return S._kids}
+const srcRuled=it=>it.kind==="note"&&!!(it.journal||it.dayNote)&&SN.ruleSource(it,srcKids().get(it.id)||[]);
+function isSrc(it){if(!it||(it.kind!=="note"&&it.kind!=="document"))return false;return SN.isSource(it)||(!(it.source&&it.source.by==="you")&&srcRuled(it))}
+const srcKindLabel=it=>SN.sourceLabel(it,isSrc(it));
+const AB=window.tabulaAbout,pLinkKind=(it,pid)=>SN.sourceLinkKind(it,AB.linkKind(it,pid),!!(it.plink&&it.plink[pid]&&it.plink[pid].by==="you"),isSrc(it));
 const abState={busy:0,asked:0,want:[],did:0};
 function abTerms(){const m={};nameTerms().forEach(([n,id])=>(m[id]=m[id]||[]).push(n));return m}
 function abScan(){if(!S.ready||!S.sample||!S.sample.json||abState.want.length||abState.busy||abState.asked>=40)return;const T=abTerms();
-  for(const it of V()){if(it.kind!=="note"||!(it.people||[]).length)continue;const ps=it.people.filter(pid=>AB.needsJudge(it,pid,T[pid]||[pname(pid)]));if(ps.length)abState.want.push({id:it.id,ps})}
+  for(const it of V()){if(it.kind!=="note"||!(it.people||[]).length||isSrc(it))continue;const ps=it.people.filter(pid=>AB.needsJudge(it,pid,T[pid]||[pname(pid)]));if(ps.length)abState.want.push({id:it.id,ps})}
   abPump()}
 async function abPump(){
   if(!abState.want.length){if(!abState.busy&&abState.did){abState.did=0;bgRender()}return}
@@ -2381,7 +2391,8 @@ const MSTOP=new Set("this that with from have they them then than were been will
 const mtok=s=>(String(s||"").toLowerCase().match(/[a-z][a-z'’-]{3,}/g)||[]).filter(w=>!MSTOP.has(w));
 /* 1. wrong person (person x sphere matrix) */
 function mmFind(){
-  const td=today(),pool=V().filter(i=>(i.people||[]).length&&!i.sensitive&&i.date>=addDays(td,-500)),stat={};
+  /* a source note (src/sourceNotes.ts) names people from every part of life on purpose: it neither counts nor gets flagged */
+  const td=today(),pool=V().filter(i=>(i.people||[]).length&&!i.sensitive&&i.date>=addDays(td,-500)&&!isSrc(i)),stat={};
   pool.forEach(i=>{const s=i.sphere||DEFAULT_SPHERE,t=sphType(s);(i.people||[]).forEach(id=>{const o=stat[id]=stat[id]||{Work:0,Personal:0,n:0,sph:{}};o[t]++;o.n++;o.sph[s]=(o.sph[s]||0)+1})});
   const rows=[];
   pool.forEach(i=>{const s=i.sphere||DEFAULT_SPHERE,t=sphType(s),o=t==="Work"?"Personal":"Work";
@@ -3595,6 +3606,9 @@ async function setSensitive(it,on,why){const was={s:it.sensitive,set:it.sensSet,
   it.sensitive=!!on;it.sensSet=true;if(on){it.sensWhy=why||it.sensWhy||"";if(!it.sensWhy)delete it.sensWhy;if(isDocView()&&S.arg===it.id)S.reveal[it.id]=true}else delete it.sensWhy;
   await saveItem(it);paintContent();
   toastUndo(on?"Marked sensitive. Hidden in lists until opened.":"No longer sensitive.",async()=>{it.sensitive=was.s;it.sensSet=was.set;if(was.w)it.sensWhy=was.w;else delete it.sensWhy;await saveItem(it);paintContent()})}
+/* mark or unmark a source note by hand (src/sourceNotes.ts ownerMark), with Undo; the owner's call is never changed by processing */
+async function setSource(it,on){const was=it.source?{...it.source}:null;it.source=SN.ownerMark(it,on);await saveItem(it);paintContent();
+  toastUndo(on?"Now a source note. Its people count as mentions, and it isn't checked like a single note.":"No longer a source note.",async()=>{if(was)it.source=was;else delete it.source;await saveItem(it);paintContent()})}
 /* ---------- picker ---------- */
 function closePick(){document.querySelectorAll(".pickmenu").forEach(m=>m.remove())}
 /* ---------- meeting section ---------- */
@@ -5191,6 +5205,7 @@ function itemMenu(x){const id=esc(x.id),open=isOpen(x);
    ${x.kind==="note"&&S.sample&&String(x.detail||"").trim()?`<button data-act="procnote" data-id="${id}" role="menuitem">${derivedFrom(x).length||(noteCap(x)&&capProc(noteCap(x)).status==="ok")?"Process Again":"Process This Note"}</button>`:""}${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${splitList(x)?`<button data-act="splittask" data-id="${id}" role="menuitem">Split into ${splitList(x).items.length} Tasks</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${JOINABLE.includes(x.kind)?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}
    ${JOINABLE.includes(x.kind)?JOINABLE.filter(k=>k!==x.kind).map(k=>`<button data-act="conv" data-id="${id}" data-v="${k}" role="menuitem">Convert to ${kindWord(k)}</button>`).join(""):""}
    ${x.sensitive?"":`<button data-act="pin" data-k="item" data-id="${id}" role="menuitem">${pinOf("item",x.id)?"Unpin from Sidebar":"Pin to Sidebar"}</button>`}
+   ${x.kind==="note"||x.kind==="document"?`<button data-act="srcset" data-id="${id}" role="menuitem">${isSrc(x)?"Not a Source Note":"Mark as Source Note"}</button>`:""}
    <button data-act="sens" data-id="${id}" role="menuitem">${x.sensitive?"Not Sensitive":"Mark as Sensitive"}</button>
    <hr><button data-act="delitem" data-id="${id}" role="menuitem" class="red">Archive</button></div></span>`}
 const kindName=x=>x.kind==="event"?(x.sub==="meeting"||x.transcript||x.summary?"Meeting":"Event"):x.kind==="note"?"Note":x.kind==="document"?"Document":"Task";
@@ -5214,6 +5229,9 @@ function docTokens(x){
   if(k==="document"){const u=window.tabulaDocuments.docUrl(x),l=(x.doc&&x.doc.label)||"Link",f=!u&&x.doc&&x.doc.provider==="upload"?(x.files||[])[0]:null;
     t.push(u?`<a class="tok" href="${esc(u)}" target="_blank" rel="noopener" title="Open the ${esc(l)}">${ic("docs")}${esc(l)}</a>`:f?`<a class="tok" href="${esc(fileHref(f))}" target="_blank" rel="noopener" data-aid="${esc(f.aid||"")}" title="Open the file kept in the app">${ic("docs")}${esc(f.name||"File")}</a>`:`<button class="tok" data-act="doclink" data-id="${esc(x.id)}">Add Link…</button>`)}
   t.push(`<button class="tok" data-act="pp">${esc(when)}</button>`);
+  /* a source names everyone on purpose; what was made from it links back to it (src/sourceNotes.ts) */
+  if(isSrc(x))t.push(`<span class="tok" title="Kept whole as a source: the notes, tasks and events made from it carry its parts. Its people count as mentions.">${esc(srcKindLabel(x))}</span>`);
+  {const sp=x.parent&&itemById(x.parent);if(sp&&!sp.archivedAt&&!sp.deleted_at)t.push(`<a class="tok" href="#obj:${esc(sp.id)}" title="Made from ${esc(safeTitle(sp))}">From ${esc(safeTitle(sp).slice(0,48))}</a>`)}
   t.push(`<a class="tok" href="#list:tasks" data-act="sphere" data-sp="${esc(x.sphere||DEFAULT_SPHERE)}"><i class="dot" style="background:${tintFor("sphere:"+(x.sphere||DEFAULT_SPHERE))}"></i>${esc(sphName(x.sphere||DEFAULT_SPHERE))}</a>`);
   (x.people||[]).forEach(pid=>t.push(`<a class="tok" href="#person:${esc(pid)}">${avatarP(pid)}${esc(pname(pid))}</a>`));
   (x.events||[]).forEach(eid=>t.push(`<a class="tok" href="#event:${esc(eid)}">${esc(ename(eid))}</a>`));
@@ -5226,6 +5244,8 @@ function docTokens(x){
 function docPage(x){
   const k=x.kind||"task",id=esc(x.id),open=isOpen(x);
   const linked=V().filter(i=>i.id!==x.id&&((i.events||[]).includes(x.id)||(x.events||[]).includes(i.id)||(x.related||[]).includes(i.id)||(i.related||[]).includes(x.id)));
+  /* what processing made from a note or document; when there is some and nothing else is linked, the empty Linked here is left out */
+  const made=k==="note"||k==="document"?SN.madeFrom(V(),x.id):[];
   const icon=k==="event"?"events":k==="note"?"notes":k==="document"?"docs":"tasks";
   const chk=k==="task"?`<button class="doc-chk ${x.status||"open"}" data-act="cycle" data-id="${id}" title="${open?"Mark done":"Mark not done"}" aria-label="${open?"Mark done":"Mark not done"}">${x.status==="done"?ic("check"):""}</button>`:"";
   return`<article class="doc">
@@ -5237,8 +5257,11 @@ function docPage(x){
     <div class="doc-body">${keyHero(x)}${noteEditor(x)}<div class="doc-imgs">${imagesRow(x)}</div></div>
     ${k==="event"?expHtml(x,{meetOnly:1}):""}
    </div>
-   <section class="doc-linked"><h2>${k==="event"?"Notes and items for this event":"Linked here"} <span class="c">${linked.length}</span>${k==="event"?`<button class="lnk" data-act="newnote" data-id="${id}">New Note</button>`:""}</h2>
-    ${(()=>{S._unlinkFor=x.id;try{return linked.length?(k==="event"?itemsView(linked,"evl-"+x.id,""):linked.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")):`<p class="mute">Nothing linked yet. Add people, events or related items in Details.</p>`}finally{S._unlinkFor=null}})()}</section>
+   ${made.length&&!linked.length?"":`<section class="doc-linked"><h2>${k==="event"?"Notes and items for this event":"Linked here"} <span class="c">${linked.length}</span>${k==="event"?`<button class="lnk" data-act="newnote" data-id="${id}">New Note</button>`:""}</h2>
+    ${(()=>{S._unlinkFor=x.id;try{return linked.length?(k==="event"?itemsView(linked,"evl-"+x.id,""):linked.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")):`<p class="mute">Nothing linked yet. Add people, events or related items in Details.</p>`}finally{S._unlinkFor=null}})()}</section>`}
+   ${(()=>{/* what processing made from it, each linking back (src/sourceNotes.ts madeFrom: the notes per sphere first) */
+     if(!made.length)return"";
+     return`<section class="doc-linked doc-made"><h2>Made from this ${k==="document"?"document":"note"} <span class="c">${made.length}</span></h2>${made.map(i=>i.kind==="event"?evRow(i):itemRow(i,{sphere:1})).join("")}</section>`})()}
   </article>`;
 }
 document.addEventListener("keydown",e=>{
@@ -5691,6 +5714,7 @@ document.addEventListener("click",async e=>{
       try{const x=await evNoteText(nid);if(!x||x.length<20){toast("That note looks empty");break}
         ev.transcript=cleanTr(x);ev.tlink="evernote://view-note/"+nid;ev.tname="Evernote: "+tt;ev.trSig=null;await saveItem(ev);await extractActions(ev,{force:1})}catch(e){toast("Evernote read failed: "+(e.code||e.message))}break}
     case"sens":{const m=S.items.find(i=>i.id===el.dataset.id);if(m)await setSensitive(m,!m.sensitive,"");break}
+      case"srcset":{const m=itemById(el.dataset.id);if(m)await setSource(m,!isSrc(m));break}
     case"lognow":{const m=S.items.find(i=>i.id===el.dataset.id);if(m){m.loggedAt=localIso();m.logged=m.loggedAt.slice(0,10);await saveItem(m)}break}
     case"sphadd":S.addIn=(S.addIn==="sph|"+el.dataset.s+"|"+el.dataset.k)?null:"sph|"+el.dataset.s+"|"+el.dataset.k;paintContent();break;
     case"cusave":{const p=S.people.find(x=>x.id===el.dataset.id);if(p){const v=i=>document.getElementById(i).value.trim();{const f=v("cu_first"),l=v("cu_last");p.first=f;p.last=l;if(f||l)p.name=[f,l].filter(Boolean).join(" ");p.preferred=v("cu_pref")}p.nick=v("cu_nick");p.rels=relVals("cu_rel");p.rel=p.rels.join(", ");p.ptype=ptVals("cu_type");p.ptypeAuto=false;p.reviewed=true;p.context=v("cu_ctx");p.company=v("cu_co");{const oid=await ensureOrg(p.company);p.org=oid||null;if(oid)p.company=S.orgs.find(z=>z.id===oid).name}p.role=v("cu_role");reconcileCurrent(p);p.email=v("cu_email");nicksOf(p).forEach(nk=>{if(nk!==pFirst(p))p.akas=[...new Set([...(p.akas||[]),nk])]});upsertLocal("people",p);await save("people",p);sweepStat("pc","acted");toast("Confirmed "+p.name);(S.cuStack=S.cuStack||[]).push(p.id);S.cuCur=null;paintContent()}break}
@@ -8528,7 +8552,7 @@ document.addEventListener("click",e=>{
     p.classList.toggle(k==="f"?"fopen":"vopen",st[k]);b.classList.toggle("on",st[k]);b.setAttribute("aria-expanded",String(st[k]))},true);
 })();
 /* the app's functions, for the assistant's commands (src/commands.ts) */
-window.tabulaBridge={S,V:()=>V(),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
+window.tabulaBridge={S,V:()=>V(),isSrc:i=>isSrc(i),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
   recSugs:(type,rec)=>recSugs(rec,type),recSugDo:(key,v,txt)=>recSugAnswer(key,v,txt),
   saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,imgInh,imgLinks,
   get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,lensOpen,lensFields,

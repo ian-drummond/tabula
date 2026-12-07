@@ -23,6 +23,7 @@ import { setPref } from "./prefs";
 import { fromLocalInput, remindLabel } from "./reminders";
 import { roleOf, fromRole, spanText, placeOf, householdOf, ROLES, END_WHY, parseOD, type Tie } from "./ties";
 import { keyDatesOf, upcoming, isKeyOD, mergeOD } from "./keyDates";
+import { ownerMark } from "./sourceNotes";
 export type Kind = "read" | "navigate" | "change" | "risky";
 export type Bridge = Record<string, any>;
 export type Snap = { coll: string; id: string; data: Record<string, unknown> | null };
@@ -53,6 +54,8 @@ export function brief(app: Bridge, it: any) {
   const cat = catOf(app);
   if (cat) { const tg = tagsOf(it, cat).filter((x) => cat.byId.has(x)).map((x) => pathOf(x, cat, false)); if (tg.length) o.tags = tg; }
   if (it.journal) o.journal = true;
+  if (typeof app.isSrc === "function" && app.isSrc(it)) o.sourceNote = true;
+  if (it.parent) { const s = app.itemById(it.parent); if (s) o.madeFrom = { id: s.id, title: String(s.text || "").slice(0, 120) }; }
   if (it.kind === "document" && it.doc?.url) { o.link = it.doc.url; o.source = it.doc.label || it.doc.provider; }
   if (it.kind === "document" && it.doc?.summary) o.summary = it.doc.summary;
   return o;
@@ -187,15 +190,17 @@ export const COMMANDS: Command[] = [
   /* ---------- read ---------- */
   {
     id: "search_items", title: "Search", kind: "read",
-    description: "Find tasks, events, notes and documents (a link plus its saved text). Every filter is optional; with none, returns recent items. Words in query must all appear (title, details, people, collections). `tag` matches a sphere or collection by name and includes the tags under it. Returns up to `limit` items (default 25) and the total count.",
+    description: "Find tasks, events, notes and documents (a link plus its saved text). Every filter is optional; with none, returns recent items. Words in query must all appear (title, details, people, collections). `tag` matches a sphere or collection by name and includes the tags under it. Source notes (Day notes, long reflections across several parts of life, source documents) are left out unless include_sources is true: the notes made from them hold the same words, one part of life each. Returns up to `limit` items (default 25) and the total count.",
     input: { type: "object", properties: {
       query: str("Words to look for."), kind: str("task, event, note or document.", { enum: ["task", "event", "note", "document"] }),
+      include_sources: { type: "boolean", description: "Also return source notes (the whole Day note or reflection), e.g. when the owner asks for that note itself." },
       status: str("For tasks: open, done, dropped, overdue, waiting, someday or priority.", { enum: ["open", "done", "dropped", "overdue", "waiting", "someday", "priority"] }),
       sphere: str("Sphere name, e.g. Personal."), tag: str("A tag's name or path, e.g. Gordon College or Collections › Reading."), person: str("A person's name."), from: str("Earliest date. " + DATE), to: str("Latest date. " + DATE),
       limit: { type: "integer", description: "At most this many (1 to 100)." } } },
     async run(a, app) {
       const S = app.S, t = app.today();
       let L: any[] = app.V().filter((i: any) => !a.kind || i.kind === a.kind);
+      if (!a.include_sources && typeof app.isSrc === "function") L = L.filter((i: any) => !app.isSrc(i));
       if (a.query) L = L.filter((i: any) => app.matches(i, {}, a.query));
       if (a.status) L = L.filter((i: any) => i.kind === "task" && ({
         open: () => app.isOpen(i), done: () => i.status === "done", dropped: () => i.status === "dropped",
@@ -541,6 +546,18 @@ export const COMMANDS: Command[] = [
     input: { type: "object", properties: { id: str("Task id."), on: { type: "boolean" } }, required: ["id", "on"] },
     touches: (a) => [["items", a.id]],
     async run(a, app) { const it = needTask(app, a.id); it.star = !!a.on; await app.saveItem(it); return { summary: (a.on ? "Priority: " : "No longer a priority: ") + label(it) }; },
+  },
+  {
+    id: "set_source", title: "Mark a note as a source note", kind: "change",
+    description: "Mark a note or document as a source note, or not. A source note (a Day note, a long reflection across several parts of life, a family history document) is kept whole as the source of the notes made from it: its people count as mentions, it is not checked for people in the wrong sphere, and search_items leaves it out unless include_sources is set.",
+    input: { type: "object", properties: { id: str("Note or document id."), on: { type: "boolean" } }, required: ["id", "on"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) {
+      const it = needItem(app, a.id);
+      if (it.kind !== "note" && it.kind !== "document") throw new Error("Only a note or a document can be a source");
+      it.source = ownerMark(it, !!a.on); await app.saveItem(it);
+      return { summary: (a.on ? "Now a source note: " : "No longer a source note: ") + label(it) };
+    },
   },
   {
     id: "create_item", title: "Add a task, event or note", kind: "change",

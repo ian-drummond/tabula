@@ -287,6 +287,12 @@ Added with the people, organization and sweep work. Same components, no new cont
   saying what, one grey line saying why, the buttons (the first is primary) and a quiet link at the end: Not Now (30 days) or
   Not Right / Not These (for good). Photos to attach show as small thumbnails. No counts, no colour per kind. Nothing shows on a
   hidden sensitive item, or when there is nothing to suggest. Relationship suggestions stay under Family on a person's page.
+- **Source notes** (2026-12-07; `src/sourceNotes.ts`). A Day note, a long reflection across spheres or a source document shows one
+  plain token after its date ("Day note", "Source note", "Source document"); its people tokens stay as they are. Its page ends with
+  **Made from this note** (standard rows, the notes per sphere first) and leaves out an empty Linked here. Anything made from a note
+  shows a **From "title"** token and a Made from line in Details. On a person's timeline a source is a dimmed mention reading
+  "Source note" with It's About Them. The item menu's **Mark as Source Note / Not a Source Note** sets it by hand, with Undo. No
+  new colour, badge or container.
 - **A person's page opens on Timeline** (2026-12-05; `src/timeline.ts`). One rail on the left with a dot per entry in its kind colour
   (`--k-*`; a hollow dot for a milestone): **Coming up** (future events and open tasks, soonest first), a **Today** line in the accent,
   then the past under year headings and quiet month labels, newest first (the sort button flips it). Entries are standard `.it` rows. On

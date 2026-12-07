@@ -101,6 +101,10 @@ function seed(): Record<string, Data[]> {
       { id: "n5", kind: "note", text: "Breakfast with the group", detail: "Sam was telling the table he was just laid off this week. He seemed upbeat about what comes next.", date: day(-1), sphere: P, people: ["p1"], events: [], colls: [], created: now, sensitive: true, sensWhy: "the text mentions conflict (flagged automatically)" },
       { id: "n6", kind: "note", text: "Budget night", detail: "Went through the mortgage papers and the savings plan.", date: day(-2), sphere: P, people: [], events: [], colls: [], created: now },
       ...nora(now),
+      // a long reflection across work and family, and what processing made from it (src/sourceNotes.ts): a source note
+      { id: "n7", kind: "note", text: "Office day, the reading list and Nora's recital", detail: "Office day on campus. Priya and I went through the spring reading list and cut it to twelve titles; she wants the syllabus draft by Friday so the department can sign off before the break. The essay rubric needs one more pass too.\n\nAfter work I picked Nora up from piano. Her recital is next Saturday and she is nervous about the Chopin piece, so we practised the hard bars twice after dinner. Kate thinks we should get her flowers for afterwards and invite her grandparents. Nora asked if Sam could come too.\n\nTired but a good day overall. I want to keep the office days for deep work and leave email for the evenings.", date: day(-4), sphere: G, people: ["p2", "p4", "p5"], events: [], colls: [], created: now, journal: true },
+      task("t11", "Send Priya the syllabus draft", day(1), { sphere: G, people: ["p2"], parent: "n7" }),
+      task("t12", "Buy flowers for Nora's recital", day(5), { people: ["p4"], parent: "n7" }),
       { id: "n2", kind: "note", text: "A quiet morning walk", detail: "Walked to the pond before anyone was up. I want more mornings like this.", date: day(-1), sphere: P, people: [], events: [], colls: [], created: now, journal: true },
     ],
     people: [
