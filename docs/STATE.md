@@ -2,6 +2,14 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner feedback on the desktop redesign: per-field Edit, photos too prominent, layout choices,
+  view options as quick icons, Events Images button and detail levels):** a person's page is **cards** (About, Contact, Home,
+  Work, Key dates, Family, Household, Photos), each with its own pencil (edits just those fields in place) and, on a desktop, a
+  grab handle to reorder them; a small photo in the head; a layout switch (cards beside the timeline, or on top). Every list page's
+  layout seg (List / Cards / Table / Board…) is now **icon buttons with hover text** beside Filter, and the rest of View is a
+  dropdown. Events got a **Cards** gallery with key images, small thumbnails in the list, and a single "Notes under titles" switch.
+  Not done here: the same per-card Edit on organization and event pages; the Notes and Documents pages (another thread).
+- **Built 2026-12-07 (owner: two people who "work at Hackett, no family" showed as friends; "Where are households
 - **Built 2026-12-07, newest (owner: Notes "view options make no sense… notes don't seem to have titles… sweep them all and break
   out titles… just a big block of text"; Documents "boring, just lists"):** Notes and Documents pages redesigned (`src/library.ts`,
   `libView` in `app.js`). Each page's View has one layout row (Notes List · Cards · Timeline; Documents Cards · List · Table, ready
@@ -19,7 +27,7 @@ The one living status file. Rewrite at the end of every session that changes cod
   **Households page** `#households` (People › Households, any Household panel's name, Me): every household, Edit (name, town,
   address), Add, Move Out, suggestions, Start one with…. Checked in demo mode at 1300×900 and iPhone 13. Not checked on real data:
   those two records weren't readable from the session, so the cause is the likeliest path in the code, not a confirmed one.
-- **Built 2026-12-07, newest (owner: Work/Personal "should be derivative… depend on the context"; "yes please"):** Work or
+- **Built 2026-12-07 (owner: Work/Personal "should be derivative… depend on the context"; "yes please"):** Work or
   Personal is worked out per link (`src/workPersonal.ts`, `wpOf`): relationship and "How I know them", family, and organizations
   shared with the owner's own (self person's `orgs`; a job says Work, a church says Personal). Both is normal. The person page shows
   it with reasons; the Edit / New person / people review buttons are an override (both off = work it out); the review asks only

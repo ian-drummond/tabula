@@ -46,6 +46,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   the icon set (merged into `ICON`), which icon a kind takes (`kindIcon`, drawn by `kindTile`), where an item came from (`sourceOf`),
   the Inbox layout setting and Review mode's stepping and keys. A new kind or source gets its icon there, with a test; a new field
   on a row or the item panel is a chip in `rowCols` / `xChips`, never a new label style.
+- A list page gets quick view switches by putting its layout seg (button labels List, Cards, Table, Board, Gallery, Grid,
+  Calendar or Timeline) first in its control panel's View row; never build a separate layout control. A new layout name needs
+  an icon in `VIEW_ICONS` (`src/visual.ts`). A new field group on a person page is a card in `personHead` with its edit-form
+  section names, so its pencil edits just that group; never add a second edit form.
 - Appearance settings (theme, mode, accent, font, text size, surface, density) live in `src/appearance.ts`,
   with a small inline script in `index.html` that applies them before first paint.
 - Sign-in, password reset and the Account panel live in `src/auth.ts`. Messages there must never reveal whether

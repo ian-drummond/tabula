@@ -84,10 +84,25 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
       how they fit (family role, else relationship or role) and at most two facts with icons: where they live, then the next event
       with them, else an open task, else when you last met, else born or lived years (`VZ.personFacts`). A key date in the next
       week (birthday, anniversary) is an accent badge at the top right. Grouping still works (headings over each gallery).
-    - **A person's page** on a desktop at least 1100 wide is a profile: a 300 px column on the left with ‹ N of M › (through the
-      people list as last shown, `VZ.personNav`), a head card (large photo, name, how they fit, round Email and Call buttons,
-      Edit at the top right), the facts with labels above values, Family and Household; the photos, Suggested and timeline fill
-      the right. Narrower screens and the phone keep the single column without ‹ › or the round buttons.
+    - **A person's page** (owner, 2026-12-07: "edit options around all fields or field areas", photos "weirdly prominent",
+      "cards that can be moved around… with grab handle icons", "an option to put their info at the top"): a head (a 64 px photo
+      beside the name, how they fit, round Email and Call buttons, Edit for every field), then **cards**, one per group of fields:
+      About, Contact, Home, Work, Key dates, Family and relationships, Household, Photos. Each field card has a pencil that opens
+      only its own fields in place, with Cancel and Save (`S.ed.only`); Edit in the head still opens them all. An empty group is
+      an "Add Contact · Home · Work…" line under the cards, not an empty card. On a desktop a card shows a grab handle on hover
+      at its top; dragging moves it, and the order is kept per device (`VZ.cardOrder`, `bj_pcards`). Above the page: ‹ N of M ›
+      (the people list as last shown, `VZ.personNav`) and a two-icon layout switch, kept per device (`bj_play`): **beside** (a
+      320 px column of cards, labels above values, with Suggested and the timeline on the right, 1100+ wide) or **on top** (the
+      cards in a grid across the top, the timeline below). The phone keeps one column, with pencils but no handles or switch.
+    - **Quick view switches** (owner, 2026-12-07: view options as "beautiful icons, clearly showing their function, with
+      hover-text"; not "a gazillion separate buttons"): on a desktop, any list page whose View row starts with a layout seg (List,
+      Cards, Table, Board, Gallery, Grid, Calendar, Timeline) shows it as a small icon segmented control beside Filter, with the
+      name as hover text (`VZ.viewSwitch`, mirrored by the control-panel fixer; the page needs no code of its own). Everything
+      else in View (Group, Sort, switches) is a **dropdown** under the View button that closes on a click outside or Escape. The
+      phone keeps its View row.
+    - **Events**: List, Cards, Table, Board. Cards is a gallery with each event's key image (else its kind tile), when, the
+      title and avatars. List rows show a 36 px key image when there is one (no Images toggle), and View has one switch, Notes
+      under titles (Less / Normal / More dropped: the owner found them unhelpful).
   - **Controls**: pop-up menus (`select`) are white rounded rectangles with a hairline, segmented controls rounded rectangles
     (`--r1`), sheets have a `--r3` corner and a grey ×; the inspector names the kind in plain grey text. Report totals are one quiet
     line of numbers, like Month's.
