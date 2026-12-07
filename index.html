@@ -412,8 +412,8 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 /* Digest (src/digest.ts): a folded line on the rail is a button that opens its rows in place; its dot is hollow, in the kind's colour.
    The lenses sit in the Show row and the suggested chips in a Narrow row (src/lens.ts). */
 .tlv .dgb{display:flex;align-items:baseline;gap:var(--s2);flex-wrap:wrap;width:100%;text-align:left;background:none;border:0;box-shadow:none;border-radius:var(--r2);padding:var(--s2) var(--s1);margin:0;color:var(--ink);font:inherit;font-size:var(--t-body);font-weight:400;cursor:pointer;min-height:0}
-.tlv .dgb:hover{background:var(--fill)}.tlv .dgb .ic{align-self:center;color:var(--ink3);flex:none}
-.tlv .dgt{font-weight:500}.tlv .dgm{color:var(--ink3);font-size:var(--t-small)}
+.tlv .dgb:hover{background:var(--fill)}.tlv .dgb .ic{align-self:center;color:var(--ink3);flex:none;transition:transform .15s}.tlv .dgb[aria-expanded=true] .ic{transform:rotate(90deg)}
+.tlv .dgb{flex-wrap:nowrap}.tlv .dgb:active{transform:none}/* a full-width line shrunk by the press slid its chevron out from under the pointer, so the click missed */.tlv .dgt{font-weight:500;color:var(--ink2);flex:none}.tlv .dgm{color:var(--ink3);font-size:var(--t-small);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tlv .dgf .tld{background:var(--bg);box-shadow:0 0 0 1.5px var(--k-c,var(--ink3))}
 .tlv .dgsub{margin-left:var(--s4)}
 .dgs{color:var(--ink2);font-size:var(--t-small);margin:var(--s2) 0 0}

@@ -1109,19 +1109,29 @@ function dgSummary(s){const p=[];if(s.since&&s.since<today().slice(0,4))p.push("
   if(s.next)p.push("Next: "+(s.next.type==="item"?cleanTitle(s.next.item).t||s.next.item.text:s.next.text)+", "+shortDate(s.next.day));
   if(s.open)p.push(s.open+" open task"+(s.open===1?"":"s"));if(s.mostly.length)p.push("Mostly "+s.mostly.join(", "));
   return p.length?`<p class="dgs">${esc(p.join(" · "))}</p>`:""}
-function dgFoldRow(f,g){const n=f.n,one={task:"task",event:"event",note:"note",document:"document"},pl=(k,c)=>c+" "+(c===1?one[k]||k:(KINDS_PL[k]||k).toLowerCase());
-  const parts=f.parts?Object.entries(f.parts).map(([k,c])=>pl(k,c)).join(", "):"";let t="",m="";
+/* a folded line says what it holds ("3 tasks done" then their titles), and its rows are drawn under it already, hidden while it is
+   closed, so the chevron opens it at once without redrawing the page (owner, 2026-12-06: the arrows were slow and the line said
+   nothing about what was inside). A year's line still redraws, since opening a year lays out its months. */
+function dgFoldRow(f,g,row){const n=f.n,one={task:"task",event:"event",note:"note",document:"document"},pl=(k,c)=>c+" "+(c===1?one[k]||k:(KINDS_PL[k]||k).toLowerCase());
+  const parts=f.parts?Object.entries(f.parts).map(([k,c])=>pl(k,c)).join(", "):"",ts=f.titles||[],names=ts.length?ts.slice(0,3).join(", ")+(n>Math.min(3,ts.length)?", …":""):"";let t="",m="";
   if(f.what==="run"){t=f.title;m=f.next?n+" coming":n+" times"}
-  else if(f.what==="done")t=n+" tasks done";
-  else if(f.what==="mention")t="Mentioned "+n+" times";
-  else if(f.what==="more"){t=n+" more";m=parts}
-  else if(f.what==="bundle"){t=f.title||"From one capture";m=parts}
+  else if(f.what==="done"){t=n+" task"+(n===1?"":"s")+" done";m=names}
+  else if(f.what==="mention"){t="Mentioned "+n+" times";m=names}
+  else if(f.what==="more"){t=n+" more";m=names||parts}
+  else if(f.what==="bundle"){t=f.title||"From one capture";m=f.title?parts:names||parts}
   else{t=n+(f.hl?" other":"")+" thing"+(n===1?"":"s");m=f.mostly&&f.mostly.length?"mostly "+f.mostly.join(", "):parts}
   const when=f.next?"Next "+shortDate(f.next):f.what==="year"||!f.first?"":f.first===f.last?shortDate(f.first):DG.rangeLabel(f.first,f.last);
-  return`<div class="tle dgf${f.kind?" k-"+esc(f.kind):""}"><span class="tld"></span><div class="tlt">${esc(when)}</div><button class="dgb" data-act="dgfold" data-id="${esc(g+"§"+f.id)}" aria-expanded="${!!f.open}">${ic(f.open?"chevd":"chev")}<span class="dgt">${esc(t)}</span>${m?`<span class="dgm">${esc(m)}</span>`:""}</button></div>`}
+  const inner=f.what!=="year"&&f.inside&&row?`<div class="dgin"${f.open?"":" hidden"}>${f.inside.map(row).join("")}</div>`:"";
+  return`<div class="tle dgf${f.kind?" k-"+esc(f.kind):""}"><span class="tld"></span><div class="tlt">${esc(when)}</div><button class="dgb" data-act="dgfold" data-id="${esc(g+"§"+f.id)}" data-yr="${f.what==="year"?1:""}" aria-expanded="${!!f.open}" title="${f.open?"Fold":"Show"} these ${n}">${ic("chev")}<span class="dgt">${esc(t)}</span>${m?`<span class="dgm">${esc(m)}</span>`:""}</button></div>${inner}`}
+/* the same note or event saved twice (same kind, title, day and time) shows once on the rail; S._tlCopies notes the others for its Merge */
+function tlCopies(list){const by=new Map(),keep=[],cp=S._tlCopies=S._tlCopies||{};
+  for(const i of list){const t=(i.kind==="note"||i.kind==="event")?String(cleanTitle(i).t||i.text||"").replace(/\s+/g," ").trim().toLowerCase():"";
+    if(!t){keep.push(i);continue}const k=i.kind+"|"+t+"|"+String(i.date||"").slice(0,10)+"|"+(i.time||""),f=by.get(k);
+    if(f){cp[f.id]=cp[f.id]||[];if(!cp[f.id].includes(i))cp[f.id].push(i)}else{by.set(k,i);keep.push(i);delete cp[i.id]}}
+  return keep}
 function tlBody(list,key){
   const x=(S.tlx||{})[key]||{},c=(S.lens||{})[key],sp=(c&&c.spec)||{},s=S.sorts[key]||{f:"date",d:1},detail=sp.detail||"all",group=S.groups[key]||"";
-  const men=x.mentions&&sp.mentions!=="no"&&!group?applyFilters(x.mentions,key):[],items=sp.mentions==="only"?[]:list;
+  const men=x.mentions&&sp.mentions!=="no"&&!group?applyFilters(x.mentions,key):[],items=sp.mentions==="only"?[]:tlCopies(list);
   /* organization changes join the rail only when nothing narrows the page */
   const plain=!advLive(S.adv[key]).length&&!S.fq[key]&&!Object.values(S.filt[key]||{}).some(Boolean)&&!(sp.kinds||[]).length&&sp.scope!=="open"&&sp.mentions!=="only"&&!group;
   const from=LNS.spanStart(sp.span,today()),ms=plain?(x.milestones||[]).filter(m=>!from||m.day>=from):[];
@@ -1138,11 +1148,14 @@ function tlDraw(r,key,g,x){
   const phM=x&&x.pid?personDayPhotos(x.pid):null;
   const when=e=>e.type==="milestone"?(e.prec==="year"?e.day.slice(0,4):shortDate(e.day)):e.item.datePrec&&e.item.datePrec!=="day"?dateLabel(e.item):e.day?shortDate(e.day):"";
   const row=e=>{if(e.type==="year")return`<h3 class="tly">${esc(e.label)}</h3>`;if(e.type==="month")return`<div class="tlm">${esc(e.label)}</div>${tlPhotos(phM,e)}`;if(e.type==="today")return`<div class="tlnow"><span>Today</span></div>`;
-    if(e.type==="fold")return dgFoldRow(e,g);
+    if(e.type==="fold")return dgFoldRow(e,g,row);
     if(e.type==="milestone")return`<div class="tle tlms${e.sub?" dgsub":""}"><span class="tld"></span><div class="tlt">${esc(when(e))}</div><div class="tlmt">${esc(e.text)}</div></div>`;
     const i=e.item,k=i.kind||"task";
-    return`<div class="tle k-${esc(k)}${e.mention?" tlx":""}${e.sub?" dgsub":""}"><span class="tld"></span><div class="tlt">${esc(when(e))}${e.mention?` · Mentioned <button class="lnk tlln" data-act="tllink" data-id="${esc(i.id)}" title="Link to ${esc(x.name||"this person")}" aria-label="Link to ${esc(x.name||"this person")}">${ic("chain")}</button>`:""}</div>${itemRow(i,{showDate:0})}</div>`};
-  return`${sum&&!g?dgSummary(sum):""}<div class="tlv" data-vk="${esc(key)}">${rows.map(row).join("")}${r.more?`<button class="lnk tlmore" data-act="tlmore">Show Earlier (${r.more})</button>`:""}</div>`}
+    /* a mention names the person in its text without being linked to them; "Link" makes it a real link (owner asked what the chain
+       icon was, 2026-12-06, so it says so in words). Copies (same kind, title, day and time) show once, with a Merge. */
+    const nm=x.name||"this person",cp=(S._tlCopies||{})[i.id];
+    return`<div class="tle k-${esc(k)}${e.mention?" tlx":""}${e.sub?" dgsub":""}"><span class="tld"></span><div class="tlt">${esc(when(e))}${e.mention?` · Mentioned, not linked <button class="lnk tlln" data-act="tllink" data-id="${esc(i.id)}" title="This names ${esc(nm)} but isn't linked to them. Link it.">Link</button>`:""}${cp?` · ${cp.length+1} copies <button class="lnk tlln" data-act="tlcopies" data-id="${esc(i.id)}" title="The same ${esc(kindWord(k).toLowerCase())} was saved ${cp.length+1} times. Merge them.">Merge</button>`:""}</div>${itemRow(i,{showDate:0})}</div>`};
+  return`${sum&&!g?dgSummary(sum):""}<div class="tlv" data-vk="${esc(key)}">${rows.filter(e=>!e.sub).map(row).join("")}${r.more?`<button class="lnk tlmore" data-act="tlmore">Show Earlier (${r.more})</button>`:""}</div>`}
 function itemsBody(list,mode,group,key){
   if(!list.length&&!(mode==="timeline"&&((S.tlx||{})[key]||{}).pid))return`<p class="mute">Nothing matches.</p>`;
   const gs=groupOf(list,group,key);
@@ -5018,8 +5031,16 @@ function route(){
   else if(v==="view"){const sv=S.views.find(x=>x.id===a);if(sv){const key="list-"+(sv.list||"tasks");S.filt[key]={...(sv.filt||{})};S.fq[key]=sv.fq||"";S.adv[key]=sv.adv?JSON.parse(JSON.stringify(sv.adv)):{m:"all",c:[]};if(sv.adv&&sv.adv.c&&sv.adv.c.length)(S.copen[key]=S.copen[key]||{}).f=true;S.groups[key]=sv.group||"";S.modes[key]=sv.mode||"list";S.sorts[key]=sv.sort||{f:"date",d:1};S.view="list";S.arg=sv.list||"tasks"}else S.view="daily";S.date=today()}
   else if(!v||v==="dash"){S.view="daily";S.date=S.date||today()}else S.view=v;
   document.getElementById("side").classList.remove("open");
-  paintTop();paintSide();paintContent(true);window.scrollTo(0,0);
+  scrCur=null;paintTop();paintSide();paintContent(true);
+  /* back and forward land where that page was scrolled (owner, 2026-12-06); a page opened anew starts at the top. Each history
+     entry gets a key in its state; the scroll position is kept per key in the session. */
+  let st=history.state,fresh=false;if(!st||!st.sk){st={...(st||{}),sk:uid("h")};fresh=true;try{history.replaceState(st,"")}catch(e){}}
+  const y=fresh?0:(SCR[st.sk]||0),put=()=>{window.scrollTo(0,y);document.body.scrollTop=y};put();if(y)requestAnimationFrame(put);
+  scrCur=st.sk;
 }
+const SCR=(()=>{try{return JSON.parse(sessionStorage.getItem("st-scroll")||"{}")}catch(e){return{}}})();let scrCur=null,scrT=0;
+document.addEventListener("scroll",()=>{if(!scrCur)return;SCR[scrCur]=Math.max(window.scrollY,document.body.scrollTop);
+  clearTimeout(scrT);scrT=setTimeout(()=>{try{const k=Object.keys(SCR);if(k.length>200)k.slice(0,k.length-200).forEach(x=>delete SCR[x]);sessionStorage.setItem("st-scroll",JSON.stringify(SCR))}catch(e){}},300)},{passive:true,capture:true});
 function typing(){const a=document.activeElement;if(a&&a.classList&&a.classList.contains("qa")&&!a.value)return false;return a&&a.closest&&a.closest("#content,#insp")&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&!["checkbox","date","file"].includes(a.type)))}
 function render(){
   S._tc=null;
@@ -5242,7 +5263,10 @@ document.addEventListener("click",async e=>{
     case"lensmenu":lensMenu(key,el);break;
     case"lens":{const l=lensList(key).find(x=>x.id===el.dataset.v);if(l){lensUse(key,l);paintContent()}break}
     case"facet":{const A=S.adv[key]=S.adv[key]||{m:"all",c:[]};if(!advLive(A).length)A.m="all";A.c.push({f:el.dataset.f,o:"is",v:el.dataset.v});paintContent();break}
-    case"dgfold":{const O=(S.dgOpen=S.dgOpen||{})[key]=((S.dgOpen||{})[key]||new Set()),id=el.dataset.id;if(O.has(id))O.delete(id);else O.add(id);paintContent();break}
+    case"dgfold":{const O=(S.dgOpen=S.dgOpen||{})[key]=((S.dgOpen||{})[key]||new Set()),id=el.dataset.id;if(O.has(id))O.delete(id);else O.add(id);
+      const inner=el.closest(".tle").nextElementSibling;
+      if(!el.dataset.yr&&inner&&inner.classList.contains("dgin")){const on=O.has(id);inner.hidden=!on;el.setAttribute("aria-expanded",String(on));el.title=(on?"Fold":"Show")+" these"}else paintContent();break}
+    case"tlcopies":{const cp=(S._tlCopies||{})[id];if(it&&cp&&cp.length){const L=[it,...cp.map(c=>S.items.find(x=>x.id===c.id))].filter((i,n,a)=>i&&!i.deleted_at&&a.indexOf(i)===n);if(L.length>1)openMergeItemsMany(L);else paintContent()}break}
     case"tlmore":(S.tlLim=S.tlLim||{})[key]=(((S.tlLim||{})[key])||60)+200;paintContent();break;
     case"tllink":{const t=S.items.find(i=>i.id===el.dataset.id),pid=((S.tlx||{})[key]||{}).pid;if(t&&pid&&!(t.people||[]).includes(pid)){t.people=[...(t.people||[]),pid];await saveItem(t);toastUndo("Linked to "+pname(pid)+".",async()=>{t.people=(t.people||[]).filter(p=>p!==pid);await saveItem(t)})}break}
     case"sortdir":{const s=S.sorts[key]||{f:"date",d:1};S.sorts[key]={f:s.f,d:-s.d};paintContent();break}

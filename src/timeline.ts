@@ -53,9 +53,10 @@ const DAY = /^\d{4}-\d\d-\d\d/;
 
 const defDay = (it: TLItem) => (DAY.test(String(it.date || "")) ? String(it.date).slice(0, 10) : "");
 
-/** what is still ahead: events today or later, and every open task (an overdue one is still owed, so it stays on top) */
+/** what is still ahead: events today or later, every open task (an overdue one is still owed, so it stays on top), and a task
+ * parked for a later day (Someday, Waiting) that is not finished */
 export function isUpcoming(it: TLItem, day: string, today: string, isOpen: (it: TLItem) => boolean): boolean {
-  if (it.kind === "task") return isOpen(it);
+  if (it.kind === "task") return isOpen(it) || (!!day && day > today && it.status !== "done" && it.status !== "dropped");
   if (it.kind === "event") return !!day && day >= today;
   return false;
 }
