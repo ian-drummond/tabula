@@ -190,6 +190,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   read it only through `wpOf(p)` / `personTypes(p)`, never `p.ptype`. Their relationship, family, and organizations they share with
   the owner's own (the self person's `orgs`) decide; a stored `ptype` the owner chose (`ptypeAuto` false, non-empty) wins; the older
   stored guess counts only when no link says anything. Never ask the owner to type Work or Personal when a link already says it.
+  Never default a new person's area, tag or Work/Personal to Friends or Personal because the note or meeting they came from has no
+  named sphere: unknown stays Unsorted and empty.
 - The owner's own record (`isSelf`) is shown as **Me** (`#me`), never as a card in People. A new list of people, a person picker
   or a merge suggestion leaves it out (photos may still tag it); a new fact about the owner goes on that record and shows on Me.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
