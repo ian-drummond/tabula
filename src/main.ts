@@ -26,6 +26,7 @@ import * as kinds from "./kinds";
 import * as workPersonal from "./workPersonal";
 import * as about from "./about";
 import * as sourceNotes from "./sourceNotes";
+import * as processing from "./processing";
 import * as when from "./when";
 import * as names from "./names";
 import * as rules from "./rules";
@@ -93,6 +94,8 @@ import { installCombos } from "./combo";
 (window as unknown as { tabulaAbout: unknown }).tabulaAbout = about;
 // source notes: Day notes, long reflections across spheres, source documents (src/sourceNotes.ts)
 (window as unknown as { tabulaSources: unknown }).tabulaSources = sourceNotes;
+// everything is processed, and read again when processing learns something new (src/processing.ts, `PX` in app.js)
+(window as unknown as { tabulaProc: unknown }).tabulaProc = processing;
 // a day and a time in typed words ("lunch Friday at noon"), moved out of app.js (`WH` there)
 (window as unknown as { tabulaWhen: unknown }).tabulaWhen = when;
 // is a word really someone's name, moved out of app.js (`NM` there)

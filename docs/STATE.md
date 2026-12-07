@@ -2,7 +2,17 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
-- **Built 2026-12-07, newest (owner: "the review process should automatically flag something like a CV or any document that
+- **Built 2026-12-07, newest (owner: "anything that comes into the app… always is processed" and re-read regularly "because the
+  app is changing", without extreme token cost):** `src/processing.ts` (`PX`). A new document now goes through full capture
+  processing after it is named (`intakeDocs` → `autoProcess`, no card; tasks, events, people, organizations, relationships and
+  record updates wait in the Inbox). Processing has a version log (`PROC_LOG`, now v2); the light daily pass (`bgMine`) keys what it
+  read by record, text and version, reads new/changed records first, then up to 12 (or 36) records read at an older version, then
+  `bgDeep` processes 1 (or 3) documents, sources or long notes in full (up to 36,000 characters), never-processed first. Settings ›
+  Sweeps › **Read older things again** (Only new and changed / A little each day / More each day) with a progress line. A document
+  processed automatically is a source only when it spans two or more spheres. Checked in demo mode with a stubbed AI: 12 stale
+  records re-read, an unprocessed CV processed in full (task and organization in the Inbox, stamped v2, not marked a source),
+  setting saved. Not checked: the real AI on Ian's data, how long his backlog takes.
+- **Built 2026-12-07 (owner: "the review process should automatically flag something like a CV or any document that
   applies directly to me and offer to make updates in the regular review process"):** naming a document (`aiDocument`, on add
   and on Summarize) now also asks `aboutOwner`; when true, the document is read for Me once in the background
   (`meFromDocAuto`, `doc.meRead`), a toast offers Review, and the suggestions show in Me's Suggested box and in Review › Found in
