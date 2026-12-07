@@ -95,6 +95,13 @@ export function markFromReading(it: SrcItem, areas: string[], partSpheres: strin
   return null;
 }
 
+/** a document the owner asked to process is raw material (family history, letters, an old email thread): a source, whatever
+ *  spheres it covers, unless the owner said not or it already is one */
+export function processedDocMark(it: SrcItem, now = Date.now()): SourceMark | null {
+  if (it.kind !== "document" || (it.source && (it.source.by === "you" || it.source.on))) return null;
+  return { on: true, k: "document", by: "rule", at: now };
+}
+
 /** the owner turns it on or off from the item's menu */
 export function ownerMark(it: SrcItem, on: boolean, now = Date.now()): SourceMark {
   const kind: SourceKind = it.dayNote ? "day" : it.kind === "document" ? "document" : "reflection";

@@ -9,8 +9,14 @@ The one living status file. Rewrite at the end of every session that changes cod
   check and Story recaps, its people links are mentions (timeline row reads "Source note"), the About AI skips it, and the
   assistant's search_items leaves it out unless `include_sources`. Its page has Made from this note; what was made from it shows
   From "title" (token, and Made from in Details). New assistant command `set_source`. Checked in demo mode (new demo note `n7`) at
-  1300×900 and on an emulated iPhone 13: no flags while a source, Nora and Kate flagged once unmarked, search, timeline row. Next
-  (separate PR): processing marks sources itself and splits them into one note per sphere.
+  1300×900 and on an emulated iPhone 13: no flags while a source, Nora and Kate flagged once unmarked, search, timeline row.
+  **Processing now does it itself** (second PR): a journal capture, a Day note and a document read with the item menu's new
+  **Process as a Source** return `areas`; two or more on a long note (600+ characters), a Day note or a document mark it a source
+  (`by: "ai"`), and the reading's notes per sphere (`part: true`, `parent` = the source) wait on the From your note card like any
+  other note. A note that reads as one sphere keeps no sphere notes and isn't marked. A processed document is always a source.
+  A source's page lists Made from this note, and those items no longer repeat under Linked here. Checked in demo mode with a
+  stand-in AI answer (two spheres: marked, two sphere notes and a task; one sphere: not marked, sphere note dropped), desktop and
+  iPhone 13. Not checked: the real AI's areas and sphere notes on Ian's notes, Safari.
 - **Built 2026-12-07 (owner: a long note that names Jen in passing isn't *about* her; "sure, then proceed" to About /
   Mentions with an AI judgment and a review list):** each person link on an item is About or Just Mentions (`plink`, `src/about.ts`).
   A rule settles the plain cases; long notes naming someone only in the body go to the AI in the background (quick tier, two at a
