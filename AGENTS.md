@@ -176,6 +176,12 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   treats their people as mentions. Items made from a note keep `parent` = its id; never drop it. The owner's mark (`by: "you"`) wins.
   A source is checked only against itself and its parts (`sourceChecks`), never against the owner's other notes; anywhere a source
   is treated differently, the interface says so in words (`sourceExplain`, the "Source note" label).
+- **Types and kinds** (`src/kinds.ts`, `window.tabulaKinds`, `KN` in `app.js`): every record has a fixed type (task, event, note,
+  document, person, organization) and may have one kind from that type's short list (an event is a Meeting, Call, Trip…; a note is a
+  Day note or a Source). The lists, their emoji and drawn icons, and any field a kind adds (`fields`, such as a meeting's transcript)
+  live only there. Read an event's kind only through `KN.eventKind` (or `subKindOf`, `kindWordOf`, `kindKey` in `app.js`), never
+  `it.sub` or the older `it.etype`, and set it only through `KN.setEventKind`, which folds `etype` away. A new kind is a line in
+  `KINDS` with a test, never a new type of record or a one-off flag. Tiles show it through `kindTileOf(it)`.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process
