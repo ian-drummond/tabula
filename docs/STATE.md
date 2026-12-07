@@ -2,6 +2,11 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Changed 2026-12-07, newest (owner: "yes" to removing the old Review link and to not counting review moves as slips):** the
+  sidebar's Review link is gone (Plan the Week is in the box at its foot; the phone's More page keeps a Plan the Week row, since it
+  has no box). A move chosen in Start the Day or Close the Day (Today, Tomorrow, Pick a Day, Someday, Move All) settles the task's
+  carries (`carryAck`, `mrAck`), so it no longer counts toward Loose ends "moved 3+ times" or the Slipped sweep. Checked in demo
+  mode: Move Them All to Today took "Call the plumber" out of Loose ends.
 - **Built 2026-12-07, newest (owner: "proceed" on the three left from the day reviews):** **Yesterday not closed** leads Start the
   Day when yesterday was used (started, an intention, or tasks still open from it or before) and not closed: each open task with
   Today, Pick a Day…, Someday, Done, Drop (and Move Them All to Today), Rate and a line about it, then Close Sunday or Skip (with

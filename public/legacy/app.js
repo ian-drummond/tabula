@@ -393,6 +393,9 @@ function pageMorning(){
     <div class="panel mr-g mr-how">${mrRateHtml(y,ym)}<input class="mr-int" data-act="mrhownote" data-d="${y}" value="${esc(ym.howNote||"")}" placeholder="A line about ${esc(WDL[pd(y).getDay()])}…" aria-label="How yesterday went"></div>
     <p class="mr-cy"><button data-act="mrclosey" data-d="${y}">Close ${esc(WDL[pd(y).getDay()])}</button></p></section>`:"";
   return`<div class="mr">${mrModes()}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></p><p class="mr-hi">${greet}</p>${C}<div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
+/* a move chosen in Start the Day or Close the Day is a decision, not a slip: it settles the carries so far, so Plan the Week's
+   "Loose ends: moved 3+ times" and the Slipped sweep don't count it (owner, 2026-12-07; the weekly review's own choices do the same) */
+async function mrAck(L){for(const i of L){const x=itemById(i.id)||i;if(isOpen(x)&&(x.carryAck||0)!==carriedN(x)){x.carryAck=carriedN(x);await saveItem(x)}}}
 async function mrAct(act,el){const td=today();
   if(act==="mropen"){S.mrOpen=el.closest("[data-mk]").dataset.mk;render();setTimeout(()=>{const t=document.querySelector(".mr-q.on textarea");if(t)t.focus()},0);return}
   if(act==="mrsave"){const q=el.closest("[data-mk]"),ta=q&&q.querySelector("textarea");if(ta)ta.blur();await mrAnswer(q.dataset.mk,ta&&ta.value);return}
@@ -407,12 +410,13 @@ async function mrAct(act,el){const td=today();
   if(act==="mrtask"){const it=itemById(el.closest("[data-id]").dataset.id);if(!it)return;const v=el.dataset.v;
     /* the row menu's own code (rowAct → bulkOn), so Undo and the rules for each action are the same as everywhere */
     if(v==="done")await completeTask(it);else if(v==="today")await rowAct([it],"move",td);else if(v==="tom")await rowAct([it],"move",addDays(td,1));else if(v==="day")await rowAct([it],"day");
-    else if(v==="someday")await rowAct([it],"list","someday");else if(v==="drop")await rowAct([it],"drop");render();return}
-  if(act==="mrrest"){const L=V().filter(i=>isOpen(i)&&tday(i)<=td);if(L.length)await rowAct(L,"move",addDays(td,1));render();return}
+    else if(v==="someday")await rowAct([it],"list","someday");else if(v==="drop")await rowAct([it],"drop");
+    if(v!=="done"&&v!=="drop")await mrAck([it]);render();return}
+  if(act==="mrrest"){const L=V().filter(i=>isOpen(i)&&tday(i)<=td);if(L.length){await rowAct(L,"move",addDays(td,1));await mrAck(L)}render();return}
   /* rate a day (today in Close the Day, yesterday when it wasn't closed); tapping the chosen word again clears it */
   if(act==="mrrate"){const m=mrDay(el.dataset.d||td);m.rate=m.rate===el.dataset.v?"":el.dataset.v;await mrSave();render();return}
   /* yesterday wasn't closed: settle it from Start the Day (owner, 2026-12-07, after Akiflow) */
-  if(act==="mrresty"){const L=V().filter(i=>isOpen(i)&&tday(i)<td);if(L.length)await rowAct(L,"move",td);render();return}
+  if(act==="mrresty"){const L=V().filter(i=>isOpen(i)&&tday(i)<td);if(L.length){await rowAct(L,"move",td);await mrAck(L)}render();return}
   if(act==="mrclosey"||act==="mrskipy"){const y=el.dataset.d,m=mrDay(y);m.closed=Date.now();
     if(act==="mrskipy")m.skipped=true;else{const txt=MR.howText(m);if(txt&&(m.how||m.howNote||m.rate))await dayNoteSave(y,null,txt,{rating:m.rate||null})}
     await mrSave();toastGo(act==="mrskipy"?"Skipped yesterday.":"Yesterday closed.","Undo",async()=>{delete m.closed;delete m.skipped;await mrSave();render()},5000);render();return}
@@ -5041,7 +5045,9 @@ function navHtml(page){
   let h=`<div class="nav">`;
   h+=(page?"":lk("#day:"+td,ic("today"),"Today",open.filter(i=>dueOn(i,td)).length,["daily","month","year"].includes(S.view)?"on":"")
     +lk("#review",ic("inbox"),"Inbox",pend,on("review")))
-    +lk("#weekly",ic("review"),"Review",wkDue()?"due":null,on("weekly"));
+    /* the weekly Review is Plan the Week now, in the box at the foot of the sidebar (owner, 2026-12-07: remove the old link); the
+       phone's More page has no box, so it keeps a row for it */
+    +(page?lk("#weekly",ic("events"),"Plan the Week",wkDoneThisWeek()?null:"due",on("weekly")):"");
   h+=gh("lists","Lists");
   if(!S.collapsed.lists){
     h+=lk("#list:today",ic("tasks"),"Tasks",open.length,S.view==="list"&&!["notes","documents","all","lnext","lwait","lsome"].includes(S.arg)?"on":"")
