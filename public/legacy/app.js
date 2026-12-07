@@ -1212,7 +1212,7 @@ function stChapter(c,g,row,key,x){
   const rk=key+"|"+(g||"")+"|"+c.month,rc=stRecaps()[rk],n=c.entries.length,ended=c.month<today().slice(0,7),cnt=stCounts(c);
   const fresh=rc&&rc.n===n;if(ended&&n>=3&&!fresh)stQueue(rk,c,x&&x.name||pageTitle());
   const line=rc?`<b>${esc(rc.lead)}</b> ${esc(rc.rest)} <span class="stn">${esc(cnt)}</span>`:`${c.top?`<b>${esc(c.top)}</b> · `:""}${esc(cnt)}`;
-  return`<div class="stch"><button class="stb" data-act="dgfold" data-id="${esc(g+"§"+c.id)}" aria-expanded="${!!c.open}">${ic("chev")}<span class="stl">${esc(c.label)}</span></button><p class="strc" data-rk="${esc(rk)}">${line}</p></div><div class="dgin"${c.open?"":" hidden"}>${c.inside.map(row).join("")}</div>`}
+  return`<div class="stch"><button class="stb" data-act="dgfold" data-id="${esc(g+"§"+c.id)}" aria-expanded="${!!c.open}">${ic("chev")}<span class="stl">${esc(c.label)}</span></button><p class="strc" data-rk="${esc(rk)}">${line}</p></div><div class="dgin"${c.open?"":" hidden"}>${c.inside.filter(e=>!e.sub).map(row).join("")/* an open card's rows are drawn inside the card, not again under it */}</div>`}
 /* recaps are asked for a few at a time, in the background; each lands in its own line without redrawing the page */
 const stWant=new Map();let stBusy=0;
 function stQueue(rk,c,page){if(stWant.has(rk)||!S.sample||!S.sample.json)return;stWant.set(rk,{c,page,at:0});setTimeout(stPump,400)}
