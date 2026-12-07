@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-07, newest (owner: "the review process should automatically flag something like a CV or any document that
+  applies directly to me and offer to make updates in the regular review process"):** naming a document (`aiDocument`, on add
+  and on Summarize) now also asks `aboutOwner`; when true, the document is read for Me once in the background
+  (`meFromDocAuto`, `doc.meRead`), a toast offers Review, and the suggestions show in Me's Suggested box and in Review › Found in
+  your data as "About you: …". Mined facts about any person now also show in that person's Suggested box. The Me button stays
+  as the manual way. Already true before this: daily mining and capture processing can suggest updates to the owner. Checked
+  in demo mode with a stubbed AI (CV → 2 suggestions, memo → none, second Summarize doesn't re-read). Not checked with the real AI.
 - **Built 2026-12-07, newest (owner: "I want the auto save on all pages throughout the app"):** beyond people, organizations and
   collections (PR 175), the **Day note** saves as you write (1 s after typing, on leaving a field, and before the page changes),
   Save reads only what was added since Edit opened, and Cancel restores; an **item's** title, text and summary save 1.2 s after
