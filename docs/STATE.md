@@ -2,6 +2,12 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-08.
 
 ## Where we are
+- **Built 2026-12-08, newest (owner: "Long press menu should animate smoothly coming up from the bottom"):** on a phone every menu
+  sheet (long-press row menu, chip menu, … menu, swipe More) now slides up from the bottom edge with an iOS-like curve (.36 s) while
+  its scrim fades in (`sheetup`, the scrim's strength is the registered `--sa`); the long-press menu (`#rowctx`) also slides back
+  down when it closes (`closeRowCtx` adds `.out`, drops the id at once and removes it after the animation). Reduced motion: no
+  animation. Checked in demo mode on an emulated iPhone 13 (sheet top sampled rising 664 → 279 px, scrim 0 → .32; closing sinks
+  then removes). Not checked: Safari on a real phone.
 - **Built 2026-12-08, newest (owner: "Sure" to ratings tinting the Year page):** Year in days has a **How Full | How It Went**
   switch in its header (kept per device, `bj_ydmode`). How It Went tints each day rated in Close the Day: Rough and Meh in two
   greys, Good and Great in two light accent shades; unrated days stay plain and lighter. A key (Rough, Meh, Good, Great) and "N days
