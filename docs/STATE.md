@@ -2,6 +2,15 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-08.
 
 ## Where we are
+- **Built 2026-12-08, newest (owner: "for the morning and evening review, instead of showing me so many things to comment on,
+  what if it could show me the list and then I picked the ones I want to say something about?"):** Reflect in Start the Day and
+  Close the Day (and the Inbox, first 3) is now a list: up to 8 things picked once per day and mode, one line each (title, then
+  "Yesterday · with Sam", "The last 3 Tuesdays"), with a checkbox. Ticking opens its text box (several at once; typing is kept
+  across repaints in `S.mrDraft`), with Save and Don't Ask Again. **Skip the Rest** / **Skip All** in the header sets aside what
+  wasn't ticked (30 days; a pattern 60), with Undo. Not Now is gone. `src/morning.ts`: `label`, `meta`, `ask`, `REFLECT_LIST`,
+  `skipRest` (tested). The checkbox goes through a `change` listener, since the click handler ignores inputs. Checked in demo
+  mode at 1280×900 and on an emulated iPhone 13 (7 things, tick two, draft kept, Save, Skip the Rest). Not checked: Safari.
+  Today's list was already picked as 3 before this change, so the longer list starts tomorrow.
 - **Built 2026-12-08, newest (owner: event suggestions "aren't taking into account my dismissals… it keeps asking me about Jen's
   events… err on the side of only including my own events and still show them all but with a 'no' icon"):** calendar events the
   sweep finds are still all shown, but some are marked **won't add** (`src/calSkip.ts`, `CS` / `skipOf` in `app.js`), worked out

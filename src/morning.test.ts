@@ -175,7 +175,7 @@ describe("ratings on the Year page", () => {
 });
 
 describe("dayPrompts", () => {
-  const P = (k: string) => ({ key: k, type: "ev" as const, q: k, sub: "", ids: [], people: [], date: TD, placeholder: "" });
+  const P = (k: string) => ({ key: k, type: "ev" as const, q: k, sub: "", ids: [], people: [], date: TD, placeholder: "", label: k, meta: "", ask: "" });
   it("picks up to max once, then never adds more as prompts are answered or put off", () => {
     const first = dayPrompts([P("a"), P("b"), P("c"), P("d"), P("e")], undefined, 3);
     expect(first.fresh).toBe(true);
@@ -195,5 +195,21 @@ describe("reflectPrompts mine", () => {
     const items = [ev("j", "Jen: dentist", "2026-12-05"), ev("m", "Coffee", "2026-12-05")];
     const p = reflectPrompts(items, { today: TD, people, mine: (i) => !String(i.text).startsWith("Jen:") });
     expect(p.map((x) => x.key)).toEqual(["ev:m"]);
+  });
+});
+
+import { skipRest, REFLECT_LIST } from "./morning";
+describe("Reflect as a list to pick from", () => {
+  it("gives each thing a title, a quiet line and a short question", () => {
+    const items = [ev("m", "Coffee", "2026-12-05"), { ...ev("d", "Dinner", "2026-12-02"), people: ["p1"] }];
+    const p = reflectPrompts(items, { today: TD, people: [{ id: "p1", name: "Jen Smith" }], max: REFLECT_LIST });
+    const c = p.find((x) => x.key === "ev:m")!, d = p.find((x) => x.key === "ev:d")!;
+    expect([c.label, c.meta, c.ask]).toEqual(["Coffee", "Yesterday", "How was it, and who was there?"]);
+    expect(d.meta).toMatch(/ · with Jen$/);
+    expect(d.ask).toBe("How was it?");
+  });
+  it("skips what wasn't picked, for a month (a pattern for two)", () => {
+    const P = (k: string, type: "ev" | "pat" = "ev") => ({ key: k, type, q: k, sub: "", ids: [], people: [], date: TD, placeholder: "", label: k, meta: "", ask: "" });
+    expect(skipRest([P("a"), P("b"), P("c", "pat")], ["a"], "2026-12-06")).toEqual({ b: "2027-01-05", c: "2027-02-04" });
   });
 });
