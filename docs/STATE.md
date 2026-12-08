@@ -2,6 +2,16 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-08.
 
 ## Where we are
+- **Built 2026-12-08, newest (owner: "the time picker is not very good either on desktop or mobile… I kinda like that I can type
+  it… tap and slide something… round numbers"):** every event Time box (item edit view, Inbox card and row, Merge sheet) keeps
+  typing and gets a picker (`src/timePick.ts`, `data-tpick`): the time large with its length, an hour grid (Morning 6–11,
+  Afternoon 12–5, Evening 6–11) where a tap sets the start and a slide across hours sets the range, Minutes (:00 :15 :30 :45,
+  keeps the length), Length (30m, 1h, 1h30, 2h, 3h; the lit one again takes the end off), All Day, Clear. Desktop: drops under the
+  box, typing in the box moves it, Enter / Done / a click outside saves, Escape puts back. Phone: a tap opens a sheet (Cancel ·
+  Time · Done) with its own text box; no keyboard until that is tapped. `normRange` now reads "noon-1:30" as 12–1:30 PM. Checked in
+  demo mode at 1280×900 and on an emulated iPhone 13 (slide 2→4 PM, :30, Done saves; typed "7-8:30pm" + Enter; tap 9 + 1h + click
+  outside; phone slide 6→8 PM by touch, :15, Done; typing in the sheet; Cancel keeps). Not checked: the Inbox card (demo has no
+  event proposals), Safari on a real phone.
 - **Built 2026-12-08, newest (owner: "the app should have a glossary… to recognize weird words like my company name or people's
   names that have weird spellings… part of the processing"; an event with no day "should assume today"; "if something that's
   processed goes to the inbox it should always say that"):** Settings › **Glossary…** (`src/glossary.ts`, `GL`, `meta/glossary`):

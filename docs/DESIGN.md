@@ -184,6 +184,13 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   modal"). Wherever a task is moved to a day (the review capsules, the row menu and hold sheet, a swipe, the selection bar) a small
   menu drops from the button, or from where the menu was opened: Today, Tomorrow, the day after by name, This Weekend, Next Week,
   In 2 Weeks, Next Month, each with its short date on the right in grey, then Pick a Date (`quickDays` in `src/dates.ts`).
+- **An event's time is typed or tapped** (owner, 2026-12-08: "I kinda like that I can type it… tap and slide something… in round
+  numbers"). Every event Time box (`data-tpick`, `src/timePick.ts`) stays a text box and gets one picker: the time in large type and
+  its length, an hour grid in three segmented rows (Morning 6–11, Afternoon 12–5, Evening 6–11; the start hour in accent, the rest
+  of the range in light accent), Minutes (:00 :15 :30 :45) and Length (30m to 3h) as segmented rows, then All Day and Clear.
+  A tap on an hour sets the start; pressing an hour and sliding to another sets the range across them. On a desktop it drops under
+  the box while typing still goes in the box; on a phone a tap opens it as a sheet (Cancel · Time · Done) with a text box on top,
+  so the keyboard only comes up when that is tapped. No native time input, no wheels.
 - **Days near today are named relative first, weekday in brackets** (owner, 2026-12-08): "Yesterday (Monday) wasn't closed",
   "Rate yesterday (Monday)", "Close yesterday (Monday)" (`relDayName` in `app.js`).
 - **The day reviews in the open** (owner, 2026-12-07, after Akiflow): a small white box at the foot of the sidebar, inside the sticky

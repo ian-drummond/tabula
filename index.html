@@ -1887,6 +1887,37 @@ button.cc-x{background:none;border:0;box-shadow:none;padding:0;margin:0;text-ali
  #mmenu.open,.menu.open{animation:sheetup .36s cubic-bezier(.32,.72,0,1)}
  .menu.open.out{animation:sheetdown .22s cubic-bezier(.4,0,1,1) forwards;pointer-events:none}
 }
+/* the event time picker (src/timePick.ts): an hour grid you tap or slide across, minutes and length as segmented rows; a menu under
+   the box on a desktop, a sheet on a phone */
+.tpick{width:340px;max-width:calc(100vw - 16px);padding:var(--s3);box-sizing:border-box;display:flex;flex-direction:column;gap:var(--s2);user-select:none;-webkit-user-select:none}
+.tpick .tp-read{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s2);padding:0 2px}
+.tpick .tp-read b{font-size:var(--t-head);font-variant-numeric:tabular-nums}
+.tpick .tp-read span{font-size:var(--t-foot);color:var(--ink2);text-align:right}
+.tpick .tp-grid{display:flex;flex-direction:column;gap:var(--s1);touch-action:none}
+.tpick .tp-row,.tpick .tp-line{display:grid;grid-template-columns:5.4em minmax(0,1fr);align-items:center;gap:var(--s1)}
+.tpick .tp-lbl{font-size:var(--t-foot);color:var(--ink2)}
+.tpick .tp-hours{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;background:var(--fill);border-radius:var(--r2);padding:2px}
+.tpick .tp-h{border:0;background:none;box-shadow:none;border-radius:calc(var(--r2) - 2px);padding:6px 0;min-height:30px;font-size:var(--t-small);color:var(--ink);font-variant-numeric:tabular-nums;cursor:pointer}
+.tpick .tp-h:hover{background:var(--fill2)}
+.tpick .tp-h.in{background:var(--accent-bg);color:var(--accent)}
+.tpick .tp-h.on{background:var(--accent);color:var(--on-accent);font-weight:600}
+.tpick .tp-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;background:var(--fill);border-radius:var(--r2);padding:2px}
+.tpick .tp-seg button{border:0;background:none;box-shadow:none;border-radius:calc(var(--r2) - 2px);padding:4px 0;font-size:var(--t-small);color:var(--ink);cursor:pointer}
+.tpick .tp-seg button.on{background:var(--surface);font-weight:600;box-shadow:0 1px 2px var(--shade2),inset 0 0 0 var(--bw) var(--edge)}
+.tpick .tp-seg button:disabled{color:var(--ink3);cursor:default}
+.tpick .tp-foot{display:flex;align-items:center;gap:var(--s3);padding-top:var(--s1)}
+.tpick .tp-foot .lnk.on{font-weight:600;color:var(--accent)}
+.tpick .tp-foot .sp{flex:1}
+.tpick .tp-nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding-bottom:var(--s1)}
+.tpick .tp-nav .tp-done{justify-self:end;font-weight:600}
+.tpick .tp-nav .lnk:first-child{justify-self:start}
+.tpick .tp-type{width:100%;box-sizing:border-box}
+.tp-scrim{position:fixed;inset:0;background:var(--scrim);z-index:var(--z-top)}
+.tpick.tp-sheet{position:fixed;left:0;right:0;bottom:0;width:auto;max-width:none;z-index:var(--z-top);background:var(--surface2);border-radius:var(--r3) var(--r3) 0 0;
+  padding:var(--s3) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom));box-shadow:var(--sh2);animation:sheetup .36s cubic-bezier(.32,.72,0,1)}
+.tpick.tp-sheet .tp-h{min-height:44px;font-size:var(--t-body)}
+.tpick.tp-sheet .tp-seg button{min-height:36px;font-size:var(--t-body)}
+.tpick.tp-sheet .tp-read b{font-size:var(--t-title)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* ===== Phone: the iOS look (docs/DESIGN.md › Phone › Looks like an iPhone app). Same components and markup; on a phone they take
    Apple's type sizes, large titles, chevron back, accent bar buttons, inset hairlines, segmented controls, a search field, a flat

@@ -42,7 +42,13 @@ export function normRange(s: unknown): string {
   }
   const a = normTime(parts[0]);
   if (!a) return str;
-  const b = parts[1] ? normTime(parts[1]) : "";
+  let b = parts[1] ? normTime(parts[1]) : "";
+  /* an end typed without AM or PM that would fall before the start is the same afternoon: "noon-1:30" ends at 1:30 PM */
+  const hb = parts[1] && parts[1].match(/^(\d{1,2})(:\d\d)?$/);
+  if (b && hb && +hb[1] >= 1 && +hb[1] <= 12) {
+    const sa = timeMin(a), sb = timeMin(b);
+    if (sa !== null && sb !== null && sa >= 0 && sb < sa && sb + 720 > sa) b = fmtMin(sb + 720);
+  }
   return b ? a + " – " + b : a;
 }
 

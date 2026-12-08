@@ -21,6 +21,9 @@ describe("normRange", () => {
   it("gives the start the end's am or pm", () => {
     expect(normRange("9-10am")).toBe("9:00 AM – 10:00 AM");
     expect(normRange("2pm – 3:30pm")).toBe("2:00 PM – 3:30 PM");
+    expect(normRange("noon-1:30")).toBe("12:00 PM – 1:30 PM");
+    expect(normRange("8pm-1:00")).toBe("8:00 PM – 1:00 AM");
+    expect(normRange("9:00-10:30")).toBe("9:00 AM – 10:30 AM");
   });
   it("leaves text that isn't a time alone", () => {
     expect(normRange(" later ")).toBe("later");

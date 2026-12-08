@@ -66,6 +66,7 @@ import * as notify from "./notify";
 import * as reminders from "./reminders";
 import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 import { installCombos } from "./combo";
+import { installTimePick } from "./timePick";
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
 (window as unknown as { tabulaAssistant: unknown }).tabulaAssistant = { ...commands, Conversation };
@@ -164,6 +165,8 @@ installSheets();
 installRowSwipes();
 // every text box with a list filters as you type and offers "Add new …" (src/combo.ts)
 installCombos();
+// an event's Time box keeps typing and gets an hour grid you tap or slide across (src/timePick.ts)
+installTimePick();
 (window as unknown as { tabulaSwipe: unknown }).tabulaSwipe = { openSettings: openSwipeSettings };
 
 // development only: /?demo opens the app on made-up sample data, with no sign-in (see src/demo.ts)
