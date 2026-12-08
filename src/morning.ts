@@ -18,7 +18,13 @@ export type Person = { id: string; name: string; isSelf?: boolean };
 export type Prompt = {
   key: string; type: "ev" | "pat"; q: string; sub: string; ids: string[]; people: string[]; date: string;
   placeholder: string;
+  /** For the pick list (owner, 2026-12-08: "show me the list and then I pick the ones I want to say something about"):
+   *  the thing's own title, one quiet line (when, with whom), and the short question shown once it is picked. */
+  label: string; meta: string; ask: string;
 };
+
+/** How many things a day's Reflect list offers to pick from. */
+export const REFLECT_LIST = 8;
 
 /** Where reflection prompts show (synced setting `bj_reflect`). */
 export const WHERE = [["morning", "Day reviews"], ["inbox", "Inbox"], ["both", "Both"], ["off", "Off"]] as const;
@@ -43,6 +49,7 @@ export function whenWords(date: string, today: string): string {
   return "on " + MN[d.getMonth()] + " " + d.getDate();
 }
 
+const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const norm = (s: string) => String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 const firstName = (n: string) => String(n || "").trim().split(/\s+/)[0] || "";
 const blank = (s: unknown) => String(s || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().length < 15;
@@ -113,6 +120,7 @@ export function reflectPrompts(items: Item[], o: Opts): Prompt[] {
       q: title(latest) + ", " + freq + ". What do you like most about it?",
       sub: "Becomes a note linked to those days" + (people.length ? " and " + people.map(pname).filter(Boolean).slice(0, 2).join(" and ") : ""),
       placeholder: "A few words…",
+      label: title(latest), meta: cap(freq), ask: "What do you like most about it?",
     });
     g.L.forEach((i) => inPat.add(i.id));
   }
@@ -125,11 +133,11 @@ export function reflectPrompts(items: Item[], o: Opts): Prompt[] {
     if (out.length >= max) break;
     const t = title(i), when = whenWords(i.date!, td), names = (i.people || []).map(pname).filter(Boolean);
     const named = names.filter((n) => !norm(t).split(" ").includes(norm(n)));
-    let q: string, sub: string, ph = "A few words…";
-    if (i.kind === "task") { q = "You finished " + t + " " + when + ". How did it go?"; sub = "Goes in the task's notes"; }
-    else if (!names.length) { q = "How was " + t + " " + when + ", and who was there?"; sub = "Goes in the event's notes; people you name are linked"; ph = "How it went, who was there…"; }
-    else { q = "How was " + t + (named.length ? " with " + named.slice(0, 2).join(" and ") : "") + " " + when + "?"; sub = "Goes in the event's notes"; }
-    out.push({ key: "ev:" + i.id, type: "ev", date: i.date!, ids: [i.id], people: i.people || [], q, sub, placeholder: ph });
+    let q: string, sub: string, ph = "A few words…", ask = "How was it?", meta = cap(when.replace(/^on /, ""));
+    if (i.kind === "task") { q = "You finished " + t + " " + when + ". How did it go?"; sub = "Goes in the task's notes"; ask = "How did it go?"; meta = "Finished " + when.replace(/^on /, ""); }
+    else if (!names.length) { q = "How was " + t + " " + when + ", and who was there?"; sub = "Goes in the event's notes; people you name are linked"; ph = "How it went, who was there…"; ask = "How was it, and who was there?"; }
+    else { q = "How was " + t + (named.length ? " with " + named.slice(0, 2).join(" and ") : "") + " " + when + "?"; sub = "Goes in the event's notes"; if (named.length) meta += " · with " + named.slice(0, 2).join(" and "); }
+    out.push({ key: "ev:" + i.id, type: "ev", date: i.date!, ids: [i.id], people: i.people || [], q, sub, placeholder: ph, label: t, meta, ask });
   }
   return out.slice(0, max);
 }
@@ -139,7 +147,7 @@ export function reflectPrompts(items: Item[], o: Opts): Prompt[] {
  * kept; after that only the picked ones that are still unanswered show, so answering or Not Now never pulls in the next
  * one and the count only goes down. `fresh`: a new pick the caller should keep (owner, 2026-12-08: "the 'reflect' says 3 but they just keep going").
  */
-export function dayPrompts(pool: Prompt[], picked: string[] | undefined, max = 3): { picked: string[]; prompts: Prompt[]; fresh: boolean } {
+export function dayPrompts(pool: Prompt[], picked: string[] | undefined, max = REFLECT_LIST): { picked: string[]; prompts: Prompt[]; fresh: boolean } {
   if (Array.isArray(picked)) return { picked, prompts: pool.filter((p) => picked.includes(p.key)), fresh: false };
   const prompts = pool.slice(0, max); // nothing to ask yet (or the data hasn't loaded): pick nothing, try again later
   return { picked: prompts.map((p) => p.key), prompts, fresh: prompts.length > 0 };
@@ -266,4 +274,12 @@ export function howText(o: { intention?: string; how?: string; howNote?: string;
 export function addedText(before: string, after: string): string {
   const old = new Set(String(before || "").split("\n").map((l) => l.trim()).filter(Boolean));
   return String(after || "").split("\n").filter((l) => l.trim() && !old.has(l.trim())).join("\n").trim();
+}
+
+/** "Skip the Rest" in a Reflect list: every shown thing not picked, with the day it may be asked again (a pattern in 60 days,
+ *  anything else in 30, by when it is too old to be asked about anyway). */
+export function skipRest(shown: Prompt[], picked: string[], today: string): Skip {
+  const out: Skip = {};
+  shown.forEach((p) => { if (!picked.includes(p.key)) out[p.key] = addDays(today, p.type === "pat" ? 60 : 30); });
+  return out;
 }

@@ -317,18 +317,22 @@ const mrWhere=()=>MR.whereOf(localStorage.getItem("bj_reflect"));
 function mrPrompts(max,mode){if(!MR)return[];const evening=(mode||(S.view==="evening"?"evening":"morning"))==="evening",td=today();
   const pool=MR.reflectPrompts(S.items,{today:td,people:S.people||[],skip:mrState().skip,max:20,vis:i=>vis(i),withToday:evening,mine:i=>whoseOf(i)!=="other",title:i=>i.kind==="event"?cleanTitle(i).t:String(i.text||"")});
   if(!MR.dayPrompts)return pool.slice(0,max||3);
-  const m=mrDay(td),slot=evening?"refE":"ref",r=MR.dayPrompts(pool,m[slot],3);
+  const L=MR.REFLECT_LIST||3,m=mrDay(td),slot=evening?"refE":"ref",r=MR.dayPrompts(pool,m[slot],L);
   if(r.fresh&&S.mrLoaded){m[slot]=r.picked;mrSave()} /* never save over meta/morning before it has loaded */
-  return r.prompts.slice(0,max||3)}
-/* the prompts, as rows that open into a text box; shared by the morning review and the Inbox */
+  return r.prompts.slice(0,max||L)}
+/* Reflect as a list to pick from (owner, 2026-12-08: "show me the list and then I pick the ones I want to say something about"):
+   each thing is one line with a tick box; ticking opens its text box (several can be open; what is typed is kept in S.mrDraft).
+   Skip the Rest sets aside what wasn't ticked. Shared by the day reviews and the Inbox. */
+const mrPicked=()=>S.mrPick=S.mrPick||new Set();
 function mrReflectHtml(where){
-  const ps=mrPrompts(where==="inbox"?2:3);if(!ps.length)return"";
-  const open=S.mrOpen||(ps[0]&&ps[0].key);
-  return`<h3 class="mr-h">Reflect <span class="c">${ps.length}</span></h3><div class="panel mr-g mr-ref">${ps.map(p=>{const on=p.key===open;
-    return`<div class="mr-q${on?" on":""}" data-mk="${esc(p.key)}">${on?`<b class="mr-qt">${esc(p.q)}</b><div class="mute dsm">${esc(shortDate(p.date))} · ${esc(p.sub)}</div><textarea class="mr-ta" rows="3" placeholder="${esc(p.placeholder)}" aria-label="${esc(p.q)}"></textarea><div class="mr-qa"><button class="pri" data-act="mrsave">Save</button><button data-act="mrlater">Not Now</button><button class="lnk" data-act="mrnever">Don't Ask Again</button></div>`
-      :`<button class="mr-qrow" data-act="mropen"><span class="mr-qt">${esc(p.q)}</span>${ic("chev")}</button>`}</div>`}).join("")}</div>`}
+  const ps=mrPrompts(where==="inbox"?3:0);if(!ps.length)return"";
+  const pk=mrPicked(),nOn=ps.filter(p=>pk.has(p.key)).length,dr=S.mrDraft||{};
+  return`<h3 class="mr-h">Reflect <span class="c">${ps.length}</span><span class="sp"></span>${nOn<ps.length?`<button class="lnk" data-act="mrskiprest">${nOn?"Skip the Rest":"Skip All"}</button>`:""}</h3><div class="panel mr-g mr-ref"><p class="mute dsm mr-qh">${nOn?"Write about the ones you ticked.":"Tick any you want to say something about."}</p>${ps.map(p=>{const on=pk.has(p.key);
+    return`<div class="mr-q${on?" on":""}" data-mk="${esc(p.key)}"><label class="mr-qrow"><input type="checkbox" data-act="mrpick"${on?" checked":""} aria-label="${esc((on?"Don't write about ":"Write about ")+(p.label||p.q))}"><span class="mr-qt">${esc(p.label||p.q)}</span><span class="mute dsm mr-qm">${esc(p.meta||shortDate(p.date))}</span></label>${on?`<textarea class="mr-ta" rows="3" placeholder="${esc(p.ask||p.placeholder)}" aria-label="${esc(p.q)}">${esc(dr[p.key]||"")}</textarea><div class="mr-qa"><button data-act="mrsave">Save</button><span class="sp"></span><button class="lnk" data-act="mrnever">Don't Ask Again</button></div><p class="mute dsm mr-qs">${esc(p.sub)}</p>`:""}</div>`}).join("")}</div>`}
+document.addEventListener("input",e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains("mr-ta"))return;const q=t.closest("[data-mk]");if(q)(S.mrDraft=S.mrDraft||{})[q.dataset.mk]=t.value});
+document.addEventListener("change",e=>{const t=e.target;if(t&&t.dataset&&t.dataset.act==="mrpick")mrAct("mrpick",t)}); /* the click handler leaves inputs alone */
 async function mrAnswer(key,text){
-  const p=mrPrompts(3).find(x=>x.key===key);if(!p)return;const td=today(),ans=String(text||"").trim();if(!ans){toast("Write a few words first, or choose Not Now.");return}
+  const p=mrPrompts(0).find(x=>x.key===key);if(!p)return;const td=today(),ans=String(text||"").trim();if(!ans){toast("Write a few words first, or choose Not Now.");return}
   const named=MR.namesIn(ans,S.people||[]);let undo;
   if(p.type==="ev"){const it=itemById(p.ids[0]);if(!it)return;const before={detail:it.detail,people:[...(it.people||[])]};
     it.detail=MR.appendReflection(it.detail,ans,td);it.people=[...new Set([...(it.people||[]),...named])];await saveItem(it);
@@ -336,7 +340,7 @@ async function mrAnswer(key,text){
   else{const evs=p.ids.map(itemById).filter(Boolean),last=evs.sort((a,b)=>b.date.localeCompare(a.date))[0]||{};
     const n={id:uid("i"),kind:"note",text:MR.patternTitle(cleanTitle(last).t||""),detail:ans,date:td,sphere:last.sphere||DEFAULT_SPHERE,people:[...new Set([...p.people,...named])],events:p.ids,related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:S.view==="evening"?"Close the Day":"Morning review"}};
     await saveItem(n);undo=async()=>{n.deleted_at=new Date().toISOString();await saveItem(n)}}
-  mrState().skip[key]=addDays(td,p.type==="pat"?60:3650);S.mrOpen=null;await mrSave();
+  mrState().skip[key]=addDays(td,p.type==="pat"?60:3650);mrPicked().delete(key);if(S.mrDraft)delete S.mrDraft[key];await mrSave();
   toastGo(p.type==="ev"?"Added to its notes.":"Saved as a note.","Undo",async()=>{await undo();delete mrState().skip[key];await mrSave();render()},6000);render()}
 /* what the sweep found, as one compact row each (title, one quiet line, ✓ and ✕), grouped by kind; Edit and the rest stay in the Inbox */
 function mrPropRow(p){const it=p.item||{},td=today();
@@ -417,9 +421,13 @@ function pageMorning(){
    "Loose ends: moved 3+ times" and the Slipped sweep don't count it (owner, 2026-12-07; the weekly review's own choices do the same) */
 async function mrAck(L){for(const i of L){const x=itemById(i.id)||i;if(isOpen(x)&&(x.carryAck||0)!==carriedN(x)){x.carryAck=carriedN(x);await saveItem(x)}}}
 async function mrAct(act,el){const td=today();
-  if(act==="mropen"){S.mrOpen=el.closest("[data-mk]").dataset.mk;render();setTimeout(()=>{const t=document.querySelector(".mr-q.on textarea");if(t)t.focus()},0);return}
+  if(act==="mrpick"){const ae=document.activeElement;if(ae&&ae.tagName==="TEXTAREA")ae.blur(); /* Safari keeps focus in the box, and render() waits for it */
+    const k=el.closest("[data-mk]").dataset.mk,pk=mrPicked(),on=!pk.has(k);if(on)pk.add(k);else pk.delete(k);render();
+    if(on)setTimeout(()=>{const t=[...document.querySelectorAll(".mr-q.on")].find(q=>q.dataset.mk===k);const ta=t&&t.querySelector("textarea");if(ta)ta.focus()},0);return}
+  if(act==="mrskiprest"){const ps=mrPrompts(el.closest(".mr-inbox")?3:0),pk=[...mrPicked()],add=MR.skipRest(ps,pk,td),sk=mrState().skip;Object.assign(sk,add);await mrSave();
+    const n=Object.keys(add).length;toastGo(n===1?"Skipped 1.":"Skipped "+n+".","Undo",async()=>{Object.keys(add).forEach(k=>delete mrState().skip[k]);await mrSave();render()},5000);render();return}
   if(act==="mrsave"){const q=el.closest("[data-mk]"),ta=q&&q.querySelector("textarea");if(ta)ta.blur();await mrAnswer(q.dataset.mk,ta&&ta.value);return}
-  if(act==="mrlater"||act==="mrnever"){const k=el.closest("[data-mk]").dataset.mk;mrState().skip[k]=act==="mrnever"?"9999-12-31":addDays(td,2);S.mrOpen=null;await mrSave();
+  if(act==="mrlater"||act==="mrnever"){const k=el.closest("[data-mk]").dataset.mk;mrState().skip[k]=act==="mrnever"?"9999-12-31":addDays(td,2);mrPicked().delete(k);await mrSave();
     toastGo(act==="mrnever"?"Won't ask about that again.":"Asking again in a couple of days.","Undo",async()=>{delete mrState().skip[k];await mrSave();render()},5000);render();return}
   if(act==="mrstar"||act==="mrunstar"){const it=itemById(el.dataset.id),d=el.dataset.d||td;if(!it)return;if(act==="mrstar"&&tday(it)!==d)await migrate(it,d,1);it.star=act==="mrstar";await saveItem(it);return}
   if(act==="mrpadd"){const inp=el.closest(".mr-p").querySelector("input"),d=el.dataset.d||td;inp.blur();const v=inp.value.trim();if(!v){inp.focus();return}inp.value="";
@@ -6392,7 +6400,7 @@ document.addEventListener("click",async e=>{
     case"prest":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){p.status="pending";delete p.snoozeUntil;await save("props",p);render()}break}
     case"isweep":runSweep(S.view==="morning");break;
     case"morning":MR.open();break;
-    case"mropen":case"mrsave":case"mrlater":case"mrnever":case"mrstar":case"mrunstar":case"mrpadd":case"mraccall":case"mrdone":case"mrhow":case"mrtask":case"mrrest":case"mrclose":case"mrrate":case"mrclosey":case"mrskipy":case"mrresty":await mrAct(act,el);break;
+    case"mrskiprest":case"mrsave":case"mrlater":case"mrnever":case"mrstar":case"mrunstar":case"mrpadd":case"mraccall":case"mrdone":case"mrhow":case"mrtask":case"mrrest":case"mrclose":case"mrrate":case"mrclosey":case"mrskipy":case"mrresty":await mrAct(act,el);break;
     case"dnedit":case"dncancel":case"dnmore":case"dnsave":await dnAct(act,el);break;
     case"evening":MR.openClose();break;
     case'wr':if(it)await wrApply(it,el.dataset.v);break;

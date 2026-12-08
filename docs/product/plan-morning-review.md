@@ -32,7 +32,10 @@ minimum and every other section can be switched off; an evening **Close the Day*
   finished priority tasks. With nobody tagged it also asks who was there; names of known people in the answer are linked.
 - Never: someone else's events (`whose: other`) or sensitive items. Work items are asked about like any other (AGENTS.md: a
   sphere is ordinary data); Don't Ask Again covers any the owner doesn't want.
-- Not Now asks again in two days; Don't Ask Again never. Save and both skips have Undo.
+- Shown as a list to pick from (owner, 2026-12-08: "show me the list and then I picked the ones I want to say something about"):
+  each day and mode picks up to 8 once (`REFLECT_LIST`), one line each (`label`, `meta`); ticking one opens its text box
+  (`ask` as placeholder). Skip the Rest sets aside what wasn't ticked (`skipRest`: 30 days, a pattern 60). Don't Ask Again
+  never asks again. Save and both skips have Undo. The Inbox shows the first 3 of the morning's list.
 - Questions are templates for now. Later: the AI rewording them in the owner's voice (cached per day).
 
 ## Close the Day (`#evening`, built)
