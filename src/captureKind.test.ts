@@ -47,4 +47,12 @@ describe("listCue and unknownNames", () => {
     expect(unknownNames("Lunch with Jen Thursday and Dan", people)).toEqual(["Jen"]);
     expect(unknownNames("Coffee w/ Pri Shah", people)).toEqual([]);
   });
+  it("only takes whole words, and skips spheres, organizations and collections", () => {
+    const people = [{ name: "Dan Jones" }];
+    expect(unknownNames("Dinner with VeraCross friends at Double Bull", people)).toEqual([]);
+    expect(unknownNames("Dinner with Veracross friends", people, ["Veracross", "Gordon College"])).toEqual([]);
+    expect(unknownNames("Coffee with Gordon folks", people, ["Gordon College"])).toEqual([]);
+    expect(unknownNames("Dinner with Veracross friends", people)).toEqual(["Veracross"]);
+    expect(unknownNames("Lunch with Jen's sister", people)).toEqual(["Jen"]);
+  });
 });

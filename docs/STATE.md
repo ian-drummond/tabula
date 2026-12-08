@@ -2,6 +2,12 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-08.
 
 ## Where we are
+- **Fixed 2026-12-08, newest (owner: "I just added an event called dinner with veracross friends… it processed, but I don't see
+  it"):** a quick add with Event picked went to the Inbox instead of straight in, because `unknownNames` read "with VeraCross" as
+  a new person "Vera" (it matched part of a word). Names now have to be whole words, and a sphere, organization or collection name
+  after "with" is not a person (`src/captureKind.ts`, tested). The "Saved to your Inbox" toast's Review button threw (`prop` was
+  undefined) and now opens the item; when a picked type waits only because of a new name, the toast says so. No code hides
+  Veracross items. Checked in demo mode: the same line is added at once as an event. His real one is still pending in the Inbox.
 - **Built 2026-12-08, newest (owner: "for the morning and evening review, instead of showing me so many things to comment on,
   what if it could show me the list and then I picked the ones I want to say something about?"):** Reflect in Start the Day and
   Close the Day (and the Inbox, first 3) is now a list: up to 8 things picked once per day and mode, one line each (title, then
