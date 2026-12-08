@@ -56,3 +56,12 @@ describe("listCue and unknownNames", () => {
     expect(unknownNames("Lunch with Jen's sister", people)).toEqual(["Jen"]);
   });
 });
+
+describe("occasions with friends", () => {
+  it("reads trivia, drinks and a cookout as events", () => {
+    const k = (t: string) => guessKind(t, { cues: cuesOf(t), when: {}, star: false, period: null }).kind;
+    expect(k("Trivia with the Veracross friends at Double Bowl")).toBe("event");
+    expect(k("Drinks after work with the team on the patio")).toBe("event");
+    expect(k("Dinner with Veracross friends at Double Bowl")).toBe("event");
+  });
+});

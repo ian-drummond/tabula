@@ -81,6 +81,11 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - How a list's filters, words box and rules match an item (`matches`, `advTest`, `advMatch`, `advLive`, `advOps`) lives in `src/rules.ts`
   (`window.tabulaRules`, `RU` in `app.js`), which takes `fieldVals` and `tday` from `app.js` as its context. A new field goes in `fieldVals`
   and `FIELDS`; a new condition goes in `src/rules.ts` with a test.
+- The owner's glossary (his spellings of a company, places, odd names, and the ways they are misheard) lives in `src/glossary.ts`
+  (`window.tabulaGloss`, `GL` in `app.js`; stored one field per word in `meta/glossary`, `S.gloss`). Words known from the data are
+  worked out by `fromData`, never copied into it. Every reading of text uses it: `smartParse` respells first, `aiLessons` carries
+  `promptText` into every AI reading, and a glossary word that isn't a person is never a new person (`notPeople`). A new reader of
+  text (a prompt, a name finder) uses it the same way.
 - The local reading of a capture (a priority "!", task / event / note and the reason shown, Waiting or Someday, names nobody has) lives
   in `src/captureKind.ts` (`window.tabulaKind`, `CK` in `app.js`); `smartParse` only calls it. Change a cue word or a rule there, with a
   test and a line in `docs/product/capture-examples.md`.

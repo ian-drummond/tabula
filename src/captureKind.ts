@@ -27,7 +27,7 @@ export function cuesOf(t: string): Cues {
       t,
     );
   const evWord =
-    /\b(lunch|dinner|breakfast|coffee|meeting|mtg|appointment|party|game|concert|flight|trip|visit|dentist|doctor|reunion|luncheon|wedding|service|class|practice|rehearsal|show|movie|brunch|date night|interview|call w|call with)\b/i.test(
+    /\b(lunch|dinner|breakfast|coffee|meeting|mtg|appointment|party|game|concert|flight|trip|visit|dentist|doctor|reunion|luncheon|wedding|service|class|practice|rehearsal|show|movie|brunch|date night|interview|trivia|drinks|happy hour|game night|cookout|picnic|potluck|bbq|barbecue|hangout|get-together|call w|call with)\b/i.test(
       t,
     );
   const noteWord =

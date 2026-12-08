@@ -171,7 +171,7 @@ function seed(): Record<string, Data[]> {
         .map(([d, hm, c, kb], k): Data => ({ id: "im-imp" + k, data: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72"><rect width="96" height="72" fill="${c}"/></svg>`),
           parent: "", src: "Shared from iPhone", name: "", desc: "", people: [], w: 96, h: 72, at: day(d) + "T20:00", created: now, place: "ask", imp: true, bytes: kb * 1000,
           ...(hm ? { taken: day(d) + "T" + hm + ":00" } : { png: true }) })))),
-    orgs: [{ id: "o1", name: "Gordon College", type: "College", created: now }], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }, { id: "morning", days: demoRatings(), skip: {}, weeks: {} }],
+    orgs: [{ id: "o1", name: "Gordon College", type: "College", created: now }], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }, { id: "morning", days: demoRatings(), skip: {}, weeks: {} }, { id: "glossary", gdemo1: { term: "Double Bowl", kind: "place", heard: ["Double Bull"], note: "a restaurant", at: now } }],
   };
 }
 
