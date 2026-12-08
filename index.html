@@ -418,7 +418,7 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 .tlv .dgb{flex-wrap:nowrap}.tlv .dgb:active{transform:none}/* a full-width line shrunk by the press slid its chevron out from under the pointer, so the click missed */.tlv .dgt{font-weight:500;color:var(--ink2);flex:none}.tlv .dgm{color:var(--ink3);font-size:var(--t-small);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tlv .dgf .tld{background:var(--bg);box-shadow:0 0 0 1.5px var(--k-c,var(--ink3))}
 .tlv .dgsub{margin-left:var(--s4)}
-/* About or Mentions (2026-12-07): a person an item only mentions is a fainter chip; the Inbox lists the AI's calls */
+/* Key or Mentioned (2026-12-07, renamed 2026-12-08): a Mentioned person or item is a fainter chip; the Inbox lists the AI's calls */
 .chip.pmen,.ch.pmen{opacity:.55}.xpk{font-size:var(--t-small);margin-left:var(--s1)}
 .abrv .abr{display:flex;align-items:baseline;gap:var(--s2);padding:var(--s1) 0;border-top:1px solid var(--line)}.abrv .abt{cursor:pointer;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Story (2026-12-07): a month is a chapter (heading, recap line, its rows); what belongs together is a quiet card with a hollow accent dot */
@@ -1077,6 +1077,10 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
 .doc-linked h2{display:flex;align-items:baseline;gap:8px;margin:0 0 6px;font-size:var(--t-body);font-weight:600}
 .doc-linked h2 .c{color:var(--ink3);font-weight:400}
 .doc-linked h2 .lnk{margin-left:auto;font-size:var(--t-small);font-weight:500}
+/* Connected (2026-12-08): quiet group labels (From, Made from this, Key), and Mentioned folded into one line, its rows fainter */
+.doc-conn .conn-h{margin:var(--s3) 0 var(--s1);font-size:var(--t-small);font-weight:600;color:var(--ink3);text-transform:none}
+.doc-conn .conn-fold{display:flex;align-items:center;gap:var(--s1);margin-top:var(--s2);font-size:var(--t-small);color:var(--ink2)}
+.doc-conn .conn-fold .c{color:var(--ink3)}.doc-conn .conn-men>.it{opacity:.7}
 /* phone and narrow windows: the side panel is a sheet */
 @media (max-width:860px){
  #insp{position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;height:auto;max-height:88vh;z-index:var(--z-panel);border:0;border-radius:var(--r4) var(--r4) 0 0;box-shadow:var(--sh2);padding-bottom:calc(24px + env(safe-area-inset-bottom))}

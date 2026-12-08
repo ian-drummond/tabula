@@ -71,6 +71,8 @@ export interface DgOptions extends TLOptions {
   detail?: "digest" | "highlights";
   /** never folded: a main event, a starred note, a note about the day… (milestones always are) */
   isHighlight?: (it: TLItem) => boolean;
+  /** Story: two linked items that only mention each other (Mentioned, src/about.ts) are not one story */
+  weak?: (a: TLItem, b: TLItem) => boolean;
   /** a finished or dropped task */
   isDone?: (it: TLItem) => boolean;
   /** the title to compare and show (app.js `cleanTitle`) */
@@ -253,6 +255,7 @@ export function buildDigest(items: TLItem[], o: DgOptions): DgResult {
       // an event and what hangs off it (linked notes and tasks, what the same capture made) is one story, named for the event
       const linked = (a: TLItem, b: TLItem) => {
         const has = (x: TLItem, f: string, id: string) => Array.isArray(x[f]) && (x[f] as unknown[]).includes(id);
+        if (o.weak && o.weak(a, b)) return false;
         return has(a, "events", b.id) || has(b, "events", a.id) || has(a, "related", b.id) || has(b, "related", a.id) || (!!a.capture && a.capture === b.capture);
       };
       const evs = [...rest, ...es.filter((e): e is Item => isItem(e) && isHl(e) && !inTrip.has(e) && !trips.has(e))]

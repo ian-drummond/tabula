@@ -748,12 +748,13 @@ function expHtml(it,o){
       +(isEv&&it.shortTitle?vrow("Short title",esc(it.shortTitle)):"");
     /* Connections */
     const lkR=[];{const sc=srcChip(it);if(sc)lkR.push(sc)}(it.links||[]).forEach(l=>lkR.push(`<a class="ch" href="${esc(l.url)}" target="_blank" rel="noopener">${ic("chain")}${esc(l.label||linkLabel(l.url))}</a>`));
-    const relR=(it.events||[]).map(x=>rch("event:"+esc(x),ename(x))).join("")+(it.related||[]).map(x=>{const r=itemById(x);return rch("item:"+esc(x),r?itemLabel(r):x)}).join("");
-    /* a person the item only mentions shows fainter; About or Mentions… sets it (src/about.ts) */
-    const conR=vrow("People",(it.people||[]).map(p=>pLinkKind(it,p)==="mention"?`<span class="ch pmen" data-go="person:${esc(p)}" role="link" tabindex="0" title="Only mentions ${esc(pname(p))}">${avatarP(p)}${esc(pname(p))}</span>`:rch("person:"+esc(p),pname(p),avatarP(p))).join("")+((it.people||[]).length?`<button class="lnk xpk" data-act="plsheet" data-id="${esc(it.id)}">About or Mentions…</button>`:""))
+    /* a Mentioned link (a person or another item) shows fainter; Key or Mentioned… sets them (src/about.ts) */
+    const fch=(go,label,men,tip,lead)=>men?`<span class="ch pmen" data-go="${go}" role="link" tabindex="0" title="${esc(tip)}">${lead||""}${esc(label)}</span>`:rch(go,label,lead);
+    const relR=(it.events||[]).map(x=>{const r=itemById(x);return fch("event:"+esc(x),ename(x),r&&iLinkKind(it,r)==="mention","Mentioned")}).join("")+(it.related||[]).map(x=>{const r=itemById(x);return fch("item:"+esc(x),r?itemLabel(r):x,r&&iLinkKind(it,r)==="mention","Mentioned")}).join("");
+    const conR=vrow("People",(it.people||[]).map(p=>fch("person:"+esc(p),pname(p),pLinkKind(it,p)==="mention","Only mentions "+pname(p),avatarP(p))).join("")+((it.people||[]).length||connOf(it).length?`<button class="lnk xpk" data-act="plsheet" data-id="${esc(it.id)}">Key or Mentioned…</button>`:""))
       +vrow("Related",relR)
       +(()=>{const sp=it.parent&&itemById(it.parent);return sp&&!sp.archivedAt&&!sp.deleted_at?vrow("Made from",rch("item:"+esc(sp.id),itemLabel(sp))):""})()
-      +(back.length?vrow(isEv?"Linked here":"Linked from",back.slice(0,16).map(b=>rch((b.kind==="event"?"event:":"item:")+esc(b.id),itemLabel(b))).join("")+(back.length>16?quiet(" and "+(back.length-16)+" more"):"")):"")
+      +(back.length?vrow(isEv?"Linked here":"Linked from",back.slice(0,16).map(b=>fch((b.kind==="event"?"event:":"item:")+esc(b.id),itemLabel(b),iLinkKind(it,b)==="mention","Mentioned")).join("")+(back.length>16?quiet(" and "+(back.length-16)+" more"):"")):"")
       +vrow("Links",lkR.join(""));
     /* More: rarely needed, folded */
     const moreR=vrow("Type",esc(kindName(it)))
@@ -1363,7 +1364,7 @@ function tlBody(list,key){
   const from=LNS.spanStart(sp.span,today()),ms=plain?(x.milestones||[]).filter(m=>!from||m.day>=from):[];
   const base={today:today(),dayOf:i=>tday(i)||"",isOpen,order:s.d<0?"newest":"oldest",mentions:men,milestones:ms},O=(S.dgOpen||{})[key]||new Set();
   const build=(its,g)=>detail==="all"?TLN.buildTimeline(its,{...base,limit:((S.tlLim||{})[key])||60})
-    :DG.buildDigest(its,{...base,detail,story:detail==="digest",isHighlight:isHl,isDone:i=>i.kind==="task"&&(i.status==="done"||i.status==="dropped")&&!heldDone(i),titleOf:i=>cleanTitle(i).t||i.text||"",areaOf:i=>sphName(sphereOfIt(i)),open:new Set([...O].filter(k=>k.startsWith(g+"§")).map(k=>k.slice(g.length+1))),groups:dgGroups()});
+    :DG.buildDigest(its,{...base,detail,story:detail==="digest",isHighlight:isHl,weak:(a,b)=>iLinkKind(a,b)==="mention",isDone:i=>i.kind==="task"&&(i.status==="done"||i.status==="dropped")&&!heldDone(i),titleOf:i=>cleanTitle(i).t||i.text||"",areaOf:i=>sphName(sphereOfIt(i)),open:new Set([...O].filter(k=>k.startsWith(g+"§")).map(k=>k.slice(g.length+1))),groups:dgGroups()});
   if(group){const gs=groupOf(items.slice(),group,key).filter(([,a])=>a.length);if(!gs.length)return`<p class="mute">Nothing matches.</p>`;
     return gs.map(([k,a])=>`<div class="gt">${esc(groupLabel(k))} <span class="c">${a.length}</span></div>${tlDraw(build(a,k),key,k,x)}`).join("")}
   return tlDraw(build(items,""),key,"",x)}
@@ -1381,7 +1382,7 @@ function tlDraw(r,key,g,x){
     /* a mention names the person in its text without being linked to them; "Link" makes it a real link (owner asked what the chain
        icon was, 2026-12-06, so it says so in words). Copies (same kind, title, day and time) show once, with a Merge. */
     const nm=x.name||"this person",cp=(S._tlCopies||{})[i.id];
-    return`<div class="tle k-${esc(k)}${e.mention?" tlx":""}${e.sub?" dgsub":""}"><span class="tld"></span><div class="tlt">${esc(when(e))}${e.mention&&x.pid&&(i.people||[]).includes(x.pid)?` · ${isSrc(i)?esc(srcKindLabel(i)):"Just mentions "+esc(String(nm).split(" ")[0])} <button class="lnk tlln" data-act="tlabout" data-id="${esc(i.id)}" data-p="${esc(x.pid)}" title="This is about ${esc(nm)}, not only a mention">It's About Them</button>`:e.mention?` · Mentioned, not linked <button class="lnk tlln" data-act="tllink" data-id="${esc(i.id)}" title="This names ${esc(nm)} but isn't linked to them. Link it.">Link</button>`:""}${cp?` · ${cp.length+1} copies <button class="lnk tlln" data-act="tlcopies" data-id="${esc(i.id)}" title="The same ${esc(kindWord(k).toLowerCase())} was saved ${cp.length+1} times. Merge them.">Merge</button>`:""}</div>${itemRow(i,{showDate:0})}</div>`};
+    return`<div class="tle k-${esc(k)}${e.mention?" tlx":""}${e.sub?" dgsub":""}"><span class="tld"></span><div class="tlt">${esc(when(e))}${e.mention&&x.pid&&(i.people||[]).includes(x.pid)?` · ${isSrc(i)?esc(srcKindLabel(i)):"Mentions "+esc(String(nm).split(" ")[0])} <button class="lnk tlln" data-act="tlabout" data-id="${esc(i.id)}" data-p="${esc(x.pid)}" title="${esc(nm)} is a main subject of this, not only mentioned">Make It Key</button>`:e.mention?` · Mentioned, not linked <button class="lnk tlln" data-act="tllink" data-id="${esc(i.id)}" title="This names ${esc(nm)} but isn't linked to them. Link it.">Link</button>`:""}${cp?` · ${cp.length+1} copies <button class="lnk tlln" data-act="tlcopies" data-id="${esc(i.id)}" title="The same ${esc(kindWord(k).toLowerCase())} was saved ${cp.length+1} times. Merge them.">Merge</button>`:""}</div>${itemRow(i,{showDate:0})}</div>`};
   return`${sum&&!g?dgSummary(sum):""}<div class="tlv" data-vk="${esc(key)}">${rows.filter(e=>!e.sub).map(row).join("")}${r.more?`<button class="lnk tlmore" data-act="tlmore">Show Earlier (${r.more})</button>`:""}</div>`}
 function itemsBody(list,mode,group,key){
   if(!list.length&&!(mode==="timeline"&&((S.tlx||{})[key]||{}).pid))return`<p class="mute">Nothing matches.</p>`;
@@ -1511,34 +1512,55 @@ const srcRuled=it=>it.kind==="note"&&!!(it.journal||it.dayNote)&&SN.ruleSource(i
 function isSrc(it){if(!it||(it.kind!=="note"&&it.kind!=="document"))return false;return SN.isSource(it)||(!(it.source&&it.source.by==="you")&&srcRuled(it))}
 const srcKindLabel=it=>SN.sourceLabel(it,isSrc(it));
 const AB=window.tabulaAbout,pLinkKind=(it,pid)=>SN.sourceLinkKind(it,AB.linkKind(it,pid),!!(it.plink&&it.plink[pid]&&it.plink[pid].by==="you"),isSrc(it));
+/* Key or Mentioned between two items (owner, 2026-12-08: one model for every link). From (one made the other) is always Key; the
+   owner's call on either side wins; otherwise a source's links are Mentioned, like its people. */
+function iLinkKind(a,b){if(!a||!b)return"about";const c=AB.pairCall(a,b);if(c.by==="you"||AB.madeOf(a,b))return c.k;return isSrc(a)||isSrc(b)?"mention":c.k}
+/* everything linked to an item, either way round, still live */
+const connOf=x=>V().filter(i=>i.id!==x.id&&AB.linked(i,x));
+/* the name of the other side of a link: a person's, else an item's title */
+const lnName=(it,id)=>(it.people||[]).includes(id)?pname(id):(()=>{const o=itemById(id);return o?safeTitle(o):id})();
+/* the owner sets a link's strength: a person on the item, or another item (written on both) */
+async function setLinkKind(it,id,k){const o=(it.people||[]).includes(id)?null:itemById(id);
+  const snap=[it,o].filter(Boolean).map(x=>[x,JSON.parse(JSON.stringify(x.plink||{}))]);
+  if(o){AB.setPair(it,o,k,Date.now());await saveItem(o)}else it.plink={...(it.plink||{}),[id]:{k,by:"you",at:Date.now()}};
+  await saveItem(it);paintContent();
+  toastUndo((k==="mention"?"Mentioned: ":"Key: ")+lnName(it,id).slice(0,50)+".",async()=>{for(const[x,pl]of snap){x.plink=pl;await saveItem(x)}paintContent()})}
 const abState={busy:0,asked:0,want:[],did:0};
 function abTerms(){const m={};nameTerms().forEach(([n,id])=>(m[id]=m[id]||[]).push(n));return m}
 function abScan(){if(!S.ready||!S.sample||!S.sample.json||abState.want.length||abState.busy||abState.asked>=40)return;const T=abTerms();
-  for(const it of V()){if(it.kind!=="note"||!(it.people||[]).length||isSrc(it))continue;const ps=it.people.filter(pid=>AB.needsJudge(it,pid,T[pid]||[pname(pid)]));if(ps.length)abState.want.push({id:it.id,ps})}
+  for(const it of V()){if(it.kind!=="note"||isSrc(it))continue;const ps=(it.people||[]).filter(pid=>AB.needsJudge(it,pid,T[pid]||[pname(pid)]));
+    /* linked events, tasks and notes too, by their titles; what it made or was made from is From, never asked */
+    const os=[...new Set([...(it.events||[]),...(it.related||[])])].map(itemById).filter(o=>o&&!o.archivedAt&&!o.deleted_at&&!AB.madeOf(it,o)&&AB.pairCall(it,o).by!=="you"&&AB.needsJudge(it,o.id,[cleanTitle(o).t,shortOf(o)].map(n=>String(n||"").trim()).filter(n=>n.length>=4)));
+    if(ps.length||os.length)abState.want.push({id:it.id,ps:[...ps,...os.map(o=>o.id)]})}
   abPump()}
+const abWho=id=>{const o=itemById(id);return o?"the "+kindWord(o.kind||"task").toLowerCase()+" “"+safeTitle(o)+"”":pname(id)};
 async function abPump(){
   if(!abState.want.length){if(!abState.busy&&abState.did){abState.did=0;bgRender()}return}
   if(abState.busy>=2||abState.asked>=40)return;const nx=abState.want.shift();abState.busy++;abState.asked++;
-  try{const it=itemById(nx.id);if(it){const people=nx.ps.map(id=>({id,name:pname(id)})),r=AB.parseAbout(await S.sample.json(AB.aboutPrompt(it,people),{modelTier:"quick"}),people);
+  try{const it=itemById(nx.id);if(it){const people=nx.ps.map(id=>({id,name:abWho(id)})),r=AB.parseAbout(await S.sample.json(AB.aboutPrompt(it,people),{modelTier:"quick"}),people);
     const cur=itemById(nx.id);if(cur&&Object.keys(r).length){const n=AB.textLen(cur),pl={...(cur.plink||{})};
       for(const[pid,k]of Object.entries(r))if(!(pl[pid]&&pl[pid].by==="you"))pl[pid]={k,by:"ai",n,at:Date.now()};
       cur.plink=pl;upsertLocal("items",cur);await save("items",cur);abState.did++}}}
   catch(e){/* quota or network: asked again next session */}
   finally{abState.busy--;setTimeout(abPump,300);abPump()}}
 setTimeout(()=>abScan(),15000);setInterval(()=>{if(document.visibilityState==="visible")abScan()},5*60*1000);
-/* set links by hand: one row per person, About or Just Mentions */
-function openPlinkSheet(it){const ps=it.people||[];if(!ps.length)return;
-  openModal(`<h3 style="margin-top:0">About or Mentions</h3><p class="mute">Is this ${esc(kindWord(it.kind||"task").toLowerCase())} about each person, or does it only mention them? Pages and Story lead with what is about someone.</p>
-  <div class="f">${ps.map((p,n)=>{const e=(it.plink||{})[p];return`<label for="plk_${n}">${esc(pname(p))}${e&&e.by==="ai"?` <span class="mute dsm">AI</span>`:""}</label><select id="plk_${n}" data-p="${esc(p)}"><option value="about"${pLinkKind(it,p)==="about"?" selected":""}>About</option><option value="mention"${pLinkKind(it,p)==="mention"?" selected":""}>Just Mentions</option></select>`}).join("")}</div>
+/* set links by hand: one row per person and per linked item, Key or Mentioned */
+function openPlinkSheet(it){const ps=it.people||[],os=connOf(it).filter(o=>!AB.madeOf(it,o));if(!ps.length&&!os.length)return;
+  const kd=(id,o)=>o?iLinkKind(it,o):pLinkKind(it,id),ai=(id,o)=>{const e=o?AB.pairCall(it,o):(it.plink||{})[id];return!!(e&&e.by==="ai")};
+  const rowsOf=L=>L.map(([id,o],n)=>`<label for="plk_${esc(id)}">${esc(o?safeTitle(o):pname(id))}${ai(id,o)?` <span class="mute dsm">AI</span>`:""}</label><select id="plk_${esc(id)}" data-p="${esc(id)}"><option value="about"${kd(id,o)==="about"?" selected":""}>Key</option><option value="mention"${kd(id,o)==="mention"?" selected":""}>Mentioned</option></select>`).join("");
+  openModal(`<h3 style="margin-top:0">Key or Mentioned</h3><p class="mute">Is each one a main subject of this ${esc(kindWord(it.kind||"task").toLowerCase())} (Key), or only named in passing (Mentioned)? Pages and Story lead with what is Key; what is Mentioned is folded away.</p>
+  ${ps.length?`<div class="f">${rowsOf(ps.map(p=>[p,null]))}</div>`:""}${os.length?`<div class="f">${rowsOf(os.map(o=>[o.id,o]))}</div>`:""}
   <div class="row"><button class="pri" id="plk_ok">Save</button><button id="plk_c">Cancel</button></div>`);
-  g("plk_c").onclick=closeModal;g("plk_ok").onclick=async()=>{const was=JSON.parse(JSON.stringify(it.plink||{})),pl={...(it.plink||{})};
-    document.querySelectorAll("#mbox select[data-p]").forEach(s=>{const p=s.dataset.p,k=s.value,e=pl[p];if(!e&&k==="about")return;if(e&&e.k===k&&e.by==="you")return;if(e&&e.k===k&&e.by==="ai"){pl[p]={...e,ok:true};return}pl[p]={k,by:"you",at:Date.now()}});
-    closeModal();it.plink=pl;await saveItem(it);toastUndo("Saved.",async()=>{it.plink=was;await saveItem(it)})}}
-/* the Inbox lists the AI's Just Mentions calls until each is kept or changed */
-function abPending(){const out=[];for(const it of V())for(const[p,e]of Object.entries(it.plink||{}))if(e.by==="ai"&&e.k==="mention"&&!e.ok&&(it.people||[]).includes(p))out.push({it,p});return out}
+  g("plk_c").onclick=closeModal;g("plk_ok").onclick=async()=>{const touched=[it,...os],snap=touched.map(x=>[x,JSON.parse(JSON.stringify(x.plink||{}))]),pl={...(it.plink||{})},now=Date.now();
+    document.querySelectorAll("#mbox select[data-p]").forEach(s=>{const p=s.dataset.p,k=s.value,o=os.find(x=>x.id===p);
+      if(o){const c=AB.pairCall(it,o);if(c.k===k&&c.by)return;if(c.k===k&&!c.by)return;AB.setPair(it,o,k,now);pl[p]=it.plink[p];return}
+      const e=pl[p];if(!e&&k===pLinkKind(it,p))return;if(e&&e.k===k&&e.by==="you")return;if(e&&e.k===k&&e.by==="ai"){pl[p]={...e,ok:true};return}pl[p]={k,by:"you",at:now}});
+    closeModal();it.plink=pl;for(const x of touched)await saveItem(x);paintContent();toastUndo("Saved.",async()=>{for(const[x,p]of snap){x.plink=p;await saveItem(x)}paintContent()})}}
+/* the Inbox lists the AI's Mentioned calls until each is kept or changed */
+function abPending(){const out=[];for(const it of V())for(const[p,e]of Object.entries(it.plink||{}))if(e.by==="ai"&&e.k==="mention"&&!e.ok&&((it.people||[]).includes(p)||(()=>{const o=itemById(p);return o&&AB.linked(it,o)&&AB.pairCall(it,o).by==="ai"})()))out.push({it,p});return out}
 function abReviewPanel(){const L=abPending();if(!L.length)return"";const open=!!S.abOpen,show=open?L:L.slice(0,4);
-  return`<div class="panel abrv"><h2>Just mentions <span class="c">${L.length}</span></h2><p class="mute dsm">The AI marked ${L.length===1?"this note":"these notes"} as only mentioning someone, so ${L.length===1?"it is":"they are"} folded away on their page. Keep the call, or say it is about them.</p>
-  ${show.map(({it,p})=>`<div class="abr"><span class="abt" data-go="item:${esc(it.id)}" role="link" tabindex="0">${esc(safeTitle(it))}</span><span class="mute dsm">mentions ${esc(pname(p))}</span><span class="sp"></span><button class="lnk" data-act="abkeep" data-id="${esc(it.id)}" data-p="${esc(p)}">Keep</button><button class="lnk" data-act="ababout" data-id="${esc(it.id)}" data-p="${esc(p)}">It's About Them</button></div>`).join("")}
+  return`<div class="panel abrv"><h2>Mentioned <span class="c">${L.length}</span></h2><p class="mute dsm">The AI marked ${L.length===1?"this note":"these notes"} as only mentioning someone or something, so ${L.length===1?"it is":"they are"} folded away on that page. Keep the call, or make it Key.</p>
+  ${show.map(({it,p})=>`<div class="abr"><span class="abt" data-go="item:${esc(it.id)}" role="link" tabindex="0">${esc(safeTitle(it))}</span><span class="mute dsm">mentions ${esc(lnName(it,p))}</span><span class="sp"></span><button class="lnk" data-act="abkeep" data-id="${esc(it.id)}" data-p="${esc(p)}">Keep</button><button class="lnk" data-act="ababout" data-id="${esc(it.id)}" data-p="${esc(p)}">Make It Key</button></div>`).join("")}
   ${L.length>4?`<button class="lnk" data-act="abmore">${open?"Show Fewer":"Show All "+L.length}</button>`:""}${L.length>1?`<button class="lnk" data-act="abkeepall">Keep All</button>`:""}</div>`}
 function nameTerms(){
   /* the owner's own first name counts too (as a second person with it), so "Ian" alone in the owner's text never tags another Ian
@@ -2357,6 +2379,9 @@ function openRowMenu(id,x,y){
   const b=(a,l,cls,v)=>`<button data-rm="${a}"${v!=null?` data-v="${esc(v)}"`:""}${cls?` class="${cls}"`:""} role="menuitem">${l}</button>`;
   /* on a phone the menu is a sheet (a long press or a swipe's More opens it): it names the item and starts with Open */
   let h=L.length===1?`<div class="mhd mob" aria-hidden="true">${esc(it.text||"Untitled")}</div><button data-rm="open" class="mob" role="menuitem">Open</button><hr class="mob">`:"";
+  /* a row in a page's Connected section: how it is linked to that page (Key or Mentioned), and Unlink; From can't be weakened */
+  const pg=L.length===1&&isDocView()&&itemById(S.arg);
+  if(pg&&pg.id!==it.id&&AB.linked(pg,it)&&!AB.madeOf(pg,it)){const cur=iLinkKind(pg,it);h+=b("lk",cur==="mention"?"Make It Key":"Mark as Mentioned",0,cur==="mention"?"about":"mention")+b("unlinkpg","Unlink from This "+kindWordOf(pg))+`<hr>`}
   if(tasks&&open)h+=b("move","Move to Today",0,today())+b("move","Move to Tomorrow",0,addDays(today(),1))+b("move","Move to Next Week",0,addDays(weekStart(today()),7))+b("day","Pick a Day…")+(L.length===1?b("remind",it.remindAt&&RMD()&&RMD().pending(it.remindAt)?"Change Reminder…":"Remind Me…"):"")+`<hr>`
     +b(it.star?"unstar":"star",it.star?"Remove Priority":"Make Priority")+`<hr>`+b("list","Next Action",0,"next")+b("list","Waiting For",0,"waiting")+b("list","Someday",0,"someday")+`<hr>`;
   h+=b("tag","Add Tag…")+b("pin",L.every(i=>pinOf("item",i.id))?"Unpin from Sidebar":"Pin to Sidebar");
@@ -2374,6 +2399,10 @@ function openRowMenu(id,x,y){
 /* one row action on the given items: the row menu's and the row swipes' (src/rowSwipe.ts) shared code, through the selection bar's */
 async function rowAct(L,k,v,x,y){const it=L[0];
   if(k==="open"){openItem(it.id);return}
+  if(k==="lk"){const pg=itemById(S.arg);if(pg)await setLinkKind(pg,it.id,v);return}
+  if(k==="unlinkpg"){const pg=itemById(S.arg);if(!pg)return;const snap=[pg,it].map(x=>[x,{events:[...(x.events||[])],related:[...(x.related||[])]}]);
+    unlinkPair(pg,it);await saveItem(pg);await saveItem(it);paintContent();
+    toastUndo("Unlinked “"+safeTitle(it).slice(0,40)+"”.",async()=>{for(const[x,s]of snap){x.events=s.events;x.related=s.related;await saveItem(x)}paintContent()});return}
   if(k==="move"||k==="star"||k==="unstar"||k==="list"||k==="done"||k==="drop"||k==="archive")await bulkOn(L,k,v);
   else if(k==="conv")await bulkOn(L,"convert",v);
   else if(k==="pin")await pinMany(L.map(i=>["item",i.id]));
@@ -2414,12 +2443,15 @@ function chipTarget(el){const c=el&&el.closest&&el.closest(LKSEL);if(!c)return n
   return{chip:c,it,ent:m[1],id:m[2]}}
 function openChipMenu(T,x,y){closeRowCtx();closeCtx();const{it,ent,id}=T,nm=ent==="person"?pname(id):ent==="event"?ename(id):cname(id);
   const m=document.createElement("div");m.id="rowctx";m.className="menu open";m.setAttribute("role","menu");
-  m.innerHTML=`<div class="mhd mob" aria-hidden="true">${esc(nm)}</div><button data-cm="open" role="menuitem">Open ${esc(ent==="person"?nm:ent==="event"?"Event":"Collection")}</button><hr><button data-cm="rm" class="red" role="menuitem">Remove from This ${esc(kindWordOf(it))}</button>`;
+  /* a person or event link is Key or Mentioned (src/about.ts): the other one is offered */
+  const ev=ent==="event"&&itemById(id),cur=ent==="person"?pLinkKind(it,id):ev?iLinkKind(it,ev):"",lk=cur?`<button data-cm="lk" data-v="${cur==="mention"?"about":"mention"}" role="menuitem">${cur==="mention"?"Make It Key":"Mark as Mentioned"}</button>`:"";
+  m.innerHTML=`<div class="mhd mob" aria-hidden="true">${esc(nm)}${cur?" · "+AB.WORD[cur]:""}</div><button data-cm="open" role="menuitem">Open ${esc(ent==="person"?nm:ent==="event"?"Event":"Collection")}</button>${lk}<hr><button data-cm="rm" class="red" role="menuitem">Remove from This ${esc(kindWordOf(it))}</button>`;
   document.body.appendChild(m);const r=m.getBoundingClientRect();m.style.left=Math.max(4,Math.min(x,innerWidth-r.width-6))+"px";m.style.top=Math.max(4,Math.min(y,innerHeight-r.height-6))+"px";
   const f=m.querySelector("button");if(f)f.focus({preventScroll:true});
   m.addEventListener("keydown",e=>{if(e.key==="Escape"||e.key==="Tab"){e.preventDefault();e.stopPropagation();closeRowCtx()}});
   m.addEventListener("click",async e=>{const o=e.target.closest("[data-cm]");if(!o)return;e.stopPropagation();closeRowCtx();
     if(o.dataset.cm==="open"){location.hash="#"+ent+":"+id;return}
+    if(o.dataset.cm==="lk"){await setLinkKind(it,id,o.dataset.v);return}
     const before=(it[{person:"people",event:"events",coll:"colls"}[ent]]||[]).slice();await unlinkEnt(it,ent,id);paintContent();
     toastUndo("Removed "+nm+" from this "+kindWordOf(it).toLowerCase()+".",async()=>{const k={person:"people",event:"events",coll:"colls"}[ent];it[k]=before;delete S.maint.ign[(ent==="coll"?"rs|nc|":"rs|nl|")+it.id+"|"+id];await saveMaint();await saveItem(it);paintContent()})})}
 document.addEventListener("contextmenu",e=>{if(e.pointerType==="touch"||(e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents))return;
@@ -5664,8 +5696,7 @@ function docPage(x){
   const k=x.kind||"task",id=esc(x.id),open=isOpen(x);
   /* what processing made from a note or document shows under Made from, not again under Linked here; when nothing else is
      linked, the empty Linked here is left out */
-  const made=k==="note"||k==="document"?SN.madeFrom(V(),x.id):[],madeIds=new Set(made.map(i=>i.id));
-  const linked=V().filter(i=>i.id!==x.id&&!madeIds.has(i.id)&&((i.events||[]).includes(x.id)||(x.events||[]).includes(i.id)||(x.related||[]).includes(i.id)||(i.related||[]).includes(x.id)));
+  const cn=connBuckets(x);
   const icon=k==="event"?"events":k==="note"?"notes":k==="document"?"docs":"tasks";
   const chk=k==="task"?`<button class="doc-chk ${x.status||"open"}" data-act="cycle" data-id="${id}" title="${open?"Mark done":"Mark not done"}" aria-label="${open?"Mark done":"Mark not done"}">${x.status==="done"?ic("check"):""}</button>`:"";
   return`<article class="doc">
@@ -5677,13 +5708,45 @@ function docPage(x){
     <div class="doc-body">${keyHero(x)}${noteEditor(x)}<div class="doc-imgs">${imagesRow(x)}</div></div>
     ${k==="event"?expHtml(x,{meetOnly:1}):""}
    </div>
-   ${made.length&&!linked.length?"":`<section class="doc-linked"><h2>${k==="event"?"Notes and items for this event":"Linked here"} <span class="c">${linked.length}</span>${k==="event"?`<button class="lnk" data-act="newnote" data-id="${id}">New Note</button>`:""}</h2>
-    ${(()=>{S._unlinkFor=x.id;try{return linked.length?(k==="event"?itemsView(linked,"evl-"+x.id,""):linked.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")):`<p class="mute">Nothing linked yet. Add people, events or related items in Details.</p>`}finally{S._unlinkFor=null}})()}</section>`}
-   ${(()=>{/* what processing made from it, each linking back (src/sourceNotes.ts madeFrom: the notes per sphere first) */
-     if(!made.length)return"";
-     return`<section class="doc-linked doc-made"><h2>Made from this ${k==="document"?"document":"note"} <span class="c">${made.length}</span></h2>${made.map(i=>i.kind==="event"?evRow(i):itemRow(i,{sphere:1})).join("")}</section>`})()}
+   ${connSection(x,cn)}
   </article>`;
 }
+/* Connected (owner, 2026-12-08: "just in principle anything can be attached to anything… show the connected items and then add the
+   ability right there to add new linked or connected items"). Every task, event, note and document page ends with one section:
+   From (what it was made from), Made from this, what is Key, then what is only Mentioned, folded into one line. + Add makes a new
+   task, note or event from it (From this, Key) or links something you have. Holding a row offers Key / Mentioned and Unlink. */
+function connBuckets(x){const all=connOf(x),from=x.parent?all.filter(i=>i.id===x.parent):[];
+  /* what was made from it, each linking back (src/sourceNotes.ts madeFrom: a source's notes per sphere first) */
+  const made=SN.madeFrom(all,x.id),used=new Set([...from,...made].map(i=>i.id)),rest=all.filter(i=>!used.has(i.id));
+  return{from,made,key:rest.filter(i=>iLinkKind(x,i)!=="mention"),men:rest.filter(i=>iLinkKind(x,i)==="mention"),n:all.length}}
+function connSection(x,cn){const id=esc(x.id),k=x.kind||"task",open=!!(S.connMen||{})[x.id];
+  const rows=L=>L.map(i=>i.kind==="event"?evRow(i):itemRow(i,{sphere:1})).join("");
+  const grp=(t,L)=>L.length?`<h3 class="conn-h">${esc(t)}</h3>${rows(L)}`:"";
+  const keyH=cn.from.length||cn.made.length?"Key":"";
+  let body;S._unlinkFor=x.id;
+  try{body=!cn.n?`<p class="mute">Nothing connected yet. Use + Add for a new task, note or event, or to link something you have.</p>`
+    :grp("From",cn.from)+grp("Made from this "+(k==="document"?"document":kindWord(k).toLowerCase()),cn.made)
+     +(cn.key.length?(keyH?`<h3 class="conn-h">${keyH}</h3>`:"")+(k==="event"&&cn.key.length>3?itemsView(cn.key,"evl-"+x.id,""):rows(cn.key)):"")
+     +(cn.men.length?`<button class="lnk conn-fold" data-act="connmen" data-id="${id}" aria-expanded="${open}">${ic(open?"chevd":"chev")}Mentioned <span class="c">${cn.men.length}</span></button>${open?`<div class="conn-men">${rows(cn.men)}</div>`:""}`:"")}
+  finally{S._unlinkFor=null}
+  return`<section class="doc-linked doc-conn"><h2>Connected <span class="c">${cn.n}</span><button class="lnk" data-act="connadd" data-id="${id}">+ Add</button></h2>${body}</section>`}
+/* + Add on a page's Connected section: a new task, note or event made from it, or something you have */
+function openConnAdd(x){const kw=kindWord(x.kind||"task").toLowerCase();
+  openModal(`<h3 style="margin-top:0">Add to This ${esc(kindWordOf(x))}</h3><p class="mute">A new one is made from this ${esc(kw)} and shows here as Key. To connect something you already have, pick Link Something I Have.</p>
+  <div class="f"><label for="ca_k">New</label><select id="ca_k"><option value="task">Task</option><option value="note"${x.kind==="event"?" selected":""}>Note</option><option value="event">Event</option></select></div>
+  <div class="f"><label for="ca_t">Title</label><input id="ca_t" placeholder="What is it?" autocomplete="off"></div>
+  <div class="row"><button class="pri" id="ca_ok">Add</button><button id="ca_l">Link Something I Have…</button><button id="ca_c">Cancel</button></div>`);
+  setTimeout(()=>{const t=g("ca_t");if(t)t.focus()},60);
+  g("ca_c").onclick=closeModal;g("ca_l").onclick=()=>{closeModal();openMergePick(x)};
+  const go=async()=>{const t=g("ca_t").value.trim(),kk=g("ca_k").value;if(!t){g("ca_t").focus();return}closeModal();
+    const n=await newConnected(x,kk,t);paintContent();toastUndo("Added “"+safeTitle(n).slice(0,40)+"”.",async()=>{await removeConnected(x,n);paintContent()})};
+  g("ca_ok").onclick=go;g("ca_t").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}}}
+/* a new item made from x: same sphere, its people and collections, the day of x, `parent` = x (From), linked both ways */
+async function newConnected(x,kk,t){const sp=smartParse(t,kk),day=sp.when.date||(x.kind==="event"?x.date:tday(x))||today();
+  const n={id:uid("i"),kind:kk,text:sp.text||t,date:day,sphere:x.sphere||DEFAULT_SPHERE,people:[...new Set([...(x.people||[]),...sp.people])],events:x.kind==="event"&&kk!=="event"?[x.id]:[],related:x.kind==="event"&&kk!=="event"?[]:[x.id],colls:[...(x.colls||[])],parent:x.id,created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Added from a linked item"}};
+  if(kk==="task"){n.status="open";if(sp.when.date)n.due=sp.when.date}if(kk==="event"&&sp.when.time)n.time=sp.when.time;
+  await saveItem(n);if(!(x.kind==="event"&&kk!=="event")){x.related=[...new Set([...(x.related||[]),n.id])];await saveItem(x)}return n}
+async function removeConnected(x,n){x.related=(x.related||[]).filter(i=>i!==n.id);await saveItem(x);n.deleted_at=new Date().toISOString();await saveItem(n)}
 document.addEventListener("keydown",e=>{
   if(document.querySelector("dialog[open]")||document.getElementById("modal").classList.contains("on"))return;
   const t=e.target,inField=t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable);
@@ -5998,13 +6061,13 @@ document.addEventListener("click",async e=>{
       if(!el.dataset.yr&&inner&&inner.classList.contains("dgin")){const on=inner.hidden;inner.hidden=!on;el.setAttribute("aria-expanded",String(on));if(el.title)el.title=(on?"Fold":"Show")+" these"}else paintContent();break}
     case"plsheet":if(it)openPlinkSheet(it);break;
     case"abmore":S.abOpen=!S.abOpen;paintContent();break;
-    case"abkeep":case"ababout":{const x=itemById(el.dataset.id),p=el.dataset.p;if(!x||!x.plink||!x.plink[p])break;const was=JSON.parse(JSON.stringify(x.plink));
-      x.plink={...x.plink,[p]:act==="abkeep"?{...x.plink[p],ok:true}:{k:"about",by:"you",at:Date.now()}};await saveItem(x);toastUndo(act==="abkeep"?"Kept: only mentions "+pname(p)+".":"Marked as about "+pname(p)+".",async()=>{x.plink=was;await saveItem(x)});break}
+    case"abkeep":case"ababout":{const x=itemById(el.dataset.id),p=el.dataset.p;if(!x||!x.plink||!x.plink[p])break;
+      if(act==="ababout"){await setLinkKind(x,p,"about");break}const was=JSON.parse(JSON.stringify(x.plink));
+      x.plink={...x.plink,[p]:{...x.plink[p],ok:true}};await saveItem(x);toastUndo("Kept: only mentions "+lnName(x,p)+".",async()=>{x.plink=was;await saveItem(x)});break}
     case"abkeepall":{const L=abPending(),snap=L.map(({it:x})=>[x,JSON.parse(JSON.stringify(x.plink))]);for(const{it:x,p}of L)x.plink={...x.plink,[p]:{...x.plink[p],ok:true}};
       const xs=[...new Set(L.map(l=>l.it))];xs.forEach(x=>{x.updated=Date.now();upsertLocal("items",x)});await saveItemsBatch(xs);render();
       toastUndo("Kept "+L.length+".",async()=>{for(const[x,pl]of snap){x.plink=pl;upsertLocal("items",x)}await saveItemsBatch(xs);render()});break}
-    case"tlabout":{const x=itemById(el.dataset.id),p=el.dataset.p;if(!x)break;const was=JSON.parse(JSON.stringify(x.plink||{}));x.plink={...(x.plink||{}),[p]:{k:"about",by:"you",at:Date.now()}};await saveItem(x);
-      toastUndo("Marked as about "+pname(p)+".",async()=>{x.plink=was;await saveItem(x)});break}
+    case"tlabout":{const x=itemById(el.dataset.id),p=el.dataset.p;if(!x)break;await setLinkKind(x,p,"about");break}
     case"tlcopies":{const cp=(S._tlCopies||{})[id];if(it&&cp&&cp.length){const L=[it,...cp.map(c=>S.items.find(x=>x.id===c.id))].filter((i,n,a)=>i&&!i.deleted_at&&a.indexOf(i)===n);if(L.length>1)openMergeItemsMany(L);else paintContent()}break}
     case"tlmore":(S.tlLim=S.tlLim||{})[key]=(((S.tlLim||{})[key])||60)+200;paintContent();break;
     case"tllink":{const t=S.items.find(i=>i.id===el.dataset.id),pid=((S.tlx||{})[key]||{}).pid;if(t&&pid&&!(t.people||[]).includes(pid)){t.people=[...(t.people||[]),pid];await saveItem(t);toastUndo("Linked to "+pname(pid)+".",async()=>{t.people=(t.people||[]).filter(p=>p!==pid);await saveItem(t)})}break}
@@ -6138,6 +6201,8 @@ document.addEventListener("click",async e=>{
     case"carch":{const c=S.colls.find(x=>x.id===el.dataset.id);if(c&&await ask("Archive “"+c.name+"”? The items in it stay. "+ARCH_MSG,"Archive"))await archiveColls([c]);break}
     case"tbulkday":openBulkDay();break;
     case"mlink":{const x=itemById(el.dataset.id);if(x)openMergePick(x);break}
+    case"connadd":{const x=itemById(el.dataset.id);if(x)openConnAdd(x);break}
+    case"connmen":{S.connMen=S.connMen||{};S.connMen[el.dataset.id]=!S.connMen[el.dataset.id];paintContent();break}
     case"tgunfile":{const x=itemById(el.dataset.id);if(x){const snap=JSON.parse(JSON.stringify(x));await tagUnfile(x,el.dataset.t);toastUndo("Removed the tag.",async()=>{upsertLocal("items",snap);await save("items",snap);render()});render()}break}
     case"conv":{const x=itemById(el.dataset.id);if(x)await convertItems([x],el.dataset.v);break}
     case"splittask":{const x=itemById(el.dataset.id);if(x)await splitTask(x);break}
@@ -9111,7 +9176,7 @@ document.addEventListener("click",e=>{
   document.addEventListener("keydown",e=>{if(e.key!=="Escape"||!desk())return;const p=document.querySelector("#content .ctlp.vopen");if(!p)return;e.preventDefault();e.stopPropagation();vclose(p);const b=p.querySelector('[data-act="ctlv"]');if(b)b.focus()},true);
 })();
 /* the app's functions, for the assistant's commands (src/commands.ts) */
-window.tabulaBridge={S,V:()=>V(),isSrc:i=>isSrc(i),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
+window.tabulaBridge={S,V:()=>V(),isSrc:i=>isSrc(i),setLinkKind:(it,id,k)=>setLinkKind(it,id,k),linkKindOf:(it,id)=>{const o=(it.people||[]).includes(id)?null:itemById(id);return o?iLinkKind(it,o):pLinkKind(it,id)},isLinked:(a,b)=>AB.linked(a,b),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
   recSugs:(type,rec)=>recSugs(rec,type),recSugDo:(key,v,txt)=>recSugAnswer(key,v,txt),
   saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,imgInh,imgLinks,
   get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,lensOpen,lensFields,
