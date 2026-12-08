@@ -1541,7 +1541,9 @@ function abReviewPanel(){const L=abPending();if(!L.length)return"";const open=!!
   ${show.map(({it,p})=>`<div class="abr"><span class="abt" data-go="item:${esc(it.id)}" role="link" tabindex="0">${esc(safeTitle(it))}</span><span class="mute dsm">mentions ${esc(pname(p))}</span><span class="sp"></span><button class="lnk" data-act="abkeep" data-id="${esc(it.id)}" data-p="${esc(p)}">Keep</button><button class="lnk" data-act="ababout" data-id="${esc(it.id)}" data-p="${esc(p)}">It's About Them</button></div>`).join("")}
   ${L.length>4?`<button class="lnk" data-act="abmore">${open?"Show Fewer":"Show All "+L.length}</button>`:""}${L.length>1?`<button class="lnk" data-act="abkeepall">Keep All</button>`:""}</div>`}
 function nameTerms(){
-  const fc={};S.people.filter(p=>!p.isSelf).forEach(p=>{const f=p.name.split(/\s+/)[0].toLowerCase();fc[f]=(fc[f]||0)+1});
+  /* the owner's own first name counts too (as a second person with it), so "Ian" alone in the owner's text never tags another Ian
+     (owner, 2026-12-08: "Ian: Latin 1" kept tagging Ian Browne); full names, nicknames and other names still match */
+  const fc=NM.firstNameCounts(S.people,"Ian");
   const m=[];S.people.filter(p=>!p.isSelf).forEach(p=>{const names=new Set([p.name,...(p.akas||[]),...nicksOf(p),...(p.preferred?[p.preferred,p.preferred+" "+pLast(p)]:[])]);const f=pFirst(p);if(f.length>=3&&fc[f.toLowerCase()]===1)names.add(f);names.forEach(n=>{if(!n||n.length<2)return;if(!/\s/.test(n)&&(fc[n.toLowerCase()]||0)>1)return;m.push([n,p.id])})});return m;
 }
 /* Is this match really a name? reEsc, NAMESKIP, nameClash, NAMEWORDS and nameHit live in src/names.ts (tested) */
@@ -2392,6 +2394,34 @@ document.addEventListener("keydown",e=>{
 /* on a phone the menu is a sheet: the tap outside is eaten by the click (phone helpers), so it only closes the menu */
 document.addEventListener("mousedown",e=>{if(window.matchMedia("(max-width:700px)").matches)return;if(!(e.target.closest&&e.target.closest("#rowctx")))closeRowCtx()});
 window.addEventListener("scroll",closeRowCtx,true);window.addEventListener("resize",closeRowCtx);
+/* a person, event or collection chip on an item (its page's tokens, the chip strip, a row's chips): hold it on a phone, or right-click
+   it, for Open and Remove from This … (owner, 2026-12-08: long press "pretty much any element" for its options; a wrong person must be
+   easy to take off on a phone). Remove goes through unlinkEnt, the edit view's ×, so the item never re-tags them by itself. */
+const LKSEL='#content a.tok[href^="#person:"],#content a.tok[href^="#event:"],#content a.tok[href^="#coll:"],#content [data-go^="person:"],#content [data-go^="event:"],#content [data-go^="coll:"]';
+function chipTarget(el){const c=el&&el.closest&&el.closest(LKSEL);if(!c)return null;
+  const m=(c.getAttribute("data-go")||(c.getAttribute("href")||"").replace(/^#/,"")).match(/^(person|event|coll):(.+)$/);if(!m)return null;
+  const h=c.closest("[data-xid]")||c.closest(".it[data-id]"),iid=h?(h.dataset.xid||h.dataset.id):isDocView()?S.arg:null,it=iid&&itemById(iid);
+  if(!it||it.sensitive)return null;const f={person:"people",event:"events",coll:"colls"}[m[1]];if(!(it[f]||[]).includes(m[2]))return null;
+  return{chip:c,it,ent:m[1],id:m[2]}}
+function openChipMenu(T,x,y){closeRowCtx();closeCtx();const{it,ent,id}=T,nm=ent==="person"?pname(id):ent==="event"?ename(id):cname(id);
+  const m=document.createElement("div");m.id="rowctx";m.className="menu open";m.setAttribute("role","menu");
+  m.innerHTML=`<div class="mhd mob" aria-hidden="true">${esc(nm)}</div><button data-cm="open" role="menuitem">Open ${esc(ent==="person"?nm:ent==="event"?"Event":"Collection")}</button><hr><button data-cm="rm" class="red" role="menuitem">Remove from This ${esc(kindWordOf(it))}</button>`;
+  document.body.appendChild(m);const r=m.getBoundingClientRect();m.style.left=Math.max(4,Math.min(x,innerWidth-r.width-6))+"px";m.style.top=Math.max(4,Math.min(y,innerHeight-r.height-6))+"px";
+  const f=m.querySelector("button");if(f)f.focus({preventScroll:true});
+  m.addEventListener("keydown",e=>{if(e.key==="Escape"||e.key==="Tab"){e.preventDefault();e.stopPropagation();closeRowCtx()}});
+  m.addEventListener("click",async e=>{const o=e.target.closest("[data-cm]");if(!o)return;e.stopPropagation();closeRowCtx();
+    if(o.dataset.cm==="open"){location.hash="#"+ent+":"+id;return}
+    const before=(it[{person:"people",event:"events",coll:"colls"}[ent]]||[]).slice();await unlinkEnt(it,ent,id);paintContent();
+    toastUndo("Removed "+nm+" from this "+kindWordOf(it).toLowerCase()+".",async()=>{const k={person:"people",event:"events",coll:"colls"}[ent];it[k]=before;delete S.maint.ign[(ent==="coll"?"rs|nc|":"rs|nl|")+it.id+"|"+id];await saveMaint();await saveItem(it);paintContent()})})}
+document.addEventListener("contextmenu",e=>{if(e.pointerType==="touch"||(e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents))return;
+  const T=chipTarget(e.target);if(!T)return;e.preventDefault();e.stopImmediatePropagation();openChipMenu(T,e.clientX,e.clientY)},true);
+(function(){let st=null,lp=null,held=false;
+  document.addEventListener("touchstart",e=>{held=false;if(e.touches.length>1)return;const T=chipTarget(e.target);if(!T)return;const t=e.touches[0];st={T,x:t.clientX,y:t.clientY};clearTimeout(lp);
+    lp=setTimeout(()=>{if(!st)return;const q=st.T.chip.getBoundingClientRect(),T2=st.T;st=null;held=true;if(navigator.vibrate)navigator.vibrate(10);openChipMenu(T2,q.left,q.bottom+4)},550)},{passive:true,capture:true});
+  document.addEventListener("touchmove",e=>{if(!st)return;const t=e.touches[0];if(Math.hypot(t.clientX-st.x,t.clientY-st.y)>10){clearTimeout(lp);st=null}},{passive:true,capture:true});
+  const end=()=>{clearTimeout(lp);st=null};document.addEventListener("touchend",end,true);document.addEventListener("touchcancel",end,true);
+  /* the lift that ends the hold is not a tap on the chip (it would open the person) */
+  window.addEventListener("click",e=>{if(!held||!e.isTrusted)return;held=false;if(e.target.closest&&e.target.closest("#rowctx"))return;e.preventDefault();e.stopImmediatePropagation()},true)})();
 /* header: back/forward enabled only when there is somewhere to go */
 function updHist(){try{const n=window.navigation;if(!n)return;const b=document.querySelector('#top [data-act="back"]'),f=document.querySelector('#top [data-act="fwd"]');if(b)b.disabled=!n.canGoBack;if(f)f.disabled=!n.canGoForward}catch(e){}}
 function paintTop(){paintTop0();updHist();notifyBadge()}
@@ -2563,7 +2593,7 @@ function mmFind(){
       const alt=S.people.find(x=>x.id!==id&&!x.isSelf&&firstName(x)===firstName(p)&&((personTypes(x).length===1&&personTypes(x)[0]===t)||(stat[x.id]&&stat[x.id][t]>stat[x.id][o])));
       const acts=[];
       if(alt)acts.push({id:"swap",label:"Swap to "+alt.name+(alt.rel?" ("+alt.rel+")":""),cls:"pri",run:async()=>{i.people=[...new Set(i.people.map(x=>x===id?alt.id:x))];await saveItem(i)}});
-      acts.push({id:"rm",label:"Remove "+fn,run:async()=>{i.people=i.people.filter(x=>x!==id);await saveItem(i)}});
+      acts.push({id:"rm",label:"Remove "+fn,run:async()=>{i.people=i.people.filter(x=>x!==id);await recNoLink(i.id,[id]);await saveItem(i)}});
       rows.push({key,alt:alt?1:0,go:(i.kind==="event"?"event:":"item:")+i.id,title:p.name+" on “"+shortOf(i)+"”",sub:spShort(s)+" "+i.kind+" · "+shortDate(i.date)+" · "+p.name+" usually appears in "+home.toLowerCase()+" items"+(alt?" · did you mean "+alt.name+"?":""),acts})})});
   rows.sort((a,b)=>b.alt-a.alt);
   const mx=Object.entries(stat).filter(([id,o])=>o.n>=3&&Object.keys(o.sph).length>=2&&S.people.some(p=>p.id===id&&!p.isSelf)).sort((a,b)=>Math.min(b[1].Work,b[1].Personal)-Math.min(a[1].Work,a[1].Personal)||b[1].n-a[1].n).slice(0,14);
@@ -3706,8 +3736,9 @@ async function autoTag(it){
   if(!it||it.kind==="event"&&false)return;
   const txt=(it.text||"")+"\n"+(it.detail||"");const added=[];
   const NOT=new Set([...WDL,...MON,"Today","Tomorrow","And","The","But","Said","Told","Asked","Wants","Called","Mentioned"].map(x=>x.toLowerCase()));
-  const pctx={sphere:it.sphere,people:it.people,unresolved:[]};findPeople(txt,pctx).filter(id=>{const p=S.people.find(x=>x.id===id);if(!p||p.name.trim().includes(" "))return true;const m=txt.match(new RegExp("\\b"+reEsc(p.name)+"\\s+([A-Z][a-z]{2,})\\b"));return !(m&&!NOT.has(m[1].toLowerCase()))}).forEach(id=>{if(!(it.people||[]).includes(id)){it.people=[...(it.people||[]),id];added.push(pname(id))}});
-  S.colls.forEach(c=>{if(new RegExp("\\b"+reEsc(c.name)+"\\b","i").test(txt)&&!(it.colls||[]).includes(c.id)){it.colls=[...(it.colls||[]),c.id];added.push("#"+c.name)}});
+  /* someone the owner took off this item is never put back by words in it (recNoLink remembers the removal) */
+  const pctx={sphere:it.sphere,people:it.people,unresolved:[]};findPeople(txt,pctx).filter(id=>!mIgn("rs|nl|"+it.id+"|"+id)).filter(id=>{const p=S.people.find(x=>x.id===id);if(!p||p.name.trim().includes(" "))return true;const m=txt.match(new RegExp("\\b"+reEsc(p.name)+"\\s+([A-Z][a-z]{2,})\\b"));return !(m&&!NOT.has(m[1].toLowerCase()))}).forEach(id=>{if(!(it.people||[]).includes(id)){it.people=[...(it.people||[]),id];added.push(pname(id))}});
+  S.colls.forEach(c=>{if(new RegExp("\\b"+reEsc(c.name)+"\\b","i").test(txt)&&!(it.colls||[]).includes(c.id)&&!mIgn("rs|nc|"+it.id+"|"+c.id)){it.colls=[...(it.colls||[]),c.id];added.push("#"+c.name)}});
   if(it.kind!=="event"){
     const lc=txt.toLowerCase(),tms=[...txt.matchAll(new RegExp("\\b("+TPAT+")","gi"))].map(m=>normTime(m[1])).filter(Boolean);
     V().filter(e=>e.kind==="event"&&e.id!==it.id&&Math.abs((pd(e.date)-pd(it.date||today()))/864e5)<=1&&!(it.events||[]).includes(e.id)).forEach(e=>{
@@ -4127,6 +4158,14 @@ async function recRule(it,s,v,txt){
   return false}
 /* someone taken off an item is never suggested back onto it by the "named in it" rule */
 async function recNoLink(itemId,pids){if(!(pids||[]).length)return;pids.forEach(pid=>{S.maint.ign["rs|nl|"+itemId+"|"+pid]=Date.now()});await saveMaint()}
+/* take one person, event, related item, collection or link off an item (the edit view's ×, and a held chip's Remove); a person or
+   collection taken off is remembered, so autoTag never puts it back from the item's words */
+async function unlinkEnt(it,e,x){
+  if(e==="person")await recNoLink(it.id,[x]);
+  else if(e==="coll"){S.maint.ign["rs|nc|"+it.id+"|"+x]=Date.now();await saveMaint()}
+  if(e==="link")it.links=(it.links||[]).filter((_,n)=>n!==+x);
+  else{const f=e==="person"?"people":e==="event"?"events":e==="rel"?"related":"colls";it[f]=(it[f]||[]).filter(y=>y!==x)}
+  await saveItem(it)}
 /* answer one suggestion: v is a button id, "later" (Not Now, 30 days) or "never" (Not Right). Returns false when it didn't happen.
    recSugs must have run for the record first (it fills S._rsRun); the box's buttons and the assistant both come through here */
 async function recSugAnswer(key,v,txt){const r=(S._rsRun||{})[key];if(!r)return false;txt=String(txt||"").trim();
@@ -6153,7 +6192,7 @@ document.addEventListener("click",async e=>{
     case"mefromdoc":{const me=S.people.find(p=>p.isSelf);if(me)findMore("person",me.id,{doc:el.dataset.id||id});break}
     case"medocpick":openMeDocPick();break;
     case"unlink2":{const cur=S.items.find(i=>i.id===S.arg);if(cur&&it&&it.id!==cur.id&&await ask("Unlink “"+shortOf(it).slice(0,50)+"” from “"+shortOf(cur).slice(0,50)+"”? Both stay; only the link is removed.","Unlink")){for(const[a,b]of[[cur,it],[it,cur]]){a.events=(a.events||[]).filter(y=>y!==b.id);a.related=(a.related||[]).filter(y=>y!==b.id);await saveItem(a)}toast("Unlinked.")}break}
-    case"rment":if(it){const e=el.dataset.ent,x=el.dataset.eid;if(e==="person")await recNoLink(it.id,[x]);if(e==="link")it.links=(it.links||[]).filter((_,n)=>n!==+x);else{const f=e==="person"?"people":e==="event"?"events":e==="rel"?"related":"colls";it[f]=(it[f]||[]).filter(y=>y!==x)}await saveItem(it)}break;
+    case"rment":if(it)await unlinkEnt(it,el.dataset.ent,el.dataset.eid);break;
     case"ptfilt":S.pf=S.pf||{};S.pf.ptype=el.dataset.v;paintContent();break;
     case"ptog":el.classList.toggle("on");break;
     case"pdir":S.pf=S.pf||{};S.pf.dir=S.pf.dir<0?1:-1;paintContent();break;
@@ -8957,8 +8996,8 @@ const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_)
   window.addEventListener("touchstart",()=>{held=false},true);
   window.addEventListener("click",e=>{if(!held||!e.isTrusted)return;held=false;e.preventDefault();e.stopImmediatePropagation()},true);
   /* a row that can be dragged: the touch-drag code above times the hold, and tells us (tdhold) when it ended without a move */
-  document.addEventListener("tdhold",e=>{const t=e.target,r=rowOf(t)||(t.querySelector&&t.querySelector(".it[data-id]"));if(r&&r.closest("#content"))hold(r)});
-  document.addEventListener("touchstart",e=>{const row=rowOf(e.target);if(!row||e.touches.length>1||e.target.closest("input,select,textarea,.menu,.swtray"))return;
+  document.addEventListener("tdhold",e=>{const t=e.target;if(chipTarget(t))return;const r=rowOf(t)||(t.querySelector&&t.querySelector(".it[data-id]"));if(r&&r.closest("#content"))hold(r)});
+  document.addEventListener("touchstart",e=>{const row=rowOf(e.target);if(!row||e.touches.length>1||e.target.closest("input,select,textarea,.menu,.swtray")||chipTarget(e.target))return;
     const t=e.touches[0];st={row,x:t.clientX,y:t.clientY};clearTimeout(lp);if(row.closest("[data-tdrag],[draggable=true]"))return;
     lp=setTimeout(()=>{if(!st)return;const r=st.row;st=null;if(navigator.vibrate)navigator.vibrate(10);hold(r)},550)},{passive:true});
   document.addEventListener("touchmove",e=>{if(!st)return;const t=e.touches[0];if(Math.hypot(t.clientX-st.x,t.clientY-st.y)>10){clearTimeout(lp);st=null}},{passive:true});

@@ -1294,7 +1294,7 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
 }
 .mobq{display:none}
 /* touch rows: swipe feedback; no text-selection callout on a long press */
-@media (pointer:coarse){#content .it,[data-tdrag],[draggable=true]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
+@media (pointer:coarse){#content .it,[data-tdrag],[draggable=true],#content a.tok,#content [data-go]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
 /* touch drag (hold, then move): the lifted row, the copy under the finger, and the pull-to-refresh spinner */
 .tdlift{opacity:.55;transition:opacity .15s}
 .tdghost,#content .it.tdghost,#content .tdghost{position:fixed;left:0;top:0;margin:0;pointer-events:none;z-index:var(--z-over);opacity:.96;background:var(--surface);background-image:none;border-radius:var(--r3);box-shadow:var(--sh2);will-change:transform}
