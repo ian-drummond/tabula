@@ -243,7 +243,7 @@ export const COMMANDS: Command[] = [
     description: "Proposals waiting in the Inbox (things captured, or found in calendars and mail, that the owner has not confirmed yet).",
     input: { type: "object", properties: {} },
     async run(_a, app) {
-      const L = app.inboxNew().map((p: any) => ({ id: p.id, kind: p.kind, item: p.item ? { kind: p.item.kind, title: p.item.text, date: p.item.date, time: p.item.time, sphere: p.item.sphere ? app.sphName(p.item.sphere) : undefined } : undefined, reason: p.reason, confidence: p.confidence }));
+      const L = app.inboxNew().map((p: any) => ({ id: p.id, kind: p.kind, item: p.item ? { kind: p.item.kind, title: p.item.text, date: p.item.date, time: p.item.time, sphere: p.item.sphere ? app.sphName(p.item.sphere) : undefined } : undefined, reason: p.reason, confidence: p.confidence, ...(app.skipOf && app.skipOf(p) ? { wont_add: app.skipOf(p).why } : {}) }));
       return { summary: L.length + " waiting", data: { total: L.length, proposals: L.slice(0, 60) } };
     },
   },
@@ -644,6 +644,13 @@ export const COMMANDS: Command[] = [
     input: { type: "object", properties: { id: str("Proposal id.") }, required: ["id"] },
     touches: (a) => [["props", a.id]],
     async run(a, app) { const p = app.S.props.find((x: any) => x.id === a.id); if (!p) throw new Error("No proposal " + a.id); await app.rejectProp(a.id, true); return { summary: "Dismissed " + label(p.item || {}) }; },
+  },
+  {
+    id: "set_calendar_suggestion", title: "Add or skip a calendar suggestion", kind: "change",
+    description: "Flip the \"won't add\" mark on a calendar event waiting in the Inbox (list_inbox shows wont_add): add true to add it after all, false to mark it won't be added. It still waits for Confirm.",
+    input: { type: "object", properties: { id: str("Proposal id (from list_inbox)."), add: { type: "boolean", description: "true: add it; false: won't add." } }, required: ["id", "add"] },
+    touches: (a) => [["props", a.id]],
+    async run(a, app) { const p = app.S.props.find((x: any) => x.id === a.id); if (!p) throw new Error("No proposal " + a.id); await app.setPropKeep(p, !!a.add); return { summary: (a.add ? "Will add " : "Won't add ") + label(p.item || {}) }; },
   },
   {
     id: "format_note", title: "Format and light edit", kind: "change", description: "Tidy an item's details: short paragraphs, lists, light grammar and spelling fixes. Uses AI.",

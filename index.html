@@ -480,6 +480,14 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 .mr-ok{background:var(--accent);color:var(--on-accent)}.mr-no{background:var(--fill);color:var(--ink2)}
 .mr-sg2{margin:var(--s3) var(--s1) var(--s1)}.mr-sg2:first-of-type{margin-top:0}.mr-foot{margin:var(--s2) var(--s1) 0}
 @media (max-width:700px){.mr-ok,.mr-no{width:44px;height:44px}}
+/* a calendar suggestion that won't be added (src/calSkip.ts): shown, quieter, with the "no" mark first; the mark flips it */
+.mr-ban,.pc-skip{flex:none;display:inline-grid;place-items:center;border:0;box-shadow:none;background:none;color:var(--ink3);min-height:0;padding:0;cursor:pointer}
+.mr-ban{width:32px;height:32px;border-radius:50%}.mr-ban .ic{width:18px;height:18px}.mr-ban:hover,.pc-skip:hover{color:var(--ink)}
+.mr-skip .ttl{color:var(--ink3)}.mr-skip .mr-ok{background:var(--fill);color:var(--ink2)}
+.mr-foot .ic{width:13px;height:13px;vertical-align:-2px}
+.pc-skip{display:inline-flex;gap:4px;align-items:center;font-size:var(--t-label);white-space:nowrap}.pc-skip .ic{width:14px;height:14px}
+.pc-skipped .pc-title{color:var(--ink3)}.pmeta .pm-skip{cursor:pointer}.pmeta .pm-skip .ic{width:12px;height:12px;vertical-align:-2px}
+@media (max-width:700px){.mr-ban{width:40px;height:40px}}
 .mr-q{border-top:1px solid var(--sep)}.mr-q:first-child{border-top:0}.mr-q.on{padding:var(--s3) 0}
 .mr-qrow{display:flex;width:100%;align-items:center;gap:var(--s2);min-height:44px;background:none;border:0;box-shadow:none;padding:var(--s2) 0;text-align:left;color:var(--ink);font-size:var(--t-body)}.mr-qrow .mr-qt{flex:1}.mr-qrow .ic{color:var(--ink3)}
 .mr-q.on .mr-qt{display:block;margin-bottom:var(--s1)}

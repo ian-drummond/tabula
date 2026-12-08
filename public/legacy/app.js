@@ -12,6 +12,7 @@ const SORTS=[["date","Due / day"],["logged","Logged"],["text","Title"],["star","
 const ATN=window.tabulaAttention;
 /* the morning review and its reflection prompts (src/morning.ts) */
 const MR=window.tabulaMorning;
+const CS=window.tabulaCalSkip;
 /* settings that follow the owner across devices (src/prefs.ts): read from localStorage as before, changed only through PREF.set.
    When another device's settings arrive, the cached ones are dropped and the page redrawn. */
 const PREF=window.tabulaPrefs||{set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}},event:"tabula:prefs"};
@@ -334,10 +335,11 @@ async function mrAnswer(key,text){
 function mrPropRow(p){const it=p.item||{},td=today();
   const when=p.kind==="add"&&it.kind!=="note"?[(it.date||p.date)===td?"Today":(it.date||p.date)===addDays(td,1)?"Tomorrow":(it.date||p.date)?shortDate(it.date||p.date):"",it.time?normTime(it.time):""].filter(Boolean).join(" "):"";
   const from=p.calName?p.calName+" calendar":p.src&&p.src.name&&!/^Quick add$/.test(p.src.name)?p.src.name.replace(/^Google Calendar: (.*)$/,"$1 calendar"):"";
-  return`<div class="mr-pr" data-pid="${esc(p.id)}"><div class="mr-prt"><span class="ttl">${esc(it.text||propLabel(p))}</span><span class="mute dsm">${esc([when,from].filter(Boolean).join(" · ")||p.reason||"")}</span></div><button class="mr-ok" data-act="pacc" title="Confirm" aria-label="Confirm">${ic("check")}</button><button class="mr-no" data-act="prej" title="Dismiss" aria-label="Dismiss">${ic("close")}</button></div>`}
+  const sk=skipOf(p);
+  return`<div class="mr-pr${sk?" mr-skip":""}" data-pid="${esc(p.id)}">${sk?skipBtn(p,sk,"mr-ban"):""}<div class="mr-prt"><span class="ttl">${esc(it.text||propLabel(p))}</span><span class="mute dsm">${esc(sk?"Won't be added · "+sk.why:[when,from].filter(Boolean).join(" · ")||p.reason||"")}</span></div><button class="mr-ok" data-act="pacc" title="Confirm" aria-label="Confirm">${ic("check")}</button><button class="mr-no" data-act="prej" title="Dismiss" aria-label="Dismiss">${ic("close")}</button></div>`}
 function mrPropsHtml(props){
   const G=[["Events",p=>p.kind==="add"&&p.item&&p.item.kind==="event"],["Tasks",p=>p.kind==="add"&&p.item&&p.item.kind==="task"],["Notes",p=>p.kind==="add"&&p.item&&p.item.kind==="note"],["Other suggestions",()=>true]],used=new Set();
-  return G.map(([l,f])=>{const a=props.filter(p=>!used.has(p.id)&&f(p));a.forEach(p=>used.add(p.id));return a.length?`<div class="mr-sg2 mute dsm">${l}</div><div class="panel mr-g">${a.slice(0,6).map(mrPropRow).join("")}${a.length>6?`<a class="mr-more lnk" href="#review">${a.length-6} more in the Inbox</a>`:""}</div>`:""}).join("")}
+  return G.map(([l,f])=>{const a=props.filter(p=>!used.has(p.id)&&f(p)).sort((x,y)=>(skipOf(x)?1:0)-(skipOf(y)?1:0));a.forEach(p=>used.add(p.id));return a.length?`<div class="mr-sg2 mute dsm">${l}</div><div class="panel mr-g">${a.slice(0,6).map(mrPropRow).join("")}${a.length>6?`<a class="mr-more lnk" href="#review">${a.length-6} more in the Inbox</a>`:""}</div>`:""}).join("")}
 /* Top N for a day: the day's priorities numbered, a box to add one, suggestions to pick (a pick moves the task to that day) */
 function mrPrioHtml(day,label){
   const a=prioAdvice(day),starred=V().filter(i=>isOpen(i)&&i.star&&tday(i)===day),room=Math.max(0,CAP-starred.length),sugg=a.cand.filter(c=>!c.i.star).slice(0,room?4:0);
@@ -357,7 +359,7 @@ function pageClose(){
   if(on.tom!==false&&!S.busy&&!S._mrSweptTom&&S.mcp){S._mrSweptTom=1;setTimeout(async()=>{await setupDay(tm,1);render()},0)}
   const done=V().filter(i=>i.kind==="task"&&i.status==="done"&&String(i.doneAt||"").slice(0,10)===td);
   const open=V().filter(i=>isOpen(i)&&tday(i)<=td).sort((a,b)=>(b.star?1:0)-(a.star?1:0)||tday(a).localeCompare(tday(b)));
-  const tEv=mrDayEvents(tm),tTasks=V().filter(i=>isOpen(i)&&tday(i)===tm),tProps=inboxNew().filter(p=>p.date===tm||(p.item&&p.item.date===tm));
+  const tEv=mrDayEvents(tm),tTasks=V().filter(i=>isOpen(i)&&tday(i)===tm),tProps=wantNew().filter(p=>p.date===tm||(p.item&&p.item.date===tm));
   const how=[["good","Went well"],["partly","Partly"],["no","Not really"]];
   const b=(v,l,c)=>`<button class="mr-tb${c?" "+c:""}" data-act="mrtask" data-v="${v}">${l}</button>`;
   let L=sec("how",`<h3 class="mr-h">${m.intention?"Your intention":"How today went"}</h3><div class="panel mr-g mr-how">${mrRateHtml(td,m)}${m.intention?`<p class="mr-intx">${esc(m.intention)}</p><span class="seg mr-hseg" role="group" aria-label="How it went">${how.map(([v,l])=>`<button data-act="mrhow" data-v="${v}" class="${m.how===v?"on":""}" aria-pressed="${m.how===v}">${l}</button>`).join("")}</span>`:""}<input class="mr-int" data-act="mrhownote" value="${esc(m.howNote||"")}" placeholder="${m.intention?"Anything to add…":"A line about today…"}" aria-label="How today went"></div>`)
@@ -382,7 +384,8 @@ function pageMorning(){
   const onS=MR.reviewCfg(localStorage.getItem("bj_review")).start,carry=onS.carry!==false&&MR.carryDue(ym,yOpen.length);
   const tasks=V().filter(i=>isOpen(i)&&(tday(i)===td||(!carry&&overdue(i)))).sort((a,b)=>(b.star?1:0)-(a.star?1:0)||tday(a).localeCompare(tday(b)));
   const props=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date);
-  const sum=MR.summaryLine({events:evs.length,tasks:tasks.length,inbox:props.length});
+  const nSkip=props.filter(skipOf).length,nWant=props.length-nSkip;
+  const sum=MR.summaryLine({events:evs.length,tasks:tasks.length,inbox:nWant});
   const greet=hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
   const box=mrBox,TMAX=6;
   /* each section is its own block so a phone can stack them in the order a morning goes: see, bring in, choose, reflect */
@@ -391,8 +394,8 @@ function pageMorning(){
     +sec("due",`<h3 class="mr-h">Due today <span class="c">${tasks.length}</span></h3>`+box(tasks.slice(0,TMAX).map(i=>itemRow(i,{showDate:1,noDrag:1})).join("")+(tasks.length>TMAX?`<a class="mr-more lnk" href="#day:${td}">${tasks.length-TMAX} more on Today</a>`:""),"Nothing due. A clear runway."))
     +sec("prio",mrPrioHtml(td,"today"))
     +sec("int",`<h3 class="mr-h">Intention</h3><div class="panel mr-g"><input class="mr-int" data-act="mrint" value="${esc(m.intention||"")}" placeholder="What would make today good?" aria-label="Intention for today"></div>`);
-  let R=sec("new",`<h3 class="mr-h">New to bring in <span class="c">${props.length}</span><span class="sp"></span>${props.length>1?`<button class="lnk" data-act="mraccall">Confirm All</button>`:""}</h3>`
-    +(props.length?mrPropsHtml(props)+`<p class="mute dsm mr-foot">To change one before adding it, <a href="#review" class="lnk">open the Inbox</a>.</p>`:box("",S.busy?"Sweeping…":"Nothing new from your calendars or mail.")))
+  let R=sec("new",`<h3 class="mr-h">New to bring in <span class="c">${nWant}</span><span class="sp"></span>${nWant>1||(nWant&&nSkip)?`<button class="lnk" data-act="mraccall">Confirm All</button>`:""}</h3>`
+    +(props.length?mrPropsHtml(props)+`<p class="mute dsm mr-foot">${nSkip?`${ic("ban")} ${nSkip} won't be added: someone else's or like ones you dismiss. Tap the mark to add one. `:""}To change one before adding it, <a href="#review" class="lnk">open the Inbox</a>.</p>`:box("",S.busy?"Sweeping…":"Nothing new from your calendars or mail.")))
     +(MR.showsIn(mrWhere(),"morning")?sec("ref",mrReflectHtml("morning")):"")
     +`<div class="mr-end">${m.done?`<p class="mute">Day started at ${esc(new Date(m.done).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}.</p><a class="lnk" href="#day:${td}">Go to Today</a>`:`<button class="pri mr-go" data-act="mrdone">Start the Day</button>`}${mrFoot()}</div>`;
   const yb=(v,l,c)=>`<button class="mr-tb${c?" "+c:""}" data-act="mrtask" data-v="${v}">${l}</button>`;
@@ -432,7 +435,9 @@ async function mrAct(act,el){const td=today();
     /* what the owner wrote about the day goes into the day's Day note as its "How it went" part (owner, 2026-12-07) */
     const txt=MR.howText(m);if(txt&&(m.how||m.howNote||m.rate))await dayNoteSave(td,null,txt,{rating:m.rate||null});
     await mrSave();location.hash="#day:"+addDays(td,1);toast("Day closed. Here's tomorrow.");return}
-  if(act==="mraccall"){const ps=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date);S.busy="Confirming "+ps.length+"…";render();try{for(const p of ps)await acceptProp(p.id,1)}finally{S.busy=""}toast(ps.length+" confirmed");render();return}
+  /* Confirm All adds what will be added and passes over the "won't add" ones, which are set aside (not a dismissal it learns from) */
+  if(act==="mraccall"){const all=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date),sk=all.filter(skipOf),ps=all.filter(p=>!sk.includes(p));S.busy="Confirming "+ps.length+"…";render();
+    try{for(const p of ps)await acceptProp(p.id,1);for(const p of sk){p.dismissReason="auto";await rejectProp(p.id,1)}}finally{S.busy=""}toast(ps.length+" confirmed"+(sk.length?", "+sk.length+" not added":""));render();return}
   if(act==="mrdone"){mrDay(td).done=Date.now();await mrSave();location.hash="#day:"+td;return}}
 /* ---------- the day reviews out in the open, and the Day note (owner, 2026-12-07; src/morning.ts › rituals, splitDayNote) ----------
    Start the Day and Close the Day: a small box at the foot of the sidebar and a strip at the top of Today, after Akiflow's rituals.
@@ -449,14 +454,14 @@ function ritualBox(){if(!MR||!MR.rituals)return"";const{m,R}=rtNow();
   return`<div class="rbox" role="group" aria-label="Day reviews">${row("morning","sun","Start the Day",R.start,m.done,"")}${row("evening","moon","Close the Day",R.close,m.closed,"5 PM")}${wk}</div>`}
 function ritualStrip(){if(!MR||!MR.rituals)return"";const{td,m,R}=rtNow(),refl=MR.showsIn(mrWhere(),"morning")?mrPrompts(3).length:0;
   const n=(k,one,many)=>k?k+" "+(k===1?one:many):"";
-  if(R.lead==="start"){const ev=mrDayEvents(td).length,tk=V().filter(i=>isOpen(i)&&(tday(i)===td||overdue(i))).length,nw=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date).length;
+  if(R.lead==="start"){const ev=mrDayEvents(td).length,tk=V().filter(i=>isOpen(i)&&(tday(i)===td||overdue(i))).length,nw=wantNew().filter(p=>p.date<=addDays(td,1)||!p.date).length;
     const sum=[MR.summaryLine({events:ev,tasks:tk,inbox:nw}),n(refl,"thing to reflect on","things to reflect on")].filter(Boolean).join(" · ");
     return`<div class="rstrip"><span class="rs-ic">${ic("sun")}</span><div class="rs-m"><b>Start the Day</b><span class="mute">${esc(sum)}</span></div><button class="pri" data-go="morning">Start</button></div>`}
   if(R.lead==="close"){const open=V().filter(i=>isOpen(i)&&tday(i)<=td).length,tm=addDays(td,1),tev=mrDayEvents(tm).length;
     const sum=[n(open,"task to settle","tasks to settle")||"Nothing left open",n(refl,"thing to reflect on","things to reflect on"),tev?"tomorrow has "+n(tev,"event","events"):""].filter(Boolean).join(" · ");
     return`<div class="rstrip"><span class="rs-ic">${ic("moon")}</span><div class="rs-m"><b>Close the Day</b><span class="mute">${esc(sum)}</span></div><button class="pri" data-go="evening">Close</button></div>`}
   if(R.lead==="week"){const a1=td,a2=addDays(td,6),ev=V().filter(i=>i.kind==="event"&&i.date>=a1&&i.date<=a2).length,loose=V().filter(i=>isOpen(i)&&listOf(i)==="next"&&(overdue(i)||(carriedN(i)-(i.carryAck||0))>=3)).length;
-    const sum=[n(ev,"event this week","events this week"),n(loose,"loose end","loose ends"),inboxNew().length?inboxNew().length+" in Inbox":""].filter(Boolean).join(" · ")||"A quiet week ahead";
+    const sum=[n(ev,"event this week","events this week"),n(loose,"loose end","loose ends"),wantNew().length?wantNew().length+" in Inbox":""].filter(Boolean).join(" · ")||"A quiet week ahead";
     return`<div class="rstrip"><span class="rs-ic">${ic("events")}</span><div class="rs-m"><b>Plan the Week</b><span class="mute">${esc(sum)}</span></div><button class="pri" data-go="weekly">Plan</button></div>`}
   /* in between, or both done: one quiet line */
   const bits=[R.start==="done"?"Started "+esc(rtTime(m.done)):R.start==="missed"&&R.close!=="done"?`<a href="#morning" class="lnk">Start the Day</a>`:"",
@@ -1887,7 +1892,7 @@ function evRow(it,o){o=o||{};
    ${th?`<img class="evthumb" data-act="imgview" data-iid="${esc(th.id)}" src="${esc(imgSrc(th))}" alt="" title="${esc(th.desc||"")}">`:""}${acs}</div>`;
 }
 function attentionItems(){
-  const a=[],td=today(),open=V().filter(isOpen),pn=inboxNew(),od=open.filter(overdue).sort((x,y)=>tday(x).localeCompare(tday(y))),stale=open.filter(i=>(carriedN(i)-(i.carryAck||0))>=3);
+  const a=[],td=today(),open=V().filter(isOpen),pn=wantNew(),od=open.filter(overdue).sort((x,y)=>tday(x).localeCompare(tday(y))),stale=open.filter(i=>(carriedN(i)-(i.carryAck||0))>=3);
   const over=[...new Set(open.filter(i=>i.star).map(i=>i.date))].filter(d=>open.filter(i=>i.star&&i.date===d).length>CAP).length;
   const dyn=S.colls.filter(c=>c.dynamic&&(!c.lastRun||Date.now()-c.lastRun>30*864e5)).length;
   const chase=open.filter(i=>listOf(i)==='waiting'&&tday(i)<=td).sort((x,y)=>tday(x).localeCompare(tday(y)));
@@ -1966,7 +1971,7 @@ async function wrApply(it,v){
 function pageWeekly(){
   const td=today(),open=V().filter(isOpen),nb=(v,l,c,tip)=>`<button type='button' data-act='wr' data-v='${v}'${c?` class='${c}'`:''}${tip?` title='${tip}'`:''}>${l}</button>`,
     mb=step=>`<button type='button' class='tbi' data-act='wrmore' data-step='${step}' title='More' aria-label='More actions' aria-haspopup='menu'>${ic('more')}</button>`;
-  const inbox=inboxNew().length;
+  const inbox=wantNew().length;
   const loose=open.filter(i=>listOf(i)==='next'&&(overdue(i)||(carriedN(i)-(i.carryAck||0))>=3)).sort((a,b)=>carriedN(b)-carriedN(a)||tday(a).localeCompare(tday(b)));
   const wait=open.filter(i=>listOf(i)==='waiting').sort((a,b)=>loggedOf(a).localeCompare(loggedOf(b)));
   const some=V().filter(i=>i.kind==='task'&&(i.status||'open')==='open'&&i.list==='someday').sort((a,b)=>(a.created||0)-(b.created||0));
@@ -1993,7 +1998,7 @@ function pageWeekly(){
   return h;
 }
 function attStripOld(){
-  const t=[],pn=inboxNew().length,od=V().filter(overdue).length,stale=V().filter(i=>isOpen(i)&&(carriedN(i)-(i.carryAck||0))>=3).length;
+  const t=[],pn=wantNew().length,od=V().filter(overdue).length,stale=V().filter(i=>isOpen(i)&&(carriedN(i)-(i.carryAck||0))>=3).length;
   const over=[...new Set(V().filter(i=>isOpen(i)&&i.star).map(i=>i.date))].filter(d=>V().filter(i=>isOpen(i)&&i.star&&i.date===d).length>CAP).length;
   const dyn=S.colls.filter(c=>c.dynamic&&(!c.lastRun||Date.now()-c.lastRun>30*864e5)).length;
   if(pn)t.push(`<span class="sg hot" data-go="review">📥 ${pn} in Inbox</span>`);
@@ -2091,7 +2096,7 @@ function pageDaily(){
      ${dayStepper(S.range,"",d,title)}
      <span class="mute dsm">Week ${weekNo(d)} · <a href="#month:${monthOf(d)}">${monthLog(d)}</a></span>`,
     x:`${dayStepper(S.range,"stepm",d,title)}${S.range==="day"&&(S.layout||"cols")!=="cols"?prioChip(d):""}<button class="tbtn${S.attOpen?" on":""}" data-act="attopen" aria-expanded="${!!S.attOpen}" title="Things that need you">Review${nrev?` · ${nrev}`:""}</button><button class="tbtn${vOpen?" on":""}" data-act="dayview" aria-expanded="${vOpen}">${ic("viewopts")}<span>View</span></button>`},
-   {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:`<button class="lnk" data-go="review">Inbox${inboxNew().length?" ("+inboxNew().length+")":""}</button>`}]);
+   {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:`<button class="lnk" data-go="review">Inbox${wantNew().length?" ("+wantNew().length+")":""}</button>`}]);
   h+=(S.range==="day"&&d===today()?ritualStrip():"")+attStrip(d,props.length)+(S.prioOpen&&S.range==="day"?prioPanel(d):"");
   if(tselOn()){S.tsel.shown=tasks.map(i=>i.id);h+=tselBar("daily")}
   const blank=S.range==="day"&&d===today()&&!S.addIn&&S.dnEdit!==d&&!dayNoteGet(d)&&!(evsAll.length+tasks.length+done.length+notes.length);
@@ -4904,7 +4909,7 @@ function kdRow(u){const t=today(),d=u.on?KD.daysBetween(t,u.on):1,when=u.on?(d==
   return`<div class="it kdr"><span class="kdw${d===0?" now":""}">${esc(when)}</span><div class="mid"><div class="ttl">${who}</div><div class="mute dsm">${esc(u.label)}${y?" · "+esc(y):""}</div></div></div>`}
 /* "Needs your attention" tiles for Today (rules in src/attention.ts) */
 function attnTiles(){
-  const td=today(),now=Date.now(),open=V().filter(isOpen),seen=inboxSeenAt(),inb=inboxNew();
+  const td=today(),now=Date.now(),open=V().filter(isOpen),seen=inboxSeenAt(),inb=wantNew();
   return ATN.attentionTiles({overdue:open.filter(overdue).length,inbox:inb.length,inboxNew:inb.filter(p=>(p.created||0)>seen).length,
     followUps:open.filter(i=>ATN.needsFollowUp(i,td,now)).length,prioToday:open.filter(i=>i.star&&i.date===td).length,cap:CAP,
     lastSweepAt:S.lastSweep&&S.lastSweep.at,nowMs:now});
@@ -4932,7 +4937,7 @@ function layoutBlocks(c){
    tasks:()=>`<div class="panel">${head("tasks","Tasks",tasks.length+(done.length?" · "+done.length+" done":""),`${S.range==="day"?prioChip(S.date):""}${addBtn("task")}`,`<button data-act="tsort" role="menuitem">${S.tsortOpen?"Hide Group and Sort":"Group and Sort…"}</button><button data-go="list:tasks" role="menuitem">All Tasks</button>`)}${S.tsortOpen?`<div class="tsortbar">${ctl}</div>`:""}${addRow("task","e.g. Send the Hackett follow-up by Friday")}${S.range==="day"?capNote(evsAll,tasks):""}${taskGroups(doneMode()==="hide"?tasks:[...tasks,...done],days,S.range)}</div>`,
    notes:()=>`<div class="panel">${head("notes","Notes &amp; ideas",notes.length,addBtn("note"))}${addRow("note","A thought, idea or reflection")}${nh||`<p class="mute">No notes or ideas for this ${S.range==="day"?"day":"range"} yet.</p>`}</div>`,
    summary:()=>{const od=V().filter(overdue).length,pr=V().filter(i=>isOpen(i)&&i.star&&i.date===S.date).length,nx=evs.filter(e=>S.date!==t||(timeMin(cleanTitle(e).time||e.time)??-1)>=new Date().getHours()*60+new Date().getMinutes())[0];
-     return`<div class="panel">${head("summary","Day summary","")}<div class="msum">${box(evs.length,"events")}${box(tasks.length,"open tasks")}${box(done.length,"done")}${box(pr+" of "+CAP,"priorities")}${box(od,"overdue")}${box(inboxNew().length,"in Inbox")}</div>${nx?`<p class="mute dsm" style="margin:var(--s2) 0 0">Next: ${esc(cleanTitle(nx).time||nx.time||"")} ${esc(cleanTitle(nx).t)}</p>`:""}</div>`},
+     return`<div class="panel">${head("summary","Day summary","")}<div class="msum">${box(evs.length,"events")}${box(tasks.length,"open tasks")}${box(done.length,"done")}${box(pr+" of "+CAP,"priorities")}${box(od,"overdue")}${box(wantNew().length,"in Inbox")}</div>${nx?`<p class="mute dsm" style="margin:var(--s2) 0 0">Next: ${esc(cleanTitle(nx).time||nx.time||"")} ${esc(cleanTitle(nx).t)}</p>`:""}</div>`},
    review:()=>{const att=attentionItems().filter(x=>!(x.act==="setup"&&!x.daily)&&x.act!=="dupes"&&!(x.act==="triage"&&x.k==="stale")&&x.go!=="colls"),cats=maintCats().filter(x=>!mSnoozed(x.id));
      const arow=x=>`<div class="nrow"><div class="nmid"><b>${esc(x.title)}</b><div class="mute">${esc(x.sub||"")}</div></div>${x.n!=null?`<span class="nnum">${x.n}</span>`:""}<button ${x.go?`data-go="${esc(x.go)}"`:`data-act="${x.act}"${x.d?` data-d="${x.d}"`:""}${x.k?` data-k="${x.k}"`:""}`}>Open</button></div>`;
      return`<div class="panel">${head("review","Needs review",att.length+cats.length,`<button class="lnk" data-act="setup" data-d="${S.date}">Review Today</button>`)}${att.map(arow).join("")}${cats.map(revRow).join("")||(att.length?"":`<p class="mute">Nothing needs you right now.</p>`)}</div>`},
@@ -5143,6 +5148,20 @@ const moveText=p=>{const ev=S.items.find(i=>i.id===p.targetId),t=ev?cleanTitle(e
 function propLabel(p){return({merge:"Merge",moveEv:"Change event",upd:"Update",add:"Add",migrate:"Migrate to this day",collAdd:"Add to 📁 "+(p.collName||""),docTags:"People and tags for a document",tag:"Tag"})[p.kind]||p.kind}
 const isNew=p=>(p.status==="pending"||(p.status==="snoozed"&&(p.snoozeUntil||"")<=today()))&&(p.kind!=="docTags"||S.items.some(i=>i.id===p.targetId));
 const inboxNew=()=>S.props.filter(isNew);
+/* calendar events the sweep found but won't add (src/calSkip.ts; owner, 2026-12-08: "know what I usually dismiss and err on the
+   side of only including my own events and still show them all but with a 'no' icon"). Worked out afresh from his past calls on
+   calendar proposals, so a dismissal teaches it at once and what already waits is marked too. They still show, marked, with a
+   flip; they don't count as new, Confirm All passes over them, and the sweep clears the ones whose day has gone. */
+let _csM=null,_csK="";
+function calModel(){let d=0;for(const p of S.props)if(p.status==="accepted"||p.status==="rejected")d++;const k=S.props.length+"|"+d;if(k!==_csK||!_csM){_csK=k;_csM=CS.learn(S.props)}return _csM}
+function skipOf(p){if(!p||(p.status!=="pending"&&p.status!=="snoozed")||!CS.isCalEvent(p))return null;const w=p.item.whoPerson&&pAny(p.item.whoPerson);
+  const c=CS.skipCall(p,calModel(),{ownerName:w?dispFirst(w):p.calName||""});return c&&c.skip?c:null}
+const wantNew=()=>inboxNew().filter(p=>!skipOf(p));
+async function setPropKeep(p,add){p.keep=!!add;await save("props",p);render()}
+/* the sweep sets aside "won't add" suggestions whose day has gone, so they don't pile up (not a dismissal it learns from) */
+async function clearPastSkips(){const td=today();for(const p of inboxNew().filter(p=>p.date&&p.date<td&&(!p.item||!p.item.date||p.item.date<td)&&skipOf(p))){p.dismissReason="auto";await rejectProp(p.id,1)}}
+/* the "no" mark: a button, so one tap flips it to "add it after all" */
+const skipBtn=(p,c,cls)=>`<button class="${cls}" data-act="pflip" title="Won't be added: ${esc(c.why)}. Tap to add it after all." aria-label="Won't be added. Tap to add it after all.">${ic("ban")}</button>`;
 function propBody(p){
   const tgt=p.targetId&&S.items.find(i=>i.id===p.targetId);
   let body;
@@ -5195,7 +5214,8 @@ function propMeta(p,inCard){const it=p.item,k=it.kind||"note",pend=p.status==="p
   else bits.push(`<label class="pm pmd" title="Day"><span>${esc(shortDate(it.date||p.date||today()))}</span><input type="date" data-act="pfield" data-f="date" value="${esc(it.date||p.date||"")}" aria-label="Day" ${pend?"":"disabled"}></label>`);
   if(k==="event")bits.push(`<input class="pm pmt" data-act="pfield" data-f="time" placeholder="Time" value="${esc(it.time||"")}" aria-label="Time" ${pend?"":"disabled"}>`);
   bits.push(`<label class="pm pmd"><span>${esc(it.sphere||DEFAULT_SPHERE)}</span><select data-act="pfield" data-f="sphere" aria-label="Sphere" ${pend?"":"disabled"}>${sphereOpts(it.sphere||DEFAULT_SPHERE)}</select></label>`);
-  if(k==="event"&&it.whose==="other")bits.push(`<span class="pm pmx" title="On someone else's calendar">Someone else's</span>`);
+  const sk=skipOf(p);if(sk)bits.push(`<button class="pm pmx pm-skip" data-act="pflip" title="${esc(sk.why)}. Tap to add it after all.">${ic("ban")} Won't Add</button>`);
+  else if(k==="event"&&it.whose==="other")bits.push(`<span class="pm pmx" title="On someone else's calendar">Someone else's</span>`);
   const cp=p.capture&&(S.caps||[]).find(x=>x.id===p.capture),nf=((cp&&cp.files)||[]).length;
   if(nf)bits.push(`<span class="pm pmx" title="${esc((cp.files||[]).map(f=>f.name||f.url||"file").join(", "))} will be attached">📎 ${nf}</span>`);
   (p.tagPeople||[]).forEach(n=>bits.push(`<span class="pm pmx${engKnown(n)?"":" newp"}">${esc(n)}${engKnown(n)?"":` <span class="mute">new</span>`}${pend&&!engKnown(n)?` <button class="lnk" data-act="pign" data-n="${esc(n)}" title="Don't create a record for ${esc(n)}, and stop suggesting them">Don't Track</button>`:""}</span>`));
@@ -5265,8 +5285,9 @@ function propCard(p,sel,inCard){const it=p.item,k=it.kind||"note",open=S.pOpen==
   /* Confirm and Dismiss are a matching pair, one tap each (owner, 2026-12-06: "some kind of a checkmark… and some kind of an X…
      easy to press on mobile"); the rest is in … . No Snooze in the Inbox: a suggestion comes in or it doesn't. */
   const acts=`<div class="pc-acts"><button class="pri pc-yes" data-act="pacc" title="Confirm: add it" aria-label="Confirm">${ic("check")}<span>Confirm</span></button><button class="pc-no" data-act="prej" title="Dismiss" aria-label="Dismiss">${ic("close")}<span>Dismiss</span></button><span class="mwrap"><button class="pc-more" data-act="imenu" aria-haspopup="menu" title="More: already done, add to something you have, dismiss with a reason" aria-label="More actions">${ic("more")}</button><div class="menu imenu" role="menu">${k==="task"?`<button data-act="pdone" role="menuitem">Already Done</button>`:""}<button data-act="pmergeinto" role="menuitem">Add to Something I Have…</button><hr>${PDISMISS.map(([v,l])=>`<button data-act="prejr" data-v="${v}" role="menuitem">Dismiss: ${l}</button>`).join("")}<hr><button data-act="prejign" role="menuitem" class="red">Never Suggest This Again</button></div></span><span class="sp"></span><button class="lnk" data-act="pedit" title="Open the full editor">Edit…</button></div>`;
-  return`<article class="ibcard${sel[p.id]?" picked":""}${open?" open":""}${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}" data-g="${esc(propGroup(p))}">
-   <div class="pc-top"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><span class="kchip pc-kind k-${k}" title="${esc(KIND_WORD[k]||"Note")}">${kindTile(k)}${esc(KIND_WORD[k]||"Note")}</span><span class="pc-title" data-act="pdet" title="Edit details">${esc(k==="event"&&it.time?c.t:it.text)}</span>${so?`<span class="pc-from" title="From ${esc(so.label)}">${ic(so.icon)}<span>${esc(so.label)}</span></span>`:""}${conf?`<span class="pc-conf ${conf.toLowerCase()}" title="How sure the AI is">${conf}</span>`:""}</div>
+  const sk=skipOf(p);
+  return`<article class="ibcard${sel[p.id]?" picked":""}${open?" open":""}${S.inboxFocus===p.id?" hl":""}${sk?" pc-skipped":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}" data-g="${esc(propGroup(p))}">
+   <div class="pc-top"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><span class="kchip pc-kind k-${k}" title="${esc(KIND_WORD[k]||"Note")}">${kindTile(k)}${esc(KIND_WORD[k]||"Note")}</span><span class="pc-title" data-act="pdet" title="Edit details">${esc(k==="event"&&it.time?c.t:it.text)}</span>${sk?`<button class="pc-skip" data-act="pflip" title="${esc(sk.why)}. Tap to add it after all.">${ic("ban")}<span>Won't Add</span></button>`:""}${so?`<span class="pc-from" title="From ${esc(so.label)}">${ic(so.icon)}<span>${esc(so.label)}</span></span>`:""}${conf?`<span class="pc-conf ${conf.toLowerCase()}" title="How sure the AI is">${conf}</span>`:""}</div>
    ${p.reason&&!(inCard&&/^Read by AI|^From your capture/i.test(p.reason))?`<div class="pc-why"><b>Why it's here:</b> ${esc(p.reason)}${/[.!?”"]$/.test(p.reason)?"":"."}${p.sphereWhy&&p.sphereWhy.length?` <span class="mute">Sphere from ${esc(p.sphereWhy.join(", "))}.</span>`:""}</div>`:""}
    ${inCard||!(propSrcSays(p)||p.created)?"":`<div class="pc-src">${propSrcSays(p)?`<span class="sum-lab">Source:</span>${propSrc(p)}`:""}${p.created?`<span class="mute dsm">Found ${esc(agoText(p.created))}</span>`:""}</div>`}
    ${p.quote&&!inCard?`<blockquote class="pc-quote">${esc(p.quote)}</blockquote>`:""}
@@ -5376,12 +5397,13 @@ async function reassignWhose(){
    "the sweep always says one day"). While something else is busy, say so instead of doing nothing. */
 async function runSweep(stay){
   if(S.busy){if(stay)return;toast("Still working on: "+S.busy.replace(/…$/,"")+". Sweep again when it's done.");return}
-  const before=inboxNew().length;S._sweepNotes=[];
+  const before=wantNew().length;S._sweepNotes=[];
   try{await timeLimit(reassignWhose(),60000,"Mine / others'")}catch(e){S._sweepNotes.push("Mine / others' skipped")}
+  try{await clearPastSkips()}catch(e){}
   await setupDay(today(),1);await setupDay(addDays(today(),1),1);
   try{await resweepSpheres()}catch(e){}
   try{await proposeMerges()}catch(e){}
-  const n=Math.max(0,inboxNew().length-before),notes=[...new Set(S._sweepNotes)];S._sweepNotes=null;
+  const n=Math.max(0,wantNew().length-before),notes=[...new Set(S._sweepNotes)];S._sweepNotes=null;
   S.lastSweep={at:Date.now(),n};paintSweep();let saved=true;try{await S.db.doc("meta/sweep").set(S.lastSweep)}catch(e){saved=false}
   toast((n?n+" new in Inbox.":"Sweep done. Nothing new.")+(notes.length?" "+notes.join(" · "):"")+(saved?"":" (Couldn't save the sweep time.)"),notes.length?7000:undefined);render();
   /* the morning review shows what the sweep found on its own page */
@@ -5550,7 +5572,7 @@ let sbDrag=null;
   document.addEventListener("dragend",end,true)})();
 /* The sidebar's sections. page=true draws them for the phone's More page: plain rows, Settings items as rows. */
 function navHtml(page){
-  const T=V(),open=T.filter(isOpen),td=today(),pend=inboxNew().length;
+  const T=V(),open=T.filter(isOpen),td=today(),pend=wantNew().length;
   const on=(v,a)=>S.view===v&&(a==null||S.arg===a)?"on":"";
   const sbd=(kind,id)=>` data-sbd="${kind}:${esc(id)}"${DRAGA}`;
   const lk=(h,icon,l,n,cls,attrs)=>`<a href="${h}" class="${cls}"${attrs||""}>${icon}<span class="lbl">${l}</span>${n!=null&&n!==0?`<span class="n">${n}</span>`:""}</a>`;
@@ -6372,6 +6394,9 @@ document.addEventListener("click",async e=>{
     case"prejr":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){p.dismissReason=el.dataset.v;await rejectProp(pid);toast("Dismissed: "+((PDISMISS.find(r=>r[0]===el.dataset.v)||[])[1]||"").toLowerCase()+". The AI learns from it.")}break}
     case"ibxg":{const s=ibxShut(),gname=el.dataset.g;if(s.has(gname))s.delete(gname);else s.add(gname);localStorage.setItem("bj_ibx_shut",JSON.stringify([...s]));paintContent();break}
     case"prej":rejectProp(el.closest("[data-pid]").dataset.pid);break;
+    /* the "won't add" mark on a calendar suggestion (src/calSkip.ts): one tap says add it after all, with Undo */
+    case"pflip":{const p=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid);if(p){const was=p.keep;await setPropKeep(p,!!skipOf(p));
+      toastUndo(p.keep?"It will be added when you confirm.":"It won't be added.",async()=>{if(was===undefined)delete p.keep;else p.keep=was;await save("props",p);render()})}break}
     case"pedit":editProp(el.closest("[data-pid]").dataset.pid);break;
     case"acceptall":acceptAll();break;
     case"rejectall":for(const p of S.props.filter(p=>p.status==="pending"))await rejectProp(p.id,1);toast("Rejected");render();break;
@@ -7296,7 +7321,8 @@ async function setupDayRun(d,quiet){
         if(CM&&known.some(k=>CM.sameCalEvent(k,{title,time:t})))continue;
         pend.push(title);known.push({text:title,time:t});if(e.htmlLink)seenLinks.add(e.htmlLink);
         const gs=guessSphere({title,cal:c.summary,attendees:e.attendees});
-        await addProp({kind:"add",date:d,calName:c.summary,attendees:e.attendees||[],sphereWhy:gs?gs.why:[],reason:"From calendar “"+c.summary+"”",src:{name:"Google Calendar: "+c.summary,loc:t,link:e.htmlLink||""},
+        const org=e.organizer&&!e.organizer.self?String(e.organizer.email||""):"";
+        await addProp({kind:"add",date:d,calName:c.summary,attendees:e.attendees||[],...(org&&!/calendar\.google\.com$/i.test(org)?{org}:{}),sphereWhy:gs?gs.why:[],reason:"From calendar “"+c.summary+"”",src:{name:"Google Calendar: "+c.summary,loc:t,link:e.htmlLink||""},
           item:{kind:"event",text:title,time:t,sphere:gs?gs.sphere:DEFAULT_SPHERE,...(calOwner(c.summary)?{whose:"other",whoPerson:calOwner(c.summary),whoseAuto:false}:{})}});added++;
       }
     }
@@ -9176,7 +9202,7 @@ document.addEventListener("click",e=>{
   document.addEventListener("keydown",e=>{if(e.key!=="Escape"||!desk())return;const p=document.querySelector("#content .ctlp.vopen");if(!p)return;e.preventDefault();e.stopPropagation();vclose(p);const b=p.querySelector('[data-act="ctlv"]');if(b)b.focus()},true);
 })();
 /* the app's functions, for the assistant's commands (src/commands.ts) */
-window.tabulaBridge={S,V:()=>V(),isSrc:i=>isSrc(i),setLinkKind:(it,id,k)=>setLinkKind(it,id,k),linkKindOf:(it,id)=>{const o=(it.people||[]).includes(id)?null:itemById(id);return o?iLinkKind(it,o):pLinkKind(it,id)},isLinked:(a,b)=>AB.linked(a,b),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),
+window.tabulaBridge={S,V:()=>V(),isSrc:i=>isSrc(i),setLinkKind:(it,id,k)=>setLinkKind(it,id,k),linkKindOf:(it,id)=>{const o=(it.people||[]).includes(id)?null:itemById(id);return o?iLinkKind(it,o):pLinkKind(it,id)},isLinked:(a,b)=>AB.linked(a,b),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),skipOf:p=>skipOf(p),setPropKeep:(p,a)=>setPropKeep(p,a),
   recSugs:(type,rec)=>recSugs(rec,type),recSugDo:(key,v,txt)=>recSugAnswer(key,v,txt),
   saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,imgInh,imgLinks,
   get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,lensOpen,lensFields,

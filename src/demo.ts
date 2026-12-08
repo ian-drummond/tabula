@@ -155,6 +155,8 @@ function seed(): Record<string, Data[]> {
       { id: "pr6", status: "pending", kind: "add", date: day(3), item: { kind: "task", text: "Return the original paintings (bring to breakfast if Alex is there)", date: day(3), due: day(3), sphere: P }, dueGuess: true, reason: "From an email from Priya Shah: “Re: Folder shared with you”", tagPeople: ["Priya Shah", "Alex"], quote: "I’d say that you could return the originals for now as I work through my next steps.", confidence: 0.6, srcType: "gmail", src: { name: "Gmail", link: "https://example.com/mail" } },
       { id: "pr3", status: "rejected", kind: "add", date: day(-2), item: { kind: "task", text: "Something dismissed", date: day(-2), sphere: P } },
       { id: "pr4", status: "accepted", kind: "add", date: day(-2), item: { kind: "task", text: "Something confirmed", date: day(-2), sphere: P } },
+      // three club events dismissed before (src/calSkip.ts learns the calendar from them)
+      ...["Snack rota", "Field day setup", "Coaches call"].map((x, k) => ({ id: "prc" + k, status: "rejected", kind: "add", date: day(-3 - k * 7), calName: "Soccer club", item: { kind: "event", text: x, date: day(-3 - k * 7), sphere: P }, reason: "From calendar “Soccer club”" })),
     ],
     /* two quick captures for Library › Captures: one processed, one that failed (so Process Now and its swipe show) */
     caps: [
@@ -339,15 +341,20 @@ export function installDemo() {
     async callTool(server: string, tool: string, input: Data) {
       /* a stand-in Google Calendar for Set Up the Day (src/calMatch.ts): today's choir rehearsal under another title, the Case Sweeper
          proposal's own event under another title, and one event that is really new; only the last should reach the Inbox */
-      if (server === "Google Calendar" && tool === "list_calendars") return { payload: { calendars: [{ id: "fam", summary: "Family" }] } };
+      if (server === "Google Calendar" && tool === "list_calendars") return { payload: { calendars: [{ id: "fam", summary: "Family" }, { id: "sam", summary: "Sam" }, { id: "club", summary: "Soccer club" }] } };
       if (server === "Google Calendar" && tool === "list_events") {
         const d = String(input.startTime || "").slice(0, 10);
         if (d !== day(0)) return { payload: { events: [] } };
         const at = (h: string) => ({ dateTime: new Date(`${d}T${h}:00`).toISOString() });
+        /* src/calSkip.ts: Sam's own calendar isn't the owner's, and the club calendar is one he always dismisses: both come in marked
+           "won't add"; so does a family event he declined */
+        if (input.calendarId === "sam") return { payload: { events: [{ summary: "Sam: Book club", status: "confirmed", start: at("19:30"), end: at("21:00"), htmlLink: "https://example.com/sam-book" }] } };
+        if (input.calendarId === "club") return { payload: { events: [{ summary: "U12 board meeting", status: "confirmed", start: at("18:00"), end: at("19:00"), htmlLink: "https://example.com/club" }] } };
         return { payload: { events: [
           { summary: "Me: Sing with the choir", status: "confirmed", start: at("19:00"), end: at("21:00"), htmlLink: "https://example.com/choir" },
           { summary: "Gordon sweep meeting", status: "confirmed", start: at("16:00"), end: at("17:00"), htmlLink: "https://example.com/event" },
           { summary: "Pick up the dry cleaning", status: "confirmed", start: at("17:00"), end: at("17:30"), htmlLink: "https://example.com/cleaning" },
+          { summary: "Neighborhood potluck", status: "confirmed", start: at("12:00"), end: at("13:00"), htmlLink: "https://example.com/potluck", attendees: [{ email: "host@example.com" }, { email: "me@example.com", self: true, responseStatus: "declined" }] },
         ] } };
       }
       if (server === "Gmail" && tool === "search_messages" && String(input.q || "").startsWith("deliveredto:"))
