@@ -172,7 +172,9 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   one row per proposal, title over one quiet line, ✓ and ✕ as a matching pair, grouped Events, Tasks, Notes, Other; editing stays
   in the Inbox; a calendar event that won't be added sits last in Events, greyed, led by the quiet "no" mark (`ban` icon) that flips
   it, and in the Inbox shows a Won't Add chip), Top N for today (numbered accent circles, suggestions as outlined chips), Intention (one borderless line), Reflect
-  (one prompt open with its text box, the rest one line each with a chevron), and one filled button, Start the Day. Desktop has two
+  (a list to pick from: up to 8 things, one line each with a checkbox, title and a quiet when · with whom at the right, under
+  the phone's title; ticking one opens its text box with a short question as placeholder, a secondary Save and Don't Ask Again;
+  Skip the Rest (Skip All) in the header sets aside what wasn't ticked), and one filled button, Start the Day. Desktop has two
   columns; a phone stacks them as see, bring in, choose, reflect. Which sections show is in Settings › Planning…. Today offers it
   as an attention tile in the morning. **Close the Day** (`#evening`) is the same page's evening mode, switched by a Start the Day ·
   Close the Day segmented control at the top (owner chose one review page, two modes): how it went (a segmented Went well · Partly ·

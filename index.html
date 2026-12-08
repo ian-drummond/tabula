@@ -488,10 +488,11 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 .pc-skip{display:inline-flex;gap:4px;align-items:center;font-size:var(--t-label);white-space:nowrap}.pc-skip .ic{width:14px;height:14px}
 .pc-skipped .pc-title{color:var(--ink3)}.pmeta .pm-skip{cursor:pointer}.pmeta .pm-skip .ic{width:12px;height:12px;vertical-align:-2px}
 @media (max-width:700px){.mr-ban{width:40px;height:40px}}
-.mr-q{border-top:1px solid var(--sep)}.mr-q:first-child{border-top:0}.mr-q.on{padding:var(--s3) 0}
-.mr-qrow{display:flex;width:100%;align-items:center;gap:var(--s2);min-height:44px;background:none;border:0;box-shadow:none;padding:var(--s2) 0;text-align:left;color:var(--ink);font-size:var(--t-body)}.mr-qrow .mr-qt{flex:1}.mr-qrow .ic{color:var(--ink3)}
-.mr-q.on .mr-qt{display:block;margin-bottom:var(--s1)}
-.mr-ta{width:100%;margin:var(--s2) 0;resize:vertical}.mr-qa{display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap}
+.mr-q{border-top:1px solid var(--sep)}.mr-q:first-child{border-top:0}
+.mr-qrow{display:flex;width:100%;align-items:center;gap:var(--s2);min-height:var(--tap);padding:var(--s2) 0;color:var(--ink);font-size:var(--t-body);cursor:pointer}.mr-qrow .mr-qt{flex:1;min-width:0}.mr-qrow .mr-qm{flex:none;text-align:right}.mr-qrow input[type=checkbox]{margin:0}
+.mr-q.on{padding:0 0 var(--s3)}.mr-q.on .mr-qt{font-weight:600}.mr-qh{margin:0;padding:var(--s2) 0 0}.mr-qh+.mr-q{border-top:0}
+.mr-ta{width:100%;margin:var(--s1) 0 var(--s2);resize:vertical}.mr-qa{display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap}.mr-qa .sp{flex:1}.mr-qs{margin:var(--s1) 0 0}
+@media (max-width:700px){.mr-qrow{flex-wrap:wrap;row-gap:0}.mr-qrow .mr-qm{flex-basis:100%;padding-left:calc(16px + var(--s2));text-align:left}}
 .mr-end{margin-top:var(--s5);text-align:right}.mr-end .mr-go{min-width:200px;min-height:44px}.mr-end p{margin:var(--s2) 0 0}
 .mr-inbox{margin-top:var(--s4)}
 .mr-mode{margin:0 0 var(--s3)}.mr-intx{margin:var(--s3) 0 var(--s2);font-weight:600}.mr-hseg{display:flex;width:100%;margin-bottom:var(--s1)}.mr-hseg button{flex:1;white-space:nowrap}
