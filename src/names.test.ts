@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { nameHit, nameClash, reEsc } from "./names";
+import { nameHit, nameClash, reEsc, firstNameCounts } from "./names";
 
 const hit = (t: string, w: string) => nameHit(t, t.indexOf(w), w.length);
 
@@ -38,5 +38,17 @@ describe("reEsc", () => {
   it("escapes RegExp characters", () => {
     expect(new RegExp(reEsc("a.b (c)?")).test("a.b (c)?")).toBe(true);
     expect(new RegExp(reEsc("a.b")).test("axb")).toBe(false);
+  });
+});
+
+describe("firstNameCounts", () => {
+  it("counts the owner, so the owner's first name alone never tags someone else", () => {
+    const fc = firstNameCounts([{ name: "Ian Browne" }, { name: "Ian Drummond", isSelf: true }, { name: "Dan Jones" }]);
+    expect(fc.ian).toBe(2);
+    expect(fc.dan).toBe(1);
+  });
+  it("uses the fallback owner name when there is no self record", () => {
+    expect(firstNameCounts([{ name: "Ian Browne" }], "Ian").ian).toBe(2);
+    expect(firstNameCounts([{ name: "Ian Browne" }]).ian).toBe(1);
   });
 });

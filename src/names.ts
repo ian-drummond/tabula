@@ -48,3 +48,21 @@ export function nameHit(t: string, st: number, len: number): boolean {
   }
   return true;
 }
+
+/**
+ * How many people share each first name, for deciding whether a first name alone may tag someone. The owner counts as one of
+ * them (their record, or `ownerName` when there is none), so the owner's own first name alone never tags another person with it
+ * ("Ian: Latin 1" is the owner, not Ian Browne).
+ */
+export function firstNameCounts(people: { name: unknown; isSelf?: boolean }[], ownerName = ""): Record<string, number> {
+  const fc: Record<string, number> = {};
+  const first = (n: unknown) => String(n || "").trim().split(/\s+/)[0].toLowerCase();
+  people.filter((p) => !p.isSelf).forEach((p) => {
+    const f = first(p.name);
+    if (f) fc[f] = (fc[f] || 0) + 1;
+  });
+  const me = people.find((p) => p.isSelf);
+  const f = first(me ? me.name : ownerName);
+  if (f) fc[f] = (fc[f] || 0) + 1;
+  return fc;
+}

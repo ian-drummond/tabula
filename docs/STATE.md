@@ -2,6 +2,12 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
 
 ## Where we are
+- **Built 2026-12-08, newest (owner, from his phone: the event "Ian: Latin 1 (Final Class)" "kept trying to tag in Browne… no obvious
+  way for me to remove it"):** the owner's own first name alone no longer tags another person with it (`NM.firstNameCounts`, tested);
+  a person or collection taken off an item is remembered and `autoTag` never re-adds it (it ran on every text save, which is why
+  the tag came back); holding (or right-clicking) a person, event or collection chip on an item opens Open / Remove from This …,
+  with Undo. Checked in demo mode on an emulated iPhone 13 (title "Chris: Latin 1" tags nobody; hold → sheet → Remove; autoTag with
+  the full name afterwards doesn't re-add). Not checked: Safari on a real phone. Ian Browne already on his event must be removed once.
 - **Built 2026-12-07, newest (owner: "shouldn't this new document also provide an interface to upload a doc? And does it also accept
   drag and drop?"):** + New document opens a New Document sheet (Link box, drop box with Choose a File…, where files are kept)
   instead of the bare link prompt. Files dropped anywhere on the open sheet become documents (page drops on Documents already did).
