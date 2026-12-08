@@ -169,8 +169,20 @@ function seed(): Record<string, Data[]> {
         .map(([d, hm, c, kb], k): Data => ({ id: "im-imp" + k, data: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72"><rect width="96" height="72" fill="${c}"/></svg>`),
           parent: "", src: "Shared from iPhone", name: "", desc: "", people: [], w: 96, h: 72, at: day(d) + "T20:00", created: now, place: "ask", imp: true, bytes: kb * 1000,
           ...(hm ? { taken: day(d) + "T" + hm + ":00" } : { png: true }) })))),
-    orgs: [{ id: "o1", name: "Gordon College", type: "College", created: now }], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }],
+    orgs: [{ id: "o1", name: "Gordon College", type: "College", created: now }], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }, { id: "morning", days: demoRatings(), skip: {}, weeks: {} }],
   };
+}
+
+/* Rate the day answers on most of the last 150 days (a rough patch five weeks ago, a good run lately), for the Year page's
+   "How It Went" tints. Yesterday and today are left unrated so Close the Day still has something to ask. */
+function demoRatings(): Record<string, Data> {
+  const out: Record<string, Data> = {}, W = ["good", "meh", "good", "great", "good", "meh", "good"];
+  for (let n = 150; n >= 2; n--) {
+    if (n % 9 === 4 || n % 13 === 0) continue;
+    const rate = n >= 33 && n <= 40 ? (n % 3 ? "rough" : "meh") : n <= 12 ? (n % 4 ? "great" : "good") : W[n % 7];
+    out[day(-n)] = { rate };
+  }
+  return out;
 }
 
 export function installDemo() {

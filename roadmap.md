@@ -23,8 +23,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 ## 2. Next product work (in order)
 0. Visual, next (if the owner wants it): the desktop chips, Inbox Review mode and person profile on the phone.
 0. Day reviews, next: the AI rewording reflection prompts in the owner's voice; on the live app, check Start the Day and Close
-   the Day with real data and the two notifications (`docs/product/plan-morning-review.md`). Maybe later: day ratings lightly
-   tinting the Year page's day squares.
+   the Day with real data and the two notifications (`docs/product/plan-morning-review.md`).
 1. Phase 0: the README's preview URL still names the old Vercel project (`tabula-git-…`); rename the Vercel project, then the URL.
 5. Server-side
    transcription if Safari dictation stays unreliable (needs a speech service and key: owner's call).

@@ -206,6 +206,22 @@ export function rituals(day: { done?: unknown; closed?: unknown } | undefined, h
 export const RATINGS = [["rough", "Rough"], ["meh", "Meh"], ["good", "Good"], ["great", "Great"]] as const;
 export const ratingLabel = (v: unknown) => (RATINGS.find(([k]) => k === v) || [, ""])[1] as string;
 
+/** Each rated day of a year, for the Year page's "How it went" tints (owner, 2026-12-08). The Day note's `rating` wins over the
+ *  morning record's `rate` (the same answer, kept in both places); anything not one of the four words is left out. */
+export function yearRatings(
+  year: string | number,
+  notes: { date?: string; rating?: unknown; dayNote?: unknown; deleted_at?: unknown }[],
+  days: Record<string, { rate?: unknown } | undefined>,
+): Map<string, string> {
+  const y = String(year) + "-", out = new Map<string, string>(), ok = (v: unknown) => !!ratingLabel(v);
+  for (const [d, m] of Object.entries(days || {})) if (d.startsWith(y) && m && ok(m.rate)) out.set(d, String(m.rate));
+  for (const n of notes || []) {
+    const d = String(n.date || "").slice(0, 10);
+    if (n.dayNote && !n.deleted_at && d.startsWith(y) && ok(n.rating)) out.set(d, String(n.rating));
+  }
+  return out;
+}
+
 /** Start the Day leads with yesterday when it wasn't closed (owner, 2026-12-07, after Akiflow): only when yesterday was used
  *  (started, an intention, or something still open from it or before) and not closed or skipped. */
 export function carryDue(y: { done?: unknown; closed?: unknown; intention?: string } | undefined, openBefore: number): boolean {

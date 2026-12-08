@@ -162,3 +162,14 @@ describe("yesterday not closed", () => {
     expect(howText({ rate: "great", howNote: "Fun" })).toBe("Rated Great.\n\nFun");
   });
 });
+
+import { yearRatings } from "./morning";
+describe("ratings on the Year page", () => {
+  it("collects each rated day of the year, the Day note first", () => {
+    const r = yearRatings(2026,
+      [{ date: "2026-03-02", dayNote: true, rating: "great" }, { date: "2026-03-03", dayNote: true, rating: "great", deleted_at: 1 },
+       { date: "2025-12-31", dayNote: true, rating: "good" }, { date: "2026-03-04", rating: "meh" }, { date: "2026-03-05", dayNote: true, rating: "bad" }],
+      { "2026-03-02": { rate: "rough" }, "2026-03-03": { rate: "meh" }, "2026-01-01": {}, "2025-06-01": { rate: "good" } });
+    expect([...r.entries()].sort()).toEqual([["2026-03-02", "great"], ["2026-03-03", "meh"]]);
+  });
+});
