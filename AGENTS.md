@@ -70,6 +70,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   `function` or `const` in `app.js` may reuse a moved name.
 - Clock times in titles (`normTime`, `normRange`, `cleanTitle`, `timeMin`, `fmtMin`, `TPAT`) and spotting the same task or event
   entered twice (`evKey`, `sameEv`, `dupGroups`) live in `src/eventTime.ts` (`window.tabulaTime`, `TM` in `app.js`).
+- An event's time box is a text input with `data-tpick` (and `autocomplete="off"`); `src/timePick.ts` gives it the tap-and-slide
+  picker and hands picks over as input and change events in the `normRange` form. A new place that edits an event's time uses
+  that attribute, never `type="time"` or its own picker.
 - Day strings and the basic helpers (`today`, `ymd`, `pd`, `addDays`, `weekStart`, `shortDate`, `longDate`, `rel`, `esc`, `uid`,
   `slug`, `hue`, `initials`) live in `src/basics.ts` (`window.tabulaBasics`, `BX` in `app.js`); new `src/` code imports them from there.
 - Rough dates (an item in a week, month, season or year: `datePrec`, `dateApprox`) are read, labelled and parsed only through
