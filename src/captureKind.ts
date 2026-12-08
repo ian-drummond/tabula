@@ -84,10 +84,17 @@ export const listCue = (t: string): string =>
  * no Jen). A day or month word after the name is not part of it. A name counts as known when someone's name starts with its first
  * word or one of their other names is the whole of it.
  */
-export function unknownNames(t: string, people: { name: string; akas?: string[] }[]): string[] {
+/**
+ * Names after "with"/"and" that nobody has. Only whole words count ("with VeraCross friends" is not "Vera"), and a word that is a
+ * sphere, organization or collection the owner already has (`known`, any case) is not a person.
+ */
+export function unknownNames(t: string, people: { name: string; akas?: string[] }[], known: string[] = []): string[] {
   const unknown: string[] = [];
-  for (const x of t.matchAll(/\b(?:w\/|with|and)\s+([A-Z][a-z]{2,}(?:\s[A-Z][a-z]+)?)/g)) {
+  const knownSet = new Set(known.map((k) => k.toLowerCase().trim()).filter(Boolean));
+  const isKnown = (w: string) => knownSet.has(w.toLowerCase()) || [...knownSet].some((k) => k.split(/\s+/)[0] === w.toLowerCase());
+  for (const x of t.matchAll(/\b(?:w\/|with|and)\s+([A-Z][a-z]{2,}(?:\s[A-Z][a-z]+)?)(?![A-Za-z])/g)) {
     const nm = x[1].replace(/\s(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Today|Tomorrow|Tonight|Noon|Next|This)[a-z]*$/, "");
+    if (isKnown(nm) || isKnown(nm.split(" ")[0])) continue;
     if (
       !people.some(
         (p) => p.name.toLowerCase().startsWith(nm.split(" ")[0].toLowerCase()) || (p.akas || []).some((a) => a.toLowerCase() === nm.toLowerCase()),

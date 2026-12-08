@@ -2,6 +2,12 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-08.
 
 ## Where we are
+- **Fixed 2026-12-08, newest (owner: "I just added an event called dinner with veracross friends… it processed, but I don't see
+  it"):** a quick add with Event picked went to the Inbox instead of straight in, because `unknownNames` read "with VeraCross" as
+  a new person "Vera" (it matched part of a word). Names now have to be whole words, and a sphere, organization or collection name
+  after "with" is not a person (`src/captureKind.ts`, tested). The "Saved to your Inbox" toast's Review button threw (`prop` was
+  undefined) and now opens the item; when a picked type waits only because of a new name, the toast says so. No code hides
+  Veracross items. Checked in demo mode: the same line is added at once as an event. His real one is still pending in the Inbox.
 - **Built 2026-12-08, newest (owner: event suggestions "aren't taking into account my dismissals… it keeps asking me about Jen's
   events… err on the side of only including my own events and still show them all but with a 'no' icon"):** calendar events the
   sweep finds are still all shown, but some are marked **won't add** (`src/calSkip.ts`, `CS` / `skipOf` in `app.js`), worked out

@@ -1622,7 +1622,8 @@ function smartParse(txt,preset,hint){
   if(period&&when.date)period=null;/* an exact day ("Friday this week") wins */
   let{kind,why}=CK.guessKind(t,{preset,cues,when,star,period});
   if(!preset){const L=learnedKind(t,kind);if(L){kind=L.kind;why=L.why}}
-  const unknown=CK.unknownNames(t,S.people);
+  /* a sphere, organization or collection named after "with" ("Dinner with Veracross friends") is not a new person */
+  const unknown=CK.unknownNames(t,S.people,[...SPHERES.map(s=>s.replace(/^[^A-Za-z0-9]+/,"")),...(S.orgs||[]).map(o=>o.name||""),...(S.colls||[]).map(c=>c.name||"")]);
   const colls=[];S.colls.forEach(c=>{if(new RegExp("\\b"+reEsc(c.name)+"\\b","i").test(t))colls.push(c.id)});
   TG.keywordTags(t,tagCat(),TG.ROOT_COLLS).forEach(id=>{const x=tagCat().byId.get(id);if(x&&x.legacy&&x.legacy.coll&&!colls.includes(id))colls.push(id)});
   /* the people named decide first: their tags (or, until tagged, their area), Personal only when nothing more specific */
@@ -1771,7 +1772,7 @@ async function captureToInbox(text,day,sphere,dictated,preset,files,hint){
   /* you picked the type yourself: no reading needed, so it is added at once (with Undo) unless it names someone new */
   if(!worthAi&&preset&&directOn()&&!newPpl){for(const pr of props)await acceptProp(pr.id,1,{auto:true});addedToast(props.map(pr=>pr.id));render();return}
   if(worthAi)toast("Reading it…",8000);
-  else toastGo("Saved to your Inbox for review.","Review",()=>{S.inboxFocus=prop.id;location.hash="#review"},12000);
+  else toastGo(preset&&newPpl?"Saved to your Inbox: it names someone new. Review to add it.":"Saved to your Inbox for review.","Review",()=>{S.inboxFocus=props[0].id;location.hash="#review"},12000);
   render();
   if(worthAi)await reviseCapture(c.id,"",{quiet:true,card:true});
 }
