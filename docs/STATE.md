@@ -1,7 +1,13 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-07.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-08.
 
 ## Where we are
+- **Built 2026-12-08, newest (owner: "Sure" to ratings tinting the Year page):** Year in days has a **How Full | How It Went**
+  switch in its header (kept per device, `bj_ydmode`). How It Went tints each day rated in Close the Day: Rough and Meh in two
+  greys, Good and Great in two light accent shades; unrated days stay plain and lighter. A key (Rough, Meh, Good, Great) and "N days
+  rated" sit under the grid, and a square's hover text ends with its rating. Ratings come from the Day note's `rating`, else the
+  morning record's `rate` (`MR.yearRatings`, tested). Demo mode now has ~120 rated days (a rough patch five weeks back). Checked in
+  demo mode at 1280×900 and on an emulated iPhone 13. Not checked: dark mode by eye, Safari.
 - **Built 2026-12-08, newest (owner, from his phone: the event "Ian: Latin 1 (Final Class)" "kept trying to tag in Browne… no obvious
   way for me to remove it"):** the owner's own first name alone no longer tags another person with it (`NM.firstNameCounts`, tested);
   a person or collection taken off an item is remembered and `autoTag` never re-adds it (it ran on every text save, which is why
@@ -156,7 +162,7 @@ The one living status file. Rewrite at the end of every session that changes cod
   day notes, last week's goals), the existing clean-up steps, then This week (events by day, up to three goals that show on Today's
   Day note all week, `meta/morning.weeks`) and Finish Planning. It is the third row in the sidebar box (Now on Sunday, "Not yet"
   later in a week it was skipped, a tick once done) and leads Today's strip on Sunday when neither day review is due. Checked in
-  demo mode at 1280×900 and on an emulated iPhone 13. Not built: ratings tinting the Year page.
+  demo mode at 1280×900 and on an emulated iPhone 13.
 - **Built 2026-12-07, newest (owner: "need the review out into the open. Actually, look up Akiflow that does this… other ideas
   from Akiflow and Capacities"; mockups `day-reviews/mockups.png` in project files; he okayed the sidebar box, the Today strip and a
   Day note):** Start the Day and Close the Day now live in a small box at the foot of the sidebar (a tick and the time once done,

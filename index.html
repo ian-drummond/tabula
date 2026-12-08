@@ -620,8 +620,15 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 .ydd.l2{background:color-mix(in srgb,var(--accent) 34%,var(--surface))}
 .ydd.l3{background:color-mix(in srgb,var(--accent) 60%,var(--surface))}
 .ydd.t{outline:1.5px solid var(--ink);outline-offset:1px}
-.ydk{display:flex;align-items:center;gap:var(--s1);margin-top:var(--s2)}
+.ydays.rate .ydd{background:var(--fill2)}
+.ydays .ydd.r-rough,.ydk .ydd.r-rough{background:color-mix(in srgb,var(--ink2) 55%,var(--surface))}
+.ydays .ydd.r-meh,.ydk .ydd.r-meh{background:color-mix(in srgb,var(--ink3) 50%,var(--surface))}
+.ydays .ydd.r-good,.ydk .ydd.r-good{background:color-mix(in srgb,var(--accent) 26%,var(--surface))}
+.ydays .ydd.r-great,.ydk .ydd.r-great{background:color-mix(in srgb,var(--accent) 60%,var(--surface))}
+.ydk{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1);margin-top:var(--s2)}
+@media(max-width:700px){.ydhd{flex-wrap:wrap}.ydhd .seg{width:100%;margin-top:var(--s2)}.ydhd .seg button{flex:1}}
 .ydk .ydd{width:10px;height:10px;cursor:default}
+.ydk .ydd+span{margin-right:var(--s2)}
 .ydays,.ydk{max-width:760px}
 .row>a>button{white-space:nowrap}
 @media(max-width:700px){.ydh{display:none}.msum.mgridon .msb{display:none}.mcday h2 .mq{display:none}.mcal{gap:3px}.mcd{aspect-ratio:1;padding:2px var(--s1)}.mct{display:none}.mcw{font-size:var(--t-micro)}.ydays{gap:1px;grid-template-columns:2.2em repeat(31,minmax(0,1fr))}.phs img{width:56px;height:56px}}

@@ -151,7 +151,8 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   on a desktop the main event's short title in grey. No sphere or kind colours and no counts in a cell: the owner found colours
   overpowering. Today is the accent badge on its number, the chosen day an accent outline; choosing a day shows a panel under the grid
   (its date, photos, items by kind). The **Year** page leads with **Year in days**: one square per day, the accent in three light
-  shades (plus empty grey), a square opens that day in Month. On a person's timeline a strip of their photos sits under each week and
+  shades (plus empty grey), a square opens that day in Month. A How Full | How It Went switch in its header shows instead how each
+  day was rated in Close the Day: two greys for Rough and Meh, two light accent shades for Good and Great, unrated days plain. On a person's timeline a strip of their photos sits under each week and
   month heading. Photos belong to the day they were taken, else their item's day, else the day they were added.
 - **Today's day bar carries two small buttons, Review (with a count) and View.** Each opens its panel under the bar; both
   start closed so nothing sits above the content. Review Today is also in the More menu.

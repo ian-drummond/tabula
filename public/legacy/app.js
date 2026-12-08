@@ -2254,16 +2254,21 @@ function monthDayPanel(e){
   const gs=[["Events",evs],["Tasks",rest.filter(i=>i.kind==="task")],["Notes",rest.filter(i=>i.kind==="note")],["Other",rest.filter(i=>i.kind!=="task"&&i.kind!=="note")]].filter(x=>x[1].length);
   return`<div class="panel mcday"><h2><a href="#day:${e.day}" title="Open this day's log">${esc(longDate(e.day))}</a><span class="sp"></span><span class="mq">＋ ${["task","event","note"].map(k=>`<button class="lnk" data-act="mq" data-d="${e.day}" data-k="${k}">${k}</button>`).join(" ")}</span></h2>${e.photos.length?photoStrip(e.photos):""}${gs.length?gs.map(([l,a])=>`<div class="mgs"><div class="mgl">${l} <span class="c">${a.length}</span></div>${a.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")}</div>`).join(""):`<p class="mute">Nothing logged on this day.</p>`}</div>`}
 function photoStrip(ms,cls){const N=10;return`<div class="phs${cls?" "+cls:""}">${ms.slice(0,N).map(p=>`<img src="${esc(imgSrc(p))}" alt="${esc(p.desc||"")}" title="${esc(p.desc||"")}" loading="lazy" draggable="false" data-act="imgview" data-iid="${esc(p.id)}">`).join("")}${ms.length>N?`<button class="lnk" data-act="imgview" data-iid="${esc(ms[N].id)}">${ms.length-N} more</button>`:""}</div>`}
+/* Year in days shows how full each day was, or how it went (owner, 2026-12-08): each day rated in Close the Day gets a soft tint,
+   greys for Rough and Meh, the accent in two light shades for Good and Great; unrated days stay plain. Kept per device. */
+const ydMode=()=>{try{return localStorage.getItem("bj_ydmode")==="rate"?"rate":"busy"}catch(_){return"busy"}};
 function yearDays(y){
-  const D=dayInfo(y+"-01-01",y+"-12-31"),td=today();
-  let h=`<div class="ydays"><span></span>${Array.from({length:31},(_,i)=>`<span class="ydn">${i===0||(i+1)%5===0?i+1:""}</span>`).join("")}`;
+  const D=dayInfo(y+"-01-01",y+"-12-31"),td=today(),rm=ydMode()==="rate",R=rm?MR.yearRatings(y,S.items,(S.morning&&S.morning.days)||{}):null;
+  let h=`<div class="ydays${rm?" rate":""}"><span></span>${Array.from({length:31},(_,i)=>`<span class="ydn">${i===0||(i+1)%5===0?i+1:""}</span>`).join("")}`;
   for(let m=1;m<=12;m++){const ym=y+"-"+String(m).padStart(2,"0"),nd=new Date(+y,m,0).getDate();
     h+=`<a class="ydm" href="#month:${ym}">${MON[m-1]}</a>`;
     for(let d=1;d<=31;d++){if(d>nd){h+=`<span></span>`;continue}
-      const k=ym+"-"+String(d).padStart(2,"0"),e=D.get(k),lab=dayLab(e,shortDate(k));
-      h+=`<span class="ydd l${e.level}${k===td?" t":""}" role="button" tabindex="0" data-act="ydgo" data-d="${k}" title="${esc(lab)}" aria-label="${esc(lab)}"></span>`}}
-  h+=`</div><div class="ydk mute dsm"><span>Quiet</span><i class="ydd l1"></i><i class="ydd l2"></i><i class="ydd l3"></i><span>Full</span></div>`;
-  return`<div class="panel"><h2>Year in days<span class="sp"></span><span class="mute dsm ydh">Click a day to open it</span></h2>${h}</div>`}
+      const k=ym+"-"+String(d).padStart(2,"0"),e=D.get(k),r=rm?R.get(k)||"":"",lab=dayLab(e,shortDate(k))+(r?" · "+MR.ratingLabel(r):"");
+      h+=`<span class="ydd ${rm?(r?"r-"+r:""):"l"+e.level}${k===td?" t":""}" role="button" tabindex="0" data-act="ydgo" data-d="${k}" title="${esc(lab)}" aria-label="${esc(lab)}"></span>`}}
+  h+=`</div>`+(rm?`<div class="ydk mute dsm">${MR.RATINGS.map(([v,l])=>`<i class="ydd r-${v}"></i><span>${l}</span>`).join("")}<span class="sp"></span><span>${R.size?R.size+" day"+(R.size===1?"":"s")+" rated":"No days rated yet: rate one in Close the Day"}</span></div>`
+    :`<div class="ydk mute dsm"><span>Quiet</span><i class="ydd l1"></i><i class="ydd l2"></i><i class="ydd l3"></i><span>Full</span></div>`);
+  const seg=`<div class="seg" role="radiogroup" aria-label="Year in days shows">${[["busy","How Full"],["rate","How It Went"]].map(([v,l])=>`<button data-act="ydmode" data-v="${v}" role="radio" aria-checked="${ydMode()===v}" class="${ydMode()===v?"on":""}">${l}</button>`).join("")}</div>`;
+  return`<div class="panel"><h2 class="ydhd">Year in days<span class="sp"></span><span class="mute dsm ydh">Click a day to open it</span>${seg}</h2>${h}</div>`}
 /* a person's photos with their days, for the strips under the week and month headings on their timeline: photos they are
    tagged in, and photos attached to items linked to them */
 function personDayPhotos(pid){
@@ -6024,6 +6029,7 @@ document.addEventListener("click",async e=>{
     case"donemode":PREF.set("bj_done",el.dataset.v||"keep");paintContent();paintTop();break;
     case"mday":S.mopen[el.dataset.d]=!S.mopen[el.dataset.d];paintContent();break;
     case"mlay":try{localStorage.setItem("bj_mlay",el.dataset.v)}catch(_){}paintContent();break;
+    case"ydmode":try{localStorage.setItem("bj_ydmode",el.dataset.v)}catch(_){}paintContent();break;
     case"mcsel":{const d=el.dataset.d;S.mSel=S.mSel||{};S.mSel[d.slice(0,7)]=d;paintContent();break}
     case"ydgo":{const d=el.dataset.d;S.mSel=S.mSel||{};S.mSel[d.slice(0,7)]=d;try{localStorage.setItem("bj_mlay","grid")}catch(_){}location.hash="#month:"+d.slice(0,7);break}
     case"mall":S.mallOpen=!S.mallOpen;S.mopen={};paintContent();break;
