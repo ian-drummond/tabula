@@ -2,6 +2,12 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-08.
 
 ## Where we are
+- **Fixed 2026-12-08, newest (owner: "the 'reflect' says 3 but they just keep going"):** Reflect used to refill from every own
+  event of the last week with nothing written, so "3" never ran out. Now each day Start the Day and Close the Day each pick up to
+  3 prompts once (`MR.dayPrompts`, kept in `meta/morning` `days[d].ref`/`refE`, saved only after meta/morning has loaded); Save,
+  Not Now and Don't Ask Again lower the count and it ends. The Inbox shows the first 2 of the morning's picks. Events with no
+  Whose set now use the app's guess (`whoseOf`), so someone else's events aren't asked about. Checked in demo mode at 1280×900
+  (7 events: Reflect 3 → 2 → 1 → gone). Not checked: on Ian's real data.
 - **Built 2026-12-08, newest (owner: "give relative date quick picks when moving dates… drop down from the button, don't open a
   whole modal"):** Pick a Day… now drops a menu from its button (review capsules, selection bar) or from where the row menu, hold
   sheet or swipe was opened: Today, Tomorrow, the day after by name, This Weekend (when later), Next Week (Sunday), In 2 Weeks,
