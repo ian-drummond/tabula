@@ -15,6 +15,19 @@ The one living status file. Rewrite at the end of every session that changes cod
   emulated iPhone 13 (Sam's calendar, a declined invite and a club calendar dismissed 3 times all marked; flip; Confirm All). Not
   checked on Ian's real calendars: whether Jen's calendar is matched to Jen's person record (`calOwner`, by name) decides the
   default; if not, it is learned after 3 dismissals.
+- **Fixed 2026-12-08, newest (owner: "the 'reflect' says 3 but they just keep going"):** Reflect used to refill from every own
+  event of the last week with nothing written, so "3" never ran out. Now each day Start the Day and Close the Day each pick up to
+  3 prompts once (`MR.dayPrompts`, kept in `meta/morning` `days[d].ref`/`refE`, saved only after meta/morning has loaded); Save,
+  Not Now and Don't Ask Again lower the count and it ends. The Inbox shows the first 2 of the morning's picks. Events with no
+  Whose set now use the app's guess (`whoseOf`), so someone else's events aren't asked about. Checked in demo mode at 1280×900
+  (7 events: Reflect 3 → 2 → 1 → gone). Not checked: on Ian's real data.
+- **Built 2026-12-08, newest (owner: "give relative date quick picks when moving dates… drop down from the button, don't open a
+  whole modal"):** Pick a Day… now drops a menu from its button (review capsules, selection bar) or from where the row menu, hold
+  sheet or swipe was opened: Today, Tomorrow, the day after by name, This Weekend (when later), Next Week (Sunday), In 2 Weeks,
+  Next Month (the 1st), each with its date in grey, then Pick a Date (`DT.quickDays`, tested in `src/quickDays.test.ts`). The old
+  Move sheet is only a fallback. The missed-close card now reads "Yesterday (Monday) wasn't closed", "From yesterday (Monday)",
+  "Rate yesterday (Monday)", "Close yesterday (Monday)" (`relDayName`). Checked in demo mode at 1300×900 and on an emulated
+  iPhone 13 (menu opens, a pick moves the task). Not checked: Safari.
 - **Built 2026-12-08, newest (owner: "just in principle anything can be attached to anything… the concept of connected items…
   add new linked or connected items"; "the nature of the link"; he picked **Key** over About):** every link, to a person or to
   another item, is **Key** or **Mentioned** (`src/about.ts`: `pairCall`, `setPair`, `BIG`, `WORD`; `iLinkKind`, `setLinkKind` in
