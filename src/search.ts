@@ -44,6 +44,7 @@ export const PAGES: PageEntry[] = [
   { id: "data", label: "Data & Export", hash: "#data", alt: "backup" },
   { id: "settings", label: "Settings: Appearance", act: "theme", alt: "theme settings" },
   { id: "capture", label: "Settings: Capture", act: "capset" },
+  { id: "glossary", label: "Settings: Glossary", act: "glossset" },
   { id: "assistant", label: "Settings: Assistant", act: "asstset" },
 ];
 

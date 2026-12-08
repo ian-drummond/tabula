@@ -21,6 +21,7 @@ import { builtins, cleanSpec, lensOfRecord, type Lens, type PageKind } from "./l
 import { DONE_KEY, DONE_MODES, doneModeOf } from "./doneTasks";
 import { setPref } from "./prefs";
 import { fromLocalInput, remindLabel } from "./reminders";
+import { cleanEntry, newId, KINDS as GLOSS_KINDS, type GlossEntry } from "./glossary";
 import { roleOf, fromRole, spanText, placeOf, householdOf, ROLES, END_WHY, parseOD, type Tie } from "./ties";
 import { keyDatesOf, upcoming, isKeyOD, mergeOD } from "./keyDates";
 import { ownerMark } from "./sourceNotes";
@@ -651,6 +652,37 @@ export const COMMANDS: Command[] = [
     input: { type: "object", properties: { id: str("Proposal id (from list_inbox)."), add: { type: "boolean", description: "true: add it; false: won't add." } }, required: ["id", "add"] },
     touches: (a) => [["props", a.id]],
     async run(a, app) { const p = app.S.props.find((x: any) => x.id === a.id); if (!p) throw new Error("No proposal " + a.id); await app.setPropKeep(p, !!a.add); return { summary: (a.add ? "Will add " : "Won't add ") + label(p.item || {}) }; },
+  },
+  {
+    id: "list_glossary", title: "List the glossary", kind: "read",
+    description: "The owner's glossary: words processing should know and spell their way (a company, places, names with unusual spellings), what each is, and the ways dictation or typing gets them wrong.",
+    input: { type: "object", properties: {} },
+    async run(_a, app) { const L: GlossEntry[] = app.S.gloss || []; return { summary: L.length + " words", data: { words: L.map((e) => ({ id: e.id, term: e.term, kind: e.kind, heard_as: e.heard, note: e.note })) } }; },
+  },
+  {
+    id: "add_glossary_word", title: "Add a word to the glossary", kind: "change",
+    description: "Add a word to the owner's glossary, or change one with the same spelling: how it is spelled, what it is, the wrong spellings dictation or typing produce (changed to this spelling when captured), and a note. An organization or place in the glossary is never taken for a new person.",
+    input: { type: "object", properties: {
+      term: str("How it is spelled, e.g. Veracross."), kind: str("What it is.", { enum: GLOSS_KINDS.map(([k]) => k) }),
+      heard_as: { type: "array", items: { type: "string" }, description: "Wrong spellings, e.g. Vera Cross." }, note: str("A short note, e.g. a restaurant in Beverly.") }, required: ["term"] },
+    async run(a, app) {
+      const L: GlossEntry[] = app.S.gloss || [], had = L.find((e) => e.term.toLowerCase() === String(a.term || "").trim().toLowerCase());
+      const e = cleanEntry(had ? had.id : newId(), { term: a.term, kind: a.kind || had?.kind || "word", heard: [...(had?.heard || []), ...(Array.isArray(a.heard_as) ? a.heard_as : [])], note: a.note ?? had?.note });
+      if (!e) throw new Error("Give the word's spelling");
+      await app.glossPut(e);
+      return { summary: (had ? "Updated " : "Added ") + e.term + " in the glossary" };
+    },
+  },
+  {
+    id: "remove_glossary_word", title: "Remove a word from the glossary", kind: "change",
+    description: "Remove a word from the owner's glossary by its spelling or id.",
+    input: { type: "object", properties: { term: str("The word's spelling or id.") }, required: ["term"] },
+    async run(a, app) {
+      const k = String(a.term || "").trim().toLowerCase(), L: GlossEntry[] = app.S.gloss || [], e = L.find((x) => x.id === a.term || x.term.toLowerCase() === k);
+      if (!e) throw new Error("No glossary word " + a.term);
+      await app.glossDel(e.id);
+      return { summary: "Removed " + e.term + " from the glossary" };
+    },
   },
   {
     id: "format_note", title: "Format and light edit", kind: "change", description: "Tidy an item's details: short paragraphs, lists, light grammar and spelling fixes. Uses AI.",

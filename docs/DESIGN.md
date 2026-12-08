@@ -348,6 +348,14 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 - **Titles** (2026-12-05): every task, event and note made from a capture has a short descriptive title (2 to 8 words, at most 60 characters) and its full wording in the body; a long note on several topics is titled "Note about A, B and C". The sweep **Titles that hold the whole text** offers the same for older items.
 - "Journal" exists only as a collection. Never call a capture, entry, note or source a journal in the interface.
 
+- **Anything processed that goes to the Inbox says so** (owner, 2026-12-08). The From your note card's subtitle ends "N things wait in
+  your Inbox until you add or skip them" while something waits, and closing the card any way (Done, the scrim, a drag) toasts "N things
+  are waiting in your Inbox" with Review. A quick capture whose reading found nothing new, or failed, toasts "Saved to your Inbox for
+  review". Only the silent background re-read doesn't (the Inbox count shows what it found).
+- **Glossary** (Settings › Glossary…, a sheet): the owner's own words as rows (spelling, then kind · also heard as · note in grey; a tap
+  edits), a Find a word field and Add a Word…, then **Known from your data** folded (people, organizations, spheres, tags; a tap adds one
+  to his words). Editing a word is a small sheet with Spelling, What it is, Also heard or typed as, Note, and Cancel / Save (Remove for
+  an existing word, with Undo).
 - **When everything was added without asking** (auto-confirm), the From your note card has nothing to ask, so an **Added N items**
   sheet lists what was made (kind and day under each title; a tap opens it). Done is the one primary button; Undo All is a text link.
 

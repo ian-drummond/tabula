@@ -25,6 +25,8 @@ const DT=window.tabulaDates;
 const TT=window.tabulaTitles;
 /* the local reading of a capture: task, event or note and why (src/captureKind.ts), used by smartParse */
 const CK=window.tabulaKind;
+/* the glossary: the owner's own spellings (src/glossary.ts, tested); S.gloss holds them, loaded from meta/glossary */
+const GL=window.tabulaGloss;
 const TL=window.tabulaLessons;
 const TS=window.tabulaSensitive;
 /* the Timeline layout (src/timeline.ts): coming up, a Today line, then the past by year and month */
@@ -136,7 +138,7 @@ function subscribe(){
       if(c==="people")S.people.filter(x=>x._fix).forEach(x=>{delete x._fix;save("people",x)});
       if(c==="tags"||c==="colls")rehydrateItems();
       got.add(c);
-      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>googleReturn()).then(()=>{render();launchCapture();fixSpheresOnce();bgEnrich();bgMine();bgFit();pullForwarded();setTimeout(()=>placePhotos(),1500)}).catch(()=>{})}
+      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadGloss()).then(()=>googleReturn()).then(()=>{render();launchCapture();fixSpheresOnce();bgEnrich();bgMine();bgFit();pullForwarded();setTimeout(()=>placePhotos(),1500)}).catch(()=>{})}
       bgRender();
     },err=>{S.loadErr="Database error: "+(err.code||err.message);render()});
   });
@@ -1617,7 +1619,8 @@ const MNL3=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","d
 const WH=window.tabulaWhen,{parseWhen}=WH;
 /* hint: a one-tap date chip under a quick-add box ("today", "tomorrow", "week", "next", "someday"); it wins over the words */
 function smartParse(txt,preset,hint){
-  let t=txt.trim();
+  /* the owner's spellings first ("VeraCross" → "Veracross", "Double Bull" → "Double Bowl"; src/glossary.ts) */
+  let t=GL.respell(txt.trim(),S.gloss||[]).text;
   /* how long it takes ("30m", "1h30", "half an hour") and a week or month to do it in ("this week", "eom"), read first and taken
      out of the title, so they can't be mistaken for a time of day (src/dates.ts) */
   const dur=DT.parseDuration(t);if(dur&&dur.clean)t=dur.clean;
@@ -1630,8 +1633,8 @@ function smartParse(txt,preset,hint){
   if(period&&when.date)period=null;/* an exact day ("Friday this week") wins */
   let{kind,why}=CK.guessKind(t,{preset,cues,when,star,period});
   if(!preset){const L=learnedKind(t,kind);if(L){kind=L.kind;why=L.why}}
-  /* a sphere, organization or collection named after "with" ("Dinner with Veracross friends") is not a new person */
-  const unknown=CK.unknownNames(t,S.people,[...SPHERES.map(s=>s.replace(/^[^A-Za-z0-9]+/,"")),...(S.orgs||[]).map(o=>o.name||""),...(S.colls||[]).map(c=>c.name||"")]);
+  /* a sphere, organization, collection or glossary word named after "with" ("Dinner with Veracross friends") is not a new person */
+  const unknown=CK.unknownNames(t,S.people,[...SPHERES.map(s=>s.replace(/^[^A-Za-z0-9]+/,"")),...(S.orgs||[]).map(o=>o.name||""),...(S.colls||[]).map(c=>c.name||""),...GL.notPeople(S.gloss||[])]);
   const colls=[];S.colls.forEach(c=>{if(new RegExp("\\b"+reEsc(c.name)+"\\b","i").test(t))colls.push(c.id)});
   TG.keywordTags(t,tagCat(),TG.ROOT_COLLS).forEach(id=>{const x=tagCat().byId.get(id);if(x&&x.legacy&&x.legacy.coll&&!colls.includes(id))colls.push(id)});
   /* the people named decide first: their tags (or, until tagged, their area), Personal only when nothing more specific */
@@ -1756,6 +1759,8 @@ function eventRefFor(text){
   return best?{event:best.e}:{phrase:phrase.replace(/\s+(on|at|next|this|last)\s+.*$/i,"").trim()||phrase}}
 async function captureToInbox(text,day,sphere,dictated,preset,files,hint){
   const raw0=text;if(capFmtOn()&&S.sample){toast("Formatting and saving…",4000);text=await formatLight(text)}
+  /* the owner's spellings (src/glossary.ts): the AI then reads "Veracross", not "VeraCross"; the exact words stay on the capture */
+  text=GL.respell(text,S.gloss||[]).text;
   const c=await saveCapture(raw0,{type:"quick",src:{name:"Quick add",loc:dictated?"dictated":"typed"},day});if(c&&(files&&files.length||text!==raw0)){if(files&&files.length)c.files=files;if(text!==raw0)c.formatted=text;await save("caps",c)}
   /* a list ("Two tasks:\n- Send the photos to Lisa\n- Send the photos to the band") is one item per line, not one item with the
      list in its body (owner, 2026-12-06; src/titles.ts listItems). A note keeps its list. */
@@ -1822,7 +1827,9 @@ async function reviseCapture(capId,fix,o){
   const day=cap.day||today(),lo=addDays(day,-400),hi=addDays(day,400),evs=V().filter(i=>i.kind==="event"&&!i.archivedAt&&i.date>=lo&&i.date<=hi).sort((a,b)=>Math.abs(pd(a.date)-pd(day))-Math.abs(pd(b.date)-pd(day))).slice(0,150);
   let res=null,err=null;
   const asDoc=!!(note0&&note0.kind==="document");
-  try{res=await engineRun({type:jr?"journal":"quick",text,day,events:evs,split:jr,what:asDoc?"a document the owner saved (a CV or profile, a report, letters, family history, an old email thread)":jr?"a spoken or typed journal entry":"a quick entry typed or dictated into a planner",entities:true})}catch(e){res=null;err=e}
+  /* a quick line: the app's own reading goes with it, so a dinner with friends stays an event unless the words say otherwise */
+  const hint=!jr&&!fix&&old.length&&old.every(p=>p.item.kind==="event")?"The app's quick reading of this entry (follow it unless the text clearly says otherwise): "+old.map(p=>p.item.kind+' "'+p.item.text+'"'+(p.reason?" ("+p.reason.replace(/^I read this as [^.]*because /,"because ").replace(/\.$/,"")+")":"")).join("; ")+".":"";
+  try{res=await engineRun({type:jr?"journal":"quick",text,day,events:evs,split:jr,hint,what:asDoc?"a document the owner saved (a CV or profile, a report, letters, family history, an old email thread)":jr?"a spoken or typed journal entry":"a quick entry typed or dictated into a planner",entities:true})}catch(e){res=null;err=e}
   S.capBusy=null;
   /* read at this version of processing: the background re-read skips it until its text changes or processing learns more */
   if(res&&!fix&&note0){note0.proc=PX.stamp(note0);await saveItem(note0)}
@@ -1831,7 +1838,10 @@ async function reviseCapture(capId,fix,o){
   if(!res&&!fix){const was=capProc(cap).status;if(was!=="ok"){setProc(cap,"failed",aiWhy(err));await save("caps",cap)}
     if(o.again){toast("Processing didn't work ("+aiWhy(err)+"). Nothing was changed; try again in a moment.",7000);render();return}}
   /* read fine but found nothing: processed, and whatever is still waiting from an earlier reading is kept */
-  if(empty&&!fix){setProc(cap,"ok");cap.result=cap.result||{n:0,auto:0,dup:0};await save("caps",cap);if(o.again)toast("Processed. Nothing new to pull out of it.",5000);render();return}
+  /* the quick reading made when it was captured still waits: say so (owner, 2026-12-08: it "should always say that") */
+  const stillWaits=()=>{if(o.card&&!fix&&old.length)toastGo((old.length===1?"Saved to your Inbox for review":old.length+" items saved to your Inbox for review")+".","Review",()=>{S.inboxTab="New";S.inboxFocus=old[0].id;location.hash="#review";render()},12000)};
+  if(empty&&!fix){setProc(cap,"ok");cap.result=cap.result||{n:0,auto:0,dup:0};await save("caps",cap);if(o.again)toast("Processed. Nothing new to pull out of it.",5000);else stillWaits();render();return}
+  if(!res&&o.card&&!fix&&old.length){stillWaits();render();return}
   if(!res||(empty&&fix)){if(!o.quiet||fix)toast(jr?"I couldn't re-read that. Nothing was changed.":"I couldn't re-read that. Your first reading is still in the Inbox.",5000);render();if(o.inCard)paintCapCard();return}
   if(!o.card||fix)setProc(cap,"ok");
   /* a long note still titled with its first words gets the AI's title, as a first processing would have given it */
@@ -5642,12 +5652,13 @@ function navHtml(page){
       h+=sbViews().map(vrow).join("")+picked.map(id=>row(sbc.byId.get(id),0)+(sbc.children.get(id)||[]).map(k=>{const t=sbc.byId.get(k);return t&&!t.archived&&!picked.includes(k)?row(t,1):""}).join("")).join("");
       if(!S.views.length&&!picked.length)h+=`<p class="sbhint">${DRAGOK?"Drag anything here to pin it, or use ":"Use "}Pin to Sidebar in a … menu. + saves a search.</p>`}}
   if(page){const nb=(act,l)=>`<button class="navb" data-act="${act}">${l}</button>`;
-    return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("planset","Planning…")+nb("notifset","Notifications…")+nb("swipeset","Swipe Actions…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
+    return h+gh("settings","Settings")+nb("theme","Appearance…")+nb("capset","Capture…")+nb("glossset","Glossary…")+nb("planset","Planning…")+nb("notifset","Notifications…")+nb("swipeset","Swipe Actions…")+nb("asstset","Assistant…")+(window.tabulaAccount?nb("account","Account…"):"")
       +lk("#data","","Data &amp; export")+lk("#archived","","Archived",archCount())+lk("#report","","Task report")+`</div>`}
   h+=`</div><div class="sfoot">${ritualBox()}<button class="sfb" data-act="smenu" aria-label="Settings" aria-expanded="${!!S.smenuOpen}">${ic("gear")}<span>Settings</span></button><div id="smenu" class="menu${S.smenuOpen?" open":""}" role="menu">
     <a href="#me" role="menuitem">Me${(()=>{const me=S.people.find(p=>p.isSelf);return me?` <span class="n">${esc(dispName(me))}</span>`:""})()}</a><hr>
     <button data-act="theme" role="menuitem">Appearance…</button>
     <button data-act="capset" role="menuitem">Capture…</button>
+    <button data-act="glossset" role="menuitem">Glossary…</button>
     <button data-act="planset" role="menuitem">Planning…</button>
     <button data-act="notifset" role="menuitem">Notifications…</button>
     <button data-act="swipeset" role="menuitem">Swipe Actions…</button>
@@ -6310,6 +6321,7 @@ document.addEventListener("click",async e=>{
         return L.length?`<p class="mute dsm" style="margin-bottom:var(--s1)">What it has learned:</p><ul class="mute dsm" style="margin-top:0">${L.map(([k,v])=>`<li>${esc(engKeyLabel(k))}: ${v.th>=1?"always asks":"added when at least "+Math.round(v.th*100)+"% sure"} (${v.ok} confirmed as is, ${v.edit+v.no+v.undo} changed, dismissed or undone)</li>`).join("")}</ul><p><button class="lnk" id="cs_r">Start Learning Again</button></p>`:""})()}
       ${(()=>{const n=journalLoose().length;return n?`<p class="row" style="gap:var(--s2)"><span class="mute dsm" style="flex:1">${n} older long ${n===1?"capture is":"captures are"} not in the Journal collection yet.</span><button id="cs_j">Add ${n===1?"It":"Them"}</button></p>`:""})()}<div class="row"><span class="sp"></span><button class="pri" id="cs_ok">Done</button></div>`);g("cs_f").onchange=()=>{S.maint.capFmt=g("cs_f").checked;saveMaint()};g("cs_e").onchange=()=>{S.maint.capEnter=g("cs_e").checked;saveMaint()};
       g("cs_d").onchange=()=>{S.maint.directAdd=g("cs_d").value;saveMaint()};g("cs_r2").onchange=()=>{S.maint.capReview=g("cs_r2").value;saveMaint()};if(g("cs_r"))g("cs_r").onclick=async()=>{S.trust.learn={};await saveTrust();closeModal();toast("It will start learning again from what you do.")};if(g("cs_j"))g("cs_j").onclick=async()=>{const L=journalLoose(),jc=await ensureEntity("colls","Journal");for(const it of L){it.colls=[...(it.colls||[]),jc];await saveItem(it)}closeModal();toastUndo("Added "+L.length+" to Journal.",async()=>{for(const it of L){it.colls=(it.colls||[]).filter(x=>x!==jc);await saveItem(it)}})};g("cs_ok").onclick=closeModal;break}
+    case"glossset":openGlossary();break;
     case"resync":resyncFromNote(el.dataset.id||id);break;
     case"procnote":processNote(el.dataset.id||id);break;
     case"mefromdoc":{const me=S.people.find(p=>p.isSelf);if(me)findMore("person",me.id,{doc:el.dataset.id||id});break}
@@ -6524,7 +6536,12 @@ document.addEventListener("click",async e=>{
 /* ---------- modal ---------- */
 function closeDrawer(){const sd=document.getElementById("side");if(sd)sd.classList.remove("open");const sm=document.getElementById("smenu");if(sm)sm.classList.remove("open");S.smenuOpen=false}
 function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.onclick=null;b.onchange=null;b.onkeydown=null;b.classList.remove("capbox","askbox","ccbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
-function closeModal(){if(!document.getElementById("modal").classList.contains("on")&&S.panel){closePanel();return}if(S.capUi&&S.capUi.rec&&S.dict){try{S.dict.stop()}catch(_){}}if(S.capDraft){const d=S.capDraft;S.capDraft=null;const t=g("cap_t");if(t)d.text=t.value;if(String(d.text||"").trim())draftSave(d)}document.getElementById("modal").classList.remove("on");if(S.pvCancel){const f=S.pvCancel;S.pvCancel=null;f()}}
+function closeModal(){if(!document.getElementById("modal").classList.contains("on")&&S.panel){closePanel();return}if(S.capUi&&S.capUi.rec&&S.dict){try{S.dict.stop()}catch(_){}}if(S.capDraft){const d=S.capDraft;S.capDraft=null;const t=g("cap_t");if(t)d.text=t.value;if(String(d.text||"").trim())draftSave(d)}/* the From your note card, however it is closed (Done, the scrim, Escape, a drag down), says what still waits in the Inbox (owner,
+     2026-12-08: "if something that's processed goes to the inbox it should always say that") */
+  const mb=document.getElementById("mbox"),wasOn=document.getElementById("modal").classList.contains("on"),ccap=wasOn&&mb&&mb.classList.contains("ccbox")&&S.capCard&&(S.caps||[]).find(k=>k.id===S.capCard.id);
+  document.getElementById("modal").classList.remove("on");if(S.pvCancel){const f=S.pvCancel;S.pvCancel=null;f()}
+  const quiet=S.ccQuiet;S.ccQuiet=false;
+  if(ccap&&!quiet){const n=capPending(ccap);if(n)toastGo((n===1?"1 thing is":n+" things are")+" waiting in your Inbox.","Review",()=>{S.inboxTab="New";S.inboxFocus=(capProps(ccap.id).find(p=>p.status==="pending")||{}).id||S.inboxFocus;location.hash="#review";render()},10000)}}
 document.getElementById("modal").addEventListener("mousedown",e=>{if(e.target.id==="modal")closeModal()});
 function sphereOpts(sel){return SPHERES.map(s=>`<option ${s===sel?"selected":""}>${esc(s)}</option>`).join("")}
 function multiSel(arr,sel,id){return`<select multiple id="${id}" size="4" style="min-width:200px">${arr.map(x=>`<option value="${esc(x.id)}" ${(sel||[]).includes(x.id)?"selected":""}>${esc(x.name)}</option>`).join("")}</select>`}
@@ -6981,7 +6998,7 @@ Kinds: other_name = another name the text uses for a known person; preferred_nam
 ${updAsk}
 Open tasks (id|due|title):\n${updTaskList(texts)||"(none)"}
 Known relationships: ${JSON.stringify(tiesAll().slice(0,150).map(t=>tnm(t.a)+" → "+tnm(t.b)+": "+t.type+(t.endWhy?" ("+t.endWhy+")":"")))}
-Known people (id|name):\n${people}\nKnown organizations: ${JSON.stringify(S.orgs.map(o=>o.name))}\nKnown collections: ${JSON.stringify(S.colls.map(c=>c.name))}\n\n${texts}`,{modelTier:"default"})}catch(e){return 0}
+Known people (id|name):\n${people}\nKnown organizations: ${JSON.stringify(S.orgs.map(o=>o.name))}\nKnown collections: ${JSON.stringify(S.colls.map(c=>c.name))}${GL.promptText(S.gloss||[])?"\n"+GL.promptText(S.gloss||[]):""}\n\n${texts}`,{modelTier:"default"})}catch(e){return 0}
   let n=0;const seen=new Set((m.mined||[]).map(x=>x.sig)),bySrc=new Map(src.map(x=>[x.type+":"+x.id,x]));
   for(const x of(out&&out.suggestions)||[]){const sc=bySrc.get(x.source);if(!sc)continue;const kind=x.kind,v=String(x.value||x.org||"").trim(),low=v.toLowerCase();
     if(!["other_name","preferred_name","place","person_organization","new_person","new_organization","tag_person","collection",...REL_MINED].includes(kind))continue;
@@ -6990,6 +7007,7 @@ Known people (id|name):\n${people}\nKnown organizations: ${JSON.stringify(S.orgs
     if(kind==="relationship"&&!mineTie({person:p.id,other:x.other,value:v,rel:x.relation,ended:x.ended,start:x.start,end:x.end}))continue;
     if((kind==="born"||kind==="died")&&(!validOD(v)||p[kind]===v))continue;
     if(!v&&kind!=="tag_person")continue;
+    if(kind==="new_person"&&GL.notPeople(S.gloss||[]).some(w=>w.toLowerCase()===low))continue;
     if(kind==="other_name"&&([pFirst(p),pLast(p),p.name,p.preferred,...nicksOf(p),...(p.akas||[])].some(a=>String(a||"").toLowerCase()===low)))continue;
     if(kind==="preferred_name"&&(String(p.preferred||"").toLowerCase()===low||pFirst(p).toLowerCase()===low))continue;
     if(kind==="place"&&String(placeOfP(p)||"").toLowerCase()===low)continue;
@@ -7663,7 +7681,7 @@ const ENG_GUIDE={
   import:`This is imported journal text or notes. Split text that covers several days, topics or to-dos into separate outputs; every meaningful passage becomes exactly one output (a note unless it is clearly a task or an event). "text" = a short descriptive title for the passage (see the title rule); "detail" = the whole passage VERBATIM. Omit nothing meaningful. Infer each output's day from the text (dates, weekdays, "last week" relative to context); use null when it can't be determined.`};
 ENG_GUIDE.evernote=ENG_GUIDE.import;
 ENG_GUIDE.email="This is one email the owner received. Be strict. Create a task only when the owner must do something or reply (list \"next\"), or when someone owes the owner something (list \"waiting\", text \"Name to ...\", \"who\" = that name). Create an event only for a meeting, appointment or deadline with a stated date. Skip newsletters, receipts, notifications, marketing, automated messages and anything that needs no action: return an empty outputs list. Never create a note. At most 3 outputs.";
-ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. A list (lines that start with -, *, • or a number, or short lines under a lead line ending in a colon) is one output per line: \"Two tasks:\\n- Send the photos to Lisa\\n- Send the photos to the band\" is two tasks; a lead line that only announces the list (\"Two tasks:\", \"To do:\") is never an output itself, and a lead that says more (\"For the AC/DC show:\") goes in each output's \"detail\". A task is something to DO, even when it mentions an event: \"Edit photos from the holiday pops show\" is a task about an event, never the event itself. An event is something that happens at a time. If a task or note refers to a specific event, put that event's id from the existing events list in \"events\"; if it names a specific event that is not in the list, set \"mentionsEvent\" to the event's name. Put everything relevant that the text says about an output into its \"detail\" (repetition is fine). Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. When the entry is one short line, \"text\" is that line (without its date words) and \"detail\" may be empty; when it says more, \"text\" is a short title and \"detail\" holds the full wording.";
+ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. A list (lines that start with -, *, • or a number, or short lines under a lead line ending in a colon) is one output per line: \"Two tasks:\\n- Send the photos to Lisa\\n- Send the photos to the band\" is two tasks; a lead line that only announces the list (\"Two tasks:\", \"To do:\") is never an output itself, and a lead that says more (\"For the AC/DC show:\") goes in each output's \"detail\". A task is something to DO, even when it mentions an event: \"Edit photos from the holiday pops show\" is a task about an event, never the event itself. An event is something that happens at a time. A meal, outing or gathering with people (\"Dinner with work friends at a restaurant\", trivia, drinks) is an event even with no day or time given; with no day given it is on the entry's day. If a task or note refers to a specific event, put that event's id from the existing events list in \"events\"; if it names a specific event that is not in the list, set \"mentionsEvent\" to the event's name. Put everything relevant that the text says about an output into its \"detail\" (repetition is fine). Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. When the entry is one short line, \"text\" is that line (without its date words) and \"detail\" may be empty; when it says more, \"text\" is a short title and \"detail\" holds the full wording.";
 /* extra things asked of the reader for captures: new people (with where they are from and how they relate) and new organizations */
 const entSpec=()=>`,"contacts":[{"name":"full name as spoken, only for someone NOT in Known people","org":"their organization, school, church or company if said, else empty","role":"their role if said, else empty","rel":"how they relate to the writer or to someone else, e.g. Maria's husband, a neighbour, new colleague; else empty","how":"a short phrase on how or where the writer met them or why they matter, else empty"}],"orgs":[{"name":"an organization, school, church, company or group mentioned that is NOT in Known organizations","type":"one of ${ORG_TYPES.join(", ")}, or empty","about":"a short phrase, or empty"}],"moves":[{"event":"id of an EXISTING event from the list above that the writer says moved, was rescheduled or was cancelled (never a new event)","date":"YYYY-MM-DD the new day, or empty","time":"the new time, or empty","cancel":false,"confidence":0.8}],"ties":[{"person":"a name (known or new)","other":"another name (known or new)","relation":"what OTHER is to PERSON: spouse, ex-spouse, partner, child, parent, sibling, grandchild, grandparent, cousin, friend, colleague, neighbor","ended":"divorced, separated, widowed or ended when the text says it ended, else empty","start":"YYYY or YYYY-MM or YYYY-MM-DD when it began, if said","end":"when it ended, if said"}],"facts":[{"name":"a person named in the text","born":"their birth date if said (YYYY, YYYY-MM or YYYY-MM-DD; turned 40 last May gives a year; a birthday with no year, like his birthday is March 22, is --03-22), else empty","died":"their date of death if said, else empty","lives":"the town they live in now or moved to, if said, else empty"}],${TU.UPDATE_SPEC}`;
 /* what the owner taught the AI by dismissing and correcting its suggestions: Dismiss reasons, edits to what it made (in the Inbox or
@@ -7677,7 +7695,8 @@ function aiLessons(type){
   (S.props||[]).filter(p=>p.kind==="docTags"&&p.status==="accepted"&&p.ai).forEach(p=>edits.push({srcType:"document",ai:p.ai,now:TL.snapOf(p.item,p.tagPeople||[]),at:p.accepted||p.created||0}));
   /* the owner's Yes and No to updates of records they have (src/updates.ts) */
   const updates=(S.props||[]).filter(p=>p.kind==="upd"&&p.upd&&(p.status==="accepted"||p.status==="rejected")&&!p.auto).map(p=>({kind:TU.fieldWord(p.upd),text:updText(p),ok:p.status==="accepted",at:p.rejected||p.accepted||p.created||0}));
-  return TL.lessonsText({type,now:Date.now(),suggestions,edits,updates,nameFixes:(S.trust&&S.trust.names)||[],notNames:Object.values((S.ign&&S.ign.words)||{}).map(w=>w&&w.name).filter(Boolean)})}
+  /* the owner's glossary goes with the lessons into every AI reading of text (src/glossary.ts) */
+  return[TL.lessonsText({type,now:Date.now(),suggestions,edits,updates,nameFixes:(S.trust&&S.trust.names)||[],notNames:Object.values((S.ign&&S.ign.words)||{}).map(w=>w&&w.name).filter(Boolean)}),GL.promptText(S.gloss||[])].filter(Boolean).join("\n")}
 async function engineRun(o){
   if(!S.sample)return null;
   const type=ENG_GUIDE[o.type]?o.type:"import",day=o.day||null,me=selfName();
@@ -7699,7 +7718,7 @@ Open tasks (id|due|title):
 ${tks||"(none)"}`:""}
 Existing tags (return a tag's exact name in "collections"; where it sits and what belongs in it where known): ${colls||"(none)"}${aiTagText()?`
 Other tags you may add the same way, by name in "collections", only when one clearly fits (at most one from a branch marked one per item): ${aiTagText()}`:""}
-${ENG_GUIDE[type]}${o.split?"\n"+SN.SPLIT_RULE:""}${fixEx?"\nHow the owner corrected earlier readings of similar entries (learn from these):\n"+fixEx:""}${learned?"\n"+learned:""}
+${ENG_GUIDE[type]}${o.hint?"\n"+o.hint:""}${o.split?"\n"+SN.SPLIT_RULE:""}${fixEx?"\nHow the owner corrected earlier readings of similar entries (learn from these):\n"+fixEx:""}${learned?"\n"+learned:""}
 Rules for every output: link an existing event (\"match\" or \"events\") only when the text is clearly about that same occasion; never link because of a shared topic, word or person alone; when unsure, leave it unlinked. When the writer is vague about when something happened (a year, a season, a month, \"around 2011\"), set \"date\" to YYYY or YYYY-MM and add \"datePrec\":\"year|month|season\", \"dateText\":\"their words\" and \"dateApprox\":true when they say around; copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; a title never repeats its date or time (the date is its own field: "Call the plumber", not "Call the plumber tomorrow"); every "text" is a short descriptive title, 2 to 8 words and at most 60 characters, that says what the output is about (a task starts with its verb: "Ask Sam about the lease renewal"; an event names the occasion: "Lunch with Maria"; a note names its topic, and a note that covers several topics reads "Note about A, B and C"); "text" is never the whole passage or a long sentence: everything else goes in "detail", in the writer's words;${o.entities?" when the writer says an existing event moved or was cancelled, put that in \"moves\" and do not also output a new event for it; "+TU.UPDATE_RULE:""} "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted.
 Return JSON {"title":"short descriptive title for the whole text, max 8 words, never its first words copied; when it covers several unrelated topics, 'Note about A, B and C'","sphere":"best sphere or null",${o.split?`"areas":["every sphere the text covers"],`:""}"people":["people mentioned, full name if known"],"outputs":[{"kind":"task|event|note",${o.split?`"part":false,`:""}"list":"next|waiting|someday or empty","text":"short descriptive title, max 60 characters","detail":"Markdown, verbatim where it comes from the text, or empty","date":"YYYY-MM-DD or null","due":"YYYY-MM-DD or null","dueGuess":true,"time":"e.g. 7:00 AM-12:00 PM, or empty","sphere":"one of the spheres or null","people":["names"],"who":"for waiting tasks the owner's name as spoken, else empty","uncertain":false,"match":"id of an existing event when this output IS that event, else empty","events":["ids of existing events it relates to"],"collections":["existing or sensible new collection names"],"quote":"…","confidence":0.8}]${o.entities?entSpec():""}}. If there is nothing, return an empty outputs list.\n\nTEXT:\n${chunks[ci]}`);
     if(!out)continue;
@@ -7709,7 +7728,9 @@ Return JSON {"title":"short descriptive title for the whole text, max 8 words, n
     if(o.entities){res.contacts=res.contacts||[];res.orgs=res.orgs||[];res.moves=res.moves||[];
       const evIds=new Set((o.events||[]).map(e=>e.id));
       (Array.isArray(out.moves)?out.moves:[]).forEach(m=>{const id=String(m&&m.event||"");if(evIds.has(id)&&!res.moves.some(z=>z.event===id)&&(m.cancel||okDate(m.date)||String(m.time||"").trim()))res.moves.push({event:id,date:okDate(m.date)?m.date:"",time:String(m.time||"").trim(),cancel:!!m.cancel,confidence:Math.max(0,Math.min(1,Number(m.confidence)||.6))})});
-      (Array.isArray(out.contacts)?out.contacts:[]).forEach(c=>{const n=String(c&&c.name||"").trim();if(n&&!res.contacts.some(z=>z.name.toLowerCase()===n.toLowerCase()))res.contacts.push({name:n,org:String(c.org||"").trim(),role:String(c.role||"").trim(),rel:String(c.rel||"").trim(),how:String(c.how||"").trim()})});
+      /* a glossary word that isn't a person (an organization, a place) is never a new contact */
+      const glNot=new Set(GL.notPeople(S.gloss||[]).map(w=>w.toLowerCase()));
+      (Array.isArray(out.contacts)?out.contacts:[]).forEach(c=>{const n=String(c&&c.name||"").trim();if(n&&!glNot.has(n.toLowerCase())&&!res.contacts.some(z=>z.name.toLowerCase()===n.toLowerCase()))res.contacts.push({name:n,org:String(c.org||"").trim(),role:String(c.role||"").trim(),rel:String(c.rel||"").trim(),how:String(c.how||"").trim()})});
       (Array.isArray(out.orgs)?out.orgs:[]).forEach(c=>{const n=String(c&&c.name||"").trim();if(n&&!res.orgs.some(z=>z.name.toLowerCase()===n.toLowerCase()))res.orgs.push({name:n,type:ORG_TYPES.includes(c.type)?c.type:"",about:String(c.about||"").trim()})});
       /* relationships and life facts the writer states (src/ties.ts reads them against what is stored when they are added) */
       res.ties=res.ties||[];res.facts=res.facts||[];const st=v=>String(v||"").trim();
@@ -8039,7 +8060,7 @@ function capCardHtml(cap){
      title · Done), the note and its status as a subtitle, inset groups per kind, a Messages-style field to revise, one full-width
      primary only while something waits, then a Settings-style group for the note itself (Open Note, Process Again, For Next Time). */
   return`<div class="cc-nav"><span class="cc-nl">${nAcc?lk("undoall",null,"Undo All"):""}</span><h3 class="cc-title">From your note</h3><span class="cc-nr"><button type="button" class="lnk cc-done" data-cc="close">Done</button></span></div>
-  <div class="cc-head"><div class="cc-src">${esc(title)}</div><div class="cc-proc">${procTxt}${dup?" "+dup+" already there, skipped.":""}</div></div>
+  <div class="cc-head"><div class="cc-src">${esc(title)}</div><div class="cc-proc">${procTxt}${dup?" "+dup+" already there, skipped.":""}${left&&!busyP?` ${left===1?"1 thing waits":left+" things wait"} in your Inbox until you add or skip ${left===1?"it":"them"}.`:""}</div></div>
   <div class="cc-list">${group("Events","event")}${group("Tasks","task")}${group("Notes","note")}${people||orgs?block("person","New people and organizations",(people+orgs).split('class="cc-row').length-1,people+orgs):""}${relRows?block("person","Family and life",relRows.split('class="cc-row').length-1,relRows):""}${updRows?block("person","Updates to what you have",up.length,updRows):""}${!ps.length&&!mv.length&&!people&&!orgs&&!relRows&&!updRows?`<p class="cc-empty">${unproc?"Nothing yet. Process it to see the events, tasks and notes in it.":"Nothing new to pull out of this one."}</p>`:""}</div>
   ${S.sample&&!unproc?`<div class="cc-fix"><div class="cc-fbox"><input class="capfix" id="cc_fix" placeholder="${busy?"Reading it again…":"Tell me what to change"}" ${busy?"disabled":""} autocomplete="off" aria-label="Tell me what to change, e.g. the dentist is Tuesday">${S.dict&&!busy?`<button type="button" class="cc-mic" data-cc="mic" aria-label="Dictate" title="Dictate">${ic("mic")}</button>`:""}</div><button type="button" class="cc-send" data-cc="fix" aria-label="Revise" title="Revise" ${busy?"disabled":""}>${ic("up")}</button></div>`:""}
   ${unproc&&!left?`<div class="cc-go"><button type="button" class="pri" data-cc="again" ${S.sample&&!busyP?"":"disabled"}>${busyP?"Processing…":"Process Now"}</button></div>`:left?`<div class="cc-go"><button type="button" class="pri" data-cc="all">Accept All${left>1?" "+left:""}</button></div>`:""}
@@ -8062,11 +8083,11 @@ async function capCardClick(e){
   const paint=async()=>{await save("caps",cap);const m=g("mbox"),st=m.scrollTop;m.innerHTML=capCardHtml(cap);m.scrollTop=st;render()};
   const skipped=async()=>{C.skipped=true;if(S.trust){S.trust.cardOk=0;await saveTrust()}};
   switch(a){
-    case"close":case"later":{closeModal();if(capPending(cap))toastGo(capPending(cap)+" waiting in your Inbox.","Review",()=>{S.inboxTab="New";location.hash="#review";render()},8000);return}
+    case"close":case"later":{closeModal();return}/* closeModal says what still waits in the Inbox */
     case"add":if(prop)await acceptProp(id,1);return paint();
     case"skip":if(prop){await rejectProp(id,1);await skipped()}return paint();
     case"undo":if(prop)await undoAuto(id,1);return paint();
-    case"edit":closeModal();S.inboxTab="New";S.inboxFocus=id;location.hash="#review";render();return;
+    case"edit":S.ccQuiet=true;closeModal();S.inboxTab="New";S.inboxFocus=id;location.hash="#review";render();return;
     case"padd":{const f=F.people[i];if(f)await capAddPerson(cap,f);return paint()}
     case"pskip":{const f=F.people[i];if(f){f.status="skipped";for(const p of capProps(cap.id).filter(p=>p.status==="pending"&&(p.tagPeople||[]).some(n=>n.toLowerCase()===f.name.toLowerCase()))){p.tagPeople=p.tagPeople.filter(n=>n.toLowerCase()!==f.name.toLowerCase());await save("props",p)}await skipped()}return paint()}
     case"oadd":{const f=F.orgs[i];if(f)await capAddOrg(cap,f.name);return paint()}
@@ -8164,6 +8185,49 @@ const ignKey=n=>String(n||"").trim().toLowerCase();
 const isIgnored=n=>!!(S.ign&&(S.ign.people[ignKey(n)]||(S.ign.words||{})[ignKey(n)]));
 async function loadIgn(){try{const d=await S.db.doc("meta/ignored").get();if(d.exists){const x=d.data()||{};S.ign={people:x.people||{},items:x.items||{},orgs:x.orgs||{},words:x.words||{}}}}catch(e){}}
 async function saveIgn(){try{await S.db.doc("meta/ignored").set(S.ign)}catch(e){}}
+/* the glossary (src/glossary.ts): one field per word in meta/glossary, so edits on two devices merge; a removal is kept as gone */
+S.gloss=[];S.glossRec={};
+async function loadGloss(){try{const d=await S.db.doc("meta/glossary").get();if(d.exists){S.glossRec=d.data()||{};S.gloss=GL.readGlossary(S.glossRec)}}catch(e){}}
+async function glossPut(e){const f=GL.toField({...e,at:Date.now()});S.glossRec={...S.glossRec,[e.id]:f};S.gloss=GL.readGlossary(S.glossRec);try{await S.db.doc("meta/glossary").set(S.glossRec)}catch(err){}}
+async function glossDel(id){const e=S.gloss.find(x=>x.id===id);if(!e)return null;await glossPut({...e,gone:true});return e}
+/* all spellings, the owner's and those known from the data (people, organizations, spheres, tags) */
+function glossFromData(){return GL.fromData({people:S.people,orgs:S.orgs,spheres:SPHERES,tags:(S.colls||[]).filter(c=>!c.archived).map(c=>c.name)})}
+/* Settings › Glossary… (owner, 2026-12-08): his own words first, each a row (tap to edit), then the words already known from his
+   data, folded. Tapping a known word adds it to his own words, to give it a wrong spelling or a note. A sheet that creates something
+   keeps an explicit Save. */
+function openGlossary(q){q=q||"";const own=S.gloss||[],ownT=new Set(own.map(e=>e.term.toLowerCase()));
+  const hit=e=>!q||[e.term,...e.heard,e.note||""].some(w=>String(w).toLowerCase().includes(q.toLowerCase()));
+  const data=glossFromData().filter(e=>!ownT.has(e.term.toLowerCase())),dataN={orgs:0,people:0,spheres:0,tags:0};data.forEach(e=>dataN[e.from]++);
+  const sub=e=>[GL.KIND_WORD[e.kind],e.heard.length?"also heard as "+e.heard.join(", "):"",e.note||""].filter(Boolean).join(" · ");
+  const row=(e,attr)=>`<div class="mlr" ${attr} style="cursor:pointer" role="button" tabindex="0"><span class="ttl">${esc(e.term)}</span><div class="mute dsm">${esc(sub(e))}</div></div>`;
+  const mine=own.filter(hit),known=data.filter(hit);
+  openModal(`<h3 style="margin-top:0">Glossary</h3>
+  <p class="mute dsm">Words the app should know, spelled your way: your company, places, names with unusual spellings. Processing writes them as you spell them, reads the ways dictation gets them wrong as them, and never takes an organization or place for a new person.</p>
+  <div class="row" style="gap:var(--s2)"><input type="search" id="gl_q" placeholder="Find a word" value="${esc(q)}" aria-label="Find a word" style="flex:1"><button id="gl_add">Add a Word…</button></div>
+  <h4 style="margin:var(--s3) 0 var(--s1)">Your words${own.length?` <span class="mute">${own.length}</span>`:""}</h4>
+  <div id="gl_own">${mine.length?mine.map(e=>row(e,`data-gl="${esc(e.id)}"`)).join(""):`<p class="mute dsm">${own.length?"None match.":"None yet. Add your company, a restaurant, or a name dictation keeps getting wrong."}</p>`}</div>
+  <details style="margin-top:var(--s3)"${q?" open":""}><summary class="mute">Known from your data <span class="mute">${data.length}</span></summary><p class="mute dsm">${[dataN.people&&dataN.people+(dataN.people===1?" person":" people"),dataN.orgs&&dataN.orgs+(dataN.orgs===1?" organization":" organizations"),dataN.spheres&&dataN.spheres+(dataN.spheres===1?" sphere":" spheres"),dataN.tags&&dataN.tags+(dataN.tags===1?" tag":" tags")].filter(Boolean).join(", ")}. These are known already. Tap one to give it another spelling or a note.</p>
+  <div id="gl_data" style="max-height:40vh;overflow:auto">${known.slice(0,300).map(e=>row(e,`data-gld="${esc(e.id)}"`)).join("")}</div></details>
+  <div class="row"><span class="sp"></span><button class="pri" id="gl_ok">Done</button></div>`);
+  g("gl_ok").onclick=closeModal;g("gl_add").onclick=()=>glossEdit(null,{term:q});
+  const qi=g("gl_q");qi.oninput=()=>{const v=qi.value;clearTimeout(S._glq);S._glq=setTimeout(()=>{openGlossary(v);const n=g("gl_q");if(n){n.focus();n.setSelectionRange(v.length,v.length)}},250)};
+  const pick=e=>{const r=e.target.closest("[data-gl],[data-gld]");if(!r)return;if(r.dataset.gl)glossEdit(r.dataset.gl);else{const d=data.find(x=>x.id===r.dataset.gld);if(d)glossEdit(null,{term:d.term,kind:d.kind==="sphere"||d.kind==="tag"?"word":d.kind,heard:d.from==="people"?[]:d.heard})}};
+  g("mbox").onclick=pick;g("mbox").onkeydown=e=>{if(e.key==="Enter"&&e.target.closest("[data-gl],[data-gld]"))pick(e)}}
+/* one word: its spelling, what it is, the ways it is heard or typed wrong, a note */
+function glossEdit(id,pre){const e=id?(S.gloss||[]).find(x=>x.id===id):null,v=e||{term:"",kind:"word",heard:[],note:"",...(pre||{})};
+  openModal(`<h3 style="margin-top:0">${e?esc(e.term):"New Word"}</h3>
+  <div class="edf"><label for="gle_t">Spelling</label><input id="gle_t" value="${esc(v.term||"")}" placeholder="Veracross" autocomplete="off"></div>
+  <div class="edf"><label for="gle_k">What it is</label><select id="gle_k">${GL.KINDS.map(([k,l])=>`<option value="${k}"${v.kind===k?" selected":""}>${l}</option>`).join("")}</select></div>
+  <div class="edf"><label for="gle_h">Also heard or typed as</label><input id="gle_h" value="${esc((v.heard||[]).join(", "))}" placeholder="Vera Cross, VeraCross" autocomplete="off"><div class="edhint">Separate with commas. These are changed to the spelling above when you capture.</div></div>
+  <div class="edf"><label for="gle_n">Note</label><input id="gle_n" value="${esc(v.note||"")}" placeholder="e.g. a restaurant in Beverly" autocomplete="off"><div class="edhint">Helps processing know what it is.</div></div>
+  <div class="row">${e?`<button class="lnk" id="gle_del">Remove</button>`:""}<span class="sp"></span><button id="gle_x">Cancel</button><button class="pri" id="gle_ok">Save</button></div>`);
+  setTimeout(()=>{const t=g("gle_t");if(t&&!e)t.focus()},50);
+  g("gle_x").onclick=()=>openGlossary();
+  g("gle_ok").onclick=async()=>{const term=g("gle_t").value.replace(/\s+/g," ").trim();if(!term){toast("Type how the word is spelled.");return}
+    const clash=(S.gloss||[]).find(x=>x.term.toLowerCase()===term.toLowerCase()&&x.id!==(e&&e.id));
+    const n=GL.cleanEntry(e?e.id:clash?clash.id:GL.newId(),{term,kind:g("gle_k").value,heard:g("gle_h").value,note:g("gle_n").value});if(!n)return;
+    await glossPut(n);openGlossary();toast((e||clash?"Saved ":"Added ")+n.term+" to your glossary.")};
+  if(e)g("gle_del").onclick=async()=>{const was=await glossDel(e.id);openGlossary();if(was)toastUndo("Removed "+was.term+" from your glossary.",async()=>{await glossPut({...was,gone:false});if(g("gl_own"))openGlossary()})}}
 async function ignorePerson(name){const k=ignKey(name);if(!k)return;S.ign.people[k]={name:String(name).trim(),at:Date.now(),n:((S.ign.people[k]||{}).n||0)+1};await saveIgn();
   for(const p of S.props.filter(x=>x.status==="pending"&&(x.tagPeople||[]).some(n=>ignKey(n)===k))){p.tagPeople=p.tagPeople.filter(n=>ignKey(n)!==k);await save("props",p)}}
 async function ignoreItem(item){const k=nzT(item.text);if(!k)return;S.ign.items[k]={name:String(item.text).slice(0,80),kind:item.kind||"note",at:Date.now()};await saveIgn()}
@@ -8756,7 +8820,7 @@ function heardHtml(t,ok){
   const known=new Set([...ppl.map(p=>p.name.toLowerCase()),...orgs.map(o=>o.name.toLowerCase())]),fresh=[];
   for(const m of String(t).matchAll(/[a-z,;:]\s+([A-Z][a-z]{2,}(?:\s[A-Z][a-z]{2,}){0,2})/g)){
     const n=m[1].split(" ").filter(w=>!HEARD_STOP.has(w)).join(" "),l=n.toLowerCase();
-    if(!n||known.has(l)||fresh.includes(n)||isIgnored(n)||(S.ign&&S.ign.orgs[l])||S.people.some(p=>p.name.toLowerCase()===l||p.name.split(/\s+/)[0].toLowerCase()===l||(p.akas||[]).some(a=>String(a).toLowerCase()===l))||S.orgs.some(o=>o.name.toLowerCase()===l))continue;fresh.push(n)}
+    if(!n||known.has(l)||fresh.includes(n)||isIgnored(n)||(S.ign&&S.ign.orgs[l])||S.people.some(p=>p.name.toLowerCase()===l||p.name.split(/\s+/)[0].toLowerCase()===l||(p.akas||[]).some(a=>String(a).toLowerCase()===l))||S.orgs.some(o=>o.name.toLowerCase()===l)||GL.notPeople(S.gloss||[]).some(w=>w.toLowerCase()===l))continue;fresh.push(n)}
   if(!ppl.length&&!orgs.length&&!fresh.length)return"";
   const okd=id=>ok&&ok.has(id)?" ✓":"";
   return`<div class="row heard"><span class="mute dsm">Names I caught</span>${ppl.map(p=>`<button type="button" class="chip" data-heard="p:${esc(p.id)}" aria-haspopup="menu" title="Tap to confirm or change">👤 ${esc(p.name)}${okd(p.id)}</button>`).join("")}${orgs.map(o=>`<button type="button" class="chip" data-heard="o:${esc(o.id)}" aria-haspopup="menu" title="Tap to confirm">🏢 ${esc(o.name)}${okd(o.id)}</button>`).join("")}${fresh.slice(0,5).map(n=>`<button type="button" class="chip heard-new" data-heard="n:${esc(n)}" aria-haspopup="menu" title="Not in your people or organizations yet. Tap to say who or what it is.">${esc(n)} · new?</button>`).join("")}</div>`}
@@ -9228,7 +9292,7 @@ document.addEventListener("click",e=>{
   document.addEventListener("keydown",e=>{if(e.key!=="Escape"||!desk())return;const p=document.querySelector("#content .ctlp.vopen");if(!p)return;e.preventDefault();e.stopPropagation();vclose(p);const b=p.querySelector('[data-act="ctlv"]');if(b)b.focus()},true);
 })();
 /* the app's functions, for the assistant's commands (src/commands.ts) */
-window.tabulaBridge={S,V:()=>V(),isSrc:i=>isSrc(i),setLinkKind:(it,id,k)=>setLinkKind(it,id,k),linkKindOf:(it,id)=>{const o=(it.people||[]).includes(id)?null:itemById(id);return o?iLinkKind(it,o):pLinkKind(it,id)},isLinked:(a,b)=>AB.linked(a,b),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),skipOf:p=>skipOf(p),setPropKeep:(p,a)=>setPropKeep(p,a),
+window.tabulaBridge={S,V:()=>V(),isSrc:i=>isSrc(i),setLinkKind:(it,id,k)=>setLinkKind(it,id,k),linkKindOf:(it,id)=>{const o=(it.people||[]).includes(id)?null:itemById(id);return o?iLinkKind(it,o):pLinkKind(it,id)},isLinked:(a,b)=>AB.linked(a,b),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),skipOf:p=>skipOf(p),setPropKeep:(p,a)=>setPropKeep(p,a),glossPut:e=>glossPut(e),glossDel:id=>glossDel(id),
   recSugs:(type,rec)=>recSugs(rec,type),recSugDo:(key,v,txt)=>recSugAnswer(key,v,txt),
   saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,imgInh,imgLinks,
   get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,lensOpen,lensFields,

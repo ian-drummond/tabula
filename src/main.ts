@@ -31,6 +31,7 @@ import * as when from "./when";
 import * as names from "./names";
 import * as rules from "./rules";
 import * as captureKind from "./captureKind";
+import * as glossary from "./glossary";
 import * as documents from "./documents";
 import * as docText from "./docText";
 import * as docAi from "./docAi";
@@ -105,6 +106,8 @@ import { installCombos } from "./combo";
 (window as unknown as { tabulaRules: unknown }).tabulaRules = rules;
 // the local reading of a capture (task, event or note, and why), moved out of smartParse in app.js (`CK` there)
 (window as unknown as { tabulaKind: unknown }).tabulaKind = captureKind;
+// the glossary: the owner's own spellings for processing to use (src/glossary.ts, `GL` in app.js)
+(window as unknown as { tabulaGloss: unknown }).tabulaGloss = glossary;
 // short descriptive titles: the full text moves into the body (src/titles.ts)
 (window as unknown as { tabulaTitles: unknown }).tabulaTitles = titles;
 // what the AI learns from the owner's Dismiss reasons and corrections (src/lessons.ts)

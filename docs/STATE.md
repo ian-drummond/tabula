@@ -2,6 +2,19 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-08.
 
 ## Where we are
+- **Built 2026-12-08, newest (owner: "the app should have a glossary… to recognize weird words like my company name or people's
+  names that have weird spellings… part of the processing"; an event with no day "should assume today"; "if something that's
+  processed goes to the inbox it should always say that"):** Settings › **Glossary…** (`src/glossary.ts`, `GL`, `meta/glossary`):
+  his words with spelling, kind (Word, Organization, Place, Person), "also heard or typed as" and a note; words known from his data
+  (people with their other names, organizations, spheres, tags) shown folded, a tap adds one. A quick line is respelled first
+  ("VeraCross" → "Veracross", "Double Bull" → "Double Bowl"), the AI gets the glossary with the lessons in every reading (captures,
+  documents, the daily scan), and a glossary organization, place or word is never a new person (quick parse, AI contacts, mining,
+  Names I caught). Trivia, drinks, happy hour, cookout and similar now read as occasions; a quick line read as an event goes to the
+  AI with that reading, and the AI is told an event with no day is on the entry's day (the app already dated it so). The From your
+  note card says what waits in the Inbox in its subtitle and on any close; a quick capture whose reading found nothing or failed says
+  "Saved to your Inbox for review". Assistant: `list_glossary`, `add_glossary_word`, `remove_glossary_word`. Checked in demo mode at
+  1280×900 and on an emulated iPhone 13 (add Veracross, list, respell, a picked Event added at once as an event today with no new
+  person, the close toast). Not checked: the real AI's reading (the demo AI always answers "task"), Safari. His glossary starts empty.
 - **Fixed 2026-12-08, newest (owner: "I just added an event called dinner with veracross friends… it processed, but I don't see
   it"):** a quick add with Event picked went to the Inbox instead of straight in, because `unknownNames` read "with VeraCross" as
   a new person "Vera" (it matched part of a word). Names now have to be whole words, and a sphere, organization or collection name
