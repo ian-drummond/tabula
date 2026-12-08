@@ -2346,7 +2346,11 @@ window.addEventListener("scroll",closeCtx,true);window.addEventListener("resize"
 function moveOnLabel(it){const pk=DT.dueKindOf(it);
   if(pk!=="day"){const pr=DT.duePeriod(it),nd=pr.end<today()?DT.periodFrom(pk,today(),0):DT.periodFrom(pk,pr.start,1);return DT.periodLabel(pk,nd,today()).replace(/\b\w/g,c=>c.toUpperCase())}
   const d=tday(it);return d<today()?"Today":d===today()?"Tomorrow":"Next Day"}
-function closeRowCtx(){const m=document.getElementById("rowctx");if(m)m.remove()}
+/* on a phone the menu is a sheet: it sinks back down (index.html's sheetdown) before it goes; it loses its id at once, so a new menu
+   can open while it slides away */
+function closeRowCtx(){const m=document.getElementById("rowctx");if(!m)return;
+  if(!window.matchMedia("(max-width:700px)").matches||window.matchMedia("(prefers-reduced-motion:reduce)").matches){m.remove();return}
+  m.removeAttribute("id");m.classList.add("out");const go=()=>m.remove();m.addEventListener("animationend",go,{once:true});setTimeout(go,400)}
 function openRowMenu(id,x,y){
   closeRowCtx();closeCtx();const it=itemById(id);if(!it||it.sensitive)return;
   const L=tselOn()&&S.tsel.ids[id]?tselItems():[it],tasks=L.every(i=>i.kind==="task"),open=L.every(isOpen);
@@ -8843,9 +8847,9 @@ document.addEventListener("toggle",e=>{if(e.target&&e.target.classList&&e.target
 /* ---------- phone helpers ---------- */
 document.addEventListener("click",e=>{
   if(!window.matchMedia("(max-width:700px)").matches)return;
-  const open=[...document.querySelectorAll(".menu.open")];if(!open.length||e.target.closest(".menu"))return;
+  const open=[...document.querySelectorAll(".menu.open:not(.out)")];if(!open.length||e.target.closest(".menu"))return;
   if(e.target.closest("[data-act=mmore],[data-act=smenu],[data-act=imenu],.swtray"))return; /* a swipe button may open a menu (More) */
-  e.preventDefault();e.stopImmediatePropagation();open.forEach(m=>m.id==="rowctx"?m.remove():m.classList.remove("open"));S.smenuOpen=false},true);
+  e.preventDefault();e.stopImmediatePropagation();open.forEach(m=>m.id==="rowctx"?closeRowCtx():m.classList.remove("open"));S.smenuOpen=false},true);
 /* ---------- the assistant: Ask (docs/product/plan-mobile-and-assistant.md, Part 3) ----------
    One conversation per visit (kept while the app is open; Save as Note keeps it for good). Commands come from
    src/commands.ts through window.tabulaAssistant; the app's functions go to them as window.tabulaBridge. */

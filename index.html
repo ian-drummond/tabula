@@ -1287,7 +1287,7 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
  #insp:not([hidden])::before{content:"";display:block;width:36px;height:5px;border-radius:3px;background:var(--sep);margin:var(--s2) auto 0}
  /* menus are sheets too: pinned to the bottom, full width, over a scrim */
  .bulkbar:has(.menu.open){z-index:var(--z-sheet)} /* the sticky selection bar is its own layer: lift it so its menu sheet sits above the tab bar */
- #mmenu.open,.menu.open{position:fixed!important;left:var(--s2)!important;right:var(--s2)!important;top:auto!important;bottom:calc(var(--s2) + env(safe-area-inset-bottom))!important;min-width:0!important;max-height:70vh;max-height:70dvh;overflow:auto;z-index:var(--z-sheet)!important;box-shadow:0 0 0 100vmax var(--scrim),var(--sh2)!important;border-radius:var(--r4)!important;padding:var(--s1)!important;border:0!important}
+ #mmenu.open,.menu.open{position:fixed!important;left:var(--s2)!important;right:var(--s2)!important;top:auto!important;bottom:calc(var(--s2) + env(safe-area-inset-bottom))!important;min-width:0!important;max-height:70vh;max-height:70dvh;overflow:auto;z-index:var(--z-sheet)!important;box-shadow:0 0 0 100vmax color-mix(in srgb,var(--scrim) var(--sa,100%),transparent),var(--sh2)!important;border-radius:var(--r4)!important;padding:var(--s1)!important;border:0!important}
  #mmenu.open button,.menu.open>button,.menu.open>a{min-height:var(--tap);font-size:var(--t-body);display:flex;align-items:center}
  #top:has(.menu.open){z-index:var(--z-sheet)}
  /* rows: taller, with room for a thumb */
@@ -1862,6 +1862,15 @@ button.cc-x{background:none;border:0;box-shadow:none;padding:0;margin:0;text-ali
 .pcard:hover,.ecard:hover{box-shadow:var(--sh2)}
 .menu.open,.pickmenu,.selmenu{animation:pop .14s var(--ease)}
 @keyframes pop{from{opacity:0;transform:translateY(-3px) scale(.98)}to{opacity:1;transform:none}}
+/* on a phone a menu is a sheet, so it rises from the bottom edge like one while its scrim fades in (--sa is the scrim's strength);
+   the long-press menu (#rowctx) sinks back down when it closes (closeRowCtx adds .out) */
+@property --sa{syntax:"<percentage>";inherits:false;initial-value:100%}
+@keyframes sheetup{from{transform:translateY(calc(100% + var(--s2) + env(safe-area-inset-bottom)));--sa:0%}}
+@keyframes sheetdown{to{transform:translateY(calc(100% + var(--s2) + env(safe-area-inset-bottom)));--sa:0%}}
+@media (max-width:700px){
+ #mmenu.open,.menu.open{animation:sheetup .36s cubic-bezier(.32,.72,0,1)}
+ .menu.open.out{animation:sheetdown .22s cubic-bezier(.4,0,1,1) forwards;pointer-events:none}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* ===== Phone: the iOS look (docs/DESIGN.md › Phone › Looks like an iPhone app). Same components and markup; on a phone they take
    Apple's type sizes, large titles, chevron back, accent bar buttons, inset hairlines, segmented controls, a search field, a flat
