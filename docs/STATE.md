@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-08.
 
 ## Where we are
+- **Built 2026-12-08, newest (owner: "give relative date quick picks when moving dates… drop down from the button, don't open a
+  whole modal"):** Pick a Day… now drops a menu from its button (review capsules, selection bar) or from where the row menu, hold
+  sheet or swipe was opened: Today, Tomorrow, the day after by name, This Weekend (when later), Next Week (Sunday), In 2 Weeks,
+  Next Month (the 1st), each with its date in grey, then Pick a Date (`DT.quickDays`, tested in `src/quickDays.test.ts`). The old
+  Move sheet is only a fallback. The missed-close card now reads "Yesterday (Monday) wasn't closed", "From yesterday (Monday)",
+  "Rate yesterday (Monday)", "Close yesterday (Monday)" (`relDayName`). Checked in demo mode at 1300×900 and on an emulated
+  iPhone 13 (menu opens, a pick moves the task). Not checked: Safari.
 - **Built 2026-12-08, newest (owner: "just in principle anything can be attached to anything… the concept of connected items…
   add new linked or connected items"; "the nature of the link"; he picked **Key** over About):** every link, to a person or to
   another item, is **Key** or **Mentioned** (`src/about.ts`: `pairCall`, `setPair`, `BIG`, `WORD`; `iLinkKind`, `setLinkKind` in
