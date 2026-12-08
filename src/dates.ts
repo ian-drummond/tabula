@@ -276,3 +276,19 @@ export function capacity(eventTimes: (string | null | undefined)[], taskMinutes:
   const inside = busy.some(([a, b]) => b > from && a < to);
   return { free, planned, over: planned > free, line: planned ? capacityLine(free, planned, inside) : "" };
 }
+
+/* Quick day picks for moving a task (owner, 2026-12-08: "give relative date quick picks when moving dates… drop down from the
+   button, don't open a whole modal"). Relative to today, on the owner's Sunday-to-Saturday week: Today, Tomorrow, the day
+   after by name, This Weekend (Saturday, when it is later than that), Next Week (its Sunday), In 2 Weeks and Next Month (its 1st).
+   The same day never shows twice. `short` is the day as "Wed, Dec 9" for the right-hand side of the menu. */
+const WDS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WDLONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+export const quickShort = (s: string) => { const d = pd(s); return WDS[d.getDay()] + ", " + MONS[d.getMonth()] + " " + d.getDate(); };
+export function quickDays(today: string): { label: string; day: string; short: string }[] {
+  const t2 = addDays(today, 2), sat = addDays(weekStartOf(today), 6), nm = pd(today);
+  const L: [string, string][] = [["Today", today], ["Tomorrow", addDays(today, 1)], [WDLONG[pd(t2).getDay()], t2]];
+  if (sat > t2) L.push(["This Weekend", sat]);
+  L.push(["Next Week", addDays(weekStartOf(today), 7)], ["In 2 Weeks", addDays(today, 14)], ["Next Month", ymd(new Date(nm.getFullYear(), nm.getMonth() + 1, 1))]);
+  const seen = new Set<string>();
+  return L.filter(([, d]) => !seen.has(d) && !!seen.add(d)).map(([label, day]) => ({ label, day, short: quickShort(day) }));
+}

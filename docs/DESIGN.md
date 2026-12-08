@@ -177,6 +177,12 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   Close the Day segmented control at the top (owner chose one review page, two modes): how it went (a segmented Went well · Partly ·
   Not really), done today as one quiet line of ticks, each open task with one-tap tinted capsules (Done, Tomorrow, Pick a Day…,
   Someday; Drop in red text), Reflect, Tomorrow, and one filled button, Close the Day.
+- **Pick a Day… is a dropdown, not a sheet** (owner, 2026-12-08: "just have it drop down from the button, don't open a whole
+  modal"). Wherever a task is moved to a day (the review capsules, the row menu and hold sheet, a swipe, the selection bar) a small
+  menu drops from the button, or from where the menu was opened: Today, Tomorrow, the day after by name, This Weekend, Next Week,
+  In 2 Weeks, Next Month, each with its short date on the right in grey, then Pick a Date (`quickDays` in `src/dates.ts`).
+- **Days near today are named relative first, weekday in brackets** (owner, 2026-12-08): "Yesterday (Monday) wasn't closed",
+  "Rate yesterday (Monday)", "Close yesterday (Monday)" (`relDayName` in `app.js`).
 - **The day reviews in the open** (owner, 2026-12-07, after Akiflow): a small white box at the foot of the sidebar, inside the sticky
   Settings footer, with two rows (sun Start the Day, moon Close the Day); the right side is a grey tick and the time once done,
   accent "Now" on a light accent fill when due, "5 PM" before the evening. On Today (day range, today only) a light accent strip
