@@ -2,6 +2,17 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-08.
 
 ## Where we are
+- **Built 2026-12-08, newest (owner: "just in principle anything can be attached to anything… the concept of connected items…
+  add new linked or connected items"; "the nature of the link"; he picked **Key** over About):** every link, to a person or to
+  another item, is **Key** or **Mentioned** (`src/about.ts`: `pairCall`, `setPair`, `BIG`, `WORD`; `iLinkKind`, `setLinkKind` in
+  `app.js`). From (`parent`) is always Key. A person on an event with 9+ people is Mentioned by rule; the background AI judge now also
+  asks about events and items a long note names only in its body. Story cards leave Mentioned links out (`weak` in `src/digest.ts`).
+  All words renamed: Key or Mentioned…, Mentioned (Inbox list), Make It Key, Mark as Mentioned. Holding a person or event chip, or a
+  row in Connected, flips it. Every task, event, note and document page ends with one **Connected** section (From, Made from this,
+  Key, Mentioned folded) with **+ Add** (new task, note or event made from it, or Link Something I Have…). Assistant:
+  `set_link_strength`. Checked in demo mode at 1280×900 and on an emulated iPhone 13: the section, the fold, + Add (a note made
+  from the meeting, From and Key), Mark as Mentioned from the row menu, the sheet. Not checked: the real AI's calls on items,
+  Safari, the task side panel (it still shows chips, not the section).
 - **Built 2026-12-08, newest (owner: "Long press menu should animate smoothly coming up from the bottom"):** on a phone every menu
   sheet (long-press row menu, chip menu, … menu, swipe More) now slides up from the bottom edge with an iOS-like curve (.36 s) while
   its scrim fades in (`sheetup`, the scrim's strength is the registered `--sa`); the long-press menu (`#rowctx`) also slides back

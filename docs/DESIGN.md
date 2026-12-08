@@ -76,7 +76,7 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
     - **Where it came from**: a small grey icon (pen for your capture, envelope for email, calendar, two people for a meeting,
       spark for a sweep), with its word on cards; `VZ.sourceOf`. Nothing for things made by hand.
     - **List rows** on a desktop list page at least 1000 wide line up quiet columns at the right: duration chip, up to three
-      avatars (About, not Just Mentions), the sphere (dot and name; dot only under 1280 wide), the source icon, then the due chip.
+      avatars (Key, not Mentioned), the sphere (dot and name; dot only under 1280 wide), the source icon, then the due chip.
       Not on Today's blocks, which are narrow.
     - **The item panel** has a chip strip under the title (due, duration, list, reminder; or day and time; sphere, people,
       source). The read-first sections below still hold every field.
@@ -366,9 +366,9 @@ Added with the people, organization and sweep work. Same components, no new cont
   your life, so it is kept whole as a source. Checked only against itself and the notes made from it, never against your other
   notes.") with a **Not a Source Note** text button. Its Suggested box checks it only against its parts (add someone a part names;
   swap a namesake no part names for the one a part means). Its page ends with
-  **Made from this note** (standard rows, the notes per sphere first) and leaves out an empty Linked here. Anything made from a note
+  **Made from this note** in its Connected section (standard rows, the notes per sphere first). Anything made from a note
   shows a **From "title"** token and a Made from line in Details. On a person's timeline a source is a dimmed mention reading
-  "Source note" with It's About Them. The item menu's **Mark as Source Note / Not a Source Note** sets it by hand, with Undo. A
+  "Source note" with Make It Key. The item menu's **Mark as Source Note / Not a Source Note** sets it by hand, with Undo. A
   document's menu has **Process as a Source**. Notes per sphere wait on the From your note card like any note. No new colour,
   badge or container.
 - **A person's page opens on Timeline** (2026-12-05; `src/timeline.ts`). One rail on the left with a dot per entry in its kind colour
@@ -388,14 +388,24 @@ Added with the people, organization and sweep work. Same components, no new cont
   appears on the items shown (collections, spheres, other people, kinds) with counts; a tap adds it as a rule, which then shows as
   a removable filter chip like any other. Never add a second row of scopes or a page-specific filter bar; a new way to look at a
   page is a lens.
-- **About or Mentions** (2026-12-07; `src/about.ts`). A link from an item to a person is **About** (they are a main subject) or
-  **Just Mentions** (named in passing). Anything but a note, a note naming them in its title, a short note, or one that never names
-  them is About by rule. A long note that names them only in its body is asked of the AI once, in the background, and the call is
-  saved on the item (`plink`: kind, set by AI or you). On a person's timeline a Just Mentions item joins the mentions: dimmed, with
-  "Just mentions Jen · It's About Them", folded in Story, left out of Highlights and Between Us. On the item, a Just Mentions
-  person chip is fainter, and **About or Mentions…** under People opens a sheet with About / Just Mentions per person. The Inbox
-  lists the AI's Just Mentions calls under **Just mentions** (Keep, It's About Them, Keep All) until each is settled. The owner's
-  choice always wins over the AI's.
+- **Key or Mentioned** (2026-12-07 for people as About / Just Mentions; one model for every link and renamed 2026-12-08;
+  `src/about.ts`). Every link from an item, to a person or to another item, is **Key** (a main subject: it is about them or it,
+  or exists because of it) or **Mentioned** (named in passing). **From** is not a strength: something made from another record
+  (`parent`) is always Key to it. With no call a link is Key, except a person on an event with more than 8 people (they were
+  there), and a source note's links (Mentioned). A long note that names a person or a linked item only in its body is asked of the
+  AI once, in the background, and the call is saved on the item (`plink`, keyed by the other side's id: kind, set by AI or you);
+  the owner's call on an item link is written on both items. A Mentioned link is a fainter chip; on a person's timeline the item
+  joins the mentions ("Mentions Jen · Make It Key"); in Story it never joins an event's story card; it is left out of Highlights
+  and Between Us. **Key or Mentioned…** under People in an item's details opens a sheet with Key / Mentioned per person and per
+  linked item. Holding (or right-clicking) a person or event chip, or a row in a page's Connected section, offers **Mark as
+  Mentioned** or **Make It Key**. The Inbox lists the AI's Mentioned calls under **Mentioned** (Keep, Make It Key, Keep All). The
+  words are always Key and Mentioned; never "About".
+- **Connected** (2026-12-08). Every task, event, note and document page ends with one **Connected** section (it replaced Linked
+  here, Notes and items for this event, and Made from this note): quiet group labels **From**, **Made from this …**, **Key**, then
+  the Mentioned ones folded into one line ("› Mentioned 2", fainter rows when open). **+ Add** in its heading opens Add to This …:
+  a new task, note or event (made from this record: same sphere, people and collections, `parent` set, Key) or **Link Something I
+  Have…** (the Merge or Link With… search). Holding a row (or right-clicking it) adds Mark as Mentioned / Make It Key and Unlink
+  from This … at the top of its menu; something made from the page can't be unlinked or weakened.
 - **Story** (2026-12-07, was Digest; stored as detail `"digest"`; `src/digest.ts`) is a Detail level of the Timeline layout:
   **Story**, **Highlights** or **Everything** (every row). In Story each month is a **chapter**: the month's name (with a chevron;
   this month and last open, older ones closed) and one **recap line**. A finished month's recap is one sentence written once by the

@@ -677,6 +677,19 @@ export const COMMANDS: Command[] = [
     async run(a, app) { const x = needItem(app, a.a), y = needItem(app, a.b); await app.linkItems(x, y); return { summary: "Linked " + label(x) + " and " + label(y) }; },
   },
   {
+    id: "set_link_strength", title: "Make a link Key or Mentioned", kind: "change",
+    description: "Say how an item is linked to a person or to another linked item: key (a main subject: it is about them or it, or exists because of it) or mentioned (named in passing). Mentioned links are folded away on pages, left out of Highlights and Story. Something made from the other (From) is always key.",
+    input: { type: "object", properties: { id: str("Item id (task, note, event or document)."), other: str("The person id, or the id of an item linked to it."), strength: str("key or mentioned.", { enum: ["key", "mentioned"] }) }, required: ["id", "other", "strength"] },
+    touches: (a, app) => [["items", a.id], ...(app.itemById(a.other) ? [["items", a.other] as [string, string]] : [])],
+    async run(a, app) {
+      const it = needItem(app, a.id), k = a.strength === "mentioned" ? "mention" : "about";
+      const isP = (it.people || []).includes(a.other);
+      if (!isP) { const o = needItem(app, a.other); if (!app.isLinked(it, o)) throw new Error("Those two are not linked; link them first with link_items"); }
+      await app.setLinkKind(it, a.other, k);
+      return { summary: (k === "about" ? "Key: " : "Mentioned: ") + (isP ? needPerson(app, a.other).name : label(needItem(app, a.other))) + " on " + label(it) };
+    },
+  },
+  {
     id: "merge_tasks", title: "Merge two tasks", kind: "risky",
     description: "Merge one task into another. keep_id stays; drop_id is archived. People, events, collections, links, details and history of both are kept, and it is a priority if either was. Title, details and day are proposed from the two tasks unless you give them.",
     input: { type: "object", properties: { keep_id: str("The task that stays."), drop_id: str("The task folded into it."), title: str("The merged title."), detail: str("The merged details (Markdown)."), date: str("The day for the merged task. " + DATE) }, required: ["keep_id", "drop_id"] },

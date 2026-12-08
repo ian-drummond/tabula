@@ -158,6 +158,15 @@ describe("commands", () => {
     expect(byId("apply_changes")?.kind).toBe("risky");
   });
 
+  it("makes a link Key or Mentioned, only between linked things", async () => {
+    const calls: unknown[][] = [];
+    app.setLinkKind = async (...a: unknown[]) => { calls.push(a); };
+    app.isLinked = (x: { id: string }, y: { id: string }) => x.id === "a" && y.id === "b";
+    await exec("set_link_strength", { id: "a", other: "b", strength: "mentioned" }, app);
+    expect((calls[0] as [{ id: string }, string, string]).slice(1)).toEqual(["b", "mention"]);
+    await expect(exec("set_link_strength", { id: "b", other: "a", strength: "key" }, app)).rejects.toThrow(/not linked/);
+  });
+
   it("links two items, and merges one task into another with the proposed title unless told otherwise", async () => {
     const linked: string[][] = [], merged: unknown[][] = [];
     app.linkItems = async (x: { id: string }, y: { id: string }) => { linked.push([x.id, y.id]); };

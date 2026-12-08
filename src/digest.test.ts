@@ -187,6 +187,15 @@ describe("Story", () => {
     expect(f.inside.map(label)).toEqual(["n1~", "p*~", "t1~"].map((s) => s.replace("*", "")));
   });
 
+  it("leaves out of a story what only mentions the event (Mentioned)", () => {
+    const party = ev("p", "2026-11-29", "Jen's 50th party", { main: true });
+    const items = [party, note("n1", "2026-11-30", "Thanksgiving weekend", { events: ["p"] }), note("n2", "2026-11-28", "Staff meeting", { events: ["p"] }), note("n3", "2026-11-27", "Cake order", { events: ["p"] })];
+    const weak = (a: TLItem, b: TLItem) => [a.id, b.id].includes("n2");
+    const nov = chap(story(items, { isHighlight: (i: TLItem) => !!i.main, weak }))[0];
+    expect(nov.inside.map(label)).toContain("fold:story:Jen's 50th party:3");
+    expect(nov.inside.map(label)).toContain("n2");
+  });
+
   it("names what one capture made after its event", () => {
     const c = { capture: "cap1" };
     const r = story([note("a", "2026-12-04", "Anchor Breakfast", c), note("b", "2026-12-04", "Family Furniture", c), ev("e", "2026-12-04", "Craft fair", c)]);
