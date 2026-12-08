@@ -65,6 +65,8 @@ export type Opts = {
   /** Close the Day asks about today too. */
   withToday?: boolean;
   title?: (it: Item) => string; vis?: (it: Item) => boolean;
+  /** Whether an event is the owner's own; defaults to `whose !== "other"` (the app passes its guess for unset ones). */
+  mine?: (it: Item) => boolean;
 };
 
 /**
@@ -82,7 +84,7 @@ export function reflectPrompts(items: Item[], o: Opts): Prompt[] {
   const live = items.filter((i) => vis(i) && !i.sensitive);
   const noted = new Set<string>();
   live.forEach((i) => { if (i.kind === "note") (i.events || []).forEach((e) => noted.add(e)); });
-  const mine = (i: Item) => i.whose !== "other";
+  const mine = o.mine || ((i: Item) => i.whose !== "other");
   const evs = live.filter((i) => i.kind === "event" && i.date && past(i.date) && mine(i));
   const out: Prompt[] = [];
 
@@ -130,6 +132,17 @@ export function reflectPrompts(items: Item[], o: Opts): Prompt[] {
     out.push({ key: "ev:" + i.id, type: "ev", date: i.date!, ids: [i.id], people: i.people || [], q, sub, placeholder: ph });
   }
   return out.slice(0, max);
+}
+
+/**
+ * The day's set of prompts. The first time a day (and mode) is shown, up to `max` prompts are picked from the pool and
+ * kept; after that only the picked ones that are still unanswered show, so answering or Not Now never pulls in the next
+ * one and the count only goes down. `fresh`: a new pick the caller should keep (owner, 2026-12-08: "the 'reflect' says 3 but they just keep going").
+ */
+export function dayPrompts(pool: Prompt[], picked: string[] | undefined, max = 3): { picked: string[]; prompts: Prompt[]; fresh: boolean } {
+  if (Array.isArray(picked)) return { picked, prompts: pool.filter((p) => picked.includes(p.key)), fresh: false };
+  const prompts = pool.slice(0, max); // nothing to ask yet (or the data hasn't loaded): pick nothing, try again later
+  return { picked: prompts.map((p) => p.key), prompts, fresh: prompts.length > 0 };
 }
 
 /** The text an answer adds to an item's notes: kept apart from what was there, with the day it was written. */

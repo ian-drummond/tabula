@@ -310,8 +310,15 @@ async function mrSave(){const m=mrState(),cut=addDays(today(),-60);
   Object.keys(m.days).forEach(d=>{if(d<cut)delete m.days[d]});Object.keys(m.weeks||{}).forEach(w=>{if(w<addDays(cut,-300))delete m.weeks[w]});Object.keys(m.skip).forEach(k=>{if(m.skip[k]<today())delete m.skip[k]});
   try{await S.db.doc("meta/morning").set(m)}catch(e){toast("Couldn't save the morning review just now.")}}
 const mrWhere=()=>MR.whereOf(localStorage.getItem("bj_reflect"));
-function mrPrompts(max){if(!MR)return[];
-  return MR.reflectPrompts(S.items,{today:today(),people:S.people||[],skip:mrState().skip,max:max||3,vis:i=>vis(i),withToday:S.view==="evening",title:i=>i.kind==="event"?cleanTitle(i).t:String(i.text||"")})}
+/* Each day (and each mode: Start the Day, Close the Day) picks its prompts once and keeps them in meta/morning
+   (days[d].ref / .refE), so answering or Not Now never pulls in the next one: "Reflect 3" means three (owner, 2026-12-08).
+   The Inbox shows the first of the morning's picks. */
+function mrPrompts(max,mode){if(!MR)return[];const evening=(mode||(S.view==="evening"?"evening":"morning"))==="evening",td=today();
+  const pool=MR.reflectPrompts(S.items,{today:td,people:S.people||[],skip:mrState().skip,max:20,vis:i=>vis(i),withToday:evening,mine:i=>whoseOf(i)!=="other",title:i=>i.kind==="event"?cleanTitle(i).t:String(i.text||"")});
+  if(!MR.dayPrompts)return pool.slice(0,max||3);
+  const m=mrDay(td),slot=evening?"refE":"ref",r=MR.dayPrompts(pool,m[slot],3);
+  if(r.fresh&&S.mrLoaded){m[slot]=r.picked;mrSave()} /* never save over meta/morning before it has loaded */
+  return r.prompts.slice(0,max||3)}
 /* the prompts, as rows that open into a text box; shared by the morning review and the Inbox */
 function mrReflectHtml(where){
   const ps=mrPrompts(where==="inbox"?2:3);if(!ps.length)return"";
@@ -320,7 +327,7 @@ function mrReflectHtml(where){
     return`<div class="mr-q${on?" on":""}" data-mk="${esc(p.key)}">${on?`<b class="mr-qt">${esc(p.q)}</b><div class="mute dsm">${esc(shortDate(p.date))} · ${esc(p.sub)}</div><textarea class="mr-ta" rows="3" placeholder="${esc(p.placeholder)}" aria-label="${esc(p.q)}"></textarea><div class="mr-qa"><button class="pri" data-act="mrsave">Save</button><button data-act="mrlater">Not Now</button><button class="lnk" data-act="mrnever">Don't Ask Again</button></div>`
       :`<button class="mr-qrow" data-act="mropen"><span class="mr-qt">${esc(p.q)}</span>${ic("chev")}</button>`}</div>`}).join("")}</div>`}
 async function mrAnswer(key,text){
-  const p=mrPrompts(6).find(x=>x.key===key);if(!p)return;const td=today(),ans=String(text||"").trim();if(!ans){toast("Write a few words first, or choose Not Now.");return}
+  const p=mrPrompts(3).find(x=>x.key===key);if(!p)return;const td=today(),ans=String(text||"").trim();if(!ans){toast("Write a few words first, or choose Not Now.");return}
   const named=MR.namesIn(ans,S.people||[]);let undo;
   if(p.type==="ev"){const it=itemById(p.ids[0]);if(!it)return;const before={detail:it.detail,people:[...(it.people||[])]};
     it.detail=MR.appendReflection(it.detail,ans,td);it.people=[...new Set([...(it.people||[]),...named])];await saveItem(it);
@@ -447,7 +454,7 @@ function ritualBox(){if(!MR||!MR.rituals)return"";const{m,R}=rtNow();
   const row=(go,icn,l,st,at,later)=>`<a href="#${go}" class="rb-r${st==="due"?" due":""}${S.view===go?" on":""}">${ic(icn)}<span class="lbl">${l}</span><span class="n">${st==="done"?ic("check")+esc(rtTime(at)):st==="due"?"Now":later}</span></a>`;
   const wk=`<a href="#weekly" class="rb-r${R.week==="due"?" due":""}${S.view==="weekly"?" on":""}">${ic("events")}<span class="lbl">Plan the Week</span><span class="n">${R.week==="done"?ic("check")+esc(shortDate(ymd(new Date(S.lastWeekly.at))).split(", ")[0]):R.week==="due"?"Now":R.week==="missed"?"Not yet":"Sun"}</span></a>`;
   return`<div class="rbox" role="group" aria-label="Day reviews">${row("morning","sun","Start the Day",R.start,m.done,"")}${row("evening","moon","Close the Day",R.close,m.closed,"5 PM")}${wk}</div>`}
-function ritualStrip(){if(!MR||!MR.rituals)return"";const{td,m,R}=rtNow(),refl=MR.showsIn(mrWhere(),"morning")?mrPrompts(3).length:0;
+function ritualStrip(){if(!MR||!MR.rituals)return"";const{td,m,R}=rtNow(),refl=MR.showsIn(mrWhere(),"morning")?mrPrompts(3,R.lead==="close"?"evening":"morning").length:0;
   const n=(k,one,many)=>k?k+" "+(k===1?one:many):"";
   if(R.lead==="start"){const ev=mrDayEvents(td).length,tk=V().filter(i=>isOpen(i)&&(tday(i)===td||overdue(i))).length,nw=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date).length;
     const sum=[MR.summaryLine({events:ev,tasks:tk,inbox:nw}),n(refl,"thing to reflect on","things to reflect on")].filter(Boolean).join(" · ");
@@ -3867,7 +3874,7 @@ const TINT0={events:"#3b82f6",tasks:"#22c55e",notes:"#f59e0b"},SPH_PAL=["#6366f1
 function tintFor(k){if(S.colors&&S.colors[k])return S.colors[k];if(TINT0[k])return TINT0[k];const n=k.replace(/^sphere:/,"");const i=SPHERES.indexOf(n);return SPH_PAL[(i<0?hue(n)%SPH_PAL.length:i)%SPH_PAL.length]}
 const tintSw=k=>`<input type="color" class="swatch" data-act="tint" data-k="${esc(k)}" value="${tintFor(k)}" title="Change this box's background colour">`;
 async function loadColors(){try{const wk=await S.db.doc("meta/weekly").get();S.lastWeekly=wk.exists?wk.data():null}catch(e){}try{const sw=await S.db.doc("meta/sweep").get();S.lastSweep=ATN.newerSweep(S.lastSweep,sw.exists?sw.data():null)}catch(e){}
-  if(S.db.watch&&!S._swWatch){S._swWatch=1;try{S.db.watch("meta","sweep",d=>takeSweep(d))}catch(e){}}try{const m=await S.db.doc("meta/colors").get();S.colors=m.exists?(m.data().c||{}):{}}catch(e){S.colors={}}try{const mr=await S.db.doc("meta/morning").get();S.morning=mrClean(mr.exists?mr.data():null)}catch(e){}}
+  if(S.db.watch&&!S._swWatch){S._swWatch=1;try{S.db.watch("meta","sweep",d=>takeSweep(d))}catch(e){}}try{const m=await S.db.doc("meta/colors").get();S.colors=m.exists?(m.data().c||{}):{}}catch(e){S.colors={}}try{const mr=await S.db.doc("meta/morning").get();S.morning=mrClean(mr.exists?mr.data():null);S.mrLoaded=1}catch(e){}}
 async function setTint(k,v){S.colors=S.colors||{};S.colors[k]=v;try{await S.db.doc("meta/colors").set({c:S.colors})}catch(e){}paintContent()}
 /* ---------- sensitive ---------- */
 /* Possibly sensitive: src/sensitive.ts finds it, Review asks (sxFind); the app never hides an item by itself. */

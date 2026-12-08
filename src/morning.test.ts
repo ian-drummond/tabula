@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { reflectPrompts, whenWords, namesIn, appendReflection, summaryLine, whereOf, showsIn, reviewDue, patternTitle, type Item } from "./morning";
+import { reflectPrompts, dayPrompts, whenWords, namesIn, appendReflection, summaryLine, whereOf, showsIn, reviewDue, patternTitle, type Item } from "./morning";
 
 const TD = "2026-12-06"; // a Sunday
 const people = [{ id: "jen", name: "Jen Drummond" }, { id: "dan", name: "Dan Moss" }, { id: "dan2", name: "Dan Price" }, { id: "me", name: "Ian Drummond", isSelf: true }];
@@ -171,5 +171,29 @@ describe("ratings on the Year page", () => {
        { date: "2025-12-31", dayNote: true, rating: "good" }, { date: "2026-03-04", rating: "meh" }, { date: "2026-03-05", dayNote: true, rating: "bad" }],
       { "2026-03-02": { rate: "rough" }, "2026-03-03": { rate: "meh" }, "2026-01-01": {}, "2025-06-01": { rate: "good" } });
     expect([...r.entries()].sort()).toEqual([["2026-03-02", "great"], ["2026-03-03", "meh"]]);
+  });
+});
+
+describe("dayPrompts", () => {
+  const P = (k: string) => ({ key: k, type: "ev" as const, q: k, sub: "", ids: [], people: [], date: TD, placeholder: "" });
+  it("picks up to max once, then never adds more as prompts are answered or put off", () => {
+    const first = dayPrompts([P("a"), P("b"), P("c"), P("d"), P("e")], undefined, 3);
+    expect(first.fresh).toBe(true);
+    expect(first.picked).toEqual(["a", "b", "c"]);
+    const later = dayPrompts([P("b"), P("c"), P("d"), P("e")], first.picked, 3); // "a" answered
+    expect(later.fresh).toBe(false);
+    expect(later.prompts.map((p) => p.key)).toEqual(["b", "c"]);
+    expect(dayPrompts([P("d"), P("e")], first.picked, 3).prompts).toEqual([]);
+  });
+  it("keeps an empty pick as done for the day", () => {
+    expect(dayPrompts([P("a")], [], 3).prompts).toEqual([]);
+    expect(dayPrompts([], undefined, 3).fresh).toBe(false); // nothing to keep while the pool is empty
+  });
+});
+describe("reflectPrompts mine", () => {
+  it("uses the app's own guess of whose an event is", () => {
+    const items = [ev("j", "Jen: dentist", "2026-12-05"), ev("m", "Coffee", "2026-12-05")];
+    const p = reflectPrompts(items, { today: TD, people, mine: (i) => !String(i.text).startsWith("Jen:") });
+    expect(p.map((x) => x.key)).toEqual(["ev:m"]);
   });
 });
