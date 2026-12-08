@@ -54,6 +54,7 @@ import * as ties from "./ties";
 import * as updates from "./updates";
 import * as sensitive from "./sensitive";
 import * as calMatch from "./calMatch";
+import * as calSkip from "./calSkip";
 import * as doneTasks from "./doneTasks";
 import * as personDupes from "./personDupes";
 import * as morning from "./morning";
@@ -133,6 +134,8 @@ import { installCombos } from "./combo";
 (window as unknown as { tabulaDrop: unknown }).tabulaDrop = drop;
 // is a calendar event one the owner already has: its link, or the same time and a word in common (src/calMatch.ts)
 (window as unknown as { tabulaCalMatch: unknown }).tabulaCalMatch = calMatch;
+// which calendar events are marked "won't add": learned from the owner's dismissals, his own only by default (src/calSkip.ts)
+(window as unknown as { tabulaCalSkip: unknown }).tabulaCalSkip = calSkip;
 // relationships between people, households and the suggestions that fill them in (src/ties.ts)
 (window as unknown as { tabulaTies: unknown }).tabulaTies = ties;
 // the morning review: reflection prompts and the summary line; open() is what the morning notification calls (src/morning.ts)

@@ -170,7 +170,8 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
 - **Start the Day** (`#morning`, the morning review; plan `docs/product/plan-morning-review.md`) is a hub, not a part of Today:
   a quiet line (date, the day in one line, the sweep), then grouped boxes: Today, Due today, **New to bring in** (always shown;
   one row per proposal, title over one quiet line, ✓ and ✕ as a matching pair, grouped Events, Tasks, Notes, Other; editing stays
-  in the Inbox), Top N for today (numbered accent circles, suggestions as outlined chips), Intention (one borderless line), Reflect
+  in the Inbox; a calendar event that won't be added sits last in Events, greyed, led by the quiet "no" mark (`ban` icon) that flips
+  it, and in the Inbox shows a Won't Add chip), Top N for today (numbered accent circles, suggestions as outlined chips), Intention (one borderless line), Reflect
   (one prompt open with its text box, the rest one line each with a chevron), and one filled button, Start the Day. Desktop has two
   columns; a phone stacks them as see, bring in, choose, reflect. Which sections show is in Settings › Planning…. Today offers it
   as an attention tile in the morning. **Close the Day** (`#evening`) is the same page's evening mode, switched by a Start the Day ·

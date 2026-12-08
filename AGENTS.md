@@ -43,6 +43,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   already waits about that record: pending Inbox proposals with its `targetId`, and any sweep row whose `go` or `itemId` points at
   it. A new sweep or proposal kind about one record therefore shows there by itself; keep its row's `go`/`itemId` and its `acts`.
   A new suggestion worked out from the record alone is a rule in `ownRules`, with a test, never an AI call when a page opens.
+- Which calendar suggestions are marked "won't add" is decided only in `src/calSkip.ts` (`window.tabulaCalSkip`, `CS`; `skipOf` in
+  `app.js`), from the owner's past calls; a new rule goes there with a test. Marked ones are shown, never hidden, and never counted as
+  new: count waiting proposals with `wantNew()`, list them with `inboxNew()`. Setting one aside for him uses `dismissReason: "auto"`,
+  which learning ignores.
 
 - Connected items on object pages: what a lens is and how it filters lives in `src/lens.ts`; what Story (the Digest detail level) folds, its month chapters and the
   recap prompt live in `src/digest.ts` (both tested; `app.js` only draws). A page gets lenses by registering itself in `S.lensPg`. Saved lenses and

@@ -2,6 +2,19 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-08.
 
 ## Where we are
+- **Built 2026-12-08, newest (owner: event suggestions "aren't taking into account my dismissals… it keeps asking me about Jen's
+  events… err on the side of only including my own events and still show them all but with a 'no' icon"):** calendar events the
+  sweep finds are still all shown, but some are marked **won't add** (`src/calSkip.ts`, `CS` / `skipOf` in `app.js`), worked out
+  afresh from his past calls each time: his flip (`keep`) wins; an invitation he declined is never added and one he accepted always
+  is; a title dismissed twice and never added, an organizer or a calendar he dismisses 3+ times at 75%+ are not added; a calendar
+  he mostly adds from is his; otherwise an event on someone else's calendar (`whose: "other"`) is not added. Start the Day shows
+  them last in Events, greyed, with the "no" mark first (tap = add it after all, with Undo) and a foot line; the Inbox card and row
+  show a Won't Add chip that flips the same way. They don't count as new anywhere (`wantNew`); Confirm All passes over them and sets
+  them aside (`dismissReason: "auto"`, not learned from), and the sweep sets aside past days' ones. New props keep the organizer's
+  email (`org`). Assistant: `set_calendar_suggestion`; `list_inbox` shows `wont_add`. Checked in demo mode at 1280×900 and on an
+  emulated iPhone 13 (Sam's calendar, a declined invite and a club calendar dismissed 3 times all marked; flip; Confirm All). Not
+  checked on Ian's real calendars: whether Jen's calendar is matched to Jen's person record (`calOwner`, by name) decides the
+  default; if not, it is learned after 3 dismissals.
 - **Fixed 2026-12-08, newest (owner: "the 'reflect' says 3 but they just keep going"):** Reflect used to refill from every own
   event of the last week with nothing written, so "3" never ran out. Now each day Start the Day and Close the Day each pick up to
   3 prompts once (`MR.dayPrompts`, kept in `meta/morning` `days[d].ref`/`refE`, saved only after meta/morning has loaded); Save,

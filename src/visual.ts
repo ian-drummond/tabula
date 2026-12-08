@@ -34,6 +34,8 @@ export const ICONS: Record<string, string> = {
   fPdf: '<path d="M4 1.8h5.3L12 4.5v9.7H4z"/><path d="M9.3 1.8v2.7H12M5.7 12c1.3-.6 3.2-3.6 2.6-5.1-.5-1.2-1.6.4-.4 2.1.9 1.3 2.4 2 2.6 1.3.2-.8-2.2-.6-4.8 1.7z"/>',
   fWeb: '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.8 1.8 2.6 3.8 2.6 6S9.8 12.2 8 14M8 2C6.2 3.8 5.4 5.8 5.4 8s.8 4.2 2.6 6"/>',
   fFile: '<path d="M4 1.8h5.3L12 4.5v9.7H4z"/><path d="M9.3 1.8v2.7H12"/>',
+  /* "won't be added" on a calendar suggestion (src/calSkip.ts) */
+  ban: '<circle cx="8" cy="8" r="5.8"/><path d="m3.9 3.9 8.2 8.2"/>',
 };
 
 /** the icon in a kind's tile: task, event, meeting, note, document, person, org */
