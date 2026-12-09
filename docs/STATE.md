@@ -2,6 +2,11 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-09.
 
 ## Where we are
+- **Fixed 2026-12-09, newest (owner: "do reflections offered in the start or close end up as separate notes? they should go on
+  the description for the event."):** a Reflect answer always goes into the event's (or finished task's) own description, with
+  people named in it linked. The "keeps happening" prompt used to make a separate note "What I like about …"; it now adds to the
+  latest of those events. Changed descriptions are re-read by the daily pass as before. Checked in demo mode (no note made, the
+  latest Bagels with Sam got the text).
 - **Built 2026-12-09, newest (owner said "yes to all" to the Month extras):** hold a Month day (or a Year in days square) on a phone,
   or right-click it, for Open Day / New Event… / New Task… / New Note… on that day (`openDayMenu`, `mqAdd`, which the day panel's ＋
   links now share); on a desktop a resting mouse shows a preview card (`#mcpeek`, `showDayPeek`; cells drop their hover text there);

@@ -26,8 +26,8 @@ minimum and every other section can be switched off; an evening **Close the Day*
 
 ## Reflection prompts (`src/morning.ts › reflectPrompts`)
 - At most one "keeps happening" prompt: the same title on three or more days in five weeks, the latest within eight days
-  ("…, the last 3 Sundays. What do you like most about it?"). The answer becomes a note "What I like about …" linked to those
-  events and their people; asked again after 60 days.
+  ("…, the last 3 Sundays. What do you like most about it?"). The answer goes into the latest of those events' description
+  (owner, 2026-12-09: reflections go on the event, never a separate note); asked again after 60 days.
 - Then recent things (last 7 days, before today) with no linked note and almost nothing written: the owner's own events, and
   finished priority tasks. With nobody tagged it also asks who was there; names of known people in the answer are linked.
 - Never: someone else's events (`whose: other`) or sensitive items. Work items are asked about like any other (AGENTS.md: a
