@@ -41,7 +41,7 @@ describe("reflectPrompts", () => {
     expect(p[0].type).toBe("pat");
     expect(p[0].q).toBe("Honeycomb with Jen, the last 3 Sundays. What do you like most about it?");
     expect(p[0].ids.sort()).toEqual(["h0", "h1", "h2"]);
-    expect(p[0].sub).toContain("Jen");
+    expect(p[0].sub).toMatch(/^Goes in the notes of the latest one/);
     expect(p.map((x) => x.key)).toEqual(["pat:honeycomb with jen", "ev:x"]); // the visits themselves aren't asked about again
   });
   it("honours skips until their day, and the maximum", () => {

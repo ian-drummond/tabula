@@ -118,7 +118,7 @@ export function reflectPrompts(items: Item[], o: Opts): Prompt[] {
     out.push({
       key: "pat:" + g.k, type: "pat", date: g.last, ids: g.L.map((i) => i.id), people,
       q: title(latest) + ", " + freq + ". What do you like most about it?",
-      sub: "Becomes a note linked to those days" + (people.length ? " and " + people.map(pname).filter(Boolean).slice(0, 2).join(" and ") : ""),
+      sub: "Goes in the notes of the latest one, " + whenWords(g.last, td).replace(/^on /, ""),
       placeholder: "A few words…",
       label: title(latest), meta: cap(freq), ask: "What do you like most about it?",
     });

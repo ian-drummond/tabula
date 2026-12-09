@@ -334,16 +334,16 @@ function mrReflectHtml(where){
 document.addEventListener("input",e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains("mr-ta"))return;const q=t.closest("[data-mk]");if(q)(S.mrDraft=S.mrDraft||{})[q.dataset.mk]=t.value});
 document.addEventListener("change",e=>{const t=e.target;if(t&&t.dataset&&t.dataset.act==="mrpick")mrAct("mrpick",t)}); /* the click handler leaves inputs alone */
 async function mrAnswer(key,text){
-  const p=mrPrompts(0).find(x=>x.key===key);if(!p)return;const td=today(),ans=String(text||"").trim();if(!ans){toast("Write a few words first, or choose Not Now.");return}
+  const p=mrPrompts(0).find(x=>x.key===key);if(!p)return;const td=today(),ans=String(text||"").trim();if(!ans){toast("Write a few words first, or untick it.");return}
   const named=MR.namesIn(ans,S.people||[]);let undo;
-  if(p.type==="ev"){const it=itemById(p.ids[0]);if(!it)return;const before={detail:it.detail,people:[...(it.people||[])]};
-    it.detail=MR.appendReflection(it.detail,ans,td);it.people=[...new Set([...(it.people||[]),...named])];await saveItem(it);
-    undo=async()=>{it.detail=before.detail;it.people=before.people;await saveItem(it)}}
-  else{const evs=p.ids.map(itemById).filter(Boolean),last=evs.sort((a,b)=>b.date.localeCompare(a.date))[0]||{};
-    const n={id:uid("i"),kind:"note",text:MR.patternTitle(cleanTitle(last).t||""),detail:ans,date:td,sphere:last.sphere||DEFAULT_SPHERE,people:[...new Set([...p.people,...named])],events:p.ids,related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:S.view==="evening"?"Close the Day":"Morning review"}};
-    await saveItem(n);undo=async()=>{n.deleted_at=new Date().toISOString();await saveItem(n)}}
+  /* the writing goes into the event's own description, never a separate note (owner, 2026-12-09); for something that keeps
+     happening, into the latest of those events. A changed description is read again by the daily pass (bgMine). */
+  const it=p.type==="ev"?itemById(p.ids[0]):p.ids.map(itemById).filter(Boolean).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];if(!it)return;
+  const before={detail:it.detail,people:[...(it.people||[])]};
+  it.detail=MR.appendReflection(it.detail,ans,td);it.people=[...new Set([...(it.people||[]),...named])];await saveItem(it);
+  undo=async()=>{it.detail=before.detail;it.people=before.people;await saveItem(it)};
   mrState().skip[key]=addDays(td,p.type==="pat"?60:3650);mrPicked().delete(key);if(S.mrDraft)delete S.mrDraft[key];await mrSave();
-  toastGo(p.type==="ev"?"Added to its notes.":"Saved as a note.","Undo",async()=>{await undo();delete mrState().skip[key];await mrSave();render()},6000);render()}
+  toastGo("Added to "+(it.kind==="task"?"the task's":"the event's")+" notes.","Undo",async()=>{await undo();delete mrState().skip[key];await mrSave();render()},6000);render()}
 /* what the sweep found, as one compact row each (title, one quiet line, ✓ and ✕), grouped by kind; Edit and the rest stay in the Inbox */
 function mrPropRow(p){const it=p.item||{},td=today();
   const when=p.kind==="add"&&it.kind!=="note"?[(it.date||p.date)===td?"Today":(it.date||p.date)===addDays(td,1)?"Tomorrow":(it.date||p.date)?shortDate(it.date||p.date):"",it.time?normTime(it.time):""].filter(Boolean).join(" "):"";
