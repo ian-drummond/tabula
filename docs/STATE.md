@@ -2,6 +2,11 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-09.
 
 ## Where we are
+- **Fixed 2026-12-09, newest (owner: the app icon said 1 while Due today said 2 and Overdue was empty):** the badge now counts the
+  same tasks as the Overdue and Due today lists. A week or month task counted only from its period's last day (`tday`), while Due
+  today shows it for the whole period (`dueOn`); his 2 were one day task and one "week of Dec 6" task. Both the app
+  (`notifyBadge` maps `DT.dueFrom`) and the push function (`badgeCount` uses the new `dueStart`) count from the period's first day.
+  Someday tasks were already left out on both sides (`isOpen` excludes them). Close the Day's "still open" count is unchanged.
 - **Changed 2026-12-09, newest (owner: "move the start note on today page to same row as the sweeps to save space. make the drag
   and drop better… if I start dragging something that's far on the bottom, it's not visually clear how I can drop it next to
   something else. make the width control as an icon"):** on a wide screen Today's Start the Day / Close the Day line (or, when one

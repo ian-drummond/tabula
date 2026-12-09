@@ -7,8 +7,8 @@
   - The morning notification: once a local day (key "m:<YYYY-MM-DD>"), at or after the owner's time, in their time zone,
     and not more than three hours late. It opens the morning review.
   - Close the Day: the same, in the evening (key "e:<YYYY-MM-DD>"), opening the evening review.
-  - The badge: open tasks that are overdue or due today (a week or month task counts once its period has ended or on its
-    last day, like the app's tday()).
+  - The badge: open tasks that are overdue or due today, the same tasks as the app's Overdue and Due today lists (a week or
+    month task counts for every day of its period, like the app's dueOn()).
 */
 export type Task = {
   id: string; kind?: string; text?: string; status?: string; list?: string; due?: string | null; dueKind?: string;
@@ -36,10 +36,22 @@ export function dueEnd(t: Task): string {
 
 export const isOpenTask = (t: Task) => (t.kind || "task") === "task" && (t.status || "open") === "open" && !t.archived && !t.archivedAt;
 
-/** Overdue or due today: the app icon's badge (Someday tasks left out, as the app does). */
+/** The first day a task's due covers (src/dates.ts dueFrom, for tasks): the day, the Sunday its week starts, the month's 1st. */
+export function dueStart(t: Task): string {
+  const raw = String(t.due || "").slice(0, 10);
+  if (!isYmd(raw)) return "";
+  const kind = t.dueKind === "week" || t.dueKind === "month" ? t.dueKind : t.monthly ? "month" : "day";
+  const d = pd(raw);
+  if (kind === "week") { d.setUTCDate(d.getUTCDate() - d.getUTCDay()); return ymdU(d); }
+  if (kind === "month") return raw.slice(0, 8) + "01";
+  return raw;
+}
+
+/** Overdue or due today: the app icon's badge. The same tasks as the app's Overdue and Due today lists, so a week or month
+    task counts from its period's first day (Someday tasks left out, as the app does). */
 export function badgeCount(tasks: Task[], today: string): number {
   let n = 0;
-  for (const t of tasks) { if (!isOpenTask(t) || t.list === "someday") continue; const e = dueEnd(t); if (e && e <= today) n++; }
+  for (const t of tasks) { if (!isOpenTask(t) || t.list === "someday") continue; const s = dueStart(t); if (s && s <= today) n++; }
   return n;
 }
 
