@@ -2,6 +2,14 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-09.
 
 ## Where we are
+- **Fixed 2026-12-09, newest (owner: tapped the morning notification on his iPhone and "it just took me to the inbox screen. I
+  wasn't sure what the actual notification was for"):** two causes. (1) On an iPhone the Home Screen app often never gets the
+  service worker's message when woken, and `openWindow` ignores the address (WebKit bugs 252544, 259212), so the app stayed on
+  whatever page it was on. `public/sw.js` now also keeps each tap for two minutes (cache key `/__st-open`) and `src/notify.ts`
+  asks for it on load and whenever the app comes to the front; an id stops it opening twice. (2) The sweep the morning review
+  starts by itself jumped to the Inbox when it found something if you had left the review page; now only a Sweep pressed away
+  from the review moves you (`runSweep`). Checked with Chromium on a production build: a waiting tap opens Start the Day on a
+  cold start and a task on wake, only once, and a tap over two minutes old is ignored. Not checked: a real iPhone.
 - **Fixed 2026-12-09, newest (owner, after trying note types: "still a lot of notes that seem like other things"):** on his real
   notes (backup of 2026-12-09, 155 notes) the first rules matched none and the daily AI pass reads only a dozen records a day; the
   Review sweep also showed only 5 a day (now no daily limit for it, `noQuota`). Broader rules in `src/noteType.ts`, which now match

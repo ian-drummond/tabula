@@ -5574,8 +5574,9 @@ async function runSweep(stay){
   const n=Math.max(0,wantNew().length-before),notes=[...new Set(S._sweepNotes)];S._sweepNotes=null;
   S.lastSweep={at:Date.now(),n};paintSweep();let saved=true;try{await S.db.doc("meta/sweep").set(S.lastSweep)}catch(e){saved=false}
   toast((n?n+" new in Inbox.":"Sweep done. Nothing new.")+(notes.length?" "+notes.join(" · "):"")+(saved?"":" (Couldn't save the sweep time.)"),notes.length?7000:undefined);render();
-  /* the morning review shows what the sweep found on its own page */
-  if(n&&!(stay&&S.view==="morning"))location.hash="#review";
+  /* the morning review shows what the sweep found on its own page; the sweep it starts by itself never moves you elsewhere
+     (owner, 2026-12-09: a morning notification tap ended on the Inbox with no idea why) */
+  if(n&&!stay)location.hash="#review";
 }
 async function inboxBulk(v){
   const ids=Object.keys(S.inboxSel||{}).filter(k=>S.inboxSel[k]&&S.props.some(p=>p.id===k&&isNew(p)));if(!ids.length)return;
