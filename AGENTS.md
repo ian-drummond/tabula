@@ -39,6 +39,13 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   change lets processing find something new (a new kind of record, field or suggestion), add a step to `PROC_LOG`: that sends the
   daily background re-read (`bgMine`: light pass, then the deep pass `bgDeep`) back over older records, within the pace budget in
   `budget()`. Never re-read everything at once in one AI call or on page open.
+- Places (`src/places.ts`, `PL`; records in `S.places`, collection `places`): an item's Where is `it.places` (ids; Key or
+  Mentioned through `it.plink` like other links) plus `whereText` for words that match no place yet; an org's is `o.place`. Towns,
+  states and countries are places of an area kind (`AREA_KINDS`) and others sit in them by `parent`; anything about an area counts
+  the places inside it. Lookups only through the `places` Edge Function (Google when `GOOGLE_MAPS_KEY` is set, else OpenStreetMap
+  with a generic agent name); never call a maps API from the page. The owner's location is read only while a sheet that needs it
+  is open and never saved. A new way something learns where (a field, an import) resolves it with `PL.byName`/`PL.inText` and
+  keeps unmatched words in `whereText`.
 - The Suggested box on a record (`recSugs` in `app.js`, rules in `src/recSuggest.ts`, `window.tabulaRecSuggest`, `RS`) shows what
   already waits about that record: pending Inbox proposals with its `targetId`, and any sweep row whose `go` or `itemId` points at
   it. A new sweep or proposal kind about one record therefore shows there by itself; keep its row's `go`/`itemId` and its `acts`.

@@ -23,8 +23,12 @@ async function lib(): Promise<typeof Leaflet> {
   return loading;
 }
 
-type Drawn = { el: HTMLElement; spec: string; map: Leaflet.Map };
+type Drawn = { el: HTMLElement; spec: string; map: Leaflet.Map; marks: Map<string, { m: Leaflet.Marker; p: Pin }> };
 const drawn = new Map<string, Drawn>();
+/** the pin picked on a map, by its key (the Places page picks one without drawing the map again) */
+const picked = new Map<string, string>();
+const pinIcon = (Lf: typeof Leaflet, on: boolean) =>
+  Lf.divIcon({ className: "pmpin" + (on ? " on" : ""), html: PIN, iconSize: on ? [26, 33] : [20, 25], iconAnchor: on ? [13, 32] : [10, 24] });
 
 /** the spec a placeholder carries, cleaned: only pins with a real point */
 export function readSpec(raw: string | null | undefined): MapSpec | null {
@@ -66,17 +70,33 @@ async function draw(el: HTMLElement) {
   const map = Lf.map(el, { zoomControl: !spec.still, attributionControl: true, scrollWheelZoom: false, dragging: !spec.still, touchZoom: !spec.still, doubleClickZoom: !spec.still, boxZoom: false, keyboard: !spec.still });
   map.attributionControl.setPrefix(false);
   Lf.tileLayer(TILES, { maxZoom: 19, attribution: ATTR, crossOrigin: true }).addTo(map);
+  const marks = new Map<string, { m: Leaflet.Marker; p: Pin }>();
+  const sel = key ? picked.get(key) : undefined;
   for (const p of spec.pins) {
-    const icon = Lf.divIcon({ className: "pmpin" + (p.on ? " on" : ""), html: PIN, iconSize: p.on ? [26, 33] : [20, 25], iconAnchor: p.on ? [13, 32] : [10, 24] });
-    const m = Lf.marker([p.lat, p.lng], { icon, title: p.label || "", keyboard: true, zIndexOffset: p.on ? 1000 : 0 }).addTo(map);
-    if (p.label) m.bindTooltip(p.label, { direction: "top", offset: [0, p.on ? -30 : -22], className: "pmtip" });
-    m.on("click", () => el.dispatchEvent(new CustomEvent("tabula:mappin", { bubbles: true, detail: { id: p.id } })));
+    const on = !!p.on || (!!sel && p.id === sel);
+    const m = Lf.marker([p.lat, p.lng], { icon: pinIcon(Lf, on), title: p.label || "", keyboard: true, zIndexOffset: on ? 1000 : 0 }).addTo(map);
+    if (p.label) m.bindTooltip(p.label, { direction: "top", offset: [0, -24], className: "pmtip" });
+    m.on("click", () => (m.getElement()?.closest(".pmap") || el).dispatchEvent(new CustomEvent("tabula:mappin", { bubbles: true, detail: { id: p.id, key } })));
+    marks.set(p.id, { m, p });
   }
   if (spec.me) Lf.circleMarker([spec.me.lat, spec.me.lng], { radius: 6, className: "pmme", weight: 2 }).addTo(map);
   const v = viewOf(spec);
   if ("bounds" in v) map.fitBounds(v.bounds, { padding: [28, 28], maxZoom: 16 });
   else map.setView(v.center, v.zoom);
-  if (key) drawn.set(key, { el, spec: raw, map });
+  if (key) drawn.set(key, { el, spec: raw, map, marks });
+}
+
+/** pick one pin on a drawn map (or none): it turns the accent colour and comes to the front, and the map pans to it if it is out of view */
+export function pick(key: string, id: string | null) {
+  if (id) picked.set(key, id); else picked.delete(key);
+  const d = drawn.get(key);
+  if (!d || !L) return;
+  d.marks.forEach(({ m, p }) => {
+    const on = !!p.on || p.id === id;
+    m.setIcon(pinIcon(L!, on));
+    m.setZIndexOffset(on ? 1000 : 0);
+    if (p.id === id && !d.map.getBounds().contains(m.getLatLng())) d.map.panTo(m.getLatLng());
+  });
 }
 
 /** draw every map placeholder now in the page, and any added later */

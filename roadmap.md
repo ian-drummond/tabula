@@ -20,6 +20,10 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   `BACKUP_PASSPHRASE`, then Actions › Database migrations › Run workflow: `check`, then `baseline` once, then `check` again.
 - **(confirm)** Dependabot's first weekly pull requests appear (Mondays) and pass CI.
 
+- Places with Google (optional; OpenStreetMap works without it): in Google Cloud, make an API key with **Places API (New)** and
+  **Geocoding API** turned on (restrict it to those two), then in Supabase › Edge Functions › Secrets add `GOOGLE_MAPS_KEY`. The
+  Places sheet's searches then come from Google. The `places` function deploys by itself with the next merge.
+
 ## 2. Next product work (in order)
 0. Visual, next (if the owner wants it): the desktop chips, Inbox Review mode and person profile on the phone.
 0. Day reviews, next: the AI rewording reflection prompts in the owner's voice; on the live app, check Start the Day and Close
@@ -31,6 +35,9 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
    Google work offline (they need the connection; captures already wait in Drafts), and checking it on a real iPhone in Airplane Mode.
 
 ## 3. Not built yet
+- Places, next: "Lives in" on people as a town place (today a town matches by its words), households with a place, a Settings
+  line saying which lookup (Google or OpenStreetMap) is live, photo GPS offering "taken at X?" on images, a Places layer on the
+  Year/Month pages. Task side panel and phone task sheet don't show Where yet.
 - **Dictate a note about your day** (plan: `docs/product/plan-dictation-capture.md`): all of A–G built; what is left is checking it on the live app with real dictation and the real AI (§5), then tuning from what it gets wrong.
 - Select mode in the Cards and Table layouts (checkboxes show in List and Board only). Drag a task, note or event onto a
   collection row to file it there.
@@ -80,6 +87,10 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 4. App Store distribution (Option B) or home-screen install (Option A, now built).
 
 ## 5. Verification backlog (things Claude cannot check itself)
+- Places (2026-12-09), on the live app and the iPhone: Library › Places should offer to convert restaurant organizations (check the
+  list, Convert, then Undo works). On the phone at a restaurant: an event › Where › Choose a place: "You're near" should list it
+  (allow location). Search "Harbor Grill Danvers": a place with its town and state; its page shows a map. With `GOOGLE_MAPS_KEY`
+  added, the same search should be Google's.
 - Glossary (2026-12-08), on the live app: Settings › Glossary… › Add a Word…: Veracross (Organization), and Double Bowl (Place,
   also heard as Double Bull). Then capture "dinner with VeraCross friends at Double Bull" with no type picked: the card should show
   one event today, "Veracross" and "Double Bowl" spelled right, and no new person. Close the card without adding: a toast should say

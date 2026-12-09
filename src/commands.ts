@@ -25,6 +25,9 @@ import { cleanEntry, newId, KINDS as GLOSS_KINDS, type GlossEntry } from "./glos
 import { roleOf, fromRole, spanText, placeOf, householdOf, ROLES, END_WHY, parseOD, type Tie } from "./ties";
 import { keyDatesOf, upcoming, isKeyOD, mergeOD } from "./keyDates";
 import { ownerMark } from "./sourceNotes";
+import * as PL from "./places";
+import type { Place } from "./places";
+import { kindsOf } from "./kinds";
 export type Kind = "read" | "navigate" | "change" | "risky";
 export type Bridge = Record<string, any>;
 export type Snap = { coll: string; id: string; data: Record<string, unknown> | null };
@@ -116,6 +119,16 @@ function tieMatch(app: Bridge, a: any, any = false): any[] {
   const shape = a.role ? fromRole(a.person_id, a.other_id, a.role) : null;
   return (app.S.ties || []).filter((t: any) => ((t.a === a.person_id && t.b === a.other_id) || (t.a === a.other_id && t.b === a.person_id)) && (shape ? t.type === shape.type && (t.type !== "parent" && t.type !== "grandparent" || t.a === shape.a) : any));
 }
+const livePlaces = (app: Bridge): Place[] => (app.S.places || []).filter((p: any) => p && !p.archivedAt && !p.deleted_at);
+const placeKindIds = () => kindsOf("place").map((k) => k.id);
+const needPlace = (app: Bridge, id: string): Place => {
+  const all = livePlaces(app), p = all.find((x) => x.id === id) || PL.byName(all, id);
+  if (!p) throw new Error("No place called " + id + "; add it with add_place"); return p;
+};
+const placeBrief = (app: Bridge, p: Place, all: Place[]) => {
+  const st = app.plStats ? app.plStats(p) : null;
+  return { id: p.id, name: p.name, kind: PL.kindWord(p), in: p.parent ? PL.areaLabel(all.find((x) => x.id === p.parent), all) || undefined : undefined, visits: st?.visits || undefined, last: st?.last || undefined, next: st?.next || undefined };
+};
 const needOrg = (app: Bridge, id: string) => { const o = (app.S.orgs || []).find((x: any) => x.id === id); if (!o) throw new Error("No organization with id " + id); return o; };
 /* the record a Suggested box sits on: an item, a person or an organization */
 const recOf = (app: Bridge, kind: string, id: string) => (kind === "person" ? needPerson(app, id) : kind === "org" ? needOrg(app, id) : needItem(app, id));
@@ -361,6 +374,67 @@ export const COMMANDS: Command[] = [
       const o = needOrg(app, a.id), ppl = peopleAt(app, o), ids = new Set(ppl.map((p: any) => p.id));
       const its = recent(app, (i) => (i.people || []).some((x: string) => ids.has(x)));
       return { summary: o.name, data: { ...orgBrief(app, o), people: ppl.slice(0, 60).map((p: any) => ({ id: p.id, name: p.name, role: orgsOfPerson(app, p).find((e) => e.id === o.id)?.role || undefined })), mentions: its.total, recentItems: its.items } };
+    },
+  },
+  /* ---------- places (src/places.ts): restaurants, churches, shops, towns, states ---------- */
+  {
+    id: "list_places", title: "Places", kind: "read",
+    description: "The owner's places (restaurants, churches, shops, parks, offices, and the towns and states they sit in), optionally only those whose name or town matches, or of one kind, each with its kind, town and how often the owner has been there.",
+    input: { type: "object", properties: { query: str("Part of a name or town."), kind: str("Only this kind.", { enum: placeKindIds() }) } },
+    async run(a, app) {
+      const all = livePlaces(app), q = String(a.query || "").toLowerCase();
+      const L = all.filter((p) => (!a.kind || p.kind === a.kind) && (!q || (p.name + " " + PL.placeLine(p, all)).toLowerCase().includes(q)))
+        .map((p) => placeBrief(app, p, all)).sort((x: any, y: any) => (y.visits || 0) - (x.visits || 0) || String(x.name).localeCompare(String(y.name)));
+      return { summary: L.length + " found", data: { total: L.length, places: L.slice(0, 80) } };
+    },
+  },
+  {
+    id: "get_place", title: "Open a place", kind: "read",
+    description: "One place: kind, address, town, note, linked people, the places inside it (for a town or state), and the most recent items there (up to 15).",
+    input: { type: "object", properties: { id: str("The place's id or exact name.") }, required: ["id"] },
+    async run(a, app) {
+      const all = livePlaces(app), p = needPlace(app, a.id), st = app.plStats ? app.plStats(p) : null;
+      const its = (st?.items || []).slice().sort((x: any, y: any) => String(y.date || "").localeCompare(String(x.date || "")));
+      const ppl = (p.people || []).map((id) => (app.S.people || []).find((x: any) => x.id === id)).filter(Boolean).map((x: any) => ({ id: x.id, name: x.name }));
+      return { summary: p.name, data: { ...placeBrief(app, p, all), address: p.address || undefined, note: p.note || undefined, people: ppl, inside: PL.isArea(p) ? PL.inside(p, all).slice(0, 60).map((x) => ({ id: x.id, name: x.name, kind: PL.kindWord(x) })) : undefined, items: its.length, recentItems: its.slice(0, 15).map((i: any) => brief(app, i)) } };
+    },
+  },
+  {
+    id: "add_place", title: "Add a place", kind: "change",
+    description: "Add a place the owner named (a restaurant, church, shop, park, office, a town…), in a town when given, e.g. town \"Danvers, MA\". A place with the same name in the same town is reused, not doubled. Addresses and map pins are added by the owner on the place's page.",
+    input: { type: "object", properties: { name: str("The place's name."), kind: str("What it is.", { enum: placeKindIds() }), town: str("The town it is in, optionally with the state, e.g. Danvers, MA."), note: str("A short note.") }, required: ["name"] },
+    async run(a, app) {
+      const name = String(a.name || "").trim().slice(0, 120); if (!name) throw new Error("Give the place's name");
+      const all = livePlaces(app), made: Place[] = [];
+      let town: Place | null = null;
+      if (a.town) {
+        const [tn, st] = String(a.town).split(",").map((s) => s.trim());
+        town = PL.byName(all.filter((p) => PL.isArea(p)), tn);
+        if (!town) {
+          let state: Place | null = st ? PL.byName(all.filter((p) => PL.isArea(p)), st) : null;
+          if (st && !state) { state = { id: app.uid("pl"), name: st.length <= 3 ? st.toUpperCase() : st, kind: "region", short: st.length <= 3 ? st.toUpperCase() : undefined, src: "you" }; made.push(state); }
+          town = { id: app.uid("pl"), name: tn, kind: "town", parent: state?.id, src: "you" }; made.push(town);
+        }
+      }
+      const had = all.find((p) => p.name.toLowerCase() === name.toLowerCase() && (!town || p.parent === town.id || p.id === town.id));
+      if (had) return { summary: had.name + " is already a place", data: placeBrief(app, had, all) };
+      const p: Place = { id: app.uid("pl"), name, kind: a.kind || PL.kindFromName(name) || undefined, parent: town?.id, note: a.note ? String(a.note).slice(0, 500) : undefined, src: "you" };
+      for (const m of made) await app.plSave(m);
+      await app.plSave(p);
+      return { summary: "Added " + name + (town ? " in " + town.name : ""), data: placeBrief(app, p, livePlaces(app)), created: [...made, p].map((x): [string, string] => ["places", x.id]) };
+    },
+  },
+  {
+    id: "set_item_place", title: "Say where something happens", kind: "change",
+    description: "Link a task, event or note to a place (its Where), or remove that link with remove=true. The place must exist; add it first with add_place.",
+    input: { type: "object", properties: { id: str("Item id."), place: str("The place's id or exact name."), remove: { type: "boolean", description: "Remove the link instead." } }, required: ["id", "place"] },
+    touches: (a) => [["items", a.id]],
+    async run(a, app) {
+      const it = needItem(app, a.id), p = needPlace(app, a.place), was: string[] = it.places || [];
+      if (a.remove) { it.places = was.filter((x) => x !== p.id); if (it.plink) delete it.plink[p.id]; }
+      else if (!was.includes(p.id)) it.places = [...was, p.id];
+      await app.saveItem(it);
+      return { summary: (a.remove ? "Removed " + p.name + " from " : label(it) + " at ") + (a.remove ? label(it) : p.name) };
     },
   },
   {

@@ -60,7 +60,7 @@ function photos(now: number): Data[] {
   };
   const shot = (k: number, d: number, extra: Data = {}) => ({ id: "im" + k, data: svg(k), src: "Photos", name: "", desc: "", people: ["p4"], w: 400, h: 300, taken: day(d) + "T15:00:00", at: day(0) + "T08:00", created: now, ...extra });
   return [
-    shot(1, -1), shot(2, -1), { ...shot(3, -4), desc: "Raised beds along the fence with tomatoes and basil", tags: ["c1"] }, { ...shot(4, -9), desc: "Student garden plots behind the campus library", tags: ["c1"], sphere: "🎓 Gordon College" }, { ...shot(5, -16), desc: "Basil and tomatoes ready to pick in the garden" }, shot(6, -16), shot(7, -23), shot(8, -38), shot(9, -45), shot(10, -75), shot(11, -120),
+    shot(1, -1), shot(2, -1), { ...shot(3, -4), desc: "Raised beds along the fence with tomatoes and basil", tags: ["c1"] }, { ...shot(4, -9), desc: "Student garden plots behind the campus library", tags: ["c1"], sphere: "🎓 Gordon College" }, { ...shot(5, -16), desc: "Basil and tomatoes ready to pick in the garden" }, { ...shot(6, -16), lat: 42.57185, lng: -70.93245 }, { ...shot(7, -23), lat: 42.57175, lng: -70.9326 }, shot(8, -38), shot(9, -45), shot(10, -75), shot(11, -120),
     { ...shot(12, 0), people: [], parent: "e1" },
     { ...shot(13, 0), people: ["p1"], parent: "e5", taken: undefined, at: day(-2) + "T09:00" },
   ];
@@ -369,9 +369,9 @@ export function installDemo() {
         /* src/calSkip.ts: Sam's own calendar isn't the owner's, and the club calendar is one he always dismisses: both come in marked
            "won't add"; so does a family event he declined */
         if (input.calendarId === "sam") return { payload: { events: [{ summary: "Sam: Book club", status: "confirmed", start: at("19:30"), end: at("21:00"), htmlLink: "https://example.com/sam-book" }] } };
-        if (input.calendarId === "club") return { payload: { events: [{ summary: "U12 board meeting", status: "confirmed", start: at("18:00"), end: at("19:00"), htmlLink: "https://example.com/club" }] } };
+        if (input.calendarId === "club") return { payload: { events: [{ summary: "U12 board meeting", status: "confirmed", start: at("18:00"), end: at("19:00"), htmlLink: "https://example.com/club", location: "Danvers Indoor Sports, 150 Andover St, Danvers, MA" }] } };
         return { payload: { events: [
-          { summary: "Me: Sing with the choir", status: "confirmed", start: at("19:00"), end: at("21:00"), htmlLink: "https://example.com/choir" },
+          { summary: "Me: Sing with the choir", status: "confirmed", start: at("19:00"), end: at("21:00"), htmlLink: "https://example.com/choir", location: "St. Mary's, 24 Conant Street, Danvers, MA" },
           { summary: "Gordon sweep meeting", status: "confirmed", start: at("16:00"), end: at("17:00"), htmlLink: "https://example.com/event" },
           { summary: "Pick up the dry cleaning", status: "confirmed", start: at("17:00"), end: at("17:30"), htmlLink: "https://example.com/cleaning" },
           { summary: "Neighborhood potluck", status: "confirmed", start: at("12:00"), end: at("13:00"), htmlLink: "https://example.com/potluck", attendees: [{ email: "host@example.com" }, { email: "me@example.com", self: true, responseStatus: "declined" }] },

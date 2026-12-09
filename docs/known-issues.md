@@ -93,6 +93,13 @@ Remove a line when fixed.
 - Person tags added before the 2026-12-01 name fix stay on their items (e.g. Don on a note that says "don't"); unlink them by hand.
 - Merging a pull request can still be refused by Claude Code's permission check until the owner adds the allow rule (roadmap §1).
 
+## Places (built 2026-12-09)
+- Leaflet is its own chunk, loaded on the first map; tiles come from OpenStreetMap's public servers (fine for one person, no key),
+  greyed by CSS. With no network the map is blank grey; the place page still works.
+- GPS is asked only while the place sheet is open; a phone that denies location just shows no "You're near".
+- OpenStreetMap search is weaker for business names than Google (it may miss a restaurant by name alone; adding the town helps).
+- Calendar locations that are only words (no known place) stay as words with a dashed "find it" token until chosen.
+
 ## Process
 - CI runs on pull requests (`.github/workflows/ci.yml`); requiring it before merge is a GitHub setting for the owner.
 - Tracked migrations: GitHub runners have no IPv6, so live runs go through the connection pooler; the workflow fetches its

@@ -1746,7 +1746,51 @@ select{border-radius:999px;box-shadow:none}
 /* "From your note": what a capture became, in one sheet (owner, 2026-12-04), laid out like an iOS sheet (owner, 2026-12-06: "looks
    clobbered together, not an Apple design"): a navigation bar, a centred subtitle, inset grouped lists on the grouped background,
    round decision buttons at each row's trailing edge, a Messages-style field to revise, and a Settings-style group at the end. */
-.k-person{--k-c:var(--accent)}.k-org{--k-c:var(--teal)}
+.k-person{--k-c:var(--accent)}.k-org{--k-c:var(--teal)}.k-place{--k-c:var(--brown)}
+/* Places (src/places.ts) and their maps (src/placeMap.ts, Leaflet with OpenStreetMap tiles). The tiles are drawn in greys so the map
+   stays calm (the owner's taste: neutral greys, one accent): the picked pin is the accent, the rest grey. A map keeps Leaflet's own
+   layers inside itself (isolation), so they never rise over the sidebar, menus or sheets. */
+.pmap{position:relative;isolation:isolate;height:220px;border-radius:var(--r2);overflow:hidden;background:var(--surface2)}
+.pmap.leaflet-container{background:var(--surface2);font:inherit}
+.pmap .leaflet-tile-pane{filter:grayscale(1) contrast(.92) brightness(1.05)}
+:root[data-theme=dark] .pmap .leaflet-tile-pane{filter:grayscale(1) invert(.9) contrast(.85) brightness(.9)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .pmap .leaflet-tile-pane{filter:grayscale(1) invert(.9) contrast(.85) brightness(.9)}}
+.pmap .leaflet-control-attribution{background:color-mix(in srgb,var(--surface) 82%,transparent);color:var(--ink2)}
+.pmap .leaflet-control-attribution a{color:var(--ink2)}
+.pmap .leaflet-bar a{background:var(--surface);color:var(--ink);border-color:var(--sep)}
+.pmap-none{display:grid;place-items:center;align-content:center;gap:var(--s2);text-align:center;padding:var(--s4);min-height:140px}
+.pmpin{color:var(--ink3)}.pmpin.on{color:var(--accent)}
+.pmpin svg{display:block;width:100%;height:100%;filter:drop-shadow(0 1px 1px var(--sep))}
+.pmme{stroke:var(--surface);fill:var(--accent);fill-opacity:1}
+.leaflet-tooltip.pmtip{background:var(--surface);color:var(--ink);border:1px solid var(--sep);box-shadow:none;border-radius:var(--r1);font-size:var(--t-small);padding:2px var(--s2)}
+.leaflet-tooltip.pmtip::before{display:none}
+.plpg{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,320px);gap:var(--s5);align-items:start}
+.plmain>.toks{margin-bottom:var(--s3)}
+.plside{display:grid;gap:var(--s3);position:sticky;top:calc(var(--s7) + var(--s4))}
+.plmapc{padding:0;overflow:hidden}.plmapc .pmap{border-radius:0;height:240px}
+.plinks{display:flex;gap:var(--s4);padding:var(--s2) var(--s3) 0;flex-wrap:wrap}.plinks a{display:inline-flex;align-items:center;gap:var(--s1)}
+.plll{padding:var(--s1) var(--s3) var(--s2)}
+.plmapc>.plinks:last-child{padding-bottom:var(--s2)}
+.plnear{padding:var(--s2) var(--s3)}
+.plrow .plr{margin-left:auto;white-space:nowrap;padding-left:var(--s3)}
+.plsplit{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:var(--s4);align-items:start}
+.plmapw{position:sticky;top:calc(var(--s7) + var(--s4));display:grid;gap:var(--s2)}
+.pmap.plbig{height:min(62vh,560px)}
+.plcard{display:flex;align-items:center;gap:var(--s3);padding:var(--s2) var(--s3);margin:0}.plcard .mid{flex:1;min-width:0}
+.plrow.sel{background:var(--fill)}
+.plpick{max-height:52vh;overflow:auto;margin-top:var(--s2)}
+.plsec{font-size:var(--t-label);color:var(--ink2);text-transform:uppercase;letter-spacing:.04em;margin:var(--s3) 0 var(--s1)}
+.plpick>.plsec{margin:var(--s3) var(--s4) var(--s1)}
+#modal .plpick .mpk>button.plres{display:flex;align-items:center;gap:var(--s3);width:100%;text-align:left;background:none;color:var(--ink);border:0;box-shadow:none;font-weight:inherit}
+.plpick .mpk{margin:0 0 var(--s2);background:var(--surface);border-radius:var(--r2)}
+.plres .ktile,.plres>.ic{flex:none}
+.plrt{display:flex;flex-direction:column;flex:1;min-width:0}
+.tok.tokq{color:var(--ink2);border-style:dashed}
+.orgpl{margin:var(--s1) 0 var(--s3);display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
+.plconv{margin-bottom:var(--s3)}
+.pcard .plx-rm{margin-left:auto;align-self:center}
+.plnear .plsec{margin-top:0}
+@media (max-width:860px){.plpg{grid-template-columns:minmax(0,1fr)}.plside{position:static;order:-1}.plsplit{grid-template-columns:minmax(0,1fr)}.plmapw{position:static}.pmap.plbig{height:46vh}.plmapc .pmap{height:180px}}
 #modal .box.ccbox{background:var(--canvas)}
 .cc-nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:var(--s2);min-height:var(--tap);margin:0 0 var(--s1)}
 .cc-nl{justify-self:start}.cc-nr{justify-self:end}

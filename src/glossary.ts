@@ -25,7 +25,7 @@ export interface GlossEntry {
   /** removed (kept as a field so a removal reaches every device) */
   gone?: boolean;
   /** for words known from the data: where they come from */
-  from?: "people" | "orgs" | "spheres" | "tags";
+  from?: "people" | "orgs" | "places" | "spheres" | "tags";
 }
 
 /** What the owner can call a word of their own, in menu order. */
@@ -88,6 +88,8 @@ export function toField(e: GlossEntry): Record<string, unknown> {
 export function fromData(d: {
   people?: { name?: unknown; akas?: unknown; isSelf?: boolean; ignored?: boolean }[];
   orgs?: { name?: unknown }[];
+  /** places (src/places.ts): their names and the other names they go by */
+  places?: { name?: unknown; akas?: unknown; archivedAt?: unknown }[];
   spheres?: string[];
   tags?: string[];
 }): GlossEntry[] {
@@ -100,6 +102,7 @@ export function fromData(d: {
     out.push({ id: from + ":" + t.toLowerCase(), term: t, kind, heard: heardList(heard, t), from });
   };
   (d.orgs || []).forEach((o) => add(o.name, "org", "orgs"));
+  (d.places || []).filter((p) => !p.archivedAt).forEach((p) => add(p.name, "place", "places", Array.isArray(p.akas) ? p.akas : []));
   (d.spheres || []).forEach((s) => add(s, "sphere", "spheres"));
   (d.tags || []).forEach((s) => add(s, "tag", "tags"));
   (d.people || []).filter((p) => !p.isSelf && !p.ignored).forEach((p) => add(p.name, "person", "people", Array.isArray(p.akas) ? p.akas : []));
