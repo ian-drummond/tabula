@@ -12,6 +12,10 @@ self.addEventListener("activate", (e) => {
 /* the page sends the files it loaded before this worker was in charge (the first visit), so they are kept too and the app opens
    offline from then on (src/main.ts) */
 self.addEventListener("message", (e) => {
+  const t = e.data && e.data.type;
+  // a page asks whether a notification tap is waiting for it (it opened or woke up after the tap), or says it handled one
+  if (t === "st-take") { e.waitUntil(takePending().then((p) => { if (p && e.source) e.source.postMessage({ type: "st-open", url: p.url, id: p.id }); })); return; }
+  if (t === "st-took") { e.waitUntil(takePending(e.data.id)); return; }
   const urls = (e.data && e.data.keep) || [];
   e.waitUntil(caches.open(CACHE).then((c) => Promise.all(urls.map(async (href) => {
     const u = new URL(href, location.origin);
@@ -60,11 +64,32 @@ self.addEventListener("push", (e) => {
   const badge = typeof d.badge === "number" && nb && nb.setAppBadge ? (d.badge > 0 ? nb.setAppBadge(d.badge) : nb.clearAppBadge()).catch(() => {}) : null;
   e.waitUntil(Promise.all([self.registration.showNotification(d.title || "Second Thoughts", opts), badge]));
 });
+/* What a tap opens. On an iPhone the Home Screen app often never gets the message (it was asleep, or focus() failed), and
+   openWindow() opens the app at its start page whatever the address (WebKit bugs 252544, 259212). So the tap is also kept here
+   for two minutes, and the page asks for it when it opens or comes back to the front (src/notify.ts); whichever arrives first
+   wins and the other is dropped by its id. */
+const PENDING = "/__st-open";
+async function takePending(onlyId) {
+  try {
+    const c = await caches.open(CACHE), r = await c.match(PENDING);
+    if (!r) return null;
+    const p = await r.json();
+    if (onlyId && p.id !== onlyId) return null;
+    await c.delete(PENDING);
+    return Date.now() - p.at < 120e3 ? p : null;
+  } catch { return null; }
+}
 async function stOpen(url) {
+  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  try { await (await caches.open(CACHE)).put(PENDING, new Response(JSON.stringify({ url, id, at: Date.now() }))); } catch { /* the message still goes */ }
   const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   const c = all.find((w) => new URL(w.url).origin === location.origin);
-  if (c) { c.postMessage({ type: "st-open", url }); return c.focus().catch(() => {}); }
-  return self.clients.openWindow(url);
+  if (c) {
+    try { c.postMessage({ type: "st-open", url, id }); } catch { /* the page asks when it wakes */ }
+    try { await c.focus(); } catch { /* iPhone can refuse */ }
+    return;
+  }
+  try { await self.clients.openWindow(url); } catch { /* the page asks when it opens */ }
 }
 self.addEventListener("notificationclick", (e) => {
   const n = e.notification, d = n.data || {};
