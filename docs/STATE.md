@@ -9,6 +9,12 @@ The one living status file. Rewrite at the end of every session that changes cod
   The rating is safe: it is also kept on the day (`meta/morning` `rate`), which the Year page reads. Close the Day no longer makes
   a Day note when the rating is all there is (`dnWorth`); an archived Day note no longer shows on its day. On his backup this finds
   15 stubs. Checked in demo mode.
+- **Changed 2026-12-09, newest (owner, after the fix below: "it might have meant Start the Day, actually. I guess I just want it to
+  be clear"):** notifications now say what a tap opens. Titles are "Start the Day" and "Close the Day" (they were "Morning
+  review" and "Close the day"); the lines end "Tap to start the day." / "Tap to close the day."; a reminder says "Task reminder.
+  Tap to open it." The page a tap opens says so: Start the Day and Close the Day show "Opened from your … notification" under
+  the switch for 15 minutes (`mrFrom`, sessionStorage `st-from`), and a task opened from a reminder shows a short note. The
+  server copy reaches the phone once Deploy functions runs on merge. Checked in demo mode on an emulated iPhone 13.
 - **Built 2026-12-09, newest (owner: Inbox review is "a little cumbersome… most of the time I know from the first line what I
   wanna do"):** in the Inbox's List and Cards layouts, on phone and desktop, every suggestion starts as one row like Start the Day's
   list: select box, kind tile, title (two lines at most), one quiet line (day or due, time, where from, "Not sure"), round ✓ and ✕
