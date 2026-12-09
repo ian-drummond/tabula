@@ -632,6 +632,14 @@ async function fetchDoc(url: string) {
 }
 (window as unknown as { tabulaFetchDoc: typeof fetchDoc }).tabulaFetchDoc = fetchDoc;
 
+/* looking up places (Edge Function `places`: Google with the owner's key, else OpenStreetMap; src/places.ts reads the answers) */
+async function placesApi(body: { op: "search" | "nearby" | "reverse" | "status"; q?: string; lat?: number; lng?: number }) {
+  const { data, error } = await supabase.functions.invoke("places", { body });
+  if (error) return { ok: false, reason: "network" };
+  return data as { ok: boolean; reason?: string; via?: "google" | "osm"; warn?: string; google?: boolean; results?: unknown[] };
+}
+(window as unknown as { tabulaPlacesApi: typeof placesApi }).tabulaPlacesApi = placesApi;
+
 /* calls to the `google` function's Drive actions; a failure comes back as { ok: false, reason } rather than a thrown error */
 async function driveCall<T extends { ok: boolean; reason?: string }>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke("google", { body });

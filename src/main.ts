@@ -61,6 +61,8 @@ import * as personDupes from "./personDupes";
 import * as morning from "./morning";
 import * as keyDates from "./keyDates";
 import * as recSuggest from "./recSuggest";
+import * as places from "./places";
+import { installMaps } from "./placeMap";
 import { installGestures } from "./gestures";
 import * as notify from "./notify";
 import * as reminders from "./reminders";
@@ -152,6 +154,9 @@ morning.takeOpenParam();
 (window as unknown as { tabulaKeyDates: unknown }).tabulaKeyDates = keyDates;
 // the Suggested box on tasks, events, notes, documents and people (src/recSuggest.ts)
 (window as unknown as { tabulaRecSuggest: unknown }).tabulaRecSuggest = recSuggest;
+// places: restaurants, churches, workplaces, towns and states, and the maps that show them (src/places.ts, src/placeMap.ts)
+(window as unknown as { tabulaPlaces: unknown }).tabulaPlaces = places;
+installMaps();
 
 // notifications on this device, the app icon's badge and task reminders (src/notify.ts, src/reminders.ts, supabase/functions/push)
 (window as unknown as { tabulaNotify: unknown }).tabulaNotify = { ...notify, reminders };

@@ -91,10 +91,15 @@ function seed(): Record<string, Data[]> {
       // Sam's story for the person timeline: coming up, the past, a fuzzy date, and a note that names Sam without a link
       { id: "e4", kind: "event", text: "Hike with Sam", date: day(9), time: "08:00", sphere: P, people: ["p1"], events: [], colls: [], created: now },
       // recent things with nothing written, for the morning review's reflection prompts (src/morning.ts)
-      { id: "e6", kind: "event", text: "Jazz show at the Larcom", date: day(-2), time: "20:00", sphere: P, people: [], events: [], colls: [], created: now },
-      { id: "e7", kind: "event", text: "Bagels with Sam", date: day(-7), time: "08:30", sphere: P, people: ["p1"], events: [], colls: [], created: now },
-      { id: "e8", kind: "event", text: "Bagels with Sam", date: day(-14), time: "08:30", sphere: P, people: ["p1"], events: [], colls: [], created: now },
-      { id: "e9", kind: "event", text: "Bagels with Sam", date: day(-21), time: "08:30", sphere: P, people: ["p1"], events: [], colls: [], created: now },
+      { id: "e6", kind: "event", text: "Jazz show at the Larcom", date: day(-2), time: "20:00", sphere: P, people: [], events: [], colls: [], created: now, places: ["pl-lt"] },
+      { id: "e7", kind: "event", text: "Bagels with Sam", date: day(-7), time: "08:30", sphere: P, people: ["p1"], events: [], colls: [], created: now, places: ["pl-bw"] },
+      { id: "e8", kind: "event", text: "Bagels with Sam", date: day(-14), time: "08:30", sphere: P, people: ["p1"], events: [], colls: [], created: now, places: ["pl-bw"] },
+      { id: "e9", kind: "event", text: "Bagels with Sam", date: day(-21), time: "08:30", sphere: P, people: ["p1"], events: [], colls: [], created: now, places: ["pl-bw"] },
+      // places (src/places.ts): dinner at a restaurant in Danvers, an earlier one there, a task about it, and an event with only words for where
+      { id: "e10", kind: "event", text: "Dinner with Sam and Priya", date: t, time: "18:30", sphere: P, people: ["p1", "p2"], events: [], colls: [], created: now, places: ["pl-hg"] },
+      { id: "e11", kind: "event", text: "Lunch with Dad", date: day(-16), time: "12:00", sphere: P, people: [], events: [], colls: [], created: now, places: ["pl-hg"] },
+      task("t13", "Book the back room for the team dinner", day(3), { sphere: G, places: ["pl-hg"] }),
+      { id: "e12", kind: "event", text: "Brunch with the Mosses", date: day(4), time: "10:30", sphere: P, people: ["p7", "p8"], events: [], colls: [], created: now, whereText: "Pizza Barn" },
       { id: "e5", kind: "event", text: "Dinner at Sam's", date: day(-61), time: "18:30", sphere: P, people: ["p1"], events: [], colls: [], created: now },
       { id: "n3", kind: "note", text: "Book ideas", detail: "Sam recommended The Overstory.", date: day(-20), sphere: P, people: [], events: [], colls: [], created: now },
       { id: "n4", kind: "note", text: "How Sam and I met", detail: "At the Asbury Grove summer retreat.", date: "2016-07-01", datePrec: "year", sphere: P, people: ["p1"], events: [], colls: [], created: now },
@@ -171,7 +176,22 @@ function seed(): Record<string, Data[]> {
         .map(([d, hm, c, kb], k): Data => ({ id: "im-imp" + k, data: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72"><rect width="96" height="72" fill="${c}"/></svg>`),
           parent: "", src: "Shared from iPhone", name: "", desc: "", people: [], w: 96, h: 72, at: day(d) + "T20:00", created: now, place: "ask", imp: true, bytes: kb * 1000,
           ...(hm ? { taken: day(d) + "T" + hm + ":00" } : { png: true }) })))),
-    orgs: [{ id: "o1", name: "Gordon College", type: "College", created: now }], events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }, { id: "morning", days: demoRatings(), skip: {}, weeks: {} }, { id: "glossary", gdemo1: { term: "Double Bowl", kind: "place", heard: ["Double Bull"], note: "a restaurant", at: now } }],
+    // a restaurant kept as an organization before places existed: it becomes a place on load (src/places.ts orgsToPlaces)
+    orgs: [{ id: "o1", name: "Gordon College", type: "College", created: now, place: "pl-gc" }, { id: "o2", name: "Pizza Barn", type: "Restaurant", note: "Thin crust, near the rotary.", created: now }],
+    places: [
+      { id: "pl-us", name: "United States", kind: "country", short: "US", created: now },
+      { id: "pl-ma", name: "Massachusetts", kind: "region", short: "MA", parent: "pl-us", created: now },
+      { id: "pl-dv", name: "Danvers", kind: "town", parent: "pl-ma", lat: 42.5751, lng: -70.9301, created: now },
+      { id: "pl-bv", name: "Beverly", kind: "town", parent: "pl-ma", lat: 42.5584, lng: -70.88, created: now },
+      { id: "pl-wh", name: "Wenham", kind: "town", parent: "pl-ma", lat: 42.6043, lng: -70.8912, created: now },
+      { id: "pl-hg", name: "Harbor Grill", kind: "restaurant", parent: "pl-dv", address: "142 Water Street, Danvers, MA 01923", lat: 42.5718, lng: -70.9325, note: "Good booths in the back. Ask for the fish tacos.", people: ["p1"], created: now },
+      { id: "pl-sm", name: "St. Mary's", kind: "church", parent: "pl-dv", address: "24 Conant Street, Danvers, MA", lat: 42.576, lng: -70.9318, created: now },
+      { id: "pl-ep", name: "Endicott Park", kind: "park", parent: "pl-dv", lat: 42.5886, lng: -70.9655, created: now },
+      { id: "pl-bw", name: "Bagel World", kind: "cafe", parent: "pl-dv", address: "9 Maple Street, Danvers, MA", lat: 42.5677, lng: -70.944, created: now },
+      { id: "pl-lt", name: "Larcom Theatre", kind: "venue", parent: "pl-bv", address: "13 Wallis Street, Beverly, MA", lat: 42.5471, lng: -70.8779, created: now },
+      { id: "pl-gc", name: "Gordon College", kind: "school", parent: "pl-wh", address: "255 Grapevine Road, Wenham, MA", lat: 42.5895, lng: -70.8215, created: now },
+    ],
+    events: [], views: [], drafts: [], meta: [{ id: "seed", v: 5 }, { id: "morning", days: demoRatings(), skip: {}, weeks: {} }, { id: "glossary", gdemo1: { term: "Double Bowl", kind: "place", heard: ["Double Bull"], note: "a restaurant", at: now } }],
   };
 }
 
@@ -368,6 +388,30 @@ export function installDemo() {
   const w = window as unknown as Record<string, unknown>;
   const wrapped = instrument(caps); // tap feedback and progress count the demo's saves and AI too (src/busy.ts)
   w.claude = { use: async (n: string) => wrapped[n] ?? null };
+  /* a stand-in for the `places` function (OpenStreetMap, no Google key): a few places around Danvers. Search matches words; nearby
+     lists what is within 300 m of the point; a dropped pin is a street address in Danvers. */
+  const PL_FIX = [
+    { name: "Harbor Grill", kind: "restaurant", address: "142 Water Street, Danvers, MA 01923", lat: 42.5718, lng: -70.9325, town: "Danvers", state: "Massachusetts", stateShort: "MA", country: "United States", countryCode: "US", osm: "n101" },
+    { name: "Danvers Square Café", kind: "cafe", address: "5 High Street, Danvers, MA", lat: 42.5729, lng: -70.9335, town: "Danvers", state: "Massachusetts", stateShort: "MA", country: "United States", countryCode: "US", osm: "n102" },
+    { name: "Pizza Barn", kind: "restaurant", address: "60 Andover Street, Danvers, MA", lat: 42.5612, lng: -70.9719, town: "Danvers", state: "Massachusetts", stateShort: "MA", country: "United States", countryCode: "US", osm: "n103" },
+    { name: "Double Bowl", kind: "restaurant", address: "200 Cabot Street, Beverly, MA", lat: 42.5486, lng: -70.8806, town: "Beverly", state: "Massachusetts", stateShort: "MA", country: "United States", countryCode: "US", osm: "n104" },
+    { name: "Salem", kind: "town", lat: 42.5195, lng: -70.8967, town: "Salem", state: "Massachusetts", stateShort: "MA", country: "United States", countryCode: "US", osm: "r105" },
+    { name: "Danvers", kind: "town", lat: 42.5751, lng: -70.9301, town: "Danvers", state: "Massachusetts", stateShort: "MA", country: "United States", countryCode: "US", osm: "r106" },
+  ];
+  const plDist = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => Math.hypot((a.lat - b.lat) * 111000, (a.lng - b.lng) * 82000);
+  w.tabulaPlacesApi = async (b: { op: string; q?: string; lat?: number; lng?: number }) => {
+    await new Promise((r) => setTimeout(r, 250));
+    const at = typeof b.lat === "number" && typeof b.lng === "number" ? { lat: b.lat, lng: b.lng } : null;
+    if (b.op === "status") return { ok: true, google: false };
+    if (b.op === "search") {
+      const words = String(b.q || "").toLowerCase().split(/[\s,]+/).filter((x) => x.length > 1);
+      const hits = PL_FIX.filter((f) => words.length && words.every((x) => (f.name + " " + (f.address || "") + " " + f.town).toLowerCase().includes(x)));
+      return { ok: true, via: "osm", results: hits.map((f) => ({ ...f, ...(at ? { dist: Math.round(plDist(at, f)) } : {}) })) };
+    }
+    if (!at) return { ok: false, reason: "no_point" };
+    if (b.op === "nearby") return { ok: true, via: "osm", results: PL_FIX.filter((f) => f.kind !== "town").map((f) => ({ ...f, dist: Math.round(plDist(at, f)) })).filter((f) => f.dist < 300).sort((x, y) => x.dist - y.dist) };
+    return { ok: true, via: "osm", results: [{ name: "12 Elm Street", kind: "other", address: "12 Elm Street, Danvers, MA 01923", lat: at.lat, lng: at.lng, town: "Danvers", state: "Massachusetts", stateShort: "MA", country: "United States", countryCode: "US" }] };
+  };
   /* a stand-in for the `fetch-doc` function: example.com has a small article, anything else is not found */
   w.tabulaFetchDoc = async (url: string) => {
     if (!/^https:\/\/(www\.)?example\.com(\/|$)/.test(url)) return { ok: false, reason: "status_404" };

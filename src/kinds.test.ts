@@ -3,6 +3,7 @@ import {
   ETYPE_TO_KIND, KINDS, KIND_ICONS, eventKind, guessEventKind, isMeeting, isPlain, kindDef, kindHas, kindLabel, kindsOf, kindUnsure, noteKind,
   orgKind, setEventKind, ORG_TYPES,
 } from "./kinds";
+import { ICONS } from "./visual";
 
 describe("the registry", () => {
   it("every kind has an id, a label and an emoji, and ids are unique within a type", () => {
@@ -13,8 +14,7 @@ describe("the registry", () => {
     }
   });
   it("every icon a kind names is drawn here or in src/visual.ts", () => {
-    const visual = ["kEvent", "kMeet", "kNote"];
-    for (const ks of Object.values(KINDS)) for (const k of ks) if (k.icon) expect(visual.includes(k.icon) || !!KIND_ICONS[k.icon], k.id).toBe(true);
+    for (const ks of Object.values(KINDS)) for (const k of ks) if (k.icon) expect(!!ICONS[k.icon] || !!KIND_ICONS[k.icon], k.id).toBe(true);
   });
   it("the plain kind of a type is listed first and named like the type", () => {
     expect(kindsOf("event")[0].id).toBe("event");
