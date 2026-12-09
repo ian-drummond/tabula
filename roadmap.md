@@ -23,6 +23,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 ## 2. Next product work (in order)
 0. Note types, next: look at what the daily reading's `retype` suggests on the owner's real notes and tune `src/noteType.ts`;
    a rule for notes that are really documents (a pasted article, a file) if he wants one.
+0. Day log, next: an assistant command to read a day's log ("what did I do on Tuesday?"); look at the log on his real data and
+   with two devices; maybe Week and Month logs built the same way.
 0. Visual, next (if the owner wants it): the desktop chips, Inbox Review mode and person profile on the phone.
 0. Day reviews, next: the AI rewording reflection prompts in the owner's voice; on the live app, check Start the Day and Close
    the Day with real data and the two notifications (`docs/product/plan-morning-review.md`).

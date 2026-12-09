@@ -35,6 +35,8 @@ const TS=window.tabulaSensitive;
 const TLN=window.tabulaTimeline;
 /* what each day held, for the Month grid, the Year in days and photos on a timeline (src/dayActivity.ts) */
 const DAYS=window.tabulaDays;
+/* the day's activity log: what was added, changed, finished each day (src/activity.ts; recorded in save(), drawn by dayLogBody) */
+const ACTV=window.tabulaActivity;
 /* lenses and the Digest for a page's connected items (src/lens.ts, src/digest.ts; docs/product/plan-connected-views.md) */
 const LNS=window.tabulaLens,DG=window.tabulaDigest;
 /* ---------- interface icons: one 16-pt line set (docs/DESIGN.md: no emoji in the interface) ---------- */
@@ -111,7 +113,33 @@ function itemRec(it){try{return TG.itemRecord(it,tagCat())}catch(e){return{...it
 const HYD=new WeakSet();
 function hydrateItem(o){try{if(TG.hydrate(o,tagCat()))HYD.add(o)}catch(e){}return o}
 function rehydrateItems(){S._tc=null;const c=tagCat();(S.items||[]).forEach(o=>{if(HYD.has(o)&&Array.isArray(o.tags))o.colls=TG.toLegacy(o.tags.filter(x=>typeof x==="string"),c).colls});S._m=null}
-async function save(c,obj){if(!S.db){toast("Database not available");return false}if(c==="items")HYD.delete(obj);
+/* ---------- the day's activity log (owner, 2026-12-09: "a log of what you did in the app… did you add any documents… create a
+   new people… update any information"; src/activity.ts) ----------
+   ACTB holds each record as last stored (from the live snapshots and from our own saves); a save is compared with it and what it
+   did goes on that day's list, kept in meta/act-<day> a few seconds later. A save with no tap or key in the last few seconds (sweeps,
+   background reading, load-time repairs) is the app's own (`by: "app"`), counted but not listed. */
+const ACT_COLS=new Set(["items","people","orgs","places","imgs","ties","households","tags","colls","caps","props"]);
+const ACTB=new Map(),ACT={days:{},got:{},dirty:new Set(),t:0,ask:{}};
+const actJ=o=>{try{return JSON.stringify(o)}catch(e){return""}};
+function actBase(c,o){if(!o||!o.id)return;const k=c+"/"+o.id,b=ACTB.get(k),u=o.updated||0;if(b&&(!u||b.u===u))return;ACTB.set(k,{u,j:actJ(o)})}
+function actRec(c,obj){if(!ACTV||!ACT_COLS.has(c)||!obj||!obj.id)return;
+  try{const k=c+"/"+obj.id,b=ACTB.get(k),j=actJ(obj);if(!j||(b&&b.j===j))return;ACTB.set(k,{u:obj.updated||0,j});
+    let before=null;if(b){try{before=JSON.parse(b.j)}catch(e){}}
+    const e=ACTV.classify(c,before,JSON.parse(j));if(!e)return;
+    /* only what the owner did is kept: the app's own saves (load-time repairs, sweeps, background reading) are many and not his */
+    const t=Date.now();if(t-(S.inputAt||0)<4000||S.busy)actPush({...e,t})}catch(e){}}
+function actPush(e){const d=ACTV.dayOfMs(e.t);ACT.days[d]=ACTV.addEntry(ACT.days[d]||[],e);ACT.dirty.add(d);clearTimeout(ACT.t);ACT.t=setTimeout(actFlush,4000)}
+async function actFlush(){clearTimeout(ACT.t);const ds=[...ACT.dirty];ACT.dirty.clear();
+  for(const d of ds){try{const r=S.db.doc("meta/act-"+d);let cur=[];try{const x=await r.get();if(x.exists)cur=(x.data()||{}).entries||[]}catch(e){}
+    const all=ACTV.mergeLogs(cur,ACT.days[d]||[]);ACT.days[d]=all;ACT.got[d]=true;await r.set({day:d,entries:all})}catch(e){ACT.dirty.add(d)}}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&ACT.dirty.size)actFlush()});
+document.addEventListener("keydown",()=>{S.inputAt=Date.now()},true);
+document.addEventListener("pointerdown",()=>{S.inputAt=Date.now()},true);
+/* a day's list: this device's entries and the stored copy, read once per day shown (null until it has arrived) */
+function actDay(d){if(!ACTV||!S.db)return[];if(ACT.got[d])return ACT.days[d]||[];
+  if(!ACT.ask[d]){ACT.ask[d]=1;S.db.doc("meta/act-"+d).get().then(x=>{const cur=x&&x.exists?(x.data()||{}).entries||[]:[];ACT.days[d]=ACTV.mergeLogs(cur,ACT.days[d]||[]);ACT.got[d]=true;if(S.view==="daily"&&S.date===d)paintContent()}).catch(()=>{ACT.got[d]=true;if(S.view==="daily"&&S.date===d)paintContent()})}
+  return null}
+async function save(c,obj){if(!S.db){toast("Database not available");return false}if(c==="items")HYD.delete(obj);actRec(c,obj);
   for(let t=0;t<2;t++){try{await ref(c,obj.id).set(c==="items"?itemRec(obj):{...obj});return true}catch(e){
     if(t===0&&navigator.onLine!==false){await new Promise(r=>setTimeout(r,800));continue}
     toast("Not saved ("+(navigator.onLine===false?"no connection":(e.message||e.code||"error"))+"). Showing what is stored.",7000);
@@ -136,6 +164,7 @@ function subscribe(){
     S.db.collection(c).onSnapshot(snap=>{
       if(c==="items")S._m=null;if(c==="tags"||c==="colls")S._tc=null;
       S[c]=snap.docs.map(d=>{const o={id:d.id,...d.data()};if(c==="items"){hydrateItem(o);o.people=o.people||[];o.events=o.events||[];o.colls=o.colls||[]}if(c==="people"&&o.fullName!==undefined){if(o.fullName&&o.fullName!==o.name&&o.fullName.split(/\s+/).length>=o.name.split(/\s+/).length){o.akas=[...new Set([...(o.akas||[]),o.name])];o.name=o.fullName}delete o.fullName;o._fix=1}return o});
+      if(ACT_COLS.has(c))S[c].forEach(o=>actBase(c,o));
       if(c==="people"||c==="colls"){S["arch_"+c]=S[c].filter(o=>o.archivedAt);S[c]=S[c].filter(o=>!o.archivedAt)}
       if(c==="people")S.people.filter(x=>x._fix).forEach(x=>{delete x._fix;save("people",x)});
       if(c==="tags"||c==="colls")rehydrateItems();
@@ -1447,8 +1476,12 @@ function libView(items,key,lib,filt,q,opt,group,sort,mode){
       :`<select class="pillsel ${filt[f]?"on":""}" data-act="filt" data-f="${f}" aria-label="${l}"><option value="">${l}</option>${o.map(v=>`<option ${filt[f]===v?"selected":""}>${esc(v)}</option>`).join("")}</select>`};
   const sel=(act,L,cur,lab)=>`<span class="mute">${lab}</span><select data-act="${act}" aria-label="${lab}">${L.map(([v,l])=>`<option value="${v}" ${cur===v?"selected":""}>${l}</option>`).join("")}</select>`;
   const dir=sort.f==="text"?(sort.d>0?"A to Z":"Z to A"):(sort.d<0?"Newest First":"Oldest First");
-  let h=`<div class="ctlp" data-vk="${key}"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="fq" placeholder="Search" value="${esc(q)}" style="width:170px">${LB.FILTERS[lib].map(pill).join("")}</div></div>${advHtml(key,items)}<div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg" role="radiogroup" aria-label="Layout">${LB.LAYOUTS[lib].map(([v,l])=>`<button data-act="mode" data-v="${v}" role="radio" aria-checked="${mode===v}" class="${mode===v?"on":""}">${l}</button>`).join("")}</div>${mode==="table"||mode==="timeline"?"":sel("group",LB.GROUPS[lib],group,"Group")}${sel("sortf",LB.SORTS[lib],sort.f,"Sort")}<button data-act="sortdir">${dir}</button><span class="sp"></span><span class="mute" id="cnt-${key}"></span></div></div></div>`;
-  return h+`<div id="res-${key}">${photoStrip(key)}${libBody(applyFilters(items,key),mode,group,key,lib)}</div>`}
+  let h=`<div class="ctlp" data-vk="${key}"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="fq" placeholder="Search" value="${esc(q)}" style="width:170px">${LB.FILTERS[lib].map(pill).join("")}</div></div>${advHtml(key,items)}<div class="ctlr"><div class="ctll">View</div><div class="ctlc"><div class="seg" role="radiogroup" aria-label="Layout">${LB.LAYOUTS[lib].map(([v,l])=>`<button data-act="mode" data-v="${v}" role="radio" aria-checked="${mode===v}" class="${mode===v?"on":""}">${l}</button>`).join("")}</div>${mode==="table"||mode==="timeline"?"":sel("group",LB.GROUPS[lib],group,"Group")}${sel("sortf",LB.SORTS[lib],sort.f,"Sort")}<button data-act="sortdir">${dir}</button>${lib==="notes"?sel("dnmode",[["apart","Apart"],["mixed","Mixed In"],["hidden","Hidden"]],dnPref(),"Day notes"):""}<span class="sp"></span><span class="mute" id="cnt-${key}"></span></div></div></div>`;
+  /* Day notes stay apart from the other notes unless View says otherwise: the latest days as a strip on top (owner, 2026-12-09) */
+  let list=applyFilters(items,key),strip="";
+  if(lib==="notes"&&dnPref()!=="mixed"){const dn=list.filter(i=>i.dayNote);list=list.filter(i=>!i.dayNote);
+    if(dnPref()==="apart")strip=dayNotesStrip([...new Set(dn.map(i=>String(i.date||"").slice(0,10)).filter(Boolean))].sort().reverse())}
+  return h+`<div id="res-${key}">${strip}${photoStrip(key)}${libBody(list,mode,group,key,lib)}</div>`}
 function libBody(list,mode,group,key,lib){
   if(!list.length)return`<p class="mute">${lib==="notes"?"No notes match.":"No documents match."}</p>`;
   if(mode==="timeline")return tlBody(list,key);
@@ -2142,7 +2175,10 @@ function pageDaily(){
      <span class="mute dsm">Week ${weekNo(d)} · <a href="#month:${monthOf(d)}">${monthLog(d)}</a></span>`,
     x:`${dayStepper(S.range,"stepm",d,title)}${S.range==="day"&&(S.layout||"cols")!=="cols"?prioChip(d):""}<button class="tbtn${S.attOpen?" on":""}" data-act="attopen" aria-expanded="${!!S.attOpen}" title="Things that need you">Review${nrev?` · ${nrev}`:""}</button><button class="tbtn${vOpen?" on":""}" data-act="dayview" aria-expanded="${vOpen}">${ic("viewopts")}<span>View</span></button>`},
    {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:`<button class="lnk" data-go="review">Inbox${wantNew().length?" ("+wantNew().length+")":""}</button>`}]);
-  h+=(S.range==="day"&&d===today()?ritualStrip():"")+attStrip(d,props.length)+(S.prioOpen&&S.range==="day"?prioPanel(d):"");
+  const logM=S.range==="day"&&dayMode(d)==="log";
+  h+=(S.range==="day"?`<div class="dlbar">${logM?dayLogHead(d):""}<span class="sp"></span>${dayModeSeg(d)}</div>`:"");
+  h+=(S.range==="day"&&d===today()?ritualStrip():"")+attStrip(d,props.length)+(S.prioOpen&&S.range==="day"&&!logM?prioPanel(d):"");
+  if(logM)return h+dayLogBody(d);
   if(tselOn()){S.tsel.shown=tasks.map(i=>i.id);h+=tselBar("daily")}
   const blank=S.range==="day"&&d===today()&&!S.addIn&&S.dnEdit!==d&&!dayNoteGet(d)&&!(evsAll.length+tasks.length+done.length+notes.length);
   /* empty Today: the tagline, and the three sections collapsed to one line each; Add opens the full layout */
@@ -2326,8 +2362,8 @@ function monthGrid(ym,y,m,nd){
 function monthDayPanel(e){
   const evs=evSortList(e.items.filter(i=>i.kind==="event")),rest=e.items.filter(i=>i.kind!=="event");
   const gs=[["Events",evs],["Tasks",rest.filter(i=>i.kind==="task")],["Notes",rest.filter(i=>i.kind==="note")],["Other",rest.filter(i=>i.kind!=="task"&&i.kind!=="note")]].filter(x=>x[1].length);
-  return`<div class="panel mcday"><h2><a href="#day:${e.day}" title="Open this day's log">${esc(longDate(e.day))}</a><span class="sp"></span><span class="mq">＋ ${["task","event","note"].map(k=>`<button class="lnk" data-act="mq" data-d="${e.day}" data-k="${k}">${k}</button>`).join(" ")}</span></h2>${e.photos.length?photoStrip(e.photos):""}${gs.length?gs.map(([l,a])=>`<div class="mgs"><div class="mgl">${l} <span class="c">${a.length}</span></div>${a.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")}</div>`).join(""):`<p class="mute">Nothing logged on this day.</p>`}</div>`}
-function photoStrip(ms,cls){const N=10;return`<div class="phs${cls?" "+cls:""}">${ms.slice(0,N).map(p=>`<img src="${esc(imgSrc(p))}" alt="${esc(p.desc||"")}" title="${esc(p.desc||"")}" loading="lazy" draggable="false" data-act="imgview" data-iid="${esc(p.id)}">`).join("")}${ms.length>N?`<button class="lnk" data-act="imgview" data-iid="${esc(ms[N].id)}">${ms.length-N} more</button>`:""}</div>`}
+  return`<div class="panel mcday"><h2><a href="#day:${e.day}" title="Open this day's log">${esc(longDate(e.day))}</a><span class="sp"></span><span class="mq">＋ ${["task","event","note"].map(k=>`<button class="lnk" data-act="mq" data-d="${e.day}" data-k="${k}">${k}</button>`).join(" ")}</span></h2>${e.photos.length?dayPhotoStrip(e.photos):""}${gs.length?gs.map(([l,a])=>`<div class="mgs"><div class="mgl">${l} <span class="c">${a.length}</span></div>${a.map(i=>i.kind==="event"?evRow(i):itemRow(i)).join("")}</div>`).join(""):`<p class="mute">Nothing logged on this day.</p>`}</div>`}
+function dayPhotoStrip(ms,cls){const N=10;return`<div class="phs${cls?" "+cls:""}">${ms.slice(0,N).map(p=>`<img src="${esc(imgSrc(p))}" alt="${esc(p.desc||"")}" title="${esc(p.desc||"")}" loading="lazy" draggable="false" data-act="imgview" data-iid="${esc(p.id)}">`).join("")}${ms.length>N?`<button class="lnk" data-act="imgview" data-iid="${esc(ms[N].id)}">${ms.length-N} more</button>`:""}</div>`}
 /* Year in days shows how full each day was, or how it went (owner, 2026-12-08): each day rated in Close the Day gets a soft tint,
    greys for Rough and Meh, the accent in two light shades for Good and Great; unrated days stay plain. Kept per device. */
 const ydMode=()=>{try{return localStorage.getItem("bj_ydmode")==="rate"?"rate":"busy"}catch(_){return"busy"}};
@@ -2348,7 +2384,7 @@ function yearDays(y){
 function personDayPhotos(pid){
   return(S.imgs||[]).filter(m=>!skipDayImg(m)&&((m.people||[]).includes(pid)||(m.parent&&((itemById(m.parent)||{}).people||[]).includes(pid))))
     .map(m=>({m,d:DAYS.photoDay(m,m.taken?"":imgParentDay(m.parent||""))})).filter(x=>x.d).sort((a,b)=>a.d.localeCompare(b.d))}
-function tlPhotos(ph,e){if(!ph||!ph.length||!e.from||!e.to)return"";const a=ph.filter(x=>x.d>=e.from&&x.d<=e.to).map(x=>x.m);return a.length?photoStrip(a,"tlph"):""}
+function tlPhotos(ph,e){if(!ph||!ph.length||!e.from||!e.to)return"";const a=ph.filter(x=>x.d>=e.from&&x.d<=e.to).map(x=>x.m);return a.length?dayPhotoStrip(a,"tlph"):""}
 function pageMonth(){
   const ym=S.arg||monthOf(today()),[y,m]=ym.split("-").map(Number),days=new Date(y,m,0).getDate(),last=ym+"-"+String(days).padStart(2,"0");
   const prev=ymd(new Date(y,m-2,1)).slice(0,7),next=ymd(new Date(y,m,1)).slice(0,7);
@@ -2988,7 +3024,10 @@ async function bulkOn(L,v,arg){const prev=S.tsel;S.tsel={on:false,ids:Object.fro
   try{await tselBulk(v,arg)}finally{if(prev&&prev.on){S.tsel=prev;paintContent()}}}
 /* convert items to another kind (src/convert.ts): fields only the old kind uses are put aside, and come back if the item is
    converted back; a task becomes a note or event on its due day, and a past note or event becomes a task on today. One Undo. */
-async function convertItems(L,to,o){L=L.filter(i=>i&&JOINABLE.includes(i.kind)&&i.kind!==to);if(!L.length)return;o=o||{};
+async function convertItems(L,to,o){
+  /* a Day note is a fixed kind: it is its day, so it never becomes something else (owner, 2026-12-09: "like a system one that can't be changed") */
+  const dn=(L||[]).filter(i=>i&&i.dayNote);if(dn.length)toast(dn.length===1?"A Day note stays a Day note.":dn.length+" Day notes were left as they are.");
+  L=L.filter(i=>i&&!i.dayNote&&JOINABLE.includes(i.kind)&&i.kind!==to);if(!L.length)return;o=o||{};
   const snap=L.map(x=>JSON.parse(JSON.stringify(x))),w=kindWord(to).toLowerCase();
   L.forEach(i=>{const d0=i.date;window.tabulaConvert.convertItem(i,to,today());if(to==="event")fixTime(i);if(to==="task"&&o.list)setList(i,o.list);
     /* something logged as done on a past day: a done task on that day */
@@ -5049,6 +5088,91 @@ function layoutBody(c){
   const wideEv=evs.some(e=>S.expanded[e.id]),wideTk=[...tasks,...done].some(e=>S.expanded[e.id]);
   return layoutBlocks({evs,evsAll,tasks,done,notes,days,evHtml,wideEv,wideTk,addBtn,addRow,ctl});
 }
+/* ---------- a day as a log (owner, 2026-12-09: "I kind of think of the dashboard as that daily note… what you would want to look back
+   on is like a log… what you did that day what your tasks were and what your notes and ideas were. And also maybe a log of what you
+   did in the app"; he okayed the mockups in day-log/) ----------
+   A single day has two ways to look: Plan (the blocks, as Today always was) and Log (a record of the day). Days before today open in
+   Log, today and later in Plan; the switch is kept per day for the session. Only the Day note is stored; the rest is gathered from
+   the data each time, so it is never out of date. "In the app" reads the day's activity list (src/activity.ts), and for days before
+   the list began, what records say about when they were made. */
+const ACT_SINCE="2026-12-09";
+const dayMode=d=>(S.dayMode&&S.dayMode[d])||(d<today()?"log":"plan");
+function dayModeSeg(d){const m=dayMode(d);return`<span class="seg dlsw" role="radiogroup" aria-label="Show the day as">${[["log","Log"],["plan","Plan"]].map(([v,l])=>`<button data-act="daymode" data-d="${d}" data-v="${v}" role="radio" aria-checked="${m===v}" class="${m===v?"on":""}">${l}</button>`).join("")}</span>`}
+const madeDay=o=>{const t=ACTV&&ACTV.madeAt(o);return t?ACTV.dayOfMs(t):""};
+const doneDayOf=i=>i.kind==="task"&&i.status==="done"?String(i.doneAt||"").slice(0,10)||tday(i):"";
+function actHref(c,id){if(c==="items"){const it=itemById(id);return it?(it.kind==="event"?"#event:":"#obj:")+id:""}
+  return c==="people"?"#person:"+id:c==="orgs"?"#org:"+id:c==="places"?"#place:"+id:c==="imgs"?"#img:"+id:""}
+function actExists(c,id){if(c==="items"){const it=itemById(id);return!!(it&&!it.deleted_at&&!it.archivedAt)}
+  if(c==="people")return S.people.some(p=>p.id===id);const L=S[c];return!Array.isArray(L)||L.some(x=>x.id===id)}
+/* the day's list, with what records say for anything the list missed (the days before it began, or a device that was offline) */
+function dayActs(d){const log=actDay(d);if(log===null)return null;
+  const fill=ACTV.backfill(d,{items:S.items.filter(i=>!i.dayNote),people:S.people,orgs:S.orgs,places:S.places,imgs:(S.imgs||[]).filter(m=>!skipDayImg(m))},doneDayOf);
+  return ACTV.withBackfill(log,fill)}
+function actHtml(d){const L=dayActs(d);if(L===null)return`<p class="mute dsm">Loading…</p>`;
+  const s=ACTV.summarize(L,{skipDone:true,exists:actExists}),lnk=(c,id,t)=>{const h=actHref(c,id);return h?`<a href="${esc(h)}">${esc(t)}</a>`:esc(t)};
+  const tile=l=>l.c==="items"&&l.k?kindTile(l.k==="document"?"document":l.k,"sm"):"";
+  const chip=l=>`<span class="chip dla">${tile(l)}<span>${l.ids.length===1&&l.names[0]?esc(l.text.slice(0,l.text.length-l.names[0].length))+lnk(l.c,l.ids[0],l.names[0]):esc(l.text)}${l.ids.length>1&&l.names.some(Boolean)?`<span class="mute"> · ${l.ids.slice(0,4).map((id,i)=>l.names[i]?lnk(l.c,id,l.names[i]):"").filter(Boolean).join(", ")}${l.ids.length>4?" and "+(l.ids.length-4)+" more":""}</span>`:""}${l.fields?`<span class="mute"> · ${esc(l.fields)}</span>`:""}</span>`;
+  const q=[...s.quiet.map(x=>x.text),s.byApp?(s.quiet.length?"the app":"The app")+" made "+s.byApp+" change"+(s.byApp===1?"":"s")+" on its own":""].filter(Boolean).join(" · ");
+  const n=s.lines.length+s.quiet.length;
+  const note=d<ACT_SINCE?`<p class="mute dsm">Before ${esc(longDate(ACT_SINCE))} the app didn't keep a list of changes, so this shows only what was added that day.</p>`:"";
+  return{n,html:(s.lines.length?`<div class="dlacts">${s.lines.map(chip).join("")}</div>`:"")+(q?`<p class="mute dsm dlq">${esc(q)}</p>`:"")+(n||q?"":`<p class="mute">Nothing added or changed in the app that day.</p>`)+note}}
+/* Day notes in lists (owner, 2026-12-09: "displayed differently… a separate section… enabled by default"): Notes keeps them Apart
+   (a strip of the latest days above the notes), Mixed In, or Hidden (View › Day notes, per device). Library › Day log lists every
+   day that has a Day note, a rating or a review, newest first; a row opens the day as a log. */
+const dnPref=()=>{try{const v=localStorage.getItem("bj_daynotes");return v==="mixed"||v==="hidden"?v:"apart"}catch(_){return"apart"}};
+function dayLogDays(){const td=today(),set=new Set();
+  S.items.forEach(i=>{if(i.kind==="note"&&i.dayNote&&!i.deleted_at&&!i.archivedAt&&i.date)set.add(String(i.date).slice(0,10))});
+  Object.entries((S.morning&&S.morning.days)||{}).forEach(([d,m])=>{if(m&&(m.rate||m.intention||m.closed))set.add(d)});
+  return[...set].filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)&&d<=td).sort().reverse()}
+/* one day in a line: its rating and the first words of what was written (or the intention) */
+function dayGist(d){const n=dayNoteGet(d),m=(S.morning&&S.morning.days[d])||{},sp=MR.splitDayNote(n&&n.detail);
+  const rl=MR.ratingLabel((n&&n.rating)||m.rate),txt=n&&n.sensitive?"":LB.plainText(sp.body).slice(0,160)||(m.intention?"Intention: "+m.intention:"")||LB.plainText(sp.how.replace(/^Rated \w+\.\s*/,"")).slice(0,160);
+  return{rl,txt}}
+function dlCard(d){const{rl,txt}=dayGist(d);
+  return`<a class="dlcard" href="#day:${d}"><span class="dlc-h"><b>${esc(WDL[pd(d).getDay()].slice(0,3)+" "+(+d.slice(8)))}</b>${rl?`<span class="chip${rl==="Good"||rl==="Great"?" chip-acc":""}">${esc(rl)}</span>`:""}</span><span class="mute dsm">${esc(txt||(rl?"Rating only":"Nothing written"))}</span></a>`}
+function dayNotesStrip(ds){if(!ds.length)return"";
+  return`<div class="dlstrip"><div class="gt">Day log <span class="c">${dayLogDays().length}</span><span class="sp"></span><a class="lnk" href="#daylog">All Days</a></div><div class="dlcards">${ds.slice(0,6).map(dlCard).join("")}</div></div>`}
+function pageDayLog(){const L=dayLogDays();
+  if(!L.length)return`<p class="mute">No days written about yet. Today's Day note, Start the Day and Close the Day fill this in.</p>`;
+  const evN={},doneN={};V().forEach(i=>{if(i.kind==="event"&&i.date){const k=String(i.date).slice(0,10);evN[k]=(evN[k]||0)+1}const dd=doneDayOf(i);if(dd)doneN[dd]=(doneN[dd]||0)+1});
+  let h=`<p class="mute">Every day you wrote about, rated or reviewed. Open one to see it as a log: what you wrote, what happened, what you did.</p>`,cur="";
+  for(const d of L){const mo=d.slice(0,7);if(mo!==cur){cur=mo;h+=`<div class="gt">${esc(MONTHS_L[+mo.slice(5)-1]+" "+mo.slice(0,4))}</div>`}
+    const{rl,txt}=dayGist(d),cn=[evN[d]?evN[d]+" event"+(evN[d]===1?"":"s"):"",doneN[d]?doneN[d]+" done":""].filter(Boolean).join(" · ");
+    h+=`<div class="it dlrow" data-go="day:${d}" role="link" tabindex="0"><span class="dlr-d"><b>${+d.slice(8)}</b><span class="mute dsm">${esc(WDL[pd(d).getDay()].slice(0,3))}</span></span><div class="mid"><div class="ttl">${rl?`<span class="chip${rl==="Good"||rl==="Great"?" chip-acc":""}">${esc(rl)}</span> `:""}${esc(txt||(rl?"Rating only":"Nothing written"))}</div>${cn?`<div class="dt">${esc(cn)}</div>`:""}</div></div>`}
+  return h}
+/* the log's first line: how the day went, and when it was started and closed */
+function dayLogHead(d){const m=(S.morning&&S.morning.days[d])||{},n=dayNoteGet(d),rl=MR.ratingLabel((n&&n.rating)||m.rate);
+  const t=[m.done?"Started "+rtTime(m.done):"",m.closed?"Closed "+rtTime(m.closed):m.skipped?"Not closed":""].filter(Boolean).join(" · ");
+  return`<span class="mute dsm dlhead">${rl?`<span class="chip chip-acc">${esc(rl)}</span>`:""}${esc(t)}</span>`}
+function dayLogBody(d){
+  const onD=i=>{const a=String(i.date||"").slice(0,10),b=String(i.end||i.date||"").slice(0,10);return a&&a<=d&&b>=d};
+  const evs=evSortList(dedupeShow(V().filter(i=>i.kind==="event"&&!isFuzzy(i)&&onD(i))));
+  const tks=V().filter(i=>i.kind==="task");
+  const done=tks.filter(i=>doneDayOf(i)===d),dn=new Set(done.map(i=>i.id));
+  const added=tks.filter(i=>!dn.has(i.id)&&madeDay(i)===d);
+  const moved=tks.filter(i=>!dn.has(i.id)&&(i.history||[]).includes(d)&&tday(i)!==d);
+  const left=d<today()?tks.filter(i=>isOpen(i)&&tday(i)===d&&!added.includes(i)):[];
+  const notes=V().filter(i=>(i.kind==="note"||i.kind==="document")&&!i.dayNote&&(String(i.date||"").slice(0,10)===d||madeDay(i)===d));
+  const ph=(dayInfo(d,d).get(d)||{photos:[]}).photos;
+  const sec=(t,c,body,x)=>`<div class="panel dlsec"><h2>${t} <span class="c">${c}</span><span class="sp"></span>${x||""}</h2>${body}</div>`;
+  const rows=L=>L.map(i=>i.kind==="event"?evRow(i,{grid:1,sph:1,nonotes:1}):itemRow(i,{sphere:1})).join("");
+  let main=`<div class="panel dnote">${dayNoteCard(d,eb=>`<h2>${kindTile("note","sm")} Day note<span class="sp"></span>${eb}</h2>`)}</div>`;
+  main+=sec("Events",evs.length,evs.length?rows(evs):`<p class="mute">No events.</p>`);
+  const tc=[done.length?done.length+" done":"",added.length?added.length+" added":"",moved.length?moved.length+" moved":"",left.length?left.length+" left open":""].filter(Boolean).join(" · ");
+  main+=sec("Tasks",tc||0,(done.length?`<div class="sub">Done</div>${rows(done)}`:"")+(added.length?`<div class="sub">Added</div>${rows(added)}`:"")+(left.length?`<div class="sub">Left open</div>${rows(left)}`:"")+(moved.length?`<div class="sub">Moved to another day</div>${moved.map(i=>`<div class="it"><span class="gl">↪</span><div class="mid"><div class="ttl ink2">${esc(safeTitle(i))}</div><div class="dt">now on <a href="#day:${esc(tday(i))}">${esc(shortDate(tday(i)))}</a></div></div></div>`).join("")}`:"")+(tc?"":`<p class="mute">No tasks done or added.</p>`));
+  main+=sec("Notes &amp; ideas",notes.length,notes.length?rows(notes):`<p class="mute">No notes or ideas.</p>`);
+  if(ph.length)main+=sec("Photos",ph.length,dayPhotoStrip(ph));
+  const ac=actHtml(d);main+=sec("In the app",ac.n||"",ac.html||ac);
+  /* beside it on a desktop (below on a phone): the month, shaded by how each day went, and the same day a year before */
+  const ym=d.slice(0,7),[yy,mm]=ym.split("-").map(Number),nd=new Date(yy,mm,0).getDate(),lead=new Date(yy,mm-1,1).getDay(),R=MR.yearRatings(yy,S.items,(S.morning&&S.morning.days)||{});
+  let cal=`<div class="dlmon">${WDN.map(w=>`<span class="mute">${esc(w[0])}</span>`).join("")}${"<span></span>".repeat(lead)}`;
+  for(let i=1;i<=nd;i++){const k=ym+"-"+String(i).padStart(2,"0"),r=R.get(k)||"";cal+=`<a class="ydd${r?" r-"+r:""}${k===d?" on":""}${k===today()?" t":""}" href="#day:${k}" aria-label="${esc(longDate(k))}${r?" · "+esc(MR.ratingLabel(r)):""}">${i}</a>`}
+  cal+=`</div>`;
+  const ya=String(yy-1)+d.slice(4),yI=(dayInfo(ya,ya).get(ya))||{n:0},yR=MR.ratingLabel(MR.yearRatings(yy-1,S.items,(S.morning&&S.morning.days)||{}).get(ya));
+  const yaL=[yR?"Rated "+yR:"",yI.n?thingsN(yI.n):"",yI.main?shortOf(yI.main):""].filter(Boolean).join(" · ");
+  const side=`<div class="panel dlside"><h2><a href="#month:${ym}">${esc(MONTHS_L[mm-1])}</a><span class="sp"></span><a href="#day:${addDays(d,-1)}" class="tbi" aria-label="Day before">${ic("back")}</a><a href="#day:${addDays(d,1)}" class="tbi" aria-label="Day after">${ic("fwd")}</a></h2>${cal}${R.size?`<p class="mute dsm">Shaded by how the day went.</p>`:""}</div>`
+    +`<div class="panel dlside"><h2>A year ago</h2><a href="#day:${ya}">${esc(longDate(ya))}</a><p class="mute dsm">${esc(yaL||"Nothing logged.")}</p></div>`;
+  return`<div class="dlog"><div class="dlmain">${main}</div><aside class="dlaside">${side}</aside></div>`}
 /* one quiet line above the day's tasks, only when some have a duration: the free time between the day's timed events inside
    working hours (Settings › Planning…), against the minutes of the day's open tasks (src/dates.ts › capacity). Someone
    else's events don't take your time. Orange when more is planned than there is room for. */
@@ -5980,6 +6104,7 @@ document.addEventListener("change",e=>{const t=e.target;if(!t.dataset||t.dataset
 /* ---------- shell: sidebar, header, router ---------- */
 const TITLES={morning:"Start the Day",evening:"Close the Day",more:"More",img:"Image",images:"Images",captures:"Captures",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Plan the Week",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization",me:"Me",households:"Households",places:"Places",place:"Place"};
 function pageTitle(){
+  if(S.view==="daylog")return"Day log";
   if(S.view==="list")return(LISTS[S.arg]||{}).title||"Tasks";
   if(S.view==="person")return(S.people.find(p=>p.id===S.arg)||{}).isSelf?"Me":pname(S.arg);if(S.view==="event"||S.view==="obj"){const x=itemById(S.arg);return x?kindWordOf(x):"Item"}if(S.view==="coll")return cname(S.arg);
   if(S.view==="tags"&&S.arg==="spheres")return"Spheres";
@@ -6107,7 +6232,8 @@ function navHtml(page){
   h+=gh("library","Library");
   if(!S.collapsed.library){
     h+=lk("#list:all",ic("search"),"All items",null,on("list","all"))
-      +lk("#list:notes",ic("notes"),"Notes",T.filter(i=>i.kind==="note").length,on("list","notes"))
+      +lk("#list:notes",ic("notes"),"Notes",T.filter(i=>i.kind==="note"&&(dnPref()==="mixed"||!i.dayNote)).length,on("list","notes"))
+      +lk("#daylog",ic("sun"),"Day log",dayLogDays().length||null,on("daylog"))
       +lk("#list:documents",ic("docs"),"Documents",T.filter(i=>i.kind==="document").length,on("list","documents"))
       +lk("#people",ic("people"),"People",S.people.length,S.view==="people"||S.view==="person"?"on":"")
       +lk("#events",ic("events"),"Events",T.filter(i=>i.kind==="event").length,S.view==="events"||S.view==="event"?"on":"")
@@ -6193,7 +6319,7 @@ function itemMenu(x){const id=esc(x.id),open=isOpen(x);
   return`<span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">
    ${x.kind==="task"&&!isDocView()?`<button data-act="openfull" data-id="${id}" role="menuitem">Open Full Page<kbd>⌘↩</kbd></button>`:""}
    ${(x.kind==="note"||x.kind==="document")&&S.sample&&String(x.detail||"").trim()?`<button data-act="procnote" data-id="${id}" role="menuitem">${derivedFrom(x).length||(noteCap(x)&&capProc(noteCap(x)).status==="ok")?"Process Again":x.kind==="document"?"Process as a Source":"Process This Note"}</button>`:""}${(x.kind==="note"||x.kind==="document")&&S.sample&&String(x.detail||"").trim()&&S.people.some(p=>p.isSelf)?`<button data-act="mefromdoc" data-id="${id}" role="menuitem">Update Me from This…</button>`:""}${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${splitList(x)?`<button data-act="splittask" data-id="${id}" role="menuitem">Split into ${splitList(x).items.length} Tasks</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${JOINABLE.includes(x.kind)?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}
-   ${JOINABLE.includes(x.kind)?JOINABLE.filter(k=>k!==x.kind).map(k=>`<button data-act="conv" data-id="${id}" data-v="${k}" role="menuitem">Change to ${kindWord(k)}</button>`).join(""):""}${x.kind==="note"&&ntEvOf(x)?`<button data-act="intoev" data-id="${id}" role="menuitem">Move into Event Notes</button>`:""}
+   ${JOINABLE.includes(x.kind)&&!x.dayNote?JOINABLE.filter(k=>k!==x.kind).map(k=>`<button data-act="conv" data-id="${id}" data-v="${k}" role="menuitem">Change to ${kindWord(k)}</button>`).join(""):""}${x.kind==="note"&&ntEvOf(x)?`<button data-act="intoev" data-id="${id}" role="menuitem">Move into Event Notes</button>`:""}
    ${x.sensitive?"":`<button data-act="pin" data-k="item" data-id="${id}" role="menuitem">${pinOf("item",x.id)?"Unpin from Sidebar":"Pin to Sidebar"}</button>`}
    ${x.kind==="note"||x.kind==="document"?`<button data-act="srcset" data-id="${id}" role="menuitem">${isSrc(x)?"Not a Source Note":"Mark as Source Note"}</button>`:""}
    <button data-act="sens" data-id="${id}" role="menuitem">${x.sensitive?"Not Sensitive":"Mark as Sensitive"}</button>
@@ -6337,6 +6463,8 @@ function route(){
   const h=location.hash.slice(1);const i=h.indexOf(":");const v=i<0?h:h.slice(0,i),a=i<0?"":h.slice(i+1);
   S.arg=a;
   if(v==="day"){S.view="daily";S.date=a||today()}
+  /* a Day note is its day: opening one (from Notes, search, a link) opens that day as a log (owner, 2026-12-09) */
+  else if((v==="obj"||v==="item")&&(itemById(a)||{}).dayNote&&itemById(a).date){const dn=itemById(a);S.view="daily";S.range="day";S.date=String(dn.date).slice(0,10);S.dayMode={...(S.dayMode||{}),[S.date]:"log"}}
   else if(v==="item"){const it=itemById(a);if(it){if(it.kind==="event"){S.view="event"}else if(it.kind==="task"){S.sel=a;S.view="daily";S.date=tday(it);S.range="day"}else{S.view="obj"}}else S.view="daily"}
   else if(v==="view"){const sv=S.views.find(x=>x.id===a);if(sv){const key="list-"+(sv.list||"tasks");S.filt[key]={...(sv.filt||{})};S.fq[key]=sv.fq||"";S.adv[key]=sv.adv?JSON.parse(JSON.stringify(sv.adv)):{m:"all",c:[]};if(sv.adv&&sv.adv.c&&sv.adv.c.length)(S.copen[key]=S.copen[key]||{}).f=true;S.groups[key]=sv.group||"";S.modes[key]=sv.mode||"list";S.sorts[key]=sv.sort||{f:"date",d:1};S.view="list";S.arg=sv.list||"tasks"}else S.view="daily";S.date=today()}
   /* Me (owner, 2026-12-07: "it feels weird to have me as a person card… a 'me' section"): your own record's page, kept out of People */
@@ -6369,7 +6497,7 @@ function paintContent(){
   else{
     switch(S.view){case"daily":body=pageDaily();break;case"month":body=pageMonth();break;case"year":body=pageYear();break;
       case"list":body=pageList(S.arg);break;case"people":body=entityList("person");break;case"events":body=entityList("event");break;case"colls":body=entityList("coll");break;case"tags":body=pageTags();break;
-      case"person":case"event":body=pageEntity(S.view);break;case"coll":body=edOn()?pageEntity(S.view):pageTag();break;case"tag":body=pageTag();break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"captures":body=pageCaptures();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;case"me":body=pageMe();break;case"households":body=pageHouseholds();break;case"places":body=pagePlaces();break;case"place":body=pagePlace();break;case"morning":case"evening":body=pageMorning();break;default:body=pageDaily()}
+      case"person":case"event":body=pageEntity(S.view);break;case"coll":body=edOn()?pageEntity(S.view):pageTag();break;case"tag":body=pageTag();break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"captures":body=pageCaptures();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;case"me":body=pageMe();break;case"households":body=pageHouseholds();break;case"places":body=pagePlaces();break;case"daylog":body=pageDayLog();break;case"place":body=pagePlace();break;case"morning":case"evening":body=pageMorning();break;default:body=pageDaily()}
   }
   const st=window.scrollY;
   {const tb=document.getElementById("tabbar");if(tb)tb.innerHTML=tabBar()}
@@ -6382,7 +6510,7 @@ function paintContent(){
 /* Phone, the iOS way (docs/DESIGN.md › Phone): a list or hub page opens with a large title at the top of the content; as it
    scrolls under the bar, the bar's own small title fades in (body.lts) and the bar gets its hairline (body.scrl). The CSS shows
    .ltitle only on a phone. Detail pages (an item, a person, a tag) keep the small title, as iOS does. */
-const LT_VIEWS=new Set(["morning","evening","daily","month","year","list","review","weekly","captures","more","people","events","colls","tags","images","search","archived","data","report","sweeps","cleanup","places"]);
+const LT_VIEWS=new Set(["daylog","morning","evening","daily","month","year","list","review","weekly","captures","more","people","events","colls","tags","images","search","archived","data","report","sweeps","cleanup","places"]);
 function iosTitle(c){
   const on=LT_VIEWS.has(S.view)&&!edFull()&&!S.loadErr&&S.ready;document.body.classList.toggle("lt",on);if(!on)return;
   const cal=["daily","month","year"].includes(S.view);
@@ -6541,6 +6669,7 @@ document.addEventListener("change",e=>{
       if(a==="advf"){c.f=t.value;c.o=advOps(c.f)[0][0];c.v=""}else if(a==="advo"){c.o=t.value;if(advNoVal(c.o))c.v=""}else c.v=t.value}
     paintContent()}
   if(a==="sortf"){S.sorts[key]={f:t.value,d:(S.sorts[key]||{d:1}).d};paintContent()}
+  if(a==="dnmode"){try{localStorage.setItem("bj_daynotes",t.value)}catch(_){}render()}
   if(a==="trail"){S.trail=t.checked;paintContent()}
 });
 document.addEventListener("focusin",e=>{if(e.target.classList&&e.target.classList.contains("qa"))qaTarget=e.target});
@@ -6591,6 +6720,7 @@ document.addEventListener("click",async e=>{
     case"capture":e.preventDefault();openNew(undefined,S.view==="daily"?S.date:today());break;
     case"day":{const n=+el.dataset.n;location.hash="#day:"+(n===0?today():addDays(S.date,n));break}
     case"range":S.range=el.dataset.v;paintContent();break;
+    case"daymode":{S.dayMode={...(S.dayMode||{}),[el.dataset.d]:el.dataset.v};paintContent();break}
     case"showrange":{const v=el.dataset.v;S.range=v;if(v==="day"&&S.date!==today())location.hash="#day:"+today();else paintContent();break}
     case"tab":S.tabs[key]=el.dataset.v;paintContent();break;
     case"mode":S.modes[key]=el.dataset.v;paintContent();break;

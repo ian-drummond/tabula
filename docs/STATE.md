@@ -2,6 +2,25 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-09.
 
 ## Where we are
+- **Built 2026-12-09, newest (owner, on a Day note page: "they should be displayed differently… a separate section… enabled by
+  default… like a system one that can't be changed… I kind of think of the dashboard as that daily note… what you would want to look
+  back on is like a log… what you did that day what your tasks were and what your notes and ideas were. And also maybe a log of what
+  you did in the app"; he okayed the mockups in project files day-log/ with "Build all of it"):** a single day now has **Log | Plan**
+  at the top of the day page. Past days open in Log, today and later in Plan (the blocks as before); the switch is kept per day for
+  the session (`dayMode`, `S.dayMode`). Log (`dayLogBody`): the rating and started/closed times; the Day note; Events; Tasks (done that
+  day by `doneAt`, added that day, left open, moved away); Notes & ideas made or dated that day; Photos; **In the app**; and beside it
+  on a desktop (below on a phone) the month shaded by ratings and **A year ago**. Opening a Day note anywhere opens its day as a log
+  (`route`). A Day note can't be changed to another type (`convertItems`, item menu). Notes: **View › Day notes** Apart (default: a
+  strip of the latest days on top), Mixed In, Hidden (`bj_daynotes`, per device); the sidebar's Notes count leaves them out.
+  **Library › Day log** (`#daylog`, `pageDayLog`): every day with a Day note, rating or review, newest first, by month.
+  **Activity log** (`src/activity.ts`, `ACTV`): every `save()` is compared with the record as last stored (`ACTB`, fed by the live
+  snapshots); what the owner did (a tap or key in the last 4 s, or a busy action he started) goes on the day's list, stored in
+  `meta/act-<day>` a few seconds later: added, updated (with field names), finished, archived, brought back, Inbox confirms and
+  dismissals. The app's own saves are not kept. Days before 2026-12-09 show only what was added that day (from `created`/`loggedAt`)
+  and say so. Also fixed: two functions were named `photoStrip`, so the Month day panel and the person timeline's photo strips drew
+  nothing; the day one is now `dayPhotoStrip`. Checked in demo mode at 1400×1000 and on an emulated iPhone 13 (Log for yesterday and
+  today; a task ticked, a person edited and one added show in the list; the Notes strip; Day log; a Day note link opens its day).
+  Not checked: Safari, his real data, two devices writing the same day.
 - **Built 2026-12-09, newest (owner, on a Day note holding only "How it went: Rated Great.": "part of the review should be to
   cull these kinds of stubs and recommend archiving"):** the note-type review now also suggests **Archive It** for stubs: a Day note
   with nothing but its rating (`isDayStub`), and a note that is only a title with nothing written, attached or linked (an

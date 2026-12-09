@@ -229,6 +229,11 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   named sphere: unknown stays Unsorted and empty.
 - The owner's own record (`isSelf`) is shown as **Me** (`#me`), never as a card in People. A new list of people, a person picker
   or a merge suggestion leaves it out (photos may still tag it); a new fact about the owner goes on that record and shows on Me.
+- What the owner did in the app each day (the Day page's "In the app") is recorded only in `save()` through `actRec` and worked out
+  only by `src/activity.ts` (`window.tabulaActivity`, `ACTV` in `app.js`; stored as `meta/act-<day>`). A new collection that should
+  show there goes in `ACT_COLS` and gets its noun in `NOUN`; a new field gets a word in `FIELD`; a field that changes by itself goes in
+  `QUIET`. Never write records around `save()`, or the log misses them. A Day note is its day: it opens as `#day:<date>` in Log and is
+  never converted to another type.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 
 ## Process

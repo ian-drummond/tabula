@@ -40,6 +40,7 @@ import * as titles from "./titles";
 import * as lessons from "./lessons";
 import * as timeline from "./timeline";
 import * as dayActivity from "./dayActivity";
+import * as activity from "./activity";
 import * as lens from "./lens";
 import * as digest from "./digest";
 import { Conversation } from "./assistant";
@@ -127,6 +128,8 @@ import { installTimePick } from "./timePick";
 (window as unknown as { tabulaTimeline: unknown }).tabulaTimeline = timeline;
 // what each day held, for the Month grid, the Year in days and the photo strips on a timeline (src/dayActivity.ts)
 (window as unknown as { tabulaDays: unknown }).tabulaDays = dayActivity;
+// the day's activity log: what was added, changed, finished in the app each day (src/activity.ts)
+(window as unknown as { tabulaActivity: unknown }).tabulaActivity = activity;
 // lenses and the Digest for a page's connected items (src/lens.ts, src/digest.ts)
 (window as unknown as { tabulaLens: unknown }).tabulaLens = lens;
 (window as unknown as { tabulaDigest: unknown }).tabulaDigest = digest;
