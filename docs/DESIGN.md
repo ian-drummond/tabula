@@ -221,6 +221,9 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   outlined in the accent) and A year ago; on a phone these follow the log. **In the app** is grey chips, one per group ("Added 2
   people · Rachel Tam, Mark Kim", "Updated Jen · birthday"), names as links, then one grey line of counts (confirmed, dismissed,
   archived). A Day note opened from anywhere opens its day in Log; it has no page of its own and its type can't be changed.
+  Events, Tasks and Notes & ideas have Add in their heading (New … on that day). On a past day the Day note never asks for an
+  intention (it shows one that was set); empty, its line reads "Write about this day…"; when Close the Day's words are all there is,
+  they are the card's text with no "How it went" head; Edit shows "About this day" and "How it went" as two fields.
 - **Day notes on Notes and in Library** (owner: "displayed differently… a separate section… enabled by default"): Notes › View has a
   Day notes select (Apart, Mixed In, Hidden; Apart by default, per device). Apart shows a "Day log" strip of the latest six days above
   the notes (small cards: weekday and date, rating chip, two grey lines) with All Days. Library › **Day log** lists every day with a
