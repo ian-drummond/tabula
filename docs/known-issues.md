@@ -103,6 +103,9 @@ Remove a line when fixed.
   greyed by CSS. With no network the map is blank grey; the place page still works.
 - GPS is asked only while the place sheet is open; a phone that denies location just shows no "You're near".
 - OpenStreetMap search is weaker for business names than Google (it may miss a restaurant by name alone; adding the town helps).
+- The place sheet's result groups must not scroll on their own (`.mpk` has a max-height elsewhere): in a flex column that
+  squeezed the rows so they drew over each other on an iPhone (fixed 2026-12-09). "Add without an address" sits above the results so the
+  phone keyboard can't cover it.
 - Calendar locations that are only words (no known place) stay as words with a dashed "find it" token until chosen.
 
 ## Process

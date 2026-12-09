@@ -1842,13 +1842,21 @@ select{border-radius:999px;box-shadow:none}
 .pmap.plbig{height:min(62vh,560px)}
 .plcard{display:flex;align-items:center;gap:var(--s3);padding:var(--s2) var(--s3);margin:0}.plcard .mid{flex:1;min-width:0}
 .plrow.sel{background:var(--fill)}
-.plpick{max-height:52vh;overflow:auto;margin-top:var(--s2)}
+.plpick{max-height:52vh;overflow:auto;margin-top:var(--s2);padding-bottom:var(--s6)}
 .plsec{font-size:var(--t-label);color:var(--ink2);text-transform:uppercase;letter-spacing:.04em;margin:var(--s3) 0 var(--s1)}
 .plpick>.plsec{margin:var(--s3) var(--s4) var(--s1)}
-#modal .plpick .mpk>button.plres{display:flex;align-items:center;gap:var(--s3);width:100%;text-align:left;background:none;color:var(--ink);border:0;box-shadow:none;font-weight:inherit}
-.plpick .mpk{margin:0 0 var(--s2);background:var(--surface);border-radius:var(--r2)}
+#modal .plpick .mpk>button.plres{display:flex;flex:none;align-items:center;gap:var(--s3);width:100%;height:auto;text-align:left;background:none;color:var(--ink);border:0;box-shadow:none;font-weight:inherit;line-height:1.3}
+/* the list scrolls as a whole; a group must never squeeze its rows (rows drew over each other on a phone) */
+#modal .plpick .mpk{margin:0 0 var(--s2);background:var(--surface);border-radius:var(--r2);max-height:none;overflow:visible}
 .plres .ktile,.plres>.ic{flex:none}
-.plrt{display:flex;flex-direction:column;flex:1;min-width:0}
+.plrt{display:flex;flex-direction:column;flex:1;min-width:0;gap:2px}
+.plrt>.ttl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plrt>.dsm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+/* the search field: one rounded field, typed text from the left (not an inset row with a right-aligned value) */
+.plqw{display:flex;align-items:center;gap:var(--s2);margin:var(--s2) 0 0;padding:0 var(--s3);background:var(--fill);border-radius:var(--r2);color:var(--ink2)}
+.plqw>.ic{flex:none}
+#modal .plqw>input.plq{flex:1;min-width:0;width:auto;margin:0;padding:var(--s2) 0;border:0;background:transparent;box-shadow:none;text-align:left;color:var(--ink);outline:none}
+.plqw:focus-within{box-shadow:0 0 0 2px var(--accent)}
 .tok.tokq{color:var(--ink2);border-style:dashed}
 .orgpl{margin:var(--s1) 0 var(--s3);display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
 .plconv{margin-bottom:var(--s3)}
