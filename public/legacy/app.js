@@ -2982,12 +2982,14 @@ async function bulkOn(L,v,arg){const prev=S.tsel;S.tsel={on:false,ids:Object.fro
    converted back; a task becomes a note or event on its due day, and a past note or event becomes a task on today. One Undo. */
 async function convertItems(L,to,o){L=L.filter(i=>i&&JOINABLE.includes(i.kind)&&i.kind!==to);if(!L.length)return;o=o||{};
   const snap=L.map(x=>JSON.parse(JSON.stringify(x))),w=kindWord(to).toLowerCase();
-  L.forEach(i=>{window.tabulaConvert.convertItem(i,to,today());if(to==="event")fixTime(i);if(to==="task"&&o.list)setList(i,o.list)});await tselPersist(L);S._mm=null;
+  L.forEach(i=>{const d0=i.date;window.tabulaConvert.convertItem(i,to,today());if(to==="event")fixTime(i);if(to==="task"&&o.list)setList(i,o.list);
+    /* something logged as done on a past day: a done task on that day */
+    if(to==="task"&&o.done){i.status="done";if(d0){i.date=d0;i.doneAt=d0+"T12:00:00"}else i.doneAt=localIso()}});await tselPersist(L);S._mm=null;
   toastUndo((L.length===1?"“"+shortOf(L[0]).slice(0,40)+"” is now a"+(to==="event"?"n ":" ")+(o.list==="someday"?"Someday ":"")+w:L.length+" items are now "+(o.list==="someday"?"Someday ":"")+w+"s")+".",async()=>{for(const s of snap){upsertLocal("items",s);await save("items",s)}S._mm=null;render()})}
 /* a note's linked events (its events, or the event it was made from), for src/noteType.ts */
 function ntEvents(i){const ids=[...new Set([...(i.events||[]),...(i.parent?[i.parent]:[])])];
   return ids.map(itemById).filter(e=>e&&e.kind==="event"&&!e.archivedAt&&!e.deleted_at).map(e=>({id:e.id,title:safeTitle(e),date:e.date||""}))}
-const ntIn=i=>({id:i.id,kind:i.kind,text:i.text||"",detail:i.detail||"",sub:subKindOf(i),source:isSrc(i),journal:!!i.journal,events:ntEvents(i),from:(i.src&&i.src.name)||""});
+const ntIn=i=>({id:i.id,kind:i.kind,text:i.text||"",detail:i.detail||"",sub:subKindOf(i),source:isSrc(i),journal:!!i.journal,events:ntEvents(i),from:(i.src&&i.src.name)||"",date:i.date||"",today:today()});
 const ntEvOf=i=>i&&i.kind==="note"?NTY.eventFor({events:ntEvents(i)}):null;
 /* Move into Event Notes (owner, 2026-12-09: reflections belong on their events): the note's text goes at the end of the event's
    description (the latest event when it is linked to several), its people join the event, and the note is archived. One Undo. */
@@ -3161,24 +3163,42 @@ function mgFind(){
   return{rows};
 }
 /* notes that look like something else (owner, 2026-12-09): the rules in src/noteType.ts, then what the daily reading said
-   (mined kind "retype"). Each row also shows in the note's own Suggested box (go = item:id). */
+   or Check All Notes with AI (both stored as mined kind "retype"). Each row also shows in the note's own Suggested box (go = item:id). */
+const NT_HEAD={task:"Looks like a task. ",event:"Looks like an event. ",intoEvent:"Belongs in its event's notes. ",document:"Looks like a document. "};
 function ntFind(){const ai=new Map();(S.maint.mined||[]).forEach(sg=>{if(sg.kind==="retype")ai.set(sg.srcId,sg)});const out=[];
   V().filter(i=>i.kind==="note"&&!i.sensitive&&!i.archivedAt).forEach(i=>{const inp=ntIn(i);let g=NTY.guessNote(inp),byAi=false;
-    if(!g){const sg=ai.get(i.id),v=sg&&NTY.aiRetype(inp,sg.value);if(v){g={to:v,why:sg.notes||"It reads like a"+(v==="event"?"n event":" task")};byAi=true}}
+    if(!g){const sg=ai.get(i.id),v=sg&&NTY.aiRetype(inp,sg.value);if(v){const e=v==="intoEvent"?NTY.eventFor(inp):null;g={to:v,why:sg.notes||"It reads like this",eventId:e?e.id:undefined,done:v==="task"&&sg.done&&String(i.date||"")<today()};byAi=true}}
     if(!g)return;const key="nt|"+i.id+"|"+g.to;if(mIgn(key))return;const ev=g.to==="intoEvent"?itemById(g.eventId):null;
-    const acts=g.to==="task"?[{id:"task",label:"Make It a Task",cls:"pri",run:()=>convertItems([i],"task")},{id:"some",label:"Someday Task",run:()=>convertItems([i],"task",{list:"someday"})}]
-      :g.to==="event"?[{id:"event",label:"Make It an Event",cls:"pri",run:()=>convertItems([i],"event")}]
+    const acts=g.to==="task"?[{id:"task",label:NTY.actLabel(g),cls:"pri",run:()=>convertItems([i],"task",{list:g.list,done:g.done})},...(g.list||g.done?[]:[{id:"some",label:"Someday Task",run:()=>convertItems([i],"task",{list:"someday"})}])]
+      :g.to==="event"||g.to==="document"?[{id:g.to,label:NTY.actLabel(g),cls:"pri",run:()=>convertItems([i],g.to)}]
       :[{id:"intoev",label:NTY.actLabel(g,ev?safeTitle(ev):""),cls:"pri",run:()=>moveIntoEvents([i])}];
-    out.push({key,go:"item:"+i.id,dl:"Keep as Note",title:"“"+shortOf(i).slice(0,70)+"”",sub:({task:"Looks like a task. ",event:"Looks like an event. ",intoEvent:"Belongs in its event's notes. "})[g.to]+g.why+(byAi?" (AI)":"")+" · "+shortDate(i.date),acts,to:g.to,itemRef:i,date:i.date||""})});
+    out.push({key,go:"item:"+i.id,dl:"Keep as Note",title:"“"+shortOf(i).slice(0,70)+"”",sub:NT_HEAD[g.to]+g.why+(byAi?" (AI)":"")+" · "+shortDate(i.date),acts,to:g.to,g,itemRef:i,date:i.date||""})});
   return{rows:out.sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,500)}}
-/* Do All Suggested: one change per kind of suggestion, each with its own Undo */
-async function ntAll(rows){const by=t=>rows.filter(r=>r.to===t).map(r=>r.itemRef).filter(Boolean);
-  await convertItems(by("task"),"task");await convertItems(by("event"),"event");const ie=by("intoEvent");if(ie.length)await moveIntoEvents(ie);return rows.length}
+/* Accept for all: one change per kind of suggestion, each with its own Undo */
+async function ntAll(rows){const by=f=>rows.filter(f).map(r=>r.itemRef).filter(Boolean),G=r=>r.g||{};
+  await convertItems(by(r=>r.to==="task"&&!G(r).list&&!G(r).done),"task");await convertItems(by(r=>r.to==="task"&&G(r).done),"task",{done:true});
+  await convertItems(by(r=>r.to==="task"&&G(r).list==="waiting"),"task",{list:"waiting"});await convertItems(by(r=>r.to==="event"),"event");await convertItems(by(r=>r.to==="document"),"document");
+  const ie=by(r=>r.to==="intoEvent");if(ie.length)await moveIntoEvents(ie);return rows.length}
+/* Check All Notes with AI (owner, 2026-12-09: "still a lot of notes that seem like other things"): the notes the rules leave alone,
+   read now in batches of 30 instead of a dozen records a day. Each note is asked once per wording (S.maint.ntAsked). */
+const ntAskKey=i=>hashStr(String(i.text||"")+"|"+String(i.detail||"").slice(0,400));
+function ntUnasked(){const A=S.maint.ntAsked||{};return V().filter(i=>i.kind==="note"&&!i.sensitive&&!i.archivedAt&&A[i.id]!==ntAskKey(i)&&NTY.aiRetype(ntIn(i),"task")&&!NTY.guessNote(ntIn(i)))}
+async function ntAiCheck(btn){if(!S.sample||!S.sample.json){toast("The AI isn't available right now.");return 0}const L=ntUnasked();if(!L.length){toast("Every note has been checked.");return 0}
+  S.maint.ntAsked=S.maint.ntAsked||{};let found=0,done=0;
+  for(let k=0;k<L.length;k+=30){const B=L.slice(k,k+30);if(btn)btn.textContent="Checking "+Math.min(k+30,L.length)+" of "+L.length+"…";
+    const lines=B.map(i=>{const e=ntEvOf(i);return i.id+" | "+shortDate(i.date)+" | "+String(i.text||"").replace(/\s+/g," ").slice(0,100)+" | "+String(i.detail||"").replace(/\s+/g," ").slice(0,220)+(e?" | linked event: "+e.title:"")}).join("\n");
+    let r=null;try{r=await S.sample.json(`These are notes from a personal planner. In this planner a TASK is something the owner has to do or did (a to-do, a fix, a change he wants made, an errand); an EVENT is something that happens at a time (a meeting, call, meal, outing, trip, show watched, visit); a DOCUMENT is a file or a long text that came from elsewhere; a NOTE is something to keep that is not an action or a time (an idea, a fact, a reference, a thought, news about someone). Decide what each note really is. Use "event_notes" when it is only a detail of its linked event and belongs in that event's own notes. Say "note" when it is fine as a note, and when unsure. For a task, set done to true when the text says it was already done. Return JSON {"picks":[{"id":"the id exactly","type":"task|event|document|event_notes|note","done":false,"why":"at most 8 words"}]}.${GL.promptText(S.gloss||[])?"\n"+GL.promptText(S.gloss||[]):""}\n\nid | day | title | text\n${lines}`,{modelTier:"default"})}catch(e){toast("The AI stopped after "+done+" notes. Try again later for the rest.");break}
+    const ok=new Set(B.map(i=>i.id));
+    for(const x of(r&&Array.isArray(r.picks)?r.picks:[])){const it=ok.has(String(x&&x.id))&&itemById(String(x.id));if(!it)continue;const v=NTY.aiRetype(ntIn(it),x.type);
+      S.maint.mined=(S.maint.mined||[]).filter(z=>!(z.kind==="retype"&&z.srcId===it.id));
+      if(v){S.maint.mined.push({id:uid("ms"),sig:"item:"+it.id+"|retype|"+v,srcType:"item",srcId:it.id,person:"",kind:"retype",value:v,done:!!x.done,notes:String(x.why||"").trim().slice(0,80),at:Date.now()});found++}}
+    B.forEach(i=>{S.maint.ntAsked[i.id]=ntAskKey(i)});done+=B.length;await saveMaint()}
+  S._mm=null;return found}
 /* the Notes page's line about them; Not Now hides it for 14 days */
-function ntCard(){if(!S.ready||(S.maint.ntCardOff&&S.maint.ntCardOff>Date.now()))return"";const R=(maintRun().nt||{rows:[]}).rows;if(!R.length)return"";
-  const c=t=>R.filter(r=>r.to===t).length,bits=[[c("task"),"look like tasks","looks like a task"],[c("event"),"look like events","looks like an event"],[c("intoEvent"),"are reflections that belong in their event's notes","is a reflection that belongs in its event's notes"]].filter(x=>x[0]).map(x=>x[0]+" "+(x[0]===1?x[2]:x[1]));
-  return`<div class="panel plconv"><p><b>${R.length===1?"1 note":R.length+" notes"} may be something else.</b> ${esc(bits.join(", ").replace(/, ([^,]*)$/," and $1"))}. Nothing changes until you say so.</p><div class="row"><button data-act="mrev" data-c="nt">Review</button><button class="lnk" data-act="ntno">Not Now</button></div></div>`}
-Object.assign(MAINT,{nt:{em:"",title:"Notes that look like something else",sub:"A to-do, an event, or a reflection that belongs in its event's notes.",intro:"A title that starts with something to do reads as a task; an occasion with nothing to do, as an event; a reflection linked to an event goes into that event's notes. The daily reading suggests others (marked AI). Day notes, sources and long notes are left alone. Undo puts any change back.",run:ntFind,bulk:true,bulkLabel:"Accept",bulkAll:ntAll}});
+function ntCard(){if(!S.ready||(S.maint.ntCardOff&&S.maint.ntCardOff>Date.now()))return"";const R=(maintRun().nt||{rows:[]}).rows,left=S.sample?ntUnasked().length:0;if(!R.length&&!left)return"";
+  const c=t=>R.filter(r=>r.to===t).length,bits=[[c("task"),"look like tasks","looks like a task"],[c("event"),"look like events","looks like an event"],[c("intoEvent"),"belong in their event's notes","belongs in its event's notes"],[c("document"),"look like documents","looks like a document"]].filter(x=>x[0]).map(x=>x[0]+" "+(x[0]===1?x[2]:x[1]));
+  return`<div class="panel plconv"><p>${R.length?`<b>${R.length===1?"1 note":R.length+" notes"} may be something else.</b> ${esc(bits.join(", ").replace(/, ([^,]*)$/," and $1"))}. `:""}${left?`${R.length?"":"<b>"}${left===1?"1 note hasn't":left+" notes haven't"} been checked by the AI yet.${R.length?"":"</b>"} `:""}Nothing changes until you say so.</p><div class="row">${R.length?`<button data-act="mrev" data-c="nt">Review</button>`:""}${left?`<button data-act="ntai">Check ${left===1?"It":"Them"} with AI</button>`:""}<button class="lnk" data-act="ntno">Not Now</button></div></div>`}
+Object.assign(MAINT,{nt:{em:"",title:"Notes that look like something else",sub:"A to-do, an event, a file, or a detail that belongs in its event's notes.",intro:"A title that starts with something to do reads as a task (done, if it was logged on a past day); something that happened, as an event; a short note on one event goes into that event's notes; a kept file, as a document. Check All Notes with AI reads the rest (marked AI). Day notes, sources, journal entries and long notes are left alone. Undo puts any change back.",run:ntFind,bulk:true,bulkLabel:"Accept",bulkAll:ntAll,ntAi:true,noQuota:true}});
 Object.assign(MAINT,{
  pc:{em:"👥",title:"People: other details to confirm",sub:"Full name and relationship are set; how you know them or Work/Personal isn't confirmed.",intro:"Opens the people cleanup page. Full name and relationship are handled under Needs your attention.",run:pcFind},
  xr:{em:"🔎",title:"Notes that mention an event",sub:"A note or task names an event but isn't linked to it.",intro:"Linking attaches the note or task to that event so it shows with it. Or update the event's own notes by hand from Open.",run:xrFind},
@@ -3202,7 +3222,7 @@ MAINT.tm.tier="time";
 const CADENCE=[[0,"Every visit"],[7,"Weekly"],[14,"Every 2 weeks"],[30,"Monthly"]];
 const sweepCfg=id=>(S.maint.cfg[id]=S.maint.cfg[id]||{state:"active",cadence:0,opened:0,dismissed:0,acted:0,ignored:0});
 function dailyRec(){if(S.maint.daily.d!==today())S.maint.daily={d:today(),n:{},b:{}};return S.maint.daily}
-function sweepPace(id){if(MAINT[id]&&MAINT[id].tier==="time")return 0;const c=S.maint.cfg[id];return c&&c.pace!==undefined&&c.pace!==null?c.pace:(S.maint.pace===undefined?5:S.maint.pace)}
+function sweepPace(id){if(MAINT[id]&&(MAINT[id].tier==="time"||MAINT[id].noQuota))return 0;const c=S.maint.cfg[id];return c&&c.pace!==undefined&&c.pace!==null?c.pace:(S.maint.pace===undefined?5:S.maint.pace)}
 function sweepQuota(id){const p=sweepPace(id);if(p===0)return Infinity;if(p<0)return 0;const d=dailyRec();return Math.max(0,p+(d.b[id]||0)-(d.n[id]||0))}
 function sweepStat(id,k){const c=sweepCfg(id);c[k]=(c[k]||0)+1;if(k==="acted"||k==="dismissed"){const d=dailyRec();d.n[id]=(d.n[id]||0)+1}saveMaint()}
 const sweepActive=id=>{const c=S.maint.cfg[id];if(!c)return true;if(c.state==="retired")return false;if(c.cadence&&c.lastReviewed&&Date.now()-c.lastReviewed<c.cadence*864e5)return false;return true};
@@ -3285,7 +3305,7 @@ async function aiSuggestColls(id,res,box){const rows=res.rows.filter(r=>r.itemId
 function openMaint(id,full){
   const M=MAINT[id];if(!M)return;S._mm=null;const res=maintRun()[id]||{rows:[]};const quota=full?Infinity:sweepQuota(id),shownRows=res.rows.slice(0,Math.min(40,quota));sweepStat(id,"opened");S._mf={};res.rows.forEach(r=>S._mf[r.key]=r);
   const row=r=>`<div class="trr">${r.img?`<img src="${esc(r.img)}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;margin-right:10px;flex:none">`:""}<div class="trt"><b>${esc(r.title)}</b><div class="mute dsm">${esc(r.sub)}</div></div><div class="tra">${r.input?`<input data-mi placeholder="${esc(r.input)}" style="width:110px">`:""}${r.acts.map(a=>`<button data-mk="${esc(r.key)}" data-ma="${a.id}" class="${a.cls||""}">${esc(a.label)}</button>`).join("")}${r.compare?`<button class="lnk" data-mk="${esc(r.key)}" data-ma="compare">Compare</button>`:""}${r.go&&!r.compare?`<button class="lnk" data-mk="${esc(r.key)}" data-ma="open">Open</button>`:""}<button class="lnk" data-mk="${esc(r.key)}" data-ma="dismiss">${esc(r.dl||"Not an issue")}</button></div></div>`;
-  openModal(`<h3 style="margin-top:0">${esc(M.title)} <span class="mute" id="mcnt">${res.rows.length}</span></h3><p class="mute" style="margin:0 0 8px">${esc(M.intro)}</p><div id="mrl" style="max-height:58vh;overflow:auto">${shownRows.map(row).join("")||"<p>All clear. 🎉</p>"}${res.rows.length>shownRows.length?`<p class="mute dsm">Showing ${quota<40&&!full?"today's ":"the first "}${shownRows.length} of ${res.rows.length}. The rest come later. ${full?"":`<button class="lnk" id="mmore">Show 5 More Today</button>`}</p>`:""}</div>${res.extra||""}<div class="row" style="margin-top:10px">${M.scan&&S.sample?`<button id="mscan" title="Read more of your records now">Scan More Records</button>`:""}${shownRows.length>1?`<button id="mskip" title="Hide these for 30 days; they come back later">Skip These for 30 Days</button>`:""}${M.guessTypes&&S.sample?`<button id="mgt">Guess Types with AI</button>`:""}${M.fitReview&&S.sample?`<button id="mfit">Review with AI</button>`:""}${M.bulk&&res.rows.filter(r=>r.acts[0]).length>1?`<button id="mbulk" title="Do the first action for every row">${esc(M.bulkLabel||res.rows.find(r=>r.acts[0]).acts[0].label.replace(/: .*/,""))} for all ${res.rows.filter(r=>r.acts[0]).length}</button>`:""}${S.sample&&res.rows.some(r=>r.itemId)?`<button id="mai" title="Ask the AI to guess a collection for each item; you confirm each one">Suggest Collections</button>`:""}<span class="sp"></span><button class="pri" id="mclose">Close</button></div>`);
+  openModal(`<h3 style="margin-top:0">${esc(M.title)} <span class="mute" id="mcnt">${res.rows.length}</span></h3><p class="mute" style="margin:0 0 8px">${esc(M.intro)}</p><div id="mrl" style="max-height:58vh;overflow:auto">${shownRows.map(row).join("")||"<p>All clear. 🎉</p>"}${res.rows.length>shownRows.length?`<p class="mute dsm">Showing ${quota<40&&!full?"today's ":"the first "}${shownRows.length} of ${res.rows.length}. The rest come later. ${full?"":`<button class="lnk" id="mmore">Show 5 More Today</button>`}</p>`:""}</div>${res.extra||""}<div class="row" style="margin-top:10px">${M.scan&&S.sample?`<button id="mscan" title="Read more of your records now">Scan More Records</button>`:""}${shownRows.length>1?`<button id="mskip" title="Hide these for 30 days; they come back later">Skip These for 30 Days</button>`:""}${M.guessTypes&&S.sample?`<button id="mgt">Guess Types with AI</button>`:""}${M.ntAi&&S.sample&&ntUnasked().length?`<button id="mnta" title="Read the notes the rules leave alone">Check ${ntUnasked().length} More Notes with AI</button>`:""}${M.fitReview&&S.sample?`<button id="mfit">Review with AI</button>`:""}${M.bulk&&res.rows.filter(r=>r.acts[0]).length>1?`<button id="mbulk" title="Do the first action for every row">${esc(M.bulkLabel||res.rows.find(r=>r.acts[0]).acts[0].label.replace(/: .*/,""))} for all ${res.rows.filter(r=>r.acts[0]).length}</button>`:""}${S.sample&&res.rows.some(r=>r.itemId)?`<button id="mai" title="Ask the AI to guess a collection for each item; you confirm each one">Suggest Collections</button>`:""}<span class="sp"></span><button class="pri" id="mclose">Close</button></div>`);
   const box=document.getElementById("mbox");
   box.onclick=async e=>{
     if(e.target.id==="mclose"){sweepCfg(id).lastReviewed=Date.now();saveMaint();closeModal();render();return}
@@ -3294,6 +3314,7 @@ function openMaint(id,full){
     if(e.target.id==="mskip"){for(const r of shownRows)S.maint.skip[r.key]=Date.now()+30*864e5;sweepStat(id,"dismissed");S._mm=null;closeModal();render();toast("Skipped "+shownRows.length+". They come back in 30 days.");return}
     if(e.target.id==="mai"){aiSuggestColls(id,res,box);return}
     if(e.target.id==="mfit"){e.target.disabled=true;e.target.textContent="Thinking…";let n=0;try{n=await reviewFit(25)}catch(x){}toast(n?"Found "+n+" suggestion"+(n===1?"":"s")+".":"Nothing needs to move.");openMaint(id,full);return}
+    if(e.target.id==="mnta"){e.target.disabled=true;let n=0;try{n=await ntAiCheck(e.target)}catch(x){}toast(n?"The AI found "+n+" more.":"The AI found nothing more to change.");openMaint(id,full);return}
     if(e.target.id==="mgt"){e.target.disabled=true;e.target.textContent="Thinking…";let n=0;try{n=await guessOrgTypes()}catch(x){}toast(n?"Guessed "+n+". Confirm the ones you agree with.":"No confident guesses.");openMaint(id,full);return}
     if(e.target.id==="mbulk"){const rows=res.rows.filter(r=>r.acts[0]);if(!await ask("Apply the suggestion to all "+rows.length+"? This can take a minute.","Do it all"))return;e.target.disabled=true;let n=0;
       if(M.bulkAll){try{n=await M.bulkAll(rows)}catch(x){}sweepStat(id,"acted");S._mm=null;closeModal();render();return}for(const r of rows){try{await r.acts[0].run("");n++;e.target.textContent="Done "+n+" of "+rows.length+"…"}catch(x){}}sweepStat(id,"acted");S._mm=null;closeModal();render();toast(n+" done.");return}
@@ -6694,6 +6715,7 @@ document.addEventListener("click",async e=>{
     case"conv":{const x=itemById(el.dataset.id);if(x)await convertItems([x],el.dataset.v);break}
     case"intoev":{const x=itemById(el.dataset.id);if(x)await moveIntoEvents([x]);break}
     case"ntno":S.maint.ntCardOff=Date.now()+14*864e5;await saveMaint();render();break;
+    case"ntai":{el.disabled=true;let n=0;try{n=await ntAiCheck(el)}catch(x){}render();if(n)openMaint("nt",true);else toast("The AI found nothing more to change.");break}
     case"splittask":{const x=itemById(el.dataset.id);if(x)await splitTask(x);break}
     case"cropphoto":cropModal(el.dataset.id);break;
     case"ppick":photoPick(el.dataset.id);break;
