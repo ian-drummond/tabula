@@ -31,6 +31,7 @@ import * as when from "./when";
 import * as names from "./names";
 import * as rules from "./rules";
 import * as captureKind from "./captureKind";
+import * as noteType from "./noteType";
 import * as glossary from "./glossary";
 import * as documents from "./documents";
 import * as docText from "./docText";
@@ -109,6 +110,8 @@ import { installTimePick } from "./timePick";
 (window as unknown as { tabulaRules: unknown }).tabulaRules = rules;
 // the local reading of a capture (task, event or note, and why), moved out of smartParse in app.js (`CK` there)
 (window as unknown as { tabulaKind: unknown }).tabulaKind = captureKind;
+// notes that are really a task, an event, or a reflection that belongs in its event (src/noteType.ts, `NTY` in app.js)
+(window as unknown as { tabulaNoteType: unknown }).tabulaNoteType = noteType;
 // the glossary: the owner's own spellings for processing to use (src/glossary.ts, `GL` in app.js)
 (window as unknown as { tabulaGloss: unknown }).tabulaGloss = glossary;
 // short descriptive titles: the full text moves into the body (src/titles.ts)

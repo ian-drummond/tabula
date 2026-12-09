@@ -30,6 +30,7 @@ export const PROC_LOG: readonly ProcStep[] = [
     what: "organizations over time, relationships, birth and death dates, facts about you (Me), changes to records you already have, and source notes split by sphere",
   },
   { v: 3, date: "2026-12-09", what: "places (restaurants, churches, shops, parks, towns) and where things happen" },
+  { v: 4, date: "2026-12-09", what: "notes that are really tasks or events" },
 ];
 
 export const PROC_V = PROC_LOG[PROC_LOG.length - 1].v;

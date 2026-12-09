@@ -2,6 +2,19 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-09.
 
 ## Where we are
+- **Built 2026-12-09, newest (owner, on his Notes list: "I'd like to be able to change these things… most of these notes should
+  probably be other things"; then he okayed the criteria: "yep this is good"):** changing a type was already possible but buried
+  (row menu, Select › More). Now: the type word at the top of a note, document, task or event page ("Note ▾") opens a Type menu;
+  Select has its own **Change To ▾** menu (Task, Event, Note, Document, Move into Event Notes); the row and … menus say "Change to
+  …". **Move into Event Notes** puts a note's text at the end of its event's description (the latest event if several; a
+  reflection is dated and loses its title), adds its people to the event, and archives the note, with Undo (`moveIntoEvents`).
+  Suggestions (`src/noteType.ts`, `NTY`): a title that starts with something to do is a task ("Fix…", "Add…", "Rename…", not
+  "Book ideas" or "Plan for…"); an occasion with nothing to do is an event; a reflection linked to an event ("What I like about…",
+  or anything from Start/Close the Day) moves into it. Day notes, sources, journal entries and notes over 2,500 characters are left
+  alone. The daily reading also returns `retype` (task or event) for notes the rules can't judge (PROC_LOG v4 re-reads older notes).
+  All of it shows in Review as "Notes that look like something else" (Accept for all, one Undo per kind), in each note's Suggested
+  box, and as a line at the top of Notes (Review / Not Now for 14 days). Assistant: `move_note_into_event`. Checked in demo mode at
+  1280×900 and on an emulated iPhone 13. Not checked: the real AI's `retype` calls, Safari, his real notes.
 - **Fixed 2026-12-09, newest (owner: "do reflections offered in the start or close end up as separate notes? they should go on
   the description for the event."):** a Reflect answer always goes into the event's (or finished task's) own description, with
   people named in it linked. The "keeps happening" prompt used to make a separate note "What I like about …"; it now adds to the

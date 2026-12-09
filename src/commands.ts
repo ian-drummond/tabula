@@ -617,6 +617,20 @@ export const COMMANDS: Command[] = [
     },
   },
   {
+    id: "move_note_into_event", title: "Move a note into its event's notes", kind: "change",
+    description: "Move a note that is linked to an event (a reflection such as \"What I like about …\") into that event's own description: its text is added at the end, dated, its people join the event, and the note is archived. When it is linked to several events, the latest one gets it.",
+    input: { type: "object", properties: { id: str("Note id.") }, required: ["id"] },
+    touches: (a, app) => { const ev = app.noteEventOf(app.itemById(a.id)); return [["items", a.id], ...(ev ? [["items", ev.id] as [string, string]] : [])]; },
+    async run(a, app) {
+      const it = needItem(app, a.id);
+      if (it.kind !== "note") throw new Error(label(it) + " is not a note");
+      const ev = app.noteEventOf(it);
+      if (!ev) throw new Error(label(it) + " is not linked to an event; link it first with link_items");
+      await app.moveIntoEvents([it]);
+      return { summary: "Moved " + label(it) + " into the notes of “" + ev.title + "”" };
+    },
+  },
+  {
     id: "set_priority", title: "Set a task's priority", kind: "change", description: "Mark a task as a priority, or not.",
     input: { type: "object", properties: { id: str("Task id."), on: { type: "boolean" } }, required: ["id", "on"] },
     touches: (a) => [["items", a.id]],
