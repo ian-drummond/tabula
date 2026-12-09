@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-09.
 
 ## Where we are
+- **Built 2026-12-09, newest (owner said "yes to all" to the Month extras):** hold a Month day (or a Year in days square) on a phone,
+  or right-click it, for Open Day / New Event… / New Task… / New Note… on that day (`openDayMenu`, `mqAdd`, which the day panel's ＋
+  links now share); on a desktop a resting mouse shows a preview card (`#mcpeek`, `showDayPeek`; cells drop their hover text there);
+  an open task dragged onto a Month day moves there with Undo (mouse or touch drag; sources on the page are today's panel, the
+  month's parked Tasks and the Future log). Swiping between months already worked (`src/gestures.ts`) and was checked again.
+  Checked in demo mode at 1280×1600 (preview, right-click menu, New Task lands on that day, mouse drag with Undo toast) and on an
+  emulated iPhone 13 (hold menu, Open Day, swipe left to January, hold-and-drag a task onto the 28th). Not checked: Safari.
 - **Fixed 2026-12-09, newest (owner: "clicking a day in the month calendar view doesn't do anything. it should take me to the
   day"):** a tap or click on a day in the Month grid, or a square in Year in days, opens that day (`#day:`). Before, it only
   selected the day and drew a panel under the grid (off screen on a phone); that panel now shows today only. Checked in demo mode
