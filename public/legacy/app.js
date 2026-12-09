@@ -2302,11 +2302,11 @@ const thingsN=n=>n+" thing"+(n===1?"":"s");
 const dayLab=(e,ds)=>ds+" · "+(e.n?thingsN(e.n):"nothing logged")+(e.photos.length?" · "+e.photos.length+" photo"+(e.photos.length>1?"s":""):"")+(e.main?" · "+shortOf(e.main):"");
 function monthGrid(ym,y,m,nd){
   const D=dayInfo(ym+"-01",ym+"-"+String(nd).padStart(2,"0")),lead=new Date(y,m-1,1).getDay(),td=today();
-  const sel=(S.mSel||{})[ym]||(ym===monthOf(td)?td:"");
+  const sel=ym===monthOf(td)?td:"";
   let h=`<div class="mcal" aria-label="${MON[m-1]} ${y}">${WDN.map(w=>`<div class="mcw" aria-hidden="true">${w}</div>`).join("")}${`<div aria-hidden="true"></div>`.repeat(lead)}`;
   for(const e of D.values()){
     const c=e.cover,t=e.main?shortOf(e.main):"",lab=dayLab(e,longDate(e.day));
-    h+=`<div class="mcd${c?" ph":""}${e.day===td?" t":""}${e.day===sel?" sel":""}${e.n?"":" emp"}" role="button" tabindex="0" data-act="mcsel" data-d="${e.day}" aria-label="${esc(lab)}" aria-pressed="${e.day===sel}" title="${esc(lab)}">${c?`<img src="${esc(imgSrc(c))}" alt="" loading="lazy" draggable="false">`:""}<span class="mcn">${+e.day.slice(8)}</span>${t?`<span class="mct">${esc(t)}</span>`:""}${!c&&e.level?`<span class="mcl l${e.level}"></span>`:""}</div>`}
+    h+=`<div class="mcd${c?" ph":""}${e.day===td?" t":""}${e.n?"":" emp"}" role="button" tabindex="0" data-act="mcsel" data-d="${e.day}" aria-label="${esc(lab)}" title="${esc(lab)}">${c?`<img src="${esc(imgSrc(c))}" alt="" loading="lazy" draggable="false">`:""}<span class="mcn">${+e.day.slice(8)}</span>${t?`<span class="mct">${esc(t)}</span>`:""}${!c&&e.level?`<span class="mcl l${e.level}"></span>`:""}</div>`}
   h+=`</div>`;
   return h+(sel&&D.has(sel)?monthDayPanel(D.get(sel)):"")}
 function monthDayPanel(e){
@@ -6477,8 +6477,8 @@ document.addEventListener("click",async e=>{
     case"mday":S.mopen[el.dataset.d]=!S.mopen[el.dataset.d];paintContent();break;
     case"mlay":try{localStorage.setItem("bj_mlay",el.dataset.v)}catch(_){}paintContent();break;
     case"ydmode":try{localStorage.setItem("bj_ydmode",el.dataset.v)}catch(_){}paintContent();break;
-    case"mcsel":{const d=el.dataset.d;S.mSel=S.mSel||{};S.mSel[d.slice(0,7)]=d;paintContent();break}
-    case"ydgo":{const d=el.dataset.d;S.mSel=S.mSel||{};S.mSel[d.slice(0,7)]=d;try{localStorage.setItem("bj_mlay","grid")}catch(_){}location.hash="#month:"+d.slice(0,7);break}
+    /* a day in the Month grid or the Year in days opens that day (owner, 2026-12-09: "it should take me to the day") */
+    case"mcsel":case"ydgo":location.hash="#day:"+el.dataset.d;break;
     case"mall":S.mallOpen=!S.mallOpen;S.mopen={};paintContent();break;
     case"mainTog":if(it)mainAct(it,it.main?"off":"on");break;
     case"mainOk":if(it)mainAct(it,"ok");break;

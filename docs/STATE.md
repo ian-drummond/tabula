@@ -2,6 +2,10 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-09.
 
 ## Where we are
+- **Fixed 2026-12-09, newest (owner: "clicking a day in the month calendar view doesn't do anything. it should take me to the
+  day"):** a tap or click on a day in the Month grid, or a square in Year in days, opens that day (`#day:`). Before, it only
+  selected the day and drew a panel under the grid (off screen on a phone); that panel now shows today only. Checked in demo mode
+  at 1280×900 and on an emulated iPhone 13. Extra ideas offered to the owner, waiting for his pick.
 - **Built 2026-12-09, newest (owner: "tracking places as objects that can be associated… with people and events and tasks… this
   restaurant I'm at could have a location of Danvers and Massachusetts… location should have types"; then "go with your
   recommendations": restaurants and shops become places, Google maps with OpenStreetMap until he adds a key):** a `places`
