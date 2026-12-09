@@ -20,7 +20,9 @@ The one living status file. Rewrite at the end of every session that changes cod
   names. Places page offers a one-time **conversion**: Restaurant/Café orgs with no people become places (backup first, Undo),
   glossary Place words become places. Assistant: `list_places`, `get_place`, `add_place`, `set_item_place`. Checked in demo mode
   at 1280×900 and on an emulated iPhone 13 (list, map, pin pick, place and town pages, pick sheet near/search, link a found place,
-  convert, quick add, assistant commands). Not checked: real Google key, real GPS on a phone, Safari, his real data.
+  convert, quick add, assistant commands). The owner added `GOOGLE_MAPS_KEY` the same day; the search results header names the
+  source ("Found on Google Maps" / "Found on OpenStreetMap"), which is also Google's required attribution. Not checked: a live
+  search with his key (needs his sign-in), real GPS on a phone, Safari, his real data.
 - **Built 2026-12-08, newest (owner: "the time picker is not very good either on desktop or mobile… I kinda like that I can type
   it… tap and slide something… round numbers"):** every event Time box (item edit view, Inbox card and row, Merge sheet) keeps
   typing and gets a picker (`src/timePick.ts`, `data-tpick`): the time large with its length, an hour grid (Morning 6–11,

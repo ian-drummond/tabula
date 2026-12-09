@@ -5678,12 +5678,12 @@ function openPlacePick(o){o=o||{};const mode=o.mode||"new",P={q:String(o.q||""),
   const paint=()=>{const r=g("plp_r");if(!r)return;const rows=[];
     const sec=(t,L)=>L.length?`<div class="plsec">${esc(t)}</div><div class="mpk">`+L.map(x=>{rows.push(x);return row(x,rows.length-1)}).join("")+`</div>`:"";
     let h="";const q=P.q.trim();
-    if(q){const s=split(P.found);if(mode!=="locate")h+=sec("Yours",[...P.own.map(ownRow),...s.mine.filter(x=>!P.own.includes(x.own))]);h+=sec(P.busy?"Searching…":"Found",s.fresh);
+    if(q){const s=split(P.found);if(mode!=="locate")h+=sec("Yours",[...P.own.map(ownRow),...s.mine.filter(x=>!P.own.includes(x.own))]);h+=sec(P.busy?"Searching…":P.via==="google"?"Found on Google Maps":P.via==="osm"?"Found on OpenStreetMap":"Found",s.fresh);
       if(P.busy&&!s.fresh.length)h+=`<p class="mute dsm">Searching…</p>`;
       else if(!s.fresh.length&&!P.own.length&&!s.mine.length&&!P.warn)h+=`<p class="mute dsm">Nothing found for “${esc(q)}”.</p>`}
     else{if(mode!=="locate")h+=sec("Recent",recent().map(ownRow));
       if(S.plMe){const s=split(P.near),kn=PL.near(all().filter(p=>!PL.isArea(p)),S.plMe,400,5).map(p=>({...ownRow(plById(p.id)),dist:p.dist}));
-        h+=sec("You're near",[...kn,...s.mine.filter(x=>!kn.some(k=>k.own.id===x.own.id)),...s.fresh].slice(0,10))}
+        h+=sec(P.nearVia==="google"&&s.fresh.length?"You're near · Google Maps":"You're near",[...kn,...s.mine.filter(x=>!kn.some(k=>k.own.id===x.own.id)),...s.fresh].slice(0,10))}
       else if(navigator.geolocation)h+=`<div class="mpk"><button type="button" class="mlr plres plme" data-x="me">${ic("place")}<span class="plrt"><span class="ttl">Use My Location</span><span class="mute dsm">Shows the places you're near. Your location is used only while this is open.</span></span></button></div>`}
     if(P.warn)h+=`<p class="mute dsm">${esc(P.warn)}</p>`;
     const ex=[];if(q&&mode!=="locate")ex.push({x:"name",label:"Add “"+q+"” without an address",line:KN.kindLabel("place",PL.kindFromName(q.split(",")[0]))});
@@ -5692,10 +5692,10 @@ function openPlacePick(o){o=o||{};const mode=o.mode||"new",P={q:String(o.q||""),
     P.rows=rows;r.innerHTML=h};
   const search=async()=>{const q=P.q.trim(),seq=++P.seq;P.own=q&&mode!=="locate"?ownMatch(q):[];P.found=[];P.warn="";if(!q){paint();return}P.busy=true;paint();
     const r=await plApi({op:"search",q,...(S.plMe?{lat:S.plMe.lat,lng:S.plMe.lng}:{})});if(seq!==P.seq)return;P.busy=false;
-    if(r&&r.ok){P.found=r.results||[];if(r.warn==="google_refused")P.warn="Google turned the key down, so this searched OpenStreetMap."}
+    if(r&&r.ok){P.found=r.results||[];P.via=r.via||"";if(r.warn==="google_refused")P.warn="Google turned the key down, so this searched OpenStreetMap."}
     else P.warn=(r&&r.reason)==="offline"||(r&&r.reason)==="network"?"Searching needs a connection. You can still add it by name.":"Search isn't working right now. You can still add it by name.";paint()};
   const nearby=async()=>{const me=await plLocate();if(!me){P.warn="Your location isn't available. Check that this site may use it.";paint();return}paint();
-    const r=await plApi({op:"nearby",lat:me.lat,lng:me.lng});if(r&&r.ok){P.near=r.results||[];paint()}};
+    const r=await plApi({op:"nearby",lat:me.lat,lng:me.lng});if(r&&r.ok){P.near=r.results||[];P.nearVia=r.via||"";paint()}};
   let qt=0;g("plp_q").oninput=e=>{P.q=e.target.value;clearTimeout(qt);P.own=P.q.trim()&&mode!=="locate"?ownMatch(P.q.trim()):[];paint();qt=setTimeout(search,350)};
   g("plp_q").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();const b=document.querySelector("#plp_r .plres[data-i]");if(b)b.click()}};
   g("plp_c").onclick=closeModal;
