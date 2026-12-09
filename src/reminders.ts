@@ -65,7 +65,7 @@ export function pickAt(v: string, now = Date.now(), due?: string | null): number
   return quickPicks(now, due).find((p) => p.v === v)?.at ?? null;
 }
 
-/** The app icon's badge: open tasks overdue or due today, given each task's due day (the app's tday()). */
+/** The app icon's badge: open tasks overdue or due today, given the first day each task's due covers (dates.ts dueFrom), so a week or month task counts like the Due today list. */
 export function badgeFor(days: (string | null | undefined)[], today: string): number {
   return days.filter((d) => !!d && d <= today).length;
 }

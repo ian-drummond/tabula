@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { badgeCount, checkAct, clockMin, dueEnd, dueReminders, localIsoIn, localParts, morningBody, morningDue, signAct, LATE_LIMIT_MS } from "./remind";
-import { effDay } from "../../../src/dates";
+import { badgeCount, checkAct, clockMin, dueEnd, dueStart, dueReminders, localIsoIn, localParts, morningBody, morningDue, signAct, LATE_LIMIT_MS } from "./remind";
+import { dueFrom, effDay } from "../../../src/dates";
 
 const T = (o: Record<string, unknown>) => ({ id: "t1", kind: "task", text: "Buy milk", ...o });
 
@@ -12,12 +12,20 @@ describe("dueEnd", () => {
   it("is empty without a due", () => expect(dueEnd(T({}))).toBe(""));
 });
 
+describe("dueStart", () => {
+  it("matches the app's dueFrom for days, weeks and months", () => {
+    for (const t of [T({ due: "2026-12-09" }), T({ due: "2026-12-06", dueKind: "week" }), T({ due: "2026-12-09", dueKind: "week" }), T({ due: "2026-12-01", dueKind: "month" }), T({ due: "2026-02-14", monthly: true })])
+      expect(dueStart(t)).toBe(dueFrom(t as never));
+  });
+});
+
 describe("badgeCount", () => {
   it("counts open tasks overdue or due today, not done, someday or archived ones", () => {
     const ts = [T({ due: "2026-12-05" }), T({ due: "2026-12-06" }), T({ due: "2026-12-07" }), T({ due: "2026-12-01", status: "done" }),
       T({ due: "2026-12-01", list: "someday" }), T({ due: "2026-12-01", archivedAt: 1 }), T({ due: "2026-12-06", dueKind: "week" }), T({})];
-    expect(badgeCount(ts, "2026-12-06")).toBe(2);
-    expect(badgeCount(ts, "2026-12-12")).toBe(4); // the week task's period ends on Saturday the 12th
+    expect(badgeCount(ts, "2026-12-05")).toBe(1);
+    expect(badgeCount(ts, "2026-12-06")).toBe(3); // the week task counts from its first day, as the app's Due today list shows it
+    expect(badgeCount(ts, "2026-12-09")).toBe(4);
   });
 });
 

@@ -1142,7 +1142,7 @@ function openRemind(it){const R=RMD();if(!R||!it)return;blurActive();
   g("rm_c").onclick=closeModal;if(g("rm_x"))g("rm_x").onclick=()=>{closeModal();setRemind(it,null)};
   g("rm_ok").onclick=()=>{const at=R.fromLocalInput(g("rm_at").value);if(!at){toast("Pick a day and a time.");return}closeModal();setRemind(it,at)}}
 /* the app icon's badge: open tasks overdue or due today (src/notify.ts; off in Settings › Notifications) */
-function notifyBadge(){const N=NT();if(!N||!S.items)return;N.badgeFromDays(S.items.filter(i=>i.kind==="task"&&isOpen(i)&&i.due&&!i.archivedAt).map(tday),today())}
+function notifyBadge(){const N=NT();if(!N||!S.items)return;N.badgeFromDays(S.items.filter(i=>i.kind==="task"&&isOpen(i)&&i.due&&!i.archivedAt).map(i=>DT.dueFrom(i)),today())} /* from a week or month task's first day, as the Due today list counts it */
 function blurActive(){const a=document.activeElement;if(a&&a.blur&&a!==document.body)a.blur()}
 setTimeout(()=>{const N=NT();if(N&&N.enabled)N.enabled().then(v=>{S.notifyOn=v}).catch(()=>{})},2500);
 /* Settings › Notifications…: this device on or off, the morning review's time, the badge, a test, and every device that gets them */
