@@ -5992,7 +5992,7 @@ function pagePlace(){const p=plById(S.arg);if(!p)return`<p>Place not found. <a h
 function openPlacePick(o){o=o||{};const mode=o.mode||"new",P={q:String(o.q||""),own:[],found:[],near:[],busy:false,warn:"",seq:0,rows:[]};
   const T={new:"New Place",link:"Where",org:"Where It Is",locate:"Find on the Map"}[mode];
   const help={new:"Search by name or address, or add it by name alone.",link:"Pick one of your places, or find a new one.",org:"The place this organization is at.",locate:"Pick the result that is "+(o.place?o.place.name:"this place")+": its address and map pin are saved."}[mode];
-  openModal(`<h3>${T}</h3><p class="mute">${esc(help)}</p><div class="f"><label for="plp_q">Search</label><input id="plp_q" type="search" placeholder="${mode==="locate"?"Address or name":"Harbor Grill, Danvers"}" autocomplete="off" value="${esc(P.q)}"></div><div id="plp_r" class="plpick" aria-live="polite"></div><div class="row"><button id="plp_c">Cancel</button></div>`);
+  openModal(`<h3>${T}</h3><p class="mute">${esc(help)}</p><div class="plqw">${ic("search")}<input id="plp_q" class="plq" type="search" aria-label="Search" placeholder="${mode==="locate"?"Address or name":"Search, e.g. Harbor Grill, Danvers"}" autocomplete="off" autocorrect="off" enterkeyhint="search" value="${esc(P.q)}"></div><div id="plp_r" class="plpick" aria-live="polite"></div><div class="row"><button id="plp_c">Cancel</button></div>`);
   const all=()=>plAll(),low=s=>String(s||"").toLowerCase();
   const fLine=f=>[KN.kindLabel("place",f.kind)||"Place",f.address||[f.town,f.stateShort||f.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
   const ownMatch=q=>all().filter(p=>(mode!=="org"||!PL.isArea(p))&&[p.name,...(p.akas||[]),p.address||""].join(" ").toLowerCase().includes(low(q))).slice(0,8);
@@ -6004,7 +6004,11 @@ function openPlacePick(o){o=o||{};const mode=o.mode||"new",P={q:String(o.q||""),
   const paint=()=>{const r=g("plp_r");if(!r)return;const rows=[];
     const sec=(t,L)=>L.length?`<div class="plsec">${esc(t)}</div><div class="mpk">`+L.map(x=>{rows.push(x);return row(x,rows.length-1)}).join("")+`</div>`:"";
     let h="";const q=P.q.trim();
-    if(q){const s=split(P.found);if(mode!=="locate")h+=sec("Yours",[...P.own.map(ownRow),...s.mine.filter(x=>!P.own.includes(x.own))]);h+=sec(P.busy?"Searching…":P.via==="google"?"Found on Google Maps":P.via==="osm"?"Found on OpenStreetMap":"Found",s.fresh);
+    const exRow=x=>{rows.push(x);return`<button type="button" class="mlr plres" data-i="${rows.length-1}">${ic(x.x==="pin"?"place":"plus")}<span class="plrt"><span class="ttl">${esc(x.label)}</span><span class="mute dsm">${esc(x.line)}</span></span></button>`};
+    if(q){const s=split(P.found);if(mode!=="locate")h+=sec("Yours",[...P.own.map(ownRow),...s.mine.filter(x=>!P.own.includes(x.own))]);
+      /* adding it by name comes before the search results, so the phone keyboard never hides it */
+      if(mode!=="locate")h+=`<div class="mpk">`+exRow({x:"name",label:"Add “"+q+"” without an address",line:KN.kindLabel("place",PL.kindFromName(q.split(",")[0]))})+`</div>`;
+      h+=sec(P.busy?"Searching…":P.via==="google"?"Found on Google Maps":P.via==="osm"?"Found on OpenStreetMap":"Found",s.fresh);
       if(P.busy&&!s.fresh.length)h+=`<p class="mute dsm">Searching…</p>`;
       else if(!s.fresh.length&&!P.own.length&&!s.mine.length&&!P.warn)h+=`<p class="mute dsm">Nothing found for “${esc(q)}”.</p>`}
     else{if(mode!=="locate")h+=sec("Recent",recent().map(ownRow));
@@ -6012,9 +6016,7 @@ function openPlacePick(o){o=o||{};const mode=o.mode||"new",P={q:String(o.q||""),
         h+=sec(P.nearVia==="google"&&s.fresh.length?"You're near · Google Maps":"You're near",[...kn,...s.mine.filter(x=>!kn.some(k=>k.own.id===x.own.id)),...s.fresh].slice(0,10))}
       else if(navigator.geolocation)h+=`<div class="mpk"><button type="button" class="mlr plres plme" data-x="me">${ic("place")}<span class="plrt"><span class="ttl">Use My Location</span><span class="mute dsm">Shows the places you're near. Your location is used only while this is open.</span></span></button></div>`}
     if(P.warn)h+=`<p class="mute dsm">${esc(P.warn)}</p>`;
-    const ex=[];if(q&&mode!=="locate")ex.push({x:"name",label:"Add “"+q+"” without an address",line:KN.kindLabel("place",PL.kindFromName(q.split(",")[0]))});
-    if(S.plMe&&mode!=="org")ex.push({x:"pin",label:mode==="locate"?"Use Where I Am Now":"Drop a Pin Where I Am",line:"Your location now, with the nearest address"});
-    if(ex.length)h+=`<div class="mpk">`+ex.map(x=>{rows.push(x);return`<button type="button" class="mlr plres" data-i="${rows.length-1}">${ic(x.x==="pin"?"place":"plus")}<span class="plrt"><span class="ttl">${esc(x.label)}</span><span class="mute dsm">${esc(x.line)}</span></span></button>`}).join("")+`</div>`;
+    if(S.plMe&&mode!=="org")h+=`<div class="mpk">`+exRow({x:"pin",label:mode==="locate"?"Use Where I Am Now":"Drop a Pin Where I Am",line:"Your location now, with the nearest address"})+`</div>`;
     P.rows=rows;r.innerHTML=h};
   const search=async()=>{const q=P.q.trim(),seq=++P.seq;P.own=q&&mode!=="locate"?ownMatch(q):[];P.found=[];P.warn="";if(!q){paint();return}P.busy=true;paint();
     const r=await plApi({op:"search",q,...(S.plMe?{lat:S.plMe.lat,lng:S.plMe.lng}:{})});if(seq!==P.seq)return;P.busy=false;

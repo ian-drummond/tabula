@@ -128,8 +128,10 @@ The one living status file. Rewrite at the end of every session that changes cod
   glossary Place words become places. Assistant: `list_places`, `get_place`, `add_place`, `set_item_place`. Checked in demo mode
   at 1280×900 and on an emulated iPhone 13 (list, map, pin pick, place and town pages, pick sheet near/search, link a found place,
   convert, quick add, assistant commands). The owner added `GOOGLE_MAPS_KEY` the same day; the search results header names the
-  source ("Found on Google Maps" / "Found on OpenStreetMap"), which is also Google's required attribution. Not checked: a live
-  search with his key (needs his sign-in), real GPS on a phone, Safari, his real data.
+  source ("Found on Google Maps" / "Found on OpenStreetMap"), which is also Google's required attribution. Phone fix (owner's
+  screenshot): result rows overlapped, the search text was right-aligned and the keyboard hid Add without an address; now a plain
+  search field, rows that grow (address up to two lines) and the Add row above the results. Not checked: a live
+  search with his key (needs his sign-in; his iPhone screenshot showed "Found on Google Maps", so the key works), real GPS on a phone, Safari, his real data.
 - **Built 2026-12-08, newest (owner: "the time picker is not very good either on desktop or mobile… I kinda like that I can type
   it… tap and slide something… round numbers"):** every event Time box (item edit view, Inbox card and row, Merge sheet) keeps
   typing and gets a picker (`src/timePick.ts`, `data-tpick`): the time large with its length, an hour grid (Morning 6–11,
