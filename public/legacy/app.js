@@ -738,6 +738,14 @@ function expHtml(it,o){
     const card=(t,rows)=>rows.trim()?`<div class="xs">${xh(t)}<div class="xg">${rows}</div></div>`:"";
     const rch=(go,label,lead)=>`<span class="ch" data-go="${go}" role="link" tabindex="0">${lead||""}${esc(label)}</span>`;
     const quiet=s=>`<span class="mute">${s}</span>`;
+    /* a list field (people, places, tags, links…) keeps its row with a + at the right that adds to just that field, without Edit
+       (owner, 2026-12-09: "add buttons/icons on all fields… throughout the app"). A + with its own picker (Where, Tags) opens it;
+       the others open a box in the row (S.xadd) that takes several in a row until Escape or a click elsewhere. */
+    const xa=S.xadd&&S.xadd.id===it.id?S.xadd.f:"";
+    const addB=(f,noun,act)=>`<button type="button" class="xadb" data-act="${act||"xadd"}" data-id="${id}" data-f="${f}" title="Add ${noun}" aria-label="Add ${noun}">${ic("plus")}</button>`;
+    const xbox=f=>xa!==f?"":f==="link"?`<span class="xabox"><input class="add" data-ent="link" autocomplete="off" placeholder="Paste a link, press Enter" aria-label="Add a link"></span>`
+      :`<span class="pw xabox"><input class="add" data-pick="1" autocomplete="off" data-ent="${f}" placeholder="${f==="person"?"Add a person…":"Find an event, person, task or note…"}" aria-label="${f==="person"?"Add a person":"Link something"}"></span>`;
+    const arow=(l,c,f,noun,act)=>`<div class="xr xrv xra"><label>${l}</label><div class="xv">${c}${xbox(f)}</div>${addB(f,noun,act)}</div>`;
     /* Notes, images and files */
     const d=String(it.detail||"").trim(),ms=imgsOf(it.id).slice().sort((a,b)=>(a.created||0)-(b.created||0)),kI=keyImg(it),fs=it.files||[];
     const longN=d.length>360||d.split("\n").length>7,openN=!!S.moreOpen[it.id];
@@ -752,7 +760,7 @@ function expHtml(it,o){
     const relD=s=>{const r=rel(s);return r?` <span class="mute dsm">${esc(r)}</span>`:""};
     const whenR=(k==="task"?"":vrow(isEv?"Date":k==="document"?"Added":"Day",it.date?(isFuzzy(it)?`<b>${esc(dateLabel(it))}</b>`:esc(longDate(it.date))+relD(it.date)):quiet("No date")))
       +(isEv&&((ct&&ct.time)||it.time||it.end)?vrow("Time",esc([(ct&&ct.time)||it.time||"",it.end?"through "+longDate(it.end):""].filter(Boolean).join(" "))):"")
-      +vrow("Where",plWhereRead(it))
+      +arow("Where",plWhereRead(it,1),"place","a place","plcpick")
       +(k==="task"?vrow("Due",it.due?`<span class="${late?"xlate":""}">${esc(dueText(it,true))}</span>${late?` <span class="mute dsm">Overdue</span>`:""}`:quiet("No due date")):"")
       +(k==="task"&&it.start?vrow("Starts",esc(longDate(it.start))+relD(it.start)):"")
       +(k==="task"&&durV?vrow("Duration",esc(DT.fmtMinutes(durV))):"")
@@ -767,7 +775,7 @@ function expHtml(it,o){
       +vrow("Kind",kindRd)
       +(it.star?vrow("Priority",`<span class="xprio">${ic("bang")}Priority</span>`):"")
       +(it.sensitive?vrow("Sensitive",`${ic("lock")} ${it.sensWhy?esc("Why: "+it.sensWhy):"Hidden in lists until opened."} <button data-act="unreveal" data-id="${id}" class="lnk">Hide Again</button>`):"")
-      +vrow("Tags",tagR)
+      +arow("Tags",tagR,"tag","a tag","tgadd")
       +(wh?vrow("Whose",esc(wh)):"")
       +(isEv&&it.main?vrow("Highlight","★ Main event of the day"):"")
       +(isEv&&it.shortTitle?vrow("Short title",esc(it.shortTitle)):"");
@@ -776,11 +784,11 @@ function expHtml(it,o){
     /* a Mentioned link (a person or another item) shows fainter; Key or Mentioned… sets them (src/about.ts) */
     const fch=(go,label,men,tip,lead)=>men?`<span class="ch pmen" data-go="${go}" role="link" tabindex="0" title="${esc(tip)}">${lead||""}${esc(label)}</span>`:rch(go,label,lead);
     const relR=(it.events||[]).map(x=>{const r=itemById(x);return fch("event:"+esc(x),ename(x),r&&iLinkKind(it,r)==="mention","Mentioned")}).join("")+(it.related||[]).map(x=>{const r=itemById(x);return fch("item:"+esc(x),r?itemLabel(r):x,r&&iLinkKind(it,r)==="mention","Mentioned")}).join("");
-    const conR=vrow("People",(it.people||[]).map(p=>fch("person:"+esc(p),pname(p),pLinkKind(it,p)==="mention","Only mentions "+pname(p),avatarP(p))).join("")+((it.people||[]).length||connOf(it).length?`<button class="lnk xpk" data-act="plsheet" data-id="${esc(it.id)}">Key or Mentioned…</button>`:""))
-      +vrow("Related",relR)
+    const conR=arow("People",(it.people||[]).map(p=>fch("person:"+esc(p),pname(p),pLinkKind(it,p)==="mention","Only mentions "+pname(p),avatarP(p))).join("")+((it.people||[]).length||connOf(it).length?`<button class="lnk xpk" data-act="plsheet" data-id="${esc(it.id)}">Key or Mentioned…</button>`:""),"person","a person")
+      +arow("Related",relR,"rel","a related item")
       +(()=>{const sp=it.parent&&itemById(it.parent);return sp&&!sp.archivedAt&&!sp.deleted_at?vrow("Made from",rch("item:"+esc(sp.id),itemLabel(sp))):""})()
       +(back.length?vrow(isEv?"Linked here":"Linked from",back.slice(0,16).map(b=>fch((b.kind==="event"?"event:":"item:")+esc(b.id),itemLabel(b),iLinkKind(it,b)==="mention","Mentioned")).join("")+(back.length>16?quiet(" and "+(back.length-16)+" more"):"")):"")
-      +vrow("Links",lkR.join(""));
+      +arow("Links",lkR.join(""),"link","a link");
     /* More: rarely needed, folded */
     const moreR=vrow("Type",esc(kindName(it)))
       +(k!=="task"&&isFuzzy(it)?vrow("Date is",esc(({week:"Week only",month:"Month only",season:"Season only",year:"Year only"})[it.datePrec]||"Exact day")+(it.dateApprox?" (around)":"")):"")
@@ -3635,7 +3643,7 @@ function personTagRows(q){const c=tagCat(),ql=String(q||"").toLowerCase().trim()
 async function personSetTags(p,tags,label,cl="people"){const was=(p.tags||[]).slice();p.tags=tags;upsertLocal(cl,p);await save(cl,p);render();
   if(label)toastUndo(label,async()=>{p.tags=was;upsertLocal(cl,p);await save(cl,p);render()})}
 function personTagsRow(p,cl="people"){const c=tagCat();
-  return`<span class="ptags">${(p.tags||[]).map(id=>c.byId.get(id)).filter(Boolean).map(t=>`<span class="chip">${t.legacy&&t.legacy.sphere?`<i class="dot" style="background:${tintFor("sphere:"+t.legacy.sphere)}"></i>`:""}${esc(t.name)}<button class="lnk" data-act="ptgrm" data-c="${cl}" data-id="${esc(p.id)}" data-t="${esc(t.id)}" title="Remove this tag" aria-label="Remove ${esc(t.name)}">×</button></span>`).join("")}<button class="lnk" data-act="ptgadd" data-c="${cl}" data-id="${esc(p.id)}">+ Tag…</button></span>`}
+  return`<span class="ptags">${(p.tags||[]).map(id=>c.byId.get(id)).filter(Boolean).map(t=>`<span class="chip">${t.legacy&&t.legacy.sphere?`<i class="dot" style="background:${tintFor("sphere:"+t.legacy.sphere)}"></i>`:""}${esc(t.name)}<button class="lnk" data-act="ptgrm" data-c="${cl}" data-id="${esc(p.id)}" data-t="${esc(t.id)}" title="Remove this tag" aria-label="Remove ${esc(t.name)}">×</button></span>`).join("")}<button type="button" class="xadb" data-act="ptgadd" data-c="${cl}" data-id="${esc(p.id)}" title="Add a tag" aria-label="Add a tag">${ic("plus")}</button></span>`}
 /* an organization's tags decide the sphere of the people at it, when they have no tags of their own */
 const sphereOfOrg=o=>o&&Array.isArray(o.tags)&&o.tags.length?TG.sphereOfTags(o.tags,tagCat()):null;
 /* the one-time move from area to tags: a backup downloads first, and nothing changes if it doesn't */
@@ -3989,6 +3997,11 @@ async function setSource(it,on){const was=it.source?{...it.source}:null;it.sourc
   toastUndo(on?"Now a source note. Its people count as mentions, and it isn't checked like a single note.":"No longer a source note.",async()=>{if(was)it.source=was;else delete it.source;await saveItem(it);paintContent()})}
 /* ---------- picker ---------- */
 function closePick(){document.querySelectorAll(".pickmenu").forEach(m=>m.remove())}
+/* the + box in an item's details (S.xadd): focus it where the + was pressed; Escape or a press outside the row puts it away */
+function xaddFocus(inI){setTimeout(()=>{const L=[...document.querySelectorAll(".xra .xabox input")],q=L.find(n=>!!n.closest("#insp")===inI)||L[0];if(q)q.focus()},60)}
+function xaddClose(){if(!S.xadd)return;S.xadd=null;closePick();document.querySelectorAll(".xra .xabox").forEach(n=>n.remove())}
+document.addEventListener("mousedown",e=>{if(S.xadd&&!(e.target.closest&&e.target.closest(".xra,.pickmenu")))xaddClose()},true);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.xadd&&e.target.closest&&e.target.closest(".xabox")){e.preventDefault();e.stopPropagation();const a=document.activeElement;xaddClose();if(a&&a.blur)a.blur()}},true);
 /* ---------- meeting section ---------- */
 const MEETRE=/\b(mtg|meeting|1:1|1-1|sync|stand-?up|huddle|zoom|teams call|webinar|call w|call with|interview|office hours|check-?in|kickoff|retro|demo)\b/i;
 function meetingSec(it){
@@ -5165,17 +5178,19 @@ function personHead(x){
   const tier=TI.familyTiers(S.people,tiesAll(),today()).get(x.id),bioCut=x.bio&&x.bio.length>280&&!(S.bioOpen||{})[x.id];
   /* a label and its value; raw values are already HTML */
   const F=(l,v,raw,cls)=>v?`<span class="mute">${l}</span><span${cls?` class="${cls}"`:""}>${raw?v:esc(v)}</span>`:"";
+  /* a field that can hold several keeps its row, with a + at the right that opens just its card's fields (owner, 2026-12-09) */
+  const FA=(l,v,raw,sec,keep)=>!v&&!keep?"":`<span class="mute">${l}</span><span class="pfa"><span class="pfv">${v?(raw?v:esc(v)):""}</span><button type="button" class="xadb" data-act="edsec" data-s="${sec}" title="Add to ${esc(l)}" aria-label="Add to ${esc(l.toLowerCase())}">${ic("plus")}</button></span>`;
   const bio=x.bio?esc(bioCut?x.bio.slice(0,260).replace(/\s+\S*$/,"")+"…":x.bio)+(x.bio.length>280?` <button class="lnk" data-act="biomore" data-id="${esc(x.id)}">${(S.bioOpen||{})[x.id]?"Less":"More"}</button>`:""):"";
   const kd=(x.dates||[]).filter(r=>KD.isKeyOD(r.date)).map(r=>`<div>${esc(r.label||"Key date")} <span class="mute">${esc(KD.fmtKey(r.date))}</span></div>`).join("");
   const links=(x.links||[]).map(l=>`<a href="${esc(l)}" target="_blank" rel="noopener">${esc(linkLabel(l))}</a>`).join(" · ");
   /* the page is cards, one per group of fields (owner, 2026-12-07): each has its own Edit (only that group's fields open, in place)
      and a grab handle to move it; the order is kept per device (VZ.cardOrder). Edit at the top still opens every field. */
   const G={
-    about:["About",["Name","About"],(x.isSelf?"":F("How I know them",x.context)+F("Work or personal",WP.wpWhy(wpOf(x)))+F("Relationship",relList(x).join(", "))+F("Family",{immediate:"Immediate family",extended:"Extended family"}[tier]||""))+F(x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,""))+F("Biography",bio,1,"pbio")+F("Also appears as",(x.akas||[]).join(", "))+`<span class="mute">Tags</span><span>${personTagsRow(x)}</span>`],
-    contact:["Contact",["Contact"],F("Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:"",1)+F("Phone",x.phone)+F("Links",links,1)],
+    about:["About",["Name","About"],(x.isSelf?"":F("How I know them",x.context)+F("Work or personal",WP.wpWhy(wpOf(x)))+F("Relationship",relList(x).join(", "))+F("Family",{immediate:"Immediate family",extended:"Extended family"}[tier]||""))+F(x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,""))+F("Biography",bio,1,"pbio")+FA("Also appears as",(x.akas||[]).join(", "),0,"about")+`<span class="mute">Tags</span><span>${personTagsRow(x)}</span>`],
+    contact:["Contact",["Contact"],(()=>{const b=F("Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:"",1)+F("Phone",x.phone);return b+FA("Links",links,1,"contact",!!b)})()],
     home:["Home",["Home"],F("Lives in",personHome(x),1)+F("Address",hhOfP(x.id)?"":x.address)],
-    work:["Work",["Organizations"],F("Organizations",orgHist(x),1)],
-    dates:["Key dates",["Key Dates"],F("Dates",kd,1)]};
+    work:["Work",["Organizations"],FA("Organizations",orgHist(x),1,"work")],
+    dates:["Key dates",["Key Dates"],FA("Dates",kd,1,"dates")]};
   const ed=edOn()&&S.ed.only?S.ed.only:null,edCard=k=>ed&&ed.join()===(G[k]||[])[1].join();
   const tools=(k,t)=>`<span class="pcd-g" data-pcd-grip="${k}" title="Drag to move ${esc(t)}" aria-label="Move ${esc(t)}" role="button" tabindex="-1">${ic("grip")}</span>`;
   const pen=(k,t)=>`<button type="button" class="tbi pcd-e" data-act="edsec" data-s="${k}" title="Edit ${esc(t)}" aria-label="Edit ${esc(t)}">${ic("edit")}</button>`;
@@ -5601,11 +5616,11 @@ async function plLink(it,pid,quiet){if(!it||!pid||(it.places||[]).includes(pid))
 async function plUnlink(it,pid){const was=(it.places||[]).slice(),pl0=it.plink&&it.plink[pid];it.places=was.filter(x=>x!==pid);if(pl0)delete it.plink[pid];await saveItem(it);
   toastUndo("Removed "+((plById(pid)||{}).name||"the place")+".",async()=>{it.places=was;if(pl0)(it.plink=it.plink||{})[pid]=pl0;await saveItem(it)})}
 /* an item's Where: its places as chips; words processing read but couldn't match ("whereText") wait in grey with Add as a Place */
-function plWhereRead(it){const id=esc(it.id),L=itPlaces(it),all=plAll();
+function plWhereRead(it,noAdd){const id=esc(it.id),L=itPlaces(it),all=plAll();
   const ch=L.map(p=>`<span class="ch${plMen(it,p.id)?" pmen":""}" data-go="place:${esc(p.id)}" role="link" tabindex="0" title="${esc(PL.placeLine(p,all))}">${plTile(p,"sm")}${esc(p.name)}</span>`).join("");
   const wt=String(it.whereText||"").trim(),wtH=wt&&!L.length?`<span class="mute">${esc(wt)}</span> <button class="lnk" data-act="plcwt" data-id="${id}">Add as a Place</button>`:"";
   if(ch||wtH)return ch+wtH;
-  return it.kind==="event"?`<button class="lnk" data-act="plcpick" data-id="${id}">Add a Place</button>`:""}
+  return it.kind==="event"&&!noAdd?`<button class="lnk" data-act="plcpick" data-id="${id}">Add a Place</button>`:""}
 function plWhereEdit(it){const id=esc(it.id),L=itPlaces(it);
   return L.map(p=>`<span class="ch" data-go="place:${esc(p.id)}" style="cursor:pointer">${plTile(p,"sm")}${esc(p.name)}<b data-act="plcrm" data-id="${id}" data-pl="${esc(p.id)}" title="Remove this place" aria-label="Remove ${esc(p.name)}">×</b></span>`).join("")
     +(it.whereText&&!L.length?`<span class="mute dsm">${esc(it.whereText)}</span> <button class="lnk" data-act="plcwt" data-id="${id}">Add as a Place</button> `:"")
@@ -6123,6 +6138,8 @@ function docTokens(x){
   t.push(...plTokens(x));
   t.push(`<a class="tok" href="#list:tasks" data-act="sphere" data-sp="${esc(x.sphere||DEFAULT_SPHERE)}"><i class="dot" style="background:${tintFor("sphere:"+(x.sphere||DEFAULT_SPHERE))}"></i>${esc(sphName(x.sphere||DEFAULT_SPHERE))}</a>`);
   (x.people||[]).forEach(pid=>t.push(`<a class="tok" href="#person:${esc(pid)}">${avatarP(pid)}${esc(pname(pid))}</a>`));
+  {const ab=`<button type="button" class="tok tokq tokadd" data-act="xadd" data-pp="1" data-id="${esc(x.id)}" data-f="person" title="Add a person" aria-label="Add a person">${ic("plus")}${(x.people||[]).length?"":"Who?"}</button>`;
+    if((x.people||[]).length)t[t.length-1]=`<span class="toknw">${t[t.length-1]}${ab}</span>`;else t.push(ab)}
   (x.events||[]).forEach(eid=>t.push(`<a class="tok" href="#event:${esc(eid)}">${esc(ename(eid))}</a>`));
   (x.colls||[]).forEach(cid=>t.push(`<a class="tok" href="#coll:${esc(cid)}">${collEmoji(cid)?esc(collEmoji(cid))+" ":""}${esc(cname(cid))}</a>`));
   plainTagsOfIt(x).forEach(g=>t.push(`<a class="tok" href="#tag:${esc(g.id)}">${esc(g.name)}</a>`));
@@ -6230,7 +6247,7 @@ function bgRender(){
 function route(){
   /* a Day note being written saves what's typed before the page changes (dnStore reads the fields before its first await) */
   if(S.dnEdit&&document.getElementById("dn_body")){clearTimeout(dnT);const p=dnStore(S.dnEdit);dnQ=dnQ.then(()=>p)}
-  S.reveal={};S.sel=null;S.panel=null;S.tsel=null;S.psel=null;S.xedit={};S.imgEdit={};S.items.forEach(i=>{if(i.sensitive)delete S.expanded[i.id]});
+  S.reveal={};S.sel=null;S.panel=null;S.tsel=null;S.psel=null;S.xedit={};S.xadd=null;S.imgEdit={};S.items.forEach(i=>{if(i.sensitive)delete S.expanded[i.id]});
   {const hh=location.hash||"";if(!S.ptabs.some(t=>t.h===hh))S.mainHash=hh||"#day:"+today()}
   const h=location.hash.slice(1);const i=h.indexOf(":");const v=i<0?h:h.slice(0,i),a=i<0?"":h.slice(i+1);
   S.arg=a;
@@ -6563,7 +6580,7 @@ document.addEventListener("click",async e=>{
     case"purgeone":purgeOne(el.dataset.c,el.dataset.id);break;
     case"pick":{const pw=el.closest(".pw"),inp=pw.querySelector("input"),imc=inp.closest(".imc");closePick();
       if(imc){const m=S.imgs.find(x=>x.id===imc.dataset.iid);if(m){if(el.dataset.t==="person")m.people=[...new Set([...m.people,el.dataset.eid])];else m.links=[...new Set([...(m.links||[]),el.dataset.eid])];upsertLocal("imgs",m);await save("imgs",m);paintContent()}break}
-      const itm=S.items.find(i=>i.id===inp.closest(".exp").dataset.xid);if(itm){const t=el.dataset.t,f=t==="person"?"people":t==="event"?"events":t==="coll"?"colls":"related";itm[f]=[...new Set([...(itm[f]||[]),el.dataset.eid])];inp.value="";await saveItem(itm);paintContent()}break}
+      const inI=!!inp.closest("#insp"),itm=S.items.find(i=>i.id===inp.closest(".exp").dataset.xid);if(itm){const t=el.dataset.t,f=t==="person"?"people":t==="event"?"events":t==="coll"?"colls":"related";itm[f]=[...new Set([...(itm[f]||[]),el.dataset.eid])];inp.value="";await saveItem(itm);paintContent();if(S.xadd&&S.xadd.id===itm.id){paintInsp(true);xaddFocus(inI)}}break}
     case"picknew":{const inp=el.closest(".pw").querySelector("input");createFromPick(inp,el.dataset.t);break}
     case"reltab":{S.relTab=el.dataset.v;const inp=el.closest(".pw").querySelector("input");pickMenu(inp);inp.focus();break}
     case"relopt":{const inp=el.closest(".pw").querySelector("input"),box=inp.closest(".mchips");relSet(box,[...new Set([...relVals(box.id),el.dataset.v])]);inp.value="";closePick();break}
@@ -6583,6 +6600,12 @@ document.addEventListener("click",async e=>{
       const a0=document.activeElement;if(a0&&a0.blur&&a0!==document.body)a0.blur();
       S.xedit=S.xedit||{};S.xedit[x0.id]=on;paintContent();paintInsp(true);
       if(on&&f)setTimeout(()=>{const n=document.querySelector('.exp[data-xid="'+x0.id+'"] [data-f="'+f+'"]');if(n){n.focus();if(f&&n.setSelectionRange){const L=n.value.length;n.setSelectionRange(L,L)}}},60);break}
+    /* + at the right of a list field in an item's details: a box in that row only (expHtml › arow) */
+    case"xadd":{const x0=itemById(el.dataset.id||id);if(!x0)break;const f=el.dataset.f,inI=!!el.closest("#insp");
+      const a0=document.activeElement;if(a0&&a0.blur&&a0!==document.body)a0.blur();
+      /* the + after the people under a full page's title opens the Details pane at its People row */
+      if(el.dataset.pp){if(!S.pp){S.pp=true;try{localStorage.setItem("tabula-pp","1")}catch(_){}}S.xadd={id:x0.id,f}}
+      else S.xadd=S.xadd&&S.xadd.id===x0.id&&S.xadd.f===f?null:{id:x0.id,f};paintContent();paintInsp(true);if(S.xadd)xaddFocus(inI);break}
     case"imgedit":{const iid=el.dataset.iid;const a0=document.activeElement;if(a0&&a0.blur&&a0!==document.body)a0.blur();
       S.imgEdit=S.imgEdit||{};S.imgEdit[iid]=!S.imgEdit[iid];paintContent();break}
     case"tgedit":{const tid=el.dataset.id;const a0=document.activeElement;if(a0&&a0.blur&&a0!==document.body)a0.blur();
@@ -7002,7 +7025,8 @@ function openEditor(it){
 async function addToItem(inp){
   const xp=inp.closest(".exp"),it=S.items.find(i=>i.id===xp.dataset.xid),v=inp.value.trim();if(!it||!v)return;
   const ent=inp.dataset.ent;
-  if(ent==="link"){inp.value="";const u=/^[a-z]+:\/\//i.test(v)?v:"https://"+v;it.links=[...(it.links||[]),{url:u,label:linkLabel(u)}];await saveItem(it);return}
+  if(ent==="link"){inp.value="";const u=/^[a-z]+:\/\//i.test(v)?v:"https://"+v;it.links=[...(it.links||[]),{url:u,label:linkLabel(u)}];await saveItem(it);
+    if(inp.closest(".xabox")){const inI=!!inp.closest("#insp");inp.blur();paintContent();paintInsp(true);xaddFocus(inI)}return}
   if(ent==="event"||ent==="rel"){
     const pool=ent==="event"?V().filter(i=>i.kind==="event"&&i.id!==it.id):V().filter(i=>i.id!==it.id),lab=ent==="event"?evLabel:itemLabel,q=v.toLowerCase();
     let hit=pool.find(i=>lab(i).toLowerCase()===q)||pool.find(i=>lab(i).toLowerCase().includes(q));

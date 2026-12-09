@@ -2,7 +2,18 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-09.
 
 ## Where we are
-- **Built 2026-12-09, newest (owner said "yes to all" to the Month extras):** hold a Month day (or a Year in days square) on a phone,
+- **Built 2026-12-09, newest (owner: "there should be add buttons/icons on all fields, e.g., next to people in the header, over on
+  the right… do throughout the app, all pages"):** every item's details (task side panel, Details beside a full page, expanded rows;
+  `expHtml` › `arow`) keep People, Where, Tags, Related and Links rows even when empty, each with a + at the right (`.xadb`). Where
+  and Tags open their pickers; People, Related and Links open a box in that row (`S.xadd`, `xaddFocus`, `xaddClose`) where Enter adds
+  and stays ready for the next one, Escape or a press outside the row puts it away. The people under a full page's title end with a +
+  (Who? when none) that opens Details at People. Person pages: Tags, Organizations, Links (when there is contact info) and Key dates
+  get a + that opens just that card (`FA` in `personHead`); `personTagsRow`'s "+ Tag…" became the same + (organization pages too).
+  Checked in demo mode at 1280×900 and on an emulated iPhone 13 (header + to People box, type, Enter adds Priya and keeps the box,
+  Escape, link by Enter, Related picker, Tags picker, person page). Not checked: Safari. Not given a +: places, images, the Family
+  card (its pencil already edits it). Seen but not touched: the person page timeline squeezes titles to one letter a line at
+  1280 wide in demo mode (also on main).
+- **Built 2026-12-09 (owner said "yes to all" to the Month extras):** hold a Month day (or a Year in days square) on a phone,
   or right-click it, for Open Day / New Event… / New Task… / New Note… on that day (`openDayMenu`, `mqAdd`, which the day panel's ＋
   links now share); on a desktop a resting mouse shows a preview card (`#mcpeek`, `showDayPeek`; cells drop their hover text there);
   an open task dragged onto a Month day moves there with Undo (mouse or touch drag; sources on the page are today's panel, the

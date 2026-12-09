@@ -574,6 +574,13 @@ formatted text." So **anything a person can edit is shown first as formatted tex
   field. Required values that are empty say so quietly ("No due date", "None yet").
 - **Long text** (notes, descriptions, definitions) is rendered Markdown clamped to about six lines with a soft fade and a **More** link
   (Less once open). Never a text box just to show text.
+- **Add control** (owner, 2026-12-09: "add buttons/icons on all fields… throughout the app, all pages"): a field that holds several
+  things (people, places, tags, related items, links, organizations, key dates) keeps its row even when empty and ends with a small
+  accent **+** at the right (`.xadb`, 44 pt wide on a phone, where it sits on the label line). It adds to just that field without
+  Edit: Where and Tags open their pickers; People, Related and Links open a box in the row (`S.xadd`) that takes several in a row
+  (Enter) and goes away on Escape or a press outside the row. On a person page the + opens just that card's fields. The people
+  under a full page's title end with the same + (Who? when there are none), which opens Details at People. Single values (a date,
+  a time, a kind) have no +.
 - **Edit control:** a small accent **Edit** link with a pencil at the right of each section heading (`.xedb`). On a panel with no
   section headings it sits at the top right. Clicking the title of an item also starts editing it.
 - **Edit mode** swaps the same place into the existing fields, with an **Editing · Done** bar at the top (sticky in the side panel).

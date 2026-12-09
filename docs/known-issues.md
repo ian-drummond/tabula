@@ -6,6 +6,8 @@ Remove a line when fixed.
 - iOS builds and signing need a Mac (relevant only if the phone app uses Capacitor).
 
 ## Code
+- A person page's timeline (Info beside the timeline layout, 1280 wide, demo mode) squeezes the title column so titles wrap one
+  letter a line. Seen 2026-12-09, also on main; not looked into.
 - Pop-ups on a phone open the app's filter menu by cancelling the tap's `touchend` (app.js, type-to-filter block). Checked only in
   Chromium's iPhone emulation; if Safari still opens its wheel as well, the fix is there.
 - Notifications: the iPhone shows no Done or Snooze buttons on a reminder (Safari's web push has no actions); a tap opens the task.

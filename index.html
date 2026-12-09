@@ -1256,6 +1256,8 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
  .trt{min-width:0;flex-basis:100%}
  .exp{margin-left:8px;padding:12px}.exp .xg{grid-template-columns:minmax(0,1fr);gap:2px 0}.exp .xg>label{padding-top:8px}.exp .xr{grid-template-columns:minmax(0,1fr);gap:2px 0}.exp .xr>label{padding-top:0}
  .exp>label{padding-top:8px}
+ body .exp.xread .xr.xra,body #insp .exp.xread .xr.xra{grid-template-columns:minmax(0,1fr) auto}body .exp .xr.xra>.xv{grid-column:1/-1;grid-row:2}
+ body :is(#content,#insp) button.xadb,body button.xadb{width:44px;height:36px;margin:-10px -10px -8px 0}
  .exp select[data-f]{max-width:100%}
  .imgpage{grid-template-columns:minmax(0,1fr)}
  .imr{grid-template-columns:90px minmax(0,1fr)}
@@ -1682,6 +1684,21 @@ select{border-radius:999px;box-shadow:none}
 .exp .xth .xedb:hover,.exp .xth .xedb:focus-visible{opacity:1}
 .exp.xread .xr.xrv{padding:10px 0}
 .exp.xread .xr.xrv>label{padding-top:1px}
+/* a list field with its own + at the right (expHtml › arow): label, value, then the + in a third column; on a phone the +
+   sits at the right of the label line */
+.exp.xread .xr.xra{grid-template-columns:84px minmax(0,1fr) auto}
+#insp .exp.xread .xr.xra{grid-template-columns:76px minmax(0,1fr) auto}
+:is(#content,#insp) button.xadb,button.xadb{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;margin:-4px -6px -4px 0;padding:0;border:0;border-radius:999px;background:none;box-shadow:none;color:var(--accent);opacity:.75}
+.xadb .ic{width:15px;height:15px}
+:is(#content,#insp) button.xadb:hover,button.xadb:hover,button.xadb:focus-visible{background:var(--accent-bg);opacity:1}
+.xra .xabox{display:block;margin-top:6px}
+.pf .pfa{display:flex;align-items:flex-start;gap:var(--s2);min-width:0}
+.pf>span:has(>.ptags){display:block;min-width:0}
+.pf .ptags{display:flex;align-items:center;gap:var(--s1);flex-wrap:wrap}
+.pf .pfa>.pfv{flex:1;min-width:0}
+.pf .pfa>.xadb,.pf .ptags>.xadb{margin:-4px -6px -4px 0}
+:is(#content,#insp) .pf .ptags>.xadb{margin-left:auto}
+.xra .xv>.xabox:first-child{margin-top:0}
 .xv{font-size:var(--t-body);color:var(--ink);line-height:1.45;overflow-wrap:anywhere}
 .xv .ch{margin:0 4px 4px 0}
 .xv .ic{width:14px;height:14px;vertical-align:-2px}
@@ -1798,6 +1815,8 @@ select{border-radius:999px;box-shadow:none}
 .plres .ktile,.plres>.ic{flex:none}
 .plrt{display:flex;flex-direction:column;flex:1;min-width:0}
 .tok.tokq{color:var(--ink2);border-style:dashed}
+.toknw{display:inline-flex;align-items:center;white-space:nowrap}
+.tok.tokadd{color:var(--accent);margin-left:var(--s1)}.tok.tokadd .ic{width:13px;height:13px}
 .orgpl{margin:var(--s1) 0 var(--s3);display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
 .plconv{margin-bottom:var(--s3)}
 .pcard .plx-rm{margin-left:auto;align-self:center}

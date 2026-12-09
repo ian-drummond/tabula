@@ -124,6 +124,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   applied, and never tell the owner to paste SQL into the dashboard. It reaches the live database only through the Database
   migrations workflow's `apply` run, which the owner starts.
 - Deletes are soft (`deleted_at`); never erase a row directly except the 30-day clean-up of deleted rows.
+- A field that holds several things gets a + at the right in its read view (`docs/DESIGN.md` › Add control): in an item's details
+  through `arow` in `expHtml` (a picker act, or the in-row box `S.xadd` read by `addToItem` / the `pick` handler); on a person page
+  through `FA` in `personHead`. A new list field uses these, never its own add button.
 - Stored values show as formatted text until Edit (`docs/DESIGN.md` › Reading and editing). An item's details have a read view and an
   edit view in `expHtml`; a new field needs a line in both. Edit mode is kept per item in `S.xedit` (cleared on navigation).
 - The app never connects to Veracross systems or apps. Veracross as a sphere is ordinary data: no special rules for it.
