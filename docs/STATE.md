@@ -2,6 +2,15 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-09.
 
 ## Where we are
+- **Fixed 2026-12-09, newest (owner, after trying note types: "still a lot of notes that seem like other things"):** on his real
+  notes (backup of 2026-12-09, 155 notes) the first rules matched none and the daily AI pass reads only a dozen records a day; the
+  Review sweep also showed only 5 a day (now no daily limit for it, `noQuota`). Broader rules in `src/noteType.ts`, which now match
+  56 of the 155: things that happened (walks, meals, flights, train rides, shows watched, "(with Alex)", office meetings) are events;
+  "Installing…", "Emailing…", "Organizing…" are tasks, **done on that day** when logged in the past; "Waiting on…" goes on Waiting
+  for; "Attachment: x.pdf" is a document; a short note (≤ 800 characters) linked to one event moves into that event's notes. Ideas,
+  plans, news and topics stay notes. **Check with AI** (Notes line and the Review sheet) reads every note the rules leave alone now,
+  30 per call, once per wording (`ntAiCheck`, `S.maint.ntAsked`), and can say task (done or not), event, document or "belongs in its
+  event". Checked in demo mode with a stubbed AI and the real rules on his backup. Not checked: the real AI's answers.
 - **Built 2026-12-09, newest (owner, on his Notes list: "I'd like to be able to change these things… most of these notes should
   probably be other things"; then he okayed the criteria: "yep this is good"):** changing a type was already possible but buried
   (row menu, Select › More). Now: the type word at the top of a note, document, task or event page ("Note ▾") opens a Type menu;

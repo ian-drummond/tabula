@@ -38,6 +38,35 @@ describe("guessNote", () => {
   });
 });
 
+describe("guessNote on the owner's logged notes (2026-12-09)", () => {
+  const T = { date: "2026-11-10", today: "2026-12-09" };
+  it("reads things that happened as events", () => {
+    for (const t of ["Morning Starbucks with Jen, Dave and Cody", "Walk with Penny in the back woods", "Watching Cyberpunk with David", "Chernobyl (with the Ranges)", "Took the train from Beverly to North Station with David", "ProdOps meetings at Wakefield office", "School Tour"])
+      expect(guessNote(n(t, T))?.to, t).toBe("event");
+  });
+  it("reads logged doings as done tasks, and planned ones as open", () => {
+    expect(guessNote(n("Installing Lovable on my phone", T))).toMatchObject({ to: "task", done: true });
+    expect(guessNote(n("Emailing office about SendGrid email issue", T))?.done).toBe(true);
+    expect(guessNote(n("Installing Lovable on my phone", { date: "2026-12-09", today: "2026-12-09" }))?.done).toBe(false);
+  });
+  it("puts waiting-ons on Waiting for", () => {
+    expect(guessNote(n("Waiting on Ryan's talk with Campbell", T))).toMatchObject({ to: "task", list: "waiting" });
+  });
+  it("reads a kept file as a document, not a photo", () => {
+    expect(guessNote(n("Attachment: Walsh_Jessica_Recommendation.pdf"))?.to).toBe("document");
+    expect(guessNote(n("Attachment: IMG_8605.JPG"))).toBeNull();
+  });
+  it("moves a short note about one event into it", () => {
+    const events = [{ id: "e1", title: "Yorktown '96 reunion tour", date: "2026-11-14" }];
+    expect(guessNote(n("Context: Yorktown '96 reunion tour", { detail: "We met at the school.", events }))).toMatchObject({ to: "intoEvent", eventId: "e1" });
+    expect(guessNote(n("Context: Yorktown '96 reunion tour", { detail: "x".repeat(900), events }))).toBeNull();
+  });
+  it("leaves ideas, plans and news alone", () => {
+    for (const t of ["David's PTA info session scheduling", "Team structure and 2027 plans", "Brick gift idea for Jen's birthday or Christmas", "Thinking about starting a Substack", "Monthly log layout with calendar and week dividers", "Building bridges as adjunct member of the Bobs", "Patrick Stewart died"])
+      expect(guessNote(n(t, T)), t).toBeNull();
+  });
+});
+
 describe("eventFor", () => {
   it("picks the latest event, or none", () => {
     expect(eventFor({ events: [] })).toBeNull();
@@ -64,7 +93,10 @@ describe("aiRetype", () => {
   it("takes task or event for an ordinary note only", () => {
     expect(aiRetype(n("Journal entry type support"), "Task")).toBe("task");
     expect(aiRetype(n("x"), "event")).toBe("event");
-    expect(aiRetype(n("x"), "document")).toBeNull();
+    expect(aiRetype(n("x"), "document")).toBe("document");
+    expect(aiRetype(n("x"), "note")).toBeNull();
+    expect(aiRetype(n("x"), "event_notes")).toBeNull(); // no event to go into
+    expect(aiRetype(n("x", { events: [{ id: "e", title: "E" }] }), "event_notes")).toBe("intoEvent");
     expect(aiRetype(n("x", { sub: "day" }), "task")).toBeNull();
     expect(aiRetype({ id: "t", kind: "task", text: "x" }, "event")).toBeNull();
   });
@@ -73,6 +105,8 @@ describe("aiRetype", () => {
 describe("actLabel", () => {
   it("names the event it moves into", () => {
     expect(actLabel({ to: "task", why: "" })).toBe("Make It a Task");
+    expect(actLabel({ to: "task", why: "", done: true })).toBe("Make It a Done Task");
+    expect(actLabel({ to: "document", why: "" })).toBe("Make It a Document");
     expect(actLabel({ to: "intoEvent", why: "" }, "In the Office")).toBe("Move into “In the Office”");
   });
 });
