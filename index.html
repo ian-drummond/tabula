@@ -995,6 +995,30 @@ dialog.sheet::backdrop{background:var(--scrim)}
 .dnote .dn-foot{margin:var(--s3) 0 0}
 .dnote .dn-ed{display:flex;flex-direction:column;gap:6px}.dnote .dn-ta{width:100%;min-height:140px;font-size:var(--t-body)}.dnote .dn-in{width:100%}
 .dnote .dn-acts{gap:var(--s2);margin-top:var(--s1)}
+/* a day as a log (Log | Plan on a single day): the record of the day, with the month and a year ago beside it on a desktop */
+.dlbar{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s3)}
+.dlhead{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}.dlhead .chip{margin:0}
+.dlog{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:var(--s4);align-items:start}
+.dlmain,.dlaside{display:flex;flex-direction:column;gap:var(--s3);min-width:0}
+.dlog .panel{margin:0}
+.dlacts{display:flex;flex-wrap:wrap;gap:var(--s1) var(--s2)}.dlacts .chip{cursor:default;margin:0;max-width:100%;white-space:normal;line-height:1.5;padding:2px var(--s2)}
+.dlacts .chip a{color:inherit}.dlq{margin:var(--s2) 0 0}
+.dlmon{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;font-size:var(--t-foot)}
+.dlmon .ydd{aspect-ratio:auto;display:grid;place-items:center;height:26px;border-radius:var(--r1);color:var(--ink2);background:var(--fill2);text-decoration:none}
+.dlmon .ydd.r-rough{background:color-mix(in srgb,var(--ink2) 30%,var(--surface))}.dlmon .ydd.r-meh{background:color-mix(in srgb,var(--ink3) 30%,var(--surface))}
+.dlmon .ydd.r-good{background:color-mix(in srgb,var(--accent) 18%,var(--surface))}.dlmon .ydd.r-great{background:color-mix(in srgb,var(--accent) 34%,var(--surface))}
+.dlmon .ydd.on{outline:2px solid var(--accent);outline-offset:0;color:var(--ink);font-weight:600}
+.dlside h2 .tbi{padding:0 2px}
+@media (max-width:860px){.dlog{grid-template-columns:minmax(0,1fr)}}
+body.insp-on .dlog{grid-template-columns:minmax(0,1fr)}
+/* Day notes kept apart on Notes, and Library › Day log */
+.dlstrip{margin:0 0 var(--s4)}.dlstrip .gt{display:flex;align-items:center;gap:var(--s2)}
+.dlcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--s2)}
+.dlcard{display:flex;flex-direction:column;gap:2px;padding:var(--s2) var(--s3);border:var(--bw) solid var(--sep);border-radius:var(--r2);background:var(--surface);color:var(--ink);text-decoration:none;min-width:0}
+.dlcard .mute{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.dlc-h{display:flex;align-items:center;gap:var(--s1)}.dlc-h .chip,.dlrow .chip{margin:0;cursor:inherit}
+.dlrow{cursor:pointer}.dlr-d{display:flex;flex-direction:column;align-items:center;width:34px;flex:none;line-height:1.2}
+@media (max-width:700px){.dlcards{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(150px,46%);overflow-x:auto}}
 /* menus: one style for every menu */
 .menu{display:none;flex-direction:column;background:var(--surface);border-radius:var(--r3);box-shadow:var(--sh2);padding:5px;z-index:var(--z-sheet);min-width:220px}
 .menu.open{display:flex}

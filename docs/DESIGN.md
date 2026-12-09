@@ -213,6 +213,19 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   Cancel and Save. What you write saves as you go (a second after typing stops, or on leaving the field or the page) with a grey
   "Saved"; Save closes and reads what was added since Edit opened; Cancel puts back what was there. Empty, it is one grey line that opens editing. Not shown on a week, or in the Timeline and By Sphere layouts
   (the note is then listed with the other notes).
+- **A day as a log** (owner, 2026-12-09, mockups in project files day-log/): a single day has a small **Log | Plan** segmented
+  control at the top right of its content, on one line with the log's header (the rating as an accent chip, "Started … · Closed …").
+  Past days open in Log, today and later in Plan (Today's blocks). Log is a column of flat boxes: Day note (the same card), Events,
+  Tasks (Done, Added, Left open, Moved to another day as quiet sub-heads), Notes & ideas, Photos (only when there are some), In the
+  app; on a desktop a 240-pixel column beside it holds the month (small squares shaded like Year in days › How It Went, the day
+  outlined in the accent) and A year ago; on a phone these follow the log. **In the app** is grey chips, one per group ("Added 2
+  people · Rachel Tam, Mark Kim", "Updated Jen · birthday"), names as links, then one grey line of counts (confirmed, dismissed,
+  archived). A Day note opened from anywhere opens its day in Log; it has no page of its own and its type can't be changed.
+- **Day notes on Notes and in Library** (owner: "displayed differently… a separate section… enabled by default"): Notes › View has a
+  Day notes select (Apart, Mixed In, Hidden; Apart by default, per device). Apart shows a "Day log" strip of the latest six days above
+  the notes (small cards: weekday and date, rating chip, two grey lines) with All Days. Library › **Day log** lists every day with a
+  Day note, rating or review as standard rows grouped by month: the day number over the weekday, the rating chip and the first words,
+  a grey line of counts.
 - **Phone**: see the Phone chapter below.
 
 ## Phone
