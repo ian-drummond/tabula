@@ -60,9 +60,9 @@ describe("morning", () => {
     expect(morningDue("07:30", "Not/AZone", at(7, 30), new Set())).toBe("m:2026-12-06"); // falls back to UTC
   });
   it("says what the day holds in one line", () => {
-    expect(morningBody({ events: 3, due: 5, inbox: 2 })).toBe("3 events · 5 tasks due · 2 in Inbox");
-    expect(morningBody({ events: 1, due: 1, inbox: 0 })).toBe("1 event · 1 task due");
-    expect(morningBody({ events: 0, due: 0, inbox: 0 })).toBe("Nothing due yet. Set up the day.");
+    expect(morningBody({ events: 3, due: 5, inbox: 2 })).toBe("3 events · 5 tasks due · 2 in Inbox. Tap to start the day.");
+    expect(morningBody({ events: 1, due: 1, inbox: 0 })).toBe("1 event · 1 task due. Tap to start the day.");
+    expect(morningBody({ events: 0, due: 0, inbox: 0 })).toBe("Nothing due yet. Tap to start the day.");
   });
 });
 
@@ -86,7 +86,7 @@ describe("Close the Day", () => {
     const { eveningDue, eveningBody, openToday } = await import("./remind");
     expect(eveningDue("20:00", "UTC", Date.UTC(2026, 11, 6, 20, 1), new Set(["m:2026-12-06"]))).toBe("e:2026-12-06");
     expect(openToday([T({ due: "2026-12-06" }), T({ due: "2026-12-05" }), T({ due: "2026-12-06", status: "done" })], "2026-12-06")).toBe(1);
-    expect(eveningBody({ open: 3, tomorrow: 2 })).toBe("3 tasks still open · 2 events tomorrow");
-    expect(eveningBody({ open: 0, tomorrow: 0 })).toBe("Everything due today is done.");
+    expect(eveningBody({ open: 3, tomorrow: 2 })).toBe("3 tasks still open · 2 events tomorrow. Tap to close the day.");
+    expect(eveningBody({ open: 0, tomorrow: 0 })).toBe("Everything due today is done. Tap to close the day.");
   });
 });

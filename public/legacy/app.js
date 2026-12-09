@@ -389,7 +389,12 @@ function pageClose(){
       +mrPrioHtml(tm,"tomorrow")+`<p class="mute dsm mr-foot"><button class="lnk" data-act="ask">Change something with the assistant…</button></p>`)
     +`<div class="mr-end">${m.closed?`<p class="mute">Day closed at ${esc(new Date(m.closed).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}.</p><a class="lnk" href="#day:${tm}">See Tomorrow</a>`:`<button class="pri mr-go" data-act="mrclose">Close the Day</button>`}${mrFoot()}</div>`;
   const sum=[done.length+" done",open.length?open.length+" still open":"nothing left open"].join(" · ");
-  return`<div class="mr mr-eve">${mrModes()}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span></p><div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
+  return`<div class="mr mr-eve">${mrModes()}${mrFrom("evening")}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span></p><div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
+/* a line saying the page was opened by a notification tap (src/notify.ts keeps the tap for 15 minutes; owner, 2026-12-09:
+   "I guess I just want it to be clear") */
+function mrFrom(v){let f=null;try{f=JSON.parse(sessionStorage.getItem("st-from")||"null")}catch(e){}
+  if(!f||f.view!==v||Date.now()-f.at>9e5)return"";
+  return`<p class="mr-sub mr-from">${ic(v==="morning"?"sun":"moon")}<span>Opened from your ${v==="morning"?"Start the Day":"Close the Day"} notification: ${v==="morning"?"today's plan and anything new to bring in.":"what got done and what is still open."}</span></p>`}
 function pageMorning(){
   if(S.view==="evening")return pageClose();
   const td=today(),m=mrDay(td),hr=new Date().getHours();
@@ -420,7 +425,7 @@ function pageMorning(){
     ${yOpen.length?`<div class="panel mr-g">${yOpen.slice(0,10).map(i=>`<div class="mr-ot" data-id="${esc(i.id)}"><div class="mr-prt"><span class="ttl">${i.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${esc(i.text)}</span><span class="mute dsm">${tday(i)===y?"From "+esc(relDayName(y)):"Overdue · "+esc(dueText(i))}</span></div><div class="mr-acts">${yb("today","Today")}${yb("day",`<span class="dsk">Pick a </span>Day…`)}${yb("someday","Someday")}${yb("done","Done")}${yb("drop","Drop","red")}</div></div>`).join("")}${yOpen.length>1?`<button class="lnk mr-more" data-act="mrresty">Move ${yOpen.length>10?"all "+yOpen.length:"them all"} to Today</button>`:""}</div>`:""}
     <div class="panel mr-g mr-how">${mrRateHtml(y,ym)}<input class="mr-int" data-act="mrhownote" data-d="${y}" value="${esc(ym.howNote||"")}" placeholder="A line about ${esc(relDayName(y))}…" aria-label="How yesterday went"></div>
     <p class="mr-cy"><button data-act="mrclosey" data-d="${y}">Close ${esc(relDayName(y))}</button></p></section>`:"";
-  return`<div class="mr">${mrModes()}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></p><p class="mr-hi">${greet}</p>${C}<div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
+  return`<div class="mr">${mrModes()}${mrFrom("morning")}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></p><p class="mr-hi">${greet}</p>${C}<div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
 /* a move chosen in Start the Day or Close the Day is a decision, not a slip: it settles the carries so far, so Plan the Week's
    "Loose ends: moved 3+ times" and the Slipped sweep don't count it (owner, 2026-12-07; the weekly review's own choices do the same) */
 async function mrAck(L){for(const i of L){const x=itemById(i.id)||i;if(isOpen(x)&&(x.carryAck||0)!==carriedN(x)){x.carryAck=carriedN(x);await saveItem(x)}}}

@@ -151,13 +151,13 @@ async function tick(admin: Db, conf: Conf) {
     if (mk && (await claim(admin, owner, mk))) {
       const events = await countEvents(admin, owner, today);
       const inbox = await countInbox(admin, owner);
-      sent += await sendAll(admin, conf, mine, { key: mk, title: "Morning review", body: morningBody({ events, due: badge, inbox }), tag: "morning", url: "/?open=morning-review", badge }, owner);
+      sent += await sendAll(admin, conf, mine, { key: mk, title: "Start the Day", body: morningBody({ events, due: badge, inbox }), tag: "morning", url: "/?open=morning-review", badge }, owner);
     }
     // Close the Day
     const ek = eveningDue(pr?.data?.bj_notify_evening?.v, tz, now, done);
     if (ek && (await claim(admin, owner, ek))) {
       const tomorrow = await countEvents(admin, owner, addDay(today));
-      sent += await sendAll(admin, conf, mine, { key: ek, title: "Close the day", body: eveningBody({ open: openToday(tasks, today), tomorrow }), tag: "evening", url: "/?open=close-the-day", badge }, owner);
+      sent += await sendAll(admin, conf, mine, { key: ek, title: "Close the Day", body: eveningBody({ open: openToday(tasks, today), tomorrow }), tag: "evening", url: "/?open=close-the-day", badge }, owner);
     }
   }
   // keep the sent list short

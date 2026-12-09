@@ -54,7 +54,7 @@ export function dueReminders(tasks: Task[], now: number, sent: Set<string>): Pus
     if (!isOpenTask(t) || !isFinite(at) || at <= 0 || at > now || now - at > LATE_LIMIT_MS) continue;
     const key = `r:${t.id}:${at}`;
     if (sent.has(key)) continue;
-    out.push({ key, id: t.id, recur: !!t.recur, title: pushTitle(t), body: "Reminder", tag: "task-" + t.id, url: "/#item:" + encodeURIComponent(t.id) });
+    out.push({ key, id: t.id, recur: !!t.recur, title: pushTitle(t), body: "Task reminder. Tap to open it.", tag: "task-" + t.id, url: "/#item:" + encodeURIComponent(t.id) });
   }
   return out;
 }
@@ -93,18 +93,18 @@ export function openToday(tasks: Task[], today: string): number {
   return tasks.filter((t) => isOpenTask(t) && t.list !== "someday" && dueEnd(t) === today).length;
 }
 
-/** One short line for Close the Day: "3 tasks still open · 2 events tomorrow". */
+/** Close the Day's line, saying what a tap opens: "3 tasks still open · 2 events tomorrow. Tap to close the day." */
 export function eveningBody(c: { open: number; tomorrow: number }): string {
   const pl = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const parts = [c.open ? pl(c.open, "task") + " still open" : "", c.tomorrow ? pl(c.tomorrow, "event") + " tomorrow" : ""].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "Everything due today is done.";
+  return (parts.length ? parts.join(" · ") + "." : "Everything due today is done.") + " Tap to close the day.";
 }
 
-/** One short line for the morning notification: "3 events · 5 tasks due · 2 in Inbox", nothing sensitive. */
+/** The morning line, saying what a tap opens and nothing sensitive: "3 events · 5 tasks due · 2 in Inbox. Tap to start the day." */
 export function morningBody(c: { events: number; due: number; inbox: number }): string {
   const pl = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const parts = [c.events ? pl(c.events, "event") : "", c.due ? pl(c.due, "task") + " due" : "", c.inbox ? c.inbox + " in Inbox" : ""].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "Nothing due yet. Set up the day.";
+  return (parts.length ? parts.join(" · ") + "." : "Nothing due yet.") + " Tap to start the day.";
 }
 
 /* ---------- signed links for Done and Snooze from a notification (no sign-in in a service worker) ---------- */
