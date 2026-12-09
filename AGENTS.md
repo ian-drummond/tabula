@@ -107,6 +107,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - A task's due can be a day, a week or a month (`due` plus `dueKind`; the older `monthly` flag means month). Read it only through
   `src/dates.ts` (`window.tabulaDates`): in `app.js`, `tday()` (the last day it covers), `tstart()`, `dueOn()`, `dueText()` and
   `setDue()`, never by comparing `it.due` directly.
+- Whether a note is really a task, an event, or a reflection that belongs in its event (`guessNote`, `intoEvent`, `aiRetype`) lives in
+  `src/noteType.ts` (`window.tabulaNoteType`, `NTY` in `app.js`; `NT` there is notifications). A new rule goes there with a test; the
+  Review sweep `MAINT.nt` lists both the rules and the daily reading's `retype` finds, so the Notes page line and each note's Suggested
+  box follow by themselves. Changing type goes through `convertItems`, moving a note into its event through `moveIntoEvents`.
 - A new action on one item or many goes through the selection bar's bulk actions (`bulkOn` in `app.js`); the row's right-click
   menu calls the same code. Never write a second copy for single items.
 - A row's swipe actions are listed in `src/swipeActions.ts` (`ACTIONS`, which rows each fits, `DEFAULTS`) and run through

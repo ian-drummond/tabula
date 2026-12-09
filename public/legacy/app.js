@@ -25,6 +25,8 @@ const DT=window.tabulaDates;
 const TT=window.tabulaTitles;
 /* the local reading of a capture: task, event or note and why (src/captureKind.ts), used by smartParse */
 const CK=window.tabulaKind;
+/* notes that are really something else: a task, an event, or a reflection that belongs in its event's notes (src/noteType.ts) */
+const NTY=window.tabulaNoteType;
 /* the glossary: the owner's own spellings (src/glossary.ts, tested); S.gloss holds them, loaded from meta/glossary */
 const GL=window.tabulaGloss,PL=window.tabulaPlaces;
 const TL=window.tabulaLessons;
@@ -684,7 +686,9 @@ function xChips(it){const k=it.kind||"task",id=esc(it.id),act=a=>` role="button"
     const R=RMD();if(R&&R.pending(it.remindAt))b.push(c("bell",esc(R.remindShort(it.remindAt)),"",act("rempick")))}
   /* the kind first (src/kinds.ts): an event's opens the kind menu; a Day note or Source just says what it is */
   if(k==="event"){const ek=KN.eventKind(it),d=KN.kindDef("event",ek.id);b.push(c(d.icon,esc(d.label)+(ek.by?` <span class="mute">(guess)</span>`:""),"",act("chipkind")))}
-  else if(k==="note"&&subKindOf(it)){const d=KN.kindDef("note",subKindOf(it));b.push(c(d.icon,esc(d.label)))}
+  /* a note's or document's type opens the type menu: change it, or move a note into its event (owner, 2026-12-09) */
+  else if(k==="note"){const d=KN.kindDef("note",subKindOf(it)||"note");b.push(c(d.icon,esc(d.label)+" ▾","",act("chiptype")+` title="Change the type"`))}
+  else if(k==="document")b.push(c("kDoc","Document ▾","",act("chiptype")+` title="Change the type"`));
   if(k!=="task"&&it.date){const ct=k==="event"?cleanTitle(it):null,tm=(ct&&ct.time)||it.time;
     b.push(c("due",esc(isFuzzy(it)?dateLabel(it):shortDate(it.date)),it.date===today()?"acc":""));if(tm)b.push(c("clock",esc(tm)))}
   const sp=sphereOfIt(it);if(sp)b.push(`<span class="xc"><i class="dot" style="background:${tintFor("sphere:"+sp)}"></i><span>${esc(sphName(sp))}</span></span>`);
@@ -1503,7 +1507,7 @@ function pageList(k){
   const tq=k==="notes"||k==="documents"||k==="all"?"":[["today","Due today"],["week","This week"],["next","Next week"],["prio","Priorities"],["overdue","Overdue"],["lnext","Next actions"],["lwait","Waiting for"],["lsome","Someday"],["tasks","All tasks"]].map(([v,l])=>{const n=V().filter(LISTS[v].base).filter(i=>v==="tasks"?isOpen(i):true).length;return`<a href="#list:${v}" class="${k===v?"on":""}">${l} <span class="mute">${n}</span></a>`}).join("");
   if(tq)opts.pre=`<div class="seg">${tq}</div>`;
   {const lib=libPrep(key);if(lib)opts.lib=lib}
-  return`<p class="mute lsub" style="margin:0 0 4px">${esc(sub)} · ${items.length} item${items.length===1?"":"s"}</p>`+quickBar()+(tselOn()?tselBar(key):"")+itemsView(items,key,L.group||"",opts)+tail;
+  return`<p class="mute lsub" style="margin:0 0 4px">${esc(sub)} · ${items.length} item${items.length===1?"":"s"}</p>`+(k==="notes"&&!tselOn()?ntCard():"")+quickBar()+(tselOn()?tselBar(key):"")+itemsView(items,key,L.group||"",opts)+tail;
 }
 /* ---------- quick add ---------- */
 function quickBar(){return"";
@@ -2426,7 +2430,8 @@ function openRowMenu(id,x,y){
     +b(it.star?"unstar":"star",it.star?"Remove Priority":"Make Priority")+`<hr>`+b("list","Next Action",0,"next")+b("list","Waiting For",0,"waiting")+b("list","Someday",0,"someday")+`<hr>`;
   h+=b("tag","Add Tag…")+b("pin",L.every(i=>pinOf("item",i.id))?"Unpin from Sidebar":"Pin to Sidebar");
   const ks=JOINABLE.filter(k=>!L.every(i=>i.kind===k));
-  if(ks.length)h+=`<hr>`+ks.map(k=>b("conv","Convert to "+kindWord(k),0,k)).join("");
+  if(ks.length)h+=`<hr>`+ks.map(k=>b("conv","Change to "+kindWord(k),0,k)).join("");
+  if(L.every(i=>i.kind==="note"&&ntEvOf(i)))h+=b("intoev",L.length===1?"Move into Event Notes":"Move into Their Events' Notes");
   if(tasks)h+=`<hr>`+(open?b("done","Done"):b("reopen","Mark Open"));
   h+=`<hr>`+(tasks&&open?b("drop","Drop","red"):"")+b("archive","Archive","red");
   const m=document.createElement("div");m.id="rowctx";m.className="menu open";m.setAttribute("role","menu");m.innerHTML=h;document.body.appendChild(m);
@@ -2445,6 +2450,7 @@ async function rowAct(L,k,v,x,y){const it=L[0];
     toastUndo("Unlinked “"+safeTitle(it).slice(0,40)+"”.",async()=>{for(const[x,s]of snap){x.events=s.events;x.related=s.related;await saveItem(x)}paintContent()});return}
   if(k==="move"||k==="star"||k==="unstar"||k==="list"||k==="done"||k==="drop"||k==="archive")await bulkOn(L,k,v);
   else if(k==="conv")await bulkOn(L,"convert",v);
+  else if(k==="intoev")await bulkOn(L,"intoev");
   else if(k==="pin")await pinMany(L.map(i=>["item",i.id]));
   else if(k==="day")openBulkDay(L,v&&v.getBoundingClientRect?v:x!=null&&y!=null?{x,y}:null);
   else if(k==="remind")openRemind(it);
@@ -2922,11 +2928,13 @@ function tselBar(key){S.tsel.key=key;const L=tselItems(),n=L.length,sh=tselShown
   const mi2=(v,l,a,x)=>`<button data-act="tbulk" data-v="${v}"${a!=null?` data-a="${esc(a)}"`:""}${x||""} role="menuitem">${l}</button>`;
   const menu=(label,body)=>`<span class="mwrap"><button class="lnk" data-act="imenu" aria-haspopup="menu">${label} ▾</button><div class="menu imenu" role="menu">${body}</div></span>`;
   const inColl=(S.view==="coll"||S.view==="tag")&&tagCat().byId.has(S.arg)&&!(tagCat().byId.get(S.arg).legacy||{}).sphere?S.arg:null,word=tasks?"Tasks":"Items";
-  return`<div class="panel bulkbar tselbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="tsall" ${all?"checked":""}> Select all</label><span class="mute">${n?n+" selected":sh.length+" shown"}</span><span class="sp"></span>${n?menu("More",(tasks?mi2("done","Done")+`<hr>`+mi2("move","Move to Today",today())+mi2("move","Move to Tomorrow",addDays(today(),1))+mi2("move","Move to Next Week",addDays(weekStart(today()),7))+`<button data-act="tbulkday" role="menuitem">Move to a Day…</button><hr>`:"")
+  /* Change To: the selection's type, out in the bar (owner, 2026-12-09: "most of these notes should probably be other things") */
+  const ks=JOINABLE.filter(k=>!L.every(i=>i.kind===k)),intoEv=n&&L.every(i=>i.kind==="note"&&ntEvOf(i));
+  const chg=n&&(ks.length||intoEv)?menu("Change To",ks.map(k=>mi2("convert",kindWord(k),k)).join("")+(intoEv?`<hr>`+mi2("intoev",n===1?"Move into Event Notes":"Move into Their Events' Notes"):"")):"";
+  return`<div class="panel bulkbar tselbar" style="padding:var(--s2) var(--s3)"><div class="row"><label><input type="checkbox" data-act="tsall" ${all?"checked":""}> Select all</label><span class="mute">${n?n+" selected":sh.length+" shown"}</span><span class="sp"></span>${chg}${n?menu("More",(tasks?mi2("done","Done")+`<hr>`+mi2("move","Move to Today",today())+mi2("move","Move to Tomorrow",addDays(today(),1))+mi2("move","Move to Next Week",addDays(weekStart(today()),7))+`<button data-act="tbulkday" role="menuitem">Move to a Day…</button><hr>`:"")
       +(tasks?mi2("star","Make Priority")+mi2("unstar","Remove Priority")+`<hr>`+mi2("list","Next Action","next")+mi2("list","Waiting For","waiting")+mi2("list","Someday","someday")+`<hr>`:"")
       +mi2("pin",L.every(i=>pinOf("item",i.id))?"Unpin from Sidebar":"Pin to Sidebar")+mi2("addcoll","Add to Collection…")+(inColl?mi2("rmcoll","Remove from “"+esc((tagCat().byId.get(inColl)||{}).name||cname(inColl))+"”",inColl):"")+`<hr>`
       +SPHERES.map(s=>mi2("sphere","Sphere: "+esc(sphName(s)),s)).join("")+`<hr>`+mi2("link","Link Selected")+mi2("merge","Merge Selected…")+`<hr>`
-      +JOINABLE.filter(k=>!L.every(i=>i.kind===k)).map(k=>mi2("convert","Convert to "+kindWord(k),k)).join("")+`<hr>`
       +(tasks?mi2("drop","Drop",null,' class="red"'):"")+mi2("archive","Archive",null,' class="red"')+mi2("delete","Delete",null,' class="red"')):""}<button class="lnk" data-act="tselect">Cancel</button></div></div>`}
 /* Add to Collection: pick one (or name a new one); every selected item is filed in it */
 function openCollPick(onPick){
@@ -2972,10 +2980,29 @@ async function bulkOn(L,v,arg){const prev=S.tsel;S.tsel={on:false,ids:Object.fro
   try{await tselBulk(v,arg)}finally{if(prev&&prev.on){S.tsel=prev;paintContent()}}}
 /* convert items to another kind (src/convert.ts): fields only the old kind uses are put aside, and come back if the item is
    converted back; a task becomes a note or event on its due day, and a past note or event becomes a task on today. One Undo. */
-async function convertItems(L,to){L=L.filter(i=>i&&JOINABLE.includes(i.kind)&&i.kind!==to);if(!L.length)return;
+async function convertItems(L,to,o){L=L.filter(i=>i&&JOINABLE.includes(i.kind)&&i.kind!==to);if(!L.length)return;o=o||{};
   const snap=L.map(x=>JSON.parse(JSON.stringify(x))),w=kindWord(to).toLowerCase();
-  L.forEach(i=>{window.tabulaConvert.convertItem(i,to,today());if(to==="event")fixTime(i)});await tselPersist(L);
-  toastUndo((L.length===1?"“"+shortOf(L[0]).slice(0,40)+"” is now a"+(to==="event"?"n ":" ")+w:L.length+" items are now "+w+"s")+".",async()=>{for(const s of snap){upsertLocal("items",s);await save("items",s)}render()})}
+  L.forEach(i=>{window.tabulaConvert.convertItem(i,to,today());if(to==="event")fixTime(i);if(to==="task"&&o.list)setList(i,o.list)});await tselPersist(L);S._mm=null;
+  toastUndo((L.length===1?"“"+shortOf(L[0]).slice(0,40)+"” is now a"+(to==="event"?"n ":" ")+(o.list==="someday"?"Someday ":"")+w:L.length+" items are now "+(o.list==="someday"?"Someday ":"")+w+"s")+".",async()=>{for(const s of snap){upsertLocal("items",s);await save("items",s)}S._mm=null;render()})}
+/* a note's linked events (its events, or the event it was made from), for src/noteType.ts */
+function ntEvents(i){const ids=[...new Set([...(i.events||[]),...(i.parent?[i.parent]:[])])];
+  return ids.map(itemById).filter(e=>e&&e.kind==="event"&&!e.archivedAt&&!e.deleted_at).map(e=>({id:e.id,title:safeTitle(e),date:e.date||""}))}
+const ntIn=i=>({id:i.id,kind:i.kind,text:i.text||"",detail:i.detail||"",sub:subKindOf(i),source:isSrc(i),journal:!!i.journal,events:ntEvents(i),from:(i.src&&i.src.name)||""});
+const ntEvOf=i=>i&&i.kind==="note"?NTY.eventFor({events:ntEvents(i)}):null;
+/* Move into Event Notes (owner, 2026-12-09: reflections belong on their events): the note's text goes at the end of the event's
+   description (the latest event when it is linked to several), its people join the event, and the note is archived. One Undo. */
+async function moveIntoEvents(L){L=L.filter(i=>i&&i.kind==="note"&&ntEvOf(i));if(!L.length){toast("Pick notes that are linked to an event.");return}
+  const evs=[],snap=[];
+  for(const n of L){const e=itemById(ntEvOf(n).id);if(!e)continue;if(!snap.some(s=>s.id===e.id))snap.push(JSON.parse(JSON.stringify(e)));snap.push(JSON.parse(JSON.stringify(n)));
+    e.detail=NTY.intoEvent(e.detail,n);e.people=[...new Set([...(e.people||[]),...(n.people||[])])];if(!evs.includes(e))evs.push(e);
+    n.archivedAt=Date.now();n.movedTo=e.id;delete S.expanded[n.id];if(S.sel===n.id)S.sel=null}
+  if(!evs.length)return;await tselPersist([...evs,...L]);S._mm=null;
+  if(S.view==="obj"&&L.some(n=>n.id===S.arg))location.hash="#event:"+evs[0].id;
+  toastUndo(L.length===1?"Moved into the notes of “"+shortOf(evs[0]).slice(0,40)+"”.":"Moved "+L.length+" notes into "+(evs.length===1?"their event's":evs.length+" events'")+" notes.",async()=>{for(const s of snap){upsertLocal("items",s);await save("items",s)}S._mm=null;render()})}
+/* the type menu on a note's or document's chip: change it to another type, or move it into its event */
+function typeMenu(it,el){const ev=ntEvOf(it);
+  const html=`<div class="opt-h">Type</div>`+JOINABLE.map(k=>copt("k:"+k,kindWord(k),it.kind===k)).join("")+(ev?copt("ev","Move into “"+esc(ev.title.slice(0,32))+"” Notes"):"");
+  chipPop(el,html,v=>{if(v==="ev")moveIntoEvents([it]);else if(v.slice(2)!==it.kind)convertItems([it],v.slice(2))})}
 async function tselBulk(v,arg){
   const L=tselItems(),n=L.length;if(!n)return;const tasks=L.every(i=>i.kind==="task"),w=tasks?"task":"item";
   if((v==="link"||v==="merge")&&n<2){toast("Select at least two "+w+"s.");return}
@@ -2983,6 +3010,7 @@ async function tselBulk(v,arg){
     if(tasks){const keep=L.filter(isOpen).sort((a,b)=>(a.created||0)-(b.created||0))[0]||L[0];openMergeSheet(keep,L.filter(x=>x!==keep))}else openMergeItemsMany(L);return}
   if(v==="link"&&n>12){toast("Link up to 12 "+w+"s at a time.");return}
   if(v==="convert"){await convertItems(L,arg);S.tsel.ids={};paintContent();return}
+  if(v==="intoev"){await moveIntoEvents(L);S.tsel.ids={};paintContent();return}
   if(v==="pin"){await pinMany(L.map(i=>["item",i.id]));return}
   if(v==="addcoll"){openCollPick(async(cid,made)=>{const snap=L.map(x=>JSON.parse(JSON.stringify(x)));S._tc=null;L.forEach(i=>tagApply(i,TG.fileTag(i,cid,tagCat())));await tselPersist(L);S.tsel.ids={};
     toastUndo(n+" "+w+(n>1?"s":"")+" added to “"+cname(cid)+"”.",async()=>{for(const s of snap){upsertLocal("items",s);await save("items",s)}if(made){S.colls=S.colls.filter(c=>c.id!==made);await del("colls",made)}render()});paintContent()});return}
@@ -3132,6 +3160,25 @@ function mgFind(){
   const rows=V().filter(e=>e.kind==="event"&&e.mainGuess&&!e.main&&!mIgn("mg|"+e.id)).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,500).map(e=>({key:"mg|"+e.id,go:"event:"+e.id,dl:"Decide later",title:"“"+shortOf(e)+"” · "+shortDate(e.date),sub:"Guessed as a main event for the day.",acts:[{id:"ok",label:"Make main",cls:"pri",run:async()=>{e.main=true;e.mainGuess=false;delete e.mainNo;await saveItem(e)}},{id:"no",label:"Not main",run:async()=>{e.main=false;e.mainGuess=false;e.mainNo=true;await saveItem(e)}}]}));
   return{rows};
 }
+/* notes that look like something else (owner, 2026-12-09): the rules in src/noteType.ts, then what the daily reading said
+   (mined kind "retype"). Each row also shows in the note's own Suggested box (go = item:id). */
+function ntFind(){const ai=new Map();(S.maint.mined||[]).forEach(sg=>{if(sg.kind==="retype")ai.set(sg.srcId,sg)});const out=[];
+  V().filter(i=>i.kind==="note"&&!i.sensitive&&!i.archivedAt).forEach(i=>{const inp=ntIn(i);let g=NTY.guessNote(inp),byAi=false;
+    if(!g){const sg=ai.get(i.id),v=sg&&NTY.aiRetype(inp,sg.value);if(v){g={to:v,why:sg.notes||"It reads like a"+(v==="event"?"n event":" task")};byAi=true}}
+    if(!g)return;const key="nt|"+i.id+"|"+g.to;if(mIgn(key))return;const ev=g.to==="intoEvent"?itemById(g.eventId):null;
+    const acts=g.to==="task"?[{id:"task",label:"Make It a Task",cls:"pri",run:()=>convertItems([i],"task")},{id:"some",label:"Someday Task",run:()=>convertItems([i],"task",{list:"someday"})}]
+      :g.to==="event"?[{id:"event",label:"Make It an Event",cls:"pri",run:()=>convertItems([i],"event")}]
+      :[{id:"intoev",label:NTY.actLabel(g,ev?safeTitle(ev):""),cls:"pri",run:()=>moveIntoEvents([i])}];
+    out.push({key,go:"item:"+i.id,dl:"Keep as Note",title:"“"+shortOf(i).slice(0,70)+"”",sub:({task:"Looks like a task. ",event:"Looks like an event. ",intoEvent:"Belongs in its event's notes. "})[g.to]+g.why+(byAi?" (AI)":"")+" · "+shortDate(i.date),acts,to:g.to,itemRef:i,date:i.date||""})});
+  return{rows:out.sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,500)}}
+/* Do All Suggested: one change per kind of suggestion, each with its own Undo */
+async function ntAll(rows){const by=t=>rows.filter(r=>r.to===t).map(r=>r.itemRef).filter(Boolean);
+  await convertItems(by("task"),"task");await convertItems(by("event"),"event");const ie=by("intoEvent");if(ie.length)await moveIntoEvents(ie);return rows.length}
+/* the Notes page's line about them; Not Now hides it for 14 days */
+function ntCard(){if(!S.ready||(S.maint.ntCardOff&&S.maint.ntCardOff>Date.now()))return"";const R=(maintRun().nt||{rows:[]}).rows;if(!R.length)return"";
+  const c=t=>R.filter(r=>r.to===t).length,bits=[[c("task"),"look like tasks","looks like a task"],[c("event"),"look like events","looks like an event"],[c("intoEvent"),"are reflections that belong in their event's notes","is a reflection that belongs in its event's notes"]].filter(x=>x[0]).map(x=>x[0]+" "+(x[0]===1?x[2]:x[1]));
+  return`<div class="panel plconv"><p><b>${R.length===1?"1 note":R.length+" notes"} may be something else.</b> ${esc(bits.join(", ").replace(/, ([^,]*)$/," and $1"))}. Nothing changes until you say so.</p><div class="row"><button data-act="mrev" data-c="nt">Review</button><button class="lnk" data-act="ntno">Not Now</button></div></div>`}
+Object.assign(MAINT,{nt:{em:"",title:"Notes that look like something else",sub:"A to-do, an event, or a reflection that belongs in its event's notes.",intro:"A title that starts with something to do reads as a task; an occasion with nothing to do, as an event; a reflection linked to an event goes into that event's notes. The daily reading suggests others (marked AI). Day notes, sources and long notes are left alone. Undo puts any change back.",run:ntFind,bulk:true,bulkLabel:"Accept",bulkAll:ntAll}});
 Object.assign(MAINT,{
  pc:{em:"👥",title:"People: other details to confirm",sub:"Full name and relationship are set; how you know them or Work/Personal isn't confirmed.",intro:"Opens the people cleanup page. Full name and relationship are handled under Needs your attention.",run:pcFind},
  xr:{em:"🔎",title:"Notes that mention an event",sub:"A note or task names an event but isn't linked to it.",intro:"Linking attaches the note or task to that event so it shows with it. Or update the event's own notes by hand from Open.",run:xrFind},
@@ -3206,7 +3253,7 @@ function maintCats(){
   const add=k=>{const tot=(R[k]&&R[k].rows.length)||0;if(!tot||!sweepActive(k))return;const q=sweepQuota(k);if(q<=0)return;const n=Math.min(tot,q);L.push({id:k,em:MAINT[k].em,title:MAINT[k].title,sub:MAINT[k].sub+(n<tot?" · "+n+" today, "+tot+" waiting":""),n,...(k==="pc"?{go:"cleanup"}:{mrev:k})})};
   add("pm");add("tm");
   if(dc)L.push({id:"dupes",em:"🧹",title:"Duplicates to merge",sub:"Same item logged more than once.",n:dc,act:"dupes"});
-  add("lk");add("mg");add("np");add("mn");add("ty");add("rs");add("sf");add("pg");add("sx");add("im");add("ot");add("on");add("sd");add("pt");add("pd");Object.keys(MAINT).filter(k=>k.startsWith("x:")).forEach(add);const bad=Object.values(R).filter(x=>x.err);if(bad.length)L.push({id:"err",err:1,em:"⚠️",title:bad.length+" check"+(bad.length>1?"s":"")+" failed to run",sub:bad.map(x=>x.err).join(" | ").slice(0,200),n:bad.length});
+  add("lk");add("mg");add("np");add("mn");add("ty");add("rs");add("sf");add("pg");add("sx");add("im");add("nt");add("ot");add("on");add("sd");add("pt");add("pd");Object.keys(MAINT).filter(k=>k.startsWith("x:")).forEach(add);const bad=Object.values(R).filter(x=>x.err);if(bad.length)L.push({id:"err",err:1,em:"⚠️",title:bad.length+" check"+(bad.length>1?"s":"")+" failed to run",sub:bad.map(x=>x.err).join(" | ").slice(0,200),n:bad.length});
   if(stale)L.push({id:"stale",em:"🔁",title:"Migrated 3+ times",sub:"Do it, park it as Someday, or drop it.",n:stale,act:"triage",k:"stale"});
   if(dyn)L.push({id:"colls",em:"✨",title:"Collections to refresh",sub:"Dynamic collections not swept in 30+ days.",n:dyn,go:"colls"});
   L.sort((a,b)=>((MAINT[b.id]&&MAINT[b.id].tier==="time")?1:0)-((MAINT[a.id]&&MAINT[a.id].tier==="time")?1:0));
@@ -3238,7 +3285,7 @@ async function aiSuggestColls(id,res,box){const rows=res.rows.filter(r=>r.itemId
 function openMaint(id,full){
   const M=MAINT[id];if(!M)return;S._mm=null;const res=maintRun()[id]||{rows:[]};const quota=full?Infinity:sweepQuota(id),shownRows=res.rows.slice(0,Math.min(40,quota));sweepStat(id,"opened");S._mf={};res.rows.forEach(r=>S._mf[r.key]=r);
   const row=r=>`<div class="trr">${r.img?`<img src="${esc(r.img)}" style="width:56px;height:56px;object-fit:cover;border-radius:8px;margin-right:10px;flex:none">`:""}<div class="trt"><b>${esc(r.title)}</b><div class="mute dsm">${esc(r.sub)}</div></div><div class="tra">${r.input?`<input data-mi placeholder="${esc(r.input)}" style="width:110px">`:""}${r.acts.map(a=>`<button data-mk="${esc(r.key)}" data-ma="${a.id}" class="${a.cls||""}">${esc(a.label)}</button>`).join("")}${r.compare?`<button class="lnk" data-mk="${esc(r.key)}" data-ma="compare">Compare</button>`:""}${r.go&&!r.compare?`<button class="lnk" data-mk="${esc(r.key)}" data-ma="open">Open</button>`:""}<button class="lnk" data-mk="${esc(r.key)}" data-ma="dismiss">${esc(r.dl||"Not an issue")}</button></div></div>`;
-  openModal(`<h3 style="margin-top:0">${esc(M.title)} <span class="mute" id="mcnt">${res.rows.length}</span></h3><p class="mute" style="margin:0 0 8px">${esc(M.intro)}</p><div id="mrl" style="max-height:58vh;overflow:auto">${shownRows.map(row).join("")||"<p>All clear. 🎉</p>"}${res.rows.length>shownRows.length?`<p class="mute dsm">Showing ${quota<40&&!full?"today's ":"the first "}${shownRows.length} of ${res.rows.length}. The rest come later. ${full?"":`<button class="lnk" id="mmore">Show 5 More Today</button>`}</p>`:""}</div>${res.extra||""}<div class="row" style="margin-top:10px">${M.scan&&S.sample?`<button id="mscan" title="Read more of your records now">Scan More Records</button>`:""}${shownRows.length>1?`<button id="mskip" title="Hide these for 30 days; they come back later">Skip These for 30 Days</button>`:""}${M.guessTypes&&S.sample?`<button id="mgt">Guess Types with AI</button>`:""}${M.fitReview&&S.sample?`<button id="mfit">Review with AI</button>`:""}${M.bulk&&res.rows.filter(r=>r.acts[0]).length>1?`<button id="mbulk" title="Do the first action for every row">${esc(res.rows.find(r=>r.acts[0]).acts[0].label.replace(/: .*/,""))} for all ${res.rows.filter(r=>r.acts[0]).length}</button>`:""}${S.sample&&res.rows.some(r=>r.itemId)?`<button id="mai" title="Ask the AI to guess a collection for each item; you confirm each one">Suggest Collections</button>`:""}<span class="sp"></span><button class="pri" id="mclose">Close</button></div>`);
+  openModal(`<h3 style="margin-top:0">${esc(M.title)} <span class="mute" id="mcnt">${res.rows.length}</span></h3><p class="mute" style="margin:0 0 8px">${esc(M.intro)}</p><div id="mrl" style="max-height:58vh;overflow:auto">${shownRows.map(row).join("")||"<p>All clear. 🎉</p>"}${res.rows.length>shownRows.length?`<p class="mute dsm">Showing ${quota<40&&!full?"today's ":"the first "}${shownRows.length} of ${res.rows.length}. The rest come later. ${full?"":`<button class="lnk" id="mmore">Show 5 More Today</button>`}</p>`:""}</div>${res.extra||""}<div class="row" style="margin-top:10px">${M.scan&&S.sample?`<button id="mscan" title="Read more of your records now">Scan More Records</button>`:""}${shownRows.length>1?`<button id="mskip" title="Hide these for 30 days; they come back later">Skip These for 30 Days</button>`:""}${M.guessTypes&&S.sample?`<button id="mgt">Guess Types with AI</button>`:""}${M.fitReview&&S.sample?`<button id="mfit">Review with AI</button>`:""}${M.bulk&&res.rows.filter(r=>r.acts[0]).length>1?`<button id="mbulk" title="Do the first action for every row">${esc(M.bulkLabel||res.rows.find(r=>r.acts[0]).acts[0].label.replace(/: .*/,""))} for all ${res.rows.filter(r=>r.acts[0]).length}</button>`:""}${S.sample&&res.rows.some(r=>r.itemId)?`<button id="mai" title="Ask the AI to guess a collection for each item; you confirm each one">Suggest Collections</button>`:""}<span class="sp"></span><button class="pri" id="mclose">Close</button></div>`);
   const box=document.getElementById("mbox");
   box.onclick=async e=>{
     if(e.target.id==="mclose"){sweepCfg(id).lastReviewed=Date.now();saveMaint();closeModal();render();return}
@@ -3248,7 +3295,8 @@ function openMaint(id,full){
     if(e.target.id==="mai"){aiSuggestColls(id,res,box);return}
     if(e.target.id==="mfit"){e.target.disabled=true;e.target.textContent="Thinking…";let n=0;try{n=await reviewFit(25)}catch(x){}toast(n?"Found "+n+" suggestion"+(n===1?"":"s")+".":"Nothing needs to move.");openMaint(id,full);return}
     if(e.target.id==="mgt"){e.target.disabled=true;e.target.textContent="Thinking…";let n=0;try{n=await guessOrgTypes()}catch(x){}toast(n?"Guessed "+n+". Confirm the ones you agree with.":"No confident guesses.");openMaint(id,full);return}
-    if(e.target.id==="mbulk"){const rows=res.rows.filter(r=>r.acts[0]);if(!await ask("Apply the suggestion to all "+rows.length+"? This can take a minute.","Do it all"))return;e.target.disabled=true;let n=0;for(const r of rows){try{await r.acts[0].run("");n++;e.target.textContent="Done "+n+" of "+rows.length+"…"}catch(x){}}sweepStat(id,"acted");S._mm=null;closeModal();render();toast(n+" done.");return}
+    if(e.target.id==="mbulk"){const rows=res.rows.filter(r=>r.acts[0]);if(!await ask("Apply the suggestion to all "+rows.length+"? This can take a minute.","Do it all"))return;e.target.disabled=true;let n=0;
+      if(M.bulkAll){try{n=await M.bulkAll(rows)}catch(x){}sweepStat(id,"acted");S._mm=null;closeModal();render();return}for(const r of rows){try{await r.acts[0].run("");n++;e.target.textContent="Done "+n+" of "+rows.length+"…"}catch(x){}}sweepStat(id,"acted");S._mm=null;closeModal();render();toast(n+" done.");return}
     const b=e.target.closest&&e.target.closest("button[data-ma]");if(!b)return;if(b.dataset.ma==="open2"){closeModal();location.hash="#item:"+b.dataset.go;return}const r=S._mf[b.dataset.mk];if(!r)return;const ma=b.dataset.ma;
     if(ma==="compare"){const tr=b.closest(".trr"),ex=tr.nextElementSibling;if(ex&&ex.classList.contains("cmpx")){ex.remove();return}
       const card=i=>i?`<div style="flex:1;min-width:0"><div class="mute dsm">${esc(({event:"Event",task:"Task",note:"Note"})[i.kind])} · ${esc(shortDate(i.date))}${(i.people||[]).length?" · "+esc(i.people.map(pname).join(", ")):""}</div><b>${esc(cleanTitle(i).t)}</b><div style="white-space:pre-wrap;max-height:200px;overflow:auto;margin-top:var(--s1)">${esc(String(i.detail||"(no description)").slice(0,1200))}</div><button class="lnk" data-ma="open2" data-go="${esc(i.id)}">Open this one</button></div>`:"";
@@ -6091,7 +6139,7 @@ function itemMenu(x){const id=esc(x.id),open=isOpen(x);
   return`<span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">
    ${x.kind==="task"&&!isDocView()?`<button data-act="openfull" data-id="${id}" role="menuitem">Open Full Page<kbd>⌘↩</kbd></button>`:""}
    ${(x.kind==="note"||x.kind==="document")&&S.sample&&String(x.detail||"").trim()?`<button data-act="procnote" data-id="${id}" role="menuitem">${derivedFrom(x).length||(noteCap(x)&&capProc(noteCap(x)).status==="ok")?"Process Again":x.kind==="document"?"Process as a Source":"Process This Note"}</button>`:""}${(x.kind==="note"||x.kind==="document")&&S.sample&&String(x.detail||"").trim()&&S.people.some(p=>p.isSelf)?`<button data-act="mefromdoc" data-id="${id}" role="menuitem">Update Me from This…</button>`:""}${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${splitList(x)?`<button data-act="splittask" data-id="${id}" role="menuitem">Split into ${splitList(x).items.length} Tasks</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${JOINABLE.includes(x.kind)?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}
-   ${JOINABLE.includes(x.kind)?JOINABLE.filter(k=>k!==x.kind).map(k=>`<button data-act="conv" data-id="${id}" data-v="${k}" role="menuitem">Convert to ${kindWord(k)}</button>`).join(""):""}
+   ${JOINABLE.includes(x.kind)?JOINABLE.filter(k=>k!==x.kind).map(k=>`<button data-act="conv" data-id="${id}" data-v="${k}" role="menuitem">Change to ${kindWord(k)}</button>`).join(""):""}${x.kind==="note"&&ntEvOf(x)?`<button data-act="intoev" data-id="${id}" role="menuitem">Move into Event Notes</button>`:""}
    ${x.sensitive?"":`<button data-act="pin" data-k="item" data-id="${id}" role="menuitem">${pinOf("item",x.id)?"Unpin from Sidebar":"Pin to Sidebar"}</button>`}
    ${x.kind==="note"||x.kind==="document"?`<button data-act="srcset" data-id="${id}" role="menuitem">${isSrc(x)?"Not a Source Note":"Mark as Source Note"}</button>`:""}
    <button data-act="sens" data-id="${id}" role="menuitem">${x.sensitive?"Not Sensitive":"Mark as Sensitive"}</button>
@@ -6138,7 +6186,7 @@ function docPage(x){
   const icon=k==="event"?"events":k==="note"?"notes":k==="document"?"docs":"tasks";
   const chk=k==="task"?`<button class="doc-chk ${x.status||"open"}" data-act="cycle" data-id="${id}" title="${open?"Mark done":"Mark not done"}" aria-label="${open?"Mark done":"Mark not done"}">${x.status==="done"?ic("check"):""}</button>`:"";
   return`<article class="doc">
-   <div class="doc-top"><span class="doc-kind">${ic(icon)}${esc(kindWordOf(x))} · <a href="#day:${esc(tday(x))}">${esc(longDate(tday(x)))}</a></span><span class="sp"></span>
+   <div class="doc-top"><span class="doc-kind">${ic(icon)}<span class="doc-ktype" role="button" tabindex="0" data-act="chiptype" data-id="${id}" title="Change the type">${esc(kindWordOf(x))} ▾</span> ·<a href="#day:${esc(tday(x))}">${esc(longDate(tday(x)))}</a></span><span class="sp"></span>
     <button class="tbtn ${S.pp?"on":""}" data-act="pp" aria-pressed="${!!S.pp}" title="Show every property (⌘I)">Details</button>${itemMenu(x)}</div>
    <div class="exp doc-exp" data-xid="${id}">
     <div class="doc-h">${chk}<textarea class="xtitle doc-t" data-f="text" rows="1" aria-label="Title">${esc(x.text)}</textarea></div>
@@ -6472,6 +6520,7 @@ document.addEventListener("click",async e=>{
   if(id&&String(id).startsWith("p:")&&act==="edit"){editProp(String(id).slice(2));return}
   switch(act){
     case"chipkind":e.stopPropagation();if(it&&it.kind==="event")evKindMenu(it,el);break;
+    case"chiptype":e.stopPropagation();if(it)typeMenu(it,el);break;
     case"chipdue":case"chiplist":e.stopPropagation();if(it&&it.kind==="task"){if(document.getElementById("durm"))closeDurMenu();else(act==="chipdue"?dueMenu:listMenu)(it,el)}break;
     case"durpick":e.stopPropagation();if(it){if(document.getElementById("durm"))closeDurMenu();else durMenu(it,el)}break;
     case"rempick":e.stopPropagation();if(it)openRemind(it);break;
@@ -6643,6 +6692,8 @@ document.addEventListener("click",async e=>{
     case"connmen":{S.connMen=S.connMen||{};S.connMen[el.dataset.id]=!S.connMen[el.dataset.id];paintContent();break}
     case"tgunfile":{const x=itemById(el.dataset.id);if(x){const snap=JSON.parse(JSON.stringify(x));await tagUnfile(x,el.dataset.t);toastUndo("Removed the tag.",async()=>{upsertLocal("items",snap);await save("items",snap);render()});render()}break}
     case"conv":{const x=itemById(el.dataset.id);if(x)await convertItems([x],el.dataset.v);break}
+    case"intoev":{const x=itemById(el.dataset.id);if(x)await moveIntoEvents([x]);break}
+    case"ntno":S.maint.ntCardOff=Date.now()+14*864e5;await saveMaint();render();break;
     case"splittask":{const x=itemById(el.dataset.id);if(x)await splitTask(x);break}
     case"cropphoto":cropModal(el.dataset.id);break;
     case"ppick":photoPick(el.dataset.id);break;
@@ -7375,16 +7426,19 @@ async function mineNotes(max,opt,stale){
   const updAsk=`In the same JSON object, also return ${TU.UPDATE_SPEC.replace('[{"target"','[{"source":"the SOURCE id it comes from","target"')}. ${TU.UPDATE_RULE} A person's ref may be their id from Known people. Never update the source record from its own text, except a task the text says is done or no longer needed.`;
   const texts=src.map(x=>"SOURCE "+x.type+":"+x.id+" ["+x.ctx+"]\n"+x.text).join("\n\n---\n\n");
   let out=null;
-  try{out=await S.sample.json(`You read records from a personal planner (tasks, notes, events, people, organizations, collections) and find facts that keep the data complete. Return JSON {"suggestions":[{"source":"the SOURCE id exactly as given","kind":"other_name|preferred_name|place|person_organization|new_person|new_organization|tag_person|collection|relationship|born|died","person":"id from the known people (not for new_person, new_organization, collection)","other":"relationship only: the other person's id if they are in the known people, else empty","ended":"relationship only: divorced, separated, widowed or ended if the text says it ended, else empty","value":"the name, place, organization or collection name","org":"organization name (person_organization only)","org_type":"school, college, business, nonprofit, church, restaurant, government, club… (person_organization and new_organization only)","org_type":"school, college, business, nonprofit, church, restaurant… (organization kinds only)","relation":"student, teacher, employee, member, volunteer… (person_organization only)","role":"title only, e.g. Director","start":"YYYY or YYYY-MM-DD or empty","end":"YYYY or YYYY-MM-DD or empty","notes":"short note (role details, who the new person or organization is) or empty","quote":"short verbatim snippet (20 words or fewer)"}]}.
-Kinds: other_name = another name the text uses for a known person; preferred_name = only if it says they go by it; place = where a known person lives; person_organization = a known person works, studied or belongs at an organization (role and dates if stated, also past ones); new_person = a named person who is not in the known list; new_organization = a named organization, school, company or church not already known; tag_person = the text is about a known person who is not tagged on that record (person = their id); collection = a collection this record clearly belongs to, existing or new; relationship = how two people are related to each other, including a change such as a marriage, divorce, separation or death (person = one of them, a known id; value = the other's full name; relation = what the OTHER person is to the person: spouse, ex-spouse, partner, child, parent, sibling, grandchild, grandparent, cousin, friend, colleague, neighbor; start/end = when it began or ended if stated); born = a known person's date of birth, died = their date of death (value = YYYY, YYYY-MM or YYYY-MM-DD; "turned 40 in 2025" means born 1985; a birthday whose year isn't said, like "her birthday is March 22", is --03-22). Rules: only when the text clearly says it; never guess; skip anything already known; at most ${(opt&&opt.many)||3} suggestions per source.
+  try{out=await S.sample.json(`You read records from a personal planner (tasks, notes, events, people, organizations, collections) and find facts that keep the data complete. Return JSON {"suggestions":[{"source":"the SOURCE id exactly as given","kind":"other_name|preferred_name|place|person_organization|new_person|new_organization|tag_person|collection|relationship|born|died|retype","person":"id from the known people (not for new_person, new_organization, collection)","other":"relationship only: the other person's id if they are in the known people, else empty","ended":"relationship only: divorced, separated, widowed or ended if the text says it ended, else empty","value":"the name, place, organization or collection name","org":"organization name (person_organization only)","org_type":"school, college, business, nonprofit, church, restaurant, government, club… (person_organization and new_organization only)","org_type":"school, college, business, nonprofit, church, restaurant… (organization kinds only)","relation":"student, teacher, employee, member, volunteer… (person_organization only)","role":"title only, e.g. Director","start":"YYYY or YYYY-MM-DD or empty","end":"YYYY or YYYY-MM-DD or empty","notes":"short note (role details, who the new person or organization is) or empty","quote":"short verbatim snippet (20 words or fewer)"}]}.
+Kinds: other_name = another name the text uses for a known person; preferred_name = only if it says they go by it; place = where a known person lives; person_organization = a known person works, studied or belongs at an organization (role and dates if stated, also past ones); new_person = a named person who is not in the known list; new_organization = a named organization, school, company or church not already known; tag_person = the text is about a known person who is not tagged on that record (person = their id); collection = a collection this record clearly belongs to, existing or new; relationship = how two people are related to each other, including a change such as a marriage, divorce, separation or death (person = one of them, a known id; value = the other's full name; relation = what the OTHER person is to the person: spouse, ex-spouse, partner, child, parent, sibling, grandchild, grandparent, cousin, friend, colleague, neighbor; start/end = when it began or ended if stated); born = a known person's date of birth, died = their date of death (value = YYYY, YYYY-MM or YYYY-MM-DD; "turned 40 in 2025" means born 1985; a birthday whose year isn't said, like "her birthday is March 22", is --03-22); retype = a SOURCE that is a note (its context starts with "note") but is really a task or an event (value = "task" for something the owner means to do: a to-do, a fix, a feature or change he wants to build; "event" for something that happened or will happen at a particular time; notes = a few words why). Never retype a reflection, a journal or day note, meeting notes, a reference, or a thought with no action in it. Rules: only when the text clearly says it; never guess; skip anything already known; at most ${(opt&&opt.many)||3} suggestions per source.
 ${updAsk}
 Open tasks (id|due|title):\n${updTaskList(texts)||"(none)"}
 Known relationships: ${JSON.stringify(tiesAll().slice(0,150).map(t=>tnm(t.a)+" → "+tnm(t.b)+": "+t.type+(t.endWhy?" ("+t.endWhy+")":"")))}
 Known people (id|name):\n${people}\nKnown organizations: ${JSON.stringify(S.orgs.map(o=>o.name))}\nKnown collections: ${JSON.stringify(S.colls.map(c=>c.name))}${GL.promptText(S.gloss||[])?"\n"+GL.promptText(S.gloss||[]):""}\n\n${texts}`,{modelTier:"default"})}catch(e){return 0}
   let n=0;const seen=new Set((m.mined||[]).map(x=>x.sig)),bySrc=new Map(src.map(x=>[x.type+":"+x.id,x]));
   for(const x of(out&&out.suggestions)||[]){const sc=bySrc.get(x.source);if(!sc)continue;const kind=x.kind,v=String(x.value||x.org||"").trim(),low=v.toLowerCase();
-    if(!["other_name","preferred_name","place","person_organization","new_person","new_organization","tag_person","collection",...REL_MINED].includes(kind))continue;
+    if(!["other_name","preferred_name","place","person_organization","new_person","new_organization","tag_person","collection","retype",...REL_MINED].includes(kind))continue;
     const p=x.person?S.people.find(q=>q.id===x.person):null;const itemObj=sc.type==="item"?S.items.find(i=>i.id===sc.id):null;
+    /* a note that is really a task or an event: listed by the "Notes that look like something else" sweep (ntFind), one per note */
+    if(kind==="retype"){const rv=itemObj&&NTY.aiRetype(ntIn(itemObj),v);if(!rv)continue;m.mined=(m.mined||[]).filter(z=>!(z.kind==="retype"&&z.srcId===itemObj.id));
+      m.mined.push({id:uid("ms"),sig:"item:"+itemObj.id+"|retype|"+rv,srcType:"item",srcId:itemObj.id,person:"",kind,value:rv,notes:String(x.notes||"").trim().slice(0,120),quote:String(x.quote||"").slice(0,200),at:Date.now()});n++;continue}
     if(["other_name","preferred_name","place","person_organization","tag_person",...REL_MINED].includes(kind)&&!p)continue;
     if(kind==="relationship"&&!mineTie({person:p.id,other:x.other,value:v,rel:x.relation,ended:x.ended,start:x.start,end:x.end}))continue;
     if((kind==="born"||kind==="died")&&(!validOD(v)||p[kind]===v))continue;
@@ -7442,7 +7496,7 @@ function mnRow(sg){
   const fact=["other_name","preferred_name","place","person_organization"].includes(sg.kind)&&sg.person,mine=fact&&(S.people.find(p=>p.id===sg.person)||{}).isSelf;
   return{key:"mn|"+sg.id,go:srcItem?"item:"+srcItem.id:sg.srcType==="cap"?"person:"+sg.person:sg.srcType+":"+sg.srcId,person:fact?sg.person:"",dl:"Not Right",title:(mine?"About you: ":"")+mnWhat(sg),sub:"Found in "+from+(sg.quote?" · “"+sg.quote+"”":""),acts:[{id:"apply",label:"Add This",cls:"pri",run:()=>applyMined(sg)}]}}
 /* relationships and birth and death dates the AI found are listed with the other relationship suggestions (rlFind) */
-function mnFind(){const rows=(S.maint.mined||[]).filter(sg=>!REL_MINED.includes(sg.kind)&&(!sg.person||S.people.some(p=>p.id===sg.person))&&!mIgn("mn|"+sg.id)).map(mnRow);
+function mnFind(){const rows=(S.maint.mined||[]).filter(sg=>!REL_MINED.includes(sg.kind)&&sg.kind!=="retype"&&(!sg.person||S.people.some(p=>p.id===sg.person))&&!mIgn("mn|"+sg.id)).map(mnRow);
   return{rows}}
 /* once a day: the light pass over new and changed records, then the re-read of older ones (Settings › Sweeps › Read older records
    again sets how many), then the deep pass over a few long things (src/processing.ts) */
@@ -9700,7 +9754,7 @@ document.addEventListener("click",e=>{
   document.addEventListener("keydown",e=>{if(e.key!=="Escape"||!desk())return;const p=document.querySelector("#content .ctlp.vopen");if(!p)return;e.preventDefault();e.stopPropagation();vclose(p);const b=p.querySelector('[data-act="ctlv"]');if(b)b.focus()},true);
 })();
 /* the app's functions, for the assistant's commands (src/commands.ts) */
-window.tabulaBridge={S,V:()=>V(),isSrc:i=>isSrc(i),setLinkKind:(it,id,k)=>setLinkKind(it,id,k),linkKindOf:(it,id)=>{const o=(it.people||[]).includes(id)?null:itemById(id);return o?iLinkKind(it,o):pLinkKind(it,id)},isLinked:(a,b)=>AB.linked(a,b),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),skipOf:p=>skipOf(p),setPropKeep:(p,a)=>setPropKeep(p,a),glossPut:e=>glossPut(e),glossDel:id=>glossDel(id),plSave:p=>plSave(p),plStats:p=>{const s=plStats(p);return{items:s.items,visits:s.n,last:s.last,next:s.next?s.next.date:""}},
+window.tabulaBridge={S,V:()=>V(),isSrc:i=>isSrc(i),noteEventOf:i=>ntEvOf(i),moveIntoEvents:L=>moveIntoEvents(L),setLinkKind:(it,id,k)=>setLinkKind(it,id,k),linkKindOf:(it,id)=>{const o=(it.people||[]).includes(id)?null:itemById(id);return o?iLinkKind(it,o):pLinkKind(it,id)},isLinked:(a,b)=>AB.linked(a,b),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),skipOf:p=>skipOf(p),setPropKeep:(p,a)=>setPropKeep(p,a),glossPut:e=>glossPut(e),glossDel:id=>glossDel(id),plSave:p=>plSave(p),plStats:p=>{const s=plStats(p);return{items:s.items,visits:s.n,last:s.last,next:s.next?s.next.date:""}},
   recSugs:(type,rec)=>recSugs(rec,type),recSugDo:(key,v,txt)=>recSugAnswer(key,v,txt),
   saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,imgInh,imgLinks,
   get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,lensOpen,lensFields,
