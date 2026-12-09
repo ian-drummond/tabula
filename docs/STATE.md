@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-09.
 
 ## Where we are
+- **Built 2026-12-09, newest (owner: Inbox review is "a little cumbersome… most of the time I know from the first line what I
+  wanna do"):** in the Inbox's List and Cards layouts, on phone and desktop, every suggestion starts as one row like Start the Day's
+  list: select box, kind tile, title (two lines at most), one quiet line (day or due, time, where from, "Not sure"), round ✓ and ✕
+  (`ibxMini` in `app.js`). A group's rows share one box with hairlines. A tap on the title unfolds the full card in place; its
+  chevron folds it again (`pexp`, `S.ibxOpen`). Opening a suggestion from a record's Suggested box arrives unfolded. Review mode is
+  unchanged. Select all and the bulk Confirm / Dismiss were already there. Checked in demo mode at 1280×1000, 1400×900 (Cards) and on
+  an emulated iPhone 13 (unfold, fold, ✓). Not checked: Safari, swipe on the new rows on a real phone.
 - **Fixed 2026-12-09, newest (owner: tapped the morning notification on his iPhone and "it just took me to the inbox screen. I
   wasn't sure what the actual notification was for"):** two causes. (1) On an iPhone the Home Screen app often never gets the
   service worker's message when woken, and `openWindow` ignores the address (WebKit bugs 252544, 259212), so the app stayed on
