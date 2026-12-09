@@ -540,42 +540,51 @@ async function dayNoteSave(d,body,how,extra){let n=dayNoteGet(d);const cur=MR.sp
 function dayNoteCard(d,head){const n=dayNoteGet(d),{body,how}=MR.splitDayNote(n&&n.detail),m=(S.morning&&S.morning.days[d])||{},ed=S.dnEdit===d;
   const edB=ed?"":`<button type="button" class="xedb" data-act="dnedit" data-d="${d}" title="Write in the Day note">${ic("edit")}Edit</button>`;
   let h=head(edB);
-  if(ed)return h+`<div class="dn-ed"><label class="mute dsm" for="dn_int">Intention</label><input id="dn_int" class="dn-in" value="${esc(m.intention||"")}" placeholder="What would make today good?">
-    <label class="mute dsm" for="dn_body">Notes</label><textarea id="dn_body" class="dn-ta" rows="6" placeholder="What happened, what you're thinking. Tasks and people in it come back as suggestions; nothing is added without you.">${esc(body)}</textarea>
+  /* a day gone by (owner, 2026-12-09: "for previous days, doesn't make sense to still say to set an intention… I would like to add
+     back-dated info"): no intention asked for unless one was set, and Close the Day's "How it went" is editable beside the notes */
+  const past=d<today(),howPre=(how.match(/^Rated \w+\.\s*/)||[""])[0],howV=how.slice(howPre.length);
+  if(ed)return h+`<div class="dn-ed">${past&&!m.intention?"":`<label class="mute dsm" for="dn_int">Intention</label><input id="dn_int" class="dn-in" value="${esc(m.intention||"")}" placeholder="What would make today good?">`}
+    <label class="mute dsm" for="dn_body">${past?"About this day":"Notes"}</label><textarea id="dn_body" class="dn-ta" rows="6" placeholder="${past?"What happened that day. Tasks, events and people in it come back as suggestions on that day; nothing is added without you.":"What happened, what you're thinking. Tasks and people in it come back as suggestions; nothing is added without you."}">${esc(body)}</textarea>
+    ${howV||past?`<label class="mute dsm" for="dn_how">How it went</label><textarea id="dn_how" class="dn-ta dn-ta2" rows="3" data-pre="${esc(howPre)}" placeholder="How the day went, looking back.">${esc(howV)}</textarea>`:""}
     <div class="row dn-acts"><span class="edstat mute dsm" aria-live="polite"></span><span class="sp"></span><button data-act="dncancel" title="Put back what was there when you opened Edit">Cancel</button><button class="pri" data-act="dnsave" data-d="${d}">Save</button></div></div>`;
   if(m.intention)h+=`<p class="dn-int"><span class="mute">Intention</span> <span>${esc(m.intention)}</span></p>`;
   {const g=wkGoals(d);if(g.length)h+=`<p class="dn-int"><span class="mute">This week</span> <span>${g.map(esc).join(" · ")}</span></p>`}
   if(body){const long=body.length>420||body.split("\n").length>7,more=S.dnMore===d;
     h+=`<div class="dn-body mkd${long&&!more?" clamp":""}">${mdRender(n,body)}</div>${long?`<button class="lnk dn-more" data-act="dnmore" data-d="${d}">${more?"Less":"More"}</button>`:""}`}
-  else h+=`<button class="dn-empty" data-act="dnedit" data-d="${d}">${m.intention?"Write about the day…":"Set an intention, or write about the day…"}</button>`;
-  const howV=how.replace(/^Rated \w+\.\s*/,"");/* the rating is in the heading already */
-  if(how)h+=`<div class="dn-how"><span class="mute dsm">How it went${n&&MR.ratingLabel(n.rating)?" · "+esc(MR.ratingLabel(n.rating)):""}</span>${howV?`<div class="mkd">${mdRender(n,howV)}</div>`:""}</div>`;
+  /* with nothing else written, what Close the Day kept is the day's text, not a second section under an empty one */
+  else if(!(past&&howV))h+=`<button class="dn-empty" data-act="dnedit" data-d="${d}">${past?"Write about this day…":m.intention?"Write about the day…":"Set an intention, or write about the day…"}</button>`;
+  /* the rating is in the heading already */
+  if(how&&!body&&past){if(howV)h+=`<div class="dn-body mkd">${mdRender(n,howV)}</div>`}
+  else if(how)h+=`<div class="dn-how"><span class="mute dsm">How it went${n&&MR.ratingLabel(n.rating)?" · "+esc(MR.ratingLabel(n.rating)):""}</span>${howV?`<div class="mkd">${mdRender(n,howV)}</div>`:""}</div>`;
   return h}
 /* The Day note saves as you write (owner, 2026-12-07: "I want the auto save on all pages throughout the app"): a second after
    typing stops, quietly, with "Saved" beside the buttons. Save closes it and reads what was added since Edit opened (S.dnBase)
    like a capture; Cancel puts back what was there when Edit opened. */
 let dnT=0,dnQ=Promise.resolve();
-async function dnStore(d){const bi=document.getElementById("dn_body"),ii=document.getElementById("dn_int");if(!bi&&!ii)return;
-  const body=bi?bi.value:"",intent=ii?ii.value.trim():"",m=mrDay(d);if((m.intention||"")!==intent){m.intention=intent;await mrSave()}
-  const n=dayNoteGet(d),cur=MR.splitDayNote(n&&n.detail).body;if(cur!==body)await dayNoteSave(d,body,null);if(S.dnBase&&S.dnBase.d===d)S.dnBase.saved=true}
-document.addEventListener("input",e=>{const t=e.target;if(!t||(t.id!=="dn_body"&&t.id!=="dn_int")||!S.dnEdit)return;const d=S.dnEdit;clearTimeout(dnT);
+/* the How it went box (a past day) without its "Rated …" line, which it keeps as it was; null when there is no box */
+function dnHowVal(){const t=document.getElementById("dn_how");if(!t)return null;const v=t.value.trim(),p=t.dataset.pre||"";return v?p+v:p.trim()}
+async function dnStore(d){const bi=document.getElementById("dn_body"),ii=document.getElementById("dn_int"),hw=dnHowVal();if(!bi&&!ii)return;
+  const body=bi?bi.value:"",m=mrDay(d);if(ii){const intent=ii.value.trim();if((m.intention||"")!==intent){m.intention=intent;await mrSave()}}
+  const n=dayNoteGet(d),cur=MR.splitDayNote(n&&n.detail);if(cur.body!==body||(hw!=null&&hw!==cur.how))await dayNoteSave(d,body,hw);if(S.dnBase&&S.dnBase.d===d)S.dnBase.saved=true}
+document.addEventListener("input",e=>{const t=e.target;if(!t||(t.id!=="dn_body"&&t.id!=="dn_int"&&t.id!=="dn_how")||!S.dnEdit)return;const d=S.dnEdit;clearTimeout(dnT);
   dnT=setTimeout(()=>{if(S.dnEdit!==d)return;edStat("Saving…");dnQ=dnQ.then(()=>dnStore(d)).then(()=>edStat("Saved"),()=>edStat(""))},1000)});
 /* leaving the field (a click on a link included) saves at once, while the field is still there to read */
-document.addEventListener("change",e=>{const t=e.target;if(!t||(t.id!=="dn_body"&&t.id!=="dn_int")||!S.dnEdit)return;clearTimeout(dnT);const d=S.dnEdit;dnQ=dnQ.then(()=>dnStore(d)).then(()=>edStat("Saved"),()=>{})});
+document.addEventListener("change",e=>{const t=e.target;if(!t||(t.id!=="dn_body"&&t.id!=="dn_int"&&t.id!=="dn_how")||!S.dnEdit)return;clearTimeout(dnT);const d=S.dnEdit;dnQ=dnQ.then(()=>dnStore(d)).then(()=>edStat("Saved"),()=>{})});
 async function dnAct(act,el){
-  if(act==="dnedit"){const d=el.dataset.d,n=dayNoteGet(d);S.dnBase={d,body:MR.splitDayNote(n&&n.detail).body,intent:(S.morning&&S.morning.days[d]&&S.morning.days[d].intention)||""};
+  if(act==="dnedit"){const d=el.dataset.d,n=dayNoteGet(d);S.dnBase={d,body:MR.splitDayNote(n&&n.detail).body,how:MR.splitDayNote(n&&n.detail).how,intent:(S.morning&&S.morning.days[d]&&S.morning.days[d].intention)||""};
     S.dnEdit=d;paintContent();setTimeout(()=>{const t=document.getElementById("dn_body");if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},0);return}
   if(act==="dncancel"){clearTimeout(dnT);await dnQ;const b=S.dnBase;S.dnEdit=null;S.dnBase=null;
-    if(b&&b.saved){const m=mrDay(b.d);if((m.intention||"")!==b.intent){m.intention=b.intent;await mrSave()}await dayNoteSave(b.d,b.body,null);toast("Put back as it was.",2000)}
+    if(b&&b.saved){const m=mrDay(b.d);if((m.intention||"")!==b.intent){m.intention=b.intent;await mrSave()}await dayNoteSave(b.d,b.body,b.how);toast("Put back as it was.",2000)}
     render();return}
   if(act==="dnmore"){S.dnMore=S.dnMore===el.dataset.d?null:el.dataset.d;paintContent();return}
-  if(act==="dnsave"){clearTimeout(dnT);await dnQ;const d=el.dataset.d,bi=document.getElementById("dn_body"),ii=document.getElementById("dn_int");const body=bi?bi.value:"",intent=ii?ii.value.trim():"";
-    if(bi)bi.blur();if(ii)ii.blur();S.dnEdit=null;const base=S.dnBase&&S.dnBase.d===d?S.dnBase.body:null;S.dnBase=null;
-    const m=mrDay(d);if((m.intention||"")!==intent){m.intention=intent;await mrSave()}
-    const r=await dayNoteSave(d,body,null);render();
+  if(act==="dnsave"){clearTimeout(dnT);await dnQ;const d=el.dataset.d,bi=document.getElementById("dn_body"),ii=document.getElementById("dn_int"),hw=dnHowVal();const body=bi?bi.value:"";
+    if(bi)bi.blur();if(ii)ii.blur();S.dnEdit=null;const B=S.dnBase&&S.dnBase.d===d?S.dnBase:null,base=B?B.body:null;S.dnBase=null;
+    const m=mrDay(d);if(ii){const intent=ii.value.trim();if((m.intention||"")!==intent){m.intention=intent;await mrSave()}}
+    const r=await dayNoteSave(d,body,hw);render();
     /* new lines are read like a capture: tasks, events and changes to people come back as suggestions (core rule: processing
-       looks for updates to anything); what counts as new is measured from when Edit opened, since it saved as you wrote */
-    const added=base==null?r.added:MR.addedText(base,body);
+       looks for updates to anything); what counts as new is measured from when Edit opened, since it saved as you wrote. On a
+       past day the note's own date is that day, so what it finds lands there. */
+    const added=base==null?r.added:MR.addedText(base+"\n"+(B.how||""),body+"\n"+(hw==null?"":hw));
     if(r.n&&added&&added.length>12&&S.sample)await processNote(r.n.id);else toast("Saved.",2000);return}}
 /* ---------- item helpers ---------- */
 const fname=id=>{const p=S.people.find(p=>p.id===id)||(S.arch_people||[]).find(p=>p.id===id)||{};return p.name?dispName(p):id};
@@ -5157,10 +5166,12 @@ function dayLogBody(d){
   const sec=(t,c,body,x)=>`<div class="panel dlsec"><h2>${t} <span class="c">${c}</span><span class="sp"></span>${x||""}</h2>${body}</div>`;
   const rows=L=>L.map(i=>i.kind==="event"?evRow(i,{grid:1,sph:1,nonotes:1}):itemRow(i,{sphere:1})).join("");
   let main=`<div class="panel dnote">${dayNoteCard(d,eb=>`<h2>${kindTile("note","sm")} Day note<span class="sp"></span>${eb}</h2>`)}</div>`;
-  main+=sec("Events",evs.length,evs.length?rows(evs):`<p class="mute">No events.</p>`);
+  /* adding to a day gone by (owner: "I would like to add back-dated info"): New Event…, Task… or Note… on this day */
+  const add=k=>`<button class="lnk" data-act="mq" data-d="${d}" data-k="${k}" title="Add ${k==="event"?"an event":"a "+k} on this day">Add</button>`;
+  main+=sec("Events",evs.length,evs.length?rows(evs):`<p class="mute">No events.</p>`,add("event"));
   const tc=[done.length?done.length+" done":"",added.length?added.length+" added":"",moved.length?moved.length+" moved":"",left.length?left.length+" left open":""].filter(Boolean).join(" · ");
-  main+=sec("Tasks",tc||0,(done.length?`<div class="sub">Done</div>${rows(done)}`:"")+(added.length?`<div class="sub">Added</div>${rows(added)}`:"")+(left.length?`<div class="sub">Left open</div>${rows(left)}`:"")+(moved.length?`<div class="sub">Moved to another day</div>${moved.map(i=>`<div class="it"><span class="gl">↪</span><div class="mid"><div class="ttl ink2">${esc(safeTitle(i))}</div><div class="dt">now on <a href="#day:${esc(tday(i))}">${esc(shortDate(tday(i)))}</a></div></div></div>`).join("")}`:"")+(tc?"":`<p class="mute">No tasks done or added.</p>`));
-  main+=sec("Notes &amp; ideas",notes.length,notes.length?rows(notes):`<p class="mute">No notes or ideas.</p>`);
+  main+=sec("Tasks",tc||0,(done.length?`<div class="sub">Done</div>${rows(done)}`:"")+(added.length?`<div class="sub">Added</div>${rows(added)}`:"")+(left.length?`<div class="sub">Left open</div>${rows(left)}`:"")+(moved.length?`<div class="sub">Moved to another day</div>${moved.map(i=>`<div class="it"><span class="gl">↪</span><div class="mid"><div class="ttl ink2">${esc(safeTitle(i))}</div><div class="dt">now on <a href="#day:${esc(tday(i))}">${esc(shortDate(tday(i)))}</a></div></div></div>`).join("")}`:"")+(tc?"":`<p class="mute">No tasks done or added.</p>`),add("task"));
+  main+=sec("Notes &amp; ideas",notes.length,notes.length?rows(notes):`<p class="mute">No notes or ideas.</p>`,add("note"));
   if(ph.length)main+=sec("Photos",ph.length,dayPhotoStrip(ph));
   const ac=actHtml(d);main+=sec("In the app",ac.n||"",ac.html||ac);
   /* beside it on a desktop (below on a phone): the month, shaded by how each day went, and the same day a year before */

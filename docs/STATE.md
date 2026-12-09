@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-09.
 
 ## Where we are
+- **Changed 2026-12-09, newest (owner, on a past day's log: "for previous days, doesn't make sense to still say to set an
+  intention. and 'how it went' are those different. but I would like to add back-dated info"):** on a past day the Day note no longer
+  offers an intention (unless one was set): empty, it says "Write about this day…"; with only Close the Day's words, those are the
+  day's text instead of an empty line above a "How it went" section. Edit on a past day has "About this day" and an editable "How it
+  went" (its "Rated …" line is kept; `dnHowVal`); both save as you type, Cancel puts both back, and Save reads what was added as a
+  capture dated that day. The log's Events, Tasks and Notes & ideas boxes have Add (New … on that day, `mqAdd`). Checked in demo mode
+  at 1400×1000.
 - **Built 2026-12-09, newest (owner, on a Day note page: "they should be displayed differently… a separate section… enabled by
   default… like a system one that can't be changed… I kind of think of the dashboard as that daily note… what you would want to look
   back on is like a log… what you did that day what your tasks were and what your notes and ideas were. And also maybe a log of what
