@@ -2292,6 +2292,8 @@ function monthRow(ds,d,dow,its,openDay){
 /* ---------- a day at a glance (src/dayActivity.ts; docs/product/plan-day-calendar.md) ----------
    Month as a grid like Day One's: a day with photos shows its photo, any other day one small grey mark for how full it was,
    and on a desktop its main event. The Year in days and the photo strips on a person's timeline read the same days. */
+/* a mouse rests on a Month day for its preview card (below, after the row menus), so the cell has no hover text of its own */
+const DAYPEEK=!!(window.matchMedia&&matchMedia("(hover:hover) and (pointer:fine)").matches);
 const mLay=()=>{try{return localStorage.getItem("bj_mlay")==="list"?"list":"grid"}catch(_){return"grid"}};
 const skipDayImg=m=>/profile photo|^Tag image/i.test(m.src||"")||S.people.some(p=>p.photoImg===m.id);
 const imgParentDay=id=>{const it=itemById(id);return it?String(it.date||""):""};
@@ -2306,7 +2308,7 @@ function monthGrid(ym,y,m,nd){
   let h=`<div class="mcal" aria-label="${MON[m-1]} ${y}">${WDN.map(w=>`<div class="mcw" aria-hidden="true">${w}</div>`).join("")}${`<div aria-hidden="true"></div>`.repeat(lead)}`;
   for(const e of D.values()){
     const c=e.cover,t=e.main?shortOf(e.main):"",lab=dayLab(e,longDate(e.day));
-    h+=`<div class="mcd${c?" ph":""}${e.day===td?" t":""}${e.n?"":" emp"}" role="button" tabindex="0" data-act="mcsel" data-d="${e.day}" aria-label="${esc(lab)}" title="${esc(lab)}">${c?`<img src="${esc(imgSrc(c))}" alt="" loading="lazy" draggable="false">`:""}<span class="mcn">${+e.day.slice(8)}</span>${t?`<span class="mct">${esc(t)}</span>`:""}${!c&&e.level?`<span class="mcl l${e.level}"></span>`:""}</div>`}
+    h+=`<div class="mcd${c?" ph":""}${e.day===td?" t":""}${e.n?"":" emp"}" role="button" tabindex="0" data-act="mcsel" data-d="${e.day}" aria-label="${esc(lab)}"${DAYPEEK?"":` title="${esc(lab)}"`}>${c?`<img src="${esc(imgSrc(c))}" alt="" loading="lazy" draggable="false">`:""}<span class="mcn">${+e.day.slice(8)}</span>${t?`<span class="mct">${esc(t)}</span>`:""}${!c&&e.level?`<span class="mcl l${e.level}"></span>`:""}</div>`}
   h+=`</div>`;
   return h+(sel&&D.has(sel)?monthDayPanel(D.get(sel)):"")}
 function monthDayPanel(e){
@@ -2501,6 +2503,62 @@ document.addEventListener("contextmenu",e=>{if(e.pointerType==="touch"||(e.sourc
   const end=()=>{clearTimeout(lp);st=null};document.addEventListener("touchend",end,true);document.addEventListener("touchcancel",end,true);
   /* the lift that ends the hold is not a tap on the chip (it would open the person) */
   window.addEventListener("click",e=>{if(!held||!e.isTrusted)return;held=false;if(e.target.closest&&e.target.closest("#rowctx"))return;e.preventDefault();e.stopImmediatePropagation()},true)})();
+/* ---------- a day in the Month grid or Year in days (owner, 2026-12-09, "yes to all" of: hold for quick add, a preview on a desktop,
+   swipe between months, drag a task onto a day). A tap opens the day (mcsel, ydgo). Hold it on a phone, or right-click it, for Open Day
+   and New Event, Task or Note on that day (the quick add the day panel's ＋ links use). On a desktop a mouse resting on a Month day
+   shows a small card with its events, tasks, notes and photos; it never takes the click. An open task dragged onto a Month day (a
+   mouse, or hold-then-move by touch) moves there, with Undo. Swiping between months is src/gestures.ts. ---------- */
+async function mqAdd(d,k){const t=await askText("New "+k+" on "+shortDate(d)+":","");if(t){if(S.db)await captureToInbox(t,d,undefined,false,k);else await addQuick(t,d,undefined,k)}}
+const DAYSEL="#content .mcd[data-d],#content .ydd[data-d]";
+function openDayMenu(d,x,y){closeRowCtx();closeCtx();hideDayPeek();
+  const m=document.createElement("div");m.id="rowctx";m.className="menu open";m.setAttribute("role","menu");
+  m.innerHTML=`<div class="mhd mob" aria-hidden="true">${esc(longDate(d))}</div><button data-dm="open" role="menuitem">Open Day</button><hr>${["event","task","note"].map(k=>`<button data-dm="${k}" role="menuitem">New ${kindWord(k)}…</button>`).join("")}`;
+  document.body.appendChild(m);const r=m.getBoundingClientRect();m.style.left=Math.max(4,Math.min(x,innerWidth-r.width-6))+"px";m.style.top=Math.max(4,Math.min(y,innerHeight-r.height-6))+"px";
+  const btns=()=>[...m.querySelectorAll("button")],f=btns()[0];if(f)f.focus({preventScroll:true});
+  m.addEventListener("keydown",e=>{const B=btns(),i=B.indexOf(document.activeElement);
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();e.stopPropagation();B[(i+(e.key==="ArrowDown"?1:-1)+B.length)%B.length].focus()}
+    else if(e.key==="Escape"||e.key==="Tab"){e.preventDefault();e.stopPropagation();closeRowCtx()}});
+  m.addEventListener("click",async e=>{const o=e.target.closest("[data-dm]");if(!o)return;e.stopPropagation();closeRowCtx();
+    if(o.dataset.dm==="open")location.hash="#day:"+d;else await mqAdd(d,o.dataset.dm)})}
+document.addEventListener("contextmenu",e=>{if(e.pointerType==="touch"||(e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents))return;
+  const c=e.target.closest&&e.target.closest(DAYSEL);if(!c)return;e.preventDefault();openDayMenu(c.dataset.d,e.clientX,e.clientY)});
+document.addEventListener("keydown",e=>{if(!(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")))return;
+  const c=e.target.closest&&e.target.closest(DAYSEL);if(!c)return;e.preventDefault();e.stopImmediatePropagation();const b=c.getBoundingClientRect();openDayMenu(c.dataset.d,b.left,b.bottom+4)},true);
+(function(){let st=null,lp=null,held=false;
+  document.addEventListener("touchstart",e=>{held=false;if(e.touches.length>1)return;const c=e.target.closest&&e.target.closest(DAYSEL);if(!c)return;const t=e.touches[0];st={c,x:t.clientX,y:t.clientY};clearTimeout(lp);
+    lp=setTimeout(()=>{if(!st||document.querySelector(".tdghost"))return;const c2=st.c,q=c2.getBoundingClientRect();st=null;held=true;if(navigator.vibrate)navigator.vibrate(10);openDayMenu(c2.dataset.d,q.left,q.bottom+4)},550)},{passive:true,capture:true});
+  document.addEventListener("touchmove",e=>{if(!st)return;const t=e.touches[0];if(Math.hypot(t.clientX-st.x,t.clientY-st.y)>10){clearTimeout(lp);st=null}},{passive:true,capture:true});
+  const end=()=>{clearTimeout(lp);st=null};document.addEventListener("touchend",end,true);document.addEventListener("touchcancel",end,true);
+  /* the lift that ends the hold is not a tap on the day (it would open it) */
+  window.addEventListener("click",e=>{if(!held||!e.isTrusted)return;held=false;if(e.target.closest&&e.target.closest("#rowctx"))return;e.preventDefault();e.stopImmediatePropagation()},true)})();
+let peekT=0;
+function hideDayPeek(){clearTimeout(peekT);const p=document.getElementById("mcpeek");if(p)p.remove()}
+function showDayPeek(c){hideDayPeek();if(!c.isConnected||document.getElementById("rowctx"))return;const d=c.dataset.d,e=dayInfo(d,d).get(d);if(!e)return;
+  const evs=evSortList(e.items.filter(i=>i.kind==="event")),tks=e.items.filter(i=>i.kind==="task"),nts=e.items.filter(i=>i.kind!=="event"&&i.kind!=="task"),N=6;
+  const line=(lead,i)=>`<div class="pkl"><span class="pkt">${esc(lead)}</span><span class="pkx">${esc(i.sensitive?"Private":shortOf(i))}</span></div>`;
+  const rows=[...evs.map(i=>line(cleanTitle(i).time||"All day",i)),...tks.map(i=>line(isOpen(i)?"Task":"Done",i)),...nts.map(i=>line(kindWord(i.kind),i))];
+  const ph=e.photos.slice(0,4);
+  const p=document.createElement("div");p.id="mcpeek";p.setAttribute("aria-hidden","true");
+  p.innerHTML=`<div class="pkh">${esc(longDate(d))}</div>${ph.length?`<div class="pkph">${ph.map(m=>`<img src="${esc(imgSrc(m))}" alt="" loading="lazy">`).join("")}</div>`:""}${rows.length?rows.slice(0,N).join("")+(rows.length>N?`<div class="pkm">${rows.length-N} more</div>`:""):`<div class="pkm">Nothing logged.</div>`}<div class="pkf">Click to open · right-click to add</div>`;
+  document.body.appendChild(p);const b=c.getBoundingClientRect(),r=p.getBoundingClientRect(),gap=8;
+  let x=b.right+gap;if(x+r.width>innerWidth-6)x=b.left-gap-r.width;if(x<6)x=Math.max(6,Math.min(b.left,innerWidth-r.width-6));
+  p.style.left=x+"px";p.style.top=Math.max(6,Math.min(b.top,innerHeight-r.height-6))+"px"}
+if(DAYPEEK){
+  document.addEventListener("mouseover",e=>{const c=e.target.closest&&e.target.closest("#content .mcd[data-d]");if(!c)return;
+    const from=e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest(".mcd");if(from===c)return;hideDayPeek();peekT=setTimeout(()=>showDayPeek(c),450)});
+  document.addEventListener("mouseout",e=>{const c=e.target.closest&&e.target.closest("#content .mcd[data-d]");if(!c)return;const to=e.relatedTarget;if(to&&c.contains(to))return;hideDayPeek()});
+  ["mousedown","dragstart","hashchange","resize"].forEach(n=>window.addEventListener(n,hideDayPeek,true));window.addEventListener("scroll",hideDayPeek,true)}
+(function(){let src=null;
+  const cellOf=t=>t&&t.closest?t.closest("#content .mcd[data-d]"):null;
+  const clr=()=>document.querySelectorAll(".mcd.dropon").forEach(x=>x.classList.remove("dropon"));
+  document.addEventListener("dragstart",e=>{const r=e.target.closest&&e.target.closest(".it[data-id]"),it=r&&itemById(r.dataset.id);
+    src=it&&it.kind==="task"&&isOpen(it)&&!it.sensitive&&document.querySelector("#content .mcal")?it:null},true);
+  document.addEventListener("dragover",e=>{const c=src&&cellOf(e.target);if(!c){if(src)clr();return}
+    e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect="move";if(!c.classList.contains("dropon")){clr();c.classList.add("dropon")}},true);
+  document.addEventListener("drop",async e=>{const c=src&&cellOf(e.target);if(!c)return;e.preventDefault();e.stopPropagation();
+    const it=src,d=c.dataset.d;src=null;clr();document.querySelectorAll(".it.dragging").forEach(x=>x.classList.remove("dragging"));
+    if(DT.dueKindOf(it)==="day"&&tday(it)===d)return;await bulkOn([it],"move",d)},true);
+  document.addEventListener("dragend",()=>{src=null;clr()},true)})();
 /* header: back/forward enabled only when there is somewhere to go */
 function updHist(){try{const n=window.navigation;if(!n)return;const b=document.querySelector('#top [data-act="back"]'),f=document.querySelector('#top [data-act="fwd"]');if(b)b.disabled=!n.canGoBack;if(f)f.disabled=!n.canGoForward}catch(e){}}
 function paintTop(){paintTop0();updHist();notifyBadge()}
@@ -6657,7 +6715,7 @@ document.addEventListener("click",async e=>{
     case"cpdir":S.capf=S.capf||{};S.capf.rev=!S.capf.rev;paintContent();break;
     case"cpv":S.capf=S.capf||{};S.capf.view=el.dataset.v;paintContent();break;
     case"setthumb":{const it2=S.items.find(i=>i.id===el.dataset.id);if(it2){it2.thumb=el.dataset.iid;await saveItem(it2);paintContent()}break}
-    case"mq":{e.stopPropagation();const d=el.dataset.d,k=el.dataset.k;const t=await askText("New "+k+" on "+shortDate(d)+":","");if(t){if(S.db)await captureToInbox(t,d,undefined,false,k);else await addQuick(t,d,undefined,k)}break}
+    case"mq":e.stopPropagation();await mqAdd(el.dataset.d,el.dataset.k);break;
     case"evai":aiTypes();break;
     case"pmode":S.pf=S.pf||{};S.pf.mode=el.dataset.v;paintContent();break;
     case"mig":if(it)openMigrate(it);break;

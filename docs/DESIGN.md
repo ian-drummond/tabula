@@ -149,9 +149,13 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   (a List | Grid control in its header; List is the bullet-journal log, kept per device). A day with photos shows its photo (the main
   event's own photo first); any other day one small grey mark whose length says how full it was (three sizes, relative to the month);
   on a desktop the main event's short title in grey. No sphere or kind colours and no counts in a cell: the owner found colours
-  overpowering. Today is the accent badge on its number, the chosen day an accent outline; choosing a day shows a panel under the grid
-  (its date, photos, items by kind). The **Year** page leads with **Year in days**: one square per day, the accent in three light
-  shades (plus empty grey), a square opens that day in Month. A How Full | How It Went switch in its header shows instead how each
+  overpowering. Today is the accent badge on its number; today's panel sits under the grid (its date, photos, items by kind). A tap or
+  click on a day opens that day. Hold a day (phone) or right-click it (desktop) for a menu: Open Day, New Event…, New Task…, New
+  Note… on that day. On a desktop a mouse resting on a Month day shows a small preview card beside it (date, up to four photos, up to
+  six lines of events with times, tasks and notes, "Click to open · right-click to add"); it never takes the pointer. An open task
+  dragged onto a Month day (mouse, or hold-then-move by touch) moves there with Undo; the day shows a dashed accent outline while it
+  is the target. Swiping across the page, a trackpad swipe or ← → steps the month. The **Year** page leads with **Year in days**:
+  one square per day, the accent in three light shades (plus empty grey), a square opens that day (hold or right-click: the same menu). A How Full | How It Went switch in its header shows instead how each
   day was rated in Close the Day: two greys for Rough and Meh, two light accent shades for Good and Great, unrated days plain. On a person's timeline a strip of their photos sits under each week and
   month heading. Photos belong to the day they were taken, else their item's day, else the day they were added.
 - **Today's day bar carries two small buttons, Review (with a count) and View.** Each opens its panel under the bar; both
