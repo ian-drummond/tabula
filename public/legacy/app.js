@@ -5430,7 +5430,28 @@ function docPropParts(p,open,L){const it=p.item,people=p.tagPeople||[],tags=p.ta
    </div>`:"";
   const acts=`<div class="pc-acts"><button class="pri pc-yes" data-act="pacc" title="Confirm: add these to the document" aria-label="Confirm">${ic("check")}<span>Confirm</span></button><button class="pc-no" data-act="prej" title="Dismiss" aria-label="Dismiss">${ic("close")}<span>Dismiss</span></button><span class="mwrap"><button class="pc-more" data-act="imenu" aria-haspopup="menu" title="More: dismiss with a reason" aria-label="More actions">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="prejr" data-v="wrong" role="menuitem">Dismiss: Wrong details</button></div></span><span class="sp"></span>${tgt?`<a class="lnk" href="#item:${esc(tgt.id)}">Open Document</a>`:""}</div>`;
   return{sum,det,acts}}
-function propCard(p,sel,inCard){const it=p.item,k=it.kind||"note",open=S.pOpen===p.id,td=today(),isDoc=p.kind==="docTags";
+/* an Inbox suggestion starts folded to one row, like Start the Day's list: tile, title, one quiet line, ✓ and ✕ (owner, 2026-12-09:
+   "most of the time I know from the first line what I wanna do"). A tap on the title unfolds the full card; Review mode is always full. */
+const ibxOpenSet=()=>S.ibxOpen=S.ibxOpen||new Set();
+const ibxUnfolded=p=>ibxOpenSet().has(p.id)||S.pOpen===p.id||S.inboxFocus===p.id;
+function ibxMini(p,sel,inCard){const it=p.item||{},add=p.kind==="add"&&p.item,k=add?it.kind||"note":"",td=today(),sk=skipOf(p);
+  let ttl,line,tile;
+  if(add){ttl=k==="event"&&it.time?cleanTitle(it).t:it.text;tile=kindTile(k);
+    const d=it.date||p.date,dl=k==="task"&&it.due?DT.dueLabel({...it,kind:"task"},td):"";
+    const when=k==="task"?(dl||"Needs a date")+(p.dueGuess&&it.due?" (guess)":""):k==="event"&&d?(d===td?"Today":d===addDays(td,1)?"Tomorrow":shortDate(d))+(it.time?" "+normTime(it.time):""):"";
+    const so=VZ.sourceOf(p),low=p.confidence!=null&&p.confidence<.55;
+    line=[when,!inCard&&so&&so.label,low?"Not sure":""].filter(Boolean).join(" · ")}
+  else{const tgt=p.targetId&&S.items.find(i=>i.id===p.targetId);tile=kindTile(tgt?kindKey(tgt):"note");
+    if(p.kind==="docTags")ttl="People and tags for "+(tgt?tgt.text:"a document");
+    else if(p.kind==="merge"){const keep=S.items.find(i=>i.id===p.keepId);ttl="Merge duplicates: "+(keep?cleanTitle(keep).t:(p.item&&p.item.text)||"")}
+    else if(p.kind==="moveEv")ttl=moveText(p);else if(p.kind==="upd")ttl=updText(p);
+    else ttl=propLabel(p)+(p.item&&p.item.text?": "+p.item.text:"");
+    line=p.kind==="docTags"?[...(p.tagPeople||[]),...(p.tagColls||[])].join(", "):p.reason||""}
+  if(sk)line="Won't be added · "+sk.why;
+  return`<article class="ibcard ibmini${sel[p.id]?" picked":""}${sk?" pc-skipped":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}" data-g="${esc(propGroup(p))}"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><button type="button" class="ibm-t" data-act="pexp" aria-expanded="false" title="Show details">${tile}<span class="mr-prt"><span class="ttl">${esc(ttl||"")}</span>${line?`<span class="mute dsm">${esc(line)}</span>`:""}</span></button>${sk?skipBtn(p,sk,"mr-ban"):""}<button class="mr-ok" data-act="pacc" title="Confirm" aria-label="Confirm">${ic("check")}</button><button class="mr-no" data-act="prej" title="Dismiss" aria-label="Dismiss">${ic("close")}</button></article>`}
+const ibxFold=`<button type="button" class="pc-fold" data-act="pexp" aria-expanded="true" title="Fold to one line" aria-label="Fold to one line">${ic("chevd")}</button>`;
+function propCard(p,sel,inCard,full){if(!full&&!ibxUnfolded(p))return ibxMini(p,sel,inCard);
+  const it=p.item,k=it.kind||"note",open=S.pOpen===p.id,td=today(),isDoc=p.kind==="docTags";
   const c=k==="event"?cleanTitle(it):{t:it.text},conf=p.confidence==null?"":p.confidence>=.8?"High":p.confidence>=.55?"Medium":"Low";
   const cp=p.capture&&(S.caps||[]).find(x=>x.id===p.capture),files=(cp&&cp.files)||[];
   const people=p.tagPeople||[],dayV=k==="task"?it.due:(it.date||p.date),late=k==="task"&&it.due&&DT.isOverdue({...it,kind:"task"},td);
@@ -5455,18 +5476,18 @@ function propCard(p,sel,inCard){const it=p.item,k=it.kind||"note",open=S.pOpen==
   const acts=`<div class="pc-acts"><button class="pri pc-yes" data-act="pacc" title="Confirm: add it" aria-label="Confirm">${ic("check")}<span>Confirm</span></button><button class="pc-no" data-act="prej" title="Dismiss" aria-label="Dismiss">${ic("close")}<span>Dismiss</span></button><span class="mwrap"><button class="pc-more" data-act="imenu" aria-haspopup="menu" title="More: already done, add to something you have, dismiss with a reason" aria-label="More actions">${ic("more")}</button><div class="menu imenu" role="menu">${k==="task"?`<button data-act="pdone" role="menuitem">Already Done</button>`:""}<button data-act="pmergeinto" role="menuitem">Add to Something I Have…</button><hr>${PDISMISS.map(([v,l])=>`<button data-act="prejr" data-v="${v}" role="menuitem">Dismiss: ${l}</button>`).join("")}<hr><button data-act="prejign" role="menuitem" class="red">Never Suggest This Again</button></div></span><span class="sp"></span><button class="lnk" data-act="pedit" title="Open the full editor">Edit…</button></div>`;
   const sk=skipOf(p);
   return`<article class="ibcard${sel[p.id]?" picked":""}${open?" open":""}${S.inboxFocus===p.id?" hl":""}${sk?" pc-skipped":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}" data-g="${esc(propGroup(p))}">
-   <div class="pc-top"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><span class="kchip pc-kind k-${k}" title="${esc(KIND_WORD[k]||"Note")}">${kindTile(k)}${esc(KIND_WORD[k]||"Note")}</span><span class="pc-title" data-act="pdet" title="Edit details">${esc(k==="event"&&it.time?c.t:it.text)}</span>${sk?`<button class="pc-skip" data-act="pflip" title="${esc(sk.why)}. Tap to add it after all.">${ic("ban")}<span>Won't Add</span></button>`:""}${so?`<span class="pc-from" title="From ${esc(so.label)}">${ic(so.icon)}<span>${esc(so.label)}</span></span>`:""}${conf?`<span class="pc-conf ${conf.toLowerCase()}" title="How sure the AI is">${conf}</span>`:""}</div>
+   <div class="pc-top"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><span class="kchip pc-kind k-${k}" title="${esc(KIND_WORD[k]||"Note")}">${kindTile(k)}${esc(KIND_WORD[k]||"Note")}</span><span class="pc-title" data-act="pdet" title="Edit details">${esc(k==="event"&&it.time?c.t:it.text)}</span>${sk?`<button class="pc-skip" data-act="pflip" title="${esc(sk.why)}. Tap to add it after all.">${ic("ban")}<span>Won't Add</span></button>`:""}${so?`<span class="pc-from" title="From ${esc(so.label)}">${ic(so.icon)}<span>${esc(so.label)}</span></span>`:""}${conf?`<span class="pc-conf ${conf.toLowerCase()}" title="How sure the AI is">${conf}</span>`:""}${full?"":ibxFold}</div>
    ${p.reason&&!(inCard&&/^Read by AI|^From your capture/i.test(p.reason))?`<div class="pc-why"><b>Why it's here:</b> ${esc(p.reason)}${/[.!?”"]$/.test(p.reason)?"":"."}${p.sphereWhy&&p.sphereWhy.length?` <span class="mute">Sphere from ${esc(p.sphereWhy.join(", "))}.</span>`:""}</div>`:""}
    ${inCard||!(propSrcSays(p)||p.created)?"":`<div class="pc-src">${propSrcSays(p)?`<span class="sum-lab">Source:</span>${propSrc(p)}`:""}${p.created?`<span class="mute dsm">Found ${esc(agoText(p.created))}</span>`:""}</div>`}
    ${p.quote&&!inCard?`<blockquote class="pc-quote">${esc(p.quote)}</blockquote>`:""}
    ${propExtras(p,true)}${isDoc?(d=>d.sum+d.det+d.acts)(docPropParts(p,open,L)):sum+det+acts}</article>`}
 const agoText=t=>{if(!t)return"";const m=Math.round((Date.now()-t)/6e4);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+"h ago":shortDate(new Date(t).toISOString().slice(0,10))};
-function propRow(p,tab,sel,inCard){
+function propRow(p,tab,sel,inCard,full){
   const srcLink=p.src&&/^(https:|evernote:)/.test(p.src.link||"")?` · <a href="${esc(p.src.link)}" target="_blank" rel="noopener">Open Source</a>`:"";
   const metaBits=inCard?"":[p.reason,(p.src&&p.src.name&&!/^Quick add$/.test(p.src.name)&&!/^From /.test(p.reason||""))?"Source: "+p.src.name:""].filter(Boolean).join(" · ");
   let acts="";
   if(tab==="New")acts=`<button class="pri" data-act="pacc">Confirm</button><span class="psub"><button class="lnk" data-act="prej">Dismiss</button><span class="mwrap"><button class="lnk" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="pedit" role="menuitem">Edit…</button><button data-act="psnzgo" data-v="tom" role="menuitem">Snooze Until Tomorrow</button><button data-act="psnzgo" data-v="mon" role="menuitem">Snooze Until Next Mon</button><button data-act="psnzgo" data-v="wk" role="menuitem">Snooze for a Week</button><hr><button data-act="prejign" role="menuitem" class="red">Dismiss and Ignore</button></div></span></span>`;
-  if(tab==="New")return propCard(p,sel,inCard);
+  if(tab==="New")return propCard(p,sel,inCard,full);
   else if(tab==="Snoozed")acts=`<span class="mute dsm">Back ${esc(shortDate(p.snoozeUntil))}</span><button data-act="prest">Move to New Now</button><button class="lnk red" data-act="prej">Dismiss</button>`;
   else if(tab==="Dismissed")acts=`<button data-act="prest">Restore to New</button>`;
   else if(tab==="Added for you")acts=`<span class="mute dsm">Added directly: ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute dsm">(removed)</span>`}`;
@@ -5499,15 +5520,16 @@ function pageReview(){
     h=`<div class="ibx-prog${lay==="review"?" ibx-revp":""}"><div class="ibx-l1">${layH}<b>Sorting the inbox</b><span class="mute">${ps.length} left</span><span class="ibx-bar"><i style="width:${Math.round(100*done/S.ibxStart)}%"></i></span>${done?`<span class="mute dsm">${done} done</span>`:""}<span class="sp"></span><span class="ibx-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>${S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}</span></div><div class="ibx-l2"><label><input type="checkbox" data-act="iall" ${n0===ps.length?"checked":""}> Select all</label><span class="mute dsm">${n0?n0+" selected":ps.length+" waiting"}</span><span class="sp"></span>${n0?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n0}</button><button data-act="ibulk" data-v="snooze">Snooze ${n0}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n0}</button>`:""}</div></div>`+trustPanel()+photoSortPanel()}
   else if(tab==="New")S.ibxStart=0;
   if(!ps.length)return fin(h+`<p class="mute">${tab==="New"?"Inbox is clear. Captures the AI is sure about are added directly, with Undo; everything else waits here until you confirm it. It learns from what you confirm, change and dismiss. Dismiss remembers your no; Snooze brings it back later.":"Nothing here."}</p>`);
-  const card=p=>{
-    if((p.kind==="add"||p.kind==="docTags")&&p.item)return propRow(p,tab,sel);
+  const card=(p,full)=>{
+    if((p.kind==="add"||p.kind==="docTags")&&p.item)return propRow(p,tab,sel,false,full);
+    if(tab==="New"&&!full&&!ibxUnfolded(p))return ibxMini(p,sel);
     let btns="";
     if(tab==="New")btns=`<button class="pri" data-act="pacc">Confirm</button>${p.item&&p.kind==="add"?`<button data-act="pedit">Edit</button>`:""}<button data-act="psnz">Snooze</button><button class="warn" data-act="prej">Dismiss</button>${p.item&&p.kind==="add"?`<button class="lnk" data-act="prejign" title="Dismiss, and never suggest this again">Dismiss and Ignore</button>`:""}`+(S.snzFor===p.id?`<span class="row" style="gap:var(--s1)"><span class="mute">until</span><button data-act="psnzgo" data-v="tom">Tomorrow</button><button data-act="psnzgo" data-v="mon">Next Mon</button><button data-act="psnzgo" data-v="wk">In a week</button></span>`:"");
     else if(tab==="Snoozed")btns=`<span class="mute">Back ${esc(shortDate(p.snoozeUntil))}</span><button data-act="prest">Move to New now</button><button class="warn" data-act="prej">Dismiss</button>`;
     else if(tab==="Dismissed")btns=`<button data-act="prest">Restore to New</button>`;
     else if(tab==="Added for you")btns=`<span class="mute">Added directly: ${esc(engKeyLabel(p.ruleKey||"").toLowerCase())}</span>${p.createdId&&S.items.some(i=>i.id===p.createdId)?`<button data-act="pundo">Undo</button>`:`<span class="mute">(removed)</span>`}`;
     else btns=`<span class="mute">Added</span>`;
-    return`<div class="panel prop${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}"><div style="display:flex;gap:10px;align-items:flex-start">${tab==="New"?`<input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} style="margin-top:var(--s1)">`:""}<div style="flex:1;min-width:0">${propBody(p)}</div></div>${clar(p,tab)}<div class="row" style="margin-top:var(--s2)">${btns}</div></div>`};
+    return`<div class="panel prop${S.inboxFocus===p.id?" hl":""}" data-pid="${esc(p.id)}"><div style="display:flex;gap:10px;align-items:flex-start">${tab==="New"?`<input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} style="margin-top:var(--s1)">`:""}<div style="flex:1;min-width:0">${propBody(p)}</div>${tab==="New"&&!full?ibxFold:""}</div>${clar(p,tab)}<div class="row" style="margin-top:var(--s2)">${btns}</div></div>`};
   /* New: grouped by where things came from (owner's choice, 2026-12-02), each group collapsible; Your entries keep one card per
      thing written, holding what the AI made of it */
   if(tab==="New"){const shut=ibxShut(),gHead=(g,n)=>`<h3 class="ibx-gh"><button type="button" data-act="ibxg" data-g="${esc(g)}" aria-expanded="${!shut.has(g)}">${ic("chevd","ibx-car")}<span>${esc(g)}</span><span class="c">${n}</span></button></h3>`;
@@ -5532,20 +5554,20 @@ function pageReview(){
       const p=order[S.ibxRevI],done=Math.max(0,S.ibxStart-ps.length),tot=S.ibxStart,nx=[1,2].map(n=>order[(S.ibxRevI+n)%order.length]).filter((x,i,a)=>x&&x.id!==p.id&&a.indexOf(x)===i);
       const mini=q=>{const it=q.item||{},kk=it.kind||"note",so=VZ.sourceOf(q);return`<button type="button" class="ibx-mini" data-act="ibxrevgo" data-v="${esc(q.id)}">${kindTile(kk)}<span class="mid"><span class="ttl">${esc(it.text||propLabel(q))}</span>${so?`<span class="mute dsm">${ic(so.icon)}${esc(so.label)}</span>`:""}</span></button>`};
       h+=`<div class="ibx-rev"><div class="ibx-revtop"><b>${S.ibxRevI+1} of ${ids.length}</b><span class="ibx-segs">${Array.from({length:Math.min(tot,24)},(_,i)=>`<i class="${i<done?"d":i===done?"c":""}"></i>`).join("")}</span><span class="mute dsm">${done?done+" done":""}</span></div>
-        <div class="ibx-stack">${card(p)}</div>
+        <div class="ibx-stack">${card(p,true)}</div>
         ${nx.length?`<div class="ibx-next"><div class="mute dsm">Up next</div><div class="ibx-minis">${nx.map(mini).join("")}</div></div>`:""}
         <p class="mute dsm ibx-keys"><kbd>↵</kbd> confirm · <kbd>X</kbd> dismiss · <kbd>E</kbd> edit · <kbd>←</kbd> <kbd>→</kbd> step through · <kbd>Space</kbd> details</p></div>`;
       return fin(h)}
     /* Cards: a board, one column per source; Your entries keep one card per thing written */
     if(lay==="cards"){const cols=[];if(bundles.length)cols.push(["Your entries",nIn,bundles.map(capHtml).join("")]);
-      groups.forEach((a,g)=>{if(a.length)cols.push([g,a.length,(g==="Calendar"?`<p class="mute dsm ibx-gn">Each sweep reads today's and tomorrow's events.</p>`:"")+a.map(card).join("")])});
+      groups.forEach((a,g)=>{if(a.length)cols.push([g,a.length,(g==="Calendar"?`<p class="mute dsm ibx-gn">Each sweep reads today's and tomorrow's events.</p>`:"")+`<div class="ibx-list">${a.map(p=>card(p)).join("")}</div>`])});
       h+=`<div class="ibx-board">${cols.map(([g,n,body])=>`<section class="ibx-col"><h3 class="ibx-ch">${ic(GICON[g]||"inbox")}<span>${esc(g)}</span><span class="c">${n}</span></h3>${body}</section>`).join("")}</div>`;
       return fin(h)}
     if(bundles.length){h+=gHead("Your entries",nIn);if(!shut.has("Your entries"))h+=bundles.map(capHtml).join("")}
     /* a sweep reads today's and tomorrow's calendars (runSweep); the group says so (owner, 2026-12-06: "it should be clear") */
-    groups.forEach((a,g)=>{if(!a.length)return;h+=gHead(g,a.length);if(!shut.has(g))h+=(g==="Calendar"?`<p class="mute dsm ibx-gn">Each sweep reads today's and tomorrow's events from your calendars.</p>`:"")+a.map(card).join("")});
+    groups.forEach((a,g)=>{if(!a.length)return;h+=gHead(g,a.length);if(!shut.has(g))h+=(g==="Calendar"?`<p class="mute dsm ibx-gn">Each sweep reads today's and tomorrow's events from your calendars.</p>`:"")+`<div class="ibx-list">${a.map(p=>card(p)).join("")}</div>`});
     return fin(h)}
-  if(grouped){const byd=new Map();ps.forEach(p=>{const k=p.date||"—";if(!byd.has(k))byd.set(k,[]);byd.get(k).push(p)});const dayCards=a=>{let o="";const used=new Set();[["Events","event"],["Tasks","task"],["Notes","note"]].forEach(([l,k])=>{const arr=a.filter(q=>q.kind==="add"&&q.item&&(q.item.kind||"note")===k);if(!arr.length)return;arr.forEach(q=>used.add(q.id));o+=`<div class="panel"><h2>${kindTile(k,"sm")} ${l} <span class="c">${arr.length}</span></h2>${arr.map(card).join("")}</div>`});return o+a.filter(q=>!used.has(q.id)).map(card).join("")};
+  if(grouped){const byd=new Map();ps.forEach(p=>{const k=p.date||"—";if(!byd.has(k))byd.set(k,[]);byd.get(k).push(p)});const dayCards=a=>{let o="";const used=new Set();[["Events","event"],["Tasks","task"],["Notes","note"]].forEach(([l,k])=>{const arr=a.filter(q=>q.kind==="add"&&q.item&&(q.item.kind||"note")===k);if(!arr.length)return;arr.forEach(q=>used.add(q.id));o+=`<div class="panel"><h2>${kindTile(k,"sm")} ${l} <span class="c">${arr.length}</span></h2>${arr.map(q=>card(q)).join("")}</div>`});return o+a.filter(q=>!used.has(q.id)).map(q=>card(q)).join("")};
     byd.forEach((a,d)=>{h+=`<div class="gt">${esc(d==="—"?d:dlabel(d))} <span class="c">${a.length}</span></div>`+dayCards(a)})}
   else h+=ps.map(card).join("");
   return fin(h);
@@ -6876,6 +6898,7 @@ document.addEventListener("click",async e=>{
     case"ibulk":inboxBulk(el.dataset.v);break;
     case"pacc":acceptProp(el.closest("[data-pid]").dataset.pid);break;
     case"pdet":{const pid=el.closest("[data-pid]").dataset.pid;S.pOpen=S.pOpen===pid?null:pid;paintContent();break}
+    case"pexp":{const pid=el.closest("[data-pid]").dataset.pid,o=ibxOpenSet();if(el.getAttribute("aria-expanded")==="true"){o.delete(pid);if(S.pOpen===pid)S.pOpen=null;if(S.inboxFocus===pid)S.inboxFocus=null}else o.add(pid);paintContent();break}
     case"pset":{const p=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid);if(p&&p.item){const f=el.dataset.f,v=el.dataset.v;if(v)p.item[f]=v;else delete p.item[f];if(f==="date"&&v)p.date=v;if(f==="due"){delete p.dueGuess;delete p.item.dueKind;delete p.item.monthly}p.edited=true;await save("props",p);paintContent()}break}
     case"pdone":{const pid=el.closest("[data-pid]").dataset.pid;await acceptProp(pid,true);const p=S.props.find(x=>x.id===pid),x=p&&itemById(p.createdId);
       if(x&&x.kind==="task"){x.status="done";x.doneAt=localIso();await saveItem(x);toastUndo("Logged as done: “"+String(x.text).slice(0,40)+"”.",async()=>{x.status="open";delete x.doneAt;await saveItem(x);render()})}render();break}
@@ -9689,7 +9712,7 @@ const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_)
       const it=itemById(row.dataset.id);if(!it||it.sensitive||it.archivedAt)return null;
       return{kind:it.kind==="task"?"task":"item",open:isOpen(it),star:!!it.star,pinned:!!pinOf("item",it.id),list:it.list||"next",moveOn:!!row.querySelector("[data-act=qmig]"),moveTo:it.kind==="task"&&isOpen(it)?moveOnLabel(it):undefined}},
     run:async(row,a,x,y)=>{
-      if(row.classList.contains("prow")||row.classList.contains("ibcard")){const sel={confirm:"[data-act=pacc]",dismiss:"[data-act=prej]",edit:"[data-act=pedit]",snooze:'[data-act=psnzgo][data-v="tom"]',more:"[data-act=imenu]"}[a];if(sel)act(row,sel);return}
+      if(row.classList.contains("prow")||row.classList.contains("ibcard")){const sel={confirm:"[data-act=pacc]",dismiss:"[data-act=prej]",edit:"[data-act=pedit]",snooze:'[data-act=psnzgo][data-v="tom"]',more:"[data-act=imenu]"}[a];if(sel)act(row,row.classList.contains("ibmini")&&(a==="edit"||a==="more")?".ibm-t":sel);return}
       if(row.classList.contains("pcard")){const id=(row.dataset.go||"").replace(/^person:/,"");if(a==="open")row.click();else if(a==="pin")await pinMany([["person",id]]);return}
       if(row.classList.contains("tgrow")){const id=row.dataset.tid,sel={open:"[data-act=tgopen]",rename:"[data-act=tgrename]",more:".ac [data-act=imenu]"}[a];
         if(sel)act(row,sel);else if(a==="pin")await pinMany([["tag",id]]);return}

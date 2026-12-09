@@ -538,6 +538,18 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 .pc-acts button:not(.lnk):hover{background:var(--fill2);color:var(--ink)}
 .pc-acts button.pri{background:var(--accent-bg);color:var(--accent);font-weight:600}.pc-acts button.pri:hover{background:var(--accent-bg);color:var(--accent)}
 .pc-acts .ic{width:14px;height:14px}
+/* the Inbox as one list of folded rows (Start the Day's look); an unfolded card sits in the same box */
+.ibx-list{background:var(--surface);border-radius:var(--r3);box-shadow:var(--sh1),0 0 0 .5px var(--sep);margin:var(--s2) 0;overflow:hidden}
+#content .ibx-list>.ibcard,#content .ibx-list>.panel.prop{margin:0;border-radius:0;box-shadow:none;border-top:1px solid var(--sep)}
+#content .ibx-list>:first-child{border-top:0}
+#content .ibcard.ibmini{flex-direction:row;align-items:center;gap:var(--s2);padding:var(--s1) var(--s2) var(--s1) var(--s3);min-height:52px}
+.ibmini>input[type=checkbox]{flex:none;margin:0}
+.ibm-t{flex:1;min-width:0;display:flex;align-items:center;gap:var(--s2);background:none;border:0;box-shadow:none;padding:var(--s1) 0;min-height:0;text-align:left;color:var(--ink);font:inherit;cursor:pointer}
+.ibm-t .mr-prt .ttl{font-weight:500;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}.ibm-t .ktile{flex:none}
+.ibm-t:hover .ttl{text-decoration:underline}
+.pc-skipped .ibm-t .ttl{color:var(--ink3)}
+.pc-fold{flex:none;width:32px;height:32px;min-height:0;padding:0;margin-left:var(--s1);display:inline-grid;place-items:center;border:0;box-shadow:none;background:none;color:var(--ink3);border-radius:50%;cursor:pointer}
+.pc-fold .ic{width:16px;height:16px;transform:rotate(180deg)}.pc-fold:hover{background:var(--fill2);color:var(--ink)}
 @media (max-width:700px){.pc-grid{grid-template-columns:minmax(0,1fr)}.pc-grid>label{margin-top:var(--s1)}.pc-acts button:not(.lnk){padding:var(--s2) var(--s2)}.pc-top{flex-wrap:wrap}.pc-top .pc-title{order:3;flex:1 1 100%}.pc-top .pc-conf{margin-left:auto}.ibx-prog{gap:var(--s2)}.ibx-prog b,.ibx-prog span{white-space:nowrap}.ibx-bar{flex:1 1 60px}}
 @media (max-width:700px){.prow.pnew{flex-wrap:wrap}.prow.pnew .mid{flex:1 1 calc(100% - 40px)}#content .it.prow.pnew .pact{flex:1 1 100%;flex-direction:row;justify-content:flex-end;align-items:center;margin-top:var(--s1)}#content .it.prow.pnew .pact>button[data-act=pacc]{flex:0 1 auto;padding:0 var(--s4)}.capcard .capk .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}}.bulkbar{position:sticky;top:0;z-index:var(--z-bulk)}
 .panel.prop.hl{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-bg)}

@@ -37,10 +37,12 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   - **Inbox** cards: no "Why it's here:" or "Source:" labels; the kind is its tile and word, the fields are chips (Visual
     language, below; this replaced the earlier "no pills, plain text" rule on 2026-12-07), where it came from a small grey icon
     and word at the top right, and Confirm the one filled button. **Inbox layouts**, a List · Cards · Review control at the left of
-    the Sorting bar (desktop only, kept on the device; a phone always lists): **List** is the cards one under another, grouped by
-    source; **Cards** is a board, one column per source (Your entries, Calendar, Email, Sweeps and other, Suggested changes), each
-    card compact (tile, kind, source, title, one line why, chips, round ✕ and ✓, …, Edit…; no quote, no select box); **Review** is
-    one card at a time, large, with "N of M" and a segmented progress line over it, the next two as small cards under "Up next",
+    the Sorting bar (desktop only, kept on the device; a phone always lists): **List** is the suggestions one under another, grouped by
+    source, each **folded to one row** (owner, 2026-12-09: "most of the time I know from the first line what I wanna do"), the same
+    row as Start the Day's: select box, kind tile, title (two lines at most), one quiet line (day or due, time, where from, "Not sure"
+    when the AI is), round ✓ and ✕. A group's rows sit in one box with hairlines. A tap on the title unfolds the full card in place
+    (below); the chevron at its top right folds it again. **Cards** is a board, one column per source (Your entries, Calendar, Email, Sweeps and other, Suggested changes), each
+    card folded to the same one row; **Review** is one card at a time, always unfolded, large, with "N of M" and a segmented progress line over it, the next two as small cards under "Up next",
     and keys: Enter confirm, X dismiss, E edit, ← → (or J K) step, Space details. Confirming or dismissing shows the next one.
   - **Visual language** (owner, 2026-12-07, after Akiflow and Capacities: "a lot of text, not a lot of visual distinction…
     chips and cards and clear icons that are consistent"; mockups in project files `visual-desktop/`; `src/visual.ts`). One drawn
@@ -465,7 +467,9 @@ Added with the people, organization and sweep work. Same components, no new cont
 - **Inbox cards** (New only; the rest are quiet counts; 2026-12-02, modelled on the owner's other app after they found the
   Inbox ugly and its buttons oddly placed). A sticky **"Sorting the inbox · N left"** bar with a line that fills as they go,
   then the bulk bar, then **groups by source** (Your entries, Calendar, Email, Sweeps and other, Suggested changes), each a
-  small sentence-case heading with a count that folds and unfolds (remembered on the device). Each card, top to bottom:
+  small sentence-case heading with a count that folds and unfolds (remembered on the device). Every suggestion starts as one row
+  (Inbox layouts, above: tile, title, one quiet line, ✓ ✕); a tap on its title unfolds it into the card below, with a fold chevron at
+  the top right. Each unfolded card, top to bottom:
   1. A checkbox, the kind (Task, Event, Note), the title (bold, wraps; a click opens the details), and how sure the AI is (High
      in green, Medium, Low in orange) at the right.
   2. **Why it's here:** the reason in one sentence (left out inside an entry's card, where it would only say "read from your
