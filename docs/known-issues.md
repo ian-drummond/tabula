@@ -6,6 +6,8 @@ Remove a line when fixed.
 - iOS builds and signing need a Mac (relevant only if the phone app uses Capacitor).
 
 ## Code
+- Today's block dragging (2026-12-09): the blocks fold a moment after the drag starts (folding inside `dragstart` can cancel a
+  drag), so the drag picture is the block's title row as it looked unfolded. Checked only in Chromium; Safari and Firefox not tried.
 - Pop-ups on a phone open the app's filter menu by cancelling the tap's `touchend` (app.js, type-to-filter block). Checked only in
   Chromium's iPhone emulation; if Safari still opens its wheel as well, the fix is there.
 - Notifications: the iPhone shows no Done or Snooze buttons on a reminder (Safari's web push has no actions); a tap opens the task.

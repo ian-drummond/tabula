@@ -985,6 +985,14 @@ dialog.sheet::backdrop{background:var(--scrim)}
 .rstrip .rs-ic .ic{width:20px;height:20px;color:var(--accent);display:block}
 .rstrip .rs-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.rstrip .rs-m b{font-size:var(--t-body)}.rstrip .rs-m .mute{font-size:var(--t-small)}
 .rstrip.calm{background:none;padding:0 2px;margin:-2px 0 12px;gap:6px;justify-content:flex-start}.rstrip.calm .ic{width:13px;height:13px}
+/* the same, as one line in Today's Sweeps row (wide screens); a phone hides that row and keeps its own line (.dl-ph) */
+.rinl{display:inline-flex;align-items:center;gap:6px;min-width:0;margin-left:var(--s3);padding-left:var(--s3);border-left:1px solid var(--sep)}.rinl .ic{width:13px;height:13px;flex:none}
+.rinl.lead .ic{color:var(--accent);width:15px;height:15px}.rinl.lead b{font-size:var(--t-small);white-space:nowrap}.rinl-s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rinl-b{padding:2px 12px;font-size:var(--t-small);flex:none}
+.dlbar.dl-ph .rinl{margin-left:0;padding-left:0;border:0;flex:1 1 auto}.dlbar.dl-ph .rinl .ic{align-self:flex-start;margin-top:3px}
+.dlbar.dl-ph .dlsw{width:auto!important;flex:none}.dlbar.dl-ph .dlsw button{flex:none;padding-left:14px;padding-right:14px}.dlbar.dl-ph .rinl+.sp{flex:0 0 0}.dlbar.dl-ph .rinl.lead .rinl-s{display:none}.dlbar.dl-ph .rinl.lead{flex:0 1 auto}.dlbar.dl-ph .rinl.lead+.sp{flex:1}.dlbar.dl-ph .rinl.lead .ic{align-self:center;margin:0}
+@media (min-width:701px){.dlbar.dl-ph,div.dl-ph{display:none}}
+@media (max-width:700px){span.dl-desk{display:none}}
 /* the Day note on Today (after Capacities' daily note) */
 .dnote .dn-int{margin:0 0 var(--s2);display:flex;gap:var(--s2);align-items:baseline}
 .dnote .dn-body{font-size:var(--t-body)}.dnote .dn-body.clamp{max-height:9.6em;overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,var(--ink) 70%,transparent);mask-image:linear-gradient(to bottom,var(--ink) 70%,transparent)}
@@ -1515,6 +1523,14 @@ select{-webkit-appearance:none;appearance:none;padding:5px 28px 5px 10px;border:
 .pickmenu input{margin:var(--s1)}
 .selmenu .opt{padding:var(--s2) var(--s3);border-radius:var(--r2)}
 .daysecs>.sec{min-width:0}.daysecs>.sec.full{grid-column:1/-1}.sec.over{outline:2px dashed var(--accent);outline-offset:2px;border-radius:var(--r3)}
+/* rearranging (drag a block's grip): every block folds to its title row and a bar shows where the block will land */
+.daysecs>.sec{position:relative}
+.daysecs.arranging .panel>:not(h2):not(.dncard),.daysecs.arranging .dncard>:not(h2),.daysecs.arranging .panel h2 .sp~*,.daysecs.arranging .panel h2 button,.daysecs.arranging .panel h2 a{display:none!important}
+.daysecs.arranging .panel{padding-top:var(--s2);padding-bottom:var(--s2)}.daysecs.arranging .panel h2{margin:0}
+.daysecs.arranging>.sec.dragging{opacity:.35}
+.daysecs>.sec.ins-b::before,.daysecs>.sec.ins-a::after{content:"";position:absolute;background:var(--accent);border-radius:3px;pointer-events:none;z-index:var(--z-in)}
+.daysecs>.sec:not(.insv).ins-b::before{left:calc(-1 * var(--s2) - 2px);top:0;bottom:0;width:4px}.daysecs>.sec:not(.insv).ins-a::after{right:calc(-1 * var(--s2) - 2px);top:0;bottom:0;width:4px}
+.daysecs>.sec.insv.ins-b::before{top:calc(-1 * var(--s2) - 2px);left:0;right:0;height:4px}.daysecs>.sec.insv.ins-a::after{bottom:calc(-1 * var(--s2) - 2px);left:0;right:0;height:4px}
 .grip{cursor:grab;color:var(--ink3);display:inline-flex;align-items:center;margin-right:var(--s2);border-radius:var(--r1)}.grip:hover,.grip:focus-visible{color:var(--ink)}.grip .ic{width:14px;height:14px}
 .tsortbar{display:flex;gap:var(--s2);align-items:center;flex-wrap:wrap;margin:var(--s2) 0;padding:var(--s2) var(--s3);border:1px solid var(--sep);border-radius:var(--r3)}
 .star.prio .ic{width:13px;height:13px;vertical-align:-2px;stroke-width:2.2}

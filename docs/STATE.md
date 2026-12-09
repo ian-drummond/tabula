@@ -2,6 +2,16 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-09.
 
 ## Where we are
+- **Changed 2026-12-09, newest (owner: "move the start note on today page to same row as the sweeps to save space. make the drag
+  and drop better… if I start dragging something that's far on the bottom, it's not visually clear how I can drop it next to
+  something else. make the width control as an icon"):** on a wide screen Today's Start the Day / Close the Day line (or, when one
+  is due, its title, summary and button) now sits in the header's Sweeps row, and Log | Plan moved to the right end of that row;
+  the two lines under the header are gone. A phone (which hides the Sweeps row) shows one line: the ritual (title and button only
+  when due) beside a compact Log | Plan. Dragging a block's grip folds every block to its title row, so the whole layout fits on
+  screen, fades the dragged block, and shows a blue bar on the side it will land (left/right of a half-width block, above/below a
+  full-width one or when the dragged block is full width); the page scrolls near the top or bottom edge (`moveSec(a,b,after)`).
+  Make Wider / Make Narrower is now an icon beside each block's … menu (`widen`, `narrow`). Checked in demo mode at 1400×1000
+  (drags of a half and a full block, morning and evening times) and on an emulated iPhone 13. Not checked: Safari, Firefox.
 - **Changed 2026-12-09, newest (owner, on a past day's log: "for previous days, doesn't make sense to still say to set an
   intention. and 'how it went' are those different. but I would like to add back-dated info"):** on a past day the Day note no longer
   offers an intention (unless one was set): empty, it says "Write about this day…"; with only Close the Day's words, those are the
