@@ -74,7 +74,9 @@ const ICON={
  mic:'<rect x="6" y="1.8" width="4" height="7.4" rx="2"/><path d="M3.5 7.6a4.5 4.5 0 0 0 9 0M8 12.1v2.1"/>',
  up:'<path d="M8 13.5v-11M3.5 7 8 2.5 12.5 7"/>',
  sun:'<circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/>',
- moon:'<path d="M13.2 9.9A5.6 5.6 0 0 1 6.1 2.8a5.6 5.6 0 1 0 7.1 7.1z"/>'
+ moon:'<path d="M13.2 9.9A5.6 5.6 0 0 1 6.1 2.8a5.6 5.6 0 1 0 7.1 7.1z"/>',
+ widen:'<path d="M2 3v10M14 3v10M4.5 8h7M6.5 5.8 4.3 8l2.2 2.2M9.5 5.8l2.2 2.2-2.2 2.2"/>',
+ narrow:'<path d="M8 3v10M1.5 8h4.5M10 8h4.5M4 5.8 6.2 8 4 10.2M12 5.8 9.8 8 12 10.2"/>'
 };
 Object.assign(ICON,{clip:'<path d="M12.6 7.6 8 12.2a3.1 3.1 0 0 1-4.4-4.4l5-5a2.1 2.1 0 0 1 3 3l-5 5a1 1 0 0 1-1.5-1.4l4.4-4.4"/>',chain:'<path d="M6.8 9.2a2.3 2.3 0 0 0 3.2 0l2.4-2.4a2.3 2.3 0 0 0-3.2-3.2l-.8.8M9.2 6.8a2.3 2.3 0 0 0-3.2 0L3.6 9.2a2.3 2.3 0 0 0 3.2 3.2l.8-.8"/>'});
 Object.assign(ICON,{pin:'<path d="M6 2.5h4l-.6 4.2 2.1 2H4.5l2.1-2z"/><path d="M8 8.7v4.8"/>',search:'<circle cx="7" cy="7" r="4.3"/><path d="m10.3 10.3 3.2 3.2"/>',chev2:'<path d="m3.5 4 4 4-4 4M8.5 4l4 4-4 4"/>',edit:'<path d="M2.5 13.5l.7-3.1L10.9 2.7a1.6 1.6 0 0 1 2.3 2.3L5.6 12.8z"/><path d="M9.6 4l2.4 2.4"/>',migrate:'<path d="M3 12.5V9.5a3 3 0 0 1 3-3h7M10 3.5l3 3-3 3"/>',clock:'<circle cx="8" cy="8.5" r="5.3"/><path d="M8 5.8v2.9l1.9 1.2"/>',tag:'<path d="M2.5 3.2v4.1l6.2 6.2a1 1 0 0 0 1.4 0l3.4-3.4a1 1 0 0 0 0-1.4L7.3 2.5H3.2a.7.7 0 0 0-.7.7z"/><circle cx="5.4" cy="5.4" r="1"/>',selbox:'<rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M5.5 8.2l1.8 1.8 3.4-3.8"/>',swap:'<path d="M3 5h9M9 2l3 3-3 3M13 11H4M7 8l-3 3 3 3"/>',unlink:'<path d="M6.8 9.2 5.4 10.6a2.3 2.3 0 0 1-3.2-3.2L3.6 6M9.2 6.8l1.4-1.4a2.3 2.3 0 0 1 3.2 3.2L12.4 10"/><path d="M5 5 3.3 3.3M11 11l1.7 1.7"/>',resize:'<path d="M2 8h12M5 5 2 8l3 3M11 5l3 3-3 3"/>',minimize:'<path d="M3.5 12.5h9"/>',lock:'<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7"/>',bang:'<path d="M8 2.5v7"/><circle cx="8" cy="12.7" r=".7" fill="currentColor"/>',sort:'<path d="M2 4h3.5M8.5 4H14M2 8h7.5M12.5 8H14M2 12h1.5M6.5 12H14"/><circle cx="7" cy="4" r="1.5"/><circle cx="11" cy="8" r="1.5"/><circle cx="5" cy="12" r="1.5"/>',refresh:'<path d="M13 8a5 5 0 1 1-1.6-3.7"/><path d="M13 2.8v2.7h-2.7"/>',grip:'<circle cx="6" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="6" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="12" r="1" fill="currentColor" stroke="none"/>'});
@@ -507,8 +509,14 @@ function ritualBox(){if(!MR||!MR.rituals)return"";const{m,R}=rtNow();
   const row=(go,icn,l,st,at,later)=>`<a href="#${go}" class="rb-r${st==="due"?" due":""}${S.view===go?" on":""}">${ic(icn)}<span class="lbl">${l}</span><span class="n">${st==="done"?ic("check")+esc(rtTime(at)):st==="due"?"Now":later}</span></a>`;
   const wk=`<a href="#weekly" class="rb-r${R.week==="due"?" due":""}${S.view==="weekly"?" on":""}">${ic("events")}<span class="lbl">Plan the Week</span><span class="n">${R.week==="done"?ic("check")+esc(shortDate(ymd(new Date(S.lastWeekly.at))).split(", ")[0]):R.week==="due"?"Now":R.week==="missed"?"Not yet":"Sun"}</span></a>`;
   return`<div class="rbox" role="group" aria-label="Day reviews">${row("morning","sun","Start the Day",R.start,m.done,"")}${row("evening","moon","Close the Day",R.close,m.closed,"5 PM")}${wk}</div>`}
-function ritualStrip(){if(!MR||!MR.rituals)return"";const{td,m,R}=rtNow(),refl=MR.showsIn(mrWhere(),"morning")?mrPrompts(3,R.lead==="close"?"evening":"morning").length:0;
+/* inl: the same, as one line for the Sweeps row of Today's header bar (owner, 2026-12-09: "move the start note on today page to same
+   row as the sweeps to save space"); a phone, which hides that row, still gets the strip */
+function ritualStrip(inl){if(!MR||!MR.rituals)return"";const{td,m,R}=rtNow(),refl=MR.showsIn(mrWhere(),"morning")?mrPrompts(3,R.lead==="close"?"evening":"morning").length:0;
   const n=(k,one,many)=>k?k+" "+(k===1?one:many):"";
+  if(inl){const L={start:["sun","Start the Day","morning","Start"],close:["moon","Close the Day","evening","Close"],week:["events","Plan the Week","weekly","Plan"]}[R.lead];
+    if(L){const s=ritualStrip().match(/<span class="mute">([^<]*)<\/span>/);
+      return`<span class="rinl lead">${ic(L[0])}<b>${L[1]}</b>${s&&s[1]?`<span class="mute dsm rinl-s">${s[1]}</span>`:""}<button class="pri rinl-b" data-go="${L[2]}">${L[3]}</button></span>`}
+    const c=ritualStrip().match(/<span>(.*)<\/span><\/p>$/);return c?`<span class="rinl mute dsm">${ic(R.close==="done"?"moon":"sun")}<span>${c[1]}</span></span>`:""}
   if(R.lead==="start"){const ev=mrDayEvents(td).length,tk=V().filter(i=>isOpen(i)&&(tday(i)===td||overdue(i))).length,nw=wantNew().filter(p=>p.date<=addDays(td,1)||!p.date).length;
     const sum=[MR.summaryLine({events:ev,tasks:tk,inbox:nw}),n(refl,"thing to reflect on","things to reflect on")].filter(Boolean).join(" · ");
     return`<div class="rstrip"><span class="rs-ic">${ic("sun")}</span><div class="rs-m"><b>Start the Day</b><span class="mute">${esc(sum)}</span></div><button class="pri" data-go="morning">Start</button></div>`}
@@ -2178,15 +2186,17 @@ function pageDaily(){
   const title=S.range==="day"?dlabel(d):shortDate(a)+" – "+shortDate(b);
   /* day bar (docs/DESIGN.md): step through days, jump to a date; the toolbar owns Day/Week/Month/Year */
   const nrev=attStrip(d,props.length,true),vOpen=!!(S.copen&&S.copen.daily&&S.copen.daily.v);
+  const logM=S.range==="day"&&dayMode(d)==="log",isTd=S.range==="day"&&d===today(),rIn=isTd?ritualStrip(true):"";
   let h=pbar([
    {l:"Show",c:`<span class="seg">${[["day","Today"],["week","This Week"],["next","Next Week"]].map(([k,l])=>`<button data-act="showrange" data-v="${k}" class="${S.range===k?"on":""}">${l}</button>`).join("")}</span>
      ${dayStepper(S.range,"",d,title)}
      <span class="mute dsm">Week ${weekNo(d)} · <a href="#month:${monthOf(d)}">${monthLog(d)}</a></span>`,
     x:`${dayStepper(S.range,"stepm",d,title)}${S.range==="day"&&(S.layout||"cols")!=="cols"?prioChip(d):""}<button class="tbtn${S.attOpen?" on":""}" data-act="attopen" aria-expanded="${!!S.attOpen}" title="Things that need you">Review${nrev?` · ${nrev}`:""}</button><button class="tbtn${vOpen?" on":""}" data-act="dayview" aria-expanded="${vOpen}">${ic("viewopts")}<span>View</span></button>`},
-   {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:`<button class="lnk" data-go="review">Inbox${wantNew().length?" ("+wantNew().length+")":""}</button>`}]);
-  const logM=S.range==="day"&&dayMode(d)==="log";
-  h+=(S.range==="day"?`<div class="dlbar">${logM?dayLogHead(d):""}<span class="sp"></span>${dayModeSeg(d)}</div>`:"");
-  h+=(S.range==="day"&&d===today()?ritualStrip():"")+attStrip(d,props.length)+(S.prioOpen&&S.range==="day"&&!logM?prioPanel(d):"");
+   {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>${isTd?rIn:""}`,x:`${S.range==="day"&&!logM?`<span class="dl-desk">${dayModeSeg(d)}</span>`:""}<button class="lnk" data-go="review">Inbox${wantNew().length?" ("+wantNew().length+")":""}</button>`}]);
+  /* Log | Plan: in the Sweeps row on a wide screen; a phone hides that row, so it keeps its own line, with the quiet ritual line beside it */
+  if(S.range==="day")h+=logM?`<div class="dlbar">${dayLogHead(d)}<span class="sp"></span>${dayModeSeg(d)}</div>`
+    :`<div class="dlbar dl-ph">${rIn}<span class="sp"></span>${dayModeSeg(d)}</div>`;
+  h+=attStrip(d,props.length)+(S.prioOpen&&S.range==="day"&&!logM?prioPanel(d):"");
   if(logM)return h+dayLogBody(d);
   if(tselOn()){S.tsel.shown=tasks.map(i=>i.id);h+=tselBar("daily")}
   const blank=S.range==="day"&&d===today()&&!S.addIn&&S.dnEdit!==d&&!dayNoteGet(d)&&!(evsAll.length+tasks.length+done.length+notes.length);
@@ -5212,7 +5222,11 @@ function dash(){if(S._dash)return S._dash;let d=null;try{d=JSON.parse(localStora
     else b.push({...x,min:false})}});
   S._dash={blocks:b,small:!!(d&&d.small),more:!!(d&&d.more)};if(S._dash.more)S.detailMode="all";return S._dash}
 function saveDash(){PREF.set("bj_dash",JSON.stringify(S._dash));paintTop();paintContent()}
-function moveSec(a,b){const L=dash().blocks,from=L.findIndex(x=>x.id===a),to=L.findIndex(x=>x.id===b);if(from<0||to<0||from===to)return;const[x]=L.splice(from,1);L.splice(to,0,x);saveDash()}
+/* after: undefined takes b's place (the arrow keys); true/false puts a just after/before b (a drop shows which with a bar) */
+function moveSec(a,b,after){const L=dash().blocks,from=L.findIndex(x=>x.id===a);if(from<0||a===b||L.findIndex(x=>x.id===b)<0)return;
+  if(after===undefined){const to=L.findIndex(x=>x.id===b);const[x]=L.splice(from,1);L.splice(to,0,x)}
+  else{const[x]=L.splice(from,1);L.splice(L.findIndex(y=>y.id===b)+(after?1:0),0,x)}
+  saveDash()}
 /* Key dates on Today: birthdays, anniversaries, deaths and people's own dates (src/keyDates.ts). A day looks two weeks ahead;
    a week or month shows its own days. The block hides when nothing falls in that window. */
 function keyDatesIn(days){if(!days||!days.length)return[];const from=days[0],n=S.range==="day"?14:KD.daysBetween(from,days[days.length-1])+1;
@@ -5231,7 +5245,9 @@ function layoutBlocks(c){
   const{evs,evsAll,tasks,done,notes,days,evHtml,wideEv,wideTk,addBtn,addRow,ctl}=c,D=dash(),t=today();
   /* one … menu per block head (owner, 2026-12-04: the heads mixed outlined chips, icons and text links); the block's own extras
      (sort, "All Tasks") come first, then resize and minimize, which stay off phones */
-  const ctlb=(id,more)=>`<span class="mwrap blkm${more?"":" only"}"><button class="tbi" data-act="imenu" aria-haspopup="menu" title="More" aria-label="More for ${DASH_BLOCKS[id]}">${ic("more")}</button><div class="menu imenu" role="menu">${more||""}<button data-act="blksize" data-id="${id}" role="menuitem">${(D.blocks.find(x=>x.id===id)||{}).w===2?"Make Narrower":"Make Wider"}</button><button data-act="blkmin" data-id="${id}" role="menuitem">Minimize to the Bottom</button></div></span>`;
+  /* width is an icon beside the … menu (owner, 2026-12-09: "make the width control as an icon"); hidden on phones like the menu's size items */
+  const ctlb=(id,more)=>{const wide=(D.blocks.find(x=>x.id===id)||{}).w===2,wl=wide?"Make Narrower":"Make Wider";
+    return`<button class="tbi blkw" data-act="blksize" data-id="${id}" title="${wl}" aria-label="${wl}: ${DASH_BLOCKS[id]}">${ic(wide?"narrow":"widen")}</button><span class="mwrap blkm${more?"":" only"}"><button class="tbi" data-act="imenu" aria-haspopup="menu" title="More" aria-label="More for ${DASH_BLOCKS[id]}">${ic("more")}</button><div class="menu imenu" role="menu">${more||""}<button data-act="blkmin" data-id="${id}" role="menuitem">Minimize to the Bottom</button></div></span>`};
   const grip=k=>`<span class="grip"${DRAGA} tabindex="0" role="button" data-sec="${k}" title="Drag to rearrange (or use the arrow keys)" aria-label="Rearrange ${DASH_BLOCKS[k]}">${ic("grip")}</span>`;
   const BK={events:"event",tasks:"task",notes:"note"};
   const head=(k,title,n,extra,more)=>`<h2>${grip(k)}${BK[k]?kindTile(BK[k],"sm")+" ":""}${title} <span class="c">${n}</span><span class="sp"></span>${extra||""}${ctlb(k,more)}</h2>`;
@@ -5259,11 +5275,26 @@ function layoutBlocks(c){
   const on=D.blocks.filter(b=>b.on&&(b.id!=="attention"||atnT.length)&&(b.id!=="daynote"||S.range==="day")&&(b.id!=="dates"||kdl.length)),vis=on.filter(b=>!b.min),tray=on.filter(b=>b.min);
   const cnt={attention:atnT.length,daynote:"",events:evs.length,dates:kdl.length,tasks:tasks.length,notes:notes.length,review:"",summary:"",collections:S.colls.length};
   return`<div class="cols2 daysecs">${vis.map(b=>`<div class="sec${(b.w===2||(b.id==="events"&&wideEv)||(b.id==="tasks"&&wideTk))?" full":""}" data-sec="${b.id}">${panel[b.id]()}</div>`).join("")}</div>${tray.length?`<div class="daytray"><span class="mute dsm">Minimized</span>${tray.map(b=>`<button class="pillb" data-act="blkmin" data-id="${b.id}" title="Show ${esc(DASH_BLOCKS[b.id])}">${esc(DASH_BLOCKS[b.id])}${cnt[b.id]!==""?" "+cnt[b.id]:""}</button>`).join("")}</div>`:""}`}
-(function(){let drag=null;
-  document.addEventListener("dragstart",e=>{const g=e.target.closest&&e.target.closest(".grip");if(!g)return;drag=g.dataset.sec;e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",drag)}catch(x){}});
-  document.addEventListener("dragend",()=>{drag=null;document.querySelectorAll(".sec.over").forEach(x=>x.classList.remove("over"))});
-  document.addEventListener("dragover",e=>{const t=e.target.closest&&e.target.closest(".sec");if(!t||!drag)return;e.preventDefault();document.querySelectorAll(".sec.over").forEach(x=>x.classList.remove("over"));t.classList.add("over")});
-  document.addEventListener("drop",e=>{const t=e.target.closest&&e.target.closest(".sec");if(!t||!drag)return;e.preventDefault();const a=drag;drag=null;moveSec(a,t.dataset.sec)});
+/* Rearranging Today's blocks (owner, 2026-12-09: dragging a block from far down, "it's not visually clear how I can drop it next to
+   something else"): while a block is dragged every block folds to its title row, so the whole layout fits on screen, and a bar on
+   the side the block will land on (left/right of a half-width block, above/below a full-width one) shows where it goes. The page
+   also scrolls when the pointer nears the top or bottom edge. */
+(function(){let drag=null,pos=null,scr=0,vy=0;
+  const clear=()=>document.querySelectorAll(".sec.over,.sec.ins-a,.sec.ins-b").forEach(x=>x.classList.remove("over","ins-a","ins-b","insv"));
+  const stop=()=>{drag=null;pos=null;vy=0;clearInterval(scr);scr=0;clear();document.querySelectorAll(".daysecs.arranging").forEach(x=>x.classList.remove("arranging"));document.querySelectorAll(".sec.dragging").forEach(x=>x.classList.remove("dragging"))};
+  document.addEventListener("dragstart",e=>{const g=e.target.closest&&e.target.closest(".grip");if(!g)return;drag=g.dataset.sec;e.dataTransfer.effectAllowed="move";try{e.dataTransfer.setData("text/plain",drag)}catch(x){}
+    const s=g.closest(".sec"),box=g.closest(".daysecs");try{if(s)e.dataTransfer.setDragImage(s.querySelector("h2")||s,16,16)}catch(x){}
+    /* fold after the drag has begun: changing the layout inside dragstart can cancel the drag */
+    setTimeout(()=>{if(!drag||!box)return;box.classList.add("arranging");if(s)s.classList.add("dragging");const r=box.getBoundingClientRect();if(r.top<0||r.top>innerHeight*.6)box.scrollIntoView({block:"start",behavior:"smooth"})},0);
+    scr=setInterval(()=>{if(vy)scrollBy(0,vy)},16)});
+  document.addEventListener("dragend",stop);
+  document.addEventListener("dragover",e=>{if(!drag)return;const E=46;vy=e.clientY<E?-Math.ceil((E-e.clientY)/3):e.clientY>innerHeight-E?Math.ceil((e.clientY-innerHeight+E)/3):0;
+    const t=e.target.closest&&e.target.closest(".daysecs>.sec");if(!t){if(e.target.closest&&e.target.closest(".daysecs"))e.preventDefault();return}e.preventDefault();
+    if(t.dataset.sec===drag){clear();pos=null;return}
+    /* a full-width block takes a row of its own, so it lands above or below, never beside */
+    const b=t.getBoundingClientRect(),full=t.classList.contains("full")||!!document.querySelector(".daysecs>.sec.full.dragging"),after=full?e.clientY>b.top+b.height/2:e.clientX>b.left+b.width/2;
+    if(pos&&pos.id===t.dataset.sec&&pos.after===after&&t.classList.contains(after?"ins-a":"ins-b"))return;clear();pos={id:t.dataset.sec,after};t.classList.add(after?"ins-a":"ins-b");t.classList.toggle("insv",full)});
+  document.addEventListener("drop",e=>{if(!drag||!(e.target.closest&&e.target.closest(".daysecs")))return;e.preventDefault();const a=drag,p=pos;stop();if(p)moveSec(a,p.id,p.after);else paintContent()});
   document.addEventListener("keydown",e=>{const g=e.target.closest&&e.target.closest(".grip");if(!g)return;const d=({ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1})[e.key];if(!d)return;e.preventDefault();const v=dash().blocks.filter(b=>b.on&&!b.min),i=v.findIndex(b=>b.id===g.dataset.sec),t=v[i+d];if(t){moveSec(g.dataset.sec,t.id);setTimeout(()=>{const n=document.querySelector('.grip[data-sec="'+g.dataset.sec+'"]');if(n)n.focus()},0)}});
 })();
 /* drop a task on a task: Merge or Link (its twin is Merge or Link With… in the task's … menu). In the timeline, only the middle
