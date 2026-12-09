@@ -155,6 +155,8 @@ export function route(url: string, onLoad = false): void {
   try { u = new URL(url, location.origin); } catch { return; }
   const open = u.searchParams.get("open"), act = u.searchParams.get("act"), id = u.searchParams.get("id");
   if (open === "morning-review" || open === "close-the-day") {
+    // the page says it was opened from the notification (app.js mrFrom)
+    try { sessionStorage.setItem("st-from", JSON.stringify({ view: open === "morning-review" ? "morning" : "evening", at: Date.now() })); } catch { /* private mode */ }
     const m = (window as unknown as { tabulaMorning?: { open?: () => void; openClose?: () => void } }).tabulaMorning;
     const fn = open === "morning-review" ? m?.open : m?.openClose;
     if (fn) fn.call(m); else if (!onLoad) location.href = u.pathname + u.search;
@@ -172,6 +174,13 @@ export function route(url: string, onLoad = false): void {
     return;
   }
   if (u.hash && u.hash !== location.hash) location.hash = u.hash;
+  if (/^#item:/.test(u.hash)) say("Opened from your task reminder.");
+}
+/* a short note once the app can show it (it may still be loading after a tap) */
+function say(m: string, tries = 0): void {
+  const t = (window as unknown as { toast?: (m: string, ms?: number) => void }).toast;
+  if (typeof t === "function" && document.getElementById("toast")) { t(m, 5000); return; }
+  if (tries < 60) setTimeout(() => say(m, tries + 1), 250);
 }
 
 /** Keep this device's row current (its time zone, and a subscription the browser renewed), and listen for taps. */

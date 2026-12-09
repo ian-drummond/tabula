@@ -187,6 +187,8 @@ export function takeOpenParam(): boolean {
     const u = new URL(location.href);
     const to = ({ "morning-review": "#morning", "close-the-day": "#evening" } as Record<string, string>)[u.searchParams.get("open") || ""];
     if (!to) return false;
+    // only a notification tap uses this address: the page says so (app.js mrFrom)
+    try { sessionStorage.setItem("st-from", JSON.stringify({ view: to.slice(1), at: Date.now() })); } catch { /* private mode */ }
     u.searchParams.delete("open"); u.hash = to;
     history.replaceState(null, "", u.pathname + (u.search || "") + u.hash);
     return true;
