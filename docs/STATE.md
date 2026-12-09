@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-09.
 
 ## Where we are
+- **Built 2026-12-09, newest (owner, on a Day note holding only "How it went: Rated Great.": "part of the review should be to
+  cull these kinds of stubs and recommend archiving"):** the note-type review now also suggests **Archive It** for stubs: a Day note
+  with nothing but its rating (`isDayStub`), and a note that is only a title with nothing written, attached or linked (an
+  "Attachment: x.jpg" whose file never came over says so). Things to do, events and notes on an event are still offered first.
+  The rating is safe: it is also kept on the day (`meta/morning` `rate`), which the Year page reads. Close the Day no longer makes
+  a Day note when the rating is all there is (`dnWorth`); an archived Day note no longer shows on its day. On his backup this finds
+  15 stubs. Checked in demo mode.
 - **Changed 2026-12-09, newest (owner, after the fix below: "it might have meant Start the Day, actually. I guess I just want it to
   be clear"):** notifications now say what a tap opens. Titles are "Start the Day" and "Close the Day" (they were "Morning
   review" and "Close the day"); the lines end "Tap to start the day." / "Tap to close the day."; a reminder says "Task reminder.
