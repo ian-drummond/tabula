@@ -955,6 +955,14 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   primary) with **Save Only** as a text link on the right. No Close button: × keeps the text as a draft. Attached files show as chips above the toolbar.
 - The ✨ menu starts with **Format and light edit**; the Settings menu has **Capture…**, where formatting every capture is on by default.
 
+## Places and maps
+- A place's colour is the brown kind tile (`.k-place`); the kind's emoji sits in the tile. Map tiles are greyscale (`.pmap`), pins
+  are grey with the selected one in the accent, so the map stays calm beside the page.
+- Where reads as plain text with links ("Harbor Grill, Danvers"); words that match no place show a dashed token to find it.
+- The Places page follows the `.ctlp` pattern: List and Map are icon switches in the panel head. In Map, the list sits beside the
+  map on wide screens and under it on a phone; a pin and its row light together.
+- Choosing a place is a native-style sheet (`.plpick`): section headers, inset grouped rows (`.mpk`), distance on the right.
+
 ## Dropdowns, menus and pickers
 
 One set of paddings everywhere. Added after a review found closed dropdowns cramped and menus inconsistent.

@@ -34,6 +34,10 @@ describe("words known from the data", () => {
     ]);
     expect(L[3].heard).toEqual(["Shivon"]);
   });
+  it("takes places with their other names, but not archived ones", () => {
+    const L = fromData({ places: [{ name: "Harbor Grill", akas: ["the Grill"] }, { name: "Old Diner", archivedAt: 5 }] });
+    expect(L.map((e) => [e.term, e.kind, e.heard])).toEqual([["Harbor Grill", "place", ["the Grill"]]]);
+  });
 });
 
 describe("respell", () => {

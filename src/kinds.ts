@@ -10,9 +10,10 @@
      "event", and `setEventKind` folds it away the first time the kind is set. Family and Work were never kinds of event: the
      sphere and the people say that, so they read as a plain Event.
    - note: Day note (`dayNote`) and Source (src/sourceNotes.ts) are worked out by app.js, which passes the answer in.
-   - organization: `otype`, free text; a known word reads as its kind, anything else stays the owner's own word. */
+   - organization: `otype`, free text; a known word reads as its kind, anything else stays the owner's own word.
+   - place: `kind` on the place record (src/places.ts). A town, a state or a country is a place too, and holds the places in it. */
 
-export type RecType = "task" | "event" | "note" | "document" | "person" | "org";
+export type RecType = "task" | "event" | "note" | "document" | "person" | "org" | "place";
 /** `fields`: what this kind adds to its type's page (a meeting's transcript and summary). A type's own fields are always there. */
 export type Kind = { id: string; label: string; emoji: string; icon?: string; help?: string; fields?: string[] };
 
@@ -26,6 +27,19 @@ export const KIND_ICONS: Record<string, string> = {
   kVisit: '<path d="M2.5 7.5 8 3l5.5 4.5M4 6.5v7h8v-7"/><path d="M6.8 13.5v-3.2h2.4v3.2"/>',
   kDay: '<circle cx="8" cy="8" r="2.7"/><path d="M8 1.8v1.4M8 12.8v1.4M1.8 8h1.4M12.8 8h1.4M3.6 3.6l1 1M11.4 11.4l1 1M3.6 12.4l1-1M11.4 4.6l1-1"/>',
   kSource: '<path d="M8 4.4C6.5 3.3 4.5 3 2.5 3.2v9.4c2-.2 4 .1 5.5 1.3 1.5-1.2 3.5-1.5 5.5-1.3V3.2C11.5 3 9.5 3.3 8 4.4zM8 4.4v9.5"/>',
+  /* places (owner, 2026-12-08: "location should have types… a restaurant or churches or businesses") */
+  kFork: '<path d="M4.5 2v4.2a1.8 1.8 0 0 0 3.6 0V2M6.3 2v12M11.5 14V2c-1.7.9-2.4 2.8-2.4 5.3h2.4"/>',
+  kCup: '<path d="M3 6h8v3.5A3.5 3.5 0 0 1 7.5 13h-1A3.5 3.5 0 0 1 3 9.5zM11 7h1a1.7 1.7 0 0 1 0 3.4h-1.2M5.5 2.5v1.5M8.5 2.5v1.5"/>',
+  kShop: '<path d="M2.5 6 3.7 2.5h8.6L13.5 6M2.5 6h11v1a1.8 1.8 0 0 1-3.6 0 1.8 1.8 0 0 1-3.6 0A1.8 1.8 0 0 1 2.5 7zM3.5 8.5v5.5h9V8.5M6.5 14v-3h3v3"/>',
+  kChurch: '<path d="M8 1.5v3.2M6.6 2.8h2.8M4 14V8.2L8 5l4 3.2V14M2.5 14h11M7 14v-2.6h2V14"/>',
+  kSchool: '<path d="M1.8 6 8 3l6.2 3L8 9z"/><path d="M4.5 7.5v3.2c1 1 2.2 1.4 3.5 1.4s2.5-.4 3.5-1.4V7.5M14.2 6v3.5"/>',
+  kTree: '<path d="M8 14V9M8 2.2 4 8.5h8zM5.5 11.5h5"/>',
+  kVenue: '<path d="M2 13.5V6.5l6-3.8 6 3.8v7M2 13.5h12M5 13.5V8.5M8 13.5V8.5M11 13.5V8.5"/>',
+  kBed: '<path d="M2 12.5V4M2 10h12v2.5M14 10V8.2A1.7 1.7 0 0 0 12.3 6.5H7.5V10"/><circle cx="4.6" cy="7.6" r="1.3"/>',
+  kHome: '<path d="M2.5 7.5 8 3l5.5 4.5M4 6.5v7h8v-7"/><path d="M6.8 13.5v-3.2h2.4v3.2"/>',
+  kTown: '<path d="M2 14V7.5l3.5-2.6L9 7.5V14M9 14V9.5h5V14M1 14h14M4.3 10h2.4M4.3 12h2.4M11 11.5h1.4"/>',
+  kRegion: '<path d="M2.5 3.5 6 2l4 1.5L13.5 2v10.5L10 14l-4-1.5L2.5 14zM6 2v10.5M10 3.5V14"/>',
+  kGlobe: '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.8 1.8 2.6 3.8 2.6 6S9.8 12.2 8 14M8 2C6.2 3.8 5.4 5.8 5.4 8s.8 4.2 2.6 6"/>',
 };
 
 export const KINDS: Record<RecType, Kind[]> = {
@@ -59,6 +73,24 @@ export const KINDS: Record<RecType, Kind[]> = {
     { id: "medical", label: "Medical", emoji: "🩺" },
     { id: "other", label: "Other", emoji: "•" },
   ],
+  /* a place's kind; the last three are areas, which hold other places (src/places.ts) */
+  place: [
+    { id: "restaurant", label: "Restaurant", emoji: "🍽️", icon: "kFork" },
+    { id: "cafe", label: "Café or bar", emoji: "☕", icon: "kCup" },
+    { id: "shop", label: "Shop or business", emoji: "🛍️", icon: "kShop" },
+    { id: "workplace", label: "Workplace", emoji: "🏢", icon: "kOrg" },
+    { id: "church", label: "Church", emoji: "⛪", icon: "kChurch" },
+    { id: "school", label: "School or campus", emoji: "🎓", icon: "kSchool" },
+    { id: "medical", label: "Medical", emoji: "🩺", icon: "kAppt" },
+    { id: "park", label: "Park or outdoors", emoji: "🌳", icon: "kTree" },
+    { id: "venue", label: "Venue", emoji: "🎭", icon: "kVenue", help: "Theaters, stadiums, museums, halls" },
+    { id: "lodging", label: "Hotel or lodging", emoji: "🛏️", icon: "kBed" },
+    { id: "home", label: "Home", emoji: "🏠", icon: "kHome", help: "Your home, or someone else's" },
+    { id: "other", label: "Other", emoji: "📍", icon: "place" },
+    { id: "town", label: "Town or city", emoji: "🏘️", icon: "kTown" },
+    { id: "region", label: "State or region", emoji: "🗺️", icon: "kRegion" },
+    { id: "country", label: "Country", emoji: "🌐", icon: "kGlobe" },
+  ],
 };
 
 /** The kinds a type offers, in the order a picker shows them (empty: the type has no kinds yet). */
@@ -69,7 +101,7 @@ export const kindDef = (type: string, id: string | null | undefined): Kind | nul
 export const kindLabel = (type: string, id: string | null | undefined): string => {
   const k = kindDef(type, id);
   if (k) return k.label;
-  return ({ task: "Task", event: "Event", note: "Note", document: "Document", person: "Person", org: "Organization" } as Record<string, string>)[type] || "";
+  return ({ task: "Task", event: "Event", note: "Note", document: "Document", person: "Person", org: "Organization", place: "Place" } as Record<string, string>)[type] || "";
 };
 /** Does this kind add the field (a Meeting's transcript)? */
 export const kindHas = (type: string, id: string | null | undefined, field: string): boolean => !!kindDef(type, id)?.fields?.includes(field);
@@ -176,3 +208,11 @@ export function orgKind(otype: string | null | undefined): Kind | null {
 }
 /** The organization types offered in its Type box (app.js's ORG_TYPES). */
 export const ORG_TYPES = kindsOf("org").map((k) => k.label);
+
+/* ---------- places ---------- */
+
+/** The kinds of place that hold other places: a town or city, a state or region, a country. */
+export const AREA_KINDS: readonly string[] = ["town", "region", "country"];
+export const isAreaKind = (id: string | null | undefined): boolean => !!id && AREA_KINDS.includes(id);
+/** The place kinds as the AI is asked to choose them, for a prompt. */
+export const placeKindsForPrompt = (): string => kindsOf("place").map((k) => k.id).join(", ");

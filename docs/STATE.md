@@ -1,7 +1,26 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-08.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-09.
 
 ## Where we are
+- **Built 2026-12-09, newest (owner: "tracking places as objects that can be associated… with people and events and tasks… this
+  restaurant I'm at could have a location of Danvers and Massachusetts… location should have types"; then "go with your
+  recommendations": restaurants and shops become places, Google maps with OpenStreetMap until he adds a key):** a `places`
+  collection (no migration; `src/places.ts`, `PL`). Kinds in `src/kinds.ts` (Restaurant, Café or bar, Church, Shop, School,
+  Medical, Park, Venue, Lodging, Workplace, Home, Other; areas Town, State or region, Country). A place sits in an area
+  (`parent`): Harbor Grill › Danvers › Massachusetts › United States; areas count everything inside them. Library › **Places**:
+  List (grouped by town, filters Kind/Town/When/With, sort name/recent/visits) and Map (Leaflet + grey OSM tiles, `src/placeMap.ts`;
+  a pin opens a card and lights its row). Each place's page: details (address, In, note), Connected (events, people linked or
+  living in the town, organizations, tasks and notes, Mentioned), a map with Open in Maps and Directions (Apple Maps on Apple
+  devices, else Google), photos taken within 150 m, nearby places. Where on events, tasks and notes (`it.places`, unmatched
+  words kept in `whereText` with a "find it" token); organizations get a place. **Choose a place** sheet: Recent, You're near
+  (GPS only while the sheet is open, kept 5 minutes in memory, never saved), search, add by name, drop a pin. Lookups go through
+  the `places` Edge Function: Google Places (New) + Geocoding when the secret `GOOGLE_MAPS_KEY` is set, otherwise OpenStreetMap
+  (Nominatim/Overpass, generic agent name). Quick add reads "at Bagel World"; AI capture finds places (`where`, new places on the
+  card); calendar locations come in as places or words; PROC_LOG v3 makes the sweep re-read older things; the glossary knows place
+  names. Places page offers a one-time **conversion**: Restaurant/Café orgs with no people become places (backup first, Undo),
+  glossary Place words become places. Assistant: `list_places`, `get_place`, `add_place`, `set_item_place`. Checked in demo mode
+  at 1280×900 and on an emulated iPhone 13 (list, map, pin pick, place and town pages, pick sheet near/search, link a found place,
+  convert, quick add, assistant commands). Not checked: real Google key, real GPS on a phone, Safari, his real data.
 - **Built 2026-12-08, newest (owner: "the time picker is not very good either on desktop or mobile… I kinda like that I can type
   it… tap and slide something… round numbers"):** every event Time box (item edit view, Inbox card and row, Merge sheet) keeps
   typing and gets a picker (`src/timePick.ts`, `data-tpick`): the time large with its length, an hour grid (Morning 6–11,

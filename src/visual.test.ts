@@ -4,7 +4,7 @@ import * as V from "./visual";
 
 describe("visual language", () => {
   it("every kind has an icon in the set", () => {
-    for (const k of ["task", "event", "meeting", "note", "document", "person", "org"]) expect(ICONS[kindIcon(k)]).toBeTruthy();
+    for (const k of ["task", "event", "meeting", "note", "document", "person", "org", "place"]) expect(ICONS[kindIcon(k)]).toBeTruthy();
     expect(kindIcon("unknown")).toBe("kNote");
   });
   it("reads where an item came from", () => {
@@ -86,6 +86,7 @@ describe("quick view switches and person cards", () => {
     expect(V.viewSwitch(["List", "Table"])![1].title).toBe("Table");
     expect(V.viewSwitch(["Upcoming 14", "Past 3"])).toBeNull();
     expect(V.viewSwitch(["List"])).toBeNull();
+    expect(V.viewSwitch(["List", "Map"])!.map((x) => x.icon)).toEqual(["vList", "vMap"]);
   });
   it("orders cards by the saved order, then new ones", () => {
     expect(V.cardOrder(["b", "x", "a"], ["a", "b", "c"])).toEqual(["b", "a", "c"]);

@@ -434,4 +434,26 @@ describe("commands", () => {
     await undo(app);
     expect(app.itemById("m9")).toBeUndefined();
   });
+
+  it("adds a place in a new town and state, reuses it, links an item there, and Undo takes them away", async () => {
+    let n = 0;
+    Object.assign(app, { uid: (p: string) => p + ++n, plSave: async (p: { id: string }) => app.upsertLocal("places", p) });
+    app.S.places = [];
+    const r = await exec("add_place", { name: "Harbor Grill", town: "Danvers, ma" }, app);
+    expect(r.summary).toBe("Added Harbor Grill in Danvers");
+    const L = app.S.places as { id: string; name: string; kind: string; parent?: string }[];
+    expect(L.map((p) => [p.name, p.kind])).toEqual([["MA", "region"], ["Danvers", "town"], ["Harbor Grill", "restaurant"]]);
+    expect((r.data as { in: string }).in).toBe("Danvers, MA");
+    expect((await exec("add_place", { name: "harbor grill", town: "Danvers" }, app)).summary).toBe("Harbor Grill is already a place");
+    const s = await exec("set_item_place", { id: "c", place: "Harbor Grill" }, app);
+    expect(s.summary).toBe("“Dentist” at Harbor Grill");
+    expect(app.itemById("c").places).toEqual([L[2].id]);
+    const lp = await exec("list_places", { query: "danvers" }, app);
+    expect((lp.data as { places: { name: string }[] }).places.map((p) => p.name)).toEqual(["Danvers", "Harbor Grill"]);
+    await undo(app);
+    expect(app.itemById("c").places).toBeUndefined();
+    await undo(app);
+    expect(app.S.places).toEqual([]);
+    await expect(exec("set_item_place", { id: "c", place: "Nowhere" }, app)).rejects.toThrow(/add_place/);
+  });
 });

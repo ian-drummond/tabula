@@ -47,6 +47,7 @@ export const KIND_ICON: Record<string, string> = {
   document: "kDoc",
   person: "kPerson",
   org: "kOrg",
+  place: "place",
 };
 export const kindIcon = (key: string): string => KIND_ICON[key] || "kNote";
 
@@ -161,6 +162,7 @@ export const VIEW_SVGS: Record<string, string> = {
   vOpts: '<path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/>',
   laySide: '<rect x="2" y="2.5" width="12" height="11" rx="1.6"/><path d="M6.5 2.5v11"/>',
   layTop: '<rect x="2" y="2.5" width="12" height="11" rx="1.6"/><path d="M2 7h12"/>',
+  vMap: '<path d="M2 4 6 2.5l4 1.5 4-1.5v9.5L10 13.5 6 12l-4 1.5zM6 2.5V12M10 4v9.5"/>',
 };
 /* layout labels (as a seg's buttons read) to their icon */
 export const VIEW_ICONS: Record<string, string> = {
@@ -172,6 +174,7 @@ export const VIEW_ICONS: Record<string, string> = {
   grid: "vCards",
   calendar: "vCal",
   timeline: "vTime",
+  map: "vMap",
 };
 /* the quick switches for a seg whose buttons read these labels: null unless there are two or more and every one is a layout */
 export function viewSwitch(labels: string[]): { icon: string; title: string }[] | null {

@@ -1,5 +1,5 @@
 name: Deploy Supabase functions
-# Deploys every function in supabase/functions (assistant, ai, google, google-callback, capture-in, fetch-doc, push) to the Supabase project,
+# Deploys every function in supabase/functions (assistant, ai, google, google-callback, capture-in, fetch-doc, push, places) to the Supabase project,
 # with the settings in supabase/config.toml. Runs when a change to a function is merged into main, or by hand:
 # Actions › Deploy Supabase functions › Run workflow.
 # Needs one repository secret, SUPABASE_ACCESS_TOKEN (supabase.com › Account › Access Tokens). Without it the run just says so.
