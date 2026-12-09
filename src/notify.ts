@@ -177,7 +177,19 @@ export function route(url: string, onLoad = false): void {
 /** Keep this device's row current (its time zone, and a subscription the browser renewed), and listen for taps. */
 export function install(): void {
   if (typeof window === "undefined") return;
-  if ("serviceWorker" in nav) nav.serviceWorker.addEventListener("message", (e: MessageEvent) => { const d = e.data; if (d && d.type === "st-open" && typeof d.url === "string") route(d.url); });
+  if ("serviceWorker" in nav) {
+    const sw = nav.serviceWorker, seen = new Set<string>();
+    sw.addEventListener("message", (e: MessageEvent) => {
+      const d = e.data;
+      if (!d || d.type !== "st-open" || typeof d.url !== "string") return;
+      if (d.id) { if (seen.has(d.id)) return; seen.add(d.id); sw.controller?.postMessage({ type: "st-took", id: d.id }); }
+      route(d.url);
+    });
+    // a tap the page never heard about (an iPhone often opens or wakes the app without it): ask the worker (public/sw.js)
+    const take = () => { sw.ready.then((r) => (sw.controller || r.active)?.postMessage({ type: "st-take" })).catch(() => {}); };
+    take();
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") take(); });
+  }
   if (new URLSearchParams(location.search).get("act") === "done") route(location.href, true);
   if (!configured) return;
   setTimeout(async () => {
