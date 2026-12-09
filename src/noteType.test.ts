@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
-import { guessNote, eventFor, intoEvent, aiRetype, actLabel } from "./noteType";
+import { guessNote, eventFor, intoEvent, aiRetype, actLabel, isDayStub } from "./noteType";
 
-const n = (text: string, more: Record<string, unknown> = {}) => ({ id: "n1", kind: "note", text, ...more });
+const n = (text: string, more: Record<string, unknown> = {}) => ({ id: "n1", kind: "note", text, detail: "Some words.", ...more });
 
 describe("guessNote", () => {
   it("reads his app ideas and to-dos as tasks", () => {
@@ -108,5 +108,25 @@ describe("actLabel", () => {
     expect(actLabel({ to: "task", why: "", done: true })).toBe("Make It a Done Task");
     expect(actLabel({ to: "document", why: "" })).toBe("Make It a Document");
     expect(actLabel({ to: "intoEvent", why: "" }, "In the Office")).toBe("Move into “In the Office”");
+  });
+});
+
+describe("stubs to archive (owner, 2026-12-09)", () => {
+  const day = (detail: string) => ({ id: "d", kind: "note", text: "Tuesday, Dec 8", dayNote: true, sub: "day", detail });
+  it("a Day note with only its rating", () => {
+    expect(isDayStub("**How it went**\nRated Great.")).toBe(true);
+    expect(isDayStub("")).toBe(true);
+    expect(guessNote(day("**How it went**\nRated Great."))?.to).toBe("archive");
+    expect(guessNote(day("Wrote a lot today.\n\n**How it went**\nRated Great."))).toBeNull();
+    expect(guessNote(day("**How it went**\nRated Great.\n\nIntention: finish the deck (went well)"))).toBeNull();
+    expect(guessNote({ ...day("**How it went**\nRated Great."), images: 1 })).toBeNull();
+  });
+  it("a note that is only a title, with nothing linked", () => {
+    expect(guessNote(n("Onboarding skill", { detail: "" }))?.to).toBe("archive");
+    expect(guessNote(n("Onboarding skill", { detail: "", linked: 1 }))).toBeNull();
+    expect(guessNote(n("Onboarding skill", { detail: "", images: 2 }))).toBeNull();
+    expect(guessNote(n("Thinking about starting a Substack", { detail: "" }))).toBeNull();
+    // something to do still reads as a task first
+    expect(guessNote(n("Organizing my clothes.", { detail: "" }))?.to).toBe("task");
   });
 });

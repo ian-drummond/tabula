@@ -450,11 +450,11 @@ async function mrAct(act,el){const td=today();
   /* yesterday wasn't closed: settle it from Start the Day (owner, 2026-12-07, after Akiflow) */
   if(act==="mrresty"){const L=V().filter(i=>isOpen(i)&&tday(i)<td);if(L.length){await rowAct(L,"move",td);await mrAck(L)}render();return}
   if(act==="mrclosey"||act==="mrskipy"){const y=el.dataset.d,m=mrDay(y);m.closed=Date.now();
-    if(act==="mrskipy")m.skipped=true;else{const txt=MR.howText(m);if(txt&&(m.how||m.howNote||m.rate))await dayNoteSave(y,null,txt,{rating:m.rate||null})}
+    if(act==="mrskipy")m.skipped=true;else{const txt=MR.howText(m);if(txt&&dnWorth(y,m))await dayNoteSave(y,null,txt,{rating:m.rate||null})}
     await mrSave();toastGo(act==="mrskipy"?"Skipped yesterday.":"Yesterday closed.","Undo",async()=>{delete m.closed;delete m.skipped;await mrSave();render()},5000);render();return}
   if(act==="mrclose"){const m=mrDay(td);m.closed=Date.now();
     /* what the owner wrote about the day goes into the day's Day note as its "How it went" part (owner, 2026-12-07) */
-    const txt=MR.howText(m);if(txt&&(m.how||m.howNote||m.rate))await dayNoteSave(td,null,txt,{rating:m.rate||null});
+    const txt=MR.howText(m);if(txt&&dnWorth(td,m))await dayNoteSave(td,null,txt,{rating:m.rate||null});
     await mrSave();location.hash="#day:"+addDays(td,1);toast("Day closed. Here's tomorrow.");return}
   /* Confirm All adds what will be added and passes over the "won't add" ones, which are set aside (not a dismissal it learns from) */
   if(act==="mraccall"){const all=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date),sk=all.filter(skipOf),ps=all.filter(p=>!sk.includes(p));S.busy="Confirming "+ps.length+"…";render();
@@ -488,9 +488,12 @@ function ritualStrip(){if(!MR||!MR.rituals)return"";const{td,m,R}=rtNow(),refl=M
   const bits=[R.start==="done"?"Started "+esc(rtTime(m.done)):R.start==="missed"&&R.close!=="done"?`<a href="#morning" class="lnk">Start the Day</a>`:"",
     R.close==="done"?"Closed "+esc(rtTime(m.closed)):`<a href="#evening" class="lnk">Close the Day</a>${R.close==="later"?" from 5 PM":""}`].filter(Boolean);
   return`<p class="rstrip calm mute dsm">${ic(R.close==="done"?"moon":"sun")}<span>${bits.join(" · ")}</span></p>`}
-function dayNoteGet(d){const n=S.items.find(i=>i.kind==="note"&&i.dayNote&&i.date===d&&!i.deleted_at);if(n)return n;
+/* Close the Day writes How it went into the Day note only when there are words to keep or the note already exists: a rating alone
+   stays on the day (meta/morning `rate`, the Year page reads it), so it never makes a "Rated Great." stub (owner, 2026-12-09) */
+const dnWorth=(d,m)=>!!(m.how||String(m.howNote||"").trim()||m.intention||dayNoteGet(d));
+function dayNoteGet(d){const n=S.items.find(i=>i.kind==="note"&&i.dayNote&&i.date===d&&!i.deleted_at&&!i.archivedAt);if(n)return n;
   /* the "How Sunday went" note Close the Day made before there was a Day note becomes that day's Day note */
-  const m=S.morning&&S.morning.days[d],o=m&&m.noteId&&itemById(m.noteId);return o&&!o.deleted_at&&o.kind==="note"?o:null}
+  const m=S.morning&&S.morning.days[d],o=m&&m.noteId&&itemById(m.noteId);return o&&!o.deleted_at&&!o.archivedAt&&o.kind==="note"?o:null}
 async function dayNoteSave(d,body,how,extra){let n=dayNoteGet(d);const cur=MR.splitDayNote(n&&n.detail);
   const nb=body==null?cur.body:String(body),nh=how==null?cur.how:String(how);
   if(!n){if(!nb.trim()&&!nh.trim())return{n:null,added:""};
@@ -2989,7 +2992,8 @@ async function convertItems(L,to,o){L=L.filter(i=>i&&JOINABLE.includes(i.kind)&&
 /* a note's linked events (its events, or the event it was made from), for src/noteType.ts */
 function ntEvents(i){const ids=[...new Set([...(i.events||[]),...(i.parent?[i.parent]:[])])];
   return ids.map(itemById).filter(e=>e&&e.kind==="event"&&!e.archivedAt&&!e.deleted_at).map(e=>({id:e.id,title:safeTitle(e),date:e.date||""}))}
-const ntIn=i=>({id:i.id,kind:i.kind,text:i.text||"",detail:i.detail||"",sub:subKindOf(i),source:isSrc(i),journal:!!i.journal,events:ntEvents(i),from:(i.src&&i.src.name)||"",date:i.date||"",today:today()});
+const ntIn=i=>({id:i.id,kind:i.kind,text:i.text||"",detail:i.detail||"",sub:subKindOf(i),source:isSrc(i),journal:!!i.journal,events:ntEvents(i),from:(i.src&&i.src.name)||"",date:i.date||"",today:today(),
+  dayNote:!!i.dayNote,images:imgsOf(i.id).length+(i.files||[]).length,linked:(i.people||[]).length+(i.related||[]).length+(i.links||[]).length+(i.events||[]).length+(V().some(x=>x.parent===i.id)?1:0)});
 const ntEvOf=i=>i&&i.kind==="note"?NTY.eventFor({events:ntEvents(i)}):null;
 /* Move into Event Notes (owner, 2026-12-09: reflections belong on their events): the note's text goes at the end of the event's
    description (the latest event when it is linked to several), its people join the event, and the note is archived. One Undo. */
@@ -3164,12 +3168,13 @@ function mgFind(){
 }
 /* notes that look like something else (owner, 2026-12-09): the rules in src/noteType.ts, then what the daily reading said
    or Check All Notes with AI (both stored as mined kind "retype"). Each row also shows in the note's own Suggested box (go = item:id). */
-const NT_HEAD={task:"Looks like a task. ",event:"Looks like an event. ",intoEvent:"Belongs in its event's notes. ",document:"Looks like a document. "};
+const NT_HEAD={task:"Looks like a task. ",event:"Looks like an event. ",intoEvent:"Belongs in its event's notes. ",document:"Looks like a document. ",archive:"A stub to archive. "};
 function ntFind(){const ai=new Map();(S.maint.mined||[]).forEach(sg=>{if(sg.kind==="retype")ai.set(sg.srcId,sg)});const out=[];
   V().filter(i=>i.kind==="note"&&!i.sensitive&&!i.archivedAt).forEach(i=>{const inp=ntIn(i);let g=NTY.guessNote(inp),byAi=false;
     if(!g){const sg=ai.get(i.id),v=sg&&NTY.aiRetype(inp,sg.value);if(v){const e=v==="intoEvent"?NTY.eventFor(inp):null;g={to:v,why:sg.notes||"It reads like this",eventId:e?e.id:undefined,done:v==="task"&&sg.done&&String(i.date||"")<today()};byAi=true}}
     if(!g)return;const key="nt|"+i.id+"|"+g.to;if(mIgn(key))return;const ev=g.to==="intoEvent"?itemById(g.eventId):null;
     const acts=g.to==="task"?[{id:"task",label:NTY.actLabel(g),cls:"pri",run:()=>convertItems([i],"task",{list:g.list,done:g.done})},...(g.list||g.done?[]:[{id:"some",label:"Someday Task",run:()=>convertItems([i],"task",{list:"someday"})}])]
+      :g.to==="archive"?[{id:"archive",label:NTY.actLabel(g),cls:"pri",run:()=>bulkOn([i],"archive")}]
       :g.to==="event"||g.to==="document"?[{id:g.to,label:NTY.actLabel(g),cls:"pri",run:()=>convertItems([i],g.to)}]
       :[{id:"intoev",label:NTY.actLabel(g,ev?safeTitle(ev):""),cls:"pri",run:()=>moveIntoEvents([i])}];
     out.push({key,go:"item:"+i.id,dl:"Keep as Note",title:"“"+shortOf(i).slice(0,70)+"”",sub:NT_HEAD[g.to]+g.why+(byAi?" (AI)":"")+" · "+shortDate(i.date),acts,to:g.to,g,itemRef:i,date:i.date||""})});
@@ -3178,7 +3183,7 @@ function ntFind(){const ai=new Map();(S.maint.mined||[]).forEach(sg=>{if(sg.kind
 async function ntAll(rows){const by=f=>rows.filter(f).map(r=>r.itemRef).filter(Boolean),G=r=>r.g||{};
   await convertItems(by(r=>r.to==="task"&&!G(r).list&&!G(r).done),"task");await convertItems(by(r=>r.to==="task"&&G(r).done),"task",{done:true});
   await convertItems(by(r=>r.to==="task"&&G(r).list==="waiting"),"task",{list:"waiting"});await convertItems(by(r=>r.to==="event"),"event");await convertItems(by(r=>r.to==="document"),"document");
-  const ie=by(r=>r.to==="intoEvent");if(ie.length)await moveIntoEvents(ie);return rows.length}
+  const ie=by(r=>r.to==="intoEvent");if(ie.length)await moveIntoEvents(ie);const ar=by(r=>r.to==="archive");if(ar.length)await bulkOn(ar,"archive");return rows.length}
 /* Check All Notes with AI (owner, 2026-12-09: "still a lot of notes that seem like other things"): the notes the rules leave alone,
    read now in batches of 30 instead of a dozen records a day. Each note is asked once per wording (S.maint.ntAsked). */
 const ntAskKey=i=>hashStr(String(i.text||"")+"|"+String(i.detail||"").slice(0,400));
@@ -3196,9 +3201,9 @@ async function ntAiCheck(btn){if(!S.sample||!S.sample.json){toast("The AI isn't 
   S._mm=null;return found}
 /* the Notes page's line about them; Not Now hides it for 14 days */
 function ntCard(){if(!S.ready||(S.maint.ntCardOff&&S.maint.ntCardOff>Date.now()))return"";const R=(maintRun().nt||{rows:[]}).rows,left=S.sample?ntUnasked().length:0;if(!R.length&&!left)return"";
-  const c=t=>R.filter(r=>r.to===t).length,bits=[[c("task"),"look like tasks","looks like a task"],[c("event"),"look like events","looks like an event"],[c("intoEvent"),"belong in their event's notes","belongs in its event's notes"],[c("document"),"look like documents","looks like a document"]].filter(x=>x[0]).map(x=>x[0]+" "+(x[0]===1?x[2]:x[1]));
+  const c=t=>R.filter(r=>r.to===t).length,bits=[[c("task"),"look like tasks","looks like a task"],[c("event"),"look like events","looks like an event"],[c("intoEvent"),"belong in their event's notes","belongs in its event's notes"],[c("document"),"look like documents","looks like a document"],[c("archive"),"are stubs to archive","is a stub to archive"]].filter(x=>x[0]).map(x=>x[0]+" "+(x[0]===1?x[2]:x[1]));
   return`<div class="panel plconv"><p>${R.length?`<b>${R.length===1?"1 note":R.length+" notes"} may be something else.</b> ${esc(bits.join(", ").replace(/, ([^,]*)$/," and $1"))}. `:""}${left?`${R.length?"":"<b>"}${left===1?"1 note hasn't":left+" notes haven't"} been checked by the AI yet.${R.length?"":"</b>"} `:""}Nothing changes until you say so.</p><div class="row">${R.length?`<button data-act="mrev" data-c="nt">Review</button>`:""}${left?`<button data-act="ntai">Check ${left===1?"It":"Them"} with AI</button>`:""}<button class="lnk" data-act="ntno">Not Now</button></div></div>`}
-Object.assign(MAINT,{nt:{em:"",title:"Notes that look like something else",sub:"A to-do, an event, a file, or a detail that belongs in its event's notes.",intro:"A title that starts with something to do reads as a task (done, if it was logged on a past day); something that happened, as an event; a short note on one event goes into that event's notes; a kept file, as a document. Check All Notes with AI reads the rest (marked AI). Day notes, sources, journal entries and long notes are left alone. Undo puts any change back.",run:ntFind,bulk:true,bulkLabel:"Accept",bulkAll:ntAll,ntAi:true,noQuota:true}});
+Object.assign(MAINT,{nt:{em:"",title:"Notes that look like something else",sub:"A to-do, an event, a file, a detail that belongs in its event's notes, or a stub to archive.",intro:"A Day note with only its rating, or a note that is only a title with nothing linked, is a stub to archive (the rating stays on the day).A title that starts with something to do reads as a task (done, if it was logged on a past day); something that happened, as an event; a short note on one event goes into that event's notes; a kept file, as a document. Check All Notes with AI reads the rest (marked AI). Otherwise Day notes, sources, journal entries and long notes are left alone. Undo puts any change back.",run:ntFind,bulk:true,bulkLabel:"Accept",bulkAll:ntAll,ntAi:true,noQuota:true}});
 Object.assign(MAINT,{
  pc:{em:"👥",title:"People: other details to confirm",sub:"Full name and relationship are set; how you know them or Work/Personal isn't confirmed.",intro:"Opens the people cleanup page. Full name and relationship are handled under Needs your attention.",run:pcFind},
  xr:{em:"🔎",title:"Notes that mention an event",sub:"A note or task names an event but isn't linked to it.",intro:"Linking attaches the note or task to that event so it shows with it. Or update the event's own notes by hand from Open.",run:xrFind},

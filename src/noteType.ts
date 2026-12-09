@@ -14,8 +14,9 @@
   Suggested box; the Notes page shows a short line about them.
 */
 import { cuesOf } from "./captureKind";
+import { splitDayNote } from "./morning";
 
-export type Target = "task" | "event" | "intoEvent" | "document";
+export type Target = "task" | "event" | "intoEvent" | "document" | "archive";
 
 export interface Guess {
   to: Target;
@@ -46,6 +47,18 @@ export interface NoteIn {
   /** the note's day and today, to tell a logged activity (done) from a plan */
   date?: string;
   today?: string;
+  /** a Day note (one per day, src/morning.ts) */
+  dayNote?: boolean;
+  /** images and files attached to it */
+  images?: number;
+  /** people, related items, links and things made from it */
+  linked?: number;
+}
+
+/** a Day note with nothing in it but Close the Day's rating ("How it went: Rated Great."): the rating is kept on the day anyway */
+export function isDayStub(detail: string | undefined): boolean {
+  const { body, how } = splitDayNote(detail);
+  return !body && !how.replace(/^Rated \w+( \w+)?\.?\s*/i, "").trim();
 }
 
 /** a reflection about something that happened ("What I like about …", "How it went", "Reflection on …") */
@@ -89,6 +102,19 @@ const first = (t: string) => (t.match(/^[\w']+(\s+(up|out|to|into|on|off))?/i) |
 /** the one rule-based guess for a note, or null when it looks like a note */
 export function guessNote(n: NoteIn): Guess | null {
   if ((n.kind || "note") !== "note") return null;
+  /* stubs (owner, 2026-12-09: "part of the review should be to cull these kinds of stubs and recommend archiving") */
+  if (n.dayNote || n.sub === "day")
+    return isDayStub(n.detail) && !n.images ? { to: "archive", why: "Nothing in it but the day's rating, which the day keeps anyway" } : null;
+  const g = retype(n);
+  if (g) return g;
+  const title = String(n.text || "").trim();
+  if (n.source || n.journal || n.sub === "source" || String(n.detail || "").trim() || n.images || n.linked) return null;
+  if (title.length > 80 || /^(thinking|idea|ideas|plan|plans|quote)\b/i.test(title)) return null;
+  if (/^attachment:/i.test(title)) return { to: "archive", why: "Names a file that isn't attached, and holds nothing else" };
+  return { to: "archive", why: title ?"Only a title: nothing written in it and nothing linked to it" : "Empty: no title, nothing written and nothing linked" };
+}
+
+function retype(n: NoteIn): Guess | null {
   if (n.source || n.journal || n.sub === "day" || n.sub === "source") return null;
   const title = String(n.text || "").trim(), body = String(n.detail || "").trim();
   if (!title) return null;
@@ -144,4 +170,4 @@ export function aiRetype(n: NoteIn, value: unknown): "task" | "event" | "documen
 
 /** the words for a suggestion's main button */
 export const actLabel = (g: Guess, eventTitle?: string) =>
-  g.to === "task" ? (g.list === "waiting" ? "Make It a Waiting For" : g.done ? "Make It a Done Task" : "Make It a Task") : g.to === "event" ? "Make It an Event" : g.to === "document" ? "Make It a Document" : "Move into " + (eventTitle ? "“" + eventTitle.slice(0, 32) + (eventTitle.length > 32 ? "…" : "") + "”" : "the Event");
+  g.to === "archive" ? "Archive It" : g.to === "task" ? (g.list === "waiting" ? "Make It a Waiting For" : g.done ? "Make It a Done Task" : "Make It a Task") : g.to === "event" ? "Make It an Event" : g.to === "document" ? "Make It a Document" : "Move into " + (eventTitle ? "“" + eventTitle.slice(0, 32) + (eventTitle.length > 32 ? "…" : "") + "”" : "the Event");
