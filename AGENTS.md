@@ -80,6 +80,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - An event's time box is a text input with `data-tpick` (and `autocomplete="off"`); `src/timePick.ts` gives it the tap-and-slide
   picker and hands picks over as input and change events in the `normRange` form. A new place that edits an event's time uses
   that attribute, never `type="time"` or its own picker.
+- A day shown as text in an item's read view that may be changed in place is an element with `data-dpick`, `data-f` (the field) and
+  `value` ("YYYY-MM-DD"); `src/datePick.ts` gives it the tap-for-wheel and press-hold-slide gestures and hands the pick over as a
+  `change` event, saved by the same handler as the edit view's date boxes. `data-dpick="hold"` keeps only the hold, so a tap runs the
+  element's own `data-act`. Never build another date wheel or scrub.
 - Day strings and the basic helpers (`today`, `ymd`, `pd`, `addDays`, `weekStart`, `shortDate`, `longDate`, `rel`, `esc`, `uid`,
   `slug`, `hue`, `initials`) live in `src/basics.ts` (`window.tabulaBasics`, `BX` in `app.js`); new `src/` code imports them from there.
 - Rough dates (an item in a week, month, season or year: `datePrec`, `dateApprox`) are read, labelled and parsed only through

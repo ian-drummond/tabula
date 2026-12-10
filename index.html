@@ -2035,6 +2035,41 @@ button.cc-x{background:none;border:0;box-shadow:none;padding:0;margin:0;text-ali
 .tpick.tp-sheet .tp-h{min-height:44px;font-size:var(--t-body)}
 .tpick.tp-sheet .tp-seg button{min-height:36px;font-size:var(--t-body)}
 .tpick.tp-sheet .tp-read b{font-size:var(--t-title)}
+/* values you change where you read them (src/datePick.ts): plain ink text that is a button; a date also takes press, hold and slide */
+.xdv{border:0;background:none;box-shadow:none;padding:2px 4px;margin:-2px -4px;border-radius:var(--r1);font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:0}
+.xdv:hover{background:var(--fill)}
+[data-dpick]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.dp-scrubbing{background:var(--accent-bg)!important;color:var(--accent)!important}
+.exp.xread input.xinl{border:0!important;background:none!important;box-shadow:none!important;height:auto;padding:2px 4px;margin:-2px -4px;border-radius:var(--r1);font:inherit;color:var(--ink);width:12em;max-width:100%;min-height:0}
+.xinl::placeholder{color:var(--accent)}
+.exp.xread input.xinl:hover,.exp.xread input.xinl:focus{background:var(--fill)!important;outline:none}
+.xtagadd{margin-left:var(--s1)}
+.dp-bub{position:fixed;z-index:var(--z-top);pointer-events:none;background:var(--surface);border-radius:var(--r2);box-shadow:var(--sh2);padding:var(--s2) var(--s3);display:flex;flex-direction:column;align-items:center;white-space:nowrap}
+.dp-bub b{font-size:var(--t-body);font-variant-numeric:tabular-nums}
+.dp-bub span{font-size:var(--t-foot);color:var(--ink2)}
+.dpick{padding:var(--s3);width:340px;display:flex;flex-direction:column;gap:var(--s2)}
+.dpick .dp-read{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s2);padding:0 2px}
+.dpick .dp-read b{font-size:var(--t-head)}
+.dpick .dp-read span{font-size:var(--t-foot);color:var(--ink2)}
+.dpick .dp-wrap{position:relative;height:220px;background:var(--fill);border-radius:var(--r2);overflow:hidden}
+.dpick .dp-band{position:absolute;left:4px;right:4px;top:88px;height:44px;border-radius:calc(var(--r2) - 2px);background:var(--surface);box-shadow:0 1px 2px var(--shade2)}
+.dpick .dp-wheel{position:relative;height:100%;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;outline:none;
+  -webkit-mask-image:linear-gradient(transparent,var(--ink) 30%,var(--ink) 70%,transparent);mask-image:linear-gradient(transparent,var(--ink) 30%,var(--ink) 70%,transparent)}
+.dpick .dp-wheel::-webkit-scrollbar{display:none}
+.dpick .dp-pad{height:88px}
+.dpick .dp-row{height:44px;line-height:44px;text-align:center;scroll-snap-align:center;font-size:var(--t-body);color:var(--ink2);font-variant-numeric:tabular-nums;cursor:pointer}
+.dpick .dp-row.on{color:var(--ink);font-weight:600}
+.dpick .dp-row.dp-today{color:var(--accent)}
+.dpick .tp-foot{display:flex;align-items:center;gap:var(--s3);padding-top:var(--s1)}
+.dpick .tp-foot .sp{flex:1}
+.dpick .tp-nav{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding-bottom:var(--s1)}
+.dpick .tp-nav .tp-done{justify-self:end;font-weight:600}
+.dpick .tp-nav .lnk:first-child{justify-self:start}
+.dpick .dp-cal{position:relative;overflow:hidden;color:var(--accent);cursor:pointer}
+.dpick .dp-cal input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.dpick.dp-sheet{position:fixed;left:0;right:0;bottom:0;width:auto;max-width:none;z-index:var(--z-top);background:var(--surface2);border-radius:var(--r3) var(--r3) 0 0;
+  padding:var(--s3) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom));box-shadow:var(--sh2);animation:sheetup .36s cubic-bezier(.32,.72,0,1)}
+.dpick.dp-sheet .dp-read b{font-size:var(--t-title)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 /* ===== Phone: the iOS look (docs/DESIGN.md › Phone › Looks like an iPhone app). Same components and markup; on a phone they take
    Apple's type sizes, large titles, chevron back, accent bar buttons, inset hairlines, segmented controls, a search field, a flat
