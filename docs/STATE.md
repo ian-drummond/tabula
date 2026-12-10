@@ -1,7 +1,16 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-09.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-10.
 
 ## Where we are
+- **Changed 2026-12-10, newest (owner, on the phone event Details sheet: "Make directly editable via clock. Don't make me click edit
+  first. Make editing date a press and hold to scroll up and down through dates"):** in an item's details (phone Details sheet, side
+  panel, full page) the Date / Day / Starts are buttons: a tap opens a date wheel (`src/datePick.ts`; a sheet with Cancel · Date ·
+  Done on a phone, a drop-down on a computer, arrow keys and Enter work), press-and-hold then slide runs through days (up = later, a
+  bubble shows the day, letting go saves). The date chip under an item's title does the same. An event always has a Time row: a
+  borderless box ("Add a Time") that opens the time picker. Kind opens the kind menu, a task's Due opens its due menu on a tap and
+  scrubs on a hold (day dues only), the sphere chip opens the sphere picker, and "+ Tag" follows the tags. Edit pencils remain for the
+  rest. Checked on an emulated iPhone 13 (wheel, scrub on an event and a task's due, time, kind menu) and at 1400×1000 (drop-down
+  wheel with keys). Not checked: real iOS Safari (long-press callout), see known-issues.
 - **Fixed 2026-12-09, newest (owner: the app icon said 1 while Due today said 2 and Overdue was empty):** the badge now counts the
   same tasks as the Overdue and Due today lists. A week or month task counted only from its period's last day (`tday`), while Due
   today shows it for the whole period (`dueOn`); his 2 were one day task and one "week of Dec 6" task. Both the app

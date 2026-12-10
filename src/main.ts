@@ -71,6 +71,7 @@ import * as reminders from "./reminders";
 import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 import { installCombos } from "./combo";
 import { installTimePick } from "./timePick";
+import { installDatePick } from "./datePick";
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
 (window as unknown as { tabulaAssistant: unknown }).tabulaAssistant = { ...commands, Conversation };
@@ -179,6 +180,8 @@ installRowSwipes();
 installCombos();
 // an event's Time box keeps typing and gets an hour grid you tap or slide across (src/timePick.ts)
 installTimePick();
+// a date shown in an item's details: tap for the date wheel, press and hold and slide to run through days (src/datePick.ts)
+installDatePick();
 (window as unknown as { tabulaSwipe: unknown }).tabulaSwipe = { openSettings: openSwipeSettings };
 
 // development only: /?demo opens the app on made-up sample data, with no sign-in (see src/demo.ts)

@@ -594,6 +594,12 @@ formatted text." So **anything a person can edit is shown first as formatted tex
   field. Required values that are empty say so quietly ("No due date", "None yet").
 - **Long text** (notes, descriptions, definitions) is rendered Markdown clamped to about six lines with a soft fade and a **More** link
   (Less once open). Never a text box just to show text.
+- **Changed where read** (owner, 2026-12-10: "Don't make me click edit first"): in an item's details the date, time, kind, a task's
+  due and the sphere stay plain text but are themselves the control. A tap on a date opens the date wheel (a sheet on a phone:
+  Cancel · Date · Done, one column of days that snaps to the middle, Today, Tomorrow, Calendar…); press, hold and slide up (later) or
+  down (earlier) runs through the days with a bubble over the finger; the time is a borderless box that opens the time picker
+  ("Add a Time" in the accent when empty); Kind, Due and the sphere chip open their menus; "+ Tag" sits after the tags. A faint fill
+  on hover is the only hint. Everything else still goes through Edit.
 - **Edit control:** a small accent **Edit** link with a pencil at the right of each section heading (`.xedb`). On a panel with no
   section headings it sits at the top right. Clicking the title of an item also starts editing it.
 - **Edit mode** swaps the same place into the existing fields, with an **Editing · Done** bar at the top (sticky in the side panel).

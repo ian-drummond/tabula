@@ -108,6 +108,14 @@ Remove a line when fixed.
   phone keyboard can't cover it.
 - Calendar locations that are only words (no known place) stay as words with a dashed "find it" token until chosen.
 
+## Dates changed in place (built 2026-12-10, `src/datePick.ts`)
+- Press-and-hold scrubbing was checked in Chromium's iPhone emulation only. iOS Safari may still start its text-selection
+  magnifier on a long press despite `-webkit-touch-callout:none`/`user-select:none`; if it does, the hold time (`HOLD`) or a
+  `touchstart` preventDefault on `[data-dpick]` is the place to fix it. iPhones have no vibration API, so there's no tick per day there.
+- A finger's touch events keep going to the element it landed on even after a re-render detaches it, so the scrub listens on that
+  element, not the document (a save mid-scrub otherwise froze it).
+- Fuzzy dates (a week, month, season or year) and week/month dues don't scrub; they keep their menus or Edit.
+
 ## Process
 - CI runs on pull requests (`.github/workflows/ci.yml`); requiring it before merge is a GitHub setting for the owner.
 - Tracked migrations: GitHub runners have no IPv6, so live runs go through the connection pooler; the workflow fetches its

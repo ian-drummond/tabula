@@ -744,7 +744,7 @@ function xChips(it){const k=it.kind||"task",id=esc(it.id),act=a=>` role="button"
   else if(k==="note"){const d=KN.kindDef("note",subKindOf(it)||"note");b.push(c(d.icon,esc(d.label)+" ▾","",act("chiptype")+` title="Change the type"`))}
   else if(k==="document")b.push(c("kDoc","Document ▾","",act("chiptype")+` title="Change the type"`));
   if(k!=="task"&&it.date){const ct=k==="event"?cleanTitle(it):null,tm=(ct&&ct.time)||it.time;
-    b.push(c("due",esc(isFuzzy(it)?dateLabel(it):shortDate(it.date)),it.date===today()?"acc":""));if(tm)b.push(c("clock",esc(tm)))}
+    b.push(c("due",esc(isFuzzy(it)?dateLabel(it):shortDate(it.date)),it.date===today()?"acc":"",isFuzzy(it)?"":` role="button" tabindex="0" data-dpick data-f="date" value="${esc(it.date)}" title="Tap to change the date, or press and hold and slide"`));if(tm)b.push(c("clock",esc(tm)))}
   const sp=sphereOfIt(it);if(sp)b.push(`<span class="xc"><i class="dot" style="background:${tintFor("sphere:"+sp)}"></i><span>${esc(sphName(sp))}</span></span>`);
   (it.people||[]).slice(0,4).forEach(p=>b.push(`<span class="xc${pLinkKind(it,p)==="mention"?" pmen":""}" data-go="person:${esc(p)}" role="link" tabindex="0">${avatarP(p)}<span>${esc(pname(p))}</span></span>`));
   const src=VZ.sourceOf(it);if(src)b.push(c(src.icon,esc(src.label),"q"));
@@ -807,22 +807,25 @@ function expHtml(it,o){
     const notesH=o.panel||!(noteR||thumbs||filesR)?"":`<div class="xs">${xh(k==="document"?"Saved text":"Notes")}<div class="xg xgv">${keyHero(it)}${noteR}${splitR}${thumbs}${filesR}</div></div>`;
     /* When */
     const ct=isEv?cleanTitle(it):null,late=k==="task"&&isOpen(it)&&!!it.due&&tday(it)<today();
-    const relD=s=>{const r=rel(s);return r?` <span class="mute dsm">${esc(r)}</span>`:""};
-    const whenR=(k==="task"?"":vrow(isEv?"Date":k==="document"?"Added":"Day",it.date?(isFuzzy(it)?`<b>${esc(dateLabel(it))}</b>`:esc(longDate(it.date))+relD(it.date)):quiet("No date")))
-      +(isEv&&((ct&&ct.time)||it.time||it.end)?vrow("Time",esc([(ct&&ct.time)||it.time||"",it.end?"through "+longDate(it.end):""].filter(Boolean).join(" "))):"")
+    const relD=s=>{const r=rel(s);return r&&r!==shortDate(s)?` <span class="mute dsm">${esc(r)}</span>`:""};
+    /* edited where it is read (owner, 2026-12-10: "Don't make me click edit first"): a tap on a date opens the date wheel, press and
+       hold and slide runs through the days (src/datePick.ts); the time opens the time picker; Kind, Due and the sphere open their menus */
+    const dBtn=(f,v,inner,extra)=>`<button type="button" class="xdv" data-dpick${extra||""} data-f="${f}" value="${esc(v||"")}" title="Tap to change. Press and hold, then slide up or down, to run through the days.">${inner}</button>`;
+    const whenR=(k==="task"?"":vrow(isEv?"Date":k==="document"?"Added":"Day",it.date?(isFuzzy(it)?`<b>${esc(dateLabel(it))}</b>`:dBtn("date",it.date,esc(longDate(it.date))+relD(it.date))):dBtn("date","",quiet("No date"))))
+      +(isEv?vrow("Time",`<input class="xinl" data-f="time" data-tpick autocomplete="off" placeholder="Add a Time" aria-label="Time" value="${esc((ct&&ct.time)||it.time||"")}">${it.end?` <span class="mute dsm">through ${esc(longDate(it.end))}</span>`:""}`):"")
       +vrow("Where",plWhereRead(it))
-      +(k==="task"?vrow("Due",it.due?`<span class="${late?"xlate":""}">${esc(dueText(it,true))}</span>${late?` <span class="mute dsm">Overdue</span>`:""}`:quiet("No due date")):"")
-      +(k==="task"&&it.start?vrow("Starts",esc(longDate(it.start))+relD(it.start)):"")
+      +(k==="task"?vrow("Due",`<button type="button" class="xdv" data-act="chipdue" data-id="${id}"${it.due&&DT.dueKindOf(it)==="day"?` data-dpick="hold" data-f="due" value="${esc(it.due)}"`:""} title="Tap to change${it.due&&DT.dueKindOf(it)==="day"?". Press and hold, then slide, to run through the days":""}">${it.due?`<span class="${late?"xlate":""}">${esc(dueText(it,true))}</span>${late?` <span class="mute dsm">Overdue</span>`:""}`:quiet("No due date")}</button>`):"")
+      +(k==="task"&&it.start?vrow("Starts",dBtn("start",it.start,esc(longDate(it.start))+relD(it.start))):"")
       +(k==="task"&&durV?vrow("Duration",esc(DT.fmtMinutes(durV))):"")
       +(k==="task"&&it.recur?vrow("Repeats",esc(it.recur[0].toUpperCase()+it.recur.slice(1))):"")
       +(k==="task"&&RMD()&&RMD().validRemind(it.remindAt)?vrow("Reminder",`${ic("bell")} ${esc(RMD().remindLabel(it.remindAt))}${it.remindAt<Date.now()?` <span class="mute dsm">Sent</span>`:""}`):"");
     /* Details */
     const stT=st==="done"?"Done"+(it.doneAt?` <span class="mute dsm">${esc(fmtDT(it.doneAt))}</span>`:""):st==="dropped"?"Dropped":esc(({next:"Next action",waiting:"Waiting for",someday:"Someday"})[listOf(it)]||"Open");
-    const tagR=`<span class="ch"><i class="dot" style="background:${tintFor("sphere:"+sphereOfIt(it))}"></i>${esc(sphName(sphereOfIt(it)))}</span>${collsOfIt(it).map(c=>rch("coll:"+esc(c),cname(c))).join("")}${(()=>{const c=tagCat();return TG.tagsOf(it,c).filter(x=>{const t=c.byId.get(x);return t&&!t.legacy}).map(x=>rch("tag:"+esc(x),TG.pathOf(x,c,false))).join("")})()}`;
+    const tagR=`<span class="ch" data-act="tgsph" data-id="${id}" role="button" tabindex="0" title="Change the sphere"><i class="dot" style="background:${tintFor("sphere:"+sphereOfIt(it))}"></i>${esc(sphName(sphereOfIt(it)))}</span>${collsOfIt(it).map(c=>rch("coll:"+esc(c),cname(c))).join("")}${(()=>{const c=tagCat();return TG.tagsOf(it,c).filter(x=>{const t=c.byId.get(x);return t&&!t.legacy}).map(x=>rch("tag:"+esc(x),TG.pathOf(x,c,false))).join("")})()}<button type="button" class="lnk xtagadd" data-act="tgadd" data-id="${id}">+ Tag</button>`;
     const wh=isEv&&whoseOf(it)==="other"?"Someone else's"+(whoPersonOf(it)?" ("+pname(whoPersonOf(it))+")":""):"";
     const detR=(k==="task"?vrow("Status",stT):"")
       +(k==="document"?vrow("Link",docChip(it)||quiet("No link yet")):"")
-      +vrow("Kind",kindRd)
+      +vrow("Kind",kindRd&&(isEv||k==="note")?`<button type="button" class="xdv" data-act="${isEv?"chipkind":"chiptype"}" data-id="${id}" title="Change the kind">${kindRd}</button>`:kindRd)
       +(it.star?vrow("Priority",`<span class="xprio">${ic("bang")}Priority</span>`):"")
       +(it.sensitive?vrow("Sensitive",`${ic("lock")} ${it.sensWhy?esc("Why: "+it.sensWhy):"Hidden in lists until opened."} <button data-act="unreveal" data-id="${id}" class="lnk">Hide Again</button>`):"")
       +vrow("Tags",tagR)
