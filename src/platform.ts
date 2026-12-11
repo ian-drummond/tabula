@@ -607,10 +607,11 @@ export function makeDictation() {
 
 /* ---------- Google connection (Edge Functions `google` and `google-callback`) ---------- */
 const google = {
-  async status() {
-    const { data, error } = await supabase.functions.invoke("google", { body: { action: "status" } });
+  /** check = also try the refresh token, so an ended connection reads as { connected: false, expired: true } */
+  async status(check?: boolean) {
+    const { data, error } = await supabase.functions.invoke("google", { body: { action: "status", ...(check ? { check: true } : {}) } });
     if (error) throw error;
-    return data as { connected: boolean; email: string | null };
+    return data as { connected: boolean; email: string | null; expired?: boolean };
   },
   async connect() {
     const { data, error } = await supabase.functions.invoke("google", { body: { action: "start", origin: location.origin } });

@@ -175,6 +175,7 @@ export function route(url: string, onLoad = false): void {
   }
   if (u.hash && u.hash !== location.hash) location.hash = u.hash;
   if (/^#item:/.test(u.hash)) say("Opened from your task reminder.");
+  if (u.hash === "#data" && u.searchParams.get("why") === "google") say("Google ended the connection. Press Reconnect Google below.");
 }
 /* a short note once the app can show it (it may still be loading after a tap) */
 function say(m: string, tries = 0): void {
