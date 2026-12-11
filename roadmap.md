@@ -37,7 +37,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
    Google work offline (they need the connection; captures already wait in Drafts), and checking it on a real iPhone in Airplane Mode.
 
 ## 3. Not built yet
-- Email threads, next: propose new people and organizations from threads the owner wrote in (today only updates to records he has); a Sweeps or Inbox view of which threads made which suggestions.
+- Email threads, next: a place to see and undo "Skip mail from" senders (today only stored in `meta/mailsweep` `ignore`); propose new people and organizations from threads the owner wrote in (today only updates to records he has); a Sweeps or Inbox view of which threads made which suggestions.
 - Places, next: "Lives in" on people as a town place (today a town matches by its words), households with a place, photo GPS offering "taken at X?" on images, a Places layer on the
   Year/Month pages. Task side panel and phone task sheet don't show Where yet.
 - **Dictate a note about your day** (plan: `docs/product/plan-dictation-capture.md`): all of A–G built; what is left is checking it on the live app with real dictation and the real AI (§5), then tuning from what it gets wrong.
