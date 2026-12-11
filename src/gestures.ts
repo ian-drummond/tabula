@@ -288,7 +288,7 @@ export function installGestures() {
     if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
     if (!calPage() || anySheet()) return;
     const t = e.target as HTMLElement | null;
-    if (t && t !== document.body && t.closest("input, textarea, select, [contenteditable=true], [role=menu], [role=radiogroup], [role=listbox], [role=tree], .menu, #insp")) return;
+    if (t && t !== document.body && t.closest("input, textarea, select, [contenteditable=true], [role=menu], [role=radiogroup], [role=listbox], [role=tree], [role=separator], .grip, .menu, #insp")) return;
     e.preventDefault();
     stepPage(e.key === "ArrowRight" ? 1 : -1);
   });

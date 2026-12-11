@@ -13,6 +13,7 @@ const ATN=window.tabulaAttention;
 /* the morning review and its reflection prompts (src/morning.ts) */
 const MR=window.tabulaMorning;
 const CS=window.tabulaCalSkip;
+const BSZ=window.tabulaBlockSize;
 /* settings that follow the owner across devices (src/prefs.ts): read from localStorage as before, changed only through PREF.set.
    When another device's settings arrive, the cached ones are dropped and the page redrawn. */
 const PREF=window.tabulaPrefs||{set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(_){}},event:"tabula:prefs"};
@@ -5218,7 +5219,7 @@ function openPlanSettings(){const w=workHours();
 const DASH_BLOCKS={attention:"Needs your attention",daynote:"Day note",events:"Events",dates:"Key dates",tasks:"Tasks",notes:"Notes & ideas",review:"Needs review",summary:"Day summary",collections:"Collections"};
 const DASH_DEF=[{id:"attention",on:true,w:2},{id:"daynote",on:true,w:2},{id:"events",on:true,w:1},{id:"dates",on:true,w:1},{id:"tasks",on:true,w:1},{id:"notes",on:true,w:2},{id:"review",on:false,w:1},{id:"summary",on:false,w:1},{id:"collections",on:false,w:1}];
 function dash(){if(S._dash)return S._dash;let d=null;try{d=JSON.parse(localStorage.getItem("bj_dash")||"null")}catch(e){}
-  const ids=Object.keys(DASH_BLOCKS),b=(d&&Array.isArray(d.blocks)?d.blocks:[]).filter(x=>ids.includes(x.id)).map(x=>({id:x.id,on:!!x.on,w:x.w===2?2:1,min:!!x.min}));
+  const ids=Object.keys(DASH_BLOCKS),b=(d&&Array.isArray(d.blocks)?d.blocks:[]).filter(x=>ids.includes(x.id)).map(x=>BSZ.withSpan({id:x.id,on:!!x.on,min:!!x.min},BSZ.spanOf(x)));
   DASH_DEF.forEach(x=>{if(!b.some(y=>y.id===x.id)){if(x.id==="attention")b.unshift({...x,min:false});
     else if(x.id==="daynote"){const i=b.findIndex(y=>y.id==="attention");b.splice(i+1,0,{...x,min:false})}/* right under the attention tiles */
     else if(x.id==="dates"){const i=b.findIndex(y=>y.id==="events");b.splice(i<0?b.length:i+1,0,{...x,min:false})}/* a block added later goes where it belongs */
@@ -5277,7 +5278,9 @@ function layoutBlocks(c){
      return`<div class="panel">${head("collections","Collections",S.colls.length,`<button class="lnk" data-go="colls">All Collections</button>`)}${cs.map(co=>{const its=V().filter(i=>(i.colls||[]).includes(co.id)).sort((a,b)=>(b.date||"").localeCompare(a.date||"")),l=its[0];return`<div class="it"><div class="mid"><div class="ttl"><span data-go="coll:${esc(co.id)}" style="cursor:pointer">${collEmoji(co.id)?esc(collEmoji(co.id))+" ":""}${esc(co.name)}</span> <span class="mute dsm">${its.length}</span></div>${l?`<div class="mute dsm">Latest: ${esc(shortOf(l).slice(0,70))} · ${esc(shortDate(l.date))}</div>`:""}</div></div>`}).join("")||`<p class="mute">No collections yet.</p>`}</div>`}};
   const on=D.blocks.filter(b=>b.on&&(b.id!=="attention"||atnT.length)&&(b.id!=="daynote"||S.range==="day")&&(b.id!=="dates"||kdl.length)),vis=on.filter(b=>!b.min),tray=on.filter(b=>b.min);
   const cnt={attention:atnT.length,daynote:"",events:evs.length,dates:kdl.length,tasks:tasks.length,notes:notes.length,review:"",summary:"",collections:S.colls.length};
-  return`<div class="cols2 daysecs">${vis.map(b=>`<div class="sec${(b.w===2||(b.id==="events"&&wideEv)||(b.id==="tasks"&&wideTk))?" full":""}" data-sec="${b.id}">${panel[b.id]()}</div>`).join("")}</div>${tray.length?`<div class="daytray"><span class="mute dsm">Minimized</span>${tray.map(b=>`<button class="pillb" data-act="blkmin" data-id="${b.id}" title="Show ${esc(DASH_BLOCKS[b.id])}">${esc(DASH_BLOCKS[b.id])}${cnt[b.id]!==""?" "+cnt[b.id]:""}</button>`).join("")}</div>`:""}`}
+  /* a block is a third, half, two thirds or full (src/blockSize.ts); its right edge drags to resize, on a wide screen */
+  const spanCls=b=>{const s=BSZ.spanOf(b);return(s===6||(b.id==="events"&&wideEv)||(b.id==="tasks"&&wideTk))?" full":s===3?"":" s"+s};
+  return`<div class="cols2 daysecs">${vis.map(b=>`<div class="sec${spanCls(b)}" data-sec="${b.id}">${panel[b.id]()}<span class="blkrs" data-rs="${b.id}" role="separator" aria-orientation="vertical" tabindex="0" title="Drag to resize (or use the arrow keys)" aria-label="Resize ${esc(DASH_BLOCKS[b.id])}: ${BSZ.spanLabel(BSZ.spanOf(b))}"></span></div>`).join("")}</div>${tray.length?`<div class="daytray"><span class="mute dsm">Minimized</span>${tray.map(b=>`<button class="pillb" data-act="blkmin" data-id="${b.id}" title="Show ${esc(DASH_BLOCKS[b.id])}">${esc(DASH_BLOCKS[b.id])}${cnt[b.id]!==""?" "+cnt[b.id]:""}</button>`).join("")}</div>`:""}`}
 /* Rearranging Today's blocks (owner, 2026-12-09: dragging a block from far down, "it's not visually clear how I can drop it next to
    something else"): while a block is dragged every block folds to its title row, so the whole layout fits on screen, and a bar on
    the side the block will land on (left/right of a half-width block, above/below a full-width one) shows where it goes. The page
@@ -5298,6 +5301,21 @@ function layoutBlocks(c){
     const b=t.getBoundingClientRect(),full=t.classList.contains("full")||!!document.querySelector(".daysecs>.sec.full.dragging"),after=full?e.clientY>b.top+b.height/2:e.clientX>b.left+b.width/2;
     if(pos&&pos.id===t.dataset.sec&&pos.after===after&&t.classList.contains(after?"ins-a":"ins-b"))return;clear();pos={id:t.dataset.sec,after};t.classList.add(after?"ins-a":"ins-b");t.classList.toggle("insv",full)});
   document.addEventListener("drop",e=>{if(!drag||!(e.target.closest&&e.target.closest(".daysecs")))return;e.preventDefault();const a=drag,p=pos;stop();if(p)moveSec(a,p.id,p.after);else paintContent()});
+  /* resizing: drag a block's right edge; it snaps to a third, half, two thirds or full, with a bar and a word showing where it will
+     land. Left and right arrow keys on the focused edge step through the same sizes. */
+  const setSpan=(id,s)=>{const L=dash().blocks,i=L.findIndex(x=>x.id===id);if(i<0||BSZ.spanOf(L[i])===s)return false;L[i]=BSZ.withSpan(L[i],s);saveDash();return true};
+  document.addEventListener("pointerdown",e=>{const h=e.target.closest&&e.target.closest(".blkrs");if(!h||e.button)return;const s=h.closest(".sec"),box=h.closest(".daysecs");if(!s||!box)return;
+    e.preventDefault();const id=h.dataset.rs,gb=box.getBoundingClientRect(),gap=parseFloat(getComputedStyle(box).columnGap)||0,left=s.getBoundingClientRect().left;
+    let span=BSZ.spanOf(dash().blocks.find(x=>x.id===id));
+    const ghost=document.createElement("div");ghost.className="blkghost";box.appendChild(ghost);s.classList.add("resizing");document.body.classList.add("rsz");
+    const show=x=>{span=BSZ.spanAt(left,x,gb,gap);const col=(gb.width-gap*5)/6,w=span===6?gb.width:span*col+(span-1)*gap,l=span===6?0:left-gb.left;
+      ghost.style.left=l+"px";ghost.style.width=w+"px";const sb=s.getBoundingClientRect(),bb=box.getBoundingClientRect();ghost.style.top=(sb.top-bb.top)+"px";ghost.style.height=sb.height+"px";ghost.textContent=BSZ.spanLabel(span)};
+    show(e.clientX);
+    const mv=ev=>show(ev.clientX),up=()=>{removeEventListener("pointermove",mv);removeEventListener("pointerup",up);removeEventListener("pointercancel",up);ghost.remove();s.classList.remove("resizing");document.body.classList.remove("rsz");setSpan(id,span)};
+    addEventListener("pointermove",mv);addEventListener("pointerup",up);addEventListener("pointercancel",up)});
+  document.addEventListener("keydown",e=>{const h=e.target.closest&&e.target.closest(".blkrs");if(!h)return;const d=({ArrowLeft:-1,ArrowRight:1})[e.key];if(!d)return;e.preventDefault();
+    const S2=[2,3,4,6],cur=S2.indexOf(BSZ.spanOf(dash().blocks.find(x=>x.id===h.dataset.rs))),nx=S2[Math.max(0,Math.min(S2.length-1,cur+d))];
+    if(setSpan(h.dataset.rs,nx))setTimeout(()=>{const n=document.querySelector('.blkrs[data-rs="'+h.dataset.rs+'"]');if(n)n.focus()},0)});
   document.addEventListener("keydown",e=>{const g=e.target.closest&&e.target.closest(".grip");if(!g)return;const d=({ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1})[e.key];if(!d)return;e.preventDefault();const v=dash().blocks.filter(b=>b.on&&!b.min),i=v.findIndex(b=>b.id===g.dataset.sec),t=v[i+d];if(t){moveSec(g.dataset.sec,t.id);setTimeout(()=>{const n=document.querySelector('.grip[data-sec="'+g.dataset.sec+'"]');if(n)n.focus()},0)}});
 })();
 /* drop a task on a task: Merge or Link (its twin is Merge or Link With… in the task's … menu). In the timeline, only the middle
@@ -7010,7 +7028,7 @@ document.addEventListener("click",async e=>{
     case"mig":if(it)openMigrate(it);break;
     case"drop":if(it){it.status="dropped";it.droppedOn=today();await saveItem(it)}break;
     case"stale":S.filt["list-tasks"]={carried:"3+ times"};S.tabs["list-tasks"]="Open";location.hash="#list:tasks";break;
-    case"blksize":{const b=dash().blocks.find(x=>x.id===el.dataset.id);if(b){b.w=b.w===2?1:2;saveDash()}break}
+    case"blksize":{const L=dash().blocks,i=L.findIndex(x=>x.id===el.dataset.id);if(i>=0){L[i]=BSZ.withSpan(L[i],BSZ.toggled(BSZ.spanOf(L[i])));saveDash()}break}
     case"blkmin":{const b=dash().blocks.find(x=>x.id===el.dataset.id);if(b){b.min=!b.min;saveDash()}break}
     case"dashreset":{S._dash=null;PREF.set("bj_dash",null);dash();saveDash();break}
     case"tsort":S.tsortOpen=!S.tsortOpen;paintContent();break;

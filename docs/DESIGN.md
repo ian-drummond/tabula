@@ -173,6 +173,12 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
     range's days; the day in quiet grey, the accent only for today; hidden when there are none), Tasks, Notes. The Tasks block's head shows the priorities meter ("0 of 3
     priorities"; the cap is in Settings › Planning…).
   Never add panels above the content; new kinds of attention become chips in the banner.
+  - **Block sizes** (owner, 2026-12-11): on a wide screen the blocks sit on six columns and each is a third, a half (the default), two
+    thirds or the full width. Drag a block's right edge (an accent line on hover); an outline with the size's name shows where it
+    lands. The width icon beside the … menu switches half and full. Narrow screens and an open side panel stack the blocks.
+  - **Narrow blocks reflow their rows** (container query, under about 540 px, wide screens only): an event's time, whose and sphere
+    share a quiet first line and its title takes the full width below; a task's chips follow its title closely (the hidden "+ time"
+    waits at the end) and its due chip wraps under the row instead of holding a column. Phones keep the one-line event row.
 - **Start the Day** (`#morning`, the morning review; plan `docs/product/plan-morning-review.md`) is a hub, not a part of Today:
   a quiet line (date, the day in one line, the sweep), then grouped boxes: Today, Due today, **New to bring in** (always shown;
   one row per proposal, title over one quiet line, ✓ and ✕ as a matching pair, grouped Events, Tasks, Notes, Other; editing stays

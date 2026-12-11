@@ -45,7 +45,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   collection row to file it there.
 - Start dates in the Due today list and filters (they use the due day only; Today, the week views, Month and Year show the span).
 - Editing overhaul, the rest: approximate "About" (circa) for organization dates.
-- Today blocks: more block types (people to see, meetings summary, priorities), three-column width.
+- Today blocks: more block types (people to see, meetings summary, priorities). Height resizing (a long block scrolling inside itself) if wanted.
 - Interface leftovers (2026-12-04): the task row hover bar still has several icons (fold most into the … menu); the person and Images pages still have labelled buttons beside fields.
 - Kind emoji leftovers (2026-12-04): the sidebar and task rows keep line icons and the check circle on purpose; kind tiles in the search results, the Week and Year pages and the Timeline layout.
 - Style review of the rest of the app against the new "Icons over buttons" rule (Images and the person page still have labelled buttons; Collections done 2026-12-02; some pages still use emoji such as the people-type pills).

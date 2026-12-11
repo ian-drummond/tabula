@@ -1178,7 +1178,7 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
 .atn-n{font-size:var(--t-title);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;min-width:1ch;text-align:center}
 /* Key dates on Today: the day on the left, the accent only for today (src/keyDates.ts) */
 .it.kdr{align-items:center;gap:var(--s3)}
-.kdw{flex:0 0 5.5em;font-size:var(--t-small);color:var(--mute);font-variant-numeric:tabular-nums}
+.kdw{flex:0 0 auto;min-width:6.6em;white-space:nowrap;font-size:var(--t-small);color:var(--mute);font-variant-numeric:tabular-nums}
 .kdw.now{color:var(--accent);font-weight:600}
 .kdn{color:inherit;text-decoration:none}@media(hover:hover){.kdn:hover{text-decoration:underline}}
 .atn-t{display:flex;flex-direction:column;min-width:0}.atn-t b{font-weight:600;font-size:var(--t-small)}.atn-t .mute{font-size:var(--t-label)}
@@ -1522,7 +1522,34 @@ select{-webkit-appearance:none;appearance:none;padding:5px 28px 5px 10px;border:
 .pickmenu div{padding:var(--s2) var(--s3);border-radius:var(--r2);gap:var(--s3)}
 .pickmenu input{margin:var(--s1)}
 .selmenu .opt{padding:var(--s2) var(--s3);border-radius:var(--r2)}
-.daysecs>.sec{min-width:0}.daysecs>.sec.full{grid-column:1/-1}.sec.over{outline:2px dashed var(--accent);outline-offset:2px;border-radius:var(--r3)}
+.daysecs>.sec{min-width:0}.daysecs>.sec.full{grid-column:1/-1}
+/* Today's blocks sit on six columns: a third, half (the default), two thirds or full (src/blockSize.ts). Each block is a size
+   container, so its rows can rearrange when the block is narrow, whatever the window. */
+.cols2.daysecs{grid-template-columns:repeat(6,minmax(0,1fr));position:relative}
+.daysecs>.sec{grid-column:span 3;container-type:inline-size}.daysecs>.sec.s2{grid-column:span 2}.daysecs>.sec.s4{grid-column:span 4}
+.daysecs>.sec:has(.menu.open),.daysecs>.sec:focus-within{z-index:var(--z-in)}
+.blkrs{position:absolute;top:var(--s3);bottom:var(--s3);right:calc(-1 * var(--s2) - 3px);width:10px;cursor:col-resize;border-radius:var(--r1);touch-action:none}
+.blkrs::after{content:"";position:absolute;left:4px;top:0;bottom:0;width:2px;border-radius:2px;background:var(--accent);opacity:0;transition:opacity .15s}
+.blkrs:hover::after,.blkrs:focus-visible::after,.sec.resizing .blkrs::after{opacity:1}
+.blkghost{position:absolute;border:2px solid var(--accent);border-radius:var(--r2);background:var(--accent-bg);pointer-events:none;z-index:var(--z-in);display:flex;align-items:flex-start;justify-content:flex-end;padding:var(--s2) var(--s3);color:var(--accent);font-size:var(--t-small);font-weight:600}
+body.rsz,body.rsz *{cursor:col-resize!important;user-select:none}
+.daysecs.arranging .blkrs{display:none}
+@media (max-width:860px){.daysecs>.sec{grid-column:1/-1!important}.blkrs{display:none}}
+body.insp-on .daysecs>.sec{grid-column:1/-1!important}body.insp-on .blkrs{display:none}
+/* on Today a row's chips follow its title closely; the hidden "+ time" button waits at the end of the run instead of holding a gap */
+.daysecs .it>.mid>.ttl:has(>.dur.ghost){display:flex;flex-wrap:wrap;align-items:baseline;row-gap:var(--s1)}.daysecs .it>.mid>.ttl>.dur.ghost{order:9}.daysecs .it>.mid>.ttl:has(>.dur.ghost)>.star{margin-right:var(--s1)}
+/* a narrow block (owner, 2026-12-11: "move the event descriptions to a second full-width line when they are small… let text and
+   info flow around each other"): an event's time, whose and sphere share a quiet first line and its title takes the full width
+   below (a phone keeps its one-line rows); a task's due chip joins the title's run of chips instead of holding a column */
+@media (min-width:861px){@container (max-width:540px){
+ .it .ttl.eg{grid-template-columns:auto auto minmax(0,1fr);row-gap:1px;align-items:center}
+ .it .ttl.eg .tm{grid-row:1;grid-column:1;font-size:var(--t-small);color:var(--ink2)}
+ .it .ttl.eg .wcol{grid-row:1;grid-column:2;display:inline-flex}.it .ttl.eg .tcol{grid-row:1;grid-column:3;font-size:var(--t-small)}
+ .it .ttl.eg .tc{grid-row:2;grid-column:1/-1}
+ .it .ttl.eg .tm:empty{display:none}.it .ttl.eg .tm:empty~.bd .wcol{grid-column:1}.it .ttl.eg .tm:empty~.bd .tcol{grid-column:2/-1}
+ .it:has(>.rt:not(:empty)){flex-wrap:wrap;row-gap:var(--s1)}.it>.mid{flex:1 1 14em}.it>.rt:not(:empty){margin-left:auto}
+}}
+.sec.over{outline:2px dashed var(--accent);outline-offset:2px;border-radius:var(--r3)}
 /* rearranging (drag a block's grip): every block folds to its title row and a bar shows where the block will land */
 .daysecs>.sec{position:relative}
 .daysecs.arranging .panel>:not(h2):not(.dncard),.daysecs.arranging .dncard>:not(h2),.daysecs.arranging .panel h2 .sp~*,.daysecs.arranging .panel h2 button,.daysecs.arranging .panel h2 a{display:none!important}
