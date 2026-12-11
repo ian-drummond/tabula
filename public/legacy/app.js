@@ -5812,7 +5812,11 @@ function googleReturn(){try{const u=new URL(location.href),r=u.searchParams.get(
   if(r==="connected"){calOffSet(null);setTimeout(()=>runSweep(1),1500)}}catch(e){}}
 function googlePanel(){if(S.gs===undefined){S.gs=null;loadGoogle()}const g=S.gs;
   const st=!g?`<span class="mute">Checking…</span>`:g.off?`<span class="mute">Not available here.</span>`:g.err?`<span class="mute">Couldn't check. The Google functions may not be deployed yet.</span>`:g.connected?`<span>Connected${g.email?" as "+esc(g.email):""}.</span> <button data-act="gdisc">Disconnect</button>`:g.expired||(calOffGet()||{}).expired?`<span>Google ended the connection${g.email?" for "+esc(g.email):""}, so calendars and mail aren't coming in.</span> <button class="pri" data-act="gconnect">Reconnect Google</button>`:`<button class="pri" data-act="gconnect">Connect Google</button>`;
-  return`<div class="panel"><h2>Google</h2><p class="mute">Calendar, Gmail and Contacts (read only) and files the app creates in your Drive. They feed Review Today and fill in people's details; you confirm everything first.${S.gcErr==="scope_missing"?" <b>Contacts need one more permission: press Disconnect, then Connect again.</b>":""}</p><div class="row">${st}</div></div>`}
+  return`<div class="panel"><h2>Google</h2><p class="mute">Calendar, Gmail and Contacts (read only) and files the app creates in your Drive. They feed Review Today and fill in people's details; you confirm everything first.${S.gcErr==="scope_missing"?" <b>Contacts need one more permission: press Disconnect, then Connect again.</b>":""}</p><div class="row">${st}</div>${g&&g.connected?mailLine():""}</div>`}
+/* Email in the Google panel: which days are reviewed, and Review Email… for any others (src/mailSweep.ts) */
+function mailLine(){if(!MS)return"";if(!MAILST){loadMailSt().then(()=>{if(S.view==="data")paintContent()});return""}
+  const rv=MAILST.ranges.slice().reverse();
+  return`<p class="mute">Email: Review Today reads whole threads from the last day or two, archived mail and your replies included. ${rv.length?"Reviewed: "+rv.slice(0,4).map(r=>esc(MS.rangeText(r))).join(" · ")+(rv.length>4?" and "+(rv.length-4)+" more":"")+".":"Nothing reviewed yet; the first sweeps read the past week."}</p><div class="row"><button data-act="mailrev">Review Email…</button></div>`}
 /* capture from outside the app: the forwarding address (Google connected) and the iPhone Shortcut guide (src/inbound.ts) */
 const SHORTCUT_GUIDE="https://github.com/ian-drummond/tabula/blob/main/docs/product/guide-iphone-shortcut.md";
 function outsidePanel(){const g=S.gs,IB=window.tabulaInbound,a=IB&&g&&g.connected?IB.captureAddress(g.email):"";
@@ -7148,6 +7152,7 @@ document.addEventListener("click",async e=>{
     case"phimport":{importFromPhotos();break}
     case"fwdcopy":{const a=window.tabulaInbound&&S.gs?window.tabulaInbound.captureAddress(S.gs.email):"";try{await navigator.clipboard.writeText(a);toast("Copied "+a+".")}catch(e){toast("Couldn't copy. The address is "+a+".",8000)}break}
     case"gconnect":{try{await window.tabulaGoogle.connect()}catch(e){toast("Couldn't start Google sign-in.")}break}
+    case"mailrev":{await mailSheet();break}
     case"gdisc":{if(await ask("Disconnect Google? Nothing in Second Thoughts changes.","Disconnect")){try{await window.tabulaGoogle.disconnect();S.gs={connected:false};render()}catch(e){toast("Couldn't disconnect.")}}break}
     case"unign":{await unignorePerson(el.dataset.k);render();break}
     case"cuign":{const pp=S.people.find(x=>x.id===el.dataset.id);if(pp&&await ask("Stop tracking "+pp.name+"? They are hidden from review and from people lists. Their tags on items stay.","Don't track")){pp.ignored=true;pp.reviewed=true;await save("people",pp);await ignorePerson(pp.name);S.cuCur=null;render()}break}
@@ -7923,21 +7928,98 @@ async function openGLook(id){
     +(keys.length?`<div class="row"><button class="pri" id="gl_ok">Add Selected</button></div>`:"");
   const ok=g("gl_ok");if(ok)ok.onclick=async()=>{const pick={};bx.querySelectorAll("input[data-gk]:checked").forEach(i=>{pick[i.dataset.gk]=d[i.dataset.gk]});if(pick.ptype)pick.ptypeWhy=d.ptypeWhy;await applyGDetails(p,pick);closeModal();render();toast("Details added. Confirm them in people review.")}
 }
-/* ---------- mail: recent Gmail becomes Inbox proposals, one email at a time ---------- */
-async function loadMailSeen(){if(S.mailSeen)return;S.mailSeen=[];try{const d=await S.db.doc("meta/mailseen").get();if(d.exists)S.mailSeen=(d.data()||{}).ids||[]}catch(e){}}
+/* ---------- email as whole threads (owner, 2026-12-11: "I definitely want it reading my threads… review last week and then going
+   forward review the last day or two on a sweep… an interface so I can say pull email for these dates… step back a month at a time…
+   mark the dates it's reviewed so it is not going over material again"; src/mailSweep.ts, MS) ----------
+   Every folder but Spam, Trash and bulk mail, so archived mail and the owner's own replies are read. Each thread is one AI reading
+   (engineRun "email", with updates to records the owner has); what it finds waits in the Inbox. A thread is read again only when it
+   has new messages, with the old ones marked as read before. Reviewed days are kept in meta/mailsweep and a range counts only once
+   every thread in it was read. Review Today reads from the end of what is reviewed (the past week the first time) for about a minute;
+   Data › Google › Review Email… reads any dates, a month further back each time. */
+const MS=window.tabulaMail;
+let MAILST=null;
+async function loadMailSt(){if(MAILST)return MAILST;let x=null;try{const d=await S.db.doc("meta/mailsweep").get();if(d.exists)x=d.data()}catch(e){}MAILST=MS.readState(x);return MAILST}
+async function saveMailSt(){if(!MAILST)return;MAILST.seen=MS.trimSeen(MAILST.seen);try{await S.db.doc("meta/mailsweep").set({ranges:MAILST.ranges,seen:MAILST.seen})}catch(e){}}
+/* the threads with mail on those days, and which of them still need reading (new, or new messages since) */
+async function mailFind(from,to){const IB=window.tabulaInbound,fa=IB&&S.gs&&S.gs.connected?IB.captureAddress(S.gs.email):"";
+  const q=MS.threadQuery(from,to,fa),all=[];let tok="";
+  for(let i=0;i<10;i++){const r=(await S.mcp.callTool("Gmail","list_threads",{q,max:100,pageToken:tok})).payload||{};all.push(...(r.threads||[]));tok=r.nextPageToken||"";if(!tok)break}
+  const st=await loadMailSt();return{all,todo:MS.toRead(all,st.seen),more:!!tok}}
+/* read threads, five fetched at a time; stops at o.max, at o.until (a time) or when o.stop() says so. A thread the AI couldn't read
+   is left unmarked, so the next sweep tries it again. */
+async function mailRead(todo,o){o=o||{};const st=await loadMailSt(),r={read:0,skipped:0,n:0,auto:0,done:0,failed:0};
+  for(let i=0;i<todo.length;i+=5){
+    if((o.stop&&o.stop())||(o.until&&Date.now()>o.until)||(o.max&&r.done>=o.max))break;
+    let got;try{got=(await S.mcp.callTool("Gmail","get_threads",{ids:todo.slice(i,i+5).map(t=>t.id),bodyMax:4000})).payload||{}}catch(e){r.failed+=Math.min(5,todo.length-i);continue}
+    for(const t of got.threads||[]){if(!t||!t.id)continue;const prev=st.seen[t.id];
+      if(MS.isNoise(t))r.skipped++;
+      else{let f;try{f=await mailThread(t,prev?prev.n:0)}catch(e){f=null}if(!f){r.failed++;continue}r.n+=f.n;r.auto+=f.auto;r.read++}
+      delete st.seen[t.id];st.seen[t.id]={h:String(t.historyId||""),n:(t.messages||[]).length};r.done++;if(o.tick)o.tick(r)}
+    await saveMailSt()}
+  r.left=todo.length-r.done;return r}
+/* one thread: the AI reads it (newer messages only, when some were read before) and what it finds goes to the Inbox */
+async function mailThread(t,readBefore){
+  const day=MS.threadDay(t,today()),subj=MS.threadSubject(t),who=MS.threadWith(t);
+  const lo=addDays(day,-60),hi=addDays(day,120),evs=V().filter(i=>i.kind==="event"&&!i.archivedAt&&i.date>=lo&&i.date<=hi).sort((a,b)=>Math.abs(pd(a.date)-pd(day))-Math.abs(pd(b.date)-pd(day))).slice(0,80);
+  const res=await engineRun({type:"email",text:MS.threadText(t,readBefore),day,events:evs,entities:true,what:"an email thread from the owner's Gmail"+(MS.repliedIn(t)?" that the owner wrote in":"")});
+  if(!res)return null;
+  const src={name:"Gmail: "+subj.slice(0,60),loc:who,link:"https://mail.google.com/mail/u/0/#all/"+t.id},reason="From an email thread with "+who+": “"+subj.slice(0,70)+"”";
+  capPrepare(res);
+  const f=await engineFile(res.outputs||[],{type:"email",day,src,reason,evIds:new Set(evs.map(e=>e.id))});
+  const u=await fileUpdates(res.updates,{day,srcType:"email",src,reason});
+  let mv=0;for(const m of res.moves||[]){const ev=S.items.find(i=>i.id===m.event);if(!ev||ev.archivedAt)continue;
+    const nd=m.date&&m.date!==ev.date?m.date:"",nt=m.time&&normRange(m.time)!==ev.time?m.time:"";if(!m.cancel&&!nd&&!nt)continue;
+    if(S.props.some(p=>p.kind==="moveEv"&&p.targetId===ev.id&&p.src&&p.src.link===src.link&&p.status!=="rejected"))continue;
+    await addProp({kind:"moveEv",date:ev.date,targetId:ev.id,newDate:nd,newTime:nt,cancel:!!m.cancel,confidence:m.confidence,src,srcType:"email",reason});mv++}
+  return{n:f.n+u+mv,auto:f.auto}}
+/* Review Today's part: from the end of what is reviewed to today, for about a minute; the rest waits for the next sweep */
 async function pullMail(){
-  if(!S.sample)return 0;await loadMailSeen();
-  const IB=window.tabulaInbound,fa=IB&&S.gs&&S.gs.connected?IB.captureAddress(S.gs.email):"";
-  const r=(await S.mcp.callTool("Gmail","search_messages",{q:"newer_than:2d in:inbox -category:promotions -category:social -category:forums"+(IB?IB.notForwarded(fa):""),max:10})).payload;
-  const msgs=((r&&r.messages)||[]).filter(m=>!S.mailSeen.includes(m.id)).slice(0,8);let n=0;
-  for(const m of msgs){
-    const from=String(m.from||"").replace(/<.*>/,"").replace(/"/g,"").trim()||"someone";
-    try{const res=await engineRun({type:"email",text:"From: "+m.from+"\nSubject: "+m.subject+"\nDate: "+m.date+"\n\n"+(m.body||m.snippet),day:today(),what:"an email"});
-      const f=await engineFile((res&&res.outputs)||[],{type:"email",day:today(),src:{name:"Gmail: "+String(m.subject||"(no subject)").slice(0,60),loc:from,link:"https://mail.google.com/mail/u/0/#inbox/"+m.threadId},reason:"From an email from "+from+": “"+String(m.subject||"").slice(0,70)+"”"});
-      n+=f.n+f.auto}catch(e){continue}
-    S.mailSeen.push(m.id)}
-  S.mailSeen=S.mailSeen.slice(-300);try{await S.db.doc("meta/mailseen").set({ids:S.mailSeen})}catch(e){}
-  return n}
+  if(!S.sample||!MS)return 0;const st=await loadMailSt(),[from,to]=MS.autoRange(st.ranges,today());
+  const f=await mailFind(from,to),r=await mailRead(f.todo,{until:Date.now()+70000});
+  if(!r.left&&!r.failed&&!f.more){st.ranges=MS.addRange(st.ranges,[from,to]);await saveMailSt()}
+  return r.n+r.auto}
+/* any dates, from Data › Google › Review Email… (and the assistant): find first, then read on the owner's go, with progress */
+async function mailReview(from,to,o){o=o||{};if(!S.sample||!MS)throw new Error("AI is not available here.");
+  if(!/^\d{4}-\d\d-\d\d$/.test(from||"")||!/^\d{4}-\d\d-\d\d$/.test(to||"")||from>to)throw new Error("Choose a start day before the end day.");
+  if(to>today())to=today();
+  const f=await mailFind(from,to);if(o.findOnly)return{found:f.all.length,todo:f.todo.length,more:f.more};
+  const r=await mailRead(f.todo,{stop:o.stop,tick:o.tick});
+  if(!r.left&&!r.failed&&!f.more){const st=await loadMailSt();st.ranges=MS.addRange(st.ranges,[from,to]);await saveMailSt()}
+  return{found:f.all.length,...r,more:f.more}}
+/* the Review Email sheet: dates (with Past Week, Past Month and a month further back), what was reviewed, then Find and Read */
+const mailRvText=rv=>rv.length?"Reviewed: "+rv.map(r=>esc(MS.rangeText(r))).join(" · "):"Nothing reviewed yet.";
+async function mailSheet(){if(!MS)return;const st=await loadMailSt(),td=today(),[f0,t0]=st.ranges.length?MS.stepBack(st.ranges,td):MS.preset("week",td);
+  const rv=st.ranges.slice().reverse();
+  openModal(`<h3>Review Email</h3>
+  <p class="mute">The app reads whole threads from these days, archived mail and your replies included, and suggests tasks, events, notes and updates in your Inbox. Days already reviewed are skipped unless a thread has new messages.</p>
+  <div class="f"><label for="ml_f">From</label><input type="date" id="ml_f" value="${f0}" max="${td}"></div>
+  <div class="f"><label for="ml_t">To</label><input type="date" id="ml_t" value="${t0}" max="${td}"></div>
+  <div class="row"><button data-ml="week">Past Week</button><button data-ml="month">Past Month</button>${st.ranges.length?`<button data-ml="back">A Month Further Back</button>`:""}</div>
+  <p class="mute dsm" id="ml_rv">${mailRvText(rv)}</p>
+  <p class="mute" id="ml_st" aria-live="polite"></p>
+  <div class="row"><button data-ml="cancel">Cancel</button><button class="pri" data-ml="find">Find Threads</button></div>`);
+  const b=document.getElementById("mbox");let busy=false,stop=false,found=null;
+  const st2=t=>{const e=g("ml_st");if(e)e.textContent=t;const v=g("ml_rv");if(v&&MAILST)v.innerHTML=mailRvText(MAILST.ranges.slice().reverse())};
+  const setDates=r=>{g("ml_f").value=r[0];g("ml_t").value=r[1];found=null;const p=b.querySelector('[data-ml="find"],[data-ml="read"]');if(p){p.dataset.ml="find";p.textContent="Find Threads"}st2("")};
+  b.onchange=e=>{if(e.target&&(e.target.id==="ml_f"||e.target.id==="ml_t"))setDates([g("ml_f").value,g("ml_t").value])};
+  b.onclick=async e=>{const el=e.target.closest("[data-ml]");if(!el)return;const k=el.dataset.ml;
+    if(k==="cancel"){if(busy){stop=true;st2("Stopping after this thread…");return}closeModal();return}
+    if(busy)return;
+    if(k==="week"||k==="month"){setDates(MS.preset(k,td));return}
+    if(k==="back"){const s=await loadMailSt();setDates(MS.stepBack(s.ranges,td));return}
+    const from=g("ml_f").value,to=g("ml_t").value;
+    if(k==="find"){busy=true;st2("Looking in Gmail…");
+      try{found=await mailReview(from,to,{findOnly:true})}catch(x){busy=false;st2(x&&x.message||"Couldn't reach Gmail. Is Google connected?");return}busy=false;
+      if(!found.todo){st2(found.found?"All "+found.found+" threads on those days were read before. Nothing new.":"No email on those days.");if(found.found&&!found.more){const s=await loadMailSt();s.ranges=MS.addRange(s.ranges,[from,to<td?to:td]);await saveMailSt()}return}
+      st2(found.found+" thread"+(found.found===1?"":"s")+(found.todo<found.found?", "+found.todo+" not read yet":"")+(found.more?" (the first 1,000 only; choose fewer days for the rest)":"")+". Automated mail is skipped without an AI reading.");
+      el.dataset.ml="read";el.textContent="Read "+found.todo;return}
+    if(k==="read"){busy=true;stop=false;el.disabled=true;b.querySelector('[data-ml="cancel"]').textContent="Stop";
+      let res;try{res=await mailReview(from,to,{stop:()=>stop,tick:r=>st2("Reading… "+r.done+" of "+found.todo+(r.n+r.auto?" · "+(r.n+r.auto)+" suggestion"+(r.n+r.auto===1?"":"s"):""))})}catch(x){res=null;st2(x&&x.message||"Couldn't reach Gmail.")}
+      busy=false;el.disabled=false;b.querySelector('[data-ml="cancel"]').textContent="Done";el.dataset.ml="find";el.textContent="Find Threads";if(!res)return;
+      const got=res.n+res.auto;
+      st2("Read "+res.read+" thread"+(res.read===1?"":"s")+(res.skipped?", skipped "+res.skipped+" automated":"")+". "+(got?got+" suggestion"+(got===1?"":"s")+" in your Inbox.":"Nothing to suggest.")+(res.left?" "+res.left+" not read yet; Find Threads again to carry on.":" Those days are marked reviewed."));
+      render();if(S.view==="data")paintContent()}};
+}
 /* ---------- forwarded email: mail sent or forwarded to the owner's name+capture@ address becomes a capture (src/inbound.ts).
    Checked when the app opens or comes back, at most every 10 minutes. Each email becomes an "incoming" draft, which
    sendWaiting processes like a Shortcut capture. The seen list is read fresh first and saved before the drafts, so a second
@@ -8366,7 +8448,9 @@ const ENG_GUIDE={
   meeting:`This is a meeting transcript or meeting notes. Tasks: only real commitments that matter to the user: the user committed to it or was asked or assigned to do it (list "next"), or someone else committed to something the user relies on (list "waiting", text "Name to …", "who" = that name as spoken). Skip ideas, hypotheticals ("might", "could", "we should think about"), open discussion, things already done, and other people's tasks that don't involve the user. Speaker labels may be wrong; decide the owner from what was said and set "uncertain" true when unclear. Usually 3 to 10 tasks, at most 25. Events: only follow-up meetings or deadlines explicitly scheduled. No notes (the meeting gets its own summary).`,
   import:`This is imported journal text or notes. Split text that covers several days, topics or to-dos into separate outputs; every meaningful passage becomes exactly one output (a note unless it is clearly a task or an event). "text" = a short descriptive title for the passage (see the title rule); "detail" = the whole passage VERBATIM. Omit nothing meaningful. Infer each output's day from the text (dates, weekdays, "last week" relative to context); use null when it can't be determined.`};
 ENG_GUIDE.evernote=ENG_GUIDE.import;
-ENG_GUIDE.email="This is one email the owner received. Be strict. Create a task only when the owner must do something or reply (list \"next\"), or when someone owes the owner something (list \"waiting\", text \"Name to ...\", \"who\" = that name). Create an event only for a meeting, appointment or deadline with a stated date. Skip newsletters, receipts, notifications, marketing, automated messages and anything that needs no action: return an empty outputs list. Never create a note. At most 3 outputs.";
+/* email threads (src/mailSweep.ts; owner, 2026-12-11: a reply about a project he cares about should be logged, "because they're
+   significant updates to things that I care about") */
+ENG_GUIDE.email="This is an email thread from the owner's Gmail, oldest message first; the owner's own messages are marked \"Me\". Messages marked \"(read before)\" were already read: use them only as context and output only what the newer messages add. Be strict: most email needs nothing, and then return an empty outputs list (newsletters, receipts, notifications, marketing, automated messages, scheduling back-and-forth that ended in an event already listed, thanks and small talk). Create a task only when the owner must still do something (list \"next\"; something the owner promised in a reply counts) or someone owes the owner something (list \"waiting\", text \"Name to ...\", \"who\" = that name); never for something already done in the thread. Create an event only for a meeting, call, appointment or deadline with a stated date. Create at most one note, and only when the thread carries a significant update about something the owner cares about (a project, a person's news, a decision, a plan, an organization) that is worth keeping in their log: \"text\" says what happened (\"Sam: the beta is live\"), \"detail\" says in a few lines what was said or decided and by whom, \"date\" is the day of the message it comes from, \"people\" names who it is with. Not for routine logistics. A change to a record the owner already has (a person's new job or email, a task now done or due another day, news about an organization) goes in \"updates\". At most 4 outputs.";
 ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. A list (lines that start with -, *, • or a number, or short lines under a lead line ending in a colon) is one output per line: \"Two tasks:\\n- Send the photos to Lisa\\n- Send the photos to the band\" is two tasks; a lead line that only announces the list (\"Two tasks:\", \"To do:\") is never an output itself, and a lead that says more (\"For the AC/DC show:\") goes in each output's \"detail\". A task is something to DO, even when it mentions an event: \"Edit photos from the holiday pops show\" is a task about an event, never the event itself. An event is something that happens at a time. A meal, outing or gathering with people (\"Dinner with work friends at a restaurant\", trivia, drinks) is an event even with no day or time given; with no day given it is on the entry's day. If a task or note refers to a specific event, put that event's id from the existing events list in \"events\"; if it names a specific event that is not in the list, set \"mentionsEvent\" to the event's name. Put everything relevant that the text says about an output into its \"detail\" (repetition is fine). Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. When the entry is one short line, \"text\" is that line (without its date words) and \"detail\" may be empty; when it says more, \"text\" is a short title and \"detail\" holds the full wording.";
 /* extra things asked of the reader for captures: new people (with where they are from and how they relate) and new organizations */
 const entSpec=()=>`,"contacts":[{"name":"full name as spoken, only for someone NOT in Known people","org":"their organization, school, church or company if said, else empty","role":"their role if said, else empty","rel":"how they relate to the writer or to someone else, e.g. Maria's husband, a neighbour, new colleague; else empty","how":"a short phrase on how or where the writer met them or why they matter, else empty"}],"orgs":[{"name":"an organization, school, church, company or group mentioned that is NOT in Known organizations","type":"one of ${ORG_TYPES.join(", ")}, or empty","about":"a short phrase, or empty"}],"places":[{"name":"a specific place named (a restaurant, café, shop, church, park, venue, or a town) that is NOT in Known places; a restaurant or café goes here, not in orgs","kind":"one of ${KN.placeKindsForPrompt()}","town":"its town if said, else empty","about":"a short phrase, or empty"}],"moves":[{"event":"id of an EXISTING event from the list above that the writer says moved, was rescheduled or was cancelled (never a new event)","date":"YYYY-MM-DD the new day, or empty","time":"the new time, or empty","cancel":false,"confidence":0.8}],"ties":[{"person":"a name (known or new)","other":"another name (known or new)","relation":"what OTHER is to PERSON: spouse, ex-spouse, partner, child, parent, sibling, grandchild, grandparent, cousin, friend, colleague, neighbor","ended":"divorced, separated, widowed or ended when the text says it ended, else empty","start":"YYYY or YYYY-MM or YYYY-MM-DD when it began, if said","end":"when it ended, if said"}],"facts":[{"name":"a person named in the text","born":"their birth date if said (YYYY, YYYY-MM or YYYY-MM-DD; turned 40 last May gives a year; a birthday with no year, like his birthday is March 22, is --03-22), else empty","died":"their date of death if said, else empty","lives":"the town they live in now or moved to, if said, else empty"}],${TU.UPDATE_SPEC}`;
@@ -10006,7 +10090,7 @@ document.addEventListener("click",e=>{
 /* the app's functions, for the assistant's commands (src/commands.ts) */
 window.tabulaBridge={S,V:()=>V(),isSrc:i=>isSrc(i),noteEventOf:i=>ntEvOf(i),moveIntoEvents:L=>moveIntoEvents(L),setLinkKind:(it,id,k)=>setLinkKind(it,id,k),linkKindOf:(it,id)=>{const o=(it.people||[]).includes(id)?null:itemById(id);return o?iLinkKind(it,o):pLinkKind(it,id)},isLinked:(a,b)=>AB.linked(a,b),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),skipOf:p=>skipOf(p),setPropKeep:(p,a)=>setPropKeep(p,a),glossPut:e=>glossPut(e),glossDel:id=>glossDel(id),plSave:p=>plSave(p),plStats:p=>{const s=plStats(p);return{items:s.items,visits:s.n,last:s.last,next:s.next?s.next.date:""}},
   recSugs:(type,rec)=>recSugs(rec,type),recSugDo:(key,v,txt)=>recSugAnswer(key,v,txt),
-  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,imgInh,imgLinks,
+  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,mailReview:(f,t)=>mailReview(f,t),uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,imgInh,imgLinks,
   get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,lensOpen,lensFields,
   pinMany,pinOf,findMore,summarizeMeeting,attachTranscript,listNames:()=>Object.fromEntries(Object.entries(LISTS).map(([k,v])=>[k,v.title])),
   openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};

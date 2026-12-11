@@ -179,6 +179,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   lives in `src/inbound.ts` (`window.tabulaInbound`). iPhone has no long-press menu or Share sheet for Home Screen web apps; don't
   build for them there. Photos from `capture-in` arrive as images with `place: "ask"` and are placed only through `placePhotos`; an import
   (`imp`) is sorted only through `photoReview`, whose grouping and picks live in `src/photoPick.ts`.
+- Gmail is read only as whole threads through `src/mailSweep.ts` (`window.tabulaMail`, `MS` in `app.js`: `mailFind`, `mailRead`,
+  `mailThread`): reviewed days are `ranges` in `meta/mailsweep`, and a range is added only once every thread in it was read. Never read
+  only the inbox, never re-read a thread whose history id hasn't changed, and never start reading past mail without the owner asking
+  (Review Email… or `review_email`); the automatic sweep reads only from the end of what is reviewed, at most a week back.
 - Anything dragged in from outside the app is sorted only by `src/drop.ts` (`window.tabulaDrop`: `sortDrop` for files and their size
   limits, `dropIntent` for a link or words); `captureDrop` in `app.js` adds it. Change a limit there, never with a new check elsewhere. A
   file over 10 MB reaches Drive by the resumable route (`drive_upload_start`), never through the function's body.

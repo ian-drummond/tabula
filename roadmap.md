@@ -37,6 +37,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
    Google work offline (they need the connection; captures already wait in Drafts), and checking it on a real iPhone in Airplane Mode.
 
 ## 3. Not built yet
+- Email threads, next: propose new people and organizations from threads the owner wrote in (today only updates to records he has); a Sweeps or Inbox view of which threads made which suggestions.
 - Places, next: "Lives in" on people as a town place (today a town matches by its words), households with a place, photo GPS offering "taken at X?" on images, a Places layer on the
   Year/Month pages. Task side panel and phone task sheet don't show Where yet.
 - **Dictate a note about your day** (plan: `docs/product/plan-dictation-capture.md`): all of A–G built; what is left is checking it on the live app with real dictation and the real AI (§5), then tuning from what it gets wrong.
@@ -88,6 +89,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 4. App Store distribution (Option B) or home-screen install (Option A, now built).
 
 ## 5. Verification backlog (things Claude cannot check itself)
+- Email threads (2026-12-11), on the live app: after the `google` function redeploys, Data › Google › Review Email… › Past Week › Find Threads should count real threads (archived ones too); Read them, then check the Inbox's Email group: a reply about a project should give a note or an update, newsletters nothing. If Find says Gmail can't be reached, Disconnect and Connect Google once.
 - Places (2026-12-09), on the live app and the iPhone: Library › Places should offer to convert restaurant organizations (check the
   list, Convert, then Undo works). On the phone at a restaurant: an event › Where › Choose a place: "You're near" should list it
   (allow location). Search "Harbor Grill Danvers": the results header should say "Found on Google Maps" (the key was added

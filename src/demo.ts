@@ -380,6 +380,19 @@ export function installDemo() {
       if (server === "Gmail" && tool === "search_messages" && String(input.q || "").startsWith("deliveredto:"))
         return { payload: { messages: [{ id: "demo-fwd-1", threadId: "t1", from: "Owner", subject: "Fwd: Soccer schedule", date: "", snippet: "",
           body: "Add the Saturday game to my calendar.\n\n---------- Forwarded message ---------\nFrom: Coach Dana\nDate: Fri, Dec 4, 2026\nSubject: Soccer schedule\nTo: Parents\n\nThe game is Saturday at 10 at Pingree Field." }] } };
+      /* whole threads (src/mailSweep.ts): one real exchange the owner answered and archived, one automated notice */
+      if (server === "Gmail" && tool === "list_threads") return { payload: { threads: [{ id: "dt1", historyId: "101" }, { id: "dt2", historyId: "55" }], nextPageToken: "" } };
+      if (server === "Gmail" && tool === "get_threads") {
+        const at = (n: number, h: number) => { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(h, 0, 0, 0); return d.toUTCString(); };
+        const T: Record<string, unknown> = {
+          dt1: { id: "dt1", historyId: "101", messages: [
+            { id: "m1", from: "Priya Shah <priya@example.com>", to: "me@example.com", date: at(2, 9), subject: "Garden club website", labelIds: ["CATEGORY_PERSONAL"], body: "Good news: the garden club voted to go ahead with the new website, and they want it live before the spring sale. Can you send me the photos from the autumn show by Friday?" },
+            { id: "m2", from: "Me <me@example.com>", to: "priya@example.com", date: at(2, 11), subject: "Re: Garden club website", labelIds: ["SENT"], body: "That's great news! I'll send the photos Thursday.\n\nOn Tue, Priya Shah wrote:\n> Good news" },
+          ] },
+          dt2: { id: "dt2", historyId: "55", messages: [{ id: "m3", from: "Shop <no-reply@shop.example.com>", date: at(1, 8), subject: "Your order has shipped", labelIds: ["CATEGORY_UPDATES"], body: "Your order has shipped." }] },
+        };
+        return { payload: { threads: (Array.isArray(input.ids) ? input.ids : []).map((id) => T[String(id)]).filter(Boolean) } };
+      }
       if (server === "Gmail") return { payload: { messages: [] } };
       throw { code: "server_not_connected", message: "demo" };
     },

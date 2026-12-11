@@ -783,6 +783,15 @@ export const COMMANDS: Command[] = [
     input: { type: "object", properties: {} },
     async run(_a, app) { await app.runSweep(); return { summary: "Swept. " + app.inboxNew().length + " waiting in the Inbox." }; },
   },
+  {
+    id: "review_email", title: "Review email for some dates", kind: "change", description: "Read whole Gmail threads from these days (archived mail and the owner's replies included) and put suggestions in the Inbox. Days already reviewed are skipped unless a thread has new messages; each thread is one AI reading. Same as Data › Google › Review Email….",
+    input: { type: "object", properties: { from: str("First day, YYYY-MM-DD."), to: str("Last day, YYYY-MM-DD.") }, required: ["from", "to"] },
+    async run(a, app) {
+      const r = await app.mailReview(String(a.from), String(a.to));
+      const got = r.n + r.auto;
+      return { summary: `Read ${r.read} of ${r.found} threads${r.skipped ? `, skipped ${r.skipped} automated` : ""}. ${got ? got + " suggestions in the Inbox." : "Nothing to suggest."}${r.left ? ` ${r.left} not read yet.` : ""}` };
+    },
+  },
   /* ---------- risky: always previewed ---------- */
   {
     id: "drop_task", title: "Drop a task", kind: "risky", description: "Drop a task (it stays under Dropped and can be reopened).",
