@@ -23,6 +23,12 @@ Google shows this when you sign in.
    Leave the app in **Testing**. That is correct: only you will use it, and you never need Google's review.
    Note: while in Testing, Google signs you out of the connection about every 7 days, so you will have to reconnect weekly.
    Tell me if that bothers you; there is a longer fix (publishing the app for personal use).
+   Since 2026-12-11 the app tells you when this happens: a "Reconnect Google" notification (checked every 3 hours, 7 AM to
+   10 PM) and a Reconnect line on Today, Start the Day and Close the Day.
+   To stop the weekly sign-out: Google Auth Platform > **Audience** > **Publish app** (status becomes **In production**), then
+   Disconnect and Connect Google in the app once so the new connection is made under that status. Google will keep showing
+   "Google hasn't verified this app" at sign-in (Advanced > continue); for an app with under 100 users that is allowed without a
+   review. Google's forums report this ends the 7-day limit, though not every case; if it still ends weekly, the notification covers it.
 7. Under **Data Access**, click **Add or remove scopes** and add these, then Save:
    - `.../auth/calendar.readonly`
    - `.../auth/gmail.readonly`

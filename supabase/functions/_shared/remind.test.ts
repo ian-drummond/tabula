@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgeCount, checkAct, clockMin, dueEnd, dueStart, dueReminders, localIsoIn, localParts, morningBody, morningDue, signAct, LATE_LIMIT_MS } from "./remind";
+import { badgeCount, checkAct, clockMin, dueEnd, dueStart, dueReminders, googleCheckKey, googleEndedPush, localIsoIn, localParts, morningBody, morningDue, signAct, LATE_LIMIT_MS } from "./remind";
 import { dueFrom, effDay } from "../../../src/dates";
 
 const T = (o: Record<string, unknown>) => ({ id: "t1", kind: "task", text: "Buy milk", ...o });
@@ -96,5 +96,23 @@ describe("Close the Day", () => {
     expect(openToday([T({ due: "2026-12-06" }), T({ due: "2026-12-05" }), T({ due: "2026-12-06", status: "done" })], "2026-12-06")).toBe(1);
     expect(eveningBody({ open: 3, tomorrow: 2 })).toBe("3 tasks still open · 2 events tomorrow. Tap to close the day.");
     expect(eveningBody({ open: 0, tomorrow: 0 })).toBe("Everything due today is done. Tap to close the day.");
+  });
+});
+
+describe("googleCheckKey", () => {
+  const at = (iso: string) => Date.parse(iso);
+  const NY = "America/New_York";
+  it("checks every 3 hours by day in the owner's time zone, never at night", () => {
+    expect(googleCheckKey(at("2026-12-11T11:30:00Z"), NY)).toBeNull(); // 6:30 AM
+    expect(googleCheckKey(at("2026-12-11T12:00:00Z"), NY)).toBe("gchk:2026-12-11:0"); // 7 AM
+    expect(googleCheckKey(at("2026-12-11T14:59:00Z"), NY)).toBe("gchk:2026-12-11:0"); // 9:59 AM
+    expect(googleCheckKey(at("2026-12-11T15:00:00Z"), NY)).toBe("gchk:2026-12-11:1"); // 10 AM
+    expect(googleCheckKey(at("2026-12-12T02:59:00Z"), NY)).toBe("gchk:2026-12-11:4"); // 9:59 PM
+    expect(googleCheckKey(at("2026-12-12T03:00:00Z"), NY)).toBeNull(); // 10 PM
+  });
+  it("is told once a day and opens Google settings", () => {
+    const p = googleEndedPush("2026-12-11");
+    expect(p.key).toBe("google-ended:2026-12-11");
+    expect(p.url).toContain("#data");
   });
 });

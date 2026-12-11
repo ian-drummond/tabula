@@ -239,6 +239,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   `QUIET`. Never write records around `save()`, or the log misses them. A Day note is its day: it opens as `#day:<date>` in Log and is
   never converted to another type.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
+- A connection that stops feeding the app (Google ended, a connector off) is never told only in a toast: say it where the
+  missing data would be (for calendars, `calOffHtml` on Today, Start the Day, Close the Day) with the button that fixes it, and
+  by push when the server finds it (`googleEnded` in the push function).
 
 ## Process
 

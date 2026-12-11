@@ -1,7 +1,17 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-10.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-11.
 
 ## Where we are
+- **Fixed 2026-12-11, newest (owner: "Why are there no events showing for today?… my Veracross calendar I had several meetings
+  today", then "Can the app tell me when that happens? So I know when I need to go click connect?"):** the code was fine; Google
+  ended the app's connection (Testing mode, ~7 days). His backup shows calendar and mail suggestions every day to Dec 9 12:24 UTC,
+  then none (the Dec 10 sweep found 0, mail stopped too); the only sign was a toast. Now: a Reconnect line (`calOffHtml`) on
+  Today's Events (today and later), Start the Day's Today and Close the Day's Tomorrow; Data & export says the connection
+  ended with Reconnect Google; the app asks `google` `status` with `check` on opening (tries the refresh token); a sweep runs after
+  reconnecting; the sweep toast says "Google needs reconnecting". The push tick checks every 3 hours 7 AM–10 PM local
+  (`googleCheckKey`, `googleEnded`) and sends "Reconnect Google" once (opens Data & export). Checked in demo mode on an
+  emulated iPhone 13 (the line on Today). Not checked: against Google (no access from the cloud), the push on his phone. The
+  owner still has to reconnect (roadmap §1); publishing the Google app should stop the weekly expiry (guide-google-setup.md).
 - **Changed 2026-12-10, newest (owner, on the phone event Details sheet: "Make directly editable via clock. Don't make me click edit
   first. Make editing date a press and hold to scroll up and down through dates"):** in an item's details (phone Details sheet, side
   panel, full page) the Date / Day / Starts are buttons: a tap opens a date wheel (`src/datePick.ts`; a sheet with Cancel · Date ·
