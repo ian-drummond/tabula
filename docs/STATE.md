@@ -5,7 +5,7 @@ The one living status file. Rewrite at the end of every session that changes cod
 - **Changed 2026-12-11, newest (owner: "this layout needs to flow better. Allow blocks to be resized. move the event descriptions to
   a second full-width line when they are small… let text and info flow around each other"):** Today's blocks sit on six columns
   and take a third, half, two thirds or full (`src/blockSize.ts`, `BSZ`; stored as `s` beside the older `w` in `bj_dash`). Drag a
-  block's right edge (`.blkrs`; outline and size name while dragging) or use ← → on it; the width icon still switches half/full.
+  block's right edge (`.blkrs`; outline and size name while dragging) or use ← → on it; the width icon is gone (owner: "If dragging resizes, can remove the little 'width' icon").
   Each block is a size container: under ~540 px on a wide screen an event shows time · whose · sphere on a first line and its title
   full width below, and a task's due chip wraps under the row. Task chips now follow the title (the hidden "+ time" moved to the end
   of the run instead of leaving a gap); Key dates' day no longer wraps. Fixed on the way: ← → on a block's grip also stepped the day
