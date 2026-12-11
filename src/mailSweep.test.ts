@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addRange, autoRange, gaps, isNoise, mergeRanges, ownWords, preset, rangeText, readState, stepBack, threadQuery, threadText, toRead, threadWith, threadSubject, trimSeen, type MailThread } from "./mailSweep";
+import { addrOf, isIgnored, threadAddr, addRange, autoRange, gaps, isNoise, mergeRanges, ownWords, preset, rangeText, readState, stepBack, threadQuery, threadText, toRead, threadWith, threadSubject, trimSeen, type MailThread } from "./mailSweep";
 
 describe("reviewed ranges", () => {
   it("merges overlapping and touching ranges", () => {
@@ -9,8 +9,9 @@ describe("reviewed ranges", () => {
   });
   it("drops malformed ranges when reading the state", () => {
     expect(readState({ ranges: [["x", "y"], ["2026-12-05", "2026-12-01"], ["2026-12-01", "2026-12-02"]], seen: { a: { h: 5, n: 2 }, b: "bad" } }))
-      .toEqual({ ranges: [["2026-12-01", "2026-12-02"]], seen: { a: { h: "5", n: 2 } } });
-    expect(readState(null)).toEqual({ ranges: [], seen: {} });
+      .toEqual({ ranges: [["2026-12-01", "2026-12-02"]], seen: { a: { h: "5", n: 2 } }, ignore: [] });
+    expect(readState(null)).toEqual({ ranges: [], seen: {}, ignore: [] });
+    expect(readState({ ignore: ["A@X.com", "a@x.com", "junk"] }).ignore).toEqual(["a@x.com"]);
   });
   it("finds the days not yet reviewed", () => {
     const rs: [string, string][] = [["2026-11-10", "2026-11-20"], ["2026-12-01", "2026-12-11"]];
@@ -121,5 +122,20 @@ describe("small things", () => {
   });
   it("keeps the newest seen threads", () => {
     expect(Object.keys(trimSeen({ a: { h: "1", n: 1 }, b: { h: "1", n: 1 }, c: { h: "1", n: 1 } }, 2))).toEqual(["b", "c"]);
+  });
+});
+
+describe("ignored senders", () => {
+  it("reads addresses", () => {
+    expect(addrOf("Ryan Lee <Ryan@Example.com>")).toBe("ryan@example.com");
+    expect(addrOf("ryan@example.com")).toBe("ryan@example.com");
+    expect(addrOf("Ryan")).toBe("");
+    expect(threadAddr(T([{ from: "Me <me@x.com>", labelIds: ["SENT"] }, { from: "Ann <ann@x.com>" }]))).toBe("ann@x.com");
+  });
+  it("skips a thread only when every sender is ignored and the owner never wrote", () => {
+    expect(isIgnored(T([{ from: "Shop <deals@shop.com>" }]), ["deals@shop.com"])).toBe(true);
+    expect(isIgnored(T([{ from: "Shop <deals@shop.com>" }, { from: "Ann <ann@x.com>" }]), ["deals@shop.com"])).toBe(false);
+    expect(isIgnored(T([{ from: "Shop <deals@shop.com>" }, { from: "Me", labelIds: ["SENT"] }]), ["deals@shop.com"])).toBe(false);
+    expect(isIgnored(T([{ from: "Shop <deals@shop.com>" }]), [])).toBe(false);
   });
 });

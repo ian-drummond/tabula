@@ -13,7 +13,7 @@ import { addDays } from "./basics";
 
 export type Range = [string, string];
 export type Seen = Record<string, { h: string; n: number }>;
-export type MailState = { ranges: Range[]; seen: Seen };
+export type MailState = { ranges: Range[]; seen: Seen; ignore: string[] };
 export type MailMsg = { id?: string; from?: string; to?: string; date?: string; subject?: string; body?: string; snippet?: string; labelIds?: string[] };
 export type MailThread = { id: string; historyId?: string; messages: MailMsg[] };
 
@@ -25,7 +25,8 @@ export function readState(x: unknown): MailState {
   const o = (x && typeof x === "object" ? x : {}) as Partial<MailState>;
   const seen: Seen = {};
   for (const [k, v] of Object.entries(o.seen || {})) if (v && typeof v === "object" && "h" in v) seen[k] = { h: String(v.h), n: Number(v.n) || 0 };
-  return { ranges: mergeRanges((o.ranges || []).filter(ok)), seen };
+  const ignore = [...new Set((Array.isArray(o.ignore) ? o.ignore : []).map((a) => String(a || "").trim().toLowerCase()).filter((a) => a.includes("@")))];
+  return { ranges: mergeRanges((o.ranges || []).filter(ok)), seen, ignore };
 }
 
 /** Sorted and merged; ranges that touch (one ends the day before the next starts) become one. */
@@ -185,3 +186,28 @@ export function trimSeen(seen: Seen, keep = 3000): Seen {
   for (const id of k.slice(k.length - keep)) out[id] = seen[id];
   return out;
 }
+
+/** A sender's address, lower case ("Ryan Lee <ryan@x.com>" → "ryan@x.com"); "" when there is none. */
+export function addrOf(from: string | undefined): string {
+  const s = String(from || "");
+  const m = s.match(/<([^>]+)>/) || s.match(/([^\s<>"]+@[^\s<>"]+)/);
+  return m ? m[1].trim().toLowerCase() : "";
+}
+
+/** Who the thread is with, as an address: the first other sender. */
+export function threadAddr(t: MailThread): string {
+  const o = (t.messages || []).find((m) => !mine(m));
+  return o ? addrOf(o.from) : "";
+}
+
+/** A thread the owner said to skip (Ignore mail from this sender): every other sender is on the list and he never wrote in it. */
+export function isIgnored(t: MailThread, ignore: string[]): boolean {
+  if (!ignore.length) return false;
+  const ms = t.messages || [];
+  if (ms.some(mine)) return false;
+  const set = new Set(ignore.map((a) => a.toLowerCase()));
+  return ms.length > 0 && ms.every((m) => set.has(addrOf(m.from)));
+}
+
+/** How many threads the tuning round reads before asking the owner about them. */
+export const TUNE_N = 10;

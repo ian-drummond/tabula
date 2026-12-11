@@ -185,7 +185,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Gmail is read only as whole threads through `src/mailSweep.ts` (`window.tabulaMail`, `MS` in `app.js`: `mailFind`, `mailRead`,
   `mailThread`): reviewed days are `ranges` in `meta/mailsweep`, and a range is added only once every thread in it was read. Never read
   only the inbox, never re-read a thread whose history id hasn't changed, and never start reading past mail without the owner asking
-  (Review Email… or `review_email`); the automatic sweep reads only from the end of what is reviewed, at most a week back.
+  (Review Email… or `review_email`); the automatic sweep reads only from the end of what is reviewed, at most a week back. A run the
+  owner starts passes a `batch`: its suggestions are `held` (never counted by `isNew`, never in the Inbox) until he keeps or skips them
+  on the run's list (`mailApply`); a skip sets `dismissReason`. Senders in `MAILST.ignore` are never sent to the AI.
 - Anything dragged in from outside the app is sorted only by `src/drop.ts` (`window.tabulaDrop`: `sortDrop` for files and their size
   limits, `dropIntent` for a link or words); `captureDrop` in `app.js` adds it. Change a limit there, never with a new check elsewhere. A
   file over 10 MB reaches Drive by the resumable route (`drive_upload_start`), never through the function's body.

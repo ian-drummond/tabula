@@ -2,6 +2,18 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-11.
 
 ## Where we are
+- **Changed 2026-12-11, newest (owner, on the first real Review Email: read "Read 285" as past tense; then "this is not a tenable
+  experience if it reads those threads and creates like 100 items for my inbox… review the results before even committing them…
+  answer a couple of questions about them to make sure it's fine tuned"; chose "Tune on 10, then one review list"):** Review Email…
+  now says "Found N threads. Nothing has been read yet" with **Start Reading**, then shows a progress bar (it can be hidden and keeps
+  going). After the first 10 threads (`MS.TUNE_N`, runs over 15) a **Quick Check** lists what they gave, one card per thread:
+  untick with a reason (Not important, Already handled, Nothing to act on, Wrong details; these are Dismiss reasons, so aiLessons
+  learns from them; `minor` is new in `src/lessons.ts`) and tick "Skip mail from …" (stored as `ignore` in `meta/mailsweep`; such
+  threads are skipped without AI, `MS.isIgnored`). Then the rest are read and a **Review Suggestions** list does the same; ticked
+  ones are added at once, nothing goes to the Inbox. A batch's suggestions wait as status `held` with `batch` and `mail` (thread,
+  sender, subject, day); held ones left from an unfinished run show the next time Review Email… opens. The automatic Review Today
+  sweep still files to the Inbox. Checked in demo mode on an iPhone 13 with 22 stand-in threads: tune, reason, ignore (4 threads
+  then skipped), review, done; 0 held and 0 email items in the Inbox afterwards.
 - **Changed 2026-12-11, newest (owner: "this layout needs to flow better. Allow blocks to be resized. move the event descriptions to
   a second full-width line when they are small… let text and info flow around each other"):** Today's blocks sit on six columns
   and take a third, half, two thirds or full (`src/blockSize.ts`, `BSZ`; stored as `s` beside the older `w` in `bj_dash`). Drag a

@@ -68,6 +68,7 @@ export const REASONS: Record<string, string> = {
   handled: "already handled",
   notaction: "not something to act on",
   wrong: "wrong details",
+  minor: "not important enough to keep",
   never: "never suggest this again",
 };
 const SRC: Record<string, string> = {

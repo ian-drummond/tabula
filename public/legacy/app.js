@@ -7958,7 +7958,7 @@ async function openGLook(id){
 const MS=window.tabulaMail;
 let MAILST=null;
 async function loadMailSt(){if(MAILST)return MAILST;let x=null;try{const d=await S.db.doc("meta/mailsweep").get();if(d.exists)x=d.data()}catch(e){}MAILST=MS.readState(x);return MAILST}
-async function saveMailSt(){if(!MAILST)return;MAILST.seen=MS.trimSeen(MAILST.seen);try{await S.db.doc("meta/mailsweep").set({ranges:MAILST.ranges,seen:MAILST.seen})}catch(e){}}
+async function saveMailSt(){if(!MAILST)return;MAILST.seen=MS.trimSeen(MAILST.seen);try{await S.db.doc("meta/mailsweep").set({ranges:MAILST.ranges,seen:MAILST.seen,ignore:MAILST.ignore||[]})}catch(e){}}
 /* the threads with mail on those days, and which of them still need reading (new, or new messages since) */
 async function mailFind(from,to){const IB=window.tabulaInbound,fa=IB&&S.gs&&S.gs.connected?IB.captureAddress(S.gs.email):"";
   const q=MS.threadQuery(from,to,fa),all=[];let tok="";
@@ -7971,25 +7971,32 @@ async function mailRead(todo,o){o=o||{};const st=await loadMailSt(),r={read:0,sk
     if((o.stop&&o.stop())||(o.until&&Date.now()>o.until)||(o.max&&r.done>=o.max))break;
     let got;try{got=(await S.mcp.callTool("Gmail","get_threads",{ids:todo.slice(i,i+5).map(t=>t.id),bodyMax:4000})).payload||{}}catch(e){r.failed+=Math.min(5,todo.length-i);continue}
     for(const t of got.threads||[]){if(!t||!t.id)continue;const prev=st.seen[t.id];
-      if(MS.isNoise(t))r.skipped++;
-      else{let f;try{f=await mailThread(t,prev?prev.n:0)}catch(e){f=null}if(!f){r.failed++;continue}r.n+=f.n;r.auto+=f.auto;r.read++}
+      if((o.stop&&o.stop())||(o.max&&r.done>=o.max))break;
+      /* automated mail, and senders the owner said to ignore, are skipped without an AI reading */
+      if(MS.isNoise(t)||MS.isIgnored(t,st.ignore||[]))r.skipped++;
+      else{let f;try{f=await mailThread(t,prev?prev.n:0,o.batch)}catch(e){f=null}if(!f){r.failed++;continue}r.n+=f.n;r.auto+=f.auto;r.read++}
       delete st.seen[t.id];st.seen[t.id]={h:String(t.historyId||""),n:(t.messages||[]).length};r.done++;if(o.tick)o.tick(r)}
     await saveMailSt()}
   r.left=todo.length-r.done;return r}
 /* one thread: the AI reads it (newer messages only, when some were read before) and what it finds goes to the Inbox */
-async function mailThread(t,readBefore){
-  const day=MS.threadDay(t,today()),subj=MS.threadSubject(t),who=MS.threadWith(t);
+/* batch: a Review Email run's id. Its suggestions are held (status "held", never in the Inbox) with the thread they came from, until
+   the owner keeps or skips them on the run's review list (owner, 2026-12-11: "review the results before even committing them to the
+   inbox"). Nothing from a batch is added directly. */
+async function mailThread(t,readBefore,batch){
+  const t0=Date.now(),day=MS.threadDay(t,today()),subj=MS.threadSubject(t),who=MS.threadWith(t);
   const lo=addDays(day,-60),hi=addDays(day,120),evs=V().filter(i=>i.kind==="event"&&!i.archivedAt&&i.date>=lo&&i.date<=hi).sort((a,b)=>Math.abs(pd(a.date)-pd(day))-Math.abs(pd(b.date)-pd(day))).slice(0,80);
   const res=await engineRun({type:"email",text:MS.threadText(t,readBefore),day,events:evs,entities:true,what:"an email thread from the owner's Gmail"+(MS.repliedIn(t)?" that the owner wrote in":"")});
   if(!res)return null;
   const src={name:"Gmail: "+subj.slice(0,60),loc:who,link:"https://mail.google.com/mail/u/0/#all/"+t.id},reason="From an email thread with "+who+": “"+subj.slice(0,70)+"”";
   capPrepare(res);
-  const f=await engineFile(res.outputs||[],{type:"email",day,src,reason,evIds:new Set(evs.map(e=>e.id))});
+  const f=await engineFile(res.outputs||[],{type:"email",day,src,reason,evIds:new Set(evs.map(e=>e.id)),noDirect:!!batch});
   const u=await fileUpdates(res.updates,{day,srcType:"email",src,reason});
   let mv=0;for(const m of res.moves||[]){const ev=S.items.find(i=>i.id===m.event);if(!ev||ev.archivedAt)continue;
     const nd=m.date&&m.date!==ev.date?m.date:"",nt=m.time&&normRange(m.time)!==ev.time?m.time:"";if(!m.cancel&&!nd&&!nt)continue;
     if(S.props.some(p=>p.kind==="moveEv"&&p.targetId===ev.id&&p.src&&p.src.link===src.link&&p.status!=="rejected"))continue;
     await addProp({kind:"moveEv",date:ev.date,targetId:ev.id,newDate:nd,newTime:nt,cancel:!!m.cancel,confidence:m.confidence,src,srcType:"email",reason});mv++}
+  if(batch){const mail={tid:t.id,who,addr:MS.threadAddr(t),subj,day};
+    for(const p of S.props.filter(p=>p.status==="pending"&&(p.created||0)>=t0&&p.src&&p.src.link===src.link)){p.status="held";p.batch=batch;p.mail=mail;await save("props",p)}}
   return{n:f.n+u+mv,auto:f.auto}}
 /* Review Today's part: from the end of what is reviewed to today, for about a minute; the rest waits for the next sweep */
 async function pullMail(){
@@ -8002,20 +8009,122 @@ async function mailReview(from,to,o){o=o||{};if(!S.sample||!MS)throw new Error("
   if(!/^\d{4}-\d\d-\d\d$/.test(from||"")||!/^\d{4}-\d\d-\d\d$/.test(to||"")||from>to)throw new Error("Choose a start day before the end day.");
   if(to>today())to=today();
   const f=await mailFind(from,to);if(o.findOnly)return{found:f.all.length,todo:f.todo.length,more:f.more};
-  const r=await mailRead(f.todo,{stop:o.stop,tick:o.tick});
+  if(o.onFound)o.onFound(f.todo.length);
+  const r=await mailRead(f.todo,{stop:o.stop,tick:o.tick,batch:o.batch,max:o.max});
   if(!r.left&&!r.failed&&!f.more){const st=await loadMailSt();st.ranges=MS.addRange(st.ranges,[from,to]);await saveMailSt()}
   return{found:f.all.length,...r,more:f.more}}
 /* the Review Email sheet: dates (with Past Week, Past Month and a month further back), what was reviewed, then Find and Read */
 const mailRvText=rv=>rv.length?"Reviewed: "+rv.map(r=>esc(MS.rangeText(r))).join(" · "):"Nothing reviewed yet.";
-async function mailSheet(){if(!MS)return;const st=await loadMailSt(),td=today(),[f0,t0]=st.ranges.length?MS.stepBack(st.ranges,td):MS.preset("week",td);
+/* Review Email runs (owner, 2026-12-11). After Find showed "285 threads": "it doesn't say what happened with them or if it's still
+   reviewing them… I would expect a confirmation screen". Then: "this is not a tenable experience if it reads those threads and creates
+   like 100 items for my inbox… review the results before even committing them to the inbox… answer a couple of questions about them
+   to make sure it's fine tuned", and he chose "Tune on 10, then one review list". So a run is:
+   choose days → found ("Nothing has been read yet", Start Reading) → reading the first MS.TUNE_N threads (a count and a bar) →
+   Quick Check: what those gave, one list per thread, untick with a reason, tick Ignore for a sender → reading the rest with those answers
+   (Dismiss reasons teach the AI through aiLessons; ignored senders are skipped without AI) → Review Suggestions: the same list for the
+   rest → done (what was added and skipped). Suggestions wait as status "held" (never in the Inbox) until kept (added at once) or
+   skipped (dismissed with the reason). The run lives in MAILRUN, so the sheet can be closed and reopened; held ones left from an
+   abandoned run show next time Review Email… opens. */
+let MAILRUN=null;
+const mailOpen=()=>!!document.getElementById("ml_root")&&document.getElementById("modal").classList.contains("on");
+const plural=(n,w)=>n+" "+w+(n===1?"":"s");
+const mailHeld=R=>S.props.filter(p=>p.status==="held"&&(R.batch==="*"||p.batch===R.batch));
+const MKWORD={task:"Task",event:"Event",note:"Note",document:"Document"};
+function heldLine(p){
+  if(p.kind==="add"&&p.item)return(MKWORD[p.item.kind]||"Item")+": "+(p.item.text||"")+(p.item.kind==="task"&&p.item.list==="waiting"?" (waiting on someone)":"");
+  if(p.kind==="upd")return"Update: "+updText(p);
+  if(p.kind==="moveEv"){const ev=itemById(p.targetId);return(p.cancel?"Cancelled: ":"Moved: ")+(ev?cleanTitle(ev).t:"an event")+(p.newDate?" → "+shortDate(p.newDate):"")+(p.newTime?" "+p.newTime:"")}
+  return p.reason||"Suggestion"}
+const MREASONS=[["minor","Not important"],["handled","Already handled"],["notaction","Nothing to act on"],["wrong","Wrong details"]];
+/* one block per thread: who, subject and day, then each suggestion with a tick (kept) and, once unticked, why not; and Ignore for the sender */
+function mailListHtml(R){const ps=mailHeld(R),groups=new Map();
+  ps.forEach(p=>{const k=(p.mail&&p.mail.tid)||"x"+p.id;if(!groups.has(k))groups.set(k,[]);groups.get(k).push(p)});
+  const ign=new Set((MAILST&&MAILST.ignore)||[]);
+  return[...groups.values()].map(L=>{const m=L[0].mail||{};
+    return`<div class="panel" style="margin:var(--s2) 0;padding:var(--s3)"><div><b>${esc(m.who||"Email")}</b> <span class="mute">· ${esc(m.subj||"")}${m.day?" · "+esc(shortDate(m.day)):""}</span></div>
+    ${L.map(p=>`<label class="row" style="gap:8px;margin:6px 0;align-items:flex-start"><input type="checkbox" data-mp="${esc(p.id)}" checked> <span style="flex:1;min-width:0">${esc(heldLine(p))}</span></label>
+      <div class="row" data-mrw="${esc(p.id)}" style="display:none;margin:0 0 6px 28px"><select data-mr="${esc(p.id)}" aria-label="Why not">${MREASONS.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select></div>`).join("")}
+    ${m.addr?`<label class="row" style="gap:8px;margin:6px 0;align-items:flex-start"><input type="checkbox" data-mi="${esc(m.addr)}"${ign.has(m.addr)?" checked":""}> <span class="mute" style="flex:1;min-width:0">Skip mail from ${esc(m.addr)}</span></label>`:""}</div>`}).join("")}
+function mailCounts(R){const ps=mailHeld(R),thr=new Set(ps.map(p=>(p.mail&&p.mail.tid)||p.id));return{n:ps.length,t:thr.size}}
+function mailPaint(){const R=MAILRUN;if(!R)return;
+  const span=R.from?esc(MS.rangeText([R.from,R.to])):"";
+  if(R.phase==="reading"){const pct=R.todo?Math.round(100*R.done/R.todo):0;
+    openModal(`<h3>Reading Email</h3><div id="ml_root" hidden></div>
+    <p>Reading <b id="ml_done">${R.done}</b> of ${R.todo} threads from ${span}.</p>
+    <progress id="ml_bar" max="100" value="${pct}" style="width:100%"></progress>
+    <p class="mute" id="ml_got" aria-live="polite">${mailTickText(R)}</p>
+    <p class="mute dsm">${R.tuning?"After the first "+MS.TUNE_N+", you'll get a quick check of what they gave, so the rest are read the way you want. ":""}Nothing goes to your Inbox: you'll see a list to keep or skip first. You can close this; reading carries on while the app is open, and you'll be told when there's something to look at.</p>
+    <div class="row"><button data-ml="stop">Stop</button><button class="pri" data-ml="hide">Hide</button></div>`)}
+  else if(R.phase==="tune"||R.phase==="review"){const c=mailCounts(R),rest=Math.max(0,R.todo-R.done);
+    openModal(`<h3>${R.phase==="tune"?"Quick Check":"Review Suggestions"}</h3><div id="ml_root" hidden></div>
+    <p>${R.phase==="tune"?`The first ${plural(R.read,"thread")} gave ${plural(c.n,"suggestion")}. Untick anything you don't want and say why, and tick "Skip mail from…" for senders you never want read. The other ${plural(rest,"thread")} are then read with your answers.`:`${plural(c.t,"thread")}${span?" from "+span:""} gave ${plural(c.n,"suggestion")}. Untick anything you don't want. Only what stays ticked is added; nothing goes to your Inbox.`}</p>
+    <div id="ml_list">${mailListHtml(R)}</div>
+    <div class="row">${R.phase==="tune"?`<button data-ml="tunestop">Add These and Stop</button><button class="pri" data-ml="tunego">Save and Read the Rest</button>`:`<button data-ml="later">Later</button><button class="pri" data-ml="keep">Add Ticked</button>`}</div>`)}
+  else if(R.phase==="done"){
+    openModal(`<h3>${R.left?"Stopped":"Email Reviewed"}</h3><div id="ml_root" hidden></div>
+    <p>${R.err?esc(R.err)+" ":""}${R.from?`Read ${plural(R.read,"thread")} from ${span}${R.skipped?`, and skipped ${R.skipped} automated or ignored`:""}.`:""}</p>
+    <p><b>${R.added||R.dropped?`Added ${R.added}${R.dropped?", skipped "+R.dropped:""}.`:"Nothing to suggest from these threads."}</b>${R.ignored?" "+plural(R.ignored,"sender")+" will be ignored from now on.":""}</p>
+    <p class="mute">${R.left?plural(R.left,"thread")+" not read yet. Review Email again with the same days to carry on.":R.from?"These days are marked reviewed and won't be read again unless a thread gets a new reply.":""}</p>
+    <div class="row"><button class="pri" data-ml="close">Done</button></div>`)}
+  else return;
+  mailWire()}
+function mailTickText(R){const got=R.n+R.auto;return(got?plural(got,"suggestion")+" so far, waiting for you.":"No suggestions yet.")+(R.skipped?" "+R.skipped+" automated skipped.":"")+(R.stopping?" Stopping after this thread…":"")}
+function mailTick(){const R=MAILRUN;if(!R||!mailOpen()||R.phase!=="reading")return;
+  const d=g("ml_done"),b=g("ml_bar"),t=g("ml_got");
+  if(d)d.textContent=R.done;if(b)b.value=R.todo?Math.round(100*R.done/R.todo):0;if(t)t.textContent=mailTickText(R)}
+/* the owner's answers on a list: ticked are added, unticked are dismissed with the reason (the AI learns from it), Ignore boxes set
+   the sender list */
+async function mailApply(R){const b=document.getElementById("mbox");
+  const on=new Set([...b.querySelectorAll("input[data-mp]:checked")].map(i=>i.dataset.mp));
+  for(const p of mailHeld(R)){
+    if(on.has(p.id)){p.status="pending";await acceptProp(p.id,1);R.added=(R.added||0)+1}
+    else{const sel=b.querySelector(`select[data-mr="${CSS.escape(p.id)}"]`);p.dismissReason=sel?sel.value:"minor";await rejectProp(p.id,1);R.dropped=(R.dropped||0)+1}}
+  const st=await loadMailSt(),add=[...b.querySelectorAll("input[data-mi]")].filter(i=>i.checked).map(i=>i.dataset.mi),drop=[...b.querySelectorAll("input[data-mi]")].filter(i=>!i.checked).map(i=>i.dataset.mi);
+  const before=new Set(st.ignore||[]);st.ignore=[...new Set([...(st.ignore||[]).filter(a=>!drop.includes(a)),...add])];
+  R.ignored=(R.ignored||0)+add.filter(a=>!before.has(a)).length;await saveMailSt();render()}
+function mailWire(){const b=document.getElementById("mbox");
+  b.onchange=e=>{const i=e.target;if(i&&i.dataset&&i.dataset.mp){const w=b.querySelector(`[data-mrw="${CSS.escape(i.dataset.mp)}"]`);if(w)w.style.display=i.checked?"none":""}};
+  b.onclick=async e=>{const el=e.target.closest("[data-ml]");if(!el)return;const k=el.dataset.ml,R=MAILRUN;if(!R)return;
+    if(R.busy)return;
+    if(k==="stop"){R.stopping=true;mailTick();return}
+    if(k==="hide"||k==="later"){closeModal();return}
+    if(k==="close"){MAILRUN=null;closeModal();return}
+    if(k==="keep"||k==="tunestop"||k==="tunego"){R.busy=true;el.disabled=true;try{await mailApply(R)}finally{R.busy=false}
+      if(k==="tunego"){R.tuning=false;R.phase="reading";mailPaint();mailRun({});return}
+      if(k==="tunestop")R.left=Math.max(0,R.todo-R.done);
+      R.phase="done";mailPaint()}}}
+async function mailStart(from,to,todo){
+  MAILRUN={batch:uid("mb"),phase:"reading",from,to,todo,done:0,n:0,auto:0,read:0,skipped:0,left:0,added:0,dropped:0,ignored:0,stopping:false,tuning:todo>MS.TUNE_N+5};
+  mailPaint();await mailRun({max:MAILRUN.tuning?MS.TUNE_N:0})}
+async function mailRun(o){const R=MAILRUN;if(!R)return;const base={done:R.done,read:R.read,skipped:R.skipped,n:R.n,auto:R.auto};
+  let res=null,err="";
+  try{res=await mailReview(R.from,R.to,{batch:R.batch,max:o.max||0,stop:()=>MAILRUN===R&&R.stopping,
+    onFound:n=>{R.todo=base.done+n;mailTick()},
+    tick:r=>{Object.assign(R,{done:base.done+r.done,n:base.n+r.n,auto:base.auto+r.auto,read:base.read+r.read,skipped:base.skipped+r.skipped});mailTick()}})}
+  catch(x){err=x&&x.message||"Couldn't reach Gmail."}
+  if(MAILRUN!==R)return;
+  if(res){Object.assign(R,{done:base.done+res.done,n:base.n+res.n,auto:base.auto+res.auto,read:base.read+res.read,skipped:base.skipped+res.skipped});R.left=res.left}
+  else{R.err="Reading stopped: "+err+".";R.left=Math.max(0,R.todo-R.done)}
+  const held=mailHeld(R).length;
+  /* the first threads gave nothing to ask about: read the rest straight away */
+  if(o.max&&res&&!R.stopping&&res.left>0&&!held){R.tuning=false;mailPaint();return mailRun({})}
+  R.phase=held?(o.max&&res&&!R.stopping&&res.left>0?"tune":"review"):"done";
+  if(R.phase==="review"||R.phase==="done")R.left=res?res.left:R.left;
+  if(mailOpen())mailPaint();
+  else{const c=mailCounts(R);
+    toastGo(R.phase==="tune"?"Quick check ready: "+plural(c.n,"suggestion")+" from the first "+R.read+" threads.":R.phase==="review"?"Email read: "+plural(c.n,"suggestion")+" to review.":"Email read: nothing to suggest.",R.phase==="done"?"OK":"Review",()=>{if(R.phase==="done")MAILRUN=null;else mailPaint()},20000)}}
+async function mailSheet(){if(!MS)return;if(MAILRUN){mailPaint();return}
+  /* suggestions held from a run that was left before its list was answered */
+  if(S.props.some(p=>p.status==="held")){await loadMailSt();MAILRUN={batch:"*",phase:"review",from:"",to:"",todo:0,done:0,n:0,auto:0,read:0,skipped:0,left:0,added:0,dropped:0,ignored:0};mailPaint();return}
+  const st=await loadMailSt(),td=today(),[f0,t0]=st.ranges.length?MS.stepBack(st.ranges,td):MS.preset("week",td);
   const rv=st.ranges.slice().reverse();
-  openModal(`<h3>Review Email</h3>
-  <p class="mute">The app reads whole threads from these days, archived mail and your replies included, and suggests tasks, events, notes and updates in your Inbox. Days already reviewed are skipped unless a thread has new messages.</p>
+  openModal(`<h3>Review Email</h3><div id="ml_root" hidden></div>
+  <p class="mute">The app reads whole threads from these days, archived mail and your replies included. After the first ${MS.TUNE_N} it asks you a few quick questions, then shows everything it suggests as one list to keep or skip; nothing goes to your Inbox. Days already reviewed are skipped unless a thread has new messages.</p>
   <div class="f"><label for="ml_f">From</label><input type="date" id="ml_f" value="${f0}" max="${td}"></div>
   <div class="f"><label for="ml_t">To</label><input type="date" id="ml_t" value="${t0}" max="${td}"></div>
   <div class="row"><button data-ml="week">Past Week</button><button data-ml="month">Past Month</button>${st.ranges.length?`<button data-ml="back">A Month Further Back</button>`:""}</div>
   <p class="mute dsm" id="ml_rv">${mailRvText(rv)}</p>
-  <p class="mute" id="ml_st" aria-live="polite"></p>
+  <p id="ml_st" aria-live="polite"></p>
   <div class="row"><button data-ml="cancel">Cancel</button><button class="pri" data-ml="find">Find Threads</button></div>`);
   const b=document.getElementById("mbox");let busy=false,stop=false,found=null;
   const st2=t=>{const e=g("ml_st");if(e)e.textContent=t;const v=g("ml_rv");if(v&&MAILST)v.innerHTML=mailRvText(MAILST.ranges.slice().reverse())};
@@ -8030,14 +8139,9 @@ async function mailSheet(){if(!MS)return;const st=await loadMailSt(),td=today(),
     if(k==="find"){busy=true;st2("Looking in Gmail…");
       try{found=await mailReview(from,to,{findOnly:true})}catch(x){busy=false;st2(x&&x.message||"Couldn't reach Gmail. Is Google connected?");return}busy=false;
       if(!found.todo){st2(found.found?"All "+found.found+" threads on those days were read before. Nothing new.":"No email on those days.");if(found.found&&!found.more){const s=await loadMailSt();s.ranges=MS.addRange(s.ranges,[from,to<td?to:td]);await saveMailSt()}return}
-      st2(found.found+" thread"+(found.found===1?"":"s")+(found.todo<found.found?", "+found.todo+" not read yet":"")+(found.more?" (the first 1,000 only; choose fewer days for the rest)":"")+". Automated mail is skipped without an AI reading.");
-      el.dataset.ml="read";el.textContent="Read "+found.todo;return}
-    if(k==="read"){busy=true;stop=false;el.disabled=true;b.querySelector('[data-ml="cancel"]').textContent="Stop";
-      let res;try{res=await mailReview(from,to,{stop:()=>stop,tick:r=>st2("Reading… "+r.done+" of "+found.todo+(r.n+r.auto?" · "+(r.n+r.auto)+" suggestion"+(r.n+r.auto===1?"":"s"):""))})}catch(x){res=null;st2(x&&x.message||"Couldn't reach Gmail.")}
-      busy=false;el.disabled=false;b.querySelector('[data-ml="cancel"]').textContent="Done";el.dataset.ml="find";el.textContent="Find Threads";if(!res)return;
-      const got=res.n+res.auto;
-      st2("Read "+res.read+" thread"+(res.read===1?"":"s")+(res.skipped?", skipped "+res.skipped+" automated":"")+". "+(got?got+" suggestion"+(got===1?"":"s")+" in your Inbox.":"Nothing to suggest.")+(res.left?" "+res.left+" not read yet; Find Threads again to carry on.":" Those days are marked reviewed."));
-      render();if(S.view==="data")paintContent()}};
+      st2("Found "+plural(found.found,"thread")+(found.todo<found.found?" ("+(found.found-found.todo)+" read before)":"")+(found.more?", the first 1,000 only; choose fewer days for the rest":"")+". Nothing has been read yet. Tap Start Reading to read "+(found.todo===1?"it":"them")+": automated mail and senders you ignore are skipped, and you'll see what the rest suggest before anything is added.");
+      el.dataset.ml="read";el.textContent="Start Reading";return}
+    if(k==="read"&&found){mailStart(from,to,found.todo)}};
 }
 /* ---------- forwarded email: mail sent or forwarded to the owner's name+capture@ address becomes a capture (src/inbound.ts).
    Checked when the app opens or comes back, at most every 10 minutes. Each email becomes an "incoming" draft, which
@@ -10109,7 +10213,7 @@ document.addEventListener("click",e=>{
 /* the app's functions, for the assistant's commands (src/commands.ts) */
 window.tabulaBridge={S,V:()=>V(),isSrc:i=>isSrc(i),noteEventOf:i=>ntEvOf(i),moveIntoEvents:L=>moveIntoEvents(L),setLinkKind:(it,id,k)=>setLinkKind(it,id,k),linkKindOf:(it,id)=>{const o=(it.people||[]).includes(id)?null:itemById(id);return o?iLinkKind(it,o):pLinkKind(it,id)},isLinked:(a,b)=>AB.linked(a,b),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),skipOf:p=>skipOf(p),setPropKeep:(p,a)=>setPropKeep(p,a),glossPut:e=>glossPut(e),glossDel:id=>glossDel(id),plSave:p=>plSave(p),plStats:p=>{const s=plStats(p);return{items:s.items,visits:s.n,last:s.last,next:s.next?s.next.date:""}},
   recSugs:(type,rec)=>recSugs(rec,type),recSugDo:(key,v,txt)=>recSugAnswer(key,v,txt),
-  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,mailReview:(f,t)=>mailReview(f,t),uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,imgInh,imgLinks,
+  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,mailReview:(f,t)=>mailReview(f,t,{batch:uid("mb")}),uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,imgInh,imgLinks,
   get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,lensOpen,lensFields,
   pinMany,pinOf,findMore,summarizeMeeting,attachTranscript,listNames:()=>Object.fromEntries(Object.entries(LISTS).map(([k,v])=>[k,v.title])),
   openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};
