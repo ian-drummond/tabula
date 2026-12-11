@@ -2,6 +2,15 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-11.
 
 ## Where we are
+- **Changed 2026-12-11, newest (owner: "this layout needs to flow better. Allow blocks to be resized. move the event descriptions to
+  a second full-width line when they are small… let text and info flow around each other"):** Today's blocks sit on six columns
+  and take a third, half, two thirds or full (`src/blockSize.ts`, `BSZ`; stored as `s` beside the older `w` in `bj_dash`). Drag a
+  block's right edge (`.blkrs`; outline and size name while dragging) or use ← → on it; the width icon still switches half/full.
+  Each block is a size container: under ~540 px on a wide screen an event shows time · whose · sphere on a first line and its title
+  full width below, and a task's due chip wraps under the row. Task chips now follow the title (the hidden "+ time" moved to the end
+  of the run instead of leaving a gap); Key dates' day no longer wraps. Fixed on the way: ← → on a block's grip also stepped the day
+  (`src/gestures.ts` now skips `.grip` and separators). Checked in demo mode at 1400×1000 (drag to two thirds, arrow keys, icon,
+  narrow events and tasks) and on an emulated iPhone 13 (unchanged one-line rows). Not checked: Safari, Firefox.
 - **Built 2026-12-11, newest (owner: a reply from a friend about one of his projects, already answered and archived, wasn't found by
   the mail pull; "I definitely want it reading my threads… review last week and then going forward review the last day or two…
   an interface so I can say pull email for these dates… step back a month at a time… mark the dates it's reviewed"):** Gmail is

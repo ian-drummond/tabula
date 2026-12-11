@@ -63,6 +63,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   the icon set (merged into `ICON`), which icon a kind takes (`kindIcon`, drawn by `kindTile`), where an item came from (`sourceOf`),
   the Inbox layout setting and Review mode's stepping and keys. A new kind or source gets its icon there, with a test; a new field
   on a row or the item panel is a chip in `rowCols` / `xChips`, never a new label style.
+- A Today block's width is read and written only through `src/blockSize.ts` (`BSZ` in `app.js`: `spanOf`, `withSpan`), which keeps the
+  older `w` in step. A row that must change shape when its block is narrow does it with the block's container query in `index.html`
+  (blocks are `container-type:inline-size`), never by measuring in script.
 - A list page gets quick view switches by putting its layout seg (button labels List, Cards, Table, Board, Gallery, Grid,
   Calendar or Timeline) first in its control panel's View row; never build a separate layout control. A new layout name needs
   an icon in `VIEW_ICONS` (`src/visual.ts`). A new field group on a person page is a card in `personHead` with its edit-form

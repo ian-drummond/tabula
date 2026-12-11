@@ -59,6 +59,7 @@ import * as updates from "./updates";
 import * as sensitive from "./sensitive";
 import * as calMatch from "./calMatch";
 import * as calSkip from "./calSkip";
+import * as blockSize from "./blockSize";
 import * as doneTasks from "./doneTasks";
 import * as personDupes from "./personDupes";
 import * as morning from "./morning";
@@ -152,6 +153,8 @@ import { installDatePick } from "./datePick";
 (window as unknown as { tabulaCalMatch: unknown }).tabulaCalMatch = calMatch;
 // which calendar events are marked "won't add": learned from the owner's dismissals, his own only by default (src/calSkip.ts)
 (window as unknown as { tabulaCalSkip: unknown }).tabulaCalSkip = calSkip;
+// how wide a block on Today is: a third, half, two thirds or full, and where a dragged edge snaps (src/blockSize.ts)
+(window as unknown as { tabulaBlockSize: unknown }).tabulaBlockSize = blockSize;
 // relationships between people, households and the suggestions that fill them in (src/ties.ts)
 (window as unknown as { tabulaTies: unknown }).tabulaTies = ties;
 // the morning review: reflection prompts and the summary line; open() is what the morning notification calls (src/morning.ts)
