@@ -5249,9 +5249,10 @@ function layoutBlocks(c){
   const{evs,evsAll,tasks,done,notes,days,evHtml,wideEv,wideTk,addBtn,addRow,ctl}=c,D=dash(),t=today();
   /* one … menu per block head (owner, 2026-12-04: the heads mixed outlined chips, icons and text links); the block's own extras
      (sort, "All Tasks") come first, then resize and minimize, which stay off phones */
-  /* width is an icon beside the … menu (owner, 2026-12-09: "make the width control as an icon"); hidden on phones like the menu's size items */
-  const ctlb=(id,more)=>{const wide=(D.blocks.find(x=>x.id===id)||{}).w===2,wl=wide?"Make Narrower":"Make Wider";
-    return`<button class="tbi blkw" data-act="blksize" data-id="${id}" title="${wl}" aria-label="${wl}: ${DASH_BLOCKS[id]}">${ic(wide?"narrow":"widen")}</button><span class="mwrap blkm${more?"":" only"}"><button class="tbi" data-act="imenu" aria-haspopup="menu" title="More" aria-label="More for ${DASH_BLOCKS[id]}">${ic("more")}</button><div class="menu imenu" role="menu">${more||""}<button data-act="blkmin" data-id="${id}" role="menuitem">Minimize to the Bottom</button></div></span>`};
+  /* width is set by dragging the block's right edge (or arrow keys on it); the width icon went (owner, 2026-12-11: "If dragging
+     resizes, can remove the little 'width' icon") */
+  const ctlb=(id,more)=>{
+    return`<span class="mwrap blkm${more?"":" only"}"><button class="tbi" data-act="imenu" aria-haspopup="menu" title="More" aria-label="More for ${DASH_BLOCKS[id]}">${ic("more")}</button><div class="menu imenu" role="menu">${more||""}<button data-act="blkmin" data-id="${id}" role="menuitem">Minimize to the Bottom</button></div></span>`};
   const grip=k=>`<span class="grip"${DRAGA} tabindex="0" role="button" data-sec="${k}" title="Drag to rearrange (or use the arrow keys)" aria-label="Rearrange ${DASH_BLOCKS[k]}">${ic("grip")}</span>`;
   const BK={events:"event",tasks:"task",notes:"note"};
   const head=(k,title,n,extra,more)=>`<h2>${grip(k)}${BK[k]?kindTile(BK[k],"sm")+" ":""}${title} <span class="c">${n}</span><span class="sp"></span>${extra||""}${ctlb(k,more)}</h2>`;
