@@ -203,6 +203,13 @@ Deno.serve(async (req) => {
 
     if (action === "status") {
       const { data } = await admin.from("google_tokens").select("email, scope, updated_at").eq("owner", uid).maybeSingle();
+      /* check: true also tries the refresh token, so a connection Google has ended (Testing mode ends it about every 7 days)
+         reads as not connected instead of "Connected" until the next calendar call fails (owner, 2026-12-11) */
+      if (data && body.check) {
+        try { await accessToken(admin, uid); } catch (e) {
+          if ((e as Error).message === "expired") return json({ connected: false, expired: true, email: data.email || null });
+        }
+      }
       return json({ connected: !!data, email: data?.email || null, scope: data?.scope || null });
     }
 

@@ -2,6 +2,8 @@
 Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete it in the same change. Items marked **(confirm)** look done but were never ticked. Detail for each item: `docs/product/plan-safety-quality-phone.md`.
 
 ## 1. Manual steps waiting on the owner
+- Reconnect Google now (Data & export › Reconnect Google): the connection ended Dec 9–10. Optional, to stop the weekly
+  sign-out: publish the Google app (`docs/product/guide-google-setup.md` › step 6), then reconnect once more.
 - Redeploy the `google` Edge Function with the calendar, Gmail and contacts code, then Disconnect and Connect Google on the Data page (see the end of `docs/product/guide-google-setup.md`). The People API and contacts permission are already added.
 - **(confirm)** After renaming the Vercel project, update the preview Redirect URL pattern in Supabase and in the README.
 - Turn on the daily backup: in the private repo `ian-drummond/second-thoughts-data`, add the secrets `SUPABASE_URL` and

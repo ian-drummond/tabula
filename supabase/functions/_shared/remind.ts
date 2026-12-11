@@ -148,3 +148,21 @@ export function localIsoIn(now: number, tz: string): string {
   for (const x of f.formatToParts(new Date(now))) p[x.type] = x.value;
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`;
 }
+
+/** When the push tick should check that the Google connection still works: every 3 hours from 7 AM to 9:59 PM local, so a
+ *  connection Google ends (Testing mode, about every 7 days) is told within hours and never at night (owner, 2026-12-11: "Can the
+ *  app tell me when that happens?"). The key is claimed in push_sent so each slot checks once. */
+export function googleCheckKey(now: number, tz: string): string | null {
+  const { day, min } = localParts(now, tz);
+  const h = Math.floor(min / 60);
+  if (h < 7 || h > 21) return null;
+  return `gchk:${day}:${Math.floor((h - 7) / 3)}`;
+}
+/** The notification for an ended Google connection; a tap opens the app's Google settings (#data) */
+export const googleEndedPush = (day: string): Push => ({
+  key: `google-ended:${day}`,
+  title: "Reconnect Google",
+  body: "Google ended Second Thoughts' connection, so calendar events and mail have stopped coming in. Tap to reconnect.",
+  tag: "google",
+  url: "/?why=google#data",
+});

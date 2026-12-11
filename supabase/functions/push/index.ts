@@ -11,7 +11,7 @@
 // Optional secret PUSH_CONTACT: an https: or mailto: address push services may use to reach the app's owner.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { ApplicationServer, exportApplicationServerKey, exportVapidKeys, generateVapidKeys, importVapidKeys, PushMessageError, Urgency } from "jsr:@negrel/webpush@0.5.0";
-import { badgeCount, checkAct, dueReminders, eveningBody, eveningDue, localIsoIn, localParts, morningBody, morningDue, openToday, signAct, type Push, type Task } from "../_shared/remind.ts";
+import { badgeCount, checkAct, dueReminders, eveningBody, eveningDue, googleCheckKey, googleEndedPush, localIsoIn, localParts, morningBody, morningDue, openToday, signAct, type Push, type Task } from "../_shared/remind.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -159,10 +159,35 @@ async function tick(admin: Db, conf: Conf) {
       const tomorrow = await countEvents(admin, owner, addDay(today));
       sent += await sendAll(admin, conf, mine, { key: ek, title: "Close the Day", body: eveningBody({ open: openToday(tasks, today), tomorrow }), tag: "evening", url: "/?open=close-the-day", badge }, owner);
     }
+    // the Google connection: Google ends it (Testing mode, about every 7 days) and calendars stop coming in without a word
+    const gk = googleCheckKey(now, tz);
+    if (gk && (await claim(admin, owner, gk)) && (await googleEnded(admin, owner))) {
+      const p = googleEndedPush(today);
+      if (await claim(admin, owner, p.key)) sent += await sendAll(admin, conf, mine, { ...p, badge }, owner);
+    }
   }
   // keep the sent list short
   await admin.from("push_sent").delete().lt("sent_at", new Date(now - 14 * 864e5).toISOString());
   return { ok: true, owners: owners.length, sent };
+}
+
+/* true when the owner's Google connection exists but Google refuses its refresh token; the row is then removed, as the `google`
+   function does, so the app shows Reconnect and this is told once */
+async function googleEnded(admin: Db, owner: string): Promise<boolean> {
+  const id = Deno.env.get("GOOGLE_CLIENT_ID"), secret = Deno.env.get("GOOGLE_CLIENT_SECRET");
+  if (!id || !secret) return false;
+  const { data } = await admin.from("google_tokens").select("refresh_token").eq("owner", owner).maybeSingle();
+  if (!data?.refresh_token) return false;
+  try {
+    const r = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: id, client_secret: secret, refresh_token: data.refresh_token, grant_type: "refresh_token" }),
+    }).then((x) => x.json());
+    if (r.error !== "invalid_grant") return false;
+  } catch { return false; }
+  await admin.from("google_tokens").delete().eq("owner", owner);
+  return true;
 }
 
 const addDay = (d: string) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };

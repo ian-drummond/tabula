@@ -171,7 +171,7 @@ function subscribe(){
       if(c==="people")S.people.filter(x=>x._fix).forEach(x=>{delete x._fix;save("people",x)});
       if(c==="tags"||c==="colls")rehydrateItems();
       got.add(c);
-      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadGloss()).then(()=>googleReturn()).then(()=>{render();launchCapture();fixSpheresOnce();bgEnrich();bgMine();bgFit();pullForwarded();setTimeout(()=>placePhotos(),1500)}).catch(()=>{})}
+      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadGloss()).then(()=>googleReturn()).then(()=>{render();launchCapture();fixSpheresOnce();checkCalConn();bgEnrich();bgMine();bgFit();pullForwarded();setTimeout(()=>placePhotos(),1500)}).catch(()=>{})}
       bgRender();
     },err=>{S.loadErr="Database error: "+(err.code||err.message);render()});
   });
@@ -415,7 +415,7 @@ function pageClose(){
     +sec("open",`<h3 class="mr-h">Still open <span class="c">${open.length}</span></h3>`+mrBox(open.slice(0,12).map(i=>`<div class="mr-ot" data-id="${esc(i.id)}"><div class="mr-prt"><span class="ttl">${i.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${esc(i.text)}</span>${tday(i)<td?`<span class="mute dsm">Overdue · ${esc(dueText(i))}</span>`:""}</div><div class="mr-acts">${b("done","Done")}${b("tom","Tomorrow")}${b("day",`<span class="dsk">Pick a </span>Day…`)}${b("someday","Someday")}${b("drop","Drop","red")}</div></div>`).join("")+(open.length>1?`<button class="lnk mr-more" data-act="mrrest">Move ${open.length>12?"all "+open.length:"the rest"} to Tomorrow</button>`:""),"Nothing left open. Nicely done."));
   let R=(MR.showsIn(mrWhere(),"morning")?sec("ref",mrReflectHtml("evening")):"")
     +sec("tom",`<h3 class="mr-h">Tomorrow, ${esc(shortDate(tm))}<span class="sp"></span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></h3>`
-      +mrBox(tEv.map(i=>itemRow(i,{noDrag:1})).join("")+tTasks.map(i=>itemRow(i,{noDrag:1})).join(""),S.busy?"Looking at tomorrow…":"Nothing planned yet.")
+      +calOffHtml()+mrBox(tEv.map(i=>itemRow(i,{noDrag:1})).join("")+tTasks.map(i=>itemRow(i,{noDrag:1})).join(""),S.busy?"Looking at tomorrow…":"Nothing planned yet.")
       +(tProps.length?`<div class="mr-sg2 mute dsm">New for tomorrow</div><div class="panel mr-g">${tProps.map(mrPropRow).join("")}</div>`:"")
       +mrPrioHtml(tm,"tomorrow")+`<p class="mute dsm mr-foot"><button class="lnk" data-act="ask">Change something with the assistant…</button></p>`)
     +`<div class="mr-end">${m.closed?`<p class="mute">Day closed at ${esc(new Date(m.closed).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}.</p><a class="lnk" href="#day:${tm}">See Tomorrow</a>`:`<button class="pri mr-go" data-act="mrclose">Close the Day</button>`}${mrFoot()}</div>`;
@@ -443,7 +443,7 @@ function pageMorning(){
   const box=mrBox,TMAX=6;
   /* each section is its own block so a phone can stack them in the order a morning goes: see, bring in, choose, reflect */
   const on=MR.reviewCfg(localStorage.getItem("bj_review")).start,sec=(k,h)=>on[k]===false?"":`<section class="mr-s mr-s-${k}">${h}</section>`;
-  let L=sec("today",`<h3 class="mr-h">Today<span class="sp"></span><a href="#day:${td}" class="lnk">Open Today</a></h3>`+box(evs.map(i=>itemRow(i,{noDrag:1})).join(""),"No events today."))
+  let L=sec("today",`<h3 class="mr-h">Today<span class="sp"></span><a href="#day:${td}" class="lnk">Open Today</a></h3>`+calOffHtml()+box(evs.map(i=>itemRow(i,{noDrag:1})).join(""),"No events today."))
     +sec("due",`<h3 class="mr-h">Due today <span class="c">${tasks.length}</span></h3>`+box(tasks.slice(0,TMAX).map(i=>itemRow(i,{showDate:1,noDrag:1})).join("")+(tasks.length>TMAX?`<a class="mr-more lnk" href="#day:${td}">${tasks.length-TMAX} more on Today</a>`:""),"Nothing due. A clear runway."))
     +sec("prio",mrPrioHtml(td,"today"))
     +sec("int",`<h3 class="mr-h">Intention</h3><div class="panel mr-g"><input class="mr-int" data-act="mrint" value="${esc(m.intention||"")}" placeholder="What would make today good?" aria-label="Intention for today"></div>`);
@@ -5106,7 +5106,7 @@ function layoutBody(c){
       h+=`</div>`});
     return h;
   }
-  const evHtml=evs.length?(S.range==="day"?evs.map(i=>evRow(i,{grid:1,sph:1,nonotes:1})).join(""):days.map(x=>{const q=evs.filter(e=>e.date===x);return q.length?`<div class="sub${nowc(x)}">${esc(longDate(x))}</div>`+q.map(i=>evRow(i,{grid:1,sph:1,nonotes:1})).join(""):""}).join("")):`<p class="mute">${evsAll.length?"No events match these filters.":"No events logged. Add one, or set up the day from your calendars."}</p>`;
+  const evHtml=(S.range==="day"&&S.date>=today()?calOffHtml():"")+(evs.length?(S.range==="day"?evs.map(i=>evRow(i,{grid:1,sph:1,nonotes:1})).join(""):days.map(x=>{const q=evs.filter(e=>e.date===x);return q.length?`<div class="sub${nowc(x)}">${esc(longDate(x))}</div>`+q.map(i=>evRow(i,{grid:1,sph:1,nonotes:1})).join(""):""}).join("")):`<p class="mute">${evsAll.length?"No events match these filters.":"No events logged. Add one, or set up the day from your calendars."}</p>`);
   const wideEv=evs.some(e=>S.expanded[e.id]),wideTk=[...tasks,...done].some(e=>S.expanded[e.id]);
   return layoutBlocks({evs,evsAll,tasks,done,notes,days,evHtml,wideEv,wideTk,addBtn,addRow,ctl});
 }
@@ -5805,11 +5805,13 @@ function pageReviewOld(){
 }
 function pageSearch(){return searchBox()+`<div id="sres">${searchResults()}</div>`}
 function searchResults(){return`<p class="mute">Results for “${esc(S.q)}”</p>`+itemsView(V().filter(i=>matches(i,{},S.q)),"search","month")}
-async function loadGoogle(){const G=window.tabulaGoogle;if(!G){S.gs={off:true};return}try{S.gs=await G.status()}catch(e){S.gs={err:true}}if(S.view==="data")paintContent()}
+async function loadGoogle(){const G=window.tabulaGoogle;if(!G){S.gs={off:true};return}try{S.gs=await G.status(true)}catch(e){S.gs={err:true}}if(S.gs.connected&&calOffGet())calOffSet(null);if(S.view==="data")paintContent()}
 function googleReturn(){try{const u=new URL(location.href),r=u.searchParams.get("google");if(!r)return;u.searchParams.delete("google");history.replaceState(null,"",u.pathname+u.search+u.hash);
-  toast(({connected:"Google is connected.",denied:"Google sign-in was cancelled.",expired:"That sign-in took too long. Try Connect again.",failed:"Google sign-in didn't finish. Try again."})[r]||"",5000);location.hash="#data"}catch(e){}}
+  toast(({connected:"Google is connected.",denied:"Google sign-in was cancelled.",expired:"That sign-in took too long. Try Connect again.",failed:"Google sign-in didn't finish. Try again."})[r]||"",5000);location.hash="#data";
+  /* back from reconnecting: fetch what was missed while the connection was off */
+  if(r==="connected"){calOffSet(null);setTimeout(()=>runSweep(1),1500)}}catch(e){}}
 function googlePanel(){if(S.gs===undefined){S.gs=null;loadGoogle()}const g=S.gs;
-  const st=!g?`<span class="mute">Checking…</span>`:g.off?`<span class="mute">Not available here.</span>`:g.err?`<span class="mute">Couldn't check. The Google functions may not be deployed yet.</span>`:g.connected?`<span>Connected${g.email?" as "+esc(g.email):""}.</span> <button data-act="gdisc">Disconnect</button>`:`<button class="pri" data-act="gconnect">Connect Google</button>`;
+  const st=!g?`<span class="mute">Checking…</span>`:g.off?`<span class="mute">Not available here.</span>`:g.err?`<span class="mute">Couldn't check. The Google functions may not be deployed yet.</span>`:g.connected?`<span>Connected${g.email?" as "+esc(g.email):""}.</span> <button data-act="gdisc">Disconnect</button>`:g.expired||(calOffGet()||{}).expired?`<span>Google ended the connection${g.email?" for "+esc(g.email):""}, so calendars and mail aren't coming in.</span> <button class="pri" data-act="gconnect">Reconnect Google</button>`:`<button class="pri" data-act="gconnect">Connect Google</button>`;
   return`<div class="panel"><h2>Google</h2><p class="mute">Calendar, Gmail and Contacts (read only) and files the app creates in your Drive. They feed Review Today and fill in people's details; you confirm everything first.${S.gcErr==="scope_missing"?" <b>Contacts need one more permission: press Disconnect, then Connect again.</b>":""}</p><div class="row">${st}</div>${g&&g.connected?mailLine():""}</div>`}
 /* Email in the Google panel: which days are reviewed, and Review Email… for any others (src/mailSweep.ts) */
 function mailLine(){if(!MS)return"";if(!MAILST){loadMailSt().then(()=>{if(S.view==="data")paintContent()});return""}
@@ -8079,6 +8081,19 @@ async function resweepSpheres(){let n=0;
 async function fixSpheresOnce(){if(!S.ready||S.maint.sphereFixV>=2)return;const n=await resweepSpheres();S.maint.sphereFixV=2;await saveMaint();if(n){toast("Re-checked spheres in your Inbox: "+n+" changed.",6000);render()}}
 /* a calendar named for another person ("Jen") holds their events, not mine */
 function calOwner(name){const k=normNm(name);if(!k)return null;const hit=S.people.filter(p=>!p.isSelf&&p.kind!=="group"&&[p.name,dispName(p),pFirst(p)].some(n=>normNm(n)===k));return hit.length===1?hit[0].id:null}
+/* Google's connection ended (Testing mode ends it about every 7 days) and only a passing toast said so: Today just showed
+   "No events" for two days (owner, 2026-12-11: "Why are there no events showing for today?"). Kept on this device until a
+   calendar read works again, and shown with a Reconnect button on Today, Start the Day and Close the Day. */
+const CALOFF_K="st-caloff";
+function calOffSet(v){S.calOff=v||null;try{v?localStorage.setItem(CALOFF_K,JSON.stringify(v)):localStorage.removeItem(CALOFF_K)}catch(e){}}
+function calOffGet(){if(S.calOff===undefined){try{S.calOff=JSON.parse(localStorage.getItem(CALOFF_K)||"null")}catch(e){S.calOff=null}}return S.calOff}
+const calOffHtml=()=>{const c=S.mcp&&calOffGet();if(!c)return"";
+  return`<p class="cal-off">${ic("refresh")}<span>${c.expired?"Google ended the app's connection":"Google isn't connected"}, so events from your calendars (and mail) can't come in. <button class="lnk" data-act="gconnect">Reconnect Google</button></span></p>`};
+/* on opening: ask Google whether the connection still works (status with check), not only whether one was ever made */
+async function checkCalConn(){const G=window.tabulaGoogle;if(!G||!S.mcp)return;let st;try{st=await G.status(true)}catch(e){return}
+  if(st.connected){if(calOffGet())calOffSet(null)}else calOffSet({at:Date.now(),expired:!!st.expired||!!(calOffGet()||{}).expired});
+  if(S.gs!==undefined)S.gs=st;render()}
+const calOffErr=e=>{const c=e&&(e.code||e.message);return c==="google_expired"?{expired:true}:c==="server_not_connected"||c==="Google Calendar not connected"?{expired:false}:null};
 /* ---------- set up a day ---------- */
 /* a step that never answers (a stalled connector call) must not leave the app "busy" for good: give up after ms */
 const timeLimit=(p,ms,what)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(what+" took too long")),ms))]);
@@ -8102,7 +8117,7 @@ async function setupDayRun(d,quiet){
     const lt=await S.mcp.listTools();const srv=lt.servers.find(s=>/calendar/i.test(s.server));
     if(!srv)throw new Error("Google Calendar not connected");
     const cals=(await S.mcp.callTool(srv.server,"list_calendars",{})).payload;
-    const list=(cals&&cals.calendars)||[];
+    const list=(cals&&cals.calendars)||[];if(calOffGet())calOffSet(null);
     for(const c of list){
       if(/holiday/i.test(c.summary)||/^iansdrummond@gmail\.com$/i.test(c.summary))continue;
       let ev;try{ev=(await S.mcp.callTool(srv.server,"list_events",{calendarId:c.id,startTime:d+"T00:00:00",endTime:d+"T23:59:59",pageSize:50,timeZone:"America/New_York"})).payload}catch(e){continue}
@@ -8121,7 +8136,9 @@ async function setupDayRun(d,quiet){
           item:{kind:"event",text:title,time:t,sphere:gs?gs.sphere:DEFAULT_SPHERE,...plWhereFrom(e.location),...(calOwner(c.summary)?{whose:"other",whoPerson:calOwner(c.summary),whoseAuto:false}:{})}});added++;
       }
     }
-  })(),90000,"Calendars")}catch(e){note.push("Calendars skipped ("+(e.code||e.message)+")")}
+  })(),90000,"Calendars")}catch(e){const off=calOffErr(e);
+    if(off){calOffSet({at:Date.now(),expired:off.expired||!!(calOffGet()||{}).expired});note.push("Calendars skipped: Google needs reconnecting (Data & export › Connect Google)")}
+    else note.push("Calendars skipped ("+(e.code||e.message)+")")}
   if(d===today()&&S.mcp){try{added+=await timeLimit(pullMail(),90000,"Mail")}catch(e){if(e&&e.code!=="server_not_connected")note.push("Mail skipped ("+(e.code||e.message)+")")}}
   {const od=V().filter(i=>isOpen(i)&&tday(i)<d).length;if(od&&d===today())note.push(od+" overdue task"+(od>1?"s are":" is")+" already on today's list; use ↪ to move them");}
   try{added+=await proposeMerges(d)}catch(e){note.push("Duplicates skipped ("+(e.code||e.message)+")")}

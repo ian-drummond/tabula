@@ -139,7 +139,7 @@ Remove a line when fixed.
 - Ignored people are only filtered from suggestions and review; an ignored person's record still shows in pickers and keeps existing tags. Not built for events, tasks or organizations.
 - Sweeps page, custom sweeps and ignore for tasks, events and organizations are untested in a browser. "Add to person's notes" appends to the person's context line.
 - Collection types are untested in a browser. Renaming or deleting a type is not possible yet.
-- Google sign-in code is untested against Google. While the Google app is in Testing mode, the connection expires about every 7 days and must be reconnected.
+- While the Google app is in Testing mode, the connection expires about every 7 days and must be reconnected (Dec 9 → 11, 2026, it ended silently and Today showed no events for two days). Since 2026-12-11 the push function checks every 3 hours (7 AM–10 PM, the owner's time zone) and sends "Reconnect Google" once; the app shows a Reconnect line (`calOffHtml`) on Today, Start the Day and Close the Day, kept per device (localStorage `st-caloff`) until a calendar read works. If the `google` function notices first (a sweep), it removes the connection and no push is sent: the app is open then and shows the line. Publishing the Google app (guide-google-setup.md) should stop the expiry.
 - Gmail is read as threads (`src/mailSweep.ts`): one AI reading per thread, about 70 seconds of reading per Review Today, so the first
   week can take a few sweeps (or use Data › Google › Review Email…). A search over 1,000 threads reads only the first 1,000 and leaves
   the range unmarked. New people and organizations named in email are not proposed (only updates to records he has). The skip rule for
