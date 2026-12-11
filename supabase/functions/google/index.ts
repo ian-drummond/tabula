@@ -258,6 +258,32 @@ Deno.serve(async (req) => {
       return json({ messages: out });
     }
 
+    /* whole threads (src/mailSweep.ts): op "list" gives thread ids and history ids for a search, one page at a time; op "get" gives up
+       to 5 threads in full (every message: sender, recipients, date, labels such as SENT, and its text) */
+    if (action === "gmail_threads") {
+      const tok = await accessToken(admin, uid);
+      if (body.op === "get") {
+        const ids = (Array.isArray(body.ids) ? body.ids : []).map(String).filter((x: string) => /^[A-Za-z0-9]+$/.test(x)).slice(0, 5);
+        const per = Math.min(Math.max(+body.bodyMax || 4000, 500), 20000);
+        const threads = [];
+        for (const id of ids) {
+          const j = await gget(tok, `https://gmail.googleapis.com/gmail/v1/users/me/threads/${id}?format=full`);
+          threads.push({
+            id: j.id, historyId: j.historyId,
+            messages: (j.messages || []).map((m: any) => {
+              const h = (n: string) => (m.payload?.headers || []).find((x: any) => x.name.toLowerCase() === n)?.value || "";
+              return { id: m.id, from: h("from"), to: h("to"), date: h("date"), subject: h("subject"), labelIds: m.labelIds || [], snippet: m.snippet || "", body: bodyText(m.payload).slice(0, per) };
+            }),
+          });
+        }
+        return json({ threads });
+      }
+      const q = new URLSearchParams({ q: String(body.q || "newer_than:2d"), maxResults: String(Math.min(+body.max || 100, 500)) });
+      if (body.pageToken) q.set("pageToken", String(body.pageToken));
+      const list = await gget(tok, "https://gmail.googleapis.com/gmail/v1/users/me/threads?" + q);
+      return json({ threads: (list.threads || []).map((t: any) => ({ id: t.id, historyId: t.historyId })), nextPageToken: list.nextPageToken || "" });
+    }
+
     if (action === "drive_read") return json(await driveRead(admin, uid, body.fileId));
 
     if (action === "drive_upload") return json(await driveUpload(admin, uid, body.name, body.mime, body.base64));

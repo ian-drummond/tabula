@@ -699,6 +699,8 @@ const googleMcp = {
   async callTool(server: string, tool: string, input: Record<string, unknown>) {
     if (server === "Google Calendar") return { payload: await gcall({ action: "calendar", op: tool, params: input }) };
     if (server === "Gmail" && tool === "search_messages") return { payload: await gcall({ action: "gmail", q: input.q, max: input.max, bodyMax: input.bodyMax }) };
+    if (server === "Gmail" && tool === "list_threads") return { payload: await gcall({ action: "gmail_threads", op: "list", q: input.q, max: input.max, pageToken: input.pageToken }) };
+    if (server === "Gmail" && tool === "get_threads") return { payload: await gcall({ action: "gmail_threads", op: "get", ids: input.ids, bodyMax: input.bodyMax }) };
     if (server === "Gmail" && tool === "person_lookup") return { payload: await gcall({ action: "person_lookup", name: input.name, email: input.email }) };
     if (server === "Google Contacts" && tool === "list") return { payload: await gcall({ action: "contacts" }) };
     throw { code: "server_not_connected", message: "No such connector" };

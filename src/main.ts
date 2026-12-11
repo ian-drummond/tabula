@@ -50,6 +50,7 @@ import { setPref, EVENT as PREFS_EVENT } from "./prefs";
 // every tap shows it was felt; work it starts locks the control and shows progress (src/busy.ts)
 installTapFeedback();
 import * as inbound from "./inbound";
+import * as mailSweep from "./mailSweep";
 import * as exif from "./exif";
 import * as photoPick from "./photoPick";
 import * as drop from "./drop";
@@ -141,6 +142,8 @@ import { installDatePick } from "./datePick";
 
 // capture from outside the app: the forwarding address, forwarded email as capture text, and /?capture links (src/inbound.ts)
 (window as unknown as { tabulaInbound: unknown }).tabulaInbound = { ...inbound, ...exif };
+// reading Gmail as whole threads: reviewed days, threads read, the thread as text (src/mailSweep.ts)
+(window as unknown as { tabulaMail: unknown }).tabulaMail = mailSweep;
 // picking from a pile of imported photos: by day or event, the best one or two (src/photoPick.ts)
 (window as unknown as { tabulaPhotoPick: unknown }).tabulaPhotoPick = photoPick;
 // what a drop from the computer becomes, and what is refused as too large (src/drop.ts)

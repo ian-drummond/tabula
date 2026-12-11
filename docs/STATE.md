@@ -2,6 +2,19 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-10.
 
 ## Where we are
+- **Built 2026-12-11, newest (owner: a reply from a friend about one of his projects, already answered and archived, wasn't found by
+  the mail pull; "I definitely want it reading my threads… review last week and then going forward review the last day or two…
+  an interface so I can say pull email for these dates… step back a month at a time… mark the dates it's reviewed"):** Gmail is
+  read as whole threads from every folder but Spam, Trash and bulk categories, so archived mail and his own replies (marked "Me")
+  count. Logic in `src/mailSweep.ts` (`window.tabulaMail`, `MS` in `app.js`; 19 tests); the `google` function's new
+  `gmail_threads` action lists thread ids and fetches threads. Each thread is one AI reading (`engineRun` type `email`, now with
+  updates and event moves), and the guide now allows one note for a significant update ("Sam: the beta is live") besides strict
+  tasks and events. Automated threads he never wrote in are skipped without AI. Reviewed days live in `meta/mailsweep` (`ranges`,
+  plus `seen` thread history ids so a thread is read again only when it has new messages, old ones marked "read before"). Review
+  Today reads from the end of what is reviewed (the past week the first time) for about 70 seconds and carries on next sweep;
+  Data › Google › Review Email… takes any dates (Past Week, Past Month, A Month Further Back), finds the threads first, then reads
+  them with progress and Stop. Command `review_email`. Checked in demo mode (iPhone 13 and 1280×900): sweep, skip of an automated
+  thread, second sweep reads nothing, ranges, the sheet's Find and Read. Not checked: the real Gmail and the real AI.
 - **Changed 2026-12-10, newest (owner, on the phone event Details sheet: "Make directly editable via clock. Don't make me click edit
   first. Make editing date a press and hold to scroll up and down through dates"):** in an item's details (phone Details sheet, side
   panel, full page) the Date / Day / Starts are buttons: a tap opens a date wheel (`src/datePick.ts`; a sheet with Cancel · Date ·
