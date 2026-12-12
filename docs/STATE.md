@@ -2,6 +2,10 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-12.
 
 ## Where we are
+- **Changed 2026-12-12, newest (owner, after click to edit went live: "clicking doesn't seem to directly edit yet"):** on a
+  sensitive item's page, the body and a hidden title were read-only with only "Show All and Edit". Now a click on the text around the
+  hidden parts (or on the hidden title, or in the Details pane's notes) asks once to show it, then opens it for typing with the cursor
+  in it. Normal items already worked (full page: title and body typed into directly; details: click a section). Checked in demo mode.
 - **Changed 2026-12-12, newest (owner: "Ideally I'd like to just be able to start editing anything by clicking into it. I don't like
   having to click 'edit'"):** no Edit buttons or pencils on item details or person pages. In an item's details (task side panel, the
   Details pane beside a full page, its sheet on a phone) a click on a section's text opens only that section's fields in place, with

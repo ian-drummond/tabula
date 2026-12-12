@@ -632,8 +632,9 @@ formatted text." So **anything a person can edit is shown first as formatted tex
   its own. The open section shows **Done** at the right of its heading; a click anywhere else, Esc, or leaving the page also puts it
   back to reading. A text cursor and a faint fill on hover are the only hints. A section with nothing in it yet says so quietly ("No
   notes yet. Click to write some."). Fields save as they always did, and the title, text and summary also save a moment after typing
-  stops (owner, 2026-12-07: "auto save on all pages throughout the app"). Text that is redacted never opens this way: its own Show
-  asks first. An untitled new item still opens with every field, under an **Editing · Done** bar.
+  stops (owner, 2026-12-07: "auto save on all pages throughout the app"). On a sensitive item, a click on the text around
+  the hidden parts (or its hidden title) asks once to show it (Show / Cancel), then opens it for typing; a click on a hidden part
+  shows only that part. On a full page the title and body are typed into directly. An untitled new item still opens with every field, under an **Editing · Done** bar.
 - **Person pages** work the same way: a click on a card's text (About, Contact, Home, Work, Key dates, Family) or on the name opens
   that card's fields with Save and Cancel; a click outside or Esc saves and closes. Their notes open the same way; an empty group is
   an Add link under the cards.

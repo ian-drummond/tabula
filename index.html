@@ -1861,6 +1861,7 @@ select{border-radius:999px;box-shadow:none}
 .exp .xtitle-r:hover{border-bottom-color:var(--sep)}
 /* click straight into what you read (docs/DESIGN.md › Reading and editing): text cursor and a faint fill on hover are the only hint */
 .exp.xread .xce{cursor:text;border-radius:var(--r2);transition:background .12s}
+.doc-exp :is(.sxbody,.sxt){cursor:text}
 .exp.xread .xce :is(a,button,.ch,.chip,[data-act],[data-go],[data-dpick],summary){cursor:pointer}
 @media (hover:hover){.exp.xread .xce:hover{background:var(--fill2);box-shadow:0 0 0 6px var(--fill2)}}
 .exp .xcehint{margin:0;grid-column:1/-1}
