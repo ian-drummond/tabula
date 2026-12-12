@@ -279,7 +279,8 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   targets stay; fewer lines show. Needs your attention is a row of tiles, count over name (the detail line is what the tile opens); an
   event row on Today is one line: time, title, whose (no sphere dot on a phone: owner, 2026-12-12, it read as "new or needs attention"); an Inbox card's reason is one line on every screen and
   its quick fields run on as one paragraph, and its actions are one row (on a phone, Confirm ✓ and Dismiss ✕ as a matching pair of 44 pt buttons, then …, then Edit… in words). A task row's chips wrap as whole chips, never mid-date. A new screen asks the same: what here can be a dot, a count or one line?
-- **Tab bar:** Today, Tasks, New (centre), Inbox, More. **More opens a panel that grows out of the More tab**, its corner pinned above the tab (owner, 2026-12-12: a page with everything on the left felt "jarring"; `#more` is still a page for links), listing what the sidebar lists (search, Review,
+- **Tab bar:** Today, Tasks, New (centre), Inbox, More, and **Search** as its own round grey button at the trailing end (as in
+  iOS 26; owner, 2026-12-12: "a persistent search button… one of the buttons at the bottom bar"). **More opens a panel that grows out of the More tab**, its corner pinned above the tab (owner, 2026-12-12: a page with everything on the left felt "jarring"; `#more` is still a page for links), listing what the sidebar lists (search, Review,
   Lists, Library, Views, Settings) as full-width rows. Pinning is by the … menus on a phone; Views on the More page reorder by
   hold-and-drag, like the sidebar. There is no side drawer on a phone.
 - **Scrolling:** the page itself scrolls (never `body` or a wrapper as its own scroll box), so it keeps iOS momentum, the bounce
@@ -335,8 +336,8 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
 
 ## Assistant (Ask)
 
-- One assistant, reached the same way everywhere: the speech-bubble button in the top bar, ⌘K or Ctrl+K, Enter in Search
-  ("Search or ask"), or holding the + in the phone's tab bar (which starts listening). Capture and Ask share one sheet with a
+- One assistant, reached the same way everywhere: the speech-bubble button in the top bar, the Ask the Assistant row (or ⌘↵) in
+  Search, or holding the + in the phone's tab bar (which starts listening). Capture and Ask share one sheet with a
   Capture | Ask switch at the top.
 - A right-hand panel on a desktop (where the Inspector sits); a tall sheet on a phone. Your words in a grey bubble on the right,
   answers as plain text that appears as it is written, items as normal tappable rows.
@@ -966,8 +967,18 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   title still opens the full editor. The hover bar covers the right-hand pill, so it carries a copy of it at its start.
 - **Right-click a row** (or the … menu) for the item menu: the same actions as the selection bar, applied to that one item (the
   code reuses the bulk actions; see AGENTS.md).
-- **Search prefixes:** in the sidebar search, `/` focuses it; `@` lists people, `#` tags and spheres, `>` pages (the same
-  picker as `@` and `#` in notes). Plain text searches everything.
+- **Search everywhere** (owner, 2026-12-12: "a really good search… instantly filter things as I type… a beautiful interface, not
+  clicky and chunky… understand what I'm typing, not just straight keyword searches"). One panel (`openFind` in `app.js`, rules in
+  `src/find.ts`): the phone's Search button, the desktop toolbar's Search field (with ⌘K), the sidebar's box, ⌘K or Ctrl+K and `/`
+  all open it. A desktop gets a Spotlight-style panel near the top with a footer of keys; a phone gets a full-height sheet with
+  the iOS search field and Cancel. Empty, it shows recent searches and recently opened things. Typing filters at once, with no AI:
+  one ranked list of rows (kind tile or face, the title with the typed words in bold, a grey line with the kind, the day and why it
+  was found: "with Ryan Lee", "#Hackett", an organization; a snippet when the word is only in the text). Capsule scopes above
+  (All, Notes, Tasks… with counts) show only the kinds that have results. It reads the words: kind words prefer that kind, time
+  words keep that span ("last week", "december"), open/done for tasks, filler ("find me all my… about") only ranks, close
+  misspellings count, quotes find a phrase, `@` people, `#` tags, `>` pages. **Search with AI** is a row (first for a sentence or
+  a question, which also runs it by itself once typing pauses): the AI only turns the words into a search, shown as grey chips
+  over the results with Plain Search to go back. Last rows: Ask the Assistant (answers, sums up, changes things).
 - **Export This View** (More menu on a list): what is on screen, with its filters, grouping and sort, as Markdown or CSV.
   Sensitive items are left out; a CSV cell starting with `=`, `+` or `@` is defused.
 

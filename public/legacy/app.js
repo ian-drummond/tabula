@@ -5880,6 +5880,112 @@ function pageReviewOld(){
 }
 function pageSearch(){return searchBox()+`<div id="sres">${searchResults()}</div>`}
 function searchResults(){return`<p class="mute">Results for “${esc(S.q)}”</p>`+itemsView(V().filter(i=>matches(i,{},S.q)),"search","month")}
+/* ---------- Search everywhere (docs/DESIGN.md › Search; src/find.ts, tested). One panel, opened by the phone's search button, the
+   desktop toolbar's Search field, the sidebar's box, ⌘K or Ctrl+K and "/". Results change as you type, with no AI: kind and time
+   words, people, tags, organizations and close misspellings are understood locally. A sentence or a question also gets the AI
+   search, which only turns the words into a search (FD.cleanAi checks it against the names the owner has); it never sees a record
+   and never decides what is shown. Sensitive items are found by their safe title only and never show their text. ---------- */
+const FD=window.tabulaFind,FIND_RECENT="bj_findq";
+const FIND_SCOPES=[["note","Notes"],["task","Tasks"],["event","Events"],["document","Documents"],["person","People"],["org","Organizations"],["tag","Tags"],["place","Places"],["page","Pages"]];
+function findEntries(){
+  const c=tagCat(),rec=getRecent(),rk=(k,id)=>{const i=rec.findIndex(r=>r.id===id&&(r.k===k||(k==="item"&&r.k==="event")));return i<0?0:3-Math.min(2,i/8)};
+  const orgN=new Map((S.orgs||[]).map(o=>[o.id,o.name||""])),pOrgs=p=>[...new Set(orgsOf(p).map(o=>o.name||orgN.get(o.org)||"").filter(Boolean))];
+  const pById=new Map(S.people.map(p=>[p.id,p])),out=[];
+  V().forEach(it=>{const k=it.kind||"task";if(!["task","event","note","document"].includes(k))return;const sens=!!it.sensitive,ps=(it.people||[]).map(id=>pById.get(id)).filter(Boolean);
+    const title=sens?safeTitle(it):(k==="event"?cleanTitle(it).t:"")||String(it.text||""),sh=sens?"":shortOf(it),d=tday(it)||it.date||"";
+    out.push({id:it.id,type:k,title:title||"Untitled",alt:sh&&sh!==title?sh:"",body:sens?"":[it.detail,it.summary].filter(Boolean).join("\n"),people:ps.map(dispName),
+      tags:[...new Set(tagsOfIt(it).map(t=>(c.byId.get(t)||{}).name).filter(Boolean))],orgs:[...new Set(ps.flatMap(pOrgs))],date:d,done:k==="task"&&(it.status==="done"||it.status==="dropped"),
+      src:isSrc(it),recent:rk("item",it.id),go:(k==="event"?"#event:":"#obj:")+it.id,meta:kindWordOf(it)+(d?" · "+shortDate(d):"")})});
+  S.people.filter(p=>!p.ignored&&p.kind!=="group").forEach(p=>{const og=pOrgs(p);out.push({id:p.id,type:"person",title:p.isSelf?"Me":dispName(p),alt:[p.name,...(p.akas||[]),...nicksOf(p)].join(" "),body:p.notes||"",orgs:og,tags:[p.area].filter(Boolean),recent:rk("person",p.id),go:p.isSelf?"#me":"#person:"+p.id,meta:p.isSelf?"Your page":[p.rel,og[0]].filter(Boolean).join(" · ")||"Person"})});
+  (S.orgs||[]).filter(o=>!o.ignored&&o.name).forEach(o=>out.push({id:o.id,type:"org",title:o.name,alt:(o.akas||[]).join(" "),body:o.note||"",go:"#org:"+o.id,meta:o.type||"Organization"}));
+  c.tags.filter(t=>t.parent&&!t.archived).forEach(t=>out.push({id:t.id,type:"tag",title:t.name,recent:rk("coll",t.id),go:(t.legacy&&t.legacy.coll?"#coll:":"#tag:")+t.id,meta:TG.pathOf(t.parent,c,false)||(TG.rootOf(t.id,c)===TG.ROOT_SPHERES?"Sphere":"Tag")}));
+  (S.places||[]).filter(p=>p.name&&!p.deleted_at).forEach(p=>{let kl="Place";try{kl=p.kind?KN.kindLabel("place",p.kind)||"Place":"Place"}catch(e){}out.push({id:p.id,type:"place",title:p.name,alt:(p.akas||[]).join(" "),body:p.note||p.address||"",go:"#place:"+p.id,meta:kl})});
+  window.tabulaSearch.PAGES.forEach(p=>out.push({id:"pg-"+p.id,type:"page",title:p.label,alt:p.alt||"",go:p.act?"act:"+p.act:window.tabulaSearch.pageHash(p,today()),meta:p.act?"Settings":"Page"}));
+  return out}
+const findRecentQs=()=>{try{return JSON.parse(localStorage.getItem(FIND_RECENT)||"[]")}catch(e){return[]}};
+function findKeepQ(q){q=String(q||"").trim();if(q.length<2)return;try{localStorage.setItem(FIND_RECENT,JSON.stringify([q,...findRecentQs().filter(x=>x.toLowerCase()!==q.toLowerCase())].slice(0,8)))}catch(e){}}
+function openFind(q){
+  if(S.capLeave&&S.capDraft)S.capLeave();amClose();
+  const F=S.find={q:String(q||""),scope:"",sel:0,ai:null,more:0,ix:FD.buildIndex(findEntries()),rows:[]};
+  openModal(`<div class="fdhead"><label class="fdq">${ic("search")}<input id="fd_q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search, or ask in a sentence" aria-label="Search everything" aria-controls="fd_l" value="${esc(F.q)}"></label><button type="button" class="lnk fdcan" id="fd_x">Cancel</button></div><div class="fdsc" id="fd_sc" aria-label="Show"></div><div class="fdl" id="fd_l" role="listbox" aria-label="Results"></div><div class="fdfoot dsk mute">↑↓ to move · ↵ to open · ⌘↵ to ask the assistant · esc to close</div>`);
+  const b=g("mbox");b.classList.add("findbox");const inp=g("fd_q");
+  inp.focus();/* in the tap's own handler, so the phone's keyboard comes up */
+  inp.addEventListener("input",()=>{F.q=inp.value;F.sel=0;F.more=0;if(F.ai&&F.ai.q!==F.q.trim())F.ai=null;findPaint();findAuto()});
+  inp.addEventListener("keydown",findKey);
+  g("fd_x").onclick=closeModal;
+  b.onclick=e=>{const sc=e.target.closest("[data-fsc]");if(sc){F.scope=F.scope===sc.dataset.fsc?"":sc.dataset.fsc;F.sel=0;F.more=0;findPaint();return}
+    if(e.target.closest("[data-fplain]")){F.ai=null;F.noAuto=F.q.trim();F.sel=0;findPaint();return}
+    const r=e.target.closest("[data-fn]");if(r)findPick(+r.dataset.fn)};
+  b.addEventListener("mousemove",e=>{const r=e.target.closest("[data-fn]");if(r&&+r.dataset.fn!==F.sel){F.sel=+r.dataset.fn;b.querySelectorAll(".fdr.hl").forEach(x=>x.classList.remove("hl"));r.classList.add("hl")}});
+  findPaint();if(F.q)findAuto();
+  try{inp.setSelectionRange(inp.value.length,inp.value.length)}catch(e){}}
+let findT=0;
+/* a sentence or a question gets the AI search by itself once typing pauses (once per wording; Plain Search turns it off for it) */
+function findAuto(){clearTimeout(findT);const F=S.find;if(!F)return;const q=F.q.trim();
+  if(!S.sample||q.length<12||!FD.looksLikeQuestion(q)||F.noAuto===q)return;findT=setTimeout(()=>{if(S.find===F&&F.q.trim()===q&&!F.ai)findAi()},900)}
+async function findAi(){const F=S.find;if(!F)return;const q=F.q.trim();if(!q)return;
+  if(!S.sample){toast("The AI isn't available here.");return}
+  const cache=(S.findAi=S.findAi||{});if(cache[q]){F.ai={q,spec:cache[q]};F.sel=0;findPaint();return}
+  F.ai={q,busy:true};findPaint();
+  const c=tagCat(),known={people:S.people.filter(p=>!p.ignored&&!p.isSelf&&p.kind!=="group").map(dispName).filter(Boolean),tags:c.tags.filter(t=>t.parent&&!t.archived).map(t=>t.name),orgs:(S.orgs||[]).filter(o=>!o.ignored).map(o=>o.name).filter(Boolean)};
+  let spec=null,err="";try{spec=FD.cleanAi(await S.sample.json(FD.aiPrompt(q,{...known,today:today(),glossary:GL.promptText(S.gloss||[])}),{modelTier:"quick"}),known)}catch(e){err=aiWhy(e)}
+  if(S.find!==F||F.q.trim()!==q)return;if(spec)cache[q]=spec;
+  F.ai={q,spec,err:spec?"":err?"The AI search didn't work ("+err+"). These are the plain results.":"The AI couldn't make a search of that. These are the plain results."};F.sel=0;findPaint()}
+/* the typed words marked in a title or a snippet */
+function findMark(text,marks){const s=String(text||""),R=marks&&marks.length?FD.markRanges(s,marks):[];if(!R.length)return esc(s);let h="",at=0;R.forEach(([a,z])=>{h+=esc(s.slice(at,a))+"<mark>"+esc(s.slice(a,z))+"</mark>";at=z});return h+esc(s.slice(at))}
+function findTile(e){const fi=n=>`<span class="fdic">${ic(n)}</span>`;
+  if(e.type==="person")return avatarP(e.id,"fdav");
+  if(e.type==="org")return kindTile("org");
+  if(e.type==="place")return plTile(plById(e.id));
+  if(e.type==="tag")return fi("tag");
+  if(e.type==="page")return fi(PAGE_ICONS[e.id.slice(3)]||"view");
+  const it=itemById(e.id);return it?kindTileOf(it):fi("notes")}
+function findRows(){const F=S.find,q=F.q.trim(),T=today(),rows=[];
+  if(!q){findRecentQs().forEach(x=>rows.push({k:"q",q:x}));
+    const byId=new Map(F.ix.rows.map(r=>[r.e.id,r.e]));getRecent().map(r=>byId.get(r.id)).filter(Boolean).slice(0,8).forEach(e=>rows.push({k:"r",r:{e,why:[],marks:[],snippet:""}}));
+    return{rows,base:[]}}
+  const ai=F.ai&&F.ai.spec,scope=F.scope?[F.scope]:undefined;
+  const base=ai?FD.searchAi(F.ix,ai,{today:T}):FD.search(F.ix,q,{today:T});
+  const shown=scope?base.filter(r=>scope.includes(r.e.type)):base;
+  const qn=FD.looksLikeQuestion(q),aiRow=!!S.sample&&!ai&&!(F.ai&&F.ai.busy);
+  if(aiRow&&qn)rows.push({k:"ai"});
+  shown.slice(0,40+F.more).forEach(r=>rows.push({k:"r",r}));
+  if(shown.length>40+F.more)rows.push({k:"more",n:shown.length-40-F.more});
+  if(aiRow&&!qn)rows.push({k:"ai"});
+  rows.push({k:"ask"});
+  return{rows,base,shown}}
+function findPaint(){const F=S.find,L=g("fd_l"),SC=g("fd_sc");if(!F||!L)return;const q=F.q.trim();
+  const{rows,base,shown}=findRows();F.rows=rows;if(F.sel>=rows.length)F.sel=Math.max(0,rows.length-1);
+  /* the scopes: only kinds that have results, and only when there is more than one */
+  const cnt=FD.countByType(base),ks=FIND_SCOPES.filter(([k])=>cnt[k]);
+  SC.innerHTML=q&&(ks.length>1||F.scope)?[`<button type="button" class="pillsel${F.scope?"":" on"}" data-fsc="">All <span class="mute">${base.length}</span></button>`,...ks.map(([k,l])=>`<button type="button" class="pillsel${F.scope===k?" on":""}" data-fsc="${k}">${l} <span class="mute">${cnt[k]}</span></button>`)].join(""):"";
+  let h="";
+  if(F.ai&&F.ai.busy)h+=`<div class="fdai busy">${ic("spark")}<span>Reading “${esc(F.ai.q)}”…</span></div>`;
+  else if(F.ai&&F.ai.spec)h+=`<div class="fdai">${ic("spark")}<span class="fdchips">${FD.specChips(F.ai.spec).map(x=>`<span class="kchip">${esc(x)}</span>`).join("")}</span><button type="button" class="lnk" data-fplain>Plain Search</button></div>`;
+  else if(F.ai&&F.ai.err)h+=`<p class="mute dsm fdnote">${esc(F.ai.err)}</p>`;
+  let head="";const sec=t=>{if(t!==head){head=t;h+=`<div class="fdh">${esc(t)}</div>`}};
+  rows.forEach((x,n)=>{const hl=n===F.sel?" hl":"",at=`class="fdr${hl}" data-fn="${n}" role="option" aria-selected="${n===F.sel}"`;
+    if(x.k==="q"){sec("Recent searches");h+=`<div ${at}><span class="fdic">${ic("clock")}</span><span class="fdb"><span class="fdt">${esc(x.q)}</span></span></div>`;return}
+    if(x.k==="ai"){h+=`<div ${at}><span class="fdic acc">${ic("spark")}</span><span class="fdb"><span class="fdt">Search with AI</span><span class="fdm">Finds what you mean, not only these words</span></span></div>`;return}
+    if(x.k==="ask"){h+=`<div ${at}><span class="fdic">${ic("ask")}</span><span class="fdb"><span class="fdt">Ask the assistant</span><span class="fdm">To answer, sum up or change things</span></span></div>`;return}
+    if(x.k==="more"){h+=`<div ${at}><span class="fdic">${ic("chevd")}</span><span class="fdb"><span class="fdt">Show ${x.n} More</span></span></div>`;return}
+    const e=x.r.e;if(!q)sec("Recently opened");else if(n===0||(rows[n-1]&&rows[n-1].k!=="r"))sec(F.ai&&F.ai.spec?"Found with AI":"Results");
+    const why=x.r.why.filter(w=>w&&!e.title.includes(w.replace(/^with |^#/,""))).slice(0,2).join(" · ");
+    h+=`<div ${at}>${findTile(e)}<span class="fdb"><span class="fdt">${findMark(e.title,x.r.marks)}</span><span class="fdm">${esc(e.meta||"")}${why?` · <span class="fdw">${esc(why)}</span>`:""}</span>${x.r.snippet?`<span class="fds">${findMark(x.r.snippet,x.r.marks)}</span>`:""}</span></div>`});
+  if(q&&!(shown||[]).length&&!(F.ai&&F.ai.busy))h=h.replace(/(<div class="fdr)/,`<p class="mute fdnone">Nothing found for “${esc(q)}”${F.scope?" in "+esc((FIND_SCOPES.find(s=>s[0]===F.scope)||["",""])[1]):""}.</p>$1`);
+  if(!q&&!rows.length)h=`<p class="mute fdnone">Type a name, a word or a few. Try “notes about…”, “last week”, “open tasks”, @ for people, # for tags.</p>`;
+  L.innerHTML=h;const s=L.querySelector(".fdr.hl");if(s&&s.scrollIntoView)s.scrollIntoView({block:"nearest"})}
+function findKey(e){const F=S.find;if(!F||e.isComposing)return;const n=F.rows.length;
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(n){F.sel=(F.sel+(e.key==="ArrowDown"?1:-1)+n)%n;findPaint()}return}
+  if(e.key==="Enter"){e.preventDefault();if(e.metaKey||e.ctrlKey){const q=F.q.trim();closeModal();openAsk(q||undefined);return}if(n)findPick(F.sel);return}}
+function findPick(n){const F=S.find,x=F&&F.rows[n];if(!x)return;const q=F.q.trim();
+  if(x.k==="q"){const inp=g("fd_q");inp.value=x.q;F.q=x.q;F.sel=0;F.ai=null;findPaint();findAuto();inp.focus();return}
+  if(x.k==="ai"){findAi();return}
+  if(x.k==="more"){F.more+=60;findPaint();return}
+  if(x.k==="ask"){findKeepQ(q);closeModal();openAsk(q||undefined);return}
+  findKeepQ(q);S.find=null;closeModal();const go=x.r.e.go;
+  if(go.startsWith("act:")){const bt=document.createElement("button");bt.dataset.act=go.slice(4);bt.hidden=true;document.body.appendChild(bt);bt.click();bt.remove();return}
+  if(location.hash===go)render();else location.hash=go}
 async function loadGoogle(){const G=window.tabulaGoogle;if(!G){S.gs={off:true};return}try{S.gs=await G.status(true)}catch(e){S.gs={err:true}}if(S.gs.connected&&calOffGet())calOffSet(null);if(S.view==="data")paintContent()}
 function googleReturn(){try{const u=new URL(location.href),r=u.searchParams.get("google");if(!r)return;u.searchParams.delete("google");history.replaceState(null,"",u.pathname+u.search+u.hash);
   toast(({connected:"Google is connected.",denied:"Google sign-in was cancelled.",expired:"That sign-in took too long. Try Connect again.",failed:"Google sign-in didn't finish. Try again."})[r]||"",5000);location.hash="#data";
@@ -6561,7 +6667,7 @@ function paintTop0(){
   /* Toolbar order (docs/DESIGN.md): back/forward, title, calendar range, More, New. Density lives in More. */
   {const c=document.getElementById("content");if(c){c.dataset.w=S.pw||"m";c.dataset.density=dens();c.dataset.dash=dash().small?"small":""}}
   const pw=S.pw||"m",dc=dens()==="compact";
-  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year","morning","evening"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("chevl")}</button>`}<h1>${(S.view==="event"||S.view==="obj")&&itemById(S.arg)?kindTileOf(itemById(S.arg),"lg")+" ":S.view==="place"&&plById(S.arg)?plTile(plById(S.arg),"lg")+" ":""}${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbi${edFull()?" dsk":""}" data-act="ask" title="Ask (⌘K)" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edFull()?`<span class="edstat mute dsm" aria-live="polite"></span><button data-act="edcancel" title="Put back what was there when you opened Edit">Cancel</button><button class="pri" data-act="eddone">Save</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
+  document.getElementById("top").innerHTML=`<button id="sbx" data-act="burger" title="Show sidebar" aria-label="Show sidebar">${ic("sidebar")}</button><span class="hnav dsk"><button data-act="back" title="Back" aria-label="Back">${ic("back")}</button><button data-act="fwd" title="Forward" aria-label="Forward">${ic("fwd")}</button></span>${["daily","list","review","more","month","year","morning","evening"].includes(S.view)?"":`<button class="tbi mob" data-act="back" title="Back" aria-label="Back">${ic("chevl")}</button>`}<h1>${(S.view==="event"||S.view==="obj")&&itemById(S.arg)?kindTileOf(itemById(S.arg),"lg")+" ":S.view==="place"&&plById(S.arg)?plTile(plById(S.arg),"lg")+" ":""}${esc(pageTitle())}</h1>${["daily","month","year"].includes(S.view)?`<button class="tbi mob" data-act="daysheet" title="Choose a day or view" aria-label="Choose a day or view">${ic("chevd")}</button>`:""}${calSeg()}<button class="tbfind dsk" data-act="find" title="Search everything (⌘K)" aria-label="Search everything">${ic("search")}<span>Search</span><kbd>⌘K</kbd></button><button class="tbi${edFull()?" dsk":""}" data-act="ask" title="Ask the assistant" aria-label="Ask the assistant">${ic("ask")}</button><button class="tbi" data-act="mmore" title="More" aria-label="More" aria-haspopup="menu">${ic("more")}</button>${edFull()?`<span class="edstat mute dsm" aria-live="polite"></span><button data-act="edcancel" title="Put back what was there when you opened Edit">Cancel</button><button class="pri" data-act="eddone">Save</button>`:`<button class="pri${/^\+ New( task| note| event)?$/.test(newSpec().label)?" gen":""}" data-act="newitem">${newSpec().label}</button>`}<div id="mmenu" class="menu" role="menu">`
     +mi("kimgtog","Show key images",!S.kimgOff)
     +mi("detmode","Show details in every row",S.detailMode!=="none")
     +mi("swipes","Swipe Actions on Rows",swipesOn(),' class="mob"')
@@ -7240,7 +7346,7 @@ document.addEventListener("click",async e=>{
     case"capacc":acceptCapture(el.closest("[data-cap]").dataset.cap);break;
     case"addin":S.addIn=S.addIn===el.dataset.k?null:el.dataset.k;paintContent();break;
     case"newitem":newSpec().go();break;
-    case"ask":openAsk();break;
+    case"ask":openAsk();break;case"find":openFind();break;
     case"askundo":{const A=window.tabulaAssistant;if(!A)break;const l=await A.undo(window.tabulaBridge);toast(l?"Undone: "+l:"Nothing to undo.");el.remove();break}
     case"asstset":openAsstSettings();break;
     case"trashrestore":{if(!S.trash)break;try{const d=await S.trash.restore(el.dataset.c,el.dataset.id);if(d&&Array.isArray(S[el.dataset.c])){upsertLocal(el.dataset.c,{id:el.dataset.id,...d});if(el.dataset.c==="items")S._m=null}toast("Restored.");paintContent()}catch(e){toast("Couldn't restore it.")}break}
@@ -7280,7 +7386,7 @@ document.addEventListener("click",async e=>{
 });
 /* ---------- modal ---------- */
 function closeDrawer(){const sd=document.getElementById("side");if(sd)sd.classList.remove("open");const sm=document.getElementById("smenu");if(sm)sm.classList.remove("open");S.smenuOpen=false}
-function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.onclick=null;b.onchange=null;b.onkeydown=null;b.classList.remove("capbox","askbox","ccbox","pkbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
+function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.onclick=null;b.onchange=null;b.onkeydown=null;b.classList.remove("capbox","askbox","ccbox","pkbox","findbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
 function closeModal(){if(!document.getElementById("modal").classList.contains("on")&&S.panel){closePanel();return}if(S.capUi&&S.capUi.rec&&S.dict){try{S.dict.stop()}catch(_){}}if(S.capDraft){const d=S.capDraft;S.capDraft=null;const t=g("cap_t");if(t)d.text=t.value;if(String(d.text||"").trim())draftSave(d)}/* the From your note card, however it is closed (Done, the scrim, Escape, a drag down), says what still waits in the Inbox (owner,
      2026-12-08: "if something that's processed goes to the inbox it should always say that") */
   const mb=document.getElementById("mbox"),wasOn=document.getElementById("modal").classList.contains("on"),ccap=wasOn&&mb&&mb.classList.contains("ccbox")&&S.capCard&&(S.caps||[]).find(k=>k.id===S.capCard.id);
@@ -9322,11 +9428,7 @@ function prefixSearch(inp,P){S.pfx=P;
 document.addEventListener("keydown",e=>{if(e.key!=="/"||e.metaKey||e.ctrlKey||e.altKey||e.isComposing)return;
   const t=e.target;if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable))return;
   if(document.querySelector("dialog[open]")||document.getElementById("modal").classList.contains("on"))return;
-  const find=()=>["sq","msq"].map(id=>document.getElementById(id)).find(n=>n&&n.offsetParent);
-  let n=find();e.preventDefault();
-  if(n){n.focus();n.select();return}
-  const burger=document.getElementById("sbx");if(burger&&burger.offsetParent)burger.click();
-  setTimeout(()=>{n=find();if(n){n.focus();n.select()}},60)});
+  e.preventDefault();openFind()});
 /* ---------- export ---------- */
 function mdAll(){
   const L=["# "+BR().name+" export","Exported "+new Date().toISOString(),""];
@@ -10156,10 +10258,11 @@ function openAsstSettings(){const m=(S.maint&&S.maint.asstMode)||"bulk";
   <p class="mute dsm">Open it with the speech-bubble button, ⌘K or Ctrl+K, by pressing Enter in Search, or by holding the + button on a phone.</p>
   <div class="row"><span class="sp"></span><button class="pri" id="as_ok">Done</button></div>`);
   g("mbox").querySelectorAll("input[name=am]").forEach(r=>r.onchange=()=>{S.maint.asstMode=r.value;saveMaint()});g("as_ok").onclick=closeModal}
-/* ⌘K or Ctrl+K opens Ask anywhere; Enter in a search box asks the question */
+/* ⌘K or Ctrl+K opens Search anywhere (Ask is one row away, or ⌘↵ there); again closes it. The sidebar's and the More panel's search
+   boxes open the same panel, carrying what was typed. */
 document.addEventListener("keydown",e=>{
-  if((e.metaKey||e.ctrlKey)&&!e.altKey&&e.key.toLowerCase()==="k"){e.preventDefault();openAsk();return}
-  const t=e.target;if(e.key==="Enter"&&!e.isComposing&&t&&(t.id==="sq"||t.id==="msq")&&t.value.trim()){e.preventDefault();const q=t.value.trim();openAsk(q)}});
+  if((e.metaKey||e.ctrlKey)&&!e.altKey&&e.key.toLowerCase()==="k"){e.preventDefault();if(S.find&&g("fd_q")){closeModal();S.find=null;return}openFind();return}});
+document.addEventListener("focusin",e=>{const t=e.target;if(!t||(t.id!=="sq"&&t.id!=="msq"))return;const v=t.value;t.value="";t.blur();if(t.id==="msq")morePopClose();openFind(v)});
 /* hold the + in the tab bar to talk to the assistant; a tap still opens Capture */
 (function(){let tm=null;
   document.addEventListener("pointerdown",e=>{const b=e.target.closest&&e.target.closest("#bnav .capb");if(!b)return;clearTimeout(tm);S.capHeld=false;tm=setTimeout(()=>{S.capHeld=true;if(navigator.vibrate)navigator.vibrate(10);openAsk(undefined,true)},500)});
@@ -10295,12 +10398,12 @@ const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_)
     document.querySelectorAll("#content .it.prow.qopen").forEach(x=>{if(x!==row)x.classList.remove("qopen")});row.classList.toggle("qopen",S.pOpen===row.dataset.pid)});
 })();
 function paintBnav(){
-  /* Phone tab bar (docs/DESIGN.md): Today, Tasks, New, Inbox, More. */
+  /* Phone tab bar (docs/DESIGN.md): Today, Tasks, New, Inbox, More, and Search as its own round button at the end (as in iOS 26). */
   const n=document.getElementById("bnav");if(!n)return;
   const pend=(S.props||[]).filter(p=>p.status==="pending").length;
   const v=S.view;
   const tabs=[["day:"+today(),"today","Today",["daily","month","year"].includes(v)],["list:tasks","tasks","Tasks",v==="list"&&S.arg==="tasks"],["cap","plus","New",false],["review","inbox","Inbox",v==="review",pend]];
-  n.innerHTML=tabs.map(([h,i,l,a,c])=>h==="cap"?`<a href="#" class="capb" data-act="capture"><span class="i">${ic(i)}</span>${l}</a>`:`<a href="#${h}" class="${a?"on":""}"><span class="i">${ic(i)}</span>${c?`<span class="n">${c>99?"99+":c}</span>`:""}${l}</a>`).join("")+`<a href="#more" class="${v==="more"?"on":""}"><span class="i">${ic("menu")}</span>More</a>`;
+  n.innerHTML=tabs.map(([h,i,l,a,c])=>h==="cap"?`<a href="#" class="capb" data-act="capture"><span class="i">${ic(i)}</span>${l}</a>`:`<a href="#${h}" class="${a?"on":""}"><span class="i">${ic(i)}</span>${c?`<span class="n">${c>99?"99+":c}</span>`:""}${l}</a>`).join("")+`<a href="#more" class="${v==="more"?"on":""}"><span class="i">${ic("menu")}</span>More</a><a href="#" class="srchb" data-act="find" aria-label="Search" title="Search"><span class="i">${ic("search")}</span></a>`;
   morePopPaint();
 }
 /* The tab bar's More: a panel that grows out of the More tab, its corner pinned above the tab (owner, 2026-12-12: the page that opened

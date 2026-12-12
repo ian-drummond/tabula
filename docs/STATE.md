@@ -2,6 +2,17 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-12.
 
 ## Where we are
+- **Built 2026-12-12, newest (owner: "this needs a really good search… a persistent search button on Mobile… fairly prominent on the
+  desktop… instantly filter things as I type… beautiful, not clicky and chunky… understand what I'm typing… start typing Hackett and
+  find it, or Ryan… or ask the AI: find me all my notes or anything about my Hackett work"):** Search everywhere (`src/find.ts`,
+  `window.tabulaFind`, 22 tests; `openFind` in `app.js`). Opened by a round Search button at the end of the phone tab bar, a Search
+  field with ⌘K in the desktop toolbar, the sidebar box, ⌘K/Ctrl+K and `/`. Results update on every keystroke over tasks, events,
+  notes, documents, people, organizations, tags, places and pages, ranked, with why each was found (a linked person, a tag, an
+  organization of a linked person, a snippet). Understands kind words, time words, open/done, filler, typos, quotes and `@ # >`.
+  Search with AI (a row; runs by itself for a sentence or question after a pause) asks the quick model to turn the words into a
+  search (words and synonyms, people, tags, orgs, kinds, span), checked by `cleanAi`, shown as chips with Plain Search. ⌘K now opens
+  Search instead of Ask; Ask is a row there (⌘↵). Checked in demo mode on an emulated iPhone 13 and at 1280 wide, with the AI answer
+  stubbed. Not checked: the real model's answers on his data, real iOS Safari (keyboard on open).
 - **Changed 2026-12-12, newest (owner, with a phone screenshot of a Day note: the ✨ "kind of floats weirdly around the screen as I
   scroll… where would it make more sense on Mobile… a persistent icon above the box? … below it"; and the top option "just… add[ed] a
   couple of paragraph breaks, but it kept the bad grammar… the verbal pauses… what I'd really like is… a very light edit… and to ask
