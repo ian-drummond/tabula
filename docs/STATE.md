@@ -2,6 +2,17 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-12.
 
 ## Where we are
+- **Changed 2026-12-12, newest (owner, with screenshots of "@[Mark Dirksen](person:…)" and "@[Jennifer Drummond](person:p-jen)"
+  showing raw while editing: "gross name that got filled in… highlighting anything should show an icon… that it can be tagged…
+  in addition to typing @… an icon/subtle emoji for different types of references, e.g. people or tasks or other notes"):** an
+  item's text box (full page body and the task side panel's notes) shows written links as plain words (`mnPlain`); the @ and #
+  pickers insert plain names and tag the item; old markup becomes plain words when that text is next saved (what it pointed at
+  stays only if the item is tagged with it). Links in text carry their kind's icon (`refIc`: person, task, note, document, event,
+  place, collection, tag), before the words when reading and as a small badge on the tint while typing. Selecting words shows a
+  **Tag** button (inside `.ta-hlw`) that opens the @ picker with the words filled in; the picker now lists places, and places and
+  #tags link in text too. A capital word before a first name no longer blocks its link ("Then Sam came": only a surname after it
+  counts). Checked in demo mode at 1280 wide and on an emulated iPhone 13 (plain text, select → Tag → pick → tagged and tinted,
+  links still come back after a click out). Not checked: real iOS Safari (its own selection menu beside the Tag button).
 - **Changed 2026-12-12, newest (owner: "when I'm in edit mode, names or other things don't seem to be tagged. Shouldn't they be?
   Otherwise how can I tell if they are tagged correctly?"):** while typing in a task, event, note or document's text, the words that
   link in its read view (tagged people's names, linked events and collections, @-links) keep a soft accent tint. A copy of the text

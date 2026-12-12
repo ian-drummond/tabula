@@ -373,8 +373,10 @@ table.mt td a{font-weight:500}
 .sub.now{color:var(--acc);font-weight:700}.sub.now::after{content:' · today';font-weight:400}
 a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-bottom:1px dotted var(--mute)}
 .tl[data-go]:hover{color:var(--acc);border-bottom-color:var(--acc)}
-.tl[data-go]::before{font-size:var(--t-micro);color:var(--mute);margin-right:2px;vertical-align:1px}
-.tl[data-go^="person"]::before{content:"@"}.tl[data-go^="event"]::before{content:"◦"}.tl[data-go^="coll"]::before{content:"#"}.tl[data-go^="item"]::before{content:"↗"}
+/* what a link in text points at: a quiet icon before the words (refIc in app.js), the sidebar's icon for its kind */
+.tl .tli{display:inline-flex;margin-right:2px;color:var(--ink3);vertical-align:-1px}
+.tl .tli .ic{width:.8em;height:.8em}
+.tl[data-go]:hover .tli{color:var(--acc)}
 .dsm{font-size:var(--t-foot);font-weight:400}
 .flowrow{display:flex;align-items:flex-start;gap:4px;border-radius:6px}.flowrow .fr{flex:1;min-width:0}.flowrow .grip{cursor:grab;color:var(--mute);padding:6px 2px;user-select:none;font-size:var(--t-label)}.flowrow.dragging{opacity:.4}.flowrow.over{box-shadow:0 -2px 0 var(--acc)}
 .nav a .av.sm,.av.sm{width:18px;height:18px;font-size:var(--t-micro);line-height:18px}
@@ -1178,8 +1180,15 @@ body.gate #content{max-width:none}
 .ta-hl{position:absolute;pointer-events:none;box-sizing:border-box;margin:0;white-space:pre-wrap;overflow-wrap:break-word;overflow:hidden;color:transparent;visibility:hidden}
 .ta-hl.on{visibility:visible}
 .ta-hlw:has(>textarea[hidden]) .ta-hl{display:none}
-.ta-hl mark{color:transparent;background:var(--accent-bg);border-radius:3px;box-shadow:0 0 0 1px var(--accent-bg)}
+.ta-hl mark{position:relative;color:transparent;background:var(--accent-bg);border-radius:3px;box-shadow:0 0 0 1px var(--accent-bg)}
+/* while typing the icon can't take room in the line, so it sits on the tint's top-left corner */
+.ta-hl .tli{position:absolute;left:-6px;top:-7px;display:flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:50%;background:var(--surface);color:var(--accent);box-shadow:0 0 0 1px var(--accent-bg)}
+.ta-hl .tli .ic{width:9px;height:9px}
 .nedit .ta-hlw>textarea,.doc .nedit .ta-hlw>textarea{position:relative;background:transparent}
+/* the Tag button by selected words (app.js "Select words in an item's text"): sits in the box's holder and scrolls with it */
+.seltag{position:absolute;z-index:var(--z-float);display:inline-flex;align-items:center;gap:var(--s1);padding:3px 10px 3px 8px;border:0;border-radius:var(--r3);background:var(--surface);color:var(--accent);font-size:var(--t-label);font-weight:500;box-shadow:var(--sh2);cursor:pointer;white-space:nowrap}
+.seltag .ic{width:14px;height:14px}
+.seltag:hover{background:var(--accent-bg)}
 .doc .khero{width:100%;margin:0 0 18px}
 .doc .khero img{width:100%;max-height:340px}
 .doc-imgs{margin-top:24px}
@@ -1668,7 +1677,6 @@ body.insp-on .daysecs>.sec{grid-column:1/-1!important}body.insp-on .blkrs{displa
 .pbx{display:flex;align-items:center;gap:var(--s2);margin-left:auto;flex-wrap:wrap}
 .pbar .seg button{display:inline-grid;place-items:center;min-width:30px}.pbar .seg .ic{width:13px;height:13px}
 .mdwrap textarea{min-height:120px}
-.mn::before{content:"@";color:var(--ink3);margin-right:1px}
 .mncard{position:fixed;z-index:var(--z-card);width:min(300px,calc(100vw - 24px));background:var(--surface);border-radius:var(--r3);box-shadow:var(--sh2);padding:var(--s3);font-size:var(--t-small);display:flex;flex-direction:column;gap:var(--s1)}
 .mncard b{font-size:var(--t-body)}.mncard .mna{display:flex;align-items:center;gap:var(--s1);margin-top:var(--s1);border-top:1px solid var(--sep);padding-top:var(--s2)}
 .atmenu{position:fixed;z-index:var(--z-card);width:min(340px,calc(100vw - 24px));max-height:300px;overflow:auto;background:var(--surface);border-radius:var(--r3);box-shadow:var(--sh2);padding:var(--s1)}

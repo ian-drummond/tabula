@@ -629,6 +629,13 @@ formatted text." So **anything a person can edit is shown first as formatted tex
   are tagged correctly?"): in an item's long text box, the words that are links in its read view (names of the people tagged on it,
   linked events and collections, written @-links) keep a soft accent tint (`--accent-bg`) behind them while you type. A name typed
   just now is untinted until you click out and it is tagged. Not a control: the read view is where a name is tapped.
+- **What a reference points at** (owner, 2026-12-12: "an icon/subtle emoji for different types of references, e.g. people or tasks
+  or other notes"): a link in text carries the sidebar's icon for its kind (person, task, note, document, event, place, collection,
+  tag) in `--ink3` before the words; while typing it sits as a small badge on the tint's top-left corner. Never emoji. The text box
+  shows plain words, never link markup ("@[Name](person:…)"): picking from @ or # inserts the name and tags the item.
+- **Tag from a selection** (owner: "highlighting anything should show an icon… that it can be tagged"): selecting a few words in an
+  item's text shows a small **Tag** button by them (above on a desktop, below on a phone, inside the box so it scrolls with it). It
+  opens the @ picker with the words filled in; picking tags the item, and the words become the name only if they wouldn't link to it.
 - **Click into it to edit** (owner, 2026-12-12: "I'd like to just be able to start editing anything by clicking into it. I don't
   like having to click 'edit'"): there are no Edit buttons or pencils on item and person pages. A click (or tap) on the plain text of
   a section of an item's details (a row's label or value, the notes, the space around them) swaps just that section into its fields,
