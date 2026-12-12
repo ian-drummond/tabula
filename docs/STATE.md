@@ -2,6 +2,11 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-12.
 
 ## Where we are
+- **Changed 2026-12-12, newest (owner: hover message on redacted parts, confirm before showing, auto-hide after a few minutes or on
+  leaving the page, an info icon, a tag on the item):** each hidden passage starts with a struck-through eye and its hover says it
+  may be sensitive; clicking a passage, the whole-text block, Show All and Edit, or Edit asks first; what is shown hides again after
+  3 minutes (later while typing in the page) or on navigation. A Sensitive tag shows in rows (replacing the lock), cards, the page's
+  tokens and Details › Tags. Checked in demo mode at 1100 wide. Not checked: the 3-minute hide end to end, real iOS Safari.
 - **Changed 2026-12-12, newest (owner, with a screenshot of his Anchor breakfast event: "'sensitive note' isn't helpful. I'd like to
   always title the note descriptively and simply put the icon next to it, then when showing the note, scrub out just the part that's
   considered sensitive and require a click to view, more like redacting a document. Unless the entire note is about something

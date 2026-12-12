@@ -893,7 +893,7 @@ function expHtml(it,o){
       +(k==="task"&&RMD()&&RMD().validRemind(it.remindAt)?vrow("Reminder",`${ic("bell")} ${esc(RMD().remindLabel(it.remindAt))}${it.remindAt<Date.now()?` <span class="mute dsm">Sent</span>`:""}`):"");
     /* Details */
     const stT=st==="done"?"Done"+(it.doneAt?` <span class="mute dsm">${esc(fmtDT(it.doneAt))}</span>`:""):st==="dropped"?"Dropped":esc(({next:"Next action",waiting:"Waiting for",someday:"Someday"})[listOf(it)]||"Open");
-    const tagR=`<span class="ch" data-act="tgsph" data-id="${id}" role="button" tabindex="0" title="Change the sphere"><i class="dot" style="background:${tintFor("sphere:"+sphereOfIt(it))}"></i>${esc(sphName(sphereOfIt(it)))}</span>${collsOfIt(it).map(c=>rch("coll:"+esc(c),cname(c))).join("")}${(()=>{const c=tagCat();return TG.tagsOf(it,c).filter(x=>{const t=c.byId.get(x);return t&&!t.legacy}).map(x=>rch("tag:"+esc(x),TG.pathOf(x,c,false))).join("")})()}<button type="button" class="lnk xtagadd" data-act="tgadd" data-id="${id}">+ Tag</button>`;
+    const tagR=`${sxTag(it)}<span class="ch" data-act="tgsph" data-id="${id}" role="button" tabindex="0" title="Change the sphere"><i class="dot" style="background:${tintFor("sphere:"+sphereOfIt(it))}"></i>${esc(sphName(sphereOfIt(it)))}</span>${collsOfIt(it).map(c=>rch("coll:"+esc(c),cname(c))).join("")}${(()=>{const c=tagCat();return TG.tagsOf(it,c).filter(x=>{const t=c.byId.get(x);return t&&!t.legacy}).map(x=>rch("tag:"+esc(x),TG.pathOf(x,c,false))).join("")})()}<button type="button" class="lnk xtagadd" data-act="tgadd" data-id="${id}">+ Tag</button>`;
     const wh=isEv&&whoseOf(it)==="other"?"Someone else's"+(whoPersonOf(it)?" ("+pname(whoPersonOf(it))+")":""):"";
     const detR=(k==="task"?vrow("Status",stT):"")
       +(k==="document"?vrow("Link",docChip(it)||quiet("No link yet")):"")
@@ -947,7 +947,7 @@ function expHtml(it,o){
 /* An item's details read as text; S.xedit holds, per item until the page changes, true (every field: a new untitled item) or the
    name of the one section a click opened ("title", "notes", "when", "details", "conn", "more") */
 function xEditing(it){const v=S.xedit&&S.xedit[it.id];return v!==undefined?v===true:!String(it.text||"").trim()}
-function xSecOf(it){const v=S.xedit&&S.xedit[it.id];return typeof v==="string"?v:null}
+function xSecOf(it){const v=S.xedit&&S.xedit[it.id];if((v==="notes"||v==="title")&&sxHidden(it))return null;return typeof v==="string"?v:null}
 function detailHtml(it){
   const d=(it.detail||"").trim();if(!d)return"";const mo=S.moreOpen[it.id],long=d.length>90||d.includes("\n");
   return`<div class="clamp1 ${mo?"open":""}">${mo?'<div class="mkd">'+inlineImgs(mdRender(it,d),1)+'</div>':inlineImgs(linkTerms(it,mdPlain(d).replace(/\s*\n\s*/g," · ")),0)}</div>${long?`<button class="lnk" data-act="moretxt" data-id="${esc(it.id)}">${mo?"show less ▴":"show more ▾"}</button>`:""}`;
@@ -1585,7 +1585,7 @@ function libFoot(it){const ppl=(it.people||[]).filter(p=>pLinkKind(it,p)!=="ment
   return`${ppl.length?`<span class="lppl">${ppl.map(p=>`<span data-go="person:${esc(p)}" title="${esc(pname(p))}">${avatarP(p)}</span>`).join("")}</span>`:""}${sp?`<span class="lsph"><i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>${esc(sphName(sp))}</span>`:""}${cs.map(c=>`<span class="lcol" data-go="coll:${esc(c)}">${esc(cname(c))}</span>`).join("")}`}
 /* a sensitive card keeps its title beside the lock; its preview blacks out the hidden parts, or says the whole text is hidden */
 const libMask=(it,cls,head)=>{const p=sxPlan(it),sn=p.whole?"":LB.noteSnippet({...it,detail:TS.blackOut(it.detail,p.spans)},320);
-  return`<div class="lcard ${cls} lmask" data-id="${esc(it.id)}" data-act="edit" role="button" tabindex="0">${head}<b class="lct">${ic("lock")} ${esc(safeTitle(it))}</b>${sn?`<p class="lcs">${esc(sn)}</p>`:p.whole?`<p class="lcs mute">Text hidden as sensitive</p>`:""}</div>`};
+  return`<div class="lcard ${cls} lmask" data-id="${esc(it.id)}" data-act="edit" role="button" tabindex="0">${head}<b class="lct">${ic("lock")} ${esc(safeTitle(it))}</b>${sn?`<p class="lcs">${esc(sn)}</p>`:p.whole?`<p class="lcs mute">Text hidden because it may be sensitive</p>`:""}<div class="lcf">${sxTag(it)}</div></div>`};
 function noteCard(it){const when=it.date?(isFuzzy(it)?dateLabel(it):shortDate(it.date)):"";
   const head=`<div class="lch">${kindTileOf(it,"sm")}<span class="lcd">${esc(when)}</span>${isSrc(it)&&!it.dayNote?`<span class="lcx">${esc(srcKindLabel(it))}</span>`:""}</div>`;
   if(it.sensitive)return libMask(it,"ncard",head);const sn=LB.noteSnippet(it,320),foot=libFoot(it);
@@ -4195,14 +4195,29 @@ const sensTip=it=>esc((it.sensWhy?"Marked sensitive: "+it.sensWhy.replace(/\.$/,
    he chose Whole Text or nothing can be told apart. S.reveal[id] shows everything and lets him edit. */
 const sxPlan=it=>TS.redactPlan(it,S.maint&&S.maint.sensLearn);
 const sxHidden=it=>!!(it&&it.sensitive&&!S.reveal[it.id]);
-const sxSpan=n=>`<span class="redact" data-act="unredact" data-r="${n}" role="button" tabindex="0" title="Hidden as sensitive. Click to show">`;
-const sxWhole=it=>`<button type="button" class="redact-all" data-act="reveal" data-id="${esc(it.id)}" title="Show the text"><i class="rbar"></i><i class="rbar"></i><i class="rbar short"></i><span class="redact-l">${ic("lock")}Text hidden as sensitive. Click to show.</span></button>`;
+/* owner, 2026-12-12: "hovering over redacted stuff should show a message that it's hidden because it's potentially sensitive. Require
+   confirmation when clicking to reveal and auto-hide after a few minutes or navigating off the page. When hidden, include a sensitive
+   info icon." Hover says why; a click asks first; what was shown hides again after SX_HIDE_MS or on leaving the page (S.reveal is
+   cleared on navigation, shown passages live only in the page). */
+const SX_WHY="Hidden because it may be sensitive. Click to show.",SX_HIDE_MS=3*60e3;
+const sxSpan=n=>`<span class="redact" data-act="unredact" data-r="${n}" role="button" tabindex="0" title="${SX_WHY}">`;
+const sxLead=n=>`<span class="redact-ic" data-act="unredact" data-r="${n}" title="${SX_WHY}" aria-label="Hidden: may be sensitive">${ic("eyeOff")}</span>`;
+const sxWhole=it=>`<button type="button" class="redact-all" data-act="reveal" data-id="${esc(it.id)}" title="${SX_WHY}"><i class="rbar"></i><i class="rbar"></i><i class="rbar short"></i><span class="redact-l">${ic("eyeOff")}Text hidden because it may be sensitive. Click to show.</span></button>`;
+const sxAsk=what=>ask(`Show ${what}? It was hidden because it may be sensitive. It hides again in ${Math.round(SX_HIDE_MS/60e3)} minutes or when you leave the page.`,"Show");
+/* hide again later: if he is typing in the page then, wait a minute more so nothing he writes is lost */
+function sxRehide(fn){const t=setTimeout(function again(){const a=document.activeElement;if(a&&a.closest&&a.closest("#content,#insp")&&/^(TEXTAREA|INPUT)$/.test(a.tagName)){S._sxT.push(setTimeout(again,60e3));return}fn()},SX_HIDE_MS);(S._sxT=S._sxT||[]).push(t)}
+async function sxReveal(id){const it=itemById(id);if(!it)return;if(it.sensitive&&!S.reveal[id]&&!await sxAsk("the hidden text"))return;
+  S.reveal[id]=true;S.expanded[id]=true;paintContent();paintInsp(true);const h=location.hash;
+  sxRehide(()=>{if(!S.reveal[id]||location.hash!==h)return;delete S.reveal[id];delete S.expanded[id];paintContent();paintInsp(true)})}
 /* the text as formatted, with the hidden parts redacted; null when nothing needs hiding */
 function sxRead(it){if(!sxHidden(it)||!String(it.detail||"").trim())return null;const p=sxPlan(it);if(p.whole)return sxWhole(it);
-  return inlineImgs(TS.wrapMarked(mdRender(it,TS.markSpans(it.detail,p.spans)),sxSpan),1)}
+  return inlineImgs(TS.wrapMarked(mdRender(it,TS.markSpans(it.detail,p.spans)),sxSpan,"</span>",sxLead),1)}
 function sxPageBody(it){const p=sxPlan(it),r=sxRead(it)||"",ni=imgsOf(it.id).length;
   return(p.whole?r:r?`<div class="sxbody mkd">${r}</div>`:"")+`<p class="mute dsm sxnote">${ic("lock","lk")} ${p.whole?"":r?"Sensitive parts are hidden. Click one to show it.":"The title is hidden."}${ni?(p.whole?"":" ")+ni+" image"+(ni===1?"":"s")+" hidden.":""} <button type="button" class="lnk" data-act="reveal" data-id="${esc(it.id)}">Show All and Edit</button></p>`}
-function sxUnredact(el){const box=el.closest(".mkd,.xnote")||document;box.querySelectorAll(`.redact[data-r="${CSS.escape(el.dataset.r||"")}"]`).forEach(s=>{s.classList.add("shown");s.removeAttribute("role");s.removeAttribute("tabindex");s.removeAttribute("title");s.removeAttribute("data-act")})}
+async function sxUnredact(el){const box=el.closest(".mkd,.xnote")||document,r=CSS.escape(el.dataset.r||""),sel=`.redact[data-r="${r}"],.redact-ic[data-r="${r}"]`;
+  if(!await sxAsk("this part"))return;
+  box.querySelectorAll(sel).forEach(s=>{s.classList.add("shown");s.removeAttribute("role");s.removeAttribute("tabindex");s.removeAttribute("data-act")});
+  sxRehide(()=>{if(!box.isConnected)return;box.querySelectorAll(sel).forEach(s=>{s.classList.remove("shown");s.setAttribute("role","button");s.setAttribute("tabindex","0");s.dataset.act="unredact"})})}
 /* Choose Parts…: every sentence of the text with a tick for the ones to hide; none ticked keeps the whole text hidden */
 function sxPick(it){const d=String(it.detail||""),all=TS.sentences(d),p=sxPlan(it),inP=s=>p.whole||p.spans.some(x=>s.start<x.end&&x.start<s.end);
   if(!all.length){toast("There is no text to hide yet.");return}
@@ -4220,7 +4235,9 @@ async function setSensScope(it,parts,whole){const was={p:it.sensParts,w:it.sensW
 /* the Sensitive line in Details: what is hidden, why, and the choices */
 function sxDetail(it){const p=sxPlan(it),id=esc(it.id),has=!!String(it.detail||"").trim(),n=p.spans.length;
   return`<span class="mute dsm">${!has?"Nothing to hide yet.":p.whole?"The whole text is hidden.":n+" part"+(n===1?"":"s")+" hidden."}${it.sensWhy?" "+esc("Why: "+it.sensWhy):""}</span>${has&&(it.sensWhole||!p.whole)?` <button type="button" class="lnk" data-act="sxscope" data-id="${id}">${it.sensWhole?"Hide Only Sensitive Parts":"Hide Whole Text"}</button>`:""}${has?` <button type="button" class="lnk" data-act="sxpick" data-id="${id}">Choose Parts…</button>`:""}${S.reveal[it.id]?` <button type="button" data-act="unreveal" data-id="${id}" class="lnk">Hide Again</button>`:""}`}
-function maskRow(it,lead,ac){return`<div class="it" data-id="${esc(it.id)}">${lead}<div class="mid"><div class="ttl"><span class="sens" title="${sensTip(it)}">${ic("lock")}</span><span data-act="edit">${esc(safeTitle(it))}</span> <span class="mute dsm">${esc(shortDate(it.date))}</span></div></div>${ac}</div>`}
+function maskRow(it,lead,ac){return`<div class="it" data-id="${esc(it.id)}">${lead}<div class="mid"><div class="ttl"><span data-act="edit">${esc(safeTitle(it))}</span> ${sxTag(it)} <span class="mute dsm">${esc(shortDate(it.date))}</span></div></div>${ac}</div>`}
+/* the item-level mark that it holds sensitive content, drawn like a tag (owner: "add a tag to the overall note or event") */
+const sxTag=it=>it&&it.sensitive?`<span class="sxtag" title="${sensTip(it)}">${ic("lock")}Sensitive</span>`:"";
 /* mark or unmark one item, with Undo; `why` is the owner's reason or the Review rationale */
 async function setSensitive(it,on,why){const was={s:it.sensitive,set:it.sensSet,w:it.sensWhy};
   it.sensitive=!!on;it.sensSet=true;if(on){it.sensWhy=why||it.sensWhy||"";if(!it.sensWhy)delete it.sensWhy;delete S.reveal[it.id]}else delete it.sensWhy;
@@ -6741,7 +6758,7 @@ function bgRender(){
 function route(){
   /* a Day note being written saves what's typed before the page changes (dnStore reads the fields before its first await) */
   if(S.dnEdit&&document.getElementById("dn_body")){clearTimeout(dnT);const p=dnStore(S.dnEdit);dnQ=dnQ.then(()=>p)}
-  S.reveal={};S.sel=null;S.panel=null;S.tsel=null;S.psel=null;S.xedit={};S.imgEdit={};S.items.forEach(i=>{if(i.sensitive)delete S.expanded[i.id]});
+  (S._sxT||[]).forEach(clearTimeout);S._sxT=[];S.reveal={};S.sel=null;S.panel=null;S.tsel=null;S.psel=null;S.xedit={};S.imgEdit={};S.items.forEach(i=>{if(i.sensitive)delete S.expanded[i.id]});
   {const hh=location.hash||"";if(!S.ptabs.some(t=>t.h===hh))S.mainHash=hh||"#day:"+today()}
   const h=location.hash.slice(1);const i=h.indexOf(":");const v=i<0?h:h.slice(0,i),a=i<0?"":h.slice(i+1);
   S.arg=a;
@@ -7147,7 +7164,7 @@ document.addEventListener("click",async e=>{
     case"xedit":{const x0=itemById(el.dataset.id||id);if(!x0)break;const sc=el.dataset.sec;
       /* a click on the title opens just the title (xceOpen); opening a section never shows redacted text */
       if(sc){xceOpen(x0.id,sc,"");break}
-      const on=!xEditing(x0),f=el.dataset.focus;if(on&&x0.sensitive)S.reveal[x0.id]=true;
+      const on=!xEditing(x0),f=el.dataset.focus;if(on&&sxHidden(x0)){if(!await sxAsk("the hidden text to edit it"))break;S.reveal[x0.id]=true;const h0=location.hash;sxRehide(()=>{if(location.hash===h0&&S.reveal[x0.id]){delete S.reveal[x0.id];S.xedit[x0.id]=false;paintContent();paintInsp(true)}})}
       /* let a field being typed in save first (Safari leaves focus in it when a button is clicked) */
       const a0=document.activeElement;if(a0&&a0.blur&&a0!==document.body)a0.blur();
       S.xedit=S.xedit||{};S.xedit[x0.id]=on;paintContent();paintInsp(true);
@@ -7220,7 +7237,7 @@ document.addEventListener("click",async e=>{
     case"ppick":photoPick(el.dataset.id);break;
     case"imgprofile":{const m=S.imgs.find(x=>x.id===el.dataset.iid),p=S.people.find(x=>x.id===el.dataset.eid);if(m&&p){p.photoImg=m.id;if(!m.people.includes(p.id)){m.people.push(p.id);upsertLocal("imgs",m);await save("imgs",m)}upsertLocal("people",p);await save("people",p);toast(p.name+": profile photo set");paintContent()}break}
     case"imgrm":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m&&await ask("Remove this image? It will be deleted for good.","Remove")){S.imgs=S.imgs.filter(x=>x.id!==m.id);S.people.filter(p=>p.photoImg===m.id).forEach(p=>{delete p.photoImg;save("people",p)});await del("imgs",m.id);try{S.assets&&S.assets.delete&&S.assets.delete(m.aid)}catch(x){}paintContent()}break}
-    case"reveal":{const rid=el.dataset.id||id;if(rid){S.reveal[rid]=true;S.expanded[rid]=true;paintContent();paintInsp(true)}break}
+    case"reveal":{const rid=el.dataset.id||id;if(rid)await sxReveal(rid);break}
     case"unredact":sxUnredact(el);break;
     case"sxscope":{const m=itemById(el.dataset.id);if(m)await setSensScope(m,null,!m.sensWhole);break}
     case"sxpick":{const m=itemById(el.dataset.id);if(m)sxPick(m);break}

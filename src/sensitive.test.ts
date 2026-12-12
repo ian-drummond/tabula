@@ -115,6 +115,9 @@ describe("redaction", () => {
     const html = `<p>Ok ${R_OPEN}a <b>bold</b> bit${R_CLOSE} end</p><a title="${R_OPEN}x">y</a>`;
     const w = wrapMarked(html, (n) => `<span data-r="${n}">`);
     expect(w).toBe(`<p>Ok <span data-r="0">a </span><b><span data-r="0">bold</span></b><span data-r="0"> bit</span> end</p><a title="x">y</a>`);
+    expect(wrapMarked(html, (n) => `<span data-r="${n}">`, "</span>", (n) => `[${n}]`)).toBe(
+      `<p>Ok [0]<span data-r="0">a </span><b><span data-r="0">bold</span></b><span data-r="0"> bit</span> end</p><a title="x">y</a>`,
+    );
     const two = markSpans("a\nb", [{ start: 0, end: 3 }]);
     expect(two).toBe(`${R_OPEN}a${R_CLOSE}\n${R_OPEN}b${R_CLOSE}`);
   });

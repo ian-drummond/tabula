@@ -276,7 +276,10 @@ i.av{width:16px;height:16px;border-radius:50%;overflow:hidden;color:var(--on-col
 .ttl .sens+span{margin-left:4px}
 /* redaction: a sensitive passage is blurred on a quiet fill until clicked (docs/DESIGN.md › Sensitive) */
 .redact{filter:blur(5px);background:var(--fill);border-radius:var(--r1);cursor:pointer;user-select:none;-webkit-user-select:none;transition:filter .15s}
-a:has(>.redact:not(.shown)){filter:blur(5px);text-decoration:none;border-color:transparent}a:has(>.redact:not(.shown))>.redact{filter:none}
+a:has(>.redact:not(.shown)){text-decoration:none;border-color:transparent}a:has(>.redact:not(.shown))::before{content:none}
+.redact-ic{display:inline-flex;vertical-align:-2px;margin-right:3px;color:var(--mute);cursor:pointer}.redact-ic .ic{width:14px;height:14px}.redact-ic.shown{display:none}
+.sxtag{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:var(--r4);background:var(--fill);color:var(--ink2);font-size:var(--t-foot);font-weight:500;white-space:nowrap;vertical-align:1px}.sxtag .ic{width:11px;height:11px}
+.doc .toks .sens-tok{background:var(--fill);color:var(--ink2);border-radius:var(--r4)}
 .redact.shown{filter:none;background:transparent;cursor:auto;user-select:auto;-webkit-user-select:auto}
 .redact-all{display:block;width:100%;text-align:left;background:var(--fill2);border:0;border-radius:var(--r2);padding:var(--s3);cursor:pointer;color:var(--ink2);font:inherit}
 .redact-all .rbar{display:block;height:10px;margin:0 0 var(--s2);border-radius:var(--r1);background:var(--fill);filter:blur(1px)}
