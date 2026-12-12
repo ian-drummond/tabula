@@ -1189,6 +1189,14 @@ body.gate #content{max-width:none}
 .seltag{position:absolute;z-index:var(--z-float);display:inline-flex;align-items:center;gap:var(--s1);padding:3px 10px 3px 8px;border:0;border-radius:var(--r3);background:var(--surface);color:var(--accent);font-size:var(--t-label);font-weight:500;box-shadow:var(--sh2);cursor:pointer;white-space:nowrap}
 .seltag .ic{width:14px;height:14px}
 .seltag:hover{background:var(--accent-bg)}
+/* the bar under a linked name while typing: where it links, Change, Open, Unlink (app.js "Tap a tinted name") */
+.lnkpop{position:absolute;z-index:var(--z-float);display:flex;align-items:center;gap:2px;padding:3px 4px 3px 10px;border-radius:var(--r3);background:var(--surface);box-shadow:var(--sh2);font-size:var(--t-label);white-space:nowrap;max-width:100%}
+.lnkpop .lp-to{display:inline-flex;align-items:center;gap:var(--s1);margin-right:var(--s1);overflow:hidden;text-overflow:ellipsis}
+.lnkpop .lp-to .tli{display:inline-flex;color:var(--ink3)}
+.lnkpop .lp-to .tli .ic{width:12px;height:12px}
+.lnkpop .lp-to b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.lnkpop button{border:0;background:none;box-shadow:none;color:var(--accent);font-size:var(--t-label);font-weight:500;padding:3px 8px;border-radius:var(--r1);cursor:pointer}
+.lnkpop button:hover{background:var(--accent-bg)}
 .doc .khero{width:100%;margin:0 0 18px}
 .doc .khero img{width:100%;max-height:340px}
 .doc-imgs{margin-top:24px}

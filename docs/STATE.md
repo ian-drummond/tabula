@@ -2,6 +2,15 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-12.
 
 ## Where we are
+- **Changed 2026-12-12, newest (owner: "when someone is highlighted, it's not clear how to change the link… make it easy to both see
+  and change… remove text from the link like… on Facebook… first names or even nicknames/preferred names"):** while typing in an
+  item's text, putting the cursor in a tinted word shows a bar under it (`.lnkpop`): icon, the name it links to and its kind,
+  Change (the @ picker with the words filled in), Open, Unlink. Words linked by hand are kept per item in `it.refs` (lower-cased
+  words → "kind:id", "" = not a link) and win over the name rules in `linkTerms`; Tag from a selection now keeps the words as typed
+  and records them there instead of swapping in the full name. Deleting the end of a linked name keeps the link on what's left
+  (`shortRef` in `src/names.ts`, 2 tests). Unlink doesn't untag. Checked in demo mode at 1280 wide and on an emulated iPhone 13:
+  shorten "Sam Rivera" → "Sam", bar on Priya, Change to another person, Tag "Jenny", Unlink "Sam", click out → read view links
+  match. Not checked: real iOS Safari (its own selection menu).
 - **Changed 2026-12-12, newest (owner, with screenshots of "@[Mark Dirksen](person:…)" and "@[Jennifer Drummond](person:p-jen)"
   showing raw while editing: "gross name that got filled in… highlighting anything should show an icon… that it can be tagged…
   in addition to typing @… an icon/subtle emoji for different types of references, e.g. people or tasks or other notes"):** an

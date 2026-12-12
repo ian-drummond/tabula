@@ -633,6 +633,12 @@ formatted text." So **anything a person can edit is shown first as formatted tex
   or other notes"): a link in text carries the sidebar's icon for its kind (person, task, note, document, event, place, collection,
   tag) in `--ink3` before the words; while typing it sits as a small badge on the tint's top-left corner. Never emoji. The text box
   shows plain words, never link markup ("@[Name](person:…)"): picking from @ or # inserts the name and tags the item.
+- **See and change a link while typing** (owner, 2026-12-12: "when someone is highlighted, it's not clear how to change the link…
+  make it easy to both see and change… remove text from the link like… mentioning people on Facebook"): putting the cursor in a
+  tinted word shows a small bar under it: the icon, the name it links to and its kind, then **Change** (the @ picker with the words
+  filled in), **Open** and **Unlink**. The bar never takes the keyboard, so typing goes on. Deleting the end of a linked name keeps
+  the link on what's left ("Sam Rivera" → "Sam"). Words linked by hand are this item's own (`it.refs`) and win over the name rules;
+  Unlink leaves the person tagged on the item (its chips are where a tag is removed).
 - **Tag from a selection** (owner: "highlighting anything should show an icon… that it can be tagged"): selecting a few words in an
   item's text shows a small **Tag** button by them (above on a desktop, below on a phone, inside the box so it scrolls with it). It
   opens the @ picker with the words filled in; picking tags the item, and the words become the name only if they wouldn't link to it.

@@ -106,7 +106,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   `.ta-hlw`, and the copy must keep the box's font and padding (`hlPaint` copies them on every paint).
 - Text boxes never show link markup: a box for an item's text is filled through `mnPlain`, and the @ / # pickers and the selection
   Tag button insert plain words and tag the item (`mnAssoc`, `tagFile`), so links come from the item's tags (`linkTerms`). A link's
-  kind icon comes only from `refIc`; a new kind of thing that can be linked gets its icon there and a prefix in `linkTerms`.
+  kind icon comes only from `refIc`. Words the owner linked or unlinked by hand in one item's text are `it.refs` (lower-cased words →
+  "kind:id", "" = not a link), set only through `refSet`, the link bar's Unlink and the shortening rule (`shortRef` in `src/names.ts`);
+  `linkTerms` applies them first and never second-guesses them; a new kind of thing that can be linked gets its icon there and a prefix in `linkTerms`.
 - How a list's filters, words box and rules match an item (`matches`, `advTest`, `advMatch`, `advLive`, `advOps`) lives in `src/rules.ts`
   (`window.tabulaRules`, `RU` in `app.js`), which takes `fieldVals` and `tday` from `app.js` as its context. A new field goes in `fieldVals`
   and `FIELDS`; a new condition goes in `src/rules.ts` with a test.
