@@ -2255,7 +2255,7 @@ function pageDaily(){
   /* Log | Plan: in the Sweeps row on a wide screen; a phone hides that row, so it keeps its own line, with the quiet ritual line beside it */
   if(S.range==="day")h+=logM?`<div class="dlbar">${dayLogHead(d)}<span class="sp"></span>${dayModeSeg(d)}</div>`
     :`<div class="dlbar dl-ph">${rIn}<span class="sp"></span>${dayModeSeg(d)}</div>`;
-  h+=attStrip(d,props.length)+(S.prioOpen&&S.range==="day"&&!logM?prioPanel(d):"");
+  h+=(isTd?mailFlagHtml():"")+attStrip(d,props.length)+(S.prioOpen&&S.range==="day"&&!logM?prioPanel(d):"");
   if(logM)return h+dayLogBody(d);
   if(tselOn()){S.tsel.shown=tasks.map(i=>i.id);h+=tselBar("daily")}
   const blank=S.range==="day"&&d===today()&&!S.addIn&&S.dnEdit!==d&&!dayNoteGet(d)&&!(evsAll.length+tasks.length+done.length+notes.length);
@@ -5760,7 +5760,7 @@ function pageReview(){
   let h=pbar([
     ...(tab==="New"?[]:[{l:"Show",c:quietBack("Inbox","",`data-act="itab" data-v="New"`)+`<span class="mute">${esc(tab)} · ${sets[tab].length}</span>`}]),
     {l:"Sweeps",c:`${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>`,x:S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}])+`
-`+trustPanel()+(tab==="New"?photoSortPanel():"");
+`+(tab==="New"?mailFlagHtml():"")+trustPanel()+(tab==="New"?photoSortPanel():"");
   const qline=tab==="New"?quietLine(["Snoozed","Dismissed","Confirmed","Added for you"].map(t=>[t,sets[t].length,`data-act="itab" data-v="${t}"`])):"",fin=x=>x+(tab==="New"?abReviewPanel():"")+(tab==="New"&&MR&&MR.showsIn(mrWhere(),"inbox")?`<div class="mr mr-inbox">${mrReflectHtml("inbox")}</div>`:"")+qline;
   /* the layout on a desktop (docs/DESIGN.md › Inbox layouts): List, Cards (a board, one column per source) or Review (one card at a
      time, with keys); kept on the device. A phone always lists. */
@@ -5770,7 +5770,7 @@ function pageReview(){
   if(tab==="New"&&ps.length){S.ibxStart=Math.max(S.ibxStart||0,ps.length);const done=S.ibxStart-ps.length;
     /* progress, sweep status and select all live in one header, not three stacked cards (owner, 2026-12-04) */
     const n0=ps.filter(p=>sel[p.id]).length;
-    h=`<div class="ibx-prog${lay==="review"?" ibx-revp":""}"><div class="ibx-l1">${layH}<b>Sorting the inbox</b><span class="mute">${ps.length} left</span><span class="ibx-bar"><i style="width:${Math.round(100*done/S.ibxStart)}%"></i></span>${done?`<span class="mute dsm">${done} done</span>`:""}<span class="sp"></span><span class="ibx-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>${S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}</span></div><div class="ibx-l2"><label><input type="checkbox" data-act="iall" ${n0===ps.length?"checked":""}> Select all</label><span class="mute dsm">${n0?n0+" selected":ps.length+" waiting"}</span><span class="sp"></span>${n0?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n0}</button><button data-act="ibulk" data-v="snooze">Snooze ${n0}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n0}</button>`:""}</div></div>`+trustPanel()+photoSortPanel()}
+    h=`<div class="ibx-prog${lay==="review"?" ibx-revp":""}"><div class="ibx-l1">${layH}<b>Sorting the inbox</b><span class="mute">${ps.length} left</span><span class="ibx-bar"><i style="width:${Math.round(100*done/S.ibxStart)}%"></i></span>${done?`<span class="mute dsm">${done} done</span>`:""}<span class="sp"></span><span class="ibx-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>${S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}</span></div><div class="ibx-l2"><label><input type="checkbox" data-act="iall" ${n0===ps.length?"checked":""}> Select all</label><span class="mute dsm">${n0?n0+" selected":ps.length+" waiting"}</span><span class="sp"></span>${n0?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n0}</button><button data-act="ibulk" data-v="snooze">Snooze ${n0}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n0}</button>`:""}</div></div>`+mailFlagHtml()+trustPanel()+photoSortPanel()}
   else if(tab==="New")S.ibxStart=0;
   if(!ps.length)return fin(h+`<p class="mute">${tab==="New"?"Inbox is clear. Captures the AI is sure about are added directly, with Undo; everything else waits here until you confirm it. It learns from what you confirm, change and dismiss. Dismiss remembers your no; Snooze brings it back later.":"Nothing here."}</p>`);
   const card=(p,full)=>{
@@ -8124,7 +8124,25 @@ function mailPaint(){const R=MAILRUN;if(!R)return;
   else return;
   mailWire()}
 function mailTickText(R){const got=R.n+R.auto;return(got?plural(got,"suggestion")+" so far, waiting for you.":"No suggestions yet.")+(R.skipped?" "+R.skipped+" automated skipped.":"")+(R.stopping?" Stopping after this thread…":"")}
-function mailTick(){const R=MAILRUN;if(!R||!mailOpen()||R.phase!=="reading")return;
+/* (owner, 2026-12-12: "it was taking a long time and I navigated away. There should be something in the interface both on Web and
+   Mobile that flags me that is done or to go check it… I shouldn't have to go back to that data screen… confirm that it runs even if I
+   navigate away".) Reading goes on while he moves around the app (it is not tied to the sheet or the page). A line at the top of Today
+   and the Inbox says where it is and opens it: reading N of M, a quick check ready, suggestions waiting (held ones, on every device),
+   or where it stopped when the phone closed the app (the run is kept on the device in MAILRUN_K, and Carry On picks up from there).
+   The screen is kept awake while reading where the browser allows it. */
+const MAILRUN_K="st-mailrun";
+function mailKeep(){const R=MAILRUN;try{if(R&&R.batch!=="*"&&(R.phase==="reading"||R.phase==="tune"))localStorage.setItem(MAILRUN_K,JSON.stringify({batch:R.batch,from:R.from,to:R.to,todo:R.todo,done:R.done,read:R.read,skipped:R.skipped,n:R.n,auto:R.auto,tuning:!!R.tuning,at:Date.now()}));else if(!R||R.phase==="done"||R.phase==="review")localStorage.removeItem(MAILRUN_K)}catch(e){}}
+function mailStopped(){if(MAILRUN)return null;try{const s=JSON.parse(localStorage.getItem(MAILRUN_K)||"null");return s&&s.batch&&s.from?s:null}catch(e){return null}}
+function mailFlagText(){const R=MAILRUN;
+  if(R&&R.phase==="reading")return["Reading email: "+R.done+" of "+R.todo+" threads"+(R.n+R.auto?", "+plural(R.n+R.auto,"suggestion")+" so far":"")+". It keeps going while you use the app.","View"];
+  if(R&&R.phase==="tune")return["Email review: the quick check on the first "+R.read+" threads is ready.","Open"];
+  const s=mailStopped();if(s)return["Email review stopped at "+s.done+" of "+s.todo+" threads when the app was closed.","Carry On"];
+  const h=S.props.filter(p=>p.status==="held").length;
+  if(h)return["Email review: "+plural(h,"suggestion")+" waiting for you to keep or skip.","Review"];
+  return null}
+const mailFlagHtml=()=>{const f=MS&&mailFlagText();return f?`<p class="cal-off ml-flag">${ic("mail")}<span><span class="ml-ft">${esc(f[0])}</span> <button class="lnk" data-act="mailrev">${f[1]}</button></span></p>`:""};
+function mailFlagTick(){const f=mailFlagText();document.querySelectorAll(".ml-flag .ml-ft").forEach(e=>{if(f)e.textContent=f[0]})}
+function mailTick(){const R=MAILRUN;mailKeep();mailFlagTick();if(!R||!mailOpen()||R.phase!=="reading")return;
   const d=g("ml_done"),b=g("ml_bar"),t=g("ml_got");
   if(d)d.textContent=R.done;if(b)b.value=R.todo?Math.round(100*R.done/R.todo):0;if(t)t.textContent=mailTickText(R)}
 /* the owner's answers on a list: ticked are added, unticked are dismissed with the reason (the AI learns from it), Ignore boxes set
@@ -8152,23 +8170,29 @@ async function mailStart(from,to,todo){
   MAILRUN={batch:uid("mb"),phase:"reading",from,to,todo,done:0,n:0,auto:0,read:0,skipped:0,left:0,added:0,dropped:0,ignored:0,stopping:false,tuning:todo>MS.TUNE_N+5};
   mailPaint();await mailRun({max:MAILRUN.tuning?MS.TUNE_N:0})}
 async function mailRun(o){const R=MAILRUN;if(!R)return;const base={done:R.done,read:R.read,skipped:R.skipped,n:R.n,auto:R.auto};
-  let res=null,err="";
+  let res=null,err="",wl=null;mailKeep();render();
+  try{if(navigator.wakeLock)wl=await navigator.wakeLock.request("screen")}catch(e){wl=null}
   try{res=await mailReview(R.from,R.to,{batch:R.batch,max:o.max||0,stop:()=>MAILRUN===R&&R.stopping,
     onFound:n=>{R.todo=base.done+n;mailTick()},
     tick:r=>{Object.assign(R,{done:base.done+r.done,n:base.n+r.n,auto:base.auto+r.auto,read:base.read+r.read,skipped:base.skipped+r.skipped});mailTick()}})}
   catch(x){err=x&&x.message||"Couldn't reach Gmail."}
+  try{if(wl)await wl.release()}catch(e){}
   if(MAILRUN!==R)return;
   if(res){Object.assign(R,{done:base.done+res.done,n:base.n+res.n,auto:base.auto+res.auto,read:base.read+res.read,skipped:base.skipped+res.skipped});R.left=res.left}
   else{R.err="Reading stopped: "+err+".";R.left=Math.max(0,R.todo-R.done)}
   const held=mailHeld(R).length;
   /* the first threads gave nothing to ask about: read the rest straight away */
-  if(o.max&&res&&!R.stopping&&res.left>0&&!held){R.tuning=false;mailPaint();return mailRun({})}
+  if(o.max&&res&&!R.stopping&&res.left>0&&!held){R.tuning=false;if(mailOpen())mailPaint();return mailRun({})}
   R.phase=held?(o.max&&res&&!R.stopping&&res.left>0?"tune":"review"):"done";
   if(R.phase==="review"||R.phase==="done")R.left=res?res.left:R.left;
+  mailKeep();render();
   if(mailOpen())mailPaint();
-  else{const c=mailCounts(R);
+  else{const c=mailCounts(R);if(R.phase==="done")MAILRUN=null;
     toastGo(R.phase==="tune"?"Quick check ready: "+plural(c.n,"suggestion")+" from the first "+R.read+" threads.":R.phase==="review"?"Email read: "+plural(c.n,"suggestion")+" to review.":"Email read: nothing to suggest.",R.phase==="done"?"OK":"Review",()=>{if(R.phase==="done")MAILRUN=null;else mailPaint()},20000)}}
 async function mailSheet(){if(!MS)return;if(MAILRUN){mailPaint();return}
+  /* a run the phone stopped (the app was closed): carry on from where it was, with the same batch */
+  const sv=mailStopped();
+  if(sv){await loadMailSt();MAILRUN={...sv,phase:"reading",left:0,added:0,dropped:0,ignored:0,stopping:false,tuning:!!sv.tuning&&sv.done<MS.TUNE_N};mailPaint();await mailRun({max:MAILRUN.tuning?MS.TUNE_N-sv.done:0});return}
   /* suggestions held from a run that was left before its list was answered */
   if(S.props.some(p=>p.status==="held")){await loadMailSt();MAILRUN={batch:"*",phase:"review",from:"",to:"",todo:0,done:0,n:0,auto:0,read:0,skipped:0,left:0,added:0,dropped:0,ignored:0};mailPaint();return}
   const st=await loadMailSt(),td=today(),[f0,t0]=st.ranges.length?MS.stepBack(st.ranges,td):MS.preset("week",td);

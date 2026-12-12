@@ -10,6 +10,15 @@ The one living status file. Rewrite at the end of every session that changes cod
   `#morepop`), its corner pinned above the tab, with the same rows as the More page; a row, a tap outside, another tab, Esc or More
   again closes it, and typing in its search goes to Search. `#more` is still a page. Checked on an emulated iPhone 13 in demo mode.
   Not checked: real iOS Safari.
+- **Changed 2026-12-12, newest (owner: ran Review Email on last week, it took long, he navigated away and lost track; "There should be
+  something in the interface both on Web and Mobile that flags me that is done or to go check it… I shouldn't have to go back to that
+  data screen… confirm that it runs even if I navigate away"):** a run is not tied to the sheet or the page, so it keeps reading while
+  he moves around the app. A line (`mailFlagHtml`, the `.cal-off` style with a mail icon) at the top of Today and the Inbox says
+  "Reading email: N of M…" (updated in place), "the quick check… is ready", "N suggestions waiting for you to keep or skip" (held
+  ones, so every device), or "stopped at N of M when the app was closed" with Carry On. The run is kept on the device
+  (`st-mailrun`) so Carry On resumes it with the same batch; the screen is kept awake while reading (Wake Lock, where allowed). A run
+  that finishes with the sheet closed no longer reopens it by itself. Checked in demo mode on an iPhone 13: flag while reading on
+  Today, quick check flag in the Inbox, reload mid-run → stopped line → Carry On resumes.
 - **Fixed 2026-12-12, newest (owner, during Start the Day: "one of the items simply said capture with no further detail… I wasn't
   able to tap it… make sure that everything is capable or clickable where it showed for review… pop open like a modal or an overlay…
   on Mobile… a long press pulled up the view and you can then scroll through it"):** a review row used the item's title, which only
