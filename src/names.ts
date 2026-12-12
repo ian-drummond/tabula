@@ -117,3 +117,29 @@ export function shortRef(
   }
   return null;
 }
+
+/**
+ * The shorter forms a linked name steps through when Backspace is pressed at its end (owner, 2026-12-12: "deleting a linked name…
+ * single-deletes the last name so it moves to the first name, then… to nickname, then finally deleting the whole thing"):
+ * full name → first (or preferred) name → nickname. Each form appears once.
+ */
+export function nameSteps(p: { name: unknown; preferred?: unknown; nicks?: unknown[] }): string[] {
+  const full = String(p.name || "").trim().replace(/\s+/g, " ");
+  const first = String(p.preferred || "").trim() || full.split(" ")[0];
+  const out: string[] = [];
+  for (const n of [full, first, ...(p.nicks || []).map((x) => String(x || "").trim())])
+    if (n && !out.some((o) => o.toLowerCase() === n.toLowerCase())) out.push(n);
+  return out;
+}
+
+/**
+ * What a linked name becomes on Backspace at its end: the next of its steps, or, for words that aren't one of them, the words
+ * without their last word. "" means the link goes entirely.
+ */
+export function nextName(words: string, steps: string[]): string {
+  const w = String(words || "").trim();
+  const i = steps.findIndex((s) => s.toLowerCase() === w.toLowerCase());
+  if (i >= 0) return steps[i + 1] || "";
+  const parts = w.split(/\s+/);
+  return parts.length > 1 ? parts.slice(0, -1).join(" ") : "";
+}
