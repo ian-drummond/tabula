@@ -98,6 +98,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   capture and the AI's fallbacks all go through it. Add a new phrasing there, with a test.
 - Whether a word in text is really someone's name (`nameHit`, `nameClash`, `NAMEWORDS`, `NAMESKIP`) lives in `src/names.ts`
   (`window.tabulaNames`, `NM` in `app.js`); `findPeople` in `app.js` uses it. A wrong name match is fixed there, with a test.
+  Which words in an item's text link to the people tagged on it is `tagTerms` there (`linkTerms` in `app.js` draws them).
+- An item's long text (`noteEditor`) shows formatted whenever it isn't being typed in, so its links show; it goes back to formatted
+  on a click out. Anything that works on the raw box (like the ✨ review) must stop that while it is open (the guards check
+  `.aiq-rev`, `.aiq-b.busy`, `#aiq-menu.open`).
 - How a list's filters, words box and rules match an item (`matches`, `advTest`, `advMatch`, `advLive`, `advOps`) lives in `src/rules.ts`
   (`window.tabulaRules`, `RU` in `app.js`), which takes `fieldVals` and `tday` from `app.js` as its context. A new field goes in `fieldVals`
   and `FIELDS`; a new condition goes in `src/rules.ts` with a test.
