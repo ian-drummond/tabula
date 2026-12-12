@@ -2,6 +2,14 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-12.
 
 ## Where we are
+- **Changed 2026-12-12, newest (owner, with a phone screenshot: "What does the red dot next to the event mean?… It makes it look like
+  it's something new or that needs attention… on Mobile… the more button is on the lower right but then… all the elements show up
+  left aligned I find that a little jarring"):** the dot was the event's sphere colour (Personal is pink). A phone's event row now
+  shows time, title and whose only (`.it .ttl.eg .tcol` hidden under 700 px; desktop still shows the sphere with its name, and the
+  label has a "Sphere: …" tip). The tab bar's More now opens a panel that grows out of the More tab (`morePopOpen` in `app.js`,
+  `#morepop`), its corner pinned above the tab, with the same rows as the More page; a row, a tap outside, another tab, Esc or More
+  again closes it, and typing in its search goes to Search. `#more` is still a page. Checked on an emulated iPhone 13 in demo mode.
+  Not checked: real iOS Safari.
 - **Changed 2026-12-12, newest (owner: ran Review Email on last week, it took long, he navigated away and lost track; "There should be
   something in the interface both on Web and Mobile that flags me that is done or to go check it… I shouldn't have to go back to that
   data screen… confirm that it runs even if I navigate away"):** a run is not tied to the sheet or the page, so it keeps reading while

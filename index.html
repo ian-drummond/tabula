@@ -2220,6 +2220,17 @@ button.cc-x{background:none;border:0;box-shadow:none;padding:0;margin:0;text-ali
  .morepage .gh{padding:var(--s5) var(--s4) var(--s2);margin:0;font-size:var(--t-label);font-weight:400;color:var(--ink2)}
  .morepage .gh .ghl{font-size:var(--t-label);font-weight:400;color:var(--ink2)}
  .morepage .sbhint{margin:0;padding:var(--s3) var(--s4);border-radius:var(--r3);background:var(--surface);font-size:var(--t-small)}
+ /* the tab bar's More opens as a panel that grows out of the More tab, pinned to its corner (owner, 2026-12-12: the button is lower
+    right but everything "show[s] up left aligned… I find that a little jarring"); #more is still a page for links */
+ #morescrim{position:fixed;inset:0;z-index:var(--z-sheet);background:color-mix(in srgb,var(--scrim) 60%,transparent);animation:mpFade .18s ease-out}
+ #morepop{position:fixed;right:var(--s2);width:min(330px,calc(100vw - 2 * var(--s2)));z-index:var(--z-sheet);overflow:auto;overscroll-behavior:contain;
+   background:var(--canvas);border-radius:var(--r4);box-shadow:var(--sh2);padding:var(--s2) var(--s2) var(--s3);transform-origin:calc(100% - 28px) 100%;animation:mpGrow .2s cubic-bezier(.2,.9,.3,1.1)}
+ #morepop .mobq{margin:0 0 var(--s1);width:100%}
+ #morepop .gh{padding:var(--s3) var(--s3) var(--s1)}
+ #morepop .nav>a,#morepop .nav>.navb{padding-right:var(--s3)}
+ #bnav a.mpon{color:var(--accent)}
+ @keyframes mpGrow{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+ @keyframes mpFade{from{opacity:0}}
  /* Today's chip row: ‹ › as one small capsule (the large title opens the day sheet, which has the date picker and the week
     jumps), then Review and View as capsules */
  body[data-view=daily] #content .pbar{gap:var(--s2);margin:0 0 var(--s3)}
@@ -2614,7 +2625,7 @@ label.evnotes{display:inline-flex;align-items:center;gap:6px;font-size:var(--t-s
 .ibcard .pc-why>b{display:none}
 /* ===== Phone: denser, by choosing what shows (owner, 2026-12-05: "too spaced out… be more strategic in what is shown"). Not smaller
    type or tighter tap targets: fewer lines. Needs your attention is a row of tiles (count over name; the detail line is what the tile
-   opens), an event row is one line (time, title, a sphere dot), an Inbox card's reason is one line and its quick fields run on. */
+   opens), an event row is one line (time, title, whose), an Inbox card's reason is one line and its quick fields run on. */
 @media (max-width:700px){
  .atns{grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:var(--s2)}
  .atn{flex-direction:column;align-items:flex-start;gap:2px;padding:var(--s2) var(--s3)}
@@ -2624,8 +2635,9 @@ label.evnotes{display:inline-flex;align-items:center;gap:6px;font-size:var(--t-s
  .it .ttl.eg{grid-template-columns:4.6em minmax(0,1fr) auto}
  .it .ttl.eg .bd{grid-column:3;grid-row:1;gap:var(--s2);align-items:center}
  .it .ttl.eg .tcol{overflow:visible}
- .it .ttl.eg .etb{background:none;box-shadow:none;padding:0;display:inline-block;width:10px;overflow:hidden;white-space:nowrap;vertical-align:middle;line-height:1}
- .it .ttl.eg .etb .dot{margin-right:0;width:10px;height:10px}
+ /* no sphere dot on a phone's event row (owner, 2026-12-12: the coloured dot "makes it look like it's something new or that needs
+    attention"); the title gets the room, and the event's page shows its sphere */
+ .it .ttl.eg .tcol{display:none}
  .ibcard .pc-sum{flex-wrap:wrap;column-gap:var(--s3);row-gap:0}
  .ibcard .pc-sum .sum-item{display:inline}
  /* an Inbox card's actions are one row: Confirm (check) and Dismiss (X) as a matching pair of 44 pt buttons, then … (Already Done,

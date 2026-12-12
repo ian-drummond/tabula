@@ -277,9 +277,9 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
     chevron.
 - **Dense by choice, not by squeezing** (owner, 2026-12-05: "too spaced out… be more strategic in what is shown"). Type sizes and tap
   targets stay; fewer lines show. Needs your attention is a row of tiles, count over name (the detail line is what the tile opens); an
-  event row on Today is one line: time, title, whose, and the sphere as a dot; an Inbox card's reason is one line on every screen and
+  event row on Today is one line: time, title, whose (no sphere dot on a phone: owner, 2026-12-12, it read as "new or needs attention"); an Inbox card's reason is one line on every screen and
   its quick fields run on as one paragraph, and its actions are one row (on a phone, Confirm ✓ and Dismiss ✕ as a matching pair of 44 pt buttons, then …, then Edit… in words). A task row's chips wrap as whole chips, never mid-date. A new screen asks the same: what here can be a dot, a count or one line?
-- **Tab bar:** Today, Tasks, New (centre), Inbox, More. **More opens a page** listing what the sidebar lists (search, Review,
+- **Tab bar:** Today, Tasks, New (centre), Inbox, More. **More opens a panel that grows out of the More tab**, its corner pinned above the tab (owner, 2026-12-12: a page with everything on the left felt "jarring"; `#more` is still a page for links), listing what the sidebar lists (search, Review,
   Lists, Library, Views, Settings) as full-width rows. Pinning is by the … menus on a phone; Views on the More page reorder by
   hold-and-drag, like the sidebar. There is no side drawer on a phone.
 - **Scrolling:** the page itself scrolls (never `body` or a wrapper as its own scroll box), so it keeps iOS momentum, the bounce
