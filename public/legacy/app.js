@@ -1740,6 +1740,13 @@ function findPeople(t,ctx){const ids=[],hits=[];
   hits.forEach(h=>{if(ids.includes(h.id))return;if(hits.some(o=>o.id!==h.id&&o.st<=h.st&&o.en>=h.en&&(o.en-o.st)>(h.en-h.st)))return;ids.push(h.id)});
   const am=ambigTokens();Object.keys(am).forEach(tok=>{const re=new RegExp("(^|[^A-Za-z])("+reEsc(tok)+")(?![A-Za-z])","ig");let m,ok=false;while((m=re.exec(t))){if(!nameHit(t,m.index+m[1].length,tok.length))continue;const after=t.slice(m.index+m[0].length);if(!/^\s+[A-Z][a-z]{2,}/.test(after)||/^\s+(and|the|but|said|told|asked|wants|called|will|was|is)\b/i.test(after)){ok=true;break}}
     if(ok&&!am[tok].some(id=>ids.includes(id)||((ctx&&ctx.people)||[]).includes(id))){const id=pickPerson(tok,am[tok],t,ctx);if(id&&!ids.includes(id))ids.push(id);else if(!id&&ctx&&ctx.unresolved)ctx.unresolved.push({tok,ids:am[tok]})}});return ids}
+/* a quiet icon for what a link in text points at (owner, 2026-12-12: "an icon/subtle emoji for different types of references,
+   e.g. people or tasks or other notes"): the same icons as the sidebar, before the words in the read view and on the tint's corner
+   while typing */
+function refIc(go){const i=String(go||"").indexOf(":"),k=String(go).slice(0,i),id=String(go).slice(i+1);
+  const o=k==="item"?S.items.find(x=>x.id===id):null;
+  const n=k==="person"?"people":k==="event"?"events":k==="coll"?"colls":k==="place"?"pin":k==="tag"?"tag":k==="item"?(o&&o.kind==="task"?"tasks":o&&o.kind==="document"?"docs":o&&o.kind==="event"?"events":"notes"):"";
+  return n?`<span class="tli" aria-hidden="true">${ic(n)}</span>`:""}
 function linkTerms(it,raw){
   const terms=new Map();
   /* the people tagged on it: full names, other names, nicknames and first names; a first name two of them share is left out
@@ -1747,16 +1754,21 @@ function linkTerms(it,raw){
   const tp=(it.people||[]).map(id=>S.people.find(x=>x.id===id)).filter(p=>p&&!p.isSelf);
   NM.tagTerms(tp.map(p=>({id:p.id,names:[p.name,...(p.akas||[]),...nicksOf(p),...(p.preferred?[p.preferred,p.preferred+" "+pLast(p)]:[])],first:pFirst(p)}))).forEach((id,n)=>terms.set(n,"person:"+id));
   (it.colls||[]).forEach(id=>{const c=S.colls.find(x=>x.id===id);if(c&&!/[&<>"']/.test(c.name))terms.set(c.name.toLowerCase(),"coll:"+id)});
+  (it.places||[]).forEach(id=>{const p=(S.places||[]).find(x=>x.id===id);if(p&&p.name&&p.name.length>=3&&!/[&<>"']/.test(p.name))terms.set(p.name.toLowerCase(),"place:"+id)});
+  plainTagsOfIt(it).forEach(t=>{if(t.name&&!/[&<>"']/.test(t.name))terms.set("#"+t.name.toLowerCase(),"tag:"+t.id)});
   [...(it.events||[]),...(it.related||[])].forEach(id=>{const o=S.items.find(x=>x.id===id);if(!o)return;const t=cleanTitle(o).t;[t,shortOf(o)].forEach(n=>{n=String(n||"").trim();if(n.length>=6&&!/[&<>"']/.test(n))terms.set(n.toLowerCase(),(o.kind==="event"?"event:":"item:")+id)})});
   const h=esc(raw);if(!terms.size)return h;
   const keys=[...terms.keys()].sort((a,b)=>b.length-a.length).map(reEsc);
   return h.replace(new RegExp("(^|[^A-Za-z])("+keys.join("|")+")(?![A-Za-z])","gi"),(m,pre,t,off,all)=>{const go=terms.get(t.toLowerCase());
-    if(/^person:/.test(go)){if(!nameHit(all,off+pre.length,t.length))return m;if(!/\s/.test(t)){const p=S.people.find(x=>"person:"+x.id===go);if(p&&nameClash(all,off+pre.length,t.length,p))return m}}
-    return pre+`<a class="tl" data-go="${esc(go)}">${t}</a>`});
+    if(/^person:/.test(go)){if(!nameHit(all,off+pre.length,t.length))return m;if(!/\s/.test(t)){const p=S.people.find(x=>"person:"+x.id===go);if(p&&nameClash(all.slice(off+pre.length),0,t.length,p))return m}}/* only a surname after it: a capital word before is usually a sentence's start ("Then Sam came") */
+    return pre+`<a class="tl" data-go="${esc(go)}">${refIc(go)}${t}</a>`});
 }
 /* While typing in an item's text, what is tagged stays marked: a copy of the text with the same words as linkTerms (and written
    @-links) tinted sits behind the transparent box (owner, 2026-12-12: "when I'm in edit mode, names… don't seem to be tagged…
    how can I tell if they are tagged correctly?"). Only what is tagged now: a new name is tagged when you click out. */
+/* the box shows written links as plain words (owner, 2026-12-12: "gross name that got filled in" for "@[Mark Dirksen](person:…)"):
+   what they point at is tagged on the item, so the tint and the read view's links come from the tags; saving keeps the plain words */
+const mnPlain=s=>String(s||"").replace(/@\[([^\]]+)\]\((?:person|event|coll|item|place):[^)\s]+\)/g,"$1").replace(/#\[([^\]]+)\]\(tag:[^)\s]+\)/g,"#$1");
 function hlHtml(it,raw){const s=String(raw||"");if(!it)return esc(s)+"\n";
   return s.split(MN_RX).map((seg,i)=>i%2?`<mark class="tgm">${esc(seg)}</mark>`:linkTerms(it,seg).replace(/<a class="tl" data-go="([^"]*)">/g,'<mark class="tgm" data-k="$1">').replace(/<\/a>/g,"</mark>")).join("")+"\n"}
 const HL_CSS=["paddingTop","paddingRight","paddingBottom","paddingLeft","borderTopWidth","borderRightWidth","borderBottomWidth","borderLeftWidth","fontFamily","fontSize","fontWeight","fontStyle","lineHeight","letterSpacing","wordSpacing","textIndent","tabSize"];
@@ -4079,7 +4091,7 @@ function fixTime(it){
 async function sweepTimes(){let n=0;for(const i of S.items.slice()){if(fixTime(i)){upsertLocal("items",i);await save("items",i);n++}}if(n){S._m=null;render()}}
 /* ---------- notes on events, editor, auto-tagging ---------- */
 const evNotes=ev=>V().filter(i=>i.kind==="note"&&(i.events||[]).includes(ev.id)).sort((a,b)=>(a.loggedAt||"").localeCompare(b.loggedAt||"")||(a.created||0)-(b.created||0));
-function noteEditor(it){const big=it.kind!=="task",pv=mdStart(it.id,it.detail,S.mdPrev);return`<div class="nedit mdwrap ${big?"":"sm"}"><div class="tb"><button data-act="ed" data-v="bullet" title="Bulleted list for the selected lines">• List</button><button data-act="ed" data-v="num" title="Numbered list for the selected lines">1. List</button><button data-act="ed" data-v="indent" title="Indent (makes a sub-list)">⇥</button><button data-act="ed" data-v="outdent" title="Outdent">⇤</button><button data-act="ed" data-v="head" title="Make the line a heading">H</button><button data-act="ed" data-v="bold" title="Bold the selection"><b>B</b></button><button data-act="ed" data-v="time" title="Insert the current time">Time</button><button data-act="edimg" title="Insert an image here">Image</button><input type="file" accept="image/*" hidden data-act="edimgfile"><span class="mute t-foot" >Markdown. Tinted words are tagged; new people, events and collections are tagged when you click out.</span><button type="button" class="mdtog" data-act="mdtog" title="Switch between the Markdown text and the formatted view">${pv?"Markdown":"Formatted"}</button></div><div class="ta-hlw"><div class="ta-hl" aria-hidden="true"></div><textarea data-f="detail" ${pv?"hidden":""} placeholder="${it.kind==="note"?"Write your note…":"Notes"}">${esc(it.detail||"")}</textarea></div><div class="mdp mkd" ${pv?"":"hidden"}>${pv?(inlineImgs(mdRender(it,it.detail||""),1)||'<span class="mute">Nothing yet.</span>'):""}</div></div>`}
+function noteEditor(it){const big=it.kind!=="task",pv=mdStart(it.id,it.detail,S.mdPrev);return`<div class="nedit mdwrap ${big?"":"sm"}"><div class="tb"><button data-act="ed" data-v="bullet" title="Bulleted list for the selected lines">• List</button><button data-act="ed" data-v="num" title="Numbered list for the selected lines">1. List</button><button data-act="ed" data-v="indent" title="Indent (makes a sub-list)">⇥</button><button data-act="ed" data-v="outdent" title="Outdent">⇤</button><button data-act="ed" data-v="head" title="Make the line a heading">H</button><button data-act="ed" data-v="bold" title="Bold the selection"><b>B</b></button><button data-act="ed" data-v="time" title="Insert the current time">Time</button><button data-act="edimg" title="Insert an image here">Image</button><input type="file" accept="image/*" hidden data-act="edimgfile"><span class="mute t-foot" >Markdown. Tinted words are tagged; new people, events and collections are tagged when you click out.</span><button type="button" class="mdtog" data-act="mdtog" title="Switch between the Markdown text and the formatted view">${pv?"Markdown":"Formatted"}</button></div><div class="ta-hlw"><div class="ta-hl" aria-hidden="true"></div><textarea data-f="detail" ${pv?"hidden":""} placeholder="${it.kind==="note"?"Write your note…":"Notes"}">${esc(mnPlain(it.detail||""))}</textarea></div><div class="mdp mkd" ${pv?"":"hidden"}>${pv?(inlineImgs(mdRender(it,it.detail||""),1)||'<span class="mute">Nothing yet.</span>'):""}</div></div>`}
 function growTa(t){const h0=t.offsetHeight,min=t.closest(".nedit.sm")?140:320;t.style.height="auto";t.style.height=Math.max(t.scrollHeight+2,min,h0)+"px"}
 function edCmd(ta,c){
   const v=ta.value;let a=ta.selectionStart,b=ta.selectionEnd;const ls=v.lastIndexOf("\n",a-1)+1;let le=v.indexOf("\n",b);if(le<0)le=v.length;
@@ -5801,7 +5813,7 @@ function propCard(p,sel,inCard,full){if(!full&&!ibxUnfolded(p))return ibxMini(p,
     <label>Type</label><div class="pc-line"><select data-act="pfield" data-f="kind" aria-label="Type">${[["task","Task"],["event","Event"],["note","Note"]].map(([v,l])=>`<option value="${v}" ${k===v?"selected":""}>${l}</option>`).join("")}</select>${k==="task"?`<span class="mute">List</span><select data-act="pfield" data-f="list" aria-label="List">${[["next","Next action"],["waiting","Waiting for"],["someday","Someday"]].map(([v,l])=>`<option value="${v}" ${(it.list||"next")===v?"selected":""}>${l}</option>`).join("")}</select>`:""}<span class="mute">Sphere</span><select data-act="pfield" data-f="sphere" aria-label="Sphere">${sphereOpts(it.sphere||DEFAULT_SPHERE)}</select></div>
     <label>People</label><div class="pc-line">${ppChips(people,true)}${ppAddBox()}${people.filter(n=>!engKnown(n)).map(n=>`<button class="lnk" data-act="pign" data-n="${esc(n)}" title="Don't create a record for ${esc(n)}, and stop suggesting them">Don't track ${esc(n)}</button>`).join("")}</div>
     <label>Tags</label><div class="pc-line">${ppChips(p.tagColls,true,"colls")}${ppAddBox("colls")}</div>
-    <label>Notes</label><textarea data-act="pfield" data-f="detail" rows="${Math.min(6,Math.max(2,Math.ceil(String(it.detail||"").length/90)))}" placeholder="Details to carry into the ${k}" aria-label="Notes">${esc(it.detail||"")}</textarea>
+    <label>Notes</label><textarea data-act="pfield" data-f="detail" rows="${Math.min(6,Math.max(2,Math.ceil(String(it.detail||"").length/90)))}" placeholder="Details to carry into the ${k}" aria-label="Notes">${esc(mnPlain(it.detail||""))}</textarea>
    </div>`:"";
   /* Confirm and Dismiss are a matching pair, one tap each (owner, 2026-12-06: "some kind of a checkmark… and some kind of an X…
      easy to press on mobile"); the rest is in … . No Snooze in the Inbox: a suggestion comes in or it doesn't. */
@@ -9731,7 +9743,7 @@ const getRecent=()=>{try{return JSON.parse(localStorage.getItem(RECENT_KEY)||"[]
 function noteRecent(){const h=(location.hash||"").slice(1),i=h.indexOf(":");if(i<0)return;let k=h.slice(0,i);const id=h.slice(i+1);if(k==="obj")k="item";if(!["person","event","coll","item"].includes(k)||!id)return;
   const L=getRecent().filter(x=>!(x.k===k&&x.id===id));L.unshift({k,id,t:Date.now()});try{localStorage.setItem(RECENT_KEY,JSON.stringify(L.slice(0,40)))}catch(e){}}
 addEventListener("hashchange",noteRecent);
-const assocField=k=>k==="person"?"people":k==="coll"?"colls":k==="event"?"events":"related";
+const assocField=k=>k==="person"?"people":k==="coll"?"colls":k==="event"?"events":k==="place"?"places":"related";
 function mnEntity(k,id){
   if(k==="person"){const p=S.people.find(x=>x.id===id);return p?{k,id,title:dispName(p),meta:[p.rel,p.company].filter(Boolean).join(" · "),obj:p}:null}
   if(k==="coll"){const c=S.colls.find(x=>x.id===id);return c?{k,id,title:c.name,meta:"Collection · "+cntFor("coll",id)+" items",obj:c}:null}
@@ -9755,6 +9767,7 @@ function mnRows(q,ctx){
   S.people.filter(p=>!p.ignored&&p.kind!=="group").forEach(p=>pool.push({k:"person",id:p.id,title:dispName(p),alt:[p.name,...(p.akas||[]),...nicksOf(p)].join(" ").toLowerCase(),meta:[p.rel,p.company].filter(Boolean).join(" · ")}));
   V().filter(i=>!i.sensitive&&!i.archivedAt&&(!ctx||i.id!==ctx.id)).forEach(i=>pool.push({k:i.kind==="event"?"event":"item",id:i.id,title:shortOf(i),alt:cleanTitle(i).t.toLowerCase(),meta:({event:"Event",task:"Task",note:"Note"})[i.kind]+" · "+(i.date?shortDate(i.date):"")}));
   S.colls.forEach(c=>pool.push({k:"coll",id:c.id,title:c.name,alt:c.name.toLowerCase(),meta:"Collection"}));
+  (S.places||[]).filter(p=>p&&p.name&&!p.deleted_at).forEach(p=>pool.push({k:"place",id:p.id,title:p.name,alt:p.name.toLowerCase(),meta:"Place"+(p.kind?" · "+p.kind:"")}));
   const rec=getRecent(),rk=x=>{const r=rec.findIndex(y=>y.id===x.id&&((y.k==="item"&&(x.k==="item"||x.k==="event"))||y.k===x.k));return r<0?0:3-Math.min(2,r/10)};
   const have=new Set(ctx?[...(ctx.people||[]),...(ctx.events||[]),...(ctx.related||[]),...(ctx.colls||[])]:[]);
   if(!q){const near=ctx&&ctx.date?pool.filter(x=>x.k==="event"&&(S.items.find(i=>i.id===x.id)||{}).date&&Math.abs((pd(S.items.find(i=>i.id===x.id).date)-pd(ctx.date))/864e5)<=3).slice(0,3):[];
@@ -9763,7 +9776,7 @@ function mnRows(q,ctx){
   return pool.map(x=>{const t=x.title.toLowerCase();const sc=t.startsWith(ql)?5:t.split(/\s+/).some(w=>w.startsWith(ql))?4:x.alt.includes(ql)?2:t.includes(ql)?1:0;return{x,s:sc?sc+rk(x)+(have.has(x.id)?1:0):0}}).filter(r=>r.s).sort((a,b)=>b.s-a.s).slice(0,12).map(r=>r.x)}
 let amEl=null,amS=null;
 function amClose(){if(amEl){amEl.remove();amEl=null}amS=null}
-function amPaint(){if(!amEl)return;const L=amS.rows;amEl.querySelector(".arl").innerHTML=L.length?L.map((r,n)=>`<div class="ar${n===amS.i?" hl":""}" data-n="${n}"><span class="ak">${ic(r.ic||(r.k==="tag"?(r.isNew?"plus":r.sphere?"tag":"colls"):r.k==="person"?"people":r.k==="coll"?"colls":r.k==="event"?"events":"notes"))}</span><span class="at">${esc(r.title)}</span><span class="am mute">${esc(r.meta||"")}</span></div>`).join(""):`<div class="mute" style="padding:var(--s2) var(--s3)">Nothing matches.</div>`}
+function amPaint(){if(!amEl)return;const L=amS.rows;amEl.querySelector(".arl").innerHTML=L.length?L.map((r,n)=>`<div class="ar${n===amS.i?" hl":""}" data-n="${n}"><span class="ak">${ic(r.ic||(r.k==="tag"?(r.isNew?"plus":r.sphere?"tag":"colls"):r.k==="person"?"people":r.k==="coll"?"colls":r.k==="event"?"events":r.k==="place"?"pin":"notes"))}</span><span class="at">${esc(r.title)}</span><span class="am mute">${esc(r.meta||"")}</span></div>`).join(""):`<div class="mute" style="padding:var(--s2) var(--s3)">Nothing matches.</div>`}
 function amOpen(o){amClose();amEl=document.createElement("div");amEl.className="atmenu";amEl.innerHTML=`${o.input?`<input class="ati" placeholder="Search everything…" autocomplete="off">`:""}<div class="arl"></div>`;document.body.appendChild(amEl);
   amS={rows:(o.rows||mnRows)(o.q||"",o.ctx),i:0,o};const r=amEl.getBoundingClientRect();amEl.style.left=Math.max(8,Math.min(o.x,innerWidth-r.width-8))+"px";amEl.style.top=Math.max(8,Math.min(o.y,innerHeight-Math.min(r.height,300)-8))+"px";amPaint();
   const inp=amEl.querySelector(".ati");if(inp){inp.focus();inp.oninput=()=>{amS.rows=(o.rows||mnRows)(inp.value.trim(),o.ctx);amS.i=0;amPaint()};inp.onkeydown=ev=>{amKey(ev)}} /* braces: an on-handler returning false would cancel every keystroke */
@@ -9782,7 +9795,7 @@ document.addEventListener("input",e=>{const t=e.target;if(!atEligible(t))return;
   if(!m){if(amS&&amS.o.ta===t&&!amS.o.tag)amClose();return}
   const q=m[2],ctx=(()=>{const x=t.closest("[data-xid]");return x?S.items.find(i=>i.id===x.dataset.xid)||null:null})();
   if(amS&&amS.o.ta===t&&!amS.o.tag){amS.o.q=q;amS.rows=mnRows(q,ctx);amS.i=0;amPaint();return}
-  const{x,y}=caretXY(t);amOpen({x,y,q,ctx,ta:t,pick:async r=>{const start=t.value.lastIndexOf("@",t.selectionStart-1),ins="@["+r.title.replace(/[\[\]]/g,"")+"]("+r.k+":"+r.id+") ";
+  const{x,y}=caretXY(t);amOpen({x,y,q,ctx,ta:t,pick:async r=>{const start=t.value.lastIndexOf("@",t.selectionStart-1),ins=r.title.replace(/[\[\]]/g,"")+" ";/* plain words; the pick tags the item (mnAssoc) */
     t.value=t.value.slice(0,start)+ins+t.value.slice(t.selectionStart);const pos=start+ins.length;t.focus();t.setSelectionRange(pos,pos);t.dispatchEvent(new Event("input",{bubbles:true}));t.dispatchEvent(new Event("change",{bubbles:true}));
     setTimeout(async()=>{const it=ctx&&S.items.find(i=>i.id===ctx.id);if(it)await mnAssoc(it,r.k,r.id)},60)}})},true);
 /* # in text: the tag picker. Spheres, collections and groups an item can be filed under (src/tags.ts › fileable: Family under
@@ -9807,9 +9820,52 @@ document.addEventListener("input",e=>{const t=e.target;if(!atEligible(t))return;
   const q=m[2],ctx=(()=>{const x=t.closest("[data-xid]");return x?S.items.find(i=>i.id===x.dataset.xid)||null:null})();
   if(amS&&amS.o.ta===t&&amS.o.tag){amS.o.q=q;amS.rows=tagRows(q);amS.i=0;amPaint();return}
   const{x,y}=caretXY(t);amOpen({x,y,q,ctx,ta:t,tag:true,rows:tagRows,pick:async r=>{let id=r.id;if(r.isNew){id=await ensureEntity("colls",r.title);S._tc=null}
-    const nm=r.title.replace(/[\[\]]/g,""),start=t.value.lastIndexOf("#",t.selectionStart-1),ins="#["+nm+"](tag:"+id+") ";
+    const nm=r.title.replace(/[\[\]]/g,""),start=t.value.lastIndexOf("#",t.selectionStart-1),ins="#"+nm+" ";
     t.value=t.value.slice(0,start)+ins+t.value.slice(t.selectionStart);const pos=start+ins.length;t.focus();t.setSelectionRange(pos,pos);t.dispatchEvent(new Event("input",{bubbles:true}));t.dispatchEvent(new Event("change",{bubbles:true}));
     setTimeout(async()=>{const it=ctx&&S.items.find(i=>i.id===ctx.id);if(it)await tagFile(it,id)},60)}})},true);
+/* Select words in an item's text and a small Tag button appears by them (owner, 2026-12-12: "highlighting anything should show
+   an icon… that it can be tagged as something in addition to typing @"). It opens the same picker as @ with the words filled in
+   (people, places, events, notes, collections); picking tags the item. The words stay, unless they wouldn't link to what was picked
+   (then they become its name), so they show tinted. The button sits inside the box's holder (.ta-hlw), never position:fixed, so
+   it scrolls with the text and iOS's keyboard can't move it. */
+(function(){
+  const b=document.createElement("button");b.type="button";b.className="seltag";b.title="Tag these words as a person, place, event or collection";b.innerHTML=ic("tag")+"<span>Tag</span>";
+  let cur=null;
+  const hide=()=>{if(b.parentElement)b.remove();cur=null};
+  function check(){if(amS&&amS.o.sel)return;const t=document.activeElement;
+    if(!t||t.tagName!=="TEXTAREA"||t.hidden||!t.parentElement||!t.parentElement.classList.contains("ta-hlw")){hide();return}
+    const a=t.selectionStart,z=t.selectionEnd,s=t.value.slice(a,z),xp=t.closest("[data-xid]");
+    if(!xp||z-a<2||z-a>80||/\n/.test(s)||!s.trim()){hide();return}
+    const lead=s.length-s.trimStart().length,tail=s.length-s.trimEnd().length;
+    cur={xid:xp.dataset.xid,a:a+lead,z:z-tail,s:s.trim()};
+    const w=t.parentElement,{x,y}=caretXY(t),wr=w.getBoundingClientRect(),lh=parseFloat(getComputedStyle(t).lineHeight)||22,ph=matchMedia("(max-width:700px)").matches;
+    if(b.parentElement!==w)w.appendChild(b);
+    /* above the words on a desktop; below them on a phone, where the system's own menu sits above */
+    const above=y-wr.top-lh-34,top=ph||above<0?y-wr.top+6:above,left=Math.max(0,Math.min(x-wr.left,w.clientWidth-b.offsetWidth));
+    b.style.left=left+"px";b.style.top=top+"px"}
+  const soon=()=>setTimeout(check,0);
+  ["mouseup","keyup","touchend","select"].forEach(n=>document.addEventListener(n,soon,true));
+  document.addEventListener("selectionchange",soon);
+  document.addEventListener("input",e=>{if(e.target&&e.target.tagName==="TEXTAREA")hide()},true);
+  document.addEventListener("focusout",()=>setTimeout(()=>{if(!(amS&&amS.o.sel))check()},0));
+  b.addEventListener("mousedown",e=>e.preventDefault());
+  b.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();if(!cur)return;const c=cur,r=b.getBoundingClientRect(),it0=S.items.find(i=>i.id===c.xid);
+    amOpen({x:r.left,y:r.bottom+4,q:c.s,input:true,sel:true,ctx:it0,pick:async p=>{
+      let t=document.querySelector(`[data-xid="${CSS.escape(c.xid)}"] .ta-hlw>textarea`);const it=S.items.find(i=>i.id===c.xid);if(!t||!it)return;
+      if(t.hidden){const tg=t.closest(".mdwrap").querySelector("[data-act=mdtog]");if(tg)mdToggle(tg)}
+      t.focus();t.setSelectionRange(c.a,c.z);
+      await mnAssoc(it,p.k,p.id);
+      /* saving may have drawn the page again: take the box as it is now */
+      const t2=document.querySelector(`[data-xid="${CSS.escape(c.xid)}"] .ta-hlw>textarea`);if(t2&&t2!==t){t=t2;if(t.hidden){const tg=t.closest(".mdwrap").querySelector("[data-act=mdtog]");if(tg)mdToggle(tg)}}
+      t.focus();t.setSelectionRange(c.z,c.z);
+      const go=(p.k==="item"?"item":p.k)+":"+p.id,words=t.value.slice(c.a,c.z);
+      const lt=linkTerms(it,words),links=new RegExp('^<a class="tl" data-go="'+reEsc(go)+'">[\\s\\S]*</a>$').test(lt)&&lt.split("<a ").length===2;
+      if(!links&&words===c.s){const nm=p.title.replace(/[\[\]]/g,"");t.focus();t.setSelectionRange(c.a,c.z);
+        if(!document.execCommand||!document.execCommand("insertText",false,nm))t.setRangeText(nm,c.a,c.z,"end");
+        t.dispatchEvent(new Event("input",{bubbles:true}));t.dispatchEvent(new Event("change",{bubbles:true}))}
+      hlPaint(t);toast("Tagged "+p.title)}});
+    const inp=amEl&&amEl.querySelector(".ati");if(inp){inp.value=c.s;inp.select()}hide()});
+})();
 document.addEventListener("keydown",e=>{if(amS&&amS.o.ta&&e.target===amS.o.ta)amKey(e)},true);
 document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&&!e.target.closest(".mncard"))amClose()},true);
 /* hover card */
@@ -10018,11 +10074,11 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
     else if(rev&&!document.contains(rev.box)&&rev.ed)rev.el.after(rev.box)}).observe(document.body,{childList:true,subtree:true});
 })();
 /* ---------- markdown (all long text is Markdown; legacy • bullets still render as lists) ---------- */
-const MN_RX=/(@\[[^\]]+\]\((?:person|event|coll|item):[^)\s]+\)|#\[[^\]]+\]\(tag:[^)\s]+\))/;
+const MN_RX=/(@\[[^\]]+\]\((?:person|event|coll|item|place):[^)\s]+\)|#\[[^\]]+\]\(tag:[^)\s]+\))/;
 /* a #tag link shows the tag's current name (it is stored by id, so a rename never breaks it); a click opens the tag */
 const tagHtml=m=>{const x=m.match(/^#\[([^\]]+)\]\(tag:([^)\s]+)\)$/);if(!x)return esc(m);const t=tagCat().byId.get(x[2]);
   return`<a class="tl mn tagmn" data-act="tgdo" data-id="${esc(x[2])}" title="${esc(t?TG.pathOf(t.id,tagCat()):"This tag no longer exists")}">#${esc(t?t.name:x[1])}</a>`};
-const mnHtml=m=>{if(m[0]==="#")return tagHtml(m);const x=m.match(/^@\[([^\]]+)\]\((person|event|coll|item):([^)\s]+)\)$/);return x?`<a class="tl mn" data-mn="${esc(x[2]+":"+x[3])}" data-go="${esc(x[2]+":"+x[3])}">${esc(x[1])}</a>`:esc(m)};
+const mnHtml=m=>{if(m[0]==="#")return tagHtml(m);const x=m.match(/^@\[([^\]]+)\]\((person|event|coll|item|place):([^)\s]+)\)$/);return x?`<a class="tl mn" data-mn="${esc(x[2]+":"+x[3])}" data-go="${esc(x[2]+":"+x[3])}">${refIc(x[2]+":"+x[3])}${esc(x[1])}</a>`:esc(m)};
 function mdInline(it,s){
   const h=String(s).split(MN_RX).map((seg,i)=>i%2?mnHtml(seg):(it?linkTerms(it,seg):esc(seg))).join("");
   return h.split(/(<[^>]+>)/).map((p,i)=>i%2?p:p
@@ -10084,18 +10140,18 @@ function mdToggle(el){
    rest of the session (owner, 2026-12-12). Not while the ✨ AI edit is working on it or its review is open. */
 /* a changed text is saved and the page drawn again before the box's focusout, so the choice is made first, as the change starts */
 document.addEventListener("change",e=>{const ta=e.target;if(!e.isTrusted||S.mdMode==="markdown"||!ta||ta.tagName!=="TEXTAREA"||ta.dataset.f!=="detail"||!ta.closest(".nedit")||!ta.value.trim())return;
-  if(document.querySelector(".aiq-rev,.aiq-b.busy,#aiq-menu.open"))return;
+  if(document.querySelector(".aiq-rev,.aiq-b.busy,#aiq-menu.open,.atmenu"))return;
   const xp=ta.closest("[data-xid]");if(xp){S.mdPrev=S.mdPrev||{};S.mdPrev[xp.dataset.xid]=true}},true);
 document.addEventListener("focusout",e=>{const ta=e.target;if(S.mdMode==="markdown"||!ta||ta.tagName!=="TEXTAREA"||ta.dataset.f!=="detail"||!ta.closest(".nedit"))return;
   const xp=ta.closest("[data-xid]"),xid=xp&&xp.dataset.xid;if(!xid)return;
   setTimeout(()=>{const a=document.activeElement;
     if(a&&a.closest&&a.closest(`[data-xid="${CSS.escape(xid)}"] .nedit,#aiq-menu,.aiq-rev,.aiq-b`))return;
-    if(document.querySelector(".aiq-rev,.aiq-b.busy,#aiq-menu.open"))return;
+    if(document.querySelector(".aiq-rev,.aiq-b.busy,#aiq-menu.open,.atmenu"))return;
     const t=document.querySelector(`[data-xid="${CSS.escape(xid)}"] .nedit textarea[data-f="detail"]`);
     if(!t||t.hidden||!t.value.trim()||t===document.activeElement){if(!t){S.mdPrev=S.mdPrev||{};delete S.mdPrev[xid]}return}
     const b=t.closest(".mdwrap").querySelector("[data-act=mdtog]");if(b)mdToggle(b)},200)});
 /* after the ✨ review is done the box is left raw and unfocused: the next click outside it shows it formatted */
-document.addEventListener("mousedown",e=>{if(S.mdMode==="markdown"||document.querySelector(".aiq-rev,.aiq-b.busy,#aiq-menu.open"))return;
+document.addEventListener("mousedown",e=>{if(S.mdMode==="markdown"||document.querySelector(".aiq-rev,.aiq-b.busy,#aiq-menu.open,.atmenu"))return;
   document.querySelectorAll(".nedit textarea[data-f=detail]:not([hidden])").forEach(t=>{const w=t.closest(".mdwrap");
     if(t===document.activeElement||!t.value.trim()||(e.target.closest&&e.target.closest(".mdwrap")===w))return;const b=w.querySelector("[data-act=mdtog]");if(b)mdToggle(b)})},true);
 
