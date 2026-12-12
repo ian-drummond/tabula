@@ -66,3 +66,29 @@ export function firstNameCounts(people: { name: unknown; isSelf?: boolean }[], o
   if (f) fc[f] = (fc[f] || 0) + 1;
   return fc;
 }
+
+/**
+ * Which words in an item's text stand for the people tagged on it, for linking their names in the text (`linkTerms` in app.js).
+ * Each person gives their full name, other names and nicknames, and their first name. A word two tagged people both answer to
+ * (two Marks) is left out, so a name is never linked to the wrong one; their full names still link. Words under three letters and
+ * words with HTML characters are skipped. Returns lower-cased word → person id.
+ */
+export function tagTerms(people: { id: string; names: unknown[]; first?: unknown }[]): Map<string, string> {
+  const owners = new Map<string, Set<string>>();
+  const add = (n: unknown, id: string) => {
+    const w = String(n || "").trim().replace(/\s+/g, " ");
+    if (w.length < 3 || /[&<>"']/.test(w)) return;
+    const k = w.toLowerCase();
+    if (!owners.has(k)) owners.set(k, new Set());
+    owners.get(k)!.add(id);
+  };
+  people.forEach((p) => {
+    p.names.forEach((n) => add(n, p.id));
+    add(p.first, p.id);
+  });
+  const out = new Map<string, string>();
+  owners.forEach((ids, k) => {
+    if (ids.size === 1) out.set(k, [...ids][0]);
+  });
+  return out;
+}

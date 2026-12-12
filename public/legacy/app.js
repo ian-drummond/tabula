@@ -1729,13 +1729,16 @@ function findPeople(t,ctx){const ids=[],hits=[];
     if(ok&&!am[tok].some(id=>ids.includes(id)||((ctx&&ctx.people)||[]).includes(id))){const id=pickPerson(tok,am[tok],t,ctx);if(id&&!ids.includes(id))ids.push(id);else if(!id&&ctx&&ctx.unresolved)ctx.unresolved.push({tok,ids:am[tok]})}});return ids}
 function linkTerms(it,raw){
   const terms=new Map();
-  (it.people||[]).forEach(id=>{const p=S.people.find(x=>x.id===id);if(!p)return;[p.name,...(p.akas||[]),...nicksOf(p),p.name.split(/\s+/)[0]].forEach(n=>{if(n&&n.length>=3&&!/[&<>"']/.test(n))terms.set(n.toLowerCase(),"person:"+id)})});
+  /* the people tagged on it: full names, other names, nicknames and first names; a first name two of them share is left out
+     (src/names.ts tagTerms), and a first name beside a different surname is not them (nameClash below) */
+  const tp=(it.people||[]).map(id=>S.people.find(x=>x.id===id)).filter(p=>p&&!p.isSelf);
+  NM.tagTerms(tp.map(p=>({id:p.id,names:[p.name,...(p.akas||[]),...nicksOf(p),...(p.preferred?[p.preferred,p.preferred+" "+pLast(p)]:[])],first:pFirst(p)}))).forEach((id,n)=>terms.set(n,"person:"+id));
   (it.colls||[]).forEach(id=>{const c=S.colls.find(x=>x.id===id);if(c&&!/[&<>"']/.test(c.name))terms.set(c.name.toLowerCase(),"coll:"+id)});
   [...(it.events||[]),...(it.related||[])].forEach(id=>{const o=S.items.find(x=>x.id===id);if(!o)return;const t=cleanTitle(o).t;[t,shortOf(o)].forEach(n=>{n=String(n||"").trim();if(n.length>=6&&!/[&<>"']/.test(n))terms.set(n.toLowerCase(),(o.kind==="event"?"event:":"item:")+id)})});
   const h=esc(raw);if(!terms.size)return h;
   const keys=[...terms.keys()].sort((a,b)=>b.length-a.length).map(reEsc);
   return h.replace(new RegExp("(^|[^A-Za-z])("+keys.join("|")+")(?![A-Za-z])","gi"),(m,pre,t,off,all)=>{const go=terms.get(t.toLowerCase());
-    if(/^person:/.test(go)&&!nameHit(all,off+pre.length,t.length))return m;
+    if(/^person:/.test(go)){if(!nameHit(all,off+pre.length,t.length))return m;if(!/\s/.test(t)){const p=S.people.find(x=>"person:"+x.id===go);if(p&&nameClash(all,off+pre.length,t.length,p))return m}}
     return pre+`<a class="tl" data-go="${esc(go)}">${t}</a>`});
 }
 const MNL3=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
@@ -6856,7 +6859,7 @@ document.addEventListener("change",e=>{
       if(cap){const cp=(S.caps||[]).find(k=>k.id===cap);if(cp){cp.files=[...(cp.files||[]),...out];await save("caps",cp);render()}}
       else{const it2=S.items.find(i=>i.id===iid);if(it2){it2.files=[...(it2.files||[]),...out];await saveItem(it2)}}})();return}
   if(t.dataset.act==="imgfile"){const files=[...t.files],pid=t.dataset.id,isP=!!t.dataset.person;t.value="";(async()=>{for(const f of files){const m=await addImage(f,pid,isP?{people:[pid]}:{people:[]});if(m&&isP){const p=S.people.find(x=>x.id===pid);if(p&&(!p.photoImg||t.dataset.set)){p.photoImg=m.id;upsertLocal("people",p);await save("people",p)}}}if(t.closest("#mbox"))closeModal();paintContent()})();return}
-  if(t.dataset.act==="edimgfile"){const f=t.files[0],box=t.closest(".nedit"),ta=box.querySelector("textarea"),xp=t.closest(".exp");t.value="";if(f&&xp){(async()=>{const m=await addImage(f,xp.dataset.xid,{});if(m){ta.setRangeText("[img:"+m.id+"]\n",ta.selectionStart,ta.selectionEnd,"end");ta.dispatchEvent(new Event("change",{bubbles:true}))}})()}return}
+  if(t.dataset.act==="edimgfile"){const f=t.files[0],box=t.closest(".nedit"),ta=box.querySelector("textarea"),xp=t.closest(".exp");t.value="";if(f&&xp){(async()=>{const m=await addImage(f,xp.dataset.xid,{});if(m){ta.setRangeText("[img:"+m.id+"]\n",ta.selectionStart,ta.selectionEnd,"end");ta.dispatchEvent(new Event("change",{bubbles:true}));const pv=box.querySelector(".mdp");if(ta.hidden&&pv)pv.innerHTML=inlineImgs(mdRender(S.items.find(i=>i.id===xp.dataset.xid),ta.value),1)}})()}return}
   if(t.dataset.imgf){const c=t.closest(".imc"),m=c&&S.imgs.find(x=>x.id===c.dataset.iid);if(m){m[t.dataset.imgf]=t.value;upsertLocal("imgs",m);save("imgs",m)}return}
   if(t.dataset.act==="tint"){setTint(t.dataset.k,t.value);return}
   if(t.dataset.act==="trfile"){const f=t.files[0],m=S.items.find(i=>i.id===t.dataset.id);if(f&&m){f.text().then(async x=>{m.transcript=cleanTr(x);if(!m.tname)m.tname=f.name;m.trSig=null;S.showTr[m.id]=false;await saveItem(m);toast("Transcript saved.");extractActions(m,{force:1})})}return}
@@ -9936,6 +9939,26 @@ function mdToggle(el){
   if(w.dataset.mdkey){S.mdPrev=S.mdPrev||{};S.mdPrev[w.dataset.mdkey]=!pv.hidden}
   const xp2=w.closest(".exp");if(xp2){if(ta.dataset.f==="summary"){S.sumEdit=S.sumEdit||{};S.sumEdit[xp2.dataset.xid]=pv.hidden}else if(ta.dataset.f==="detail"){S.mdPrev=S.mdPrev||{};S.mdPrev[xp2.dataset.xid]=!pv.hidden}}
 }
+
+/* An item's text goes back to its formatted view when you click out of it (unless Markdown is chosen everywhere), so the names of
+   the people tagged on it, and its other links, show as links again; before, one click into the text kept it raw Markdown for the
+   rest of the session (owner, 2026-12-12). Not while the ✨ AI edit is working on it or its review is open. */
+/* a changed text is saved and the page drawn again before the box's focusout, so the choice is made first, as the change starts */
+document.addEventListener("change",e=>{const ta=e.target;if(!e.isTrusted||S.mdMode==="markdown"||!ta||ta.tagName!=="TEXTAREA"||ta.dataset.f!=="detail"||!ta.closest(".nedit")||!ta.value.trim())return;
+  if(document.querySelector(".aiq-rev,.aiq-b.busy,#aiq-menu.open"))return;
+  const xp=ta.closest("[data-xid]");if(xp){S.mdPrev=S.mdPrev||{};S.mdPrev[xp.dataset.xid]=true}},true);
+document.addEventListener("focusout",e=>{const ta=e.target;if(S.mdMode==="markdown"||!ta||ta.tagName!=="TEXTAREA"||ta.dataset.f!=="detail"||!ta.closest(".nedit"))return;
+  const xp=ta.closest("[data-xid]"),xid=xp&&xp.dataset.xid;if(!xid)return;
+  setTimeout(()=>{const a=document.activeElement;
+    if(a&&a.closest&&a.closest(`[data-xid="${CSS.escape(xid)}"] .nedit,#aiq-menu,.aiq-rev,.aiq-b`))return;
+    if(document.querySelector(".aiq-rev,.aiq-b.busy,#aiq-menu.open"))return;
+    const t=document.querySelector(`[data-xid="${CSS.escape(xid)}"] .nedit textarea[data-f="detail"]`);
+    if(!t||t.hidden||!t.value.trim()||t===document.activeElement){if(!t){S.mdPrev=S.mdPrev||{};delete S.mdPrev[xid]}return}
+    const b=t.closest(".mdwrap").querySelector("[data-act=mdtog]");if(b)mdToggle(b)},200)});
+/* after the ✨ review is done the box is left raw and unfocused: the next click outside it shows it formatted */
+document.addEventListener("mousedown",e=>{if(S.mdMode==="markdown"||document.querySelector(".aiq-rev,.aiq-b.busy,#aiq-menu.open"))return;
+  document.querySelectorAll(".nedit textarea[data-f=detail]:not([hidden])").forEach(t=>{const w=t.closest(".mdwrap");
+    if(t===document.activeElement||!t.value.trim()||(e.target.closest&&e.target.closest(".mdwrap")===w))return;const b=w.querySelector("[data-act=mdtog]");if(b)mdToggle(b)})},true);
 
 /* ---------- capture: one box for a quick add or a long dictated journal entry ---------- */
 const CAPKEY="bj_capdraft";
