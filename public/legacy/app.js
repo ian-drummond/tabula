@@ -827,13 +827,44 @@ function expHtml(it,o){
   const meetH=isEv&&(isMtg||KN.kindHas("event",evK.id,"transcript"))?`<details class="xs xmeet" data-mid="${id}" ${mOpen?"open":""}><summary><span class="xt">Meeting summary</span><span class="mute dsm">${esc(mStat)}</span></summary><div class="xg">${meetingSec(it)}</div></details>`:"";if(o.meetOnly)return meetH;
   const ftH=`<div class="ft"><span>Originally logged ${esc(shortDate(carriedN(it)?it.history[0]:it.date))}${carriedN(it)?" · moved "+carriedN(it)+"× · now on "+esc(shortDate(it.date)):""}</span><span class="sp"></span>
     ${o.insp||o.panel?"":`${canMig?`<button data-act="mig" data-id="${id}">Migrate to…</button><button data-act="drop" data-id="${id}">Drop</button>`:""}<button class="warn" data-act="delitem" data-id="${id}">Archive</button><button data-act="collapse" data-id="${id}">Close</button>`}</div>`;
+  /* the edit fields, section by section: every section at once for a new untitled item, or the one section a click opened
+     (owner, 2026-12-12: "just let me edit any text or whatever directly without having to click an Edit button") */
+  const ED={
+    title:()=>`<div class="xtr"><textarea class="xtitle" data-f="text" rows="1" aria-label="Title">${esc(it.text)}</textarea></div>`,
+    props:()=>`${k==="document"?row("Link",`${docChip(it)||`<span class="mute dsm">No link yet.</span>`} <button class="lnk" data-act="doclink" data-id="${id}">${window.tabulaDocuments.docUrl(it)?"Change Link…":"Add Link…"}</button>`):""}${isEv?row("Kind",kindEd):""}${k==="task"?row("Status",seg("status",[["open","Open"],["done","Done"],["dropped","Dropped"]],st))+row("List",seg("list",[["next","Next"],["waiting","Waiting"],["someday","Someday"]],listOf(it))):""}${row("Priority",`<button class="tbi${it.star?" on":""}" data-act="star" data-id="${id}" title="${it.star?"Priority. Click to clear":"Mark as priority"}" aria-label="Priority" aria-pressed="${!!it.star}">${ic("bang")}</button>`)}${row("Sensitive",`<button class="tbi${it.sensitive?" on":""}" data-act="sens" data-id="${id}" title="${it.sensitive?sensTip(it):"Mark sensitive: its sensitive parts are hidden until clicked"}" aria-label="Sensitive" aria-pressed="${!!it.sensitive}">${ic("lock")}</button>${it.sensitive?` ${sxDetail(it)}`:""}`)}`,
+    notes:()=>`<div class="kwrap">${keyHero(it)}<div class="kmain">${noteEditor(it)}</div></div><div class="xg"><div class="xr">${imagesRow(it)}</div><div class="xr">${filesRow(it)}</div></div>`,
+    when:()=>`${k==="task"?"":row(isEv?"Date":k==="document"?"Added":"Day",`<div class="xdate"><input type="date" data-f="date" value="${esc(it.date||"")}"></div><div class="mute dsm">${isFuzzy(it)?`<b>${esc(dateLabel(it))}</b>`:esc(rel(it.date))}</div>`)}
+    ${isEv?row("Time",`<div class="xdate"><input data-f="time" data-tpick autocomplete="off" placeholder="e.g. 10:00 AM" aria-label="Time" value="${esc(it.time||"")}" style="width:11.5em"> <span class="mute dsm">through</span> <input type="date" data-f="end" aria-label="Ends on" value="${esc(it.end||"")}"></div>`):""}
+    ${row("Where",plWhereEdit(it))}
+    ${k==="task"?row("Due",`${dueKindSeg}<div class="xdate">${dueIn}${dk!=="day"&&dpr?`<span class="mute dsm">${esc(DT.dueLabel(it,today()))}</span>`:""}</div>${qlinks("duebtn",dueQ.filter(([v])=>v!=="clear"||it.due).map(([v,l])=>[v,l,v==="clear"?"mu":""]))}${dk!=="day"?`<div class="mute dsm">Shows every day of the ${dk} and is overdue only once it ends.</div>`:""}`):""}
+    ${k==="task"&&showStart?(()=>{const t0=today(),bound=dpr?dpr.end:(it.due||""),sq=[["today","Today",t0],["tomorrow","Tomorrow",addDays(t0,1)],["nextmon","Next Mon",nextMon()]].filter(x=>!bound||x[2]<=bound).map(x=>[x[0],x[1]]);if(it.start)sq.push(["clear","Clear","mu"]);return row("Starts",`<div class="xdate"><input type="date" data-f="start" value="${esc(it.start||"")}" aria-label="Start date"></div>${qlinks("startbtn",sq)}<div class="mute dsm">Shows every day from here to the due day.</div>`)})():""}
+    ${k==="task"&&showDur?row("Duration",`<span class="qb segq">${[15,30,60,90].map(n=>`<button data-act="setdur" data-id="${id}" data-v="${n}" class="${durV===n?"on":""}" title="${n} minutes">${DT.fmtMinutes(n)}</button>`).join("")}</span><div class="xdate"><input data-f="minutes" class="durin" placeholder="or 45, 1h30" aria-label="Duration" value="${durV&&![15,30,60,90].includes(durV)?esc(DT.fmtMinutes(durV)):""}"></div>${durV?qlinks("setdur",[["","Clear","mu"]]):""}`):""}
+    ${k==="task"&&showRep?row("Repeats",`<select data-f="recur">${["","daily","weekly","monthly","yearly"].map(r=>`<option value="${r}" ${(it.recur||"")===r?"selected":""}>${r||"Doesn't repeat"}</option>`).join("")}</select>`):""}
+    ${k==="task"&&showRem&&RMD()?row("Reminder",`<div class="xdate"><input type="datetime-local" data-f="remindAt" aria-label="Remind me at" value="${esc(RMD().validRemind(it.remindAt)?RMD().toLocalInput(it.remindAt):"")}"></div>${qlinks("rembtn",RMD().quickPicks(Date.now(),it.due?tday(it):null).map(p=>[String(p.at),p.label]).concat(it.remindAt?[["","Clear","mu"]]:[]))}${S.notifyOn===false?`<div class="mute dsm">Notifications are off on this device: Settings › Notifications.</div>`:""}`):""}
+    ${k==="task"&&!(showStart&&showDur&&showRep&&showRem)?`<div class="xr xadd"><span class="mute dsm">Add</span>${[[showStart,"start","Start date"],[showDur,"dur","Duration"],[showRep,"rep","Repeat"],[showRem,"rem","Reminder"]].filter(x=>!x[0]).map(x=>`<button class="lnk" data-act="showf" data-id="${id}" data-f="${x[1]}">${x[2]}</button>`).join("")}</div>`:""}`,
+    details:()=>`${row("Tags",`<span class="chip tgchip" data-act="tgsph" data-id="${id}" role="button" tabindex="0" title="Change the sphere (one per item)"><i class="dot" style="background:${tintFor("sphere:"+sphereOfIt(it))}"></i>${esc(sphName(sphereOfIt(it)))}</span>${chs(collsOfIt(it),cname,"coll")}${(()=>{const c=tagCat();return TG.tagsOf(it,c).filter(x=>{const t=c.byId.get(x);return t&&!t.legacy}).map(x=>`<span class="ch" data-go="tag:${esc(x)}" style="cursor:pointer">${esc(TG.pathOf(x,c,false))}<b data-act="tgunfile" data-id="${id}" data-t="${esc(x)}" title="Remove this tag" aria-label="Remove ${esc(c.byId.get(x).name)}">×</b></span>`).join("")})()}<button class="lnk" data-act="tgadd" data-id="${id}">+ Tag…</button>`)}
+    ${isEv?row("Whose",`${seg("whose",[["mine","Mine"],["other","Someone else's"]],whoseOf(it))} ${(it.whoseAuto||!it.whose)?`<span class="mute dsm">auto-set${whoPersonOf(it)?" ("+esc(pname(whoPersonOf(it)))+")":""}, tap to confirm</span>`:""}`):""}
+    ${isEv?row("Highlight",seg("main",[["0","Regular"],["1","★ Main event of the day"]],it.main?"1":"0")):""}
+    ${isEv?row("Short title",`<input data-f="shortTitle" placeholder="${esc(autoShort(it))}" value="${esc(it.shortTitle||"")}" style="width:min(100%,320px)"> <button class="lnk" data-act="shortregen" data-id="${id}" title="Rebuild from the event title">Regenerate</button><div class="mute dsm">Shown for main events in the monthly log. Blank uses the auto version.</div>`):""}`,
+    conn:()=>`${row("People",`${chs(it.people,pname,"person")}${add("person","+ Person…",S.people)}`)}
+    ${row("Related",`${chs(it.events,ename,"event")}${chs(it.related,x=>{const o=itemById(x);return o?itemLabel(o):x},"rel")}${add("rel","+ Add related…")}${isEv?` <button data-act="newnote" data-id="${id}" class="xsens">+ New note</button>`:""}${back.length?`<div class="mute dsm" style="margin-top:3px">${isEv?"Notes and items linked here":"Linked from"}: ${back.slice(0,16).map(b=>`<span class="ch" data-go="${b.kind==="event"?"event":"item"}:${esc(b.id)}" style="cursor:pointer">${esc(itemLabel(b))}</span>`).join("")}</div>`:""}`)}
+    ${row("Links",`${lk.join("")}<input class="add" data-ent="link" placeholder="Paste a link, press Enter" style="width:210px">`)}`,
+    more:()=>`${row("Type",seg("kind",[["task","Task"],["event","Event"],["note","Note"],["document","Document"]],k))}
+    ${k==="task"?"":row("Date is",`<div class="xdate"><select data-f="datePrec" aria-label="How exact is this date"><option value="day" ${!isFuzzy(it)?"selected":""}>Exact day</option><option value="week" ${it.datePrec==="week"?"selected":""}>Week only</option><option value="month" ${it.datePrec==="month"?"selected":""}>Month only</option><option value="season" ${it.datePrec==="season"?"selected":""}>Season only</option><option value="year" ${it.datePrec==="year"?"selected":""}>Year only</option></select>${isFuzzy(it)?` <label class="mute dsm"><input type="checkbox" data-f="dateApprox" ${it.dateApprox?"checked":""}> around</label>`:""}</div>`)}
+    ${row("Logged",`<div class="xdate"><input type="datetime-local" data-f="loggedAt" aria-label="Logged at" value="${esc((it.loggedAt||"").slice(0,16))}"> <button class="lnk" data-act="lognow" data-id="${id}">Now</button></div>`)}
+    ${k==="task"?row("On day",`<div class="xdate"><input type="date" data-f="date" aria-label="The daily page this task sits on" title="The daily page this task sits on. It moves forward when the task is migrated." value="${esc(it.date||"")}"></div><div class="mute dsm">${it.status==="done"&&it.doneAt?"Completed "+esc(fmtDT(it.doneAt)):"Due "+esc(dueText(it))} · Migrated ${nmig(it)}×${(it.migs||[]).length?" ("+(it.migs||[]).map(m=>esc(shortDate(m.from)+"→"+shortDate(m.to))).join(", ")+")":""}</div>`):""}`};
   /* Read first (owner, 2026-12-06: "most of the time I am just looking at info"): every field shows as formatted text, long notes
      clamp with More, and each section's heading has an Edit pencil. Edit turns the whole item into the fields below; Done (in the
      bar at the top) turns it back. An untitled item opens ready to edit. docs/DESIGN.md › Reading and editing. */
   if(!xEditing(it)){
-    const xh=t=>`<div class="xt xth"><span>${t}</span><button type="button" class="xedb" data-act="xedit" data-id="${id}" title="Edit these details" aria-label="Edit ${esc(String(t).toLowerCase())}">${ic("edit")}Edit</button></div>`;
+    /* no Edit buttons (owner, 2026-12-12): a click on a section's text opens that section's fields in place; Done, a click
+       anywhere else or Esc puts it back (xceOpen below) */
+    const sec=xSecOf(it);
     const vrow=(l,c)=>c?`<div class="xr xrv"><label>${l}</label><div class="xv">${c}</div></div>`:"";
-    const card=(t,rows)=>rows.trim()?`<div class="xs">${xh(t)}<div class="xg">${rows}</div></div>`:"";
+    const edSec=(t,key,body)=>`<div class="xs xsed" data-xsec="${key}"><div class="xt xth"><span>${t}</span><button type="button" class="xedb xdone" data-act="xsecdone" data-id="${id}" title="Done editing">Done</button></div>${body}</div>`;
+    const card=(t,rows,key,hint)=>{if(key&&sec===key)return edSec(t,key,`<div class="xg">${key==="details"?ED.props()+ED.details():ED[key]()}</div>`);
+      if(!rows.trim()&&!hint)return"";
+      return`<div class="xs${key?" xce":""}"${key?` data-xsec="${key}"`:""}><div class="xt xth"><span>${t}</span></div><div class="xg">${rows.trim()?rows:`<p class="mute dsm xcehint">${hint}</p>`}</div></div>`};
     const rch=(go,label,lead)=>`<span class="ch" data-go="${go}" role="link" tabindex="0">${lead||""}${esc(label)}</span>`;
     const quiet=s=>`<span class="mute">${s}</span>`;
     /* Notes, images and files */
@@ -845,7 +876,7 @@ function expHtml(it,o){
     const filesR=fs.length?`<div class="xfiles">${fs.map(f=>`<a class="ch" href="${esc(fileHref(f))}" target="_blank" rel="noopener" data-aid="${esc(f.aid||"")}">${ic("clip")}${esc(f.name)}</a>`).join("")}</div>`:"";
     /* a task whose notes are a list of separate things offers to become one task per line */
     const spl=splitList(it),splitR=spl?`<button type="button" class="lnk xsplit" data-act="splittask" data-id="${id}">Split into ${spl.items.length} Tasks</button>`:"";
-    const notesH=o.panel||!(noteR||thumbs||filesR)?"":`<div class="xs">${xh(k==="document"?"Saved text":"Notes")}<div class="xg xgv">${keyHero(it)}${noteR}${splitR}${thumbs}${filesR}</div></div>`;
+    const notesH=o.panel?"":sec==="notes"?edSec(k==="document"?"Saved text":"Notes","notes",ED.notes()):!(noteR||thumbs||filesR)?card(k==="document"?"Saved text":"Notes","","notes",k==="document"?"No saved text. Click to add some.":"No notes yet. Click to write some."):`<div class="xs xce" data-xsec="notes"><div class="xt xth"><span>${k==="document"?"Saved text":"Notes"}</span></div><div class="xg xgv">${keyHero(it)}${noteR}${splitR}${thumbs}${filesR}</div></div>`;
     /* When */
     const ct=isEv?cleanTitle(it):null,late=k==="task"&&isOpen(it)&&!!it.due&&tday(it)<today();
     const relD=s=>{const r=rel(s);return r&&r!==shortDate(s)?` <span class="mute dsm">${esc(r)}</span>`:""};
@@ -888,56 +919,35 @@ function expHtml(it,o){
       +(k!=="task"&&isFuzzy(it)?vrow("Date is",esc(({week:"Week only",month:"Month only",season:"Season only",year:"Year only"})[it.datePrec]||"Exact day")+(it.dateApprox?" (around)":"")):"")
       +(it.loggedAt?vrow("Logged",esc(fmtDT(it.loggedAt))):"")
       +(k==="task"&&nmig(it)?vrow("Migrated",`${nmig(it)}×${(it.migs||[]).length?` <span class="mute dsm">${(it.migs||[]).map(m=>esc(shortDate(m.from)+" → "+shortDate(m.to))).join(", ")}</span>`:""}`):"");
-    const titleR=o.panel?"":`<div class="xtr"><div class="xtitle xtitle-r" data-act="xedit" data-id="${id}" data-focus="text" role="button" tabindex="0" title="Click to edit the title">${sxHidden(it)?`${ic("lock","lk")} ${esc(safeTitle(it))}`:esc(it.text)||quiet("Untitled")}</div></div>`;
-    return`<div class="exp xread${o.insp?" in-insp":""}${o.panel?" in-panel":""}" data-xid="${id}">
-   ${titleR?`<div class="xhead">${titleR}${xChips(it)}</div>`:""}
+    /* the title is typed into where it reads; while it is redacted a click asks to show it first (the reveal's own confirmation) */
+    const titleR=o.panel?"":sec==="title"?ED.title().replace('class="xtr"','class="xtr xsed" data-xsec="title"'):`<div class="xtr"><div class="xtitle xtitle-r" data-act="${sxHidden(it)?"reveal":"xedit"}" data-id="${id}" data-sec="title" data-focus="text" role="button" tabindex="0" title="${sxHidden(it)?"Hidden because it may be sensitive. Click to show it":"Click to edit the title"}">${sxHidden(it)?`${ic("lock","lk")} ${esc(safeTitle(it))}`:esc(it.text)||quiet("Untitled")}</div></div>`;
+    return`<div class="exp xread${sec?" xsecon":""}${o.insp?" in-insp":""}${o.panel?" in-panel":""}" data-xid="${id}">
+   ${titleR?`<div class="xhead">${titleR}${sec==="title"?"":xChips(it)}</div>`:""}
    ${o.panel?"":recSugHtml(it,"item")}
    ${notesH}
    ${o.panel?"":meetH}
-   ${card("When",whenR)}
-   ${card("Details",detR)}
-   ${card("Connections",conR)}
-   <details class="xs xadv" data-mid="${id}" ${S.xmore&&S.xmore[it.id]?"open":""}><summary><span class="xt">More</span><span class="mute dsm">Type, log times${k==="task"?", history":""}</span></summary><div class="xg">${moreR}</div></details>
+   ${card("When",whenR,"when")}
+   ${card("Details",detR,"details")}
+   ${card("Connections",conR,"conn","No people, related items or links yet. Click to add some.")}
+   ${sec==="more"?edSec("More","more",`<div class="xg">${ED.more()}</div>`):`<details class="xs xadv xce" data-xsec="more" data-mid="${id}" ${S.xmore&&S.xmore[it.id]?"open":""}><summary><span class="xt">More</span><span class="mute dsm">Type, log times${k==="task"?", history":""}</span></summary><div class="xg">${moreR}</div></details>`}
    ${ftH}</div>`;
   }
   return`<div class="exp xediting${o.insp?" in-insp":""}${o.panel?" in-panel":""}" data-xid="${id}">
    <div class="xebar"><span>Editing</span><span class="sp"></span><button type="button" class="xedb xdone" data-act="xedit" data-id="${id}" title="Done editing">Done</button></div>
-   <div class="xhead">${o.panel?"":`<div class="xtr"><textarea class="xtitle" data-f="text" rows="1" aria-label="Title">${esc(it.text)}</textarea></div>`}
-    <div class="xg xprops">${k==="document"?row("Link",`${docChip(it)||`<span class="mute dsm">No link yet.</span>`} <button class="lnk" data-act="doclink" data-id="${id}">${window.tabulaDocuments.docUrl(it)?"Change Link…":"Add Link…"}</button>`):""}${isEv?row("Kind",kindEd):""}${k==="task"?row("Status",seg("status",[["open","Open"],["done","Done"],["dropped","Dropped"]],st))+row("List",seg("list",[["next","Next"],["waiting","Waiting"],["someday","Someday"]],listOf(it))):""}${row("Priority",`<button class="tbi${it.star?" on":""}" data-act="star" data-id="${id}" title="${it.star?"Priority. Click to clear":"Mark as priority"}" aria-label="Priority" aria-pressed="${!!it.star}">${ic("bang")}</button>`)}${row("Sensitive",`<button class="tbi${it.sensitive?" on":""}" data-act="sens" data-id="${id}" title="${it.sensitive?sensTip(it):"Mark sensitive: its sensitive parts are hidden until clicked"}" aria-label="Sensitive" aria-pressed="${!!it.sensitive}">${ic("lock")}</button>${it.sensitive?` ${sxDetail(it)}`:""}`)}</div></div>
-   ${o.panel?"":`<div class="xs"><div class="xt">${k==="document"?"Saved text":"Notes"}</div><div class="kwrap">${keyHero(it)}<div class="kmain">${noteEditor(it)}</div></div><div class="xg">${`<div class="xr">${imagesRow(it)}</div><div class="xr">${filesRow(it)}</div>`}</div></div>`}
+   <div class="xhead">${o.panel?"":ED.title()}
+    <div class="xg xprops">${ED.props()}</div></div>
+   ${o.panel?"":`<div class="xs"><div class="xt">${k==="document"?"Saved text":"Notes"}</div>${ED.notes()}</div>`}
    ${o.panel?"":meetH}
-   <div class="xs"><div class="xt">When</div><div class="xg">
-    ${k==="task"?"":row(isEv?"Date":k==="document"?"Added":"Day",`<div class="xdate"><input type="date" data-f="date" value="${esc(it.date||"")}"></div><div class="mute dsm">${isFuzzy(it)?`<b>${esc(dateLabel(it))}</b>`:esc(rel(it.date))}</div>`)}
-    ${isEv?row("Time",`<div class="xdate"><input data-f="time" data-tpick autocomplete="off" placeholder="e.g. 10:00 AM" aria-label="Time" value="${esc(it.time||"")}" style="width:11.5em"> <span class="mute dsm">through</span> <input type="date" data-f="end" aria-label="Ends on" value="${esc(it.end||"")}"></div>`):""}
-    ${row("Where",plWhereEdit(it))}
-    ${k==="task"?row("Due",`${dueKindSeg}<div class="xdate">${dueIn}${dk!=="day"&&dpr?`<span class="mute dsm">${esc(DT.dueLabel(it,today()))}</span>`:""}</div>${qlinks("duebtn",dueQ.filter(([v])=>v!=="clear"||it.due).map(([v,l])=>[v,l,v==="clear"?"mu":""]))}${dk!=="day"?`<div class="mute dsm">Shows every day of the ${dk} and is overdue only once it ends.</div>`:""}`):""}
-    ${k==="task"&&showStart?(()=>{const t0=today(),bound=dpr?dpr.end:(it.due||""),sq=[["today","Today",t0],["tomorrow","Tomorrow",addDays(t0,1)],["nextmon","Next Mon",nextMon()]].filter(x=>!bound||x[2]<=bound).map(x=>[x[0],x[1]]);if(it.start)sq.push(["clear","Clear","mu"]);return row("Starts",`<div class="xdate"><input type="date" data-f="start" value="${esc(it.start||"")}" aria-label="Start date"></div>${qlinks("startbtn",sq)}<div class="mute dsm">Shows every day from here to the due day.</div>`)})():""}
-    ${k==="task"&&showDur?row("Duration",`<span class="qb segq">${[15,30,60,90].map(n=>`<button data-act="setdur" data-id="${id}" data-v="${n}" class="${durV===n?"on":""}" title="${n} minutes">${DT.fmtMinutes(n)}</button>`).join("")}</span><div class="xdate"><input data-f="minutes" class="durin" placeholder="or 45, 1h30" aria-label="Duration" value="${durV&&![15,30,60,90].includes(durV)?esc(DT.fmtMinutes(durV)):""}"></div>${durV?qlinks("setdur",[["","Clear","mu"]]):""}`):""}
-    ${k==="task"&&showRep?row("Repeats",`<select data-f="recur">${["","daily","weekly","monthly","yearly"].map(r=>`<option value="${r}" ${(it.recur||"")===r?"selected":""}>${r||"Doesn't repeat"}</option>`).join("")}</select>`):""}
-    ${k==="task"&&showRem&&RMD()?row("Reminder",`<div class="xdate"><input type="datetime-local" data-f="remindAt" aria-label="Remind me at" value="${esc(RMD().validRemind(it.remindAt)?RMD().toLocalInput(it.remindAt):"")}"></div>${qlinks("rembtn",RMD().quickPicks(Date.now(),it.due?tday(it):null).map(p=>[String(p.at),p.label]).concat(it.remindAt?[["","Clear","mu"]]:[]))}${S.notifyOn===false?`<div class="mute dsm">Notifications are off on this device: Settings › Notifications.</div>`:""}`):""}
-    ${k==="task"&&!(showStart&&showDur&&showRep&&showRem)?`<div class="xr xadd"><span class="mute dsm">Add</span>${[[showStart,"start","Start date"],[showDur,"dur","Duration"],[showRep,"rep","Repeat"],[showRem,"rem","Reminder"]].filter(x=>!x[0]).map(x=>`<button class="lnk" data-act="showf" data-id="${id}" data-f="${x[1]}">${x[2]}</button>`).join("")}</div>`:""}
-   </div></div>
-   <div class="xs"><div class="xt">Details</div><div class="xg">
-    ${row("Tags",`<span class="chip tgchip" data-act="tgsph" data-id="${id}" role="button" tabindex="0" title="Change the sphere (one per item)"><i class="dot" style="background:${tintFor("sphere:"+sphereOfIt(it))}"></i>${esc(sphName(sphereOfIt(it)))}</span>${chs(collsOfIt(it),cname,"coll")}${(()=>{const c=tagCat();return TG.tagsOf(it,c).filter(x=>{const t=c.byId.get(x);return t&&!t.legacy}).map(x=>`<span class="ch" data-go="tag:${esc(x)}" style="cursor:pointer">${esc(TG.pathOf(x,c,false))}<b data-act="tgunfile" data-id="${id}" data-t="${esc(x)}" title="Remove this tag" aria-label="Remove ${esc(c.byId.get(x).name)}">×</b></span>`).join("")})()}<button class="lnk" data-act="tgadd" data-id="${id}">+ Tag…</button>`)}
-    ${isEv?row("Whose",`${seg("whose",[["mine","Mine"],["other","Someone else's"]],whoseOf(it))} ${(it.whoseAuto||!it.whose)?`<span class="mute dsm">auto-set${whoPersonOf(it)?" ("+esc(pname(whoPersonOf(it)))+")":""}, tap to confirm</span>`:""}`):""}
-    ${isEv?row("Highlight",seg("main",[["0","Regular"],["1","★ Main event of the day"]],it.main?"1":"0")):""}
-    ${isEv?row("Short title",`<input data-f="shortTitle" placeholder="${esc(autoShort(it))}" value="${esc(it.shortTitle||"")}" style="width:min(100%,320px)"> <button class="lnk" data-act="shortregen" data-id="${id}" title="Rebuild from the event title">Regenerate</button><div class="mute dsm">Shown for main events in the monthly log. Blank uses the auto version.</div>`):""}
-   </div></div>
-   <div class="xs"><div class="xt">Connections</div><div class="xg">
-    ${row("People",`${chs(it.people,pname,"person")}${add("person","+ Person…",S.people)}`)}
-    ${row("Related",`${chs(it.events,ename,"event")}${chs(it.related,x=>{const o=itemById(x);return o?itemLabel(o):x},"rel")}${add("rel","+ Add related…")}${isEv?` <button data-act="newnote" data-id="${id}" class="xsens">+ New note</button>`:""}${back.length?`<div class="mute dsm" style="margin-top:3px">${isEv?"Notes and items linked here":"Linked from"}: ${back.slice(0,16).map(b=>`<span class="ch" data-go="${b.kind==="event"?"event":"item"}:${esc(b.id)}" style="cursor:pointer">${esc(itemLabel(b))}</span>`).join("")}</div>`:""}`)}
-    ${row("Links",`${lk.join("")}<input class="add" data-ent="link" placeholder="Paste a link, press Enter" style="width:210px">`)}
-   </div></div>
-   <details class="xs xadv" data-mid="${id}" ${S.xmore&&S.xmore[it.id]?"open":""}><summary><span class="xt">More</span><span class="mute dsm">Type, log times${k==="task"?", history":""}</span></summary><div class="xg">
-    ${row("Type",seg("kind",[["task","Task"],["event","Event"],["note","Note"],["document","Document"]],k))}
-    ${k==="task"?"":row("Date is",`<div class="xdate"><select data-f="datePrec" aria-label="How exact is this date"><option value="day" ${!isFuzzy(it)?"selected":""}>Exact day</option><option value="week" ${it.datePrec==="week"?"selected":""}>Week only</option><option value="month" ${it.datePrec==="month"?"selected":""}>Month only</option><option value="season" ${it.datePrec==="season"?"selected":""}>Season only</option><option value="year" ${it.datePrec==="year"?"selected":""}>Year only</option></select>${isFuzzy(it)?` <label class="mute dsm"><input type="checkbox" data-f="dateApprox" ${it.dateApprox?"checked":""}> around</label>`:""}</div>`)}
-    ${row("Logged",`<div class="xdate"><input type="datetime-local" data-f="loggedAt" aria-label="Logged at" value="${esc((it.loggedAt||"").slice(0,16))}"> <button class="lnk" data-act="lognow" data-id="${id}">Now</button></div>`)}
-    ${k==="task"?row("On day",`<div class="xdate"><input type="date" data-f="date" aria-label="The daily page this task sits on" title="The daily page this task sits on. It moves forward when the task is migrated." value="${esc(it.date||"")}"></div><div class="mute dsm">${it.status==="done"&&it.doneAt?"Completed "+esc(fmtDT(it.doneAt)):"Due "+esc(dueText(it))} · Migrated ${nmig(it)}×${(it.migs||[]).length?" ("+(it.migs||[]).map(m=>esc(shortDate(m.from)+"→"+shortDate(m.to))).join(", ")+")":""}</div>`):""}
-   </div></details>
+   <div class="xs"><div class="xt">When</div><div class="xg">${ED.when()}</div></div>
+   <div class="xs"><div class="xt">Details</div><div class="xg">${ED.details()}</div></div>
+   <div class="xs"><div class="xt">Connections</div><div class="xg">${ED.conn()}</div></div>
+   <details class="xs xadv" data-mid="${id}" ${S.xmore&&S.xmore[it.id]?"open":""}><summary><span class="xt">More</span><span class="mute dsm">Type, log times${k==="task"?", history":""}</span></summary><div class="xg">${ED.more()}</div></details>
    ${ftH}</div>`;
 }
-/* An item's details read as text until Edit; S.xedit remembers the choice per item until the page changes */
-function xEditing(it){const v=S.xedit&&S.xedit[it.id];return v!==undefined?!!v:!String(it.text||"").trim()}
+/* An item's details read as text; S.xedit holds, per item until the page changes, true (every field: a new untitled item) or the
+   name of the one section a click opened ("title", "notes", "when", "details", "conn", "more") */
+function xEditing(it){const v=S.xedit&&S.xedit[it.id];return v!==undefined?v===true:!String(it.text||"").trim()}
+function xSecOf(it){const v=S.xedit&&S.xedit[it.id];if((v==="notes"||v==="title")&&sxHidden(it))return null;return typeof v==="string"?v:null}
 function detailHtml(it){
   const d=(it.detail||"").trim();if(!d)return"";const mo=S.moreOpen[it.id],long=d.length>90||d.includes("\n");
   return`<div class="clamp1 ${mo?"open":""}">${mo?'<div class="mkd">'+inlineImgs(mdRender(it,d),1)+'</div>':inlineImgs(linkTerms(it,mdPlain(d).replace(/\s*\n\s*/g," · ")),0)}</div>${long?`<button class="lnk" data-act="moretxt" data-id="${esc(it.id)}">${mo?"show less ▴":"show more ▾"}</button>`:""}`;
@@ -5554,7 +5564,8 @@ function personHead(x){
     dates:["Key dates",["Key Dates"],F("Dates",kd,1)]};
   const ed=edOn()&&S.ed.only?S.ed.only:null,edCard=k=>ed&&ed.join()===(G[k]||[])[1].join();
   const tools=(k,t)=>`<span class="pcd-g" data-pcd-grip="${k}" title="Drag to move ${esc(t)}" aria-label="Move ${esc(t)}" role="button" tabindex="-1">${ic("grip")}</span>`;
-  const pen=(k,t)=>`<button type="button" class="tbi pcd-e" data-act="edsec" data-s="${k}" title="Edit ${esc(t)}" aria-label="Edit ${esc(t)}">${ic("edit")}</button>`;
+  /* no pencils (owner, 2026-12-12: "I don't like having to click 'edit'"): a click on a card's text opens its fields (pcdEdit) */
+  const pen=()=>"";
   const edPanel=(t)=>`<div class="panel pcd-ed"><h2>${esc(t)}</h2>${edForm(x)}<div class="row pcd-edb"><span class="edstat mute dsm" aria-live="polite"></span><span class="sp"></span><button data-act="edcancel" title="Put back what was there when you opened Edit">Cancel</button><button class="pri" data-act="eddone">Save</button></div></div>`;
   const cards={},empty=[];
   Object.entries(G).forEach(([k,[t,,b]])=>{if(edCard(k)){cards[k]=edPanel(t);return}if(!b){empty.push([k,t]);return}
@@ -5566,6 +5577,8 @@ function personHead(x){
   let saved=null;try{saved=JSON.parse(localStorage.getItem(VZ.PCARDS_KEY)||"null")}catch(_){}
   const order=VZ.cardOrder(saved,["about","contact","home","work","dates","family","household","photos"]).filter(k=>cards[k]);
   const body=order.map(k=>`<section class="pcd" data-pcd="${k}">${tools(k,({about:"About",contact:"Contact",home:"Home",work:"Work",dates:"Key dates",family:"Family",household:"Household",photos:"Photos"})[k])}${cards[k]}</section>`).join("");
+  if(!x.note&&!(ed&&ed.join()==="Notes"))empty.push(["notes","Notes"]);
+  const noteEd=ed&&ed.join()==="Notes"?`<section class="pcd" data-pce="notes">${edPanel("Notes")}</section>`:"";
   const adds=empty.length&&!ed?`<div class="pcd-add"><span class="mute dsm">Add</span>${empty.map(([k,t])=>`<button type="button" class="lnk" data-act="edsec" data-s="${k}">${esc(t)}</button>`).join("")}</div>`:"";
   /* two layouts (owner, 2026-12-07): the info as a column beside the timeline, or across the top with the timeline below */
   const lay=VZ.personLayout(localStorage.getItem(VZ.PLAYOUT_KEY));
@@ -5573,8 +5586,8 @@ function personHead(x){
   const navH=nav?`<span class="ppnav">${nav.prev?`<button type="button" class="tbi" data-go="person:${esc(nav.prev)}" title="Previous person" aria-label="Previous person">${ic("chevl")}</button>`:`<span class="tbi"></span>`}<span class="mute dsm">${nav.label}</span>${nav.next?`<button type="button" class="tbi" data-go="person:${esc(nav.next)}" title="Next person" aria-label="Next person">${ic("chev")}</button>`:`<span class="tbi"></span>`}</span>`:"";
   const layH=`<span class="pplay" role="group" aria-label="Page layout">${[["side","laySide","Info beside the timeline"],["top","layTop","Info above the timeline"]].map(([v,i,t])=>`<button type="button" class="tbi${lay===v?" on":""}" data-act="playout" data-v="${v}" title="${t}" aria-label="${t}" aria-pressed="${lay===v}">${ic(i)}</button>`).join("")}</span>`;
   /* the head: a modest photo beside the name (owner: photos were "weirdly prominent"), ways to reach them, Edit for everything */
-  const head=`<div class="row pphd"><span class="pphav" data-act="cropphoto" data-id="${esc(x.id)}" title="${photoUrl(x)?"Crop, zoom or change the photo":"Add a photo"}">${pav(x,1)}</span><div class="pphn"><b class="t-head">${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.isSelf?[x.role,x.company].filter(Boolean).join(", "):x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div>${qa?`<div class="ppqa">${qa}</div>`:""}</div><button data-act="editent" title="Edit every field">Edit</button></div>`;
-  return`<div class="pprof pl-${lay}"><div class="pptools">${navH}<span class="sp"></span>${layH}</div><div class="pp-l">${head}<div class="pcds" data-pcds="1">${body}</div>${adds}</div><div class="pp-r">${x.isSelf?meIntro(x):""}${recSugHtml(x,"person")}`;
+  const head=`<div class="row pphd"><span class="pphav" data-act="cropphoto" data-id="${esc(x.id)}" title="${photoUrl(x)?"Crop, zoom or change the photo":"Add a photo"}">${pav(x,1)}</span><div class="pphn"><b class="t-head pce" data-pce="about" title="Click to edit">${esc(dispName(x))}</b>${x.preferred?` <span class="mute dsm">${esc(x.name)}</span>`:""}<div class="mute">${esc(x.isSelf?[x.role,x.company].filter(Boolean).join(", "):x.context||[relList(x).join(", "),x.role,x.company].filter(Boolean).join(" · "))}</div>${qa?`<div class="ppqa">${qa}</div>`:""}</div></div>`;
+  return`<div class="pprof pl-${lay}"><div class="pptools">${navH}<span class="sp"></span>${layH}</div><div class="pp-l">${head}<div class="pcds" data-pcds="1">${body}</div>${noteEd}${adds}</div><div class="pp-r">${x.isSelf?meIntro(x):""}${recSugHtml(x,"person")}`;
 }
 /* moving a person page's cards by their grab handle (drag and drop); the order is saved for this device */
 (function(){let drag=null;
@@ -5601,7 +5614,7 @@ function pageEntity(kind){
   let h=kind==="person"?personHead(x)+`<div class="row"><span class="mute">${items.length} items</span></div>`:`<div class="row"><button data-act="editent">Edit</button>${kind==="coll"&&x.dynamic?`<button class="pri" data-act="sweep">✨ Refresh with AI</button>`:""}<span class="mute">${items.length} items</span><span class="sp"></span></div>`;
   if(x.definition)h+=`<p class="mute">Definition: ${esc(x.definition)}${x.lastRun?" · last refreshed "+new Date(x.lastRun).toLocaleDateString():""}</p>`;
   if(x.start)h+=`<p class="mute">${esc(x.start)}${x.end?" → "+esc(x.end):""}</p>`;
-  if(x.note)h+=`<div class="panel mkd">${inlineImgs(mdRender(null,x.note),1)}</div>`;
+  if(x.note&&!(kind==="person"&&S.ed&&S.ed.only&&S.ed.only.join()==="Notes"))h+=`<div class="panel mkd"${kind==="person"?` data-pce="notes"`:""}>${inlineImgs(mdRender(null,x.note),1)}</div>`;
   if(S.busy)h+=`<p class="mute">⏳ ${esc(S.busy)}</p>`;
   S.exView={key:kind+x.id};
   if(kind==="person"){
@@ -6967,6 +6980,55 @@ document.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.isComposing||!e.ta
 /* Edit and Done keep focus where it is on press, so the field being typed in isn't blurred (and the panel redrawn) before the click
    lands; the click then lets go of the field itself, which saves it, and switches modes */
 document.addEventListener("mousedown",e=>{if(e.target.closest&&e.target.closest(".xedb,.xtitle-r"))e.preventDefault()});
+/* Click straight into what you read (owner, 2026-12-12: "I'd like to just be able to start editing anything by clicking into it.
+   I don't like having to click 'edit'"). A click on the plain text of a section of an item's details (a row's label or value, the
+   notes, the space around them) opens only that section's fields in place, with the row clicked in focus; chips, links, dates and
+   buttons inside keep doing what they do. Done, Esc or a click anywhere else puts it back to reading. A person page's cards (and
+   their notes) open their own group of fields the same way (S.ed.only). Redacted text is never opened this way: its Show asks first. */
+const CE_SKIP="a,button,input,textarea,select,summary,img,video,label.edchk,[data-act],[data-go],[data-dpick],[role=button],[role=link],[contenteditable],.ch,.chip,.tok,.sxr,.pcd-g";
+const CE_FLOAT=".selmenu,.menu,.dpick,.tpick,.tp-scrim,.dp-bub,#modal,#aiq-menu,.aiq-rev,.toast,#durm,.combomenu";
+const PCD_ONLY={about:["Name","About"],contact:["Contact"],home:["Home"],work:["Organizations"],dates:["Key Dates"],family:["Family and Relationships"],notes:["Notes"]};
+function xceOpenId(){const m=S.xedit||{};return Object.keys(m).find(k=>typeof m[k]==="string")||null}
+function xceBlur(){const a=document.activeElement;if(a&&a.blur&&a!==document.body)a.blur()}
+function xceClose(){const id=xceOpenId();if(!id)return false;xceBlur();S.xedit[id]=false;if(S.mdPrev)delete S.mdPrev[id];paintContent();paintInsp(true);return true}
+function xceOpen(xid,sec,label){const it=itemById(xid);if(!it||(sec==="notes"||sec==="title")&&sxHidden(it))return;
+  xceBlur();const m=S.xedit=S.xedit||{};Object.keys(m).forEach(k=>{if(typeof m[k]==="string"){m[k]=false;if(S.mdPrev)delete S.mdPrev[k]}});m[xid]=sec;
+  if(sec==="notes")(S.mdPrev=S.mdPrev||{})[xid]=false;
+  paintContent();paintInsp(true);
+  setTimeout(()=>{const box=document.querySelector(`.exp[data-xid="${CSS.escape(xid)}"] [data-xsec="${sec}"]`);if(!box)return;
+    let row=null;if(label)box.querySelectorAll(".xr").forEach(r=>{const l=r.querySelector(":scope>label");if(!row&&l&&l.textContent.trim()===label)row=r});
+    const f=(row||(sec==="notes"||sec==="title"||sec==="conn"?box:null))?.querySelector('textarea:not([hidden]),input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=date]):not([type=month]):not([type=datetime-local]):not([data-tpick]),select');
+    if(f){f.focus({preventScroll:true});if(f.tagName==="TEXTAREA"){const L=f.value.length;f.setSelectionRange(L,L)}}
+    (row||box).scrollIntoView({block:"nearest"})},60)}
+async function pcdEdit(k){const only=PCD_ONLY[k];if(!only)return;if(S.ed){edLeave();await edQ}startEdit(S.view,S.arg,only)}
+/* A tap is read on the press (a mouse) or on a short touch that didn't scroll: leaving a field saves it and can redraw the page
+   under the pointer before a click would land, so the click itself can't be relied on */
+let cePend=null,ceDown=null;
+function cePendClose(){const p=cePend;cePend=null;if(!p)return;
+  if(p.person){if(S.ed&&S.ed===p.ed)edDone();return}
+  if(xceOpenId()===p.id&&S.xedit[p.id]===p.was)xceClose()}
+function ceTap(t){if(!t||!t.closest||t.closest(CE_FLOAT))return;
+  const live=!t.closest(CE_SKIP),inPage=!!t.closest("#content,#insp");
+  /* a person page: a card's text opens that card's fields; a tap anywhere else saves and closes them */
+  const onP=document.querySelector("#content .pprof");
+  if(onP&&S.ed&&S.ed.only){if(t.closest(".pcd-ed,#edform"))return;
+    const pc=inPage&&t.closest(".pcd[data-pcd],[data-pce]"),k=pc&&(pc.dataset.pce||pc.dataset.pcd);
+    if(live&&k&&PCD_ONLY[k]){pcdEdit(k);return}
+    if(live)edDone();else{cePend={person:1,ed:S.ed};setTimeout(cePendClose,900)}return}
+  if(onP&&!S.ed&&live&&inPage){const pc=t.closest(".pcd[data-pcd],[data-pce]"),k=pc&&(pc.dataset.pce||pc.dataset.pcd);if(k&&PCD_ONLY[k]){pcdEdit(k);return}}
+  /* an item's details */
+  const openId=xceOpenId();if(t.closest(".xsed"))return;
+  const tl=inPage&&t.closest(".exp.xread .xtitle-r[data-act=xedit]");
+  if(tl){xceOpen(tl.closest(".exp").dataset.xid,"title","");return}
+  const box=inPage&&t.closest(".exp.xread .xce[data-xsec]");
+  if(box&&live){const x=box.closest(".exp"),r=t.closest(".xr"),l=r&&r.querySelector(":scope>label");xceOpen(x.dataset.xid,box.dataset.xsec,l?l.textContent.trim():"");return}
+  /* a button or chip elsewhere still does its job first; the section closes after, unless that opened another */
+  if(openId){if(live)xceClose();else{cePend={id:openId,was:S.xedit[openId]};setTimeout(cePendClose,900)}}}
+document.addEventListener("pointerdown",e=>{if(e.button)return;if(e.pointerType==="mouse"){ceTap(e.target);return}ceDown={x:e.clientX,y:e.clientY,at:Date.now(),t:e.target}});
+document.addEventListener("pointerup",e=>{const d=ceDown;ceDown=null;if(!d||e.pointerType==="mouse"||Math.hypot(e.clientX-d.x,e.clientY-d.y)>10||Date.now()-d.at>700)return;ceTap(d.t)});
+document.addEventListener("click",()=>{if(cePend)setTimeout(cePendClose,0)});
+document.addEventListener("keydown",e=>{if(e.key!=="Escape"||document.querySelector(CE_FLOAT.split(",").map(s=>s+".open").join(",")+",#modal.on"))return;
+  if(xceOpenId()){e.preventDefault();e.stopPropagation();xceClose()}else if(S.ed&&S.ed.only&&document.querySelector("#content .pprof")){e.preventDefault();e.stopPropagation();edDone()}},true);
 /* the Inbox's Review mode is driven by keys (src/visual.ts reviewKey): Enter confirm, X dismiss, E edit, ← → step, Space details */
 document.addEventListener("keydown",e=>{const box=S.view==="review"&&document.querySelector("#content .ibx-rev");if(!box)return;
   if(document.getElementById("modal").classList.contains("on")||document.querySelector(".menu.open,#durm"))return;
@@ -7098,7 +7160,11 @@ document.addEventListener("click",async e=>{
     case"imgdl":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m)imgDownload(m);break}
     case"tselect":S.tsel=tselOn()?null:{on:true,ids:{},key:S.view==="daily"?"daily":S.view==="list"?"list-"+S.arg:S.view+S.arg};paintContent();break;
     case"tbulk":await tselBulk(el.dataset.v,el.dataset.a);break;
-    case"xedit":{const x0=itemById(el.dataset.id||id);if(!x0)break;const on=!xEditing(x0),f=el.dataset.focus;if(on&&sxHidden(x0)){if(!await sxAsk("the hidden text to edit it"))break;S.reveal[x0.id]=true;const h0=location.hash;sxRehide(()=>{if(location.hash===h0&&S.reveal[x0.id]){delete S.reveal[x0.id];S.xedit[x0.id]=false;paintContent();paintInsp(true)}})}
+    case"xsecdone":xceClose();break;
+    case"xedit":{const x0=itemById(el.dataset.id||id);if(!x0)break;const sc=el.dataset.sec;
+      /* a click on the title opens just the title (xceOpen); opening a section never shows redacted text */
+      if(sc){xceOpen(x0.id,sc,"");break}
+      const on=!xEditing(x0),f=el.dataset.focus;if(on&&sxHidden(x0)){if(!await sxAsk("the hidden text to edit it"))break;S.reveal[x0.id]=true;const h0=location.hash;sxRehide(()=>{if(location.hash===h0&&S.reveal[x0.id]){delete S.reveal[x0.id];S.xedit[x0.id]=false;paintContent();paintInsp(true)}})}
       /* let a field being typed in save first (Safari leaves focus in it when a button is clicked) */
       const a0=document.activeElement;if(a0&&a0.blur&&a0!==document.body)a0.blur();
       S.xedit=S.xedit||{};S.xedit[x0.id]=on;paintContent();paintInsp(true);
@@ -7268,7 +7334,7 @@ document.addEventListener("click",async e=>{
       toastUndo(r.edited?"Left your edited text as it is. "+docSay(r):"Read again · "+docSay(r),async()=>{const w=JSON.parse(was);d.text=w.t;if(w.dt===undefined)delete d.detail;else d.detail=w.dt;if(w.doc===undefined)delete d.doc;else d.doc=w.doc;await saveItem(d)});break}
     case"newent":e.stopPropagation();if(el.dataset.k==="event")openNew("event");else openNewEntity(el.dataset.k);break;
     case"editent":if(S.ed){edLeave();await edQ}startEdit(S.view,S.arg);break;
-    case"edsec":{if(S.ed){edLeave();await edQ}const only={about:["Name","About"],contact:["Contact"],home:["Home"],work:["Organizations"],dates:["Key Dates"],family:["Family and Relationships"]}[el.dataset.s];if(only)startEdit(S.view,S.arg,only);break}
+    case"edsec":await pcdEdit(el.dataset.s);break;
     case"playout":try{localStorage.setItem(VZ.PLAYOUT_KEY,el.dataset.v)}catch(_){}paintContent();break;
     case"mepick":case"menew":{const g=document.getElementById(act==="mepick"?"me_pick":"me_name"),v=g&&g.value.trim();if(!v){toast(act==="mepick"?"Pick a person first.":"Type your name first.");break}
       let me;if(act==="mepick")me=S.people.find(p=>p.id===v);else{const parts=v.split(/\s+/);me={id:uid("p"),name:v,first:parts[0],last:parts.slice(1).join(" "),rels:[],rel:"",ptype:[],ptypeAuto:false,created:Date.now(),edited:true}}

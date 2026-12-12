@@ -2,6 +2,17 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-12.
 
 ## Where we are
+- **Changed 2026-12-12, newest (owner: "Ideally I'd like to just be able to start editing anything by clicking into it. I don't like
+  having to click 'edit'"):** no Edit buttons or pencils on item details or person pages. In an item's details (task side panel, the
+  Details pane beside a full page, its sheet on a phone) a click on a section's text opens only that section's fields in place, with
+  the row clicked in focus; the title opens on its own; chips, links and the in-place date, time, kind and due controls still do
+  their own thing. Done at the section's heading, Esc or a click anywhere else goes back to reading; an empty Notes or Connections says
+  "Click to add". A person page's cards and name open their group's fields the same way (Save and Cancel kept; a click outside or Esc
+  saves); their notes too, and an empty Notes is an Add link. Redacted text never opens by a click (its Show asks first, from the
+  redaction change that landed just before). `ED`, `xSecOf`, `ceTap`, `xceOpen`, `xceClose`, `pcdEdit` in `app.js`. Full pages
+  already had the title and body typed into directly. Checked in demo mode at 1400 wide and on an emulated iPhone 13 (open a section
+  by its label, type, click outside, Esc, notes, title, person Contact and name). Not checked: real iOS Safari. Still with Edit: tag
+  settings, image page, place details, Day note, organizations, collections (roadmap).
 - **Changed 2026-12-12, newest (owner: hover message on redacted parts, confirm before showing, auto-hide after a few minutes or on
   leaving the page, an info icon, a tag on the item):** each hidden passage starts with a struck-through eye and its hover says it
   may be sensitive; clicking a passage, the whole-text block, Show All and Edit, or Edit asks first; what is shown hides again after

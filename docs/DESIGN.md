@@ -88,14 +88,14 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
       week (birthday, anniversary) is an accent badge at the top right. Grouping still works (headings over each gallery).
     - **A person's page** (owner, 2026-12-07: "edit options around all fields or field areas", photos "weirdly prominent",
       "cards that can be moved around… with grab handle icons", "an option to put their info at the top"): a head (a 64 px photo
-      beside the name, how they fit, round Email and Call buttons, Edit for every field), then **cards**, one per group of fields:
-      About, Contact, Home, Work, Key dates, Family and relationships, Household, Photos. Each field card has a pencil that opens
-      only its own fields in place, with Cancel and Save (`S.ed.only`); Edit in the head still opens them all. An empty group is
+      beside the name, how they fit, round Email and Call buttons), then **cards**, one per group of fields:
+      About, Contact, Home, Work, Key dates, Family and relationships, Household, Photos. A click on a field card's text (or the name)
+      opens only its own fields in place, with Cancel and Save (`S.ed.only`); no pencils (2026-12-12, Reading and editing). An empty group is
       an "Add Contact · Home · Work…" line under the cards, not an empty card. On a desktop a card shows a grab handle on hover
       at its top; dragging moves it, and the order is kept per device (`VZ.cardOrder`, `bj_pcards`). Above the page: ‹ N of M ›
       (the people list as last shown, `VZ.personNav`) and a two-icon layout switch, kept per device (`bj_play`): **beside** (a
       320 px column of cards, labels above values, with Suggested and the timeline on the right, 1100+ wide) or **on top** (the
-      cards in a grid across the top, the timeline below). The phone keeps one column, with pencils but no handles or switch.
+      cards in a grid across the top, the timeline below). The phone keeps one column, with no handles or switch.
     - **Choosing a profile photo** (owner, 2026-12-07: "offer option to use an existing image… photos tagged with the person or
       choose others… can upload a new one"): the head's photo with none yet, Add/Change Photo in Edit, and Choose Another… in
       the crop sheet open one sheet (`photoPick`): Upload New…, Photos with them, then Other images (newest first, searchable by
@@ -624,15 +624,22 @@ formatted text." So **anything a person can edit is shown first as formatted tex
   Cancel · Date · Done, one column of days that snaps to the middle, Today, Tomorrow, Calendar…); press, hold and slide up (later) or
   down (earlier) runs through the days with a bubble over the finger; the time is a borderless box that opens the time picker
   ("Add a Time" in the accent when empty); Kind, Due and the sphere chip open their menus; "+ Tag" sits after the tags. A faint fill
-  on hover is the only hint. Everything else still goes through Edit.
-- **Edit control:** a small accent **Edit** link with a pencil at the right of each section heading (`.xedb`). On a panel with no
-  section headings it sits at the top right. Clicking the title of an item also starts editing it.
-- **Edit mode** swaps the same place into the existing fields, with an **Editing · Done** bar at the top (sticky in the side panel).
-  Fields save as they always did, and the title, text and summary also save a moment after typing stops (owner, 2026-12-07:
-  "auto save on all pages throughout the app"); Done (or leaving the page) goes back to reading. An untitled new item opens straight into edit mode.
-- Where: an item's details (side panel for tasks, Details beside a full page, expanded rows; `expHtml` in `app.js`), a tag's settings
-  (tag page and Tags › drawer, `tgDetails`), and an image's page (`pageImg`). People, organizations and collections already work this
-  way through their page's Edit mode (below). Inbox cards keep their read-only summary with Edit details ▾.
+  on hover is the only hint.
+- **Click into it to edit** (owner, 2026-12-12: "I'd like to just be able to start editing anything by clicking into it. I don't
+  like having to click 'edit'"): there are no Edit buttons or pencils on item and person pages. A click (or tap) on the plain text of
+  a section of an item's details (a row's label or value, the notes, the space around them) swaps just that section into its fields,
+  in place, with the row clicked in focus; chips, links, dates, the time and buttons inside keep doing what they do. The title opens on
+  its own. The open section shows **Done** at the right of its heading; a click anywhere else, Esc, or leaving the page also puts it
+  back to reading. A text cursor and a faint fill on hover are the only hints. A section with nothing in it yet says so quietly ("No
+  notes yet. Click to write some."). Fields save as they always did, and the title, text and summary also save a moment after typing
+  stops (owner, 2026-12-07: "auto save on all pages throughout the app"). Text that is redacted never opens this way: its own Show
+  asks first. An untitled new item still opens with every field, under an **Editing · Done** bar.
+- **Person pages** work the same way: a click on a card's text (About, Contact, Home, Work, Key dates, Family) or on the name opens
+  that card's fields with Save and Cancel; a click outside or Esc saves and closes. Their notes open the same way; an empty group is
+  an Add link under the cards.
+- Where: an item's details (side panel for tasks, Details beside a full page; `expHtml` in `app.js`) and person pages click to edit.
+  A tag's settings (`tgDetails`), an image's page (`pageImg`), a place's details, the Day note, organizations and collections still use
+  an Edit link until they move over. Inbox cards keep their read-only summary with Edit details ▾.
 - **Not changed on purpose:** the body of a note or event's full page is a writing surface, and Settings, sheets and filters are
   controls, not information.
 - A new page that shows stored values follows this pattern; never show stored values in inputs by default.
