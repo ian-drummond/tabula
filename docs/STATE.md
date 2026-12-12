@@ -14,6 +14,16 @@ The one living status file. Rewrite at the end of every session that changes cod
   counseling, mental health. No stored data changes. Checked in demo mode at 1300 wide and on an emulated iPhone 13. Not checked: his
   live breakfast note (it should show James's and Matthew's sentences blurred), real iOS Safari.
 - **Built 2026-12-12 (owner: "this needs a really good search… a persistent search button on Mobile… fairly prominent on the
+- **Changed 2026-12-12, newest (owner, with a screenshot of an event's text: "shouldn't it tag people's names in the description
+  text in addition to tagging them on the note?"):** names of the people tagged on a task, event, note or document are links (tap
+  opens the person) in its formatted text. That already existed but was rarely seen: one click into the text kept it raw Markdown
+  for the session. Now the text goes back to formatted when you click out, Tab away, or click anywhere after a ✨ review (not while
+  the ✨ menu, its work or its review is open, and not when Markdown is chosen everywhere). Which words link is `tagTerms` in
+  `src/names.ts` (3 tests): full names, other names, nicknames, preferred names and first names, but not a first name two tagged
+  people share; a first name beside a different surname isn't linked (`nameClash`). Checked in demo mode at 1280 wide and on an
+  emulated iPhone 13: links before, click in and type, click out → links back, tapping one opens the person. Not checked: real iOS
+  Safari, his real data.
+- **Built 2026-12-12, newest (owner: "this needs a really good search… a persistent search button on Mobile… fairly prominent on the
   desktop… instantly filter things as I type… beautiful, not clicky and chunky… understand what I'm typing… start typing Hackett and
   find it, or Ryan… or ask the AI: find me all my notes or anything about my Hackett work"):** Search everywhere (`src/find.ts`,
   `window.tabulaFind`, 22 tests; `openFind` in `app.js`). Opened by a round Search button at the end of the phone tab bar, a Search

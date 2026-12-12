@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { nameHit, nameClash, reEsc, firstNameCounts } from "./names";
+import { nameHit, nameClash, reEsc, firstNameCounts, tagTerms } from "./names";
 
 const hit = (t: string, w: string) => nameHit(t, t.indexOf(w), w.length);
 
@@ -50,5 +50,30 @@ describe("firstNameCounts", () => {
   it("uses the fallback owner name when there is no self record", () => {
     expect(firstNameCounts([{ name: "Ian Browne" }], "Ian").ian).toBe(2);
     expect(firstNameCounts([{ name: "Ian Browne" }]).ian).toBe(1);
+  });
+});
+
+describe("tagTerms", () => {
+  const ppl = [
+    { id: "mr", names: ["Mark Retallack", "Marky"], first: "Mark" },
+    { id: "mf", names: ["Matthew Fitzpatrick", "Matt"], first: "Matthew" },
+    { id: "u", names: ["Ulli"], first: "Ulli" },
+  ];
+  it("gives full names, other names and first names", () => {
+    const t = tagTerms(ppl);
+    expect(t.get("mark retallack")).toBe("mr");
+    expect(t.get("mark")).toBe("mr");
+    expect(t.get("matt")).toBe("mf");
+    expect(t.get("ulli")).toBe("u");
+  });
+  it("leaves out a first name two tagged people share, keeps their full names", () => {
+    const t = tagTerms([...ppl, { id: "mo", names: ["Mark Olsen"], first: "Mark" }]);
+    expect(t.has("mark")).toBe(false);
+    expect(t.get("mark olsen")).toBe("mo");
+    expect(t.get("mark retallack")).toBe("mr");
+  });
+  it("skips short words and HTML characters", () => {
+    const t = tagTerms([{ id: "a", names: ["Al", "O'Neil Smith"], first: "Al" }]);
+    expect(t.size).toBe(0);
   });
 });
