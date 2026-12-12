@@ -625,6 +625,10 @@ formatted text." So **anything a person can edit is shown first as formatted tex
   down (earlier) runs through the days with a bubble over the finger; the time is a borderless box that opens the time picker
   ("Add a Time" in the accent when empty); Kind, Due and the sphere chip open their menus; "+ Tag" sits after the tags. A faint fill
   on hover is the only hint.
+- **Tagged words while typing** (owner, 2026-12-12: "when I'm in edit mode, names… don't seem to be tagged… how can I tell if they
+  are tagged correctly?"): in an item's long text box, the words that are links in its read view (names of the people tagged on it,
+  linked events and collections, written @-links) keep a soft accent tint (`--accent-bg`) behind them while you type. A name typed
+  just now is untinted until you click out and it is tagged. Not a control: the read view is where a name is tapped.
 - **Click into it to edit** (owner, 2026-12-12: "I'd like to just be able to start editing anything by clicking into it. I don't
   like having to click 'edit'"): there are no Edit buttons or pencils on item and person pages. A click (or tap) on the plain text of
   a section of an item's details (a row's label or value, the notes, the space around them) swaps just that section into its fields,

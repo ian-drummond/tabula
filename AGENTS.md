@@ -101,7 +101,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   Which words in an item's text link to the people tagged on it is `tagTerms` there (`linkTerms` in `app.js` draws them).
 - An item's long text (`noteEditor`) shows formatted whenever it isn't being typed in, so its links show; it goes back to formatted
   on a click out. Anything that works on the raw box (like the ✨ review) must stop that while it is open (the guards check
-  `.aiq-rev`, `.aiq-b.busy`, `#aiq-menu.open`).
+  `.aiq-rev`, `.aiq-b.busy`, `#aiq-menu.open`). While it is typed in, a tinted copy of its text sits behind the transparent box
+  (`.ta-hlw` / `.ta-hl`, `hlPaint` in `app.js`, the same words as `linkTerms`); anything inserted next to that textarea goes inside
+  `.ta-hlw`, and the copy must keep the box's font and padding (`hlPaint` copies them on every paint).
 - How a list's filters, words box and rules match an item (`matches`, `advTest`, `advMatch`, `advLive`, `advOps`) lives in `src/rules.ts`
   (`window.tabulaRules`, `RU` in `app.js`), which takes `fieldVals` and `tday` from `app.js` as its context. A new field goes in `fieldVals`
   and `FIELDS`; a new condition goes in `src/rules.ts` with a test.

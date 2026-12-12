@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-12.
 
 ## Where we are
+- **Changed 2026-12-12, newest (owner: "when I'm in edit mode, names or other things don't seem to be tagged. Shouldn't they be?
+  Otherwise how can I tell if they are tagged correctly?"):** while typing in a task, event, note or document's text, the words that
+  link in its read view (tagged people's names, linked events and collections, @-links) keep a soft accent tint. A copy of the text
+  sits behind the transparent box (`.ta-hlw`/`.ta-hl`, `hlPaint`/`hlHtml` in `app.js`), repainted on each keystroke with the box's
+  own font and padding. A new name is untinted until you click out and it is tagged; the hint line in the details says so. Checked in
+  demo mode at 1280 wide and on an emulated iPhone 13 (tints line up with the words, wrap with them). Not checked: real iOS Safari.
+  The task side panel's small notes box is not covered.
 - **Changed 2026-12-12, newest (owner, after click to edit went live: "clicking doesn't seem to directly edit yet"):** on a
   sensitive item's page, the body and a hidden title were read-only with only "Show All and Edit". Now a click on the text around the
   hidden parts (or on the hidden title, or in the Details pane's notes) asks once to show it, then opens it for typing with the cursor

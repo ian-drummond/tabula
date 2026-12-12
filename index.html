@@ -1173,6 +1173,13 @@ body.gate #content{max-width:none}
 .doc .nedit .tb>.mute,#insp .nedit .tb>.mute{display:none}
 .doc .nedit textarea,.doc .nedit .mdp{padding:0;border:0;min-height:120px}
 .doc .nedit textarea:focus{box-shadow:none}
+/* while typing, what is tagged stays tinted: a copy of the text behind the transparent box (hlPaint in app.js) */
+.ta-hlw{position:relative}
+.ta-hl{position:absolute;pointer-events:none;box-sizing:border-box;margin:0;white-space:pre-wrap;overflow-wrap:break-word;overflow:hidden;color:transparent;visibility:hidden}
+.ta-hl.on{visibility:visible}
+.ta-hlw:has(>textarea[hidden]) .ta-hl{display:none}
+.ta-hl mark{color:transparent;background:var(--accent-bg);border-radius:3px;box-shadow:0 0 0 1px var(--accent-bg)}
+.nedit .ta-hlw>textarea,.doc .nedit .ta-hlw>textarea{position:relative;background:transparent}
 .doc .khero{width:100%;margin:0 0 18px}
 .doc .khero img{width:100%;max-height:340px}
 .doc-imgs{margin-top:24px}
