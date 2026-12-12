@@ -111,6 +111,11 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   test and a line in `docs/product/capture-examples.md`.
 - `render()` in `app.js` does nothing while a text box in the page has focus (it waits for focusout). A button beside a text box
   that starts work must blur the box first: Safari leaves focus in the box when a button is clicked.
+- Search everywhere (the panel from the phone's Search button, the toolbar field, ⌘K, `/` and the sidebar box) is `openFind` in
+  `app.js`; how words are read, matched and ranked, and the AI search's prompt and checks, live only in `src/find.ts`
+  (`window.tabulaFind`, `FD`), with tests. A new record type that should be findable gets entries in `findEntries`. The AI may
+  only return search settings, passed through `cleanAi` (names the owner has); it never sees records. Sensitive items are
+  found by their safe title only.
 - Anything a person can do with a button should also be a command in `src/commands.ts` (name, plain description, input
   schema, kind, and `touches` for Undo), so the assistant can do it too. The legacy app hands its functions over as
   `window.tabulaBridge`.

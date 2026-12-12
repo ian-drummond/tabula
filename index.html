@@ -792,6 +792,12 @@ input::placeholder,textarea::placeholder{color:var(--ink3)}
 .tbi.due,#top .tbi.due{color:var(--orange)}
 #top .tbi:hover{background:var(--fill2);color:var(--ink)}
 #top .tbi svg{width:17px;height:17px}
+/* the toolbar's Search field (desktop): opens Search everywhere; filled like a Mac search field, with its shortcut */
+#top .tbfind{display:inline-flex;align-items:center;gap:var(--s2);height:28px;min-width:180px;padding:0 var(--s2);border:0;border-radius:var(--r2);background:var(--fill);box-shadow:none;color:var(--ink2);font-size:var(--t-small);cursor:text}
+#top .tbfind:hover{background:var(--fill);color:var(--ink)}
+#top .tbfind .ic{width:14px;height:14px}
+#top .tbfind span{flex:1;text-align:left}
+#top .tbfind kbd{font:var(--t-foot) var(--font-ui);color:var(--ink3)}
 #top .dens button{width:30px;padding:3px 0;display:inline-grid;place-items:center}
 #top .dens svg{width:15px;height:15px}
 #sbx{border:0;background:var(--fill2);color:var(--ink2)}
@@ -1489,6 +1495,54 @@ html:has(body[data-view=daily]),html:has(body[data-view=month]),html:has(body[da
 @media (max-width:700px){
  #modal:has(.askbox){align-items:flex-end}
  #modal .box.askbox{max-width:none;height:88vh;height:88dvh;border-radius:var(--r4) var(--r4) 0 0}
+}
+/* Search everywhere (docs/DESIGN.md › Search): a Spotlight-style panel near the top on a desktop, a full-height sheet on a phone */
+#modal:has(.findbox){align-items:flex-start;padding-top:12vh}
+#modal .box.findbox{max-width:640px;width:calc(100% - 32px);padding:0;display:flex;flex-direction:column;max-height:72vh;overflow:hidden}
+.fdhead{display:flex;align-items:center;gap:var(--s2);padding:var(--s3) var(--s3) var(--s2)}
+.fdq{flex:1;display:flex;align-items:center;gap:var(--s2);background:var(--fill);border-radius:var(--r3);padding:0 var(--s3);min-height:40px;cursor:text}
+.fdq .ic{width:18px;height:18px;color:var(--ink2);flex:none}
+#modal .box.findbox .fdq input{flex:1;min-width:0;width:auto;height:auto;min-height:0;margin:0;border:0;border-radius:0;background:none;box-shadow:none;outline:0;padding:var(--s2) 0;font-size:var(--t-head);color:var(--ink)}
+.fdq input::-webkit-search-cancel-button{opacity:.6}
+.fdq:focus-within{box-shadow:0 0 0 3px var(--accent-bg)}
+.fdcan{display:none;flex:none}
+.fdsc{display:flex;gap:var(--s1);overflow-x:auto;padding:0 var(--s3);scrollbar-width:none;flex:none}
+.fdsc::-webkit-scrollbar{display:none}
+.fdsc:not(:empty){padding-bottom:var(--s2)}
+#modal .box.findbox .fdsc button.pillsel{flex:none;min-height:28px;height:28px;padding:0 var(--s3);font-size:var(--t-small);border-radius:99px}
+.fdl{flex:1;min-height:0;overflow-y:auto;padding:0 var(--s2) var(--s2);overscroll-behavior:contain}
+.fdh{font-size:var(--t-label);font-weight:600;color:var(--ink2);padding:var(--s3) var(--s2) var(--s1)}
+.fdr{display:flex;align-items:flex-start;gap:var(--s3);padding:7px var(--s2);border-radius:var(--r2);cursor:pointer}
+.fdr.hl{background:var(--fill2)}
+@media (hover:hover){.fdr.hl{background:var(--accent-bg)}}
+.fdr>.ktile,.fdr>.fdic,.fdr>.av{flex:none;margin-top:1px}
+.fdic{width:24px;height:24px;border-radius:var(--r1);background:var(--fill);color:var(--ink2);display:inline-flex;align-items:center;justify-content:center}
+.fdic .ic{width:15px;height:15px}
+.fdic.acc{background:var(--accent-bg);color:var(--accent)}
+.fdr .av.fdav{width:24px;height:24px;font-size:var(--t-micro)}
+.fdb{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.fdt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fdm{font-size:var(--t-small);color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fds{font-size:var(--t-small);color:var(--ink2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fdr mark{background:none;color:inherit;font-weight:650}
+.fds mark{color:var(--ink)}
+.fdai{display:flex;align-items:center;gap:var(--s2);margin:var(--s1) var(--s2) 0;padding:var(--s2) var(--s3);border-radius:var(--r3);background:var(--accent-bg);font-size:var(--t-small)}
+.fdai>.ic{color:var(--accent);flex:none}
+.fdai.busy span{color:var(--ink2)}
+.fdai.busy>.ic{animation:fdspin 1.4s linear infinite}
+@keyframes fdspin{to{transform:rotate(360deg)}}
+.fdchips{flex:1;display:flex;flex-wrap:wrap;gap:var(--s1)}
+.fdnote,.fdnone{padding:var(--s2) var(--s2) 0;margin:0}
+.fdfoot{flex:none;border-top:1px solid var(--sep);padding:var(--s2) var(--s4);font-size:var(--t-label)}
+@media (max-width:700px){
+ #modal:has(.findbox){padding:0;align-items:stretch}
+ #modal .box.findbox{max-width:none;width:100%;max-height:none;height:100vh;height:100dvh;border-radius:0;border:0;padding-top:env(safe-area-inset-top)}
+ .fdcan{display:block;color:var(--accent);font-size:var(--t-head)}
+ .fdq{min-height:36px}
+ #modal .box.findbox .fdq input{padding:6px 0}
+ .fdr{padding:9px var(--s2)}
+ .fdr>.ktile,.fdr>.fdic,.fdr .av.fdav{width:30px;height:30px}
+ .fdl{padding-bottom:calc(var(--s4) + env(safe-area-inset-bottom))}
 }
 /* motion: respect the system's Reduce Motion setting everywhere */
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
@@ -2190,6 +2244,10 @@ button.cc-x{background:none;border:0;box-shadow:none;padding:0;margin:0;text-ali
  #bnav a .i{height:28px;display:flex;align-items:center;justify-content:center;filter:none;opacity:1;line-height:1}
  #bnav a .i .ic{width:26px;height:26px;stroke-width:1.5}
  #bnav a.on{color:var(--accent);font-weight:500}
+ /* Search: its own round button at the end of the bar, as in iOS 26 (owner, 2026-12-12: "a persistent search button… fairly prominent") */
+ #bnav a.srchb{flex:0 0 auto;justify-content:center;padding:0 var(--s3) 0 var(--s1)}
+ #bnav a.srchb .i{width:44px;height:44px;border-radius:50%;background:var(--fill);color:var(--ink)}
+ #bnav a.srchb .i .ic{width:22px;height:22px;stroke-width:1.8}
  #bnav a.capb{color:var(--accent)}
  #bnav a.capb .i{width:28px;height:28px;margin:0;border-radius:50%;background:var(--accent);color:var(--on-accent);box-shadow:none}
  #bnav a.capb .i .ic{width:17px;height:17px;stroke-width:2.4}

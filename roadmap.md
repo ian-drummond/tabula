@@ -71,7 +71,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   a saved view's own icon or emoji; "Tag is under…" in rules.
 - Evernote connection follows the same pattern as Google.
 - Smart capture leftovers: suggest new spheres from a capture; smarter sweep suggestions from the AI (today they are fixed rules); other pop-ups that keep their open state only in the page.
-- Search using the database full-text index (only if search feels slow).
+- Search: check the AI search on real data (Hackett / Ryan); consider image descriptions and capture text too; the database full-text index only if search feels slow.
 - Leftovers from the work-tracker ideas (2026-12-02): attention tiles in the Timeline and By Sphere layouts; Export This View on a phone and on the Tags
   page; due periods in the AI's capture output and in exports; the priority advice should count by `tday()` (due periods);
   Timeline shows a week-long task on its last day only.

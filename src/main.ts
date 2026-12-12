@@ -15,6 +15,7 @@ import * as imageTags from "./imageTags";
 import * as convert from "./convert";
 import * as attention from "./attention";
 import * as search from "./search";
+import * as find from "./find";
 import * as exportView from "./exportView";
 import * as dates from "./dates";
 import * as eventTime from "./eventTime";
@@ -86,6 +87,8 @@ import { installDatePick } from "./datePick";
 (window as unknown as { tabulaAttention: unknown }).tabulaAttention = attention;
 // prefix search (@ # >) and Export This View (src/search.ts, src/exportView.ts)
 (window as unknown as { tabulaSearch: unknown }).tabulaSearch = search;
+// search everywhere: the instant search and the AI search settings (src/find.ts, `FD` in app.js)
+(window as unknown as { tabulaFind: unknown }).tabulaFind = find;
 (window as unknown as { tabulaExport: unknown }).tabulaExport = exportView;
 // due periods (a week or a month), durations and the day's capacity (src/dates.ts)
 (window as unknown as { tabulaDates: unknown }).tabulaDates = dates;
