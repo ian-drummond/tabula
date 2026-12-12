@@ -18,6 +18,10 @@ const SHOW_AFTER = 350; // a pill for work that ends faster than this would only
 const QUIET = 250; // work counts as finished once nothing has run for this long (a batch of saves runs one after another)
 const ATTACH = 800; // work that starts this soon after a tap belongs to that tap
 const TAPPABLE = "button,a[href],[role=button],[data-act],[data-cc],.lnk,summary,label.chip";
+/* controls that answer a tap themselves, at once (a task's tick circle fills and pops): no dimming, no lock, no spinner on them,
+   which only made the tick flicker and refuse a quick second tap (owner, 2026-12-12: "stuttering"). */
+const OWN_FEEDBACK = ".chk,.doc-chk";
+const own = (el: Element) => !!el.closest(OWN_FEEDBACK);
 
 type Tap = { el: HTMLElement; key: string; at: number; kinds: Set<Kind>; locked: boolean; toastAt: number };
 
@@ -175,13 +179,13 @@ export function instrument(caps: Record<string, unknown>): Record<string, unknow
 /* the taps themselves */
 function onDown(e: Event) {
   const el = (e.target as Element)?.closest?.(TAPPABLE) as HTMLElement | null;
-  if (!el || (el as HTMLButtonElement).disabled) return;
+  if (!el || (el as HTMLButtonElement).disabled || own(el)) return;
   el.classList.add("tapped");
   setTimeout(() => { if (!el.classList.contains("busy")) el.classList.remove("tapped"); }, 220);
 }
 function onClick(e: MouseEvent) {
   const el = (e.target as Element)?.closest?.(TAPPABLE) as HTMLElement | null;
-  if (!el) return;
+  if (!el || own(el)) return;
   const key = keyOf(el);
   if (locked.has(key) || el.classList.contains("busy")) {
     /* still working on the first tap: swallow the repeat and point at the progress */

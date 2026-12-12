@@ -116,6 +116,11 @@ Remove a line when fixed.
   element, not the document (a save mid-scrub otherwise froze it).
 - Fuzzy dates (a week, month, season or year) and week/month dues don't scrub; they keep their menus or Edit.
 
+## Task tick (2026-12-12)
+- The tick's feel was checked only in Chromium's iPhone emulation. If iOS Safari still shows a grey flash or a lag, look at
+  `-webkit-tap-highlight-color` / `touch-action` on `.it .chk` and at capture-phase click listeners that run before the app's.
+- A repaint between the tap and the slide (another save, a sync) drops the done row at once instead of sliding it.
+
 ## Process
 - CI runs on pull requests (`.github/workflows/ci.yml`); requiring it before merge is a GitHub setting for the owner.
 - Tracked migrations: GitHub runners have no IPv6, so live runs go through the connection pooler; the workflow fetches its
