@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { nameHit, nameClash, reEsc, firstNameCounts, tagTerms } from "./names";
+import { nameHit, nameClash, reEsc, firstNameCounts, tagTerms, shortRef } from "./names";
 
 const hit = (t: string, w: string) => nameHit(t, t.indexOf(w), w.length);
 
@@ -75,5 +75,20 @@ describe("tagTerms", () => {
   it("skips short words and HTML characters", () => {
     const t = tagTerms([{ id: "a", names: ["Al", "O'Neil Smith"], first: "Al" }]);
     expect(t.size).toBe(0);
+  });
+});
+
+describe("shortRef", () => {
+  const before = "Lunch with Sam Rivera today";
+  const r = [{ st: 11, en: 21, go: "person:p1" }];
+  it("keeps the link when the end of a linked name is deleted", () => {
+    expect(shortRef(before, "Lunch with Sam today", r)).toEqual({ words: "Sam", go: "person:p1" });
+    expect(shortRef(before, "Lunch with Sam R today", r)).toEqual({ words: "Sam R", go: "person:p1" });
+  });
+  it("ignores deletions outside the span, at its start, or that leave too little", () => {
+    expect(shortRef(before, "Lunch with Sam Rivera", r)).toBeNull();
+    expect(shortRef(before, "Lunch with Rivera today", r)).toBeNull();
+    expect(shortRef(before, "Lunch with S today", r)).toBeNull();
+    expect(shortRef(before, before, r)).toBeNull();
   });
 });

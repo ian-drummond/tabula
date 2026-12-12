@@ -92,3 +92,28 @@ export function tagTerms(people: { id: string; names: unknown[]; first?: unknown
   });
   return out;
 }
+
+/**
+ * Shortening a linked name keeps its link, as when mentioning people on Facebook: when one edit only deletes letters from the end
+ * of a linked span ("Sam Rivera" → "Sam"), the words left (at least two letters, a start of the old words) get the same link.
+ * `ranges` are the linked spans in `before` (start, end, where they point). Returns the words left and where they point, or null.
+ */
+export function shortRef(
+  before: string,
+  after: string,
+  ranges: { st: number; en: number; go: string }[],
+): { words: string; go: string } | null {
+  const d = before.length - after.length;
+  if (d <= 0) return null;
+  for (const r of ranges) {
+    // one stretch deleted inside the span, leaving its start (it may sit anywhere the letters around it repeat)
+    let ok = false;
+    for (let k = r.st + 1; k + d <= r.en && !ok; k++) ok = before.slice(0, k) + before.slice(k + d) === after;
+    if (!ok) continue;
+    const words = after.slice(r.st, r.en - d).trim();
+    const old = before.slice(r.st, r.en);
+    if (words.length < 2 || !old.toLowerCase().startsWith(words.toLowerCase())) return null;
+    return { words, go: r.go };
+  }
+  return null;
+}

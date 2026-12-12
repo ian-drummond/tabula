@@ -1757,9 +1757,15 @@ function linkTerms(it,raw){
   (it.places||[]).forEach(id=>{const p=(S.places||[]).find(x=>x.id===id);if(p&&p.name&&p.name.length>=3&&!/[&<>"']/.test(p.name))terms.set(p.name.toLowerCase(),"place:"+id)});
   plainTagsOfIt(it).forEach(t=>{if(t.name&&!/[&<>"']/.test(t.name))terms.set("#"+t.name.toLowerCase(),"tag:"+t.id)});
   [...(it.events||[]),...(it.related||[])].forEach(id=>{const o=S.items.find(x=>x.id===id);if(!o)return;const t=cleanTitle(o).t;[t,shortOf(o)].forEach(n=>{n=String(n||"").trim();if(n.length>=6&&!/[&<>"']/.test(n))terms.set(n.toLowerCase(),(o.kind==="event"?"event:":"item:")+id)})});
+  /* the owner's own calls in this item's text (it.refs: lower-cased words → "kind:id", or "" for "not a link"): words linked by
+     hand from Tag or Change, or a linked name shortened by deleting its end ("Jen", "Mark"); they win over the rules above */
+  const own=new Set();Object.entries(it.refs||{}).forEach(([w,go])=>{if(!w||/[&<>"']/.test(w))return;if(!go){terms.delete(w);return}
+    const i=go.indexOf(":"),k=go.slice(0,i),id=go.slice(i+1),f=k==="person"?"people":k==="coll"?"colls":k==="place"?"places":k==="event"?"events":k==="item"?"related":"";
+    if(f&&!(it[f]||[]).includes(id)&&!(k==="item"&&(it.events||[]).includes(id)))return;terms.set(w,go);own.add(w)});
   const h=esc(raw);if(!terms.size)return h;
-  const keys=[...terms.keys()].sort((a,b)=>b.length-a.length).map(reEsc);
+  const keys=[...terms.keys()].sort((a,b)=>b.length-a.length).map(k=>reEsc(esc(k)));
   return h.replace(new RegExp("(^|[^A-Za-z])("+keys.join("|")+")(?![A-Za-z])","gi"),(m,pre,t,off,all)=>{const go=terms.get(t.toLowerCase());
+    if(own.has(t.toLowerCase()))return pre+`<a class="tl" data-go="${esc(go)}">${refIc(go)}${t}</a>`;
     if(/^person:/.test(go)){if(!nameHit(all,off+pre.length,t.length))return m;if(!/\s/.test(t)){const p=S.people.find(x=>"person:"+x.id===go);if(p&&nameClash(all.slice(off+pre.length),0,t.length,p))return m}}/* only a surname after it: a capital word before is usually a sentence's start ("Then Sam came") */
     return pre+`<a class="tl" data-go="${esc(go)}">${refIc(go)}${t}</a>`});
 }
@@ -1776,7 +1782,18 @@ function hlPaint(ta){const w=ta&&ta.parentElement;if(!w||!w.classList.contains("
   const cs=getComputedStyle(ta);HL_CSS.forEach(k=>{m.style[k]=cs[k]});m.style.borderStyle="solid";m.style.borderColor="transparent";
   m.style.top=ta.offsetTop+"px";m.style.left=ta.offsetLeft+"px";m.style.width=ta.offsetWidth+"px";m.style.height=ta.offsetHeight+"px";
   const xp=ta.closest("[data-xid]");m.innerHTML=hlHtml(xp?S.items.find(i=>i.id===xp.dataset.xid):null,ta.value);m.scrollTop=ta.scrollTop;m.classList.add("on")}
-["input","focusin"].forEach(n=>document.addEventListener(n,e=>{const t=e.target;if(t&&t.tagName==="TEXTAREA"&&t.parentElement&&t.parentElement.classList.contains("ta-hlw")){hlPaint(t);requestAnimationFrame(()=>hlPaint(t))}}));
+/* the tinted spans as offsets in the box's text, read off the copy behind it (its text is the box's text plus a newline) */
+function hlRanges(ta){const m=ta.parentElement&&ta.parentElement.querySelector(".ta-hl"),out=[];if(!m)return out;let pos=0;
+  m.childNodes.forEach(n=>{const len=(n.textContent||"").length;if(n.nodeType===1&&n.tagName==="MARK"&&n.dataset.k)out.push({st:pos,en:pos+len,go:n.dataset.k,words:n.textContent});pos+=len});return out}
+const hlBox=t=>t&&t.tagName==="TEXTAREA"&&t.parentElement&&t.parentElement.classList.contains("ta-hlw");
+const hlItem=t=>{const x=t.closest("[data-xid]");return x?S.items.find(i=>i.id===x.dataset.xid):null};
+function hlRemember(t){t._hv=t.value;t._hr=hlRanges(t)}
+/* deleting the end of a linked name keeps the link on what is left ("Sam Rivera" → "Sam"), like a Facebook mention (src/names.ts shortRef) */
+document.addEventListener("input",e=>{const t=e.target;if(!hlBox(t)||t._hv==null)return;const s=NM.shortRef(t._hv,t.value,t._hr||[]),it=s&&hlItem(t);
+  if(s&&it){const w=s.words.toLowerCase(),refs={...(it.refs||{}),[w]:s.go},low=t.value.toLowerCase();
+    /* the steps on the way ("sam rive", "sam riv"…) are not kept */
+    Object.keys(refs).forEach(k=>{if(k!==w&&k.startsWith(w)&&refs[k]===s.go&&!low.includes(k))delete refs[k]});it.refs=refs}},true);
+["input","focusin"].forEach(n=>document.addEventListener(n,e=>{const t=e.target;if(hlBox(t)){hlPaint(t);hlRemember(t);requestAnimationFrame(()=>{hlPaint(t);hlRemember(t)})}}));
 document.addEventListener("scroll",e=>{const t=e.target;if(t&&t.tagName==="TEXTAREA"&&t.parentElement&&t.parentElement.classList&&t.parentElement.classList.contains("ta-hlw")){const m=t.parentElement.querySelector(".ta-hl");if(m)m.scrollTop=t.scrollTop}},true);
 const MNL3=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
 /* a day and a time of day in typed words live in src/when.ts (tested) */
@@ -9858,13 +9875,51 @@ document.addEventListener("input",e=>{const t=e.target;if(!atEligible(t))return;
       /* saving may have drawn the page again: take the box as it is now */
       const t2=document.querySelector(`[data-xid="${CSS.escape(c.xid)}"] .ta-hlw>textarea`);if(t2&&t2!==t){t=t2;if(t.hidden){const tg=t.closest(".mdwrap").querySelector("[data-act=mdtog]");if(tg)mdToggle(tg)}}
       t.focus();t.setSelectionRange(c.z,c.z);
-      const go=(p.k==="item"?"item":p.k)+":"+p.id,words=t.value.slice(c.a,c.z);
-      const lt=linkTerms(it,words),links=new RegExp('^<a class="tl" data-go="'+reEsc(go)+'">[\\s\\S]*</a>$').test(lt)&&lt.split("<a ").length===2;
-      if(!links&&words===c.s){const nm=p.title.replace(/[\[\]]/g,"");t.focus();t.setSelectionRange(c.a,c.z);
-        if(!document.execCommand||!document.execCommand("insertText",false,nm))t.setRangeText(nm,c.a,c.z,"end");
-        t.dispatchEvent(new Event("input",{bubbles:true}));t.dispatchEvent(new Event("change",{bubbles:true}))}
-      hlPaint(t);toast("Tagged "+p.title)}});
+      await refSet(it,t.value.slice(c.a,c.z),p);hlPaint(t);hlRemember(t);toast("Tagged "+p.title)}});
     const inp=amEl&&amEl.querySelector(".ati");if(inp){inp.value=c.s;inp.select()}hide()});
+})();
+/* link these words in this item's text to a picked record: the words stay as typed ("Jen", "Mom", "Mark") and point at it
+   (it.refs), unless the usual rules already link them there */
+async function refSet(it,words,p){const w=String(words||"").trim(),k=w.toLowerCase(),go=(p.k==="item"?"item":p.k)+":"+p.id;if(!w)return;
+  const refs={...(it.refs||{})};delete refs[k];const lt=linkTerms({...it,refs},w);
+  if(!(new RegExp('^<a class="tl" data-go="'+reEsc(go)+'">[\\s\\S]*</a>$').test(lt)&&lt.split("<a ").length===2))refs[k]=go;
+  it.refs=refs;await saveItem(it,{noRender:true})}
+/* what a link points at, in words, for the bar under a linked name */
+function refName(go){const i=go.indexOf(":"),k=go.slice(0,i),id=go.slice(i+1);
+  if(k==="person"){const p=S.people.find(x=>x.id===id);return[p?p.name:"Someone","Person"]}
+  if(k==="coll"){const c=S.colls.find(x=>x.id===id);return[c?c.name:"Collection","Collection"]}
+  if(k==="place"){const p=(S.places||[]).find(x=>x.id===id);return[p?p.name:"Place","Place"]}
+  if(k==="tag"){const t=tagCat().byId.get(id);return[t?t.name:"Tag","Tag"]}
+  const o=S.items.find(x=>x.id===id);return[o?shortOf(o):"Item",o?({event:"Event",task:"Task",note:"Note",document:"Document"})[o.kind]||"Item":"Item"]}
+/* Tap a tinted name while typing and a bar under it says where it links, with Change (the @ picker, the words filled in), Open
+   and Unlink (owner, 2026-12-12: "when someone is highlighted, it's not clear how to change the link… make it easy to both see
+   and change"). It sits in the box's holder like the Tag button and never takes the keyboard's focus, so typing goes on. */
+(function(){
+  const bar=document.createElement("div");bar.className="lnkpop";bar.setAttribute("role","toolbar");let cur=null;
+  const hide=()=>{if(bar.parentElement)bar.remove();cur=null};
+  function check(){if(amS)return;const t=document.activeElement;if(!hlBox(t)||t.hidden||t.selectionStart!==t.selectionEnd){hide();return}
+    const c=t.selectionStart,r=hlRanges(t).find(x=>c>x.st&&c<x.en)||hlRanges(t).find(x=>c===x.en&&!/\w/.test(t.value[c]||""));if(!r){hide();return}
+    const it=hlItem(t);if(!it){hide();return}
+    if(cur&&cur.st===r.st&&cur.go===r.go&&bar.parentElement===t.parentElement)return;
+    cur={...r,xid:it.id};const[nm,kind]=refName(r.go);
+    bar.innerHTML=`<span class="lp-to">${refIc(r.go)}<b>${esc(nm)}</b><span class="mute">${esc(kind)}</span></span><button type="button" data-lp="change">Change</button><button type="button" data-lp="open">Open</button><button type="button" data-lp="unlink">Unlink</button>`;
+    const w=t.parentElement;if(bar.parentElement!==w)w.appendChild(bar);
+    const keep=t.selectionStart;t.setSelectionRange(r.st,r.st);const{x,y}=caretXY(t);t.setSelectionRange(keep,keep);const wr=w.getBoundingClientRect();
+    bar.style.left=Math.max(0,Math.min(x-wr.left,w.clientWidth-bar.offsetWidth))+"px";bar.style.top=(y-wr.top+6)+"px"}
+  const soon=()=>setTimeout(check,0);
+  ["mouseup","touchend"].forEach(n=>document.addEventListener(n,e=>{if(hlBox(e.target))soon();else if(!(e.target.closest&&e.target.closest(".lnkpop")))hide()},true));
+  document.addEventListener("keyup",e=>{if(hlBox(e.target)&&/^Arrow|^Home|^End/.test(e.key))soon()},true);
+  document.addEventListener("input",e=>{if(hlBox(e.target))hide()},true);
+  document.addEventListener("focusout",()=>setTimeout(()=>{if(!amS&&!hlBox(document.activeElement))hide()},0));
+  bar.addEventListener("mousedown",e=>e.preventDefault());
+  bar.addEventListener("click",async e=>{const btn=e.target.closest("[data-lp]");if(!btn||!cur)return;e.preventDefault();e.stopPropagation();const c=cur,it=S.items.find(i=>i.id===c.xid);if(!it)return;
+    const box=()=>document.querySelector(`[data-xid="${CSS.escape(c.xid)}"] .ta-hlw>textarea`);
+    if(btn.dataset.lp==="open"){hide();location.hash="#"+c.go;return}
+    if(btn.dataset.lp==="unlink"){hide();it.refs={...(it.refs||{}),[c.words.trim().toLowerCase()]:""};await saveItem(it,{noRender:true});const t=box();if(t){t.focus();hlPaint(t);hlRemember(t)}
+      toast("Unlinked “"+c.words.trim()+"”. "+refName(c.go)[0]+" stays tagged on this item.");return}
+    const r=bar.getBoundingClientRect();hide();
+    amOpen({x:r.left,y:r.bottom+4,q:c.words.trim(),input:true,sel:true,ctx:it,pick:async p=>{const t=box();if(t)t.focus();await mnAssoc(it,p.k,p.id);await refSet(it,c.words,p);const t2=box();if(t2){t2.focus();t2.setSelectionRange(c.en,c.en);hlPaint(t2);hlRemember(t2)}toast("“"+c.words.trim()+"” now links to "+p.title)}});
+    const inp=amEl&&amEl.querySelector(".ati");if(inp){inp.value=c.words.trim();inp.select()}});
 })();
 document.addEventListener("keydown",e=>{if(amS&&amS.o.ta&&e.target===amS.o.ta)amKey(e)},true);
 document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&&!e.target.closest(".mncard"))amClose()},true);
