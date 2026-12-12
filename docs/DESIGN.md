@@ -596,6 +596,16 @@ Sensitive is shown with the lock icon (`ic("lock")`), never an emoji: in a row, 
 unmarks, with Undo), and in Details as a toggle under Priority. The app never marks an item sensitive by itself; it suggests in
 Review (Possibly sensitive), quoting the words and sentence that suggested it.
 
+A sensitive item is redacted, not hidden (owner, 2026-12-12: "more like redacting a document"). It keeps its own descriptive
+title with the lock beside it everywhere (rows, cards, search, the page); only while the title itself holds sensitive words is a
+meaningful but vague one shown instead ("Note about Matthew"), worked out by `vagueTitle`, never saved. On the page, in the task
+panel and in a card's preview, only the sentences with sensitive words (or the parts he picked) are redacted: blurred on a quiet
+fill in place, and a click on one shows that passage. When he chose Whole Text, or no sentence can be told apart, the whole text is
+one redaction block ("Text hidden as sensitive. Click to show."). Card previews black the hidden parts out (▇). Under the text,
+"Show All and Edit" shows everything and the editor; images and a meeting's transcript stay hidden until then. Details › Sensitive
+says how many parts are hidden and why, with Hide Whole Text / Hide Only Sensitive Parts and **Choose Parts…** (a sheet with a tick
+per sentence; none ticked keeps the whole text hidden), all with Undo.
+
 ## Reading and editing
 
 Owner, 2026-12-06: "most of the time I am just looking at info … looking at info in dropdowns or text fields is harder than nicely
@@ -757,7 +767,7 @@ Select, Filter, View); what each offers is decided in `src/library.ts`.
 - **Notes, List** (the default): grouped by month, newest first. Each row is the standard row with a grey preview under the title:
   the body's opening words, two lines at most, without the title repeated. A title that stops mid-sentence keeps the body whole.
 - **Notes, Cards**: a card per note, by month: the kind tile and date (and "Source note" for a source), the title, up to five lines
-  of the body, then who it is about, the sphere and collections. A key image becomes the card's top. Sensitive notes are a closed card.
+  of the body, then who it is about, the sphere and collections. A key image becomes the card's top. A sensitive note's card keeps its title with the lock and blacks out the hidden parts of the preview.
 - **Documents, Cards** (the default): the top of each card is a glimpse of the saved text drawn as a small page (its title, then the
   first lines, fading out), or the document's image, or a large type icon when nothing was read. Below: the type (Google Doc, Sheet,
   Slides, PDF, Word, Web page, File) with its icon in the document tint, an open-in-new-tab icon, the title, the summary, then where

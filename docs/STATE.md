@@ -2,7 +2,18 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-12.
 
 ## Where we are
-- **Built 2026-12-12, newest (owner: "this needs a really good search… a persistent search button on Mobile… fairly prominent on the
+- **Changed 2026-12-12, newest (owner, with a screenshot of his Anchor breakfast event: "'sensitive note' isn't helpful. I'd like to
+  always title the note descriptively and simply put the icon next to it, then when showing the note, scrub out just the part that's
+  considered sensitive and require a click to view, more like redacting a document. Unless the entire note is about something
+  sensitive…"):** sensitive items are redacted, not hidden. Rows, cards, search, hover cards and the page show the item's own title
+  with the lock (a vague "Note about Matthew" only while the title itself holds sensitive words; shown, never saved). The page and the
+  task panel open straight away with only the sentences that hold sensitive words blurred, one click per passage, and Show All and
+  Edit; Whole Text (or nothing to tell apart) is one redaction block. Card previews black the parts out. Details › Sensitive: how many
+  parts, Hide Whole Text / Hide Only Sensitive Parts, Choose Parts… (a tick per sentence), all with Undo. Rules in `src/sensitive.ts`
+  (`redactPlan`, `titleSafe`, `vagueTitle`, `markSpans`, `wrapMarked`, `blackOut`; 7 new tests); new trigger words unemployment,
+  counseling, mental health. No stored data changes. Checked in demo mode at 1300 wide and on an emulated iPhone 13. Not checked: his
+  live breakfast note (it should show James's and Matthew's sentences blurred), real iOS Safari.
+- **Built 2026-12-12 (owner: "this needs a really good search… a persistent search button on Mobile… fairly prominent on the
   desktop… instantly filter things as I type… beautiful, not clicky and chunky… understand what I'm typing… start typing Hackett and
   find it, or Ryan… or ask the AI: find me all my notes or anything about my Hackett work"):** Search everywhere (`src/find.ts`,
   `window.tabulaFind`, 22 tests; `openFind` in `app.js`). Opened by a round Search button at the end of the phone tab bar, a Search

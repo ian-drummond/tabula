@@ -839,8 +839,9 @@ function expHtml(it,o){
     /* Notes, images and files */
     const d=String(it.detail||"").trim(),ms=imgsOf(it.id).slice().sort((a,b)=>(a.created||0)-(b.created||0)),kI=keyImg(it),fs=it.files||[];
     const longN=d.length>360||d.split("\n").length>7,openN=!!S.moreOpen[it.id];
-    const noteR=d?`<div class="xnote mkd${longN&&!openN?" xclamp":""}">${inlineImgs(mdRender(it,d),1)}</div>${longN?`<button type="button" class="lnk xmorel" data-act="moretxt" data-id="${id}" aria-expanded="${openN}">${openN?"Less":"More"}</button>`:""}`:"";
-    const thumbs=ms.length?`<div class="kst xthumbs">${ms.map(m=>`<div class="kth${kI&&kI.id===m.id?" key":""}"><img src="${esc(imgSrc(m))}" alt="${esc(m.desc||"")}" draggable="false" data-act="imgview" data-iid="${esc(m.id)}" title="${esc(m.desc||"Open the image")}"></div>`).join("")}</div>`:"";
+    const sxR=sxRead(it);
+    const noteR=d?`<div class="xnote mkd${longN&&!openN&&!sxPlan(it).whole?" xclamp":""}">${sxR||inlineImgs(mdRender(it,d),1)}</div>${sxR?`<p class="mute dsm sxnote"><button type="button" class="lnk" data-act="reveal" data-id="${id}">Show All</button></p>`:""}${longN&&!(sxR&&sxPlan(it).whole)?`<button type="button" class="lnk xmorel" data-act="moretxt" data-id="${id}" aria-expanded="${openN}">${openN?"Less":"More"}</button>`:""}`:"";
+    const thumbs=ms.length&&!sxHidden(it)?`<div class="kst xthumbs">${ms.map(m=>`<div class="kth${kI&&kI.id===m.id?" key":""}"><img src="${esc(imgSrc(m))}" alt="${esc(m.desc||"")}" draggable="false" data-act="imgview" data-iid="${esc(m.id)}" title="${esc(m.desc||"Open the image")}"></div>`).join("")}</div>`:"";
     const filesR=fs.length?`<div class="xfiles">${fs.map(f=>`<a class="ch" href="${esc(fileHref(f))}" target="_blank" rel="noopener" data-aid="${esc(f.aid||"")}">${ic("clip")}${esc(f.name)}</a>`).join("")}</div>`:"";
     /* a task whose notes are a list of separate things offers to become one task per line */
     const spl=splitList(it),splitR=spl?`<button type="button" class="lnk xsplit" data-act="splittask" data-id="${id}">Split into ${spl.items.length} Tasks</button>`:"";
@@ -867,7 +868,7 @@ function expHtml(it,o){
       +(k==="document"?vrow("Link",docChip(it)||quiet("No link yet")):"")
       +vrow("Kind",kindRd&&(isEv||k==="note")?`<button type="button" class="xdv" data-act="${isEv?"chipkind":"chiptype"}" data-id="${id}" title="Change the kind">${kindRd}</button>`:kindRd)
       +(it.star?vrow("Priority",`<span class="xprio">${ic("bang")}Priority</span>`):"")
-      +(it.sensitive?vrow("Sensitive",`${ic("lock")} ${it.sensWhy?esc("Why: "+it.sensWhy):"Hidden in lists until opened."} <button data-act="unreveal" data-id="${id}" class="lnk">Hide Again</button>`):"")
+      +(it.sensitive?vrow("Sensitive",sxDetail(it)):"")
       +vrow("Tags",tagR)
       +(wh?vrow("Whose",esc(wh)):"")
       +(isEv&&it.main?vrow("Highlight","★ Main event of the day"):"")
@@ -887,7 +888,7 @@ function expHtml(it,o){
       +(k!=="task"&&isFuzzy(it)?vrow("Date is",esc(({week:"Week only",month:"Month only",season:"Season only",year:"Year only"})[it.datePrec]||"Exact day")+(it.dateApprox?" (around)":"")):"")
       +(it.loggedAt?vrow("Logged",esc(fmtDT(it.loggedAt))):"")
       +(k==="task"&&nmig(it)?vrow("Migrated",`${nmig(it)}×${(it.migs||[]).length?` <span class="mute dsm">${(it.migs||[]).map(m=>esc(shortDate(m.from)+" → "+shortDate(m.to))).join(", ")}</span>`:""}`):"");
-    const titleR=o.panel?"":`<div class="xtr"><div class="xtitle xtitle-r" data-act="xedit" data-id="${id}" data-focus="text" role="button" tabindex="0" title="Click to edit the title">${esc(it.text)||quiet("Untitled")}</div></div>`;
+    const titleR=o.panel?"":`<div class="xtr"><div class="xtitle xtitle-r" data-act="xedit" data-id="${id}" data-focus="text" role="button" tabindex="0" title="Click to edit the title">${sxHidden(it)?`${ic("lock","lk")} ${esc(safeTitle(it))}`:esc(it.text)||quiet("Untitled")}</div></div>`;
     return`<div class="exp xread${o.insp?" in-insp":""}${o.panel?" in-panel":""}" data-xid="${id}">
    ${titleR?`<div class="xhead">${titleR}${xChips(it)}</div>`:""}
    ${o.panel?"":recSugHtml(it,"item")}
@@ -902,7 +903,7 @@ function expHtml(it,o){
   return`<div class="exp xediting${o.insp?" in-insp":""}${o.panel?" in-panel":""}" data-xid="${id}">
    <div class="xebar"><span>Editing</span><span class="sp"></span><button type="button" class="xedb xdone" data-act="xedit" data-id="${id}" title="Done editing">Done</button></div>
    <div class="xhead">${o.panel?"":`<div class="xtr"><textarea class="xtitle" data-f="text" rows="1" aria-label="Title">${esc(it.text)}</textarea></div>`}
-    <div class="xg xprops">${k==="document"?row("Link",`${docChip(it)||`<span class="mute dsm">No link yet.</span>`} <button class="lnk" data-act="doclink" data-id="${id}">${window.tabulaDocuments.docUrl(it)?"Change Link…":"Add Link…"}</button>`):""}${isEv?row("Kind",kindEd):""}${k==="task"?row("Status",seg("status",[["open","Open"],["done","Done"],["dropped","Dropped"]],st))+row("List",seg("list",[["next","Next"],["waiting","Waiting"],["someday","Someday"]],listOf(it))):""}${row("Priority",`<button class="tbi${it.star?" on":""}" data-act="star" data-id="${id}" title="${it.star?"Priority. Click to clear":"Mark as priority"}" aria-label="Priority" aria-pressed="${!!it.star}">${ic("bang")}</button>`)}${row("Sensitive",`<button class="tbi${it.sensitive?" on":""}" data-act="sens" data-id="${id}" title="${it.sensitive?sensTip(it):"Mark sensitive: hidden in lists until opened"}" aria-label="Sensitive" aria-pressed="${!!it.sensitive}">${ic("lock")}</button>${it.sensitive?` <span class="mute dsm">${it.sensWhy?esc("Why: "+it.sensWhy):"Hidden in lists until opened."}</span> <button data-act="unreveal" data-id="${id}" class="lnk">Hide Again</button>`:""}`)}</div></div>
+    <div class="xg xprops">${k==="document"?row("Link",`${docChip(it)||`<span class="mute dsm">No link yet.</span>`} <button class="lnk" data-act="doclink" data-id="${id}">${window.tabulaDocuments.docUrl(it)?"Change Link…":"Add Link…"}</button>`):""}${isEv?row("Kind",kindEd):""}${k==="task"?row("Status",seg("status",[["open","Open"],["done","Done"],["dropped","Dropped"]],st))+row("List",seg("list",[["next","Next"],["waiting","Waiting"],["someday","Someday"]],listOf(it))):""}${row("Priority",`<button class="tbi${it.star?" on":""}" data-act="star" data-id="${id}" title="${it.star?"Priority. Click to clear":"Mark as priority"}" aria-label="Priority" aria-pressed="${!!it.star}">${ic("bang")}</button>`)}${row("Sensitive",`<button class="tbi${it.sensitive?" on":""}" data-act="sens" data-id="${id}" title="${it.sensitive?sensTip(it):"Mark sensitive: its sensitive parts are hidden until clicked"}" aria-label="Sensitive" aria-pressed="${!!it.sensitive}">${ic("lock")}</button>${it.sensitive?` ${sxDetail(it)}`:""}`)}</div></div>
    ${o.panel?"":`<div class="xs"><div class="xt">${k==="document"?"Saved text":"Notes"}</div><div class="kwrap">${keyHero(it)}<div class="kmain">${noteEditor(it)}</div></div><div class="xg">${`<div class="xr">${imagesRow(it)}</div><div class="xr">${filesRow(it)}</div>`}</div></div>`}
    ${o.panel?"":meetH}
    <div class="xs"><div class="xt">When</div><div class="xg">
@@ -1572,7 +1573,9 @@ function libBody(list,mode,group,key,lib){
 /* a card's foot: who it is about (not mentions), its sphere, its first collections */
 function libFoot(it){const ppl=(it.people||[]).filter(p=>pLinkKind(it,p)!=="mention").slice(0,4),sp=sphereOfIt(it),cs=collsOfIt(it).slice(0,2);
   return`${ppl.length?`<span class="lppl">${ppl.map(p=>`<span data-go="person:${esc(p)}" title="${esc(pname(p))}">${avatarP(p)}</span>`).join("")}</span>`:""}${sp?`<span class="lsph"><i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>${esc(sphName(sp))}</span>`:""}${cs.map(c=>`<span class="lcol" data-go="coll:${esc(c)}">${esc(cname(c))}</span>`).join("")}`}
-const libMask=(it,cls,head)=>`<div class="lcard ${cls} lmask" data-id="${esc(it.id)}" data-act="edit" role="button" tabindex="0">${head}<b class="lct">${ic("lock")} Sensitive ${esc(kindWordOf(it).toLowerCase())}</b></div>`;
+/* a sensitive card keeps its title beside the lock; its preview blacks out the hidden parts, or says the whole text is hidden */
+const libMask=(it,cls,head)=>{const p=sxPlan(it),sn=p.whole?"":LB.noteSnippet({...it,detail:TS.blackOut(it.detail,p.spans)},320);
+  return`<div class="lcard ${cls} lmask" data-id="${esc(it.id)}" data-act="edit" role="button" tabindex="0">${head}<b class="lct">${ic("lock")} ${esc(safeTitle(it))}</b>${sn?`<p class="lcs">${esc(sn)}</p>`:p.whole?`<p class="lcs mute">Text hidden as sensitive</p>`:""}</div>`};
 function noteCard(it){const when=it.date?(isFuzzy(it)?dateLabel(it):shortDate(it.date)):"";
   const head=`<div class="lch">${kindTileOf(it,"sm")}<span class="lcd">${esc(when)}</span>${isSrc(it)&&!it.dayNote?`<span class="lcx">${esc(srcKindLabel(it))}</span>`:""}</div>`;
   if(it.sensitive)return libMask(it,"ncard",head);const sn=LB.noteSnippet(it,320),foot=libFoot(it);
@@ -2664,7 +2667,7 @@ let peekT=0;
 function hideDayPeek(){clearTimeout(peekT);const p=document.getElementById("mcpeek");if(p)p.remove()}
 function showDayPeek(c){hideDayPeek();if(!c.isConnected||document.getElementById("rowctx"))return;const d=c.dataset.d,e=dayInfo(d,d).get(d);if(!e)return;
   const evs=evSortList(e.items.filter(i=>i.kind==="event")),tks=e.items.filter(i=>i.kind==="task"),nts=e.items.filter(i=>i.kind!=="event"&&i.kind!=="task"),N=6;
-  const line=(lead,i)=>`<div class="pkl"><span class="pkt">${esc(lead)}</span><span class="pkx">${esc(i.sensitive?"Private":shortOf(i))}</span></div>`;
+  const line=(lead,i)=>`<div class="pkl"><span class="pkt">${esc(lead)}</span><span class="pkx">${esc(shortOf(i))}</span></div>`;
   const rows=[...evs.map(i=>line(cleanTitle(i).time||"All day",i)),...tks.map(i=>line(isOpen(i)?"Task":"Done",i)),...nts.map(i=>line(kindWord(i.kind),i))];
   const ph=e.photos.slice(0,4);
   const p=document.createElement("div");p.id="mcpeek";p.setAttribute("aria-hidden","true");
@@ -3335,7 +3338,7 @@ Object.assign(MAINT,{
  ot:{em:"",title:"Titles that hold the whole text",sub:"A task, event or note whose title is a long passage.",intro:"Moving the text into the body and giving it a short descriptive title keeps it readable in lists. Nothing is lost.",run:otFind,bulk:true},
  im:{em:"🖼️",title:"Images with no description",sub:"Add a line so they can be found.",intro:"Type a short description and save. Nothing else changes.",run:imFind},
  pt:{em:"💤",title:"People not seen in a while",sub:"Regulars with nothing logged in 6+ months.",intro:"Maybe time to reach out, or they simply drifted. Open a person to see their history.",run:ptFind},
- sx:{em:"🔒",title:"Possibly sensitive",sub:"The text mentions health, money, faith or a conflict.",intro:"Each row says which words suggested it. Yes hides the item's text and images from lists until you open it. Add a reason if you like: a No stops those words being suggested again.",run:sxFind},
+ sx:{em:"🔒",title:"Possibly sensitive",sub:"The text mentions health, money, faith or a conflict.",intro:"Each row says which words suggested it. Yes keeps the title with a lock beside it and hides the sentences that mention them, each until clicked. Add a reason if you like: a No stops those words being suggested again.",run:sxFind},
  mg:{em:"✨",title:"Main-event guesses to confirm",sub:"Guessed from the month; not yet decided.",intro:"Make main, or say it isn't. A \"not main\" is never guessed again.",run:mgFind}
 });
 /* suggested relationships: rule-based ones (src/ties.ts) and what the AI read in notes (relationships, birth and death dates) */
@@ -4130,7 +4133,7 @@ function pageArchived(){
   const row=(c,id,label,t)=>`<div class="it"><span class="gl">🗄</span><div class="mid"><div class="ttl">${label}</div><div class="mute dsm">Archived ${esc(shortDate(ymd(new Date(t))))} · ${left(t)}</div></div><span class="ac acs"><button data-act="restore" data-c="${c}" data-id="${esc(id)}">↩ Restore</button><button class="warn" data-act="purgeone" data-c="${c}" data-id="${esc(id)}">Delete now</button></span></div>`;
   setTimeout(fillTrash,0);
   return`<p class="mute">${ARCH_MSG}</p>`+(!its.length&&!pp.length&&!cc.length?`<p class="mute">Nothing archived.</p>`:"")+`<div id="trashbox"></div>`+
-   (its.length?`<h2 class="t-body" >Items <span class="c">${its.length}</span></h2>`+its.map(i=>row("items",i.id,(i.sensitive?ic("lock","lk")+" Sensitive "+esc(i.kind):esc(cleanTitle(i).t))+` <span class="mute">${esc(i.kind)} · ${esc(shortDate(i.date))}</span>`,i.archivedAt)).join(""):"")+
+   (its.length?`<h2 class="t-body" >Items <span class="c">${its.length}</span></h2>`+its.map(i=>row("items",i.id,(i.sensitive?ic("lock","lk")+" ":"")+esc(safeTitle(i))+` <span class="mute">${esc(i.kind)} · ${esc(shortDate(i.date))}</span>`,i.archivedAt)).join(""):"")+
    (pp.length?`<h2 class="t-body" >People <span class="c">${pp.length}</span></h2>`+pp.map(p=>row("people",p.id,esc(p.name),p.archivedAt)).join(""):"")+
    (cc.length?`<h2 class="t-body" >Collections <span class="c">${cc.length}</span></h2>`+cc.map(p=>row("colls",p.id,esc(p.name),p.archivedAt)).join(""):"");
 }
@@ -4148,7 +4151,7 @@ async function purgeOne(c,id){if(!await ask("Delete this for good? This can't be
   S._m=null;await del(c,id);render()}
 /* ---------- tabs ---------- */
 function hashTitle(h){const x=h.slice(1),i=x.indexOf(":"),v=i<0?x:x.slice(0,i),a=i<0?"":x.slice(i+1);
-  if(v==="obj"||v==="event"||v==="item"){const it=itemById(a);return it?(it.sensitive?"Sensitive":cleanTitle(it).t.slice(0,28)):"Item"}
+  if(v==="obj"||v==="event"||v==="item"){const it=itemById(a);return it?safeTitle(it).slice(0,28):"Item"}
   if(v==="img")return"Image";if(v==="images")return"Images";
   if(v==="person"){const p=S.people.find(p=>p.id===a);return p?p.name:"Person"}
   if(v==="day")return a===today()?"Today":shortDate(a);if(v==="month")return a?monthLog(a+"-01"):"Month";
@@ -4160,7 +4163,6 @@ function loadPw(){try{if(localStorage.getItem("bj-sbc"))document.body.classList.
 function loadTabs(){try{S.ptabs=(JSON.parse(localStorage.getItem("bj-tabs")||"[]")||[]).filter(t=>t&&t.h)}catch(e){S.ptabs=[]}}
 function pageObj(){
   const x=itemById(S.arg);if(!x)return`<p>Item not found.</p>`;
-  if(x.sensitive&&!S.reveal[x.id])return`<div class="panel"><p><b>Sensitive ${esc(x.kind)}</b> · ${esc(shortDate(x.date))}</p><p class="mute">${sensTip(x)}</p><button class="pri" data-act="reveal" data-id="${esc(x.id)}">Reveal</button></div>`;
   return docPage(x);
 }
 /* ---------- tint colours ---------- */
@@ -4174,13 +4176,43 @@ async function setTint(k,v){S.colors=S.colors||{};S.colors[k]=v;try{await S.db.d
 /* Possibly sensitive: src/sensitive.ts finds it, Review asks (sxFind); the app never hides an item by itself. */
 const sensFind=it=>TS.findSensitive((it.text||"")+"\n"+(it.detail||""),S.maint&&S.maint.sensLearn);
 function sensWhy(it){const f=sensFind(it);return f?TS.rationale(f):""}
-const sensTip=it=>esc((it.sensWhy?"Marked sensitive: "+it.sensWhy.replace(/\.$/,"")+". ":"You marked this sensitive. ")+"Hidden in lists until you open it. To unmark, open it and click Sensitive.");
-function maskRow(it,lead,ac){const k=it.kind==="event"?"event":it.kind==="task"?"task":"note";return`<div class="it" data-id="${esc(it.id)}">${lead}<div class="mid"><div class="ttl"><span class="sensx" data-act="reveal" title="${sensTip(it)}">${ic("lock")} Sensitive ${k}</span> <span class="mute dsm">${esc(shortDate(it.date))}</span></div></div>${ac}</div>`}
+const sensTip=it=>esc((it.sensWhy?"Marked sensitive: "+it.sensWhy.replace(/\.$/,"")+". ":"You marked this sensitive. ")+(sxPlan(it).whole?"Its text is hidden until you click it.":"Its sensitive parts are hidden until you click them.")+" To unmark, open it and click Sensitive.");
+/* Redaction (src/sensitive.ts redactPlan): a sensitive item shows its own title with the lock, or a vague one while the title itself
+   holds sensitive words; its text hides only the sensitive sentences (or the parts he picked), each behind a click, or all of it when
+   he chose Whole Text or nothing can be told apart. S.reveal[id] shows everything and lets him edit. */
+const sxPlan=it=>TS.redactPlan(it,S.maint&&S.maint.sensLearn);
+const sxHidden=it=>!!(it&&it.sensitive&&!S.reveal[it.id]);
+const sxSpan=n=>`<span class="redact" data-act="unredact" data-r="${n}" role="button" tabindex="0" title="Hidden as sensitive. Click to show">`;
+const sxWhole=it=>`<button type="button" class="redact-all" data-act="reveal" data-id="${esc(it.id)}" title="Show the text"><i class="rbar"></i><i class="rbar"></i><i class="rbar short"></i><span class="redact-l">${ic("lock")}Text hidden as sensitive. Click to show.</span></button>`;
+/* the text as formatted, with the hidden parts redacted; null when nothing needs hiding */
+function sxRead(it){if(!sxHidden(it)||!String(it.detail||"").trim())return null;const p=sxPlan(it);if(p.whole)return sxWhole(it);
+  return inlineImgs(TS.wrapMarked(mdRender(it,TS.markSpans(it.detail,p.spans)),sxSpan),1)}
+function sxPageBody(it){const p=sxPlan(it),r=sxRead(it)||"",ni=imgsOf(it.id).length;
+  return(p.whole?r:r?`<div class="sxbody mkd">${r}</div>`:"")+`<p class="mute dsm sxnote">${ic("lock","lk")} ${p.whole?"":r?"Sensitive parts are hidden. Click one to show it.":"The title is hidden."}${ni?(p.whole?"":" ")+ni+" image"+(ni===1?"":"s")+" hidden.":""} <button type="button" class="lnk" data-act="reveal" data-id="${esc(it.id)}">Show All and Edit</button></p>`}
+function sxUnredact(el){const box=el.closest(".mkd,.xnote")||document;box.querySelectorAll(`.redact[data-r="${CSS.escape(el.dataset.r||"")}"]`).forEach(s=>{s.classList.add("shown");s.removeAttribute("role");s.removeAttribute("tabindex");s.removeAttribute("title");s.removeAttribute("data-act")})}
+/* Choose Parts…: every sentence of the text with a tick for the ones to hide; none ticked keeps the whole text hidden */
+function sxPick(it){const d=String(it.detail||""),all=TS.sentences(d),p=sxPlan(it),inP=s=>p.whole||p.spans.some(x=>s.start<x.end&&x.start<s.end);
+  if(!all.length){toast("There is no text to hide yet.");return}
+  openModal(`<h3>Choose What to Hide</h3><p class="mute">Ticked sentences are hidden until clicked. Tick none to keep the whole text hidden.</p>
+   <div class="sxpick">${all.map((s,i)=>`<label class="sxrow"><input type="checkbox" data-i="${i}" ${inP(s)?"checked":""}><span>${esc(mdStrip(d.slice(s.start,s.end)))}</span></label>`).join("")}</div>
+   <div class="row"><button id="sx_c">Cancel</button><span class="sp"></span><button class="pri" id="sx_ok">Done</button></div>`);
+  const b=document.getElementById("mbox");document.getElementById("sx_c").onclick=closeModal;
+  document.getElementById("sx_ok").onclick=async()=>{const pick=[...b.querySelectorAll(".sxpick input:checked")].map(c=>d.slice(all[+c.dataset.i].start,all[+c.dataset.i].end));
+    closeModal();await setSensScope(it,pick.length?pick:null,!pick.length)}}
+/* parts: a list of passages, or null to let the word list pick; whole: hide all of it. With Undo. */
+async function setSensScope(it,parts,whole){const was={p:it.sensParts,w:it.sensWhole};
+  if(whole)it.sensWhole=true;else delete it.sensWhole;if(parts)it.sensParts=parts;else delete it.sensParts;delete S.reveal[it.id];
+  await saveItem(it);paintContent();
+  toastUndo(whole?"The whole text is hidden.":"Only the sensitive parts are hidden.",async()=>{if(was.p)it.sensParts=was.p;else delete it.sensParts;if(was.w)it.sensWhole=true;else delete it.sensWhole;await saveItem(it);paintContent()})}
+/* the Sensitive line in Details: what is hidden, why, and the choices */
+function sxDetail(it){const p=sxPlan(it),id=esc(it.id),has=!!String(it.detail||"").trim(),n=p.spans.length;
+  return`<span class="mute dsm">${!has?"Nothing to hide yet.":p.whole?"The whole text is hidden.":n+" part"+(n===1?"":"s")+" hidden."}${it.sensWhy?" "+esc("Why: "+it.sensWhy):""}</span>${has&&(it.sensWhole||!p.whole)?` <button type="button" class="lnk" data-act="sxscope" data-id="${id}">${it.sensWhole?"Hide Only Sensitive Parts":"Hide Whole Text"}</button>`:""}${has?` <button type="button" class="lnk" data-act="sxpick" data-id="${id}">Choose Parts…</button>`:""}${S.reveal[it.id]?` <button type="button" data-act="unreveal" data-id="${id}" class="lnk">Hide Again</button>`:""}`}
+function maskRow(it,lead,ac){return`<div class="it" data-id="${esc(it.id)}">${lead}<div class="mid"><div class="ttl"><span class="sens" title="${sensTip(it)}">${ic("lock")}</span><span data-act="edit">${esc(safeTitle(it))}</span> <span class="mute dsm">${esc(shortDate(it.date))}</span></div></div>${ac}</div>`}
 /* mark or unmark one item, with Undo; `why` is the owner's reason or the Review rationale */
 async function setSensitive(it,on,why){const was={s:it.sensitive,set:it.sensSet,w:it.sensWhy};
-  it.sensitive=!!on;it.sensSet=true;if(on){it.sensWhy=why||it.sensWhy||"";if(!it.sensWhy)delete it.sensWhy;if(isDocView()&&S.arg===it.id)S.reveal[it.id]=true}else delete it.sensWhy;
+  it.sensitive=!!on;it.sensSet=true;if(on){it.sensWhy=why||it.sensWhy||"";if(!it.sensWhy)delete it.sensWhy;delete S.reveal[it.id]}else delete it.sensWhy;
   await saveItem(it);paintContent();
-  toastUndo(on?"Marked sensitive. Hidden in lists until opened.":"No longer sensitive.",async()=>{it.sensitive=was.s;it.sensSet=was.set;if(was.w)it.sensWhy=was.w;else delete it.sensWhy;await saveItem(it);paintContent()})}
+  toastUndo(on?(sxPlan(it).whole?"Marked sensitive. Its text is hidden until clicked.":"Marked sensitive. The sensitive parts are hidden until clicked."):"No longer sensitive.",async()=>{it.sensitive=was.s;it.sensSet=was.set;if(was.w)it.sensWhy=was.w;else delete it.sensWhy;await saveItem(it);paintContent()})}
 /* mark or unmark a source note by hand (src/sourceNotes.ts ownerMark), with Undo; the owner's call is never changed by processing */
 async function setSource(it,on){const was=it.source?{...it.source}:null;it.source=SN.ownerMark(it,on);await saveItem(it);paintContent();
   toastUndo(on?"Now a source note. Its people count as mentions, and it isn't checked like a single note.":"No longer a source note.",async()=>{if(was)it.source=was;else delete it.source;await saveItem(it);paintContent()})}
@@ -4227,7 +4259,7 @@ function cuNeeds(p){const o=rvOpt(),n=[];if(!pFirst(p))n.push("a first name");if
 const wpUnsure=p=>["","guess"].includes(wpOf(p).by);
 function cuNeedsOld(p){const n=[];if(!p.name.trim().includes(" "))n.push("a full name");if(!relList(p).length)n.push("relationship");if(!p.context)n.push("how you know them");if(wpUnsure(p))n.push("a relationship or organization that says Work or Personal");return n}
 function cuQueue(){return S.people.filter(p=>p.kind!=="group"&&!p.isSelf&&!p.ignored&&!p.reviewed&&cuNeeds(p).length&&!(S.cuSkip||[]).includes(p.id))}
-function whyRow(i,a,b){const ppl=(i.people||[]).filter(x=>x===a||x===b||!b);return`<div class="panel" style="margin:var(--s2) 0"><div class="mute">${esc(shortDate(i.date))} · ${esc(i.kind)}</div><div>${i.sensitive?ic("lock","lk")+" Sensitive entry":esc(cleanTitle(i).t.slice(0,160))}</div><div style="margin-top:var(--s1)">Tagged: ${(i.people||[]).map(x=>`<span class="chip">${esc(fname(x))} <button data-act="whyun" data-id="${esc(i.id)}" data-p="${esc(x)}" data-a="${esc(a)}" ${b?`data-b="${esc(b)}"`:""} title="Remove ${esc(fname(x))} from this entry" style="padding:0 4px">✕</button></span>`).join(" ")||"nobody"}</div></div>`}
+function whyRow(i,a,b){const ppl=(i.people||[]).filter(x=>x===a||x===b||!b);return`<div class="panel" style="margin:var(--s2) 0"><div class="mute">${esc(shortDate(i.date))} · ${esc(i.kind)}</div><div>${i.sensitive?ic("lock","lk")+" ":""}${esc(safeTitle(i).slice(0,160))}</div><div style="margin-top:var(--s1)">Tagged: ${(i.people||[]).map(x=>`<span class="chip">${esc(fname(x))} <button data-act="whyun" data-id="${esc(i.id)}" data-p="${esc(x)}" data-a="${esc(a)}" ${b?`data-b="${esc(b)}"`:""} title="Remove ${esc(fname(x))} from this entry" style="padding:0 4px">✕</button></span>`).join(" ")||"nobody"}</div></div>`}
 function whyCo(a,b){const its=V().filter(i=>(i.people||[]).includes(a)&&(i.people||[]).includes(b)).sort((x,y)=>y.date.localeCompare(x.date));
   openModal(`<h3 style="margin-top:0">Why “${esc(fname(a))}” is often with “${esc(fname(b))}”</h3><p class="mute">Only because ${its.length} ${its.length===1?"entry has":"entries have"} both of them tagged. Nothing else is inferred. If a tag is wrong, press ✕ on it; the list and the count update. The date and text are unchanged.</p>${its.map(i=>whyRow(i,a,b)).join("")||`<p>No shared entries any more. That link is gone.</p>`}<div class="row" style="margin-top:8px"><span class="sp"></span><button data-act="mclose">Done</button></div>`)}
 function whyIt(id,a){const i=S.items.find(x=>x.id===id);if(!i)return;openModal(`<h3 style="margin-top:0">Who is tagged on this entry</h3><p class="mute">Press ✕ to remove a wrong tag. To change the text, date or add people, open the entry from its day.</p>${whyRow(i,a,"")}<div class="row" style="margin-top:8px"><button data-act="whygo" data-k="day" data-id="${esc(i.date)}">Open day</button><span class="sp"></span><button data-act="mclose">Done</button></div>`)}
@@ -4251,7 +4283,7 @@ function pageCleanup(){
    <div class="edf"><label class="${rv("ctx")}" for="cu_ctx">How I know them</label><textarea class="${rv("ctx")}" id="cu_ctx" placeholder="e.g. I work with them at Veracross">${esc(p.context||"")}</textarea>${!p.context&&ctxSuggest(p)?`<div class="edhint">Suggested: ${esc(ctxSuggest(p))} <button class="lnk" data-act="cuuse" data-v="${esc(ctxSuggest(p))}">Use</button></div>`:""}</div>
    <div class="edf"><label for="cu_co">Organization</label><div class="ed2"><select id="cu_co" data-addnew="organization"><option value="">—</option>${[...new Set([...(p.company?[p.company]:[]),...S.orgs.map(o=>o.name)])].sort().map(n=>`<option ${p.company===n?"selected":""}>${esc(n)}</option>`).join("")}</select><input id="cu_role" placeholder="Title there" aria-label="Title there" value="${esc(p.role||"")}"></div></div>
    <div class="edf"><label for="cu_email">Email</label><input id="cu_email" value="${esc(p.email||"")}"></div></div>
-   <div class="mute" style="margin:var(--s2) 0 2px">Context${seen.length?" · often with "+seen.map(([id,n])=>`<a href="javascript:void 0" data-act="whyco" data-a="${esc(p.id)}" data-b="${esc(id)}" title="Why? See the ${n} shared entries">${esc(pname(id))} (${n})</a>`).join(", "):""}${p.email?" · "+esc(p.email):""}</div>${mine.length?mine.map(i=>`<div class="mute t-small" style="cursor:pointer" data-act="whyit" data-id="${esc(i.id)}" data-a="${esc(p.id)}" title="Open this entry to see or fix who is tagged">${esc(shortDate(i.date))} · ${i.sensitive?ic("lock","lk")+" Sensitive":esc(cleanTitle(i).t.slice(0,90))}</div>`).join(""):`<div class="mute t-small" >Not in any entries yet.</div>`}
+   <div class="mute" style="margin:var(--s2) 0 2px">Context${seen.length?" · often with "+seen.map(([id,n])=>`<a href="javascript:void 0" data-act="whyco" data-a="${esc(p.id)}" data-b="${esc(id)}" title="Why? See the ${n} shared entries">${esc(pname(id))} (${n})</a>`).join(", "):""}${p.email?" · "+esc(p.email):""}</div>${mine.length?mine.map(i=>`<div class="mute t-small" style="cursor:pointer" data-act="whyit" data-id="${esc(i.id)}" data-a="${esc(p.id)}" title="Open this entry to see or fix who is tagged">${esc(shortDate(i.date))} · ${i.sensitive?ic("lock","lk")+" ":""}${esc(safeTitle(i).slice(0,90))}</div>`).join(""):`<div class="mute t-small" >Not in any entries yet.</div>`}
    ${same.length?`<div class="mute" style="margin-top:var(--s2)">Others with this first name: ${same.map(x=>esc(x.name)).join(", ")}. If this is one of them, use Merge into.</div>`:""}
    <div class="row" style="margin-top:10px"><button data-act="cuback" ${(S.cuStack||[]).length?"":"disabled"}>← Back</button><button class="pri" data-act="cusave" data-id="${esc(p.id)}">Confirm and Next</button><button data-act="cuskip" data-id="${esc(p.id)}">Skip</button><span class="sp"></span><span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu"><button data-act="mergeinto2" data-id="${esc(p.id)}" role="menuitem">Merge into…</button>${S.mcp?`<button data-act="glook" data-id="${esc(p.id)}" role="menuitem">Look Up in Google</button>`:""}<button data-act="cuign" data-id="${esc(p.id)}" role="menuitem">Don't Track</button><hr><button data-act="cuarch" data-id="${esc(p.id)}" role="menuitem" class="red">Archive</button></div></span></div></div>`}
 const orgByName=n=>S.orgs.find(o=>o.name.toLowerCase()===String(n||"").trim().toLowerCase());
@@ -4353,7 +4385,8 @@ function orgHist(x){return orgsOf(x).slice().sort((a,b)=>String(b.start||"9999")
 async function migratePeopleNames(){const todo=S.people.filter(p=>p.kind!=="group"&&(p.first===undefined||(p.company&&p.orgs===undefined)));if(!todo.length)return;
   for(const p of todo){if(p.first===undefined){const x=splitName(p.name);p.first=x.first;p.last=x.last}if(p.company&&p.orgs===undefined)p.orgs=[{id:uid("po"),org:p.org||null,name:p.company,role:p.role||"",start:"",end:"",notes:""}];upsertLocal("people",p);try{await save("people",p)}catch(e){}}}
 const ORGRELS=["Works at","Attends church at","Attended school at","Teaches at","Studies at","Volunteers at","Board member of","Client or partner of","Member of","Neighbor of"];
-const safeTitle=i=>i.sensitive?"Sensitive "+(i.kind||"item"):cleanTitle(i).t;
+/* a sensitive item keeps its own title, unless the title itself holds sensitive words: then a vague one ("Note about Matthew") */
+const safeTitle=i=>!i.sensitive||TS.titleSafe(i,S.maint&&S.maint.sensLearn)?cleanTitle(i).t:TS.vagueTitle(kindWordOf(i),(i.people||[]).map(x=>String(fname(x)).split(" ")[0]),sphName(sphereOfIt(i)||""),i.date?shortDate(i.date):"");
 const orgOfP=p=>p&&p.org?S.orgs.find(o=>o.id===p.org):null;
 function personLine(p){return[(p.role&&p.company?p.role+", "+p.company:p.company||p.role),p.rel].filter(Boolean).join(" · ")}
 /* ---------- relationships between people, and households (src/ties.ts as TI; docs/product/plan-relationships.md) ----------
@@ -4654,7 +4687,7 @@ function openTieSheet(pid,tieId,pre){
 function tipGo(go){
   const i=go.indexOf(":"),t=go.slice(0,i),id=go.slice(i+1);
   if(t==="person"){const p=S.people.find(x=>x.id===id);if(!p)return"";return[p.name+(nicksOf(p).length?" (“"+nicksOf(p).join("”, “")+"”)":""),personLine(p),p.context,p.area&&p.area!=="Unsorted"?p.area:""].filter(Boolean).join("\n")}
-  if(t==="event"||t==="item"||t==="obj"){const x=itemById(id);if(!x)return"";if(x.sensitive)return"Sensitive "+x.kind+" · hidden until opened";const c=cleanTitle(x);return[c.t,longDate(x.date)+(c.time?" · "+c.time:""),(kindWordOf(x)+" · ")+(x.sphere||""),(x.people||[]).length?"With "+x.people.map(pname).join(", "):""].filter(Boolean).join("\n")}
+  if(t==="event"||t==="item"||t==="obj"){const x=itemById(id);if(!x)return"";if(x.sensitive)return safeTitle(x)+"\n"+longDate(x.date)+"\nSensitive: hidden parts show when opened";const c=cleanTitle(x);return[c.t,longDate(x.date)+(c.time?" · "+c.time:""),(kindWordOf(x)+" · ")+(x.sphere||""),(x.people||[]).length?"With "+x.people.map(pname).join(", "):""].filter(Boolean).join("\n")}
   if(t==="coll"){const c=S.colls.find(x=>x.id===id);return c?c.name+(c.definition?"\n"+c.definition:""):""}
   if(t==="org"){const o=S.orgs.find(x=>x.id===id);return o?o.name+"\n"+S.people.filter(p=>p.org===id).length+" people":""}
   return""}
@@ -6364,7 +6397,7 @@ function sbViews(){return S.views.filter(v=>!v.lens&&!v.dg).map((v,i)=>[v,i]).so
 const tagPinned=id=>{const t=tagCat().byId.get(id);return!!(t&&t.rules&&t.rules.show&&t.rules.show.sidebar)};
 function pinOf(k,id){if(k==="tag"||k==="coll")return tagPinned(id)?{tag:id}:null;return S.views.find(v=>v.pin&&v.pin.k===k&&v.pin.id===id)||null}
 function pinInfo(p){const k=p.k,id=p.id,x={h:"#"+k+":"+id,icon:ic("pin"),name:p.name||"Pinned"};
-  if(k==="item"){const it=itemById(id);x.h="#item:"+id;if(it){x.icon=ic(it.kind==="event"?"events":it.kind==="note"?"notes":it.kind==="document"?"docs":"tasks");x.name=it.sensitive?"Sensitive item":cleanTitle(it).t||x.name}}
+  if(k==="item"){const it=itemById(id);x.h="#item:"+id;if(it){x.icon=ic(it.kind==="event"?"events":it.kind==="note"?"notes":it.kind==="document"?"docs":"tasks");x.name=safeTitle(it)||x.name}}
   else if(k==="person"){x.icon=ic("people");if(S.people.some(q=>q.id===id))x.name=pname(id)}
   else if(k==="org"){x.icon=ic("people");const o=(S.orgs||[]).find(q=>q.id===id);if(o)x.name=o.name}
   else if(k==="place"){x.icon=ic("place");const pl=plById(id);if(pl)x.name=pl.name}
@@ -6565,7 +6598,7 @@ function paintInsp(force){
   if(S.panel==="entity"&&force){S.panel=null}
   const a=document.activeElement;if(!force&&a&&p.contains(a)&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&!["checkbox","date","file"].includes(a.type)))){S.dirty=true;return}
   let html="",mode="";
-  if(isDocView()&&S.pp){const x=itemById(S.arg);if(x&&!(x.sensitive&&!S.reveal[x.id])){mode="props";html=`<div class="insp-h"><span class="insp-k">Details</span><span class="sp"></span><button class="tbi" data-act="pp" title="Hide details (⌘I)" aria-label="Hide details">${ic("close")}</button></div><div class="insp-b">${expHtml(x,{panel:1})}</div>`}}
+  if(isDocView()&&S.pp){const x=itemById(S.arg);if(x){mode="props";html=`<div class="insp-h"><span class="insp-k">Details</span><span class="sp"></span><button class="tbi" data-act="pp" title="Hide details (⌘I)" aria-label="Hide details">${ic("close")}</button></div><div class="insp-b">${expHtml(x,{panel:1})}</div>`}}
   else if(S.view==="tags"&&S.tgCur&&tagCat().byId.has(S.tgCur)){mode="tag";html=tgDetails(tagCat().byId.get(S.tgCur),tagCat())}
   else if(S.sel){const x=itemById(S.sel);if(x&&!x.archivedAt){mode="task";html=`<div class="insp-h"><span class="insp-k"><span class="kchip k-${kindKey(x)}">${kindTileOf(x)}${esc(kindWordOf(x))}</span></span><span class="sp"></span><button class="tbi" data-act="openfull" data-id="${esc(x.id)}" title="Open full page (⌘↩)" aria-label="Open full page">${ic("expand")}</button>${itemMenu(x)}<button class="tbi" data-act="inspclose" title="Close (Esc)" aria-label="Close">${ic("close")}</button></div><div class="insp-b">${expHtml(x,{insp:1})}</div>`}else S.sel=null}
   p.dataset.mode=mode;
@@ -6593,7 +6626,7 @@ function docTokens(x){
   return t.join('<span class="tsep">·</span>');
 }
 function docPage(x){
-  const k=x.kind||"task",id=esc(x.id),open=isOpen(x);
+  const k=x.kind||"task",id=esc(x.id),open=isOpen(x),hid=sxHidden(x)&&!!String(x.detail||"").trim()||sxHidden(x)&&!TS.titleSafe(x,S.maint&&S.maint.sensLearn);
   /* what processing made from a note or document shows under Made from, not again under Linked here; when nothing else is
      linked, the empty Linked here is left out */
   const cn=connBuckets(x);
@@ -6603,10 +6636,10 @@ function docPage(x){
    <div class="doc-top"><span class="doc-kind">${ic(icon)}<span class="doc-ktype" role="button" tabindex="0" data-act="chiptype" data-id="${id}" title="Change the type">${esc(kindWordOf(x))} ▾</span> ·<a href="#day:${esc(tday(x))}">${esc(longDate(tday(x)))}</a></span><span class="sp"></span>
     <button class="tbtn ${S.pp?"on":""}" data-act="pp" aria-pressed="${!!S.pp}" title="Show every property (⌘I)">Details</button>${itemMenu(x)}</div>
    <div class="exp doc-exp" data-xid="${id}">
-    <div class="doc-h">${chk}<textarea class="xtitle doc-t" data-f="text" rows="1" aria-label="Title">${esc(x.text)}</textarea></div>
+    <div class="doc-h">${chk}${hid&&!TS.titleSafe(x,S.maint&&S.maint.sensLearn)?`<div class="doc-t sxt" title="The title holds sensitive words. Show All to see and edit it.">${esc(safeTitle(x))}</div>`:`<textarea class="xtitle doc-t" data-f="text" rows="1" aria-label="Title">${esc(x.text)}</textarea>`}</div>
     <div class="toks">${docTokens(x)}</div>${isSrc(x)?`<p class="mute dsm srcx">${esc(SN.sourceExplain(x,true))} <button class="lnk" data-act="srcset" data-id="${id}">Not a Source Note</button></p>`:""}${docNote(x)}${recSugHtml(x,"item")}
-    <div class="doc-body">${keyHero(x)}${noteEditor(x)}<div class="doc-imgs">${imagesRow(x)}</div></div>
-    ${k==="event"?expHtml(x,{meetOnly:1}):""}
+    <div class="doc-body">${hid?sxPageBody(x):keyHero(x)+noteEditor(x)+`<div class="doc-imgs">${imagesRow(x)}</div>`}</div>
+    ${k==="event"&&!hid?expHtml(x,{meetOnly:1}):""}
    </div>
    ${connSection(x,cn)}
   </article>`;
@@ -7045,7 +7078,7 @@ document.addEventListener("click",async e=>{
     case"imgdl":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m)imgDownload(m);break}
     case"tselect":S.tsel=tselOn()?null:{on:true,ids:{},key:S.view==="daily"?"daily":S.view==="list"?"list-"+S.arg:S.view+S.arg};paintContent();break;
     case"tbulk":await tselBulk(el.dataset.v,el.dataset.a);break;
-    case"xedit":{const x0=itemById(el.dataset.id||id);if(!x0)break;const on=!xEditing(x0),f=el.dataset.focus;
+    case"xedit":{const x0=itemById(el.dataset.id||id);if(!x0)break;const on=!xEditing(x0),f=el.dataset.focus;if(on&&x0.sensitive)S.reveal[x0.id]=true;
       /* let a field being typed in save first (Safari leaves focus in it when a button is clicked) */
       const a0=document.activeElement;if(a0&&a0.blur&&a0!==document.body)a0.blur();
       S.xedit=S.xedit||{};S.xedit[x0.id]=on;paintContent();paintInsp(true);
@@ -7118,7 +7151,10 @@ document.addEventListener("click",async e=>{
     case"ppick":photoPick(el.dataset.id);break;
     case"imgprofile":{const m=S.imgs.find(x=>x.id===el.dataset.iid),p=S.people.find(x=>x.id===el.dataset.eid);if(m&&p){p.photoImg=m.id;if(!m.people.includes(p.id)){m.people.push(p.id);upsertLocal("imgs",m);await save("imgs",m)}upsertLocal("people",p);await save("people",p);toast(p.name+": profile photo set");paintContent()}break}
     case"imgrm":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m&&await ask("Remove this image? It will be deleted for good.","Remove")){S.imgs=S.imgs.filter(x=>x.id!==m.id);S.people.filter(p=>p.photoImg===m.id).forEach(p=>{delete p.photoImg;save("people",p)});await del("imgs",m.id);try{S.assets&&S.assets.delete&&S.assets.delete(m.aid)}catch(x){}paintContent()}break}
-    case"reveal":{const rid=el.dataset.id||id;if(rid){S.reveal[rid]=true;S.expanded[rid]=true;paintContent()}break}
+    case"reveal":{const rid=el.dataset.id||id;if(rid){S.reveal[rid]=true;S.expanded[rid]=true;paintContent();paintInsp(true)}break}
+    case"unredact":sxUnredact(el);break;
+    case"sxscope":{const m=itemById(el.dataset.id);if(m)await setSensScope(m,null,!m.sensWhole);break}
+    case"sxpick":{const m=itemById(el.dataset.id);if(m)sxPick(m);break}
     case"unreveal":{const m=S.items.find(i=>i.id===el.dataset.id);if(m){delete S.reveal[m.id];delete S.expanded[m.id];paintContent()}break}
     case"trtoggle":if(it){S.showTr[id]=!S.showTr[id];paintContent()}break;
     case"trclear":if(it&&await ask("Remove the transcript from this meeting?","Remove")){delete it.transcript;delete it.trSig;delete it.trCount;await saveItem(it)}break;

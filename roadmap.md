@@ -109,9 +109,10 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   sense, Add them; open that tag's page and see it in the Images strip. Try Library › Images › Filter › a sphere.
 Short version for the work of 2026-12-03 to 12-05: `docs/iphone-test.md` (about 15 minutes on the iPhone, then Safari). Tick items
 here off once it has been run.
-- Sensitive (2026-12-06), on the live app: Review › Possibly sensitive should list the Anchor breakfast note as "hidden automatically,
-  never asked". Tap No with a reason; it should show in lists again. Open any note: Details › Sensitive toggles it, and the Sensitive
-  token on the page unmarks it, each with Undo.
+- Sensitive, redacted (2026-12-12), on the live app: open the Anchor breakfast event. The title stays, with a lock; James's and
+  Matthew's sentences should be blurred, each showing on a click. Details › Sensitive › Choose Parts… to add or drop sentences; try
+  Hide Whole Text and back. Notes cards should black out the same parts.
+- Sensitive: marking and unmarking aren't assistant commands yet (`src/commands.ts`); add `set_sensitive` with whole/parts.
 - Story (2026-12-07), on the live app: open Jen's page (Recent). Check November reads as a chapter with a sensible AI recap (it appears a few seconds after opening), that Jen's 50th gathers its notes and tasks into one card, and that a card and a month open and close at once. Same on the iPhone.
 - Key or Mentioned (2026-12-07, every link 2026-12-08), on the live app: a few minutes after opening, check Inbox › Mentioned lists the Lingua Latina note for Jen, Keep it, and check her Story no longer shows it as a row. On an event, check Connected (From, Made from this, Key, Mentioned), add a task with + Add, and hold a row to Mark as Mentioned.
 - Connected on the task side panel and the phone's task sheet (today only an item's full page has it; the panel shows Related chips and Key or Mentioned…); maybe + Add on person and organization pages too.
