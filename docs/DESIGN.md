@@ -1098,7 +1098,9 @@ nothing on a page adds its own.
 - **Menus, pickers and the toast** are frosted glass (a menu inside the toolbar is solid, since glass in glass shows nothing).
 - **One shadow per height:** `--sh1` for a card, `--sh2` for something that floats. Never a one-off shadow.
 - **Motion** is short (about 150 ms, `--ease`) and only says "this changed": a press, a hover, a menu opening. `prefers-reduced-motion`
-  turns all of it off.
+  turns all of it off. One named exception, ticking a task (as in Reminders): the circle fills the moment it is tapped with a ~300 ms
+  pop, the row stays a moment, then slides closed (~250 ms). Hover-only extras (the "Mark complete" tip, hover borders) sit inside
+  `@media (hover:hover)` so a phone tap never leaves them stuck on the next row.
 
 ## Appearance settings
 

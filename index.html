@@ -127,7 +127,7 @@ a{color:var(--acc);text-decoration:none}
 .it{position:relative;display:flex;gap:10px;align-items:flex-start;padding:7px 4px;border-bottom:1px solid var(--line)}
 .it:last-child{border-bottom:0}
 .it .chk{flex:none;width:19px;height:19px;border:1.6px solid var(--mute);border-radius:50%;margin-top:2px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:var(--t-foot);color:var(--on-accent)}
-.it .chk:hover{border-color:var(--acc)}
+@media (hover:hover){.it .chk:hover{border-color:var(--acc)}}
 .it.done .chk{background:var(--ok);border-color:var(--ok)}
 .it.dropped .chk{background:var(--mute);border-color:var(--mute)}
 .it .gl{flex:none;width:19px;text-align:center;color:var(--mute);margin-top:1px;cursor:pointer}
@@ -336,7 +336,7 @@ table.mt td a{font-weight:500}
 .clamp1{color:var(--mute);font-size:var(--t-small);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.clamp1.open{white-space:normal}
 .it .chk{font-size:var(--t-label);font-weight:700;line-height:1;position:relative;margin-top:1px}
 .it .chk.dropped{background:var(--mute);border-color:var(--mute);color:var(--surface)}
-.it .chk[data-tip]:hover::after{content:attr(data-tip);position:absolute;left:27px;top:-3px;white-space:nowrap;font-size:var(--t-label);font-weight:400;background:var(--ink);color:var(--bg);padding:3px 8px;border-radius:6px;z-index:var(--z-sticky);pointer-events:none}
+@media (hover:hover){.it .chk[data-tip]:hover::after{content:attr(data-tip);position:absolute;left:27px;top:-3px;white-space:nowrap;font-size:var(--t-label);font-weight:400;background:var(--ink);color:var(--bg);padding:3px 8px;border-radius:6px;z-index:var(--z-sticky);pointer-events:none}}
 .gl.ev,.gl.nt{width:20px;height:20px;margin-top:0;display:flex;align-items:center;justify-content:center;flex:none}
 .gl.ev{color:var(--acc)}.gl.nt{color:var(--mute)}
 .it.other .gl.ev{color:var(--mute)}
@@ -788,10 +788,19 @@ input::placeholder,textarea::placeholder{color:var(--ink3)}
 /* rows */
 .it{border-bottom:1px solid var(--sep);padding:8px 4px}
 .it .chk{border:1.5px solid var(--ink3);color:var(--on-accent)}
-.it .chk:hover{border-color:var(--accent)}
+@media (hover:hover){.it .chk:hover{border-color:var(--accent)}}
 .it.done .chk{background:var(--accent);border-color:var(--accent)}
 .it.dropped .chk,.it .chk.dropped{background:var(--ink3);border-color:var(--ink3);color:var(--surface)}
 .it.done .ttl,.it.dropped .ttl{color:var(--ink3)}
+/* ticking a task (tickMark/leaveRows in app.js): the circle fills at once with a small pop, the title greys, then the row slides away */
+.it .chk,.doc-chk{-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:background-color .15s var(--ease),border-color .15s var(--ease),transform .15s var(--ease)}
+.it .chk:active,.doc-chk:active{transform:scale(.88)}
+.it .chk.tick{animation:chkpop .3s var(--ease)}
+@keyframes chkpop{0%{transform:scale(.82)}55%{transform:scale(1.14)}100%{transform:none}}
+.it .ttl{transition:color .2s var(--ease)}
+.it.leaving{height:0!important;min-height:0!important;padding-top:0!important;padding-bottom:0!important;margin-top:0!important;margin-bottom:0!important;border-bottom-width:0!important;opacity:0;transition:height .25s var(--ease),padding .25s var(--ease),margin .25s var(--ease),opacity .2s var(--ease)}
+@media (hover:none){.undo-i{display:none}}
+@media (prefers-reduced-motion:reduce){.it .chk,.doc-chk,.it .ttl{transition:none}.it .chk.tick{animation:none}.it .chk:active,.doc-chk:active{transform:none}}
 .it .cb,.it .tm{color:var(--ink2);font:400 var(--t-label) var(--font-ui)}
 .it .tm{font-variant-numeric:tabular-nums}
 .star{color:var(--star)}
@@ -1114,7 +1123,7 @@ body.gate #content{max-width:none}
 .doc-h{display:flex;gap:12px;align-items:flex-start}
 .doc .doc-t{font:700 var(--t-display)/1.2 var(--font-title);letter-spacing:-.015em}
 .doc-chk{flex:none;width:24px;height:24px;border-radius:50%;border:1.8px solid var(--ink3);background:none;box-shadow:none;padding:0;margin-top:7px;display:grid;place-items:center;color:var(--on-accent)}
-.doc-chk:hover{border-color:var(--accent);background:none}
+.doc-chk:hover{background:none}@media (hover:hover){.doc-chk:hover{border-color:var(--accent)}}
 .doc-chk.done{background:var(--accent);border-color:var(--accent)}
 .doc-chk.dropped{background:var(--ink3);border-color:var(--ink3)}
 .toks{display:flex;flex-wrap:wrap;align-items:center;gap:2px;margin:12px 0 20px;padding-bottom:16px;border-bottom:1px solid var(--sep);font-size:var(--t-small);color:var(--ink2)}

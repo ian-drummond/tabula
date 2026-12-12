@@ -159,7 +159,7 @@ window.addEventListener("tabula:conflict",e=>{const d=e.detail||{},L=S[d.coll],o
     cs.forEach(c=>{if(c.theirs===undefined)delete x[c.field];else x[c.field]=c.theirs});upsertLocal(d.coll,x);await save(d.coll,x);render()})});
 async function del(c,id){try{await ref(c,id).delete()}catch(e){toast("Delete failed ("+(navigator.onLine===false?"no connection":"error")+")")}}
 function upsertLocal(c,obj){if(c==="items"){S._m=null;S._tlv=(S._tlv||0)+1;if(obj.colls===undefined)hydrateItem(obj)}if(c==="colls"||c==="tags")S._tc=null;if(!S[c])S[c]=[];if((c==="people"||c==="colls")){const ak="arch_"+c;S[ak]=(S[ak]||[]).filter(x=>x.id!==obj.id);if(obj.archivedAt){S[c]=S[c].filter(x=>x.id!==obj.id);S[ak].push(obj);return}}const a=S[c];const i=a.findIndex(x=>x.id===obj.id);if(i<0)a.push(obj);else a[i]=obj}
-async function saveItem(it){fixTime(it);if(!it.loggedAt&&!it.logged&&it.created&&Date.now()-it.created<60000)it.loggedAt=localIso();it.people=it.people||[];it.events=it.events||[];it.colls=it.colls||[];it.updated=Date.now();upsertLocal("items",it);await save("items",it);render()}
+async function saveItem(it,o){fixTime(it);if(!it.loggedAt&&!it.logged&&it.created&&Date.now()-it.created<60000)it.loggedAt=localIso();it.people=it.people||[];it.events=it.events||[];it.colls=it.colls||[];it.updated=Date.now();upsertLocal("items",it);await save("items",it);if(!(o&&o.noRender))render()}
 function subscribe(){
   const timer=setTimeout(()=>{if(!S.ready){S.loadErr="Still waiting for the database… your data may be out of date.";render()}},10000);
   let got=new Set();const names=Object.keys(COLS);
@@ -1090,15 +1090,32 @@ function captureDroppedText(text){const now=Date.now(),D={id:uid("d"),text,pill:
   document.addEventListener("paste",e=>{if(S.view!=="list"||S.arg!=="documents"||editable(e.target))return;const c=e.clipboardData;if(!c)return;
     const d=window.tabulaDocuments.linkFromDrop({text:c.getData("text/plain"),html:c.getData("text/html")});if(!d)return;e.preventDefault();addDocument(d.url,d.title,{from:"Pasted link"})});
 })();
+/* Ticking a task feels like Reminders: the circle fills at once (tickMark, before any saving), the row stays put for a moment,
+   then slides away (leaveRows). The page repaints only after the tick's pop has played, never mid-animation. */
+const calmMotion=()=>window.matchMedia("(prefers-reduced-motion:reduce)").matches;
+function tickMark(el,done){const r=el.closest(".it");if(r){r.classList.remove("open","dropped");r.classList.toggle("done",done)}
+  el.classList.remove("open","dropped");el.classList.toggle("done",done);el.classList.toggle("tick",done);
+  if(el.classList.contains("doc-chk"))el.innerHTML=done?ic("check"):"";else el.textContent=done?"✓":"";
+  const lb=done?"Mark not done":"Mark complete";if(el.dataset.tip)el.dataset.tip=lb;el.setAttribute("aria-label",lb)}
+/* paint, and if a ticked row is gone afterwards (a list that hides done tasks), put the old row back where it was for a moment and
+   slide it closed; a page that keeps done tasks in place just repaints */
+function leaveRows(id,paint){const rowsOf=x=>[...document.querySelectorAll("#content .it[data-id]")].filter(r=>r.dataset.id===x);
+  const sib=(r,k)=>{let n=r[k];while(n&&!(n.dataset&&n.dataset.id))n=n[k];return n&&n.dataset.id};
+  const spots=calmMotion()?[]:rowsOf(id).filter(r=>r.classList.contains("done")).map(r=>({r,h:r.offsetHeight,next:sib(r,"nextElementSibling"),prev:sib(r,"previousElementSibling")}));
+  paint();if(!spots.length||rowsOf(id).length)return;
+  spots.forEach(s=>{const n=s.next&&rowsOf(s.next)[0],p=s.prev&&rowsOf(s.prev)[0];if(!n&&!p)return;const g=s.r;
+    g.style.height=s.h+"px";g.style.overflow="hidden";g.style.pointerEvents="none";g.setAttribute("aria-hidden","true");g.querySelectorAll(".tick").forEach(c=>c.classList.remove("tick"));if(n)n.before(g);else p.after(g);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{g.classList.add("leaving");setTimeout(()=>g.remove(),320)}))})}
 async function completeTask(it){
   S.hold=S.hold||{};S.holdT=S.holdT||{};S.spawned=S.spawned||{};
   it.status="done";it.doneAt=localIso();S.hold[it.id]=Date.now()+2000;
   clearTimeout(S.holdT[it.id]);
   S.holdT[it.id]=setTimeout(async()=>{delete S.hold[it.id];delete S.holdT[it.id];
     if(it.status==="done"&&it.recur&&!S.spawned[it.id]){try{S.spawned[it.id]=await spawnRecurring(it)}catch(e){}}
-    if(typing())S.dirty=true;else paintContent()},2000);
-  await saveItem(it);
+    if(typing())S.dirty=true;else leaveRows(it.id,paintContent)},1600);
+  const t0=Date.now();await saveItem(it,{noRender:true});
   const nm=String(it.text||"");toastUndo("Completed: "+(nm.length>40?nm.slice(0,40)+"…":nm),()=>reopenTask(it));
+  setTimeout(()=>{if(it.status==="done"&&S.holdT[it.id])render()},Math.max(0,320-(Date.now()-t0)));
 }
 async function reopenTask(it){
   S.hold=S.hold||{};S.holdT=S.holdT||{};S.spawned=S.spawned||{};
@@ -6815,7 +6832,7 @@ document.addEventListener("click",async e=>{
     case"tlmore":(S.tlLim=S.tlLim||{})[key]=(((S.tlLim||{})[key])||60)+200;paintContent();break;
     case"tllink":{const t=S.items.find(i=>i.id===el.dataset.id),pid=((S.tlx||{})[key]||{}).pid;if(t&&pid&&!(t.people||[]).includes(pid)){t.people=[...(t.people||[]),pid];await saveItem(t);toastUndo("Linked to "+pname(pid)+".",async()=>{t.people=(t.people||[]).filter(p=>p!==pid);await saveItem(t)})}break}
     case"sortdir":{const s=S.sorts[key]||{f:"date",d:1};S.sorts[key]={f:s.f,d:-s.d};paintContent();break}
-    case"cycle":if(it&&it.kind==="task"){if(it.status==="done")await reopenTask(it);else await completeTask(it)}break;
+    case"cycle":if(it&&it.kind==="task"){const dn=it.status==="done";tickMark(el,!dn);if(dn)await reopenTask(it);else await completeTask(it)}break;
     case"undone":if(it)await reopenTask(it);break;
     case"star":if(it){it.star=!it.star;await saveItem(it);prioNudge(it)}break;
     /* Chased: check back in a week; a week or month due period becomes a plain day so the follow-up has a date */

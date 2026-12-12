@@ -1,7 +1,15 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-11.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-12.
 
 ## Where we are
+- **Fixed 2026-12-12, newest (owner, with a phone screenshot: "It takes a moment for the checkbox to react and then it seems
+  stuttering and puts a hover tax over it… It needs to be a smooth checkbox on Mobile just like completing a checklist item in Apple
+  reminders"):** the tick waited for the save before anything changed, the tap feedback (`src/busy.ts`) dimmed and locked the circle
+  meanwhile, and iOS's sticky hover left the "Mark complete" tip and blue ring on the next row once the done one vanished. Now the
+  circle fills with a small pop on the tap itself (`tickMark` in `app.js`), `busy.ts` leaves `.chk`/`.doc-chk` alone, the page repaints
+  only after the pop, the row stays about 1.6 s and then slides closed (`leaveRows`; a page that keeps done tasks just repaints).
+  Hover-only tip and borders sit in `@media (hover:hover)`; the row's inline Undo is hidden on touch (the toast has one). Checked on an
+  emulated iPhone 13 on Today, Tasks and a task list (instant tick, no dimming, slide away, untick before it leaves). Not checked: real iOS Safari.
 - **Changed 2026-12-11, newest (owner, on the first real Review Email: read "Read 285" as past tense; then "this is not a tenable
   experience if it reads those threads and creates like 100 items for my inbox… review the results before even committing them…
   answer a couple of questions about them to make sure it's fine tuned"; chose "Tune on 10, then one review list"):** Review Email…
