@@ -2026,7 +2026,7 @@ function evTtl(it,c,dl,o){
   const evk=KN.eventKind(it),etbH=evk.id!=="event"?`<span class="etb ${evk.by?"g":""}" title="${esc(KN.kindLabel("event",evk.id))}${evk.by?" (guessed)":""}">${esc(KN.kindLabel("event",evk.id))}</span>`:"";
   const notesH=!o.nonotes&&evNotes(it).length?`<span class="cb" data-act="edit" title="Notes attached to this event">✎ ${evNotes(it).length}</span>`:"";
   const dateH=o.showDate?` <span class="mute dsm">${esc(rel(it.date))}</span>`:"";
-  const sphH=o.sphX!=null?o.sphX:(it.sphere?`<span class="etb">${sphLabel(it.sphere)}</span>`:"");
+  const sphH=o.sphX!=null?o.sphX:(it.sphere?`<span class="etb" title="Sphere: ${esc(sphName(it.sphere))}">${sphLabel(it.sphere)}</span>`:"");
   const whoH=`<span class="wb ${wo?"o":"m"}" data-act="togwhose" role="button" aria-label="Toggle mine / not mine" title="${wo?"Not mine"+(it.whose?"":" (guessed from the title)")+" — click to mark as mine":"Mine"+(it.whose?"":" (assumed)")+" — click to mark as not mine"}">${wo?SVGI.userO:SVGI.userM}</span>`;
   const ttl=`<span data-act="edit">${mdTitle(it,c.t)}</span>`;
   if(o.grid)return`<div class="ttl eg"><span class="tm">${c.time?esc(c.time):""}</span><span class="tc">${sensH}${ttl}${notesH}${dateH}</span><span class="bd"><span class="wcol">${whoH}</span><span class="tcol">${o.sph?sphH:o.notype?"":etbH}</span></span></div>`;
@@ -10206,7 +10206,24 @@ function paintBnav(){
   const v=S.view;
   const tabs=[["day:"+today(),"today","Today",["daily","month","year"].includes(v)],["list:tasks","tasks","Tasks",v==="list"&&S.arg==="tasks"],["cap","plus","New",false],["review","inbox","Inbox",v==="review",pend]];
   n.innerHTML=tabs.map(([h,i,l,a,c])=>h==="cap"?`<a href="#" class="capb" data-act="capture"><span class="i">${ic(i)}</span>${l}</a>`:`<a href="#${h}" class="${a?"on":""}"><span class="i">${ic(i)}</span>${c?`<span class="n">${c>99?"99+":c}</span>`:""}${l}</a>`).join("")+`<a href="#more" class="${v==="more"?"on":""}"><span class="i">${ic("menu")}</span>More</a>`;
+  morePopPaint();
 }
+/* The tab bar's More: a panel that grows out of the More tab, its corner pinned above the tab (owner, 2026-12-12: the page that opened
+   with everything on the left felt "jarring"). The same rows as the More page (pageMore); #more stays a page for links. */
+function morePopPaint(){const p=document.getElementById("morepop");if(!p)return;const top=p.scrollTop;p.innerHTML=searchBox()+navHtml(true);p.scrollTop=top}
+function morePopClose(){["morepop","morescrim"].forEach(id=>{const n=document.getElementById(id);if(n)n.remove()});const a=document.querySelector('#bnav a[href="#more"]');if(a)a.classList.remove("mpon")}
+function morePopOpen(){if(document.getElementById("morepop"))return morePopClose();
+  const bar=document.getElementById("bnav"),bt=bar?bar.getBoundingClientRect().top:innerHeight-60;
+  const sc=document.createElement("div");sc.id="morescrim";sc.style.bottom=(innerHeight-bt)+"px";sc.addEventListener("click",morePopClose);/* the tab bar stays live under the panel */
+  const p=document.createElement("div");p.id="morepop";p.className="morepage";p.setAttribute("role","dialog");p.setAttribute("aria-label","More");
+  p.style.bottom=(innerHeight-bt+8)+"px";p.style.maxHeight=`calc(${bt-8}px - env(safe-area-inset-top) - 16px)`;
+  /* a row's link or action runs, then the panel closes (a link to the page you are on changes no hash, so close here, not on hashchange) */
+  p.addEventListener("click",e=>{if(e.target.closest("a,button"))setTimeout(morePopClose,0)});
+  document.body.append(sc,p);morePopPaint();
+  const a=document.querySelector('#bnav a[href="#more"]');if(a)a.classList.add("mpon")}
+document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest('#bnav a[href="#more"]');if(!a||S.view==="more")return;e.preventDefault();e.stopImmediatePropagation();morePopOpen()},true);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.getElementById("morepop"))morePopClose()});
+window.addEventListener("hashchange",morePopClose);
 document.addEventListener("click",e=>{
   const m=document.getElementById("mmenu");
   const t=e.target.closest("[data-act=mmore],[data-act=mctl],[data-mside]");
