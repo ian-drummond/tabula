@@ -2,6 +2,19 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-12.
 
 ## Where we are
+- **Fixed 2026-12-12, newest (owner, during Start the Day: "one of the items simply said capture with no further detail… I wasn't
+  able to tap it… make sure that everything is capable or clickable where it showed for review… pop open like a modal or an overlay…
+  on Mobile… a long press pulled up the view and you can then scroll through it"):** a review row used the item's title, which only
+  an Add has, so an update or an event move from a capture showed "Update" / "Change event" over the source name "Capture". Now
+  `src/reviewPeek.ts` (`window.tabulaPeek`, `RPK` in `app.js`; `propHead`, 8 tests) gives every kind a title naming the record and
+  the change and a line in words (the capture's first words, the calendar, the email; never a bare source word); the Inbox's folded
+  rows use it for changes too. Tapping a suggestion's words in Start the Day or Close the Day, or holding them on a phone, opens
+  `mrPeek`: one sheet with what changes, before, why, the quote, the whole capture (scrolls in its own box), Edit… for an Add,
+  Dismiss and Confirm; ×, a tap outside, a drag down or Esc returns to the review untouched. Task rows in Yesterday wasn't closed,
+  Still open and Done today open in the inspector on a tap or hold. Demo data has an update and an event move from a long capture.
+  Checked in demo mode at 1400×1000 and on an emulated iPhone 13 (tap, hold, Confirm from the sheet, tap outside, task row opens
+  the inspector). Not checked: real iOS Safari (hold callout), his real data (the backup predates his morning, so the exact row
+  wasn't seen; the code path above is the only one that could print "Capture" alone).
 - **Fixed 2026-12-12, newest (owner, with a phone screenshot: "It takes a moment for the checkbox to react and then it seems
   stuttering and puts a hover tax over it… It needs to be a smooth checkbox on Mobile just like completing a checklist item in Apple
   reminders"):** the tick waited for the save before anything changed, the tap feedback (`src/busy.ts`) dimmed and locked the circle

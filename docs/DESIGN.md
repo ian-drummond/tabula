@@ -181,7 +181,12 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
     waits at the end) and its due chip wraps under the row instead of holding a column. Phones keep the one-line event row.
 - **Start the Day** (`#morning`, the morning review; plan `docs/product/plan-morning-review.md`) is a hub, not a part of Today:
   a quiet line (date, the day in one line, the sweep), then grouped boxes: Today, Due today, **New to bring in** (always shown;
-  one row per proposal, title over one quiet line, ✓ and ✕ as a matching pair, grouped Events, Tasks, Notes, Other; editing stays
+  one row per proposal, title over one quiet line, ✓ and ✕ as a matching pair, grouped Events, Tasks, Notes, Other; the title
+  always names the record and the change ("Move “Dentist” to Tue", "Add to Sam’s notes: …") and the line says where it came from in
+  words (the capture's first words, a calendar, an email), never a bare kind or source word (`src/reviewPeek.ts`); a tap on the
+  words, or a hold on a phone, opens the suggestion in a sheet (what changes, before, why, the quote, the whole capture scrolling in
+  its own box, Edit… for an Add, Dismiss and Confirm) that closes back to the review; a task row in Yesterday wasn't closed, Still open
+  or Done today opens in the inspector the same way (on these rows a hold opens the item, not the actions sheet); editing stays
   in the Inbox; a calendar event that won't be added sits last in Events, greyed, led by the quiet "no" mark (`ban` icon) that flips
   it, and in the Inbox shows a Won't Add chip), Top N for today (numbered accent circles, suggestions as outlined chips), Intention (one borderless line), Reflect
   (a list to pick from: up to 8 things, one line each with a checkbox, title and a quiet when · with whom at the right, under
