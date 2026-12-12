@@ -283,10 +283,12 @@ export function markSpans(text: string, spans: Span[]): string {
 }
 
 /** turns the marks in rendered HTML into redaction spans. A span never crosses a tag: the text between tags is wrapped piece by
- *  piece, and every piece of one passage shares its number, so one click shows the whole passage. Marks inside tags are dropped. */
-export function wrapMarked(html: string, open: (n: number) => string, close = "</span>"): string {
+ *  piece, and every piece of one passage shares its number, so one click shows the whole passage. Marks inside tags are dropped.
+ *  `lead` (an icon) goes once before each passage. */
+export function wrapMarked(html: string, open: (n: number) => string, close = "</span>", lead?: (n: number) => string): string {
   let inside = false;
   let n = -1;
+  let fresh = false;
   return String(html || "")
     .split(/(<[^>]*>)/)
     .map((p, i) => {
@@ -294,13 +296,17 @@ export function wrapMarked(html: string, open: (n: number) => string, close = "<
       let out = "";
       let buf = "";
       const flush = () => {
-        if (buf) out += inside ? open(n) + buf + close : buf;
+        if (buf) out += inside ? (fresh && lead ? lead(n) : "") + open(n) + buf + close : buf;
+        if (buf && inside) fresh = false;
         buf = "";
       };
       for (const ch of p) {
         if (ch === R_OPEN) {
           flush();
-          if (!inside) n++;
+          if (!inside) {
+            n++;
+            fresh = true;
+          }
           inside = true;
         } else if (ch === R_CLOSE) {
           flush();

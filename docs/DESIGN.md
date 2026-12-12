@@ -604,7 +604,10 @@ fill in place, and a click on one shows that passage. When he chose Whole Text, 
 one redaction block ("Text hidden as sensitive. Click to show."). Card previews black the hidden parts out (▇). Under the text,
 "Show All and Edit" shows everything and the editor; images and a meeting's transcript stay hidden until then. Details › Sensitive
 says how many parts are hidden and why, with Hide Whole Text / Hide Only Sensitive Parts and **Choose Parts…** (a sheet with a tick
-per sentence; none ticked keeps the whole text hidden), all with Undo.
+per sentence; none ticked keeps the whole text hidden), all with Undo. Each hidden passage starts with the struck-through eye icon (`eyeOff`) and its hover says "Hidden because it may
+be sensitive. Click to show."; a click asks first (Show / Cancel), and whatever was shown hides again after 3 minutes (a minute later
+while he is typing in the page) or when he leaves the page. The item carries a **Sensitive** tag (lock, quiet fill) in rows, cards,
+the page's tokens and Details › Tags; in rows it replaces the separate lock.
 
 ## Reading and editing
 
