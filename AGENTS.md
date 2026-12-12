@@ -50,6 +50,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   already waits about that record: pending Inbox proposals with its `targetId`, and any sweep row whose `go` or `itemId` points at
   it. A new sweep or proposal kind about one record therefore shows there by itself; keep its row's `go`/`itemId` and its `acts`.
   A new suggestion worked out from the record alone is a rule in `ownRules`, with a test, never an AI call when a page opens.
+- What a suggestion's row says in Start the Day and Close the Day (and a folded Inbox row for a change) comes from `propHead` in
+  `src/reviewPeek.ts` (`window.tabulaPeek`, `RPK` in `app.js`): a title naming the record and the change, a line in words, never a
+  bare kind or source word. A new proposal kind gets its wording there, with a test. Its rows open `mrPeek` on a tap or hold.
 - Which calendar suggestions are marked "won't add" is decided only in `src/calSkip.ts` (`window.tabulaCalSkip`, `CS`; `skipOf` in
   `app.js`), from the owner's past calls; a new rule goes there with a test. Marked ones are shown, never hidden, and never counted as
   new: count waiting proposals with `wantNew()`, list them with `inboxNew()`. Setting one aside for him uses `dismissReason: "auto"`,

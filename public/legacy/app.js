@@ -13,6 +13,7 @@ const ATN=window.tabulaAttention;
 /* the morning review and its reflection prompts (src/morning.ts) */
 const MR=window.tabulaMorning;
 const CS=window.tabulaCalSkip;
+const RPK=window.tabulaPeek;
 const BSZ=window.tabulaBlockSize;
 /* settings that follow the owner across devices (src/prefs.ts): read from localStorage as before, changed only through PREF.set.
    When another device's settings arrive, the cached ones are dropped and the page redrawn. */
@@ -379,11 +380,44 @@ async function mrAnswer(key,text){
   mrState().skip[key]=addDays(td,p.type==="pat"?60:3650);mrPicked().delete(key);if(S.mrDraft)delete S.mrDraft[key];await mrSave();
   toastGo("Added to "+(it.kind==="task"?"the task's":"the event's")+" notes.","Undo",async()=>{await undo();delete mrState().skip[key];await mrSave();render()},6000);render()}
 /* what the sweep found, as one compact row each (title, one quiet line, ✓ and ✕), grouped by kind; Edit and the rest stay in the Inbox */
-function mrPropRow(p){const it=p.item||{},td=today();
-  const when=p.kind==="add"&&it.kind!=="note"?[(it.date||p.date)===td?"Today":(it.date||p.date)===addDays(td,1)?"Tomorrow":(it.date||p.date)?shortDate(it.date||p.date):"",it.time?normTime(it.time):""].filter(Boolean).join(" "):"";
-  const from=p.calName?p.calName+" calendar":p.src&&p.src.name&&!/^Quick add$/.test(p.src.name)?p.src.name.replace(/^Google Calendar: (.*)$/,"$1 calendar"):"";
-  const sk=skipOf(p);
-  return`<div class="mr-pr${sk?" mr-skip":""}" data-pid="${esc(p.id)}">${sk?skipBtn(p,sk,"mr-ban"):""}<div class="mr-prt"><span class="ttl">${esc(it.text||propLabel(p))}</span><span class="mute dsm">${esc(sk?"Won't be added · "+sk.why:[when,from].filter(Boolean).join(" · ")||p.reason||"")}</span></div><button class="mr-ok" data-act="pacc" title="Confirm" aria-label="Confirm">${ic("check")}</button><button class="mr-no" data-act="prej" title="Dismiss" aria-label="Dismiss">${ic("close")}</button></div>`}
+/* every row names the record and the change, and where it came from in words (src/reviewPeek.ts; owner, 2026-12-12: "one of the
+   items simply said capture with no further detail"); a tap, or a hold on a phone, opens it in a sheet (mrPeek) */
+const rpkTitle=id=>{if(!id)return"";const it=itemById(id);if(it)return it.kind==="event"?cleanTitle(it).t:String(it.text||"");const pp=(S.people||[]).find(x=>x.id===id);if(pp)return dispName(pp);const o=(S.orgs||[]).find(x=>x.id===id);return o?o.name||"":""};
+const rpkCtx=()=>{const td=today();return{title:rpkTitle,capText:id=>{const k=id&&(S.caps||[]).find(x=>x.id===id);return k?String(k.text||""):""},
+  moveText,updText:p=>p.upd?updText(p):"",wasText:p=>{const w=p.upd&&updWas(p);return w?w.replace(/^./,c=>c.toUpperCase()):""},day:shortDate,
+  when:p=>{const it=p.item||{};if(p.kind!=="add"||it.kind==="note")return"";const d=it.date||p.date;
+    if(it.kind==="task"&&it.due)return DT.dueLabel({...it,kind:"task"},td)||"";
+    return[d===td?"Today":d===addDays(td,1)?"Tomorrow":d?shortDate(d):"",it.time?normTime(it.time):""].filter(Boolean).join(" ")}}};
+const propHead=p=>RPK.propHead(p,rpkCtx());
+function mrPropRow(p){const sk=skipOf(p),h=propHead(p);
+  return`<div class="mr-pr${sk?" mr-skip":""}" data-pid="${esc(p.id)}">${sk?skipBtn(p,sk,"mr-ban"):""}<button type="button" class="mr-pk" data-act="mrpeek" title="Show everything about this suggestion"><span class="mr-prt"><span class="ttl">${esc(h.title)}</span>${sk||h.line?`<span class="mute dsm">${esc(sk?"Won't be added · "+sk.why:h.line)}</span>`:""}</span></button><button class="mr-ok" data-act="pacc" title="Confirm" aria-label="Confirm">${ic("check")}</button><button class="mr-no" data-act="prej" title="Dismiss" aria-label="Dismiss">${ic("close")}</button></div>`}
+/* a suggestion opened from a review list (owner, 2026-12-12: "make sure that everything is clickable… pop open like a modal or an
+   overlay… on Mobile… a long press pulled up the view and you can then scroll through it"): one sheet with what it changes, why,
+   the quote and the whole capture it came from, Confirm and Dismiss at the foot. ×, a tap outside, a drag down or Esc closes it and
+   the review is as it was. A task in the review's own lists opens in the inspector instead (openItem), a sheet on a phone. */
+function mrPeek(pid){const p=(S.props||[]).find(x=>x.id===pid);if(!p)return;
+  const h=propHead(p),it=p.item||{},sk=skipOf(p),C=rpkCtx(),pend=p.status==="pending"||p.status==="snoozed";
+  const R=(l,v)=>v?`<div class="mlr pk-r"><span class="mute">${l}</span><span class="pk-v">${v}</span></div>`:"";
+  const hrefOf=(type,id)=>!id?"":type==="person"?"#person:"+id:type==="org"?"#org:"+id:(()=>{const x=itemById(id);return x?(x.kind==="event"?"#event:":"#obj:")+id:""})();
+  const go=(type,id,t)=>{const hf=hrefOf(type,id);return hf?`<button class="lnk pk-go" data-act="mrpkgo" data-h="${esc(hf)}">${esc(t||rpkTitle(id)||"Open")}</button>`:esc(t||"")};
+  const kw=k=>(KIND_WORD[k]||"Note").toLowerCase(),tgt=p.targetId&&itemById(p.targetId);
+  let head="Suggestion",rows="";
+  if(p.kind==="add"){const k=it.kind||"note";head="New "+kw(k);
+    rows=R("Adds",esc(KIND_WORD[k]||"Note"))+R(k==="task"?"Due":"When",esc(C.when(p)||(it.date||p.date?shortDate(it.date||p.date):"")))+R("Sphere",it.sphere?esc(sphName(it.sphere)):"")+R("People",esc((p.tagPeople||[]).join(", ")))+R("Tags",esc((p.tagColls||[]).join(", ")))
+      +(it.detail?`<div class="mlr pk-r pk-stack"><span class="mute">Notes</span><div class="pk-txt">${esc(it.detail)}</div></div>`:"")}
+  else if(p.kind==="upd"){head="Suggested change";rows=R("Changes",go(p.targetType,p.targetId,updLabel(p.targetType,updRecOf(p))))+R("New",esc(String(p.upd&&p.upd.value||"")))+R("Before",esc(C.wasText(p).replace(/^Was /i,"")))}
+  else if(p.kind==="moveEv"){const ev=tgt;head=p.cancel?"Event cancelled?":"Event moved?";rows=R("Event",go("item",p.targetId))+R("Now",ev?esc(shortDate(ev.date)+(ev.time?" · "+ev.time:"")):"")+R(p.cancel?"Change":"Moves to",esc(p.cancel?"Cancelled":[p.newDate&&shortDate(p.newDate),p.newTime].filter(Boolean).join(" · ")))}
+  else if(p.kind==="merge"){head="Duplicates";rows=R("Keeps",go("item",p.keepId))+R("Folds in",(p.dropIds||[]).map(x=>go("item",x)).join(", "))}
+  else if(p.kind==="migrate"){head="Move a task";rows=R("Task",go("item",p.targetId))+R("From",tgt?esc(dueText(tgt)):"")+R("To",esc(p.date?shortDate(p.date):""))}
+  else if(p.kind==="docTags"||p.kind==="collAdd"){head=p.kind==="docTags"?"People and tags":"Add to a collection";rows=R(p.kind==="docTags"?"Document":"Item",go("item",p.targetId))+R("Adds",esc([...(p.tagPeople||[]),...(p.tagColls||[]),p.collName||""].filter(Boolean).join(", ")))}
+  else rows=R("Record",go("item",p.targetId));
+  const why=String(p.reason||"").trim(),cp=p.capture&&(S.caps||[]).find(x=>x.id===p.capture);
+  rows+=R("Why",why&&!RPK.GENERIC.test(why)?esc(why):"")+R("From",propSrcSays(p)||!why?propSrc(p):"")+R("Found",p.created?esc(agoText(p.created)):"")+(sk?R("Marked",esc("Won't be added · "+sk.why)):"");
+  const capH=cp&&String(cp.text||"").trim()?`<div class="pk-cap"><div class="mute dsm">Your capture${cp.at?" · "+esc(shortDate(ymd(new Date(cp.at)))):""}</div><div class="pk-txt">${esc(cp.text)}</div></div>`:"";
+  openModal(`<div class="row sheet-h"><h3>${esc(head)}</h3><button class="tbi" data-act="mclose" title="Close" aria-label="Close">${ic("close")}</button></div>
+    <p class="pk-ttl">${esc(h.title)}</p>${p.quote?`<blockquote class="pc-quote">${esc(p.quote)}</blockquote>`:""}${rows}${capH}
+    ${pend?`<div class="row">${p.kind==="add"?`<button data-act="mrpkedit" data-pid="${esc(p.id)}">Edit…</button>`:""}<button data-act="mrpkno" data-pid="${esc(p.id)}">Dismiss</button><span class="sp"></span><button class="pri" data-act="mrpkok" data-pid="${esc(p.id)}">${sk?"Add It After All":"Confirm"}</button></div>`:`<p class="mute">Already ${p.status==="accepted"?"confirmed":"dismissed"}.</p>`}`);
+  g("mbox").classList.add("pkbox")}
 function mrPropsHtml(props){
   const G=[["Events",p=>p.kind==="add"&&p.item&&p.item.kind==="event"],["Tasks",p=>p.kind==="add"&&p.item&&p.item.kind==="task"],["Notes",p=>p.kind==="add"&&p.item&&p.item.kind==="note"],["Other suggestions",()=>true]],used=new Set();
   return G.map(([l,f])=>{const a=props.filter(p=>!used.has(p.id)&&f(p)).sort((x,y)=>(skipOf(x)?1:0)-(skipOf(y)?1:0));a.forEach(p=>used.add(p.id));return a.length?`<div class="mr-sg2 mute dsm">${l}</div><div class="panel mr-g">${a.slice(0,6).map(mrPropRow).join("")}${a.length>6?`<a class="mr-more lnk" href="#review">${a.length-6} more in the Inbox</a>`:""}</div>`:""}).join("")}
@@ -412,8 +446,8 @@ function pageClose(){
   const how=[["good","Went well"],["partly","Partly"],["no","Not really"]];
   const b=(v,l,c)=>`<button class="mr-tb${c?" "+c:""}" data-act="mrtask" data-v="${v}">${l}</button>`;
   let L=sec("how",`<h3 class="mr-h">${m.intention?"Your intention":"How today went"}</h3><div class="panel mr-g mr-how">${mrRateHtml(td,m)}${m.intention?`<p class="mr-intx">${esc(m.intention)}</p><span class="seg mr-hseg" role="group" aria-label="How it went">${how.map(([v,l])=>`<button data-act="mrhow" data-v="${v}" class="${m.how===v?"on":""}" aria-pressed="${m.how===v}">${l}</button>`).join("")}</span>`:""}<input class="mr-int" data-act="mrhownote" value="${esc(m.howNote||"")}" placeholder="${m.intention?"Anything to add…":"A line about today…"}" aria-label="How today went"></div>`)
-    +sec("done",`<h3 class="mr-h">Done today <span class="c">${done.length}</span></h3>`+mrBox(done.length?`<p class="mr-done">${done.slice(0,6).map(i=>`<span>${ic("check")}${esc(i.text)}</span>`).join("")}${done.length>6?`<span class="mute">${done.length-6} more</span>`:""}</p>`:"","Nothing ticked off today."))
-    +sec("open",`<h3 class="mr-h">Still open <span class="c">${open.length}</span></h3>`+mrBox(open.slice(0,12).map(i=>`<div class="mr-ot" data-id="${esc(i.id)}"><div class="mr-prt"><span class="ttl">${i.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${esc(i.text)}</span>${tday(i)<td?`<span class="mute dsm">Overdue · ${esc(dueText(i))}</span>`:""}</div><div class="mr-acts">${b("done","Done")}${b("tom","Tomorrow")}${b("day",`<span class="dsk">Pick a </span>Day…`)}${b("someday","Someday")}${b("drop","Drop","red")}</div></div>`).join("")+(open.length>1?`<button class="lnk mr-more" data-act="mrrest">Move ${open.length>12?"all "+open.length:"the rest"} to Tomorrow</button>`:""),"Nothing left open. Nicely done."));
+    +sec("done",`<h3 class="mr-h">Done today <span class="c">${done.length}</span></h3>`+mrBox(done.length?`<p class="mr-done">${done.slice(0,6).map(i=>`<button type="button" class="mr-dn" data-act="mrpeek" data-id="${esc(i.id)}" title="Open the task">${ic("check")}${esc(i.text)}</button>`).join("")}${done.length>6?`<span class="mute">${done.length-6} more</span>`:""}</p>`:"","Nothing ticked off today."))
+    +sec("open",`<h3 class="mr-h">Still open <span class="c">${open.length}</span></h3>`+mrBox(open.slice(0,12).map(i=>`<div class="mr-ot" data-id="${esc(i.id)}"><button type="button" class="mr-pk" data-act="mrpeek" title="Open the task"><span class="mr-prt"><span class="ttl">${i.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${esc(i.text)}</span>${tday(i)<td?`<span class="mute dsm">Overdue · ${esc(dueText(i))}</span>`:""}</span></button><div class="mr-acts">${b("done","Done")}${b("tom","Tomorrow")}${b("day",`<span class="dsk">Pick a </span>Day…`)}${b("someday","Someday")}${b("drop","Drop","red")}</div></div>`).join("")+(open.length>1?`<button class="lnk mr-more" data-act="mrrest">Move ${open.length>12?"all "+open.length:"the rest"} to Tomorrow</button>`:""),"Nothing left open. Nicely done."));
   let R=(MR.showsIn(mrWhere(),"morning")?sec("ref",mrReflectHtml("evening")):"")
     +sec("tom",`<h3 class="mr-h">Tomorrow, ${esc(shortDate(tm))}<span class="sp"></span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></h3>`
       +calOffHtml()+mrBox(tEv.map(i=>itemRow(i,{noDrag:1})).join("")+tTasks.map(i=>itemRow(i,{noDrag:1})).join(""),S.busy?"Looking at tomorrow…":"Nothing planned yet.")
@@ -454,7 +488,7 @@ function pageMorning(){
     +`<div class="mr-end">${m.done?`<p class="mute">Day started at ${esc(new Date(m.done).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}.</p><a class="lnk" href="#day:${td}">Go to Today</a>`:`<button class="pri mr-go" data-act="mrdone">Start the Day</button>`}${mrFoot()}</div>`;
   const yb=(v,l,c)=>`<button class="mr-tb${c?" "+c:""}" data-act="mrtask" data-v="${v}">${l}</button>`;
   const C=carry?`<section class="mr-s mr-carry"><h3 class="mr-h">${esc(relDayName(y,1))} wasn't closed<span class="sp"></span><button class="lnk" data-act="mrskipy" data-d="${y}">Skip</button></h3>
-    ${yOpen.length?`<div class="panel mr-g">${yOpen.slice(0,10).map(i=>`<div class="mr-ot" data-id="${esc(i.id)}"><div class="mr-prt"><span class="ttl">${i.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${esc(i.text)}</span><span class="mute dsm">${tday(i)===y?"From "+esc(relDayName(y)):"Overdue · "+esc(dueText(i))}</span></div><div class="mr-acts">${yb("today","Today")}${yb("day",`<span class="dsk">Pick a </span>Day…`)}${yb("someday","Someday")}${yb("done","Done")}${yb("drop","Drop","red")}</div></div>`).join("")}${yOpen.length>1?`<button class="lnk mr-more" data-act="mrresty">Move ${yOpen.length>10?"all "+yOpen.length:"them all"} to Today</button>`:""}</div>`:""}
+    ${yOpen.length?`<div class="panel mr-g">${yOpen.slice(0,10).map(i=>`<div class="mr-ot" data-id="${esc(i.id)}"><button type="button" class="mr-pk" data-act="mrpeek" title="Open the task"><span class="mr-prt"><span class="ttl">${i.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${esc(i.text)}</span><span class="mute dsm">${tday(i)===y?"From "+esc(relDayName(y)):"Overdue · "+esc(dueText(i))}</span></span></button><div class="mr-acts">${yb("today","Today")}${yb("day",`<span class="dsk">Pick a </span>Day…`)}${yb("someday","Someday")}${yb("done","Done")}${yb("drop","Drop","red")}</div></div>`).join("")}${yOpen.length>1?`<button class="lnk mr-more" data-act="mrresty">Move ${yOpen.length>10?"all "+yOpen.length:"them all"} to Today</button>`:""}</div>`:""}
     <div class="panel mr-g mr-how">${mrRateHtml(y,ym)}<input class="mr-int" data-act="mrhownote" data-d="${y}" value="${esc(ym.howNote||"")}" placeholder="A line about ${esc(relDayName(y))}…" aria-label="How yesterday went"></div>
     <p class="mr-cy"><button data-act="mrclosey" data-d="${y}">Close ${esc(relDayName(y))}</button></p></section>`:"";
   return`<div class="mr">${mrModes()}${mrFrom("morning")}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></p><p class="mr-hi">${greet}</p>${C}<div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
@@ -462,6 +496,10 @@ function pageMorning(){
    "Loose ends: moved 3+ times" and the Slipped sweep don't count it (owner, 2026-12-07; the weekly review's own choices do the same) */
 async function mrAck(L){for(const i of L){const x=itemById(i.id)||i;if(isOpen(x)&&(x.carryAck||0)!==carriedN(x)){x.carryAck=carriedN(x);await saveItem(x)}}}
 async function mrAct(act,el){const td=today();
+  /* a review row opened: a suggestion in its sheet, a task in the inspector */
+  if(act==="mrpeek"){const r=el.closest("[data-pid],[data-id]");if(!r)return;if(r.dataset.pid)mrPeek(r.dataset.pid);else openItem(r.dataset.id);return}
+  if(act==="mrpkok"||act==="mrpkno"||act==="mrpkedit"){const pid=el.dataset.pid;closeModal();if(act==="mrpkok")await acceptProp(pid);else if(act==="mrpkno")await rejectProp(pid);else editProp(pid);return}
+  if(act==="mrpkgo"){const h=el.dataset.h;closeModal();if(h)location.hash=h;return}
   if(act==="mrpick"){const ae=document.activeElement;if(ae&&ae.tagName==="TEXTAREA")ae.blur(); /* Safari keeps focus in the box, and render() waits for it */
     const k=el.closest("[data-mk]").dataset.mk,pk=mrPicked(),on=!pk.has(k);if(on)pk.add(k);else pk.delete(k);render();
     if(on)setTimeout(()=>{const t=[...document.querySelectorAll(".mr-q.on")].find(q=>q.dataset.mk===k);const ta=t&&t.querySelector("textarea");if(ta)ta.focus()},0);return}
@@ -5661,7 +5699,7 @@ function ibxMini(p,sel,inCard){const it=p.item||{},add=p.kind==="add"&&p.item,k=
     else if(p.kind==="merge"){const keep=S.items.find(i=>i.id===p.keepId);ttl="Merge duplicates: "+(keep?cleanTitle(keep).t:(p.item&&p.item.text)||"")}
     else if(p.kind==="moveEv")ttl=moveText(p);else if(p.kind==="upd")ttl=updText(p);
     else ttl=propLabel(p)+(p.item&&p.item.text?": "+p.item.text:"");
-    line=p.kind==="docTags"?[...(p.tagPeople||[]),...(p.tagColls||[])].join(", "):p.reason||""}
+    const h=propHead(p);if(!ttl||ttl===propLabel(p))ttl=h.title;line=h.line}
   if(sk)line="Won't be added · "+sk.why;
   return`<article class="ibcard ibmini${sel[p.id]?" picked":""}${sk?" pc-skipped":""}" data-pid="${esc(p.id)}" data-id="p:${esc(p.id)}" data-g="${esc(propGroup(p))}"><input type="checkbox" data-act="isel" ${sel[p.id]?"checked":""} aria-label="Select"><button type="button" class="ibm-t" data-act="pexp" aria-expanded="false" title="Show details">${tile}<span class="mr-prt"><span class="ttl">${esc(ttl||"")}</span>${line?`<span class="mute dsm">${esc(line)}</span>`:""}</span></button>${sk?skipBtn(p,sk,"mr-ban"):""}<button class="mr-ok" data-act="pacc" title="Confirm" aria-label="Confirm">${ic("check")}</button><button class="mr-no" data-act="prej" title="Dismiss" aria-label="Dismiss">${ic("close")}</button></article>`}
 const ibxFold=`<button type="button" class="pc-fold" data-act="pexp" aria-expanded="true" title="Fold to one line" aria-label="Fold to one line">${ic("chevd")}</button>`;
@@ -7116,7 +7154,7 @@ document.addEventListener("click",async e=>{
     case"prest":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){p.status="pending";delete p.snoozeUntil;await save("props",p);render()}break}
     case"isweep":runSweep(S.view==="morning");break;
     case"morning":MR.open();break;
-    case"mrskiprest":case"mrsave":case"mrlater":case"mrnever":case"mrstar":case"mrunstar":case"mrpadd":case"mraccall":case"mrdone":case"mrhow":case"mrtask":case"mrrest":case"mrclose":case"mrrate":case"mrclosey":case"mrskipy":case"mrresty":await mrAct(act,el);break;
+    case"mrskiprest":case"mrsave":case"mrlater":case"mrnever":case"mrstar":case"mrunstar":case"mrpadd":case"mraccall":case"mrdone":case"mrhow":case"mrtask":case"mrrest":case"mrclose":case"mrrate":case"mrclosey":case"mrskipy":case"mrresty":case"mrpeek":case"mrpkok":case"mrpkno":case"mrpkedit":case"mrpkgo":await mrAct(act,el);break;
     case"dnedit":case"dncancel":case"dnmore":case"dnsave":await dnAct(act,el);break;
     case"evening":MR.openClose();break;
     case'wr':if(it)await wrApply(it,el.dataset.v);break;
@@ -7241,7 +7279,7 @@ document.addEventListener("click",async e=>{
 });
 /* ---------- modal ---------- */
 function closeDrawer(){const sd=document.getElementById("side");if(sd)sd.classList.remove("open");const sm=document.getElementById("smenu");if(sm)sm.classList.remove("open");S.smenuOpen=false}
-function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.onclick=null;b.onchange=null;b.onkeydown=null;b.classList.remove("capbox","askbox","ccbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
+function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.onclick=null;b.onchange=null;b.onkeydown=null;b.classList.remove("capbox","askbox","ccbox","pkbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
 function closeModal(){if(!document.getElementById("modal").classList.contains("on")&&S.panel){closePanel();return}if(S.capUi&&S.capUi.rec&&S.dict){try{S.dict.stop()}catch(_){}}if(S.capDraft){const d=S.capDraft;S.capDraft=null;const t=g("cap_t");if(t)d.text=t.value;if(String(d.text||"").trim())draftSave(d)}/* the From your note card, however it is closed (Done, the scrim, Escape, a drag down), says what still waits in the Inbox (owner,
      2026-12-08: "if something that's processed goes to the inbox it should always say that") */
   const mb=document.getElementById("mbox"),wasOn=document.getElementById("modal").classList.contains("on"),ccap=wasOn&&mb&&mb.classList.contains("ccbox")&&S.capCard&&(S.caps||[]).find(k=>k.id===S.capCard.id);
@@ -10112,12 +10150,15 @@ const TD={on:null,armed:false,drag:false,used:false};
 const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_){return true}};
 (function(){
   let st=null,lp=null;
-  const rowOf=t=>t.closest&&t.closest("#content .it.prow,#content .it[data-id],#content .tgrow[data-tid],#content .mev[data-id]");
+  const rowOf=t=>t.closest&&t.closest("#content .it.prow,#content .it[data-id],#content .tgrow[data-tid],#content .mev[data-id],#content .mr-pr[data-pid],#content .mr-ot[data-id]");
   const act=(row,sel)=>{const b=row.querySelector(sel);if(b){b.click();return true}return false};
   /* hold: a task, note or event (a row or a calendar block) shows its actions, the right-click menu as a sheet; an Inbox row or a tag
      its … menu. The finger's lift after a hold is not a tap (it would close the menu again or open the row). */
   let held=false;
-  const hold=r=>{held=true;const it=!r.classList.contains("prow")&&r.dataset.id&&itemById(r.dataset.id);
+  const hold=r=>{held=true;
+    /* a Start the Day / Close the Day row: hold opens it to look at, the same as a tap (owner, 2026-12-12: "a long press pulled up the view") */
+    if(r.matches(".mr-pr,.mr-ot")){mrAct("mrpeek",r.querySelector(".mr-pk")||r);return}
+    const it=!r.classList.contains("prow")&&r.dataset.id&&itemById(r.dataset.id);
     if(it&&!it.sensitive&&!it.archivedAt){const q=r.getBoundingClientRect();openRowMenu(it.id,q.left+24,q.bottom);return}
     if(!act(r,"[data-act=imenu]"))act(r,"[data-act=edit]")};
   window.addEventListener("touchstart",()=>{held=false},true);

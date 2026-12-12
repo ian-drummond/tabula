@@ -158,6 +158,9 @@ function seed(): Record<string, Data[]> {
       { id: "pr2", status: "pending", kind: "add", date: t, item: { kind: "event", text: "Dentist", date: day(3), time: "10:00", sphere: P }, reason: "From your capture", confidence: 0.9, srcType: "quick", src: { name: "Capture" } },
       { id: "pr5", status: "pending", kind: "add", date: t, item: { kind: "event", text: "Case Sweeper", date: t, time: "14:30", sphere: G }, reason: "From calendar “Gordon”", sphereWhy: ["calendar name", "wording like your other items"], calName: "Gordon", confidence: 0.6, srcType: "calendar", src: { name: "Calendar", link: "https://example.com/event" } },
       { id: "pr6", status: "pending", kind: "add", date: day(3), item: { kind: "task", text: "Return the original paintings (bring to breakfast if Alex is there)", date: day(3), due: day(3), sphere: P }, dueGuess: true, reason: "From an email from Priya Shah: “Re: Folder shared with you”", tagPeople: ["Priya Shah", "Alex"], quote: "I’d say that you could return the originals for now as I work through my next steps.", confidence: 0.6, srcType: "gmail", src: { name: "Gmail", link: "https://example.com/mail" } },
+      // a change to something already there, from a capture (owner, 2026-12-12: Start the Day showed one as just "Capture"; src/reviewPeek.ts)
+      { id: "pr7", status: "pending", kind: "upd", date: t, targetType: "person", targetId: "p1", upd: { target: "person", ref: "p1", field: "note", value: "Started a pottery class on Thursdays", confidence: 0.8 }, from: "", quote: "Sam started a pottery class on Thursdays", reason: "From your note", srcType: "journal", src: { name: "Capture" }, capture: "k3", created: now - 1800e3 },
+      { id: "pr8", status: "pending", kind: "moveEv", date: t, targetId: "e4", newDate: day(10), newTime: "", cancel: false, reason: "From your capture", src: { name: "Capture" }, capture: "k3", created: now - 1800e3 },
       { id: "pr3", status: "rejected", kind: "add", date: day(-2), item: { kind: "task", text: "Something dismissed", date: day(-2), sphere: P } },
       { id: "pr4", status: "accepted", kind: "add", date: day(-2), item: { kind: "task", text: "Something confirmed", date: day(-2), sphere: P } },
       // three club events dismissed before (src/calSkip.ts learns the calendar from them)
@@ -166,6 +169,7 @@ function seed(): Record<string, Data[]> {
     /* two quick captures for Library › Captures: one processed, one that failed (so Process Now and its swipe show) */
     caps: [
       { id: "k1", type: "quick", text: "Order seeds for the garden", title: "Order seeds", at: now - 3600e3, proc: { status: "ok", at: now - 3600e3, runs: 1 } },
+      { id: "k3", type: "journal", src: { name: "Capture" }, text: "Long walk this morning. Ran into Sam at the library; Sam started a pottery class on Thursdays and loves it.\n\nWe pushed our hike back a day because of the rain forecast. Need to remember to bring the map this time, and maybe ask Priya if she wants to come along. The trail by the reservoir should be quiet that early.", at: now - 1800e3, proc: { status: "ok", at: now - 1800e3, runs: 1 } },
       { id: "k2", type: "quick", text: "Call the plumber about the kitchen tap on Monday", title: "Call the plumber", at: now - 600e3, proc: { status: "failed", at: now - 600e3, runs: 0, why: "the connection dropped" } },
     ],
     // two photos shared from the Photos app today (capture-in), waiting for the owner to say where they go

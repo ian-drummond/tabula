@@ -498,6 +498,16 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 .mr-mode{margin:0 0 var(--s3)}.mr-intx{margin:var(--s3) 0 var(--s2);font-weight:600}.mr-hseg{display:flex;width:100%;margin-bottom:var(--s1)}.mr-hseg button{flex:1;white-space:nowrap}
 .mr-done{margin:0;padding:var(--s3) 0;display:flex;flex-wrap:wrap;gap:var(--s1) var(--s3);color:var(--ink2)}.mr-done span{display:inline-flex;align-items:center;gap:var(--s1)}.mr-done .ic{color:var(--ok)}
 .mr-ot{border-top:1px solid var(--sep);padding:var(--s2) 0}.mr-ot:first-child{border-top:0}
+/* a review row's words are a button: a suggestion opens its peek sheet, a task the inspector (owner, 2026-12-12) */
+.mr-pk{flex:1;min-width:0;width:100%;display:flex;background:none;border:0;box-shadow:none;padding:0;min-height:0;text-align:left;color:var(--ink);font:inherit;cursor:pointer;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.mr-pr .mr-pk{align-self:stretch;align-items:center}
+.mr-done .mr-dn{display:inline-flex;align-items:center;gap:var(--s1);background:none;border:0;box-shadow:none;padding:0;min-height:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+@media (hover:hover){.mr-pk:hover .ttl,.mr-dn:hover{text-decoration:underline}}
+.pk-ttl{margin:0 0 var(--s3);font-size:var(--t-head);font-weight:600;overflow-wrap:anywhere}.pkbox .pc-quote{margin:0 0 var(--s3)}
+.pk-r,#modal .box.sh .sh-list .sh-r.pk-r{display:flex;gap:var(--s3);justify-content:space-between;align-items:baseline}.pk-r>.mute{flex:none}
+.pk-v{min-width:0;text-align:right;overflow-wrap:anywhere}#modal .box.sh .sh-list .sh-r.pk-stack,.pk-stack{flex-direction:column;align-items:stretch;gap:var(--s1)}
+.pk-txt{white-space:pre-wrap;overflow-wrap:anywhere}.pk-go{padding:0;min-height:0;text-align:right}
+.pk-cap{margin:var(--s3) 0 0}.pk-cap .pk-txt{max-height:40dvh;overflow:auto;overscroll-behavior:contain;margin-top:var(--s1);padding:var(--s2) var(--s3);background:var(--surface);border-radius:var(--r2)}
 /* Rate the day, yesterday not closed, and Plan the Week (owner, 2026-12-07) */
 .mr-rate{display:flex;align-items:center;gap:var(--s3);padding:var(--s3) 0 var(--s1)}.mr-rseg{display:flex;flex:1}.mr-rseg button{flex:1;white-space:nowrap}
 .mr-carry{max-width:760px;margin:0 0 var(--s4)}.mr-cy{margin:var(--s2) 0 0;text-align:right}
