@@ -994,7 +994,15 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   soft text area, one quiet hint line (the quick-add preview chips replace it when they apply), then a single toolbar: dictate (when
   available), attach, link, Day and a … menu (Format and Light Edit, Enter to Submit) on the left, **Save and Process** (the one
   primary) with **Save Only** as a text link on the right. No Close button: × keeps the text as a draft. Attached files show as chips above the toolbar.
-- The ✨ menu starts with **Format and light edit**; the Settings menu has **Capture…**, where formatting every capture is on by default.
+- The ✨ menu starts with **Light edit** (grammar, punctuation, filler words, paragraphs; asks about anything unclear), then
+  Structure (Format with headings and lists, Formatting only) and Edit (Grammar only, Rewrite for clarity, Shorter, Longer); the
+  Settings menu has **Capture…**, where formatting every capture is on by default.
+- **Where the ✨ sits** (owner, 2026-12-12): on a desktop, in the box's lower-right corner while you type, with a dropdown beside it.
+  On a phone it never floats: it sits inside the box's top-right corner (long boxes) and bottom-right corner, scrolling with the
+  text, and its menu is the bottom sheet (the keyboard goes away).
+- **Light edit's review** sits under the box, in the page: one grey card with what changed ("N words changed · N to check"), Show
+  changes (struck words grey, new words on the accent tint), Undo and Done, and one question per unsure spot with its guess already in
+  the text and quick answers as small bordered buttons (the chosen one on the accent tint), As I wrote it, and Other… to type.
 
 ## Places and maps
 - A place's colour is the brown kind tile (`.k-place`); the kind's emoji sits in the tile. Map tiles are greyscale (`.pmap`), pins
