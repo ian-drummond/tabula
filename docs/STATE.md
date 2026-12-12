@@ -2,6 +2,9 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-12.
 
 ## Where we are
+- **Fixed 2026-12-12, newest (owner, screenshot of the day page's "In the app" as squashed overlapping grey columns):** each
+  activity chip in `actHtml` was missing its closing `</span>` since PR 205, so every chip nested inside the one before. Closed it;
+  checked in demo mode's Log view at 1400 wide and 390 wide (a wrapping list of chips again).
 - **Changed 2026-12-12, newest (owner: "when deleting a linked name, it single-delete[s] the last name so it moves to the first
   name, then deleting again goes to nickname, then finally to deleting the whole thing"):** Backspace with the cursor right after a
   linked person's name, while typing in an item's text, replaces it with the next step (`nameSteps` / `nextName` in `src/names.ts`,

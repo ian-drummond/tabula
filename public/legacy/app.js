@@ -5304,7 +5304,7 @@ function dayActs(d){const log=actDay(d);if(log===null)return null;
 function actHtml(d){const L=dayActs(d);if(L===null)return`<p class="mute dsm">Loading…</p>`;
   const s=ACTV.summarize(L,{skipDone:true,exists:actExists}),lnk=(c,id,t)=>{const h=actHref(c,id);return h?`<a href="${esc(h)}">${esc(t)}</a>`:esc(t)};
   const tile=l=>l.c==="items"&&l.k?kindTile(l.k==="document"?"document":l.k,"sm"):"";
-  const chip=l=>`<span class="chip dla">${tile(l)}<span>${l.ids.length===1&&l.names[0]?esc(l.text.slice(0,l.text.length-l.names[0].length))+lnk(l.c,l.ids[0],l.names[0]):esc(l.text)}${l.ids.length>1&&l.names.some(Boolean)?`<span class="mute"> · ${l.ids.slice(0,4).map((id,i)=>l.names[i]?lnk(l.c,id,l.names[i]):"").filter(Boolean).join(", ")}${l.ids.length>4?" and "+(l.ids.length-4)+" more":""}</span>`:""}${l.fields?`<span class="mute"> · ${esc(l.fields)}</span>`:""}</span>`;
+  const chip=l=>`<span class="chip dla">${tile(l)}<span>${l.ids.length===1&&l.names[0]?esc(l.text.slice(0,l.text.length-l.names[0].length))+lnk(l.c,l.ids[0],l.names[0]):esc(l.text)}${l.ids.length>1&&l.names.some(Boolean)?`<span class="mute"> · ${l.ids.slice(0,4).map((id,i)=>l.names[i]?lnk(l.c,id,l.names[i]):"").filter(Boolean).join(", ")}${l.ids.length>4?" and "+(l.ids.length-4)+" more":""}</span>`:""}${l.fields?`<span class="mute"> · ${esc(l.fields)}</span>`:""}</span></span>`;
   const q=[...s.quiet.map(x=>x.text),s.byApp?(s.quiet.length?"the app":"The app")+" made "+s.byApp+" change"+(s.byApp===1?"":"s")+" on its own":""].filter(Boolean).join(" · ");
   const n=s.lines.length+s.quiet.length;
   const note=d<ACT_SINCE?`<p class="mute dsm">Before ${esc(longDate(ACT_SINCE))} the app didn't keep a list of changes, so this shows only what was added that day.</p>`:"";
