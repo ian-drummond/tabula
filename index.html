@@ -2720,6 +2720,34 @@ label.evnotes{display:inline-flex;align-items:center;gap:6px;font-size:var(--t-s
  .dcard .dprev p b{display:none}
  .ngrid{grid-template-columns:minmax(0,1fr)}
 }
+/* AI quick edit (✨): app.js › AI quick edit. A phone shows it in the box's corners (.aiq-anc), never floating */
+.aiq-b{width:26px;height:26px;padding:0;border-radius:var(--r1);border:1px solid var(--sep);background:var(--surface);color:var(--accent);font-size:var(--t-label);line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:var(--sh1)}
+#aiq-btn{position:fixed;z-index:var(--z-card);display:none}
+.aiq-b:hover,.aiq-b.on{background:var(--accent-bg)}
+.aiq-b.busy{opacity:.6;cursor:progress}
+.aiq-anc{position:relative;height:0;margin:0;padding:0}
+.aiq-anc>.aiq-b{position:absolute;right:6px;z-index:var(--z-in)}
+#aiq-menu{position:fixed;z-index:var(--z-over);min-width:230px}
+#aiq-menu .aiq-h{font-size:var(--t-micro);color:var(--ink3);padding:5px 10px 2px;text-transform:uppercase;letter-spacing:.04em}
+#aiq-menu .aiq-sel{text-transform:none;letter-spacing:0}
+#aiq-menu .aiq-sub{display:block;font-size:var(--t-foot);color:var(--ink2)}
+#aiq-menu>button:hover .aiq-sub{color:inherit}
+.aiq-rev{margin:var(--s2) 0;padding:var(--s2) var(--s3);border:1px solid var(--sep);border-radius:var(--r2);background:var(--surface2)}
+.aiq-rh{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--s1) var(--s3)}
+.aiq-q{padding-top:var(--s2);margin-top:var(--s2);border-top:1px solid var(--sep)}
+.aiq-q p{margin:0 0 4px}
+.aiq-q.done>p:first-child{color:var(--ink2)}
+.aiq-opts{display:flex;flex-wrap:wrap;gap:6px}
+.aiq-opts button{border:1px solid var(--sep);background:var(--surface);border-radius:var(--r1);padding:4px 10px;min-height:32px;color:var(--ink);box-shadow:none;font-weight:400}
+.aiq-opts button.on{border-color:var(--accent);background:var(--accent-bg)}
+.aiq-oth{display:flex;gap:6px;flex:1 1 100%}
+.aiq-oth input{flex:1;min-width:0}
+.aiq-diff{margin-top:var(--s2);padding-top:var(--s2);border-top:1px solid var(--sep);white-space:pre-wrap;line-height:1.5}
+.aiq-diff del{color:var(--ink3);text-decoration:line-through}
+.aiq-diff ins{text-decoration:none;background:var(--accent-bg);border-radius:3px}
+.aiq-diff del+ins,.aiq-diff ins+del{margin-left:4px}
+@media (min-width:701px){#aiq-menu{max-width:300px}}
+@media (max-width:700px){.aiq-opts button{min-height:var(--tap);padding:6px 12px}.aiq-anc>button.aiq-b.aiq-b{width:34px;height:34px;min-height:0;min-width:0}.aiq-rh .lnk{min-height:var(--tap)}}
 </style>
 </head>
 <body>

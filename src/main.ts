@@ -61,6 +61,7 @@ import * as sensitive from "./sensitive";
 import * as calMatch from "./calMatch";
 import * as calSkip from "./calSkip";
 import * as reviewPeek from "./reviewPeek";
+import * as lightEdit from "./lightEdit";
 import * as blockSize from "./blockSize";
 import * as doneTasks from "./doneTasks";
 import * as personDupes from "./personDupes";
@@ -159,6 +160,8 @@ import { installDatePick } from "./datePick";
 (window as unknown as { tabulaCalSkip: unknown }).tabulaCalSkip = calSkip;
 // what a suggestion says in Start the Day and Close the Day, and its peek sheet (src/reviewPeek.ts)
 (window as unknown as { tabulaPeek: unknown }).tabulaPeek = reviewPeek;
+// the ✨ menu's Light edit: its prompt, the questions it asks, and what changed (src/lightEdit.ts)
+(window as unknown as { tabulaLight: unknown }).tabulaLight = lightEdit;
 // how wide a block on Today is: a third, half, two thirds or full, and where a dragged edge snaps (src/blockSize.ts)
 (window as unknown as { tabulaBlockSize: unknown }).tabulaBlockSize = blockSize;
 // relationships between people, households and the suggestions that fill them in (src/ties.ts)

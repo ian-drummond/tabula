@@ -13,6 +13,19 @@ The one living status file. Rewrite at the end of every session that changes cod
   search (words and synonyms, people, tags, orgs, kinds, span), checked by `cleanAi`, shown as chips with Plain Search. ⌘K now opens
   Search instead of Ask; Ask is a row there (⌘↵). Checked in demo mode on an emulated iPhone 13 and at 1280 wide, with the AI answer
   stubbed. Not checked: the real model's answers on his data, real iOS Safari (keyboard on open).
+- **Changed 2026-12-12, newest (owner, with a phone screenshot of a Day note: the ✨ "kind of floats weirdly around the screen as I
+  scroll… where would it make more sense on Mobile… a persistent icon above the box? … below it"; and the top option "just… add[ed] a
+  couple of paragraph breaks, but it kept the bad grammar… the verbal pauses… what I'd really like is… a very light edit… and to ask
+  me if there's anything that needs clarifying… quick buttons… so I can review what it did"):** on a phone the ✨ no longer floats:
+  it sits in the box's own corners (top right of a long box, bottom right always), in zero-height holders beside the box
+  (`.aiq-anc`), so it scrolls with the text; where the box sits in a row or grid it falls back to the desktop's fixed button. Its menu
+  is the phone's bottom sheet and opening it puts the keyboard away. The menu now starts with **Light edit** (`src/lightEdit.ts`,
+  `window.tabulaLight`, `LE` in `app.js`; 13 tests): grammar, punctuation, filler words, run-ons, paragraphs, with the glossary and
+  known people's names; where it isn't sure it marks the spot and a review under the box asks, with its guess filled in and quick
+  answers (other options, As I wrote it, Other… to type), plus Show changes (a word diff), Undo and Done. "Tidy dictation" is folded
+  into it; the old first item is now "Format with headings and lists", then "Formatting only", "Grammar only". Checked in demo mode
+  on an emulated iPhone 13 (Day note and a note page) and at 1280×800 with a stubbed AI reply. Not checked: real iOS Safari, the real
+  AI's questions on his text.
 - **Changed 2026-12-12, newest (owner, with a phone screenshot: "What does the red dot next to the event mean?… It makes it look like
   it's something new or that needs attention… on Mobile… the more button is on the lower right but then… all the elements show up
   left aligned I find that a little jarring"):** the dot was the event's sphere colour (Personal is pink). A phone's event row now
