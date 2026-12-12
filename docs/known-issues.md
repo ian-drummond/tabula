@@ -17,9 +17,11 @@ Remove a line when fixed.
   The badge counts the same tasks as Overdue + Due today: a week or month task counts from its period's first day.
   A tap on iPhone reaches the app through the worker's two-minute hand-off (`/__st-open` in `public/sw.js`), because Safari drops
   the message and ignores `openWindow`'s address; if the app takes over two minutes to come up, the tap opens nothing.
-- An item's Edit mode (details panel) saves each field as it changes, like before; Done only switches back to reading. There is no
-  Cancel, unlike the person page's Edit. Edit and Done use `mousedown` preventDefault so a field being typed in isn't redrawn before
-  the click lands.
+- Click to edit (item details, 2026-12-12): a section saves each field as it changes; Done only switches back to reading, with no
+  Cancel (the person cards keep Cancel). Opening and closing are read on the press (mouse) or a short touch, not the click, because
+  leaving a field saves it and can redraw the page so the click never arrives; a button or chip outside the section gets its click
+  first and the section closes after (`cePend`). When the page redraws on that save, the outside button's own click can still be lost
+  (as before this change). Checked in Chromium (desktop and iPhone emulation) only, not real iOS Safari.
 - Edit mode (people, collections, organizations): a draft kept after leaving the page lives only in memory; it is gone after a reload (the browser asks first).
 - `npm run lint` passes with warnings, all in the legacy `public/legacy/app.js` (and one in `src/importZip.ts`).
 - A failed save is retried once, then the screen reloads that record.

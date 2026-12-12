@@ -72,7 +72,7 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - A list page gets quick view switches by putting its layout seg (button labels List, Cards, Table, Board, Gallery, Grid,
   Calendar or Timeline) first in its control panel's View row; never build a separate layout control. A new layout name needs
   an icon in `VIEW_ICONS` (`src/visual.ts`). A new field group on a person page is a card in `personHead` with its edit-form
-  section names, so its pencil edits just that group; never add a second edit form.
+  section names (and its key in `PCD_ONLY`), so a click on its text edits just that group; never add a second edit form.
 - Appearance settings (theme, mode, accent, font, text size, surface, density) live in `src/appearance.ts`,
   with a small inline script in `index.html` that applies them before first paint.
 - Sign-in, password reset and the Account panel live in `src/auth.ts`. Messages there must never reveal whether
@@ -148,8 +148,11 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   applied, and never tell the owner to paste SQL into the dashboard. It reaches the live database only through the Database
   migrations workflow's `apply` run, which the owner starts.
 - Deletes are soft (`deleted_at`); never erase a row directly except the 30-day clean-up of deleted rows.
-- Stored values show as formatted text until Edit (`docs/DESIGN.md` › Reading and editing). An item's details have a read view and an
-  edit view in `expHtml`; a new field needs a line in both. Edit mode is kept per item in `S.xedit` (cleared on navigation).
+- Stored values show as formatted text, and a click on that text edits it in place: no Edit buttons on item or person pages
+  (`docs/DESIGN.md` › Reading and editing). An item's details have a read view and an edit view per section in `expHtml` (`ED`); a new
+  field needs a line in both, in the same section. `S.xedit[id]` is `true` (every field, a new untitled item) or the open section's
+  name; the click, Esc and click-outside handling is `ceTap` / `xceOpen` / `xceClose` in `app.js`, read on the press (mouse) or a
+  short touch, because a field saving on blur can redraw the page before a click lands. Opening a section never shows redacted text.
 - The app never connects to Veracross systems or apps. Veracross as a sphere is ordinary data: no special rules for it.
 - A task's reminder is `remindAt`, one moment in milliseconds (never a local time string); the app reads and writes it through
   `src/reminders.ts`. What the server sends and when (reminders, the morning review, Close the Day, the badge count, the signed

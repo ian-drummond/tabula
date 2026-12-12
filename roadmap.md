@@ -23,6 +23,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - **(confirm)** Dependabot's first weekly pull requests appear (Mondays) and pass CI.
 
 ## 2. Next product work (in order)
+0. Click to edit, next: the pages that still have an Edit link (a tag's settings, an image's page, a place's details, the Day
+   note, organizations, collections) move to click-into-the-text like items and people; look at it on real iOS Safari.
 0. Note types, next: look at what the daily reading's `retype` suggests on the owner's real notes and tune `src/noteType.ts`;
    a rule for notes that are really documents (a pasted article, a file) if he wants one.
 0. Day log, next: an assistant command to read a day's log ("what did I do on Tuesday?"); look at the log on his real data and
