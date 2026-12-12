@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { nameHit, nameClash, reEsc, firstNameCounts, tagTerms, shortRef } from "./names";
+import { nameHit, nameClash, reEsc, firstNameCounts, tagTerms, shortRef, nameSteps, nextName } from "./names";
 
 const hit = (t: string, w: string) => nameHit(t, t.indexOf(w), w.length);
 
@@ -90,5 +90,20 @@ describe("shortRef", () => {
     expect(shortRef(before, "Lunch with Rivera today", r)).toBeNull();
     expect(shortRef(before, "Lunch with S today", r)).toBeNull();
     expect(shortRef(before, before, r)).toBeNull();
+  });
+});
+
+describe("nameSteps / nextName", () => {
+  const steps = nameSteps({ name: "Jennifer Drummond", nicks: ["Jen", "Jenny"] });
+  it("steps from the full name to the first name, then nicknames, then nothing", () => {
+    expect(steps).toEqual(["Jennifer Drummond", "Jennifer", "Jen", "Jenny"]);
+    expect(nextName("Jennifer Drummond", steps)).toBe("Jennifer");
+    expect(nextName("jennifer", steps)).toBe("Jen");
+    expect(nextName("Jenny", steps)).toBe("");
+  });
+  it("uses a preferred name as the first step down, and drops a word from other words", () => {
+    expect(nameSteps({ name: "Robert Smith", preferred: "Bob" })).toEqual(["Robert Smith", "Bob"]);
+    expect(nextName("Mark from church", steps)).toBe("Mark from");
+    expect(nextName("Mom", steps)).toBe("");
   });
 });

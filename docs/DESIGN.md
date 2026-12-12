@@ -636,8 +636,10 @@ formatted text." So **anything a person can edit is shown first as formatted tex
 - **See and change a link while typing** (owner, 2026-12-12: "when someone is highlighted, it's not clear how to change the link…
   make it easy to both see and change… remove text from the link like… mentioning people on Facebook"): putting the cursor in a
   tinted word shows a small bar under it: the icon, the name it links to and its kind, then **Change** (the @ picker with the words
-  filled in), **Open** and **Unlink**. The bar never takes the keyboard, so typing goes on. Deleting the end of a linked name keeps
-  the link on what's left ("Sam Rivera" → "Sam"). Words linked by hand are this item's own (`it.refs`) and win over the name rules;
+  filled in), **Open** and **Unlink**. The bar never takes the keyboard, so typing goes on. Backspace right after a linked person's
+  name steps it down one press at a time: full name → first (or preferred) name → nickname → gone (owner, 2026-12-12), and the link
+  follows; other linked words lose their last word. Deleting letters from the end of a linked name by selecting them keeps the link
+  on what's left. Words linked by hand are this item's own (`it.refs`) and win over the name rules;
   Unlink leaves the person tagged on the item (its chips are where a tag is removed).
 - **Tag from a selection** (owner: "highlighting anything should show an icon… that it can be tagged"): selecting a few words in an
   item's text shows a small **Tag** button by them (above on a desktop, below on a phone, inside the box so it scrolls with it). It

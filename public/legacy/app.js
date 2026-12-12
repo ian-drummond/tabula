@@ -1793,6 +1793,16 @@ document.addEventListener("input",e=>{const t=e.target;if(!hlBox(t)||t._hv==null
   if(s&&it){const w=s.words.toLowerCase(),refs={...(it.refs||{}),[w]:s.go},low=t.value.toLowerCase();
     /* the steps on the way ("sam rive", "sam riv"…) are not kept */
     Object.keys(refs).forEach(k=>{if(k!==w&&k.startsWith(w)&&refs[k]===s.go&&!low.includes(k))delete refs[k]});it.refs=refs}},true);
+/* Backspace right after a linked person's name steps it down, one press each: full name → first name → nickname → gone
+   (owner, 2026-12-12); other linked words lose their last word. The link follows each step (it.refs). Uses insertText so ⌘Z
+   still undoes it. src/names.ts nameSteps / nextName. */
+document.addEventListener("keydown",e=>{const t=e.target;if(e.key!=="Backspace"||e.altKey||e.metaKey||e.ctrlKey||!hlBox(t)||t.selectionStart!==t.selectionEnd)return;
+  const c=t.selectionStart,r=hlRanges(t).find(x=>x.en===c&&/^person:/.test(x.go));if(!r)return;const it=hlItem(t),p=S.people.find(x=>"person:"+x.id===r.go);if(!it||!p)return;
+  e.preventDefault();const old=t.value.slice(r.st,r.en),next=NM.nextName(old,NM.nameSteps({name:p.name,preferred:p.preferred,nicks:[...nicksOf(p),...(p.akas||[]).filter(a=>!/\s/.test(a))]}));
+  const refs={...(it.refs||{})};if(next)refs[next.toLowerCase()]=r.go;it.refs=refs;
+  t.setSelectionRange(r.st,r.en);if(!document.execCommand||!document.execCommand("insertText",false,next)){t.setRangeText(next,r.st,r.en,"end");t.dispatchEvent(new Event("input",{bubbles:true}))}
+  const k=old.toLowerCase();if(refs[k]===r.go&&!new RegExp("(^|[^a-z])"+reEsc(k)+"(?![a-z])","i").test(t.value)){delete refs[k];it.refs={...refs}}
+  hlPaint(t);hlRemember(t)},true);
 ["input","focusin"].forEach(n=>document.addEventListener(n,e=>{const t=e.target;if(hlBox(t)){hlPaint(t);hlRemember(t);requestAnimationFrame(()=>{hlPaint(t);hlRemember(t)})}}));
 document.addEventListener("scroll",e=>{const t=e.target;if(t&&t.tagName==="TEXTAREA"&&t.parentElement&&t.parentElement.classList&&t.parentElement.classList.contains("ta-hlw")){const m=t.parentElement.querySelector(".ta-hl");if(m)m.scrollTop=t.scrollTop}},true);
 const MNL3=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];

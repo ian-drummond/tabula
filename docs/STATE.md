@@ -2,6 +2,12 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-12.
 
 ## Where we are
+- **Changed 2026-12-12, newest (owner: "when deleting a linked name, it single-delete[s] the last name so it moves to the first
+  name, then deleting again goes to nickname, then finally to deleting the whole thing"):** Backspace with the cursor right after a
+  linked person's name, while typing in an item's text, replaces it with the next step (`nameSteps` / `nextName` in `src/names.ts`,
+  2 tests: full name → first or preferred name → nicknames and one-word other names → gone); the link follows (`it.refs`), ⌘Z undoes
+  a step. Other linked words drop their last word. Checked in demo mode at 1280 wide and on an emulated iPhone 13 ("Sam Rivera" →
+  "Sam" → "Sammy" → gone, tinted at each step). Not checked: real iOS Safari's keyboard (its Backspace sends the same key event).
 - **Changed 2026-12-12, newest (owner: "when someone is highlighted, it's not clear how to change the link… make it easy to both see
   and change… remove text from the link like… on Facebook… first names or even nicknames/preferred names"):** while typing in an
   item's text, putting the cursor in a tinted word shows a bar under it (`.lnkpop`): icon, the name it links to and its kind,
