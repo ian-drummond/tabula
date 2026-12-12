@@ -14,6 +14,7 @@ const ATN=window.tabulaAttention;
 const MR=window.tabulaMorning;
 const CS=window.tabulaCalSkip;
 const RPK=window.tabulaPeek;
+const LE=window.tabulaLight;
 const BSZ=window.tabulaBlockSize;
 /* settings that follow the owner across devices (src/prefs.ts): read from localStorage as before, changed only through PREF.set.
    When another device's settings arrive, the cached ones are dropped and the page redrawn. */
@@ -9591,116 +9592,186 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
   document.addEventListener("mouseout",e=>{const a=e.target.closest&&e.target.closest("a.mn,a.tl[data-go]");if(a){clearTimeout(showT);later()}});
   document.addEventListener("scroll",kill,true);
 })();
-/* ---------- AI quick-edit icon on text fields ---------- */
+/* ---------- AI quick edit (✨) on text fields ----------
+   Desktop: a small ✨ in the box's lower-right corner while you type, and a menu beside it.
+   Phone (owner, 2026-12-12: the ✨ "kind of floats weirdly around the screen as I scroll up and down"): nothing floats. The ✨ sits
+   in the box's own corners, top right and bottom right of a long box (only bottom right of a short one), held by a zero-height
+   holder beside the box so it scrolls with the text like any other part of the page. Its menu is a sheet at the bottom like every
+   phone menu, and opening it puts the keyboard away. Where the box sits in a row or grid the holder can't go, it falls back to the
+   desktop's fixed button.
+   Light edit (src/lightEdit.ts, owner 2026-12-12) is the menu's first choice: grammar, punctuation and filler words, with a
+   review under the box that asks about anything unsure, with quick answers, and shows what changed. CSS: index.html › .aiq-. */
 (function(){
-  const css=document.createElement("style");
-  css.textContent=`
-  #aiq-btn{position:fixed;z-index:var(--z-card);width:24px;height:24px;padding:0;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--acc);font-size:13px;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center;box-shadow:var(--shadow)}
-  #aiq-btn:hover,#aiq-btn.on{background:var(--accbg)}
-  #aiq-btn.busy{opacity:.7;cursor:progress}
-  #aiq-menu{position:fixed;z-index:var(--z-over);min-width:190px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:none}
-  #aiq-menu .h{font-size:11px;color:var(--mute);padding:5px 8px 2px;text-transform:uppercase;letter-spacing:.04em}
-  #aiq-menu button{display:block;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);padding:6px 8px;border-radius:6px;cursor:pointer;font:inherit}
-  #aiq-menu button:hover{background:var(--soft)}
-  #aiq-menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}`;
-  document.head.appendChild(css);
-  const btn=document.createElement("button");btn.id="aiq-btn";btn.type="button";btn.title="AI quick edit";btn.setAttribute("aria-label","AI quick edit");btn.textContent="✨";
-  const menu=document.createElement("div");menu.id="aiq-menu";
+  const phone=()=>matchMedia("(max-width:700px)").matches;
+  const mk=c=>{const b=document.createElement("button");b.type="button";b.className="aiq-b"+(c?" "+c:"");b.title="AI edit";b.setAttribute("aria-label","AI edit");b.textContent="✨";return b};
+  const btn=mk();btn.id="aiq-btn";
+  const menu=document.createElement("div");menu.id="aiq-menu";menu.className="menu";menu.setAttribute("role","menu");
   document.body.appendChild(btn);document.body.appendChild(menu);
 
   const ACTS={
-    fmtedit:["Format and light edit",FMT_EDIT,true],
-    format:["Formatting review","Review the structure of this text and apply Markdown, changing ONLY structure and markers, never the words. For each passage decide whether it is a heading (use #, ## or ###), a bulleted list (\"- \"), a numbered list (\"1. \"), a multi-level list (indent child items by two spaces under their parent, mixing bullets and numbers where natural), a to-do list (\"- [ ] \" open, \"- [x] \" done), a short quote (\"> \"), or a phrase that deserves **bold**. Convert existing symbols and cues (•, –, ○, 1), a., (a), indentation, ALL-CAPS lines, bold or underlined lines used as headings) into proper Markdown. Put a blank line between paragraphs and leave plain prose as paragraphs. Be aggressive about structure: break long paragraphs into short ones of one to three sentences, one topic each, turn runs of items, steps or options into bullet or numbered lists, and give distinct topics short headings. Do not summarize, reword, reorder or drop anything.",true],
-    dict:["Tidy dictation","Clean up speech-to-text: remove filler words and false starts, fix punctuation, capitalization and obvious mis-hearings, and break it into short paragraphs. Keep the speaker's own wording, meaning and first person.",false],
-    tidy:["Light edit (grammar)","Fix grammar, spelling, punctuation and capitalization only. Do not change wording, tone, structure or length otherwise.",false],
+    light:["Light edit"],
+    fmtedit:["Format with headings and lists",FMT_EDIT,true],
+    format:["Formatting only (words unchanged)","Review the structure of this text and apply Markdown, changing ONLY structure and markers, never the words. For each passage decide whether it is a heading (use #, ## or ###), a bulleted list (\"- \"), a numbered list (\"1. \"), a multi-level list (indent child items by two spaces under their parent, mixing bullets and numbers where natural), a to-do list (\"- [ ] \" open, \"- [x] \" done), a short quote (\"> \"), or a phrase that deserves **bold**. Convert existing symbols and cues (•, –, ○, 1), a., (a), indentation, ALL-CAPS lines, bold or underlined lines used as headings) into proper Markdown. Put a blank line between paragraphs and leave plain prose as paragraphs. Be aggressive about structure: break long paragraphs into short ones of one to three sentences, one topic each, turn runs of items, steps or options into bullet or numbered lists, and give distinct topics short headings. Do not summarize, reword, reorder or drop anything.",true],
+    tidy:["Grammar only","Fix grammar, spelling, punctuation and capitalization only. Do not change wording, tone, structure or length otherwise.",false],
     clear:["Rewrite for clarity","Rewrite for clarity: simpler, more direct sentences, same meaning, same voice, roughly the same length.",false],
     short:["Make shorter","Rewrite to be about half as long while keeping every key fact, name, date and decision.",false],
     long:["Make longer","Expand slightly with smoother connecting language and a little more explicit detail. Do not invent facts, names, dates or events that are not in the text.",false]
   };
   const SYS="You edit text typed into a personal planner and journal app. Preserve the writer's voice, first person, names, dates, times, numbers, URLs, #tags, @mentions, checkbox markers and any [img:...] tokens exactly as written. Never add commentary, quotes or explanations; add Markdown headings, lists or emphasis only when the task is about formatting. Reply with the edited text only.";
 
-  let cur=null,busy=false,saved={};
+  let cur=null,busy=false,anc=[],tgt=null,rev=null;
   const multi=el=>el.tagName==="TEXTAREA";
   function eligible(el){
     if(!el||el.readOnly||el.disabled||!el.closest)return false;
-    if(el.id==="aiq-btn"||el.closest("#aiq-menu"))return false;
+    if(el.closest(".aiq-rev,#aiq-menu"))return false;
     if(el.tagName==="TEXTAREA")return el.id!=="trta";
     if(el.tagName!=="INPUT")return false;
     if(el.type&&el.type!=="text")return false;
     if(el.dataset.pick||el.dataset.act||el.hasAttribute("list")||el.dataset.combo)return false;
     return el.matches(".qa,[data-f=text],#n_t,#e_text,#ask_in");
   }
+  /* where a box is, so a page drawn again can hand back the same box (an id, or its item and field) */
+  const locOf=el=>{const x=el.closest("[data-xid]");return{id:el.id||"",xid:x?x.dataset.xid:"",f:el.dataset.f||""}};
+  function refind(l){if(!l)return null;if(l.id)return document.getElementById(l.id);
+    if(l.xid&&l.f)return document.querySelector(`[data-xid="${CSS.escape(l.xid)}"] [data-f="${CSS.escape(l.f)}"]`);return null}
+  /* the phone's corner buttons: only where a block holder can sit under the box's parent */
+  function canHold(el){const p=el.parentNode;if(!p||p.nodeType!==1)return false;const cs=getComputedStyle(p);
+    if(/grid/.test(cs.display))return false;if(/flex/.test(cs.display)&&!/column/.test(cs.flexDirection))return false;return true}
+  function dropAnc(){anc.forEach(a=>a.remove());anc=[]}
+  function placeAnc(){if(!cur||!anc.length)return;
+    /* a box that has grown tall gets its top button too */
+    if(anc.length===1&&multi(cur)&&cur.offsetHeight>=150){const top=document.createElement("div");top.className="aiq-anc top";top.appendChild(mk());cur.before(top);anc.push(top)}
+    anc.forEach(a=>{const b=a.firstChild,isTop=a.classList.contains("top");
+      const edge=isTop?cur.offsetTop+6:cur.offsetTop+cur.offsetHeight-6-(b.offsetHeight||28);
+      b.style.top=(edge-a.offsetTop)+"px"})}
+  function showAnc(el){dropAnc();
+    const bot=document.createElement("div");bot.className="aiq-anc";bot.appendChild(mk());el.after(bot);anc.push(bot);
+    placeAnc();requestAnimationFrame(placeAnc)}
   function place(){
     if(!cur||!document.contains(cur)){hide();return}
+    if(anc.length){btn.style.display="none";placeAnc();return}
     const r=cur.getBoundingClientRect();
     if(r.bottom<0||r.top>innerHeight||r.width<80){btn.style.display="none";return}
     btn.style.display="flex";
     const x=Math.min(r.right-28,innerWidth-30);
     const y=multi(cur)?Math.min(r.bottom-28,innerHeight-30):r.top+(r.height-24)/2;
     btn.style.left=Math.max(4,x)+"px";btn.style.top=Math.max(4,y)+"px";
-    if(menu.style.display==="block"){const b=btn.getBoundingClientRect();const mh=menu.offsetHeight;
+    if(menu.classList.contains("open")&&!phone()){const b=btn.getBoundingClientRect();const mh=menu.offsetHeight;
       menu.style.left=Math.max(6,Math.min(b.right-menu.offsetWidth,innerWidth-menu.offsetWidth-6))+"px";
       menu.style.top=(b.bottom+4+mh>innerHeight?Math.max(6,b.top-mh-4):b.bottom+4)+"px"}
   }
   function pad(el,on){
-    if(on){if(el.dataset.aiPad===undefined){el.dataset.aiPad=el.style.paddingRight||"";el.style.paddingRight="32px"}}
+    if(on){if(el.dataset.aiPad===undefined){el.dataset.aiPad=el.style.paddingRight||"";el.style.paddingRight="36px"}}
     else if(el.dataset.aiPad!==undefined){el.style.paddingRight=el.dataset.aiPad;delete el.dataset.aiPad}
   }
-  function closeMenu(){menu.style.display="none";btn.classList.remove("on")}
-  function hide(){closeMenu();btn.style.display="none";if(cur&&document.contains(cur))pad(cur,false);cur=null}
-  function show(el){if(cur&&cur!==el&&document.contains(cur))pad(cur,false);cur=el;pad(el,true);closeMenu();place()}
+  const menuOpen=()=>menu.classList.contains("open");
+  function closeMenu(){menu.classList.remove("open");btn.classList.remove("on");tgt=null}
+  function hide(){if(!(phone()&&menuOpen()))closeMenu();btn.style.display="none";dropAnc();if(cur&&document.contains(cur))pad(cur,false);cur=null}
+  function show(el){if(cur&&cur!==el&&document.contains(cur))pad(cur,false);if(cur!==el)dropAnc();cur=el;pad(el,true);
+    if(!menuOpen())tgt=null;if(phone()&&canHold(el)){if(!anc.length)showAnc(el);btn.style.display="none"}else{dropAnc();place()}}
 
   function openMenu(){
-    const m=multi(cur);
-    let h="";
-    h+='<button data-k="fmtedit"><b>'+ACTS.fmtedit[0]+'</b></button><hr>';
-    if(m){h+='<div class="h">Structure</div><button data-k="format">'+ACTS.format[0]+'</button><hr>'}
-    h+='<div class="h">Edit</div>'+["tidy","dict","clear","short","long"].map(k=>`<button data-k="${k}">${ACTS[k][0]}</button>`).join("");
-    if(window.getSelection&&cur.selectionStart!==cur.selectionEnd)h+='<div class="h" style="text-transform:none">Applies to selected text</div>';
-    menu.innerHTML=h;menu.style.display="block";btn.classList.add("on");place();
+    const el=cur;if(!el)return;
+    const m=multi(el),hasSel=el.selectionStart!=null&&el.selectionStart!==el.selectionEnd;
+    tgt={el,loc:locOf(el),a:el.selectionStart,b:el.selectionEnd,full:el.value};
+    let h=phone()?`<div class="mhd">AI edit${hasSel?" · the selected text":""}</div>`:"";
+    h+=`<button data-k="light" class="aiq-1" role="menuitem"><span><b>Light edit</b><span class="aiq-sub">Grammar, punctuation, filler words${m?", paragraphs":""}.${m?" Asks about anything unclear.":""}</span></span></button><hr>`;
+    if(m)h+=`<div class="aiq-h">Structure</div><button data-k="fmtedit" role="menuitem">${ACTS.fmtedit[0]}</button><button data-k="format" role="menuitem">${ACTS.format[0]}</button><hr>`;
+    h+=`<div class="aiq-h">Edit</div>`+["tidy","clear","short","long"].map(k=>`<button data-k="${k}" role="menuitem">${ACTS[k][0]}</button>`).join("");
+    if(hasSel&&!phone())h+=`<div class="aiq-h aiq-sel">Applies to the selected text</div>`;
+    menu.innerHTML=h;menu.classList.add("open");btn.classList.add("on");
+    /* a phone menu is a sheet at the bottom: the keyboard would cover it */
+    if(phone()){menu.style.left=menu.style.top="";el.blur()}else place();
   }
+
+  const aiErr=e=>toast(e&&e.code==="not_granted"?"AI isn't allowed here":e&&e.code==="rate_limited"?"AI is busy. Try again in a moment.":e&&e.code==="offline"?"No connection. Try again when you're online.":"AI edit failed");
+  function setVal(el,v){el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));if(!el.classList.contains("qa"))el.dispatchEvent(new Event("change",{bubbles:true}));
+    if(multi(el)&&typeof growTa==="function"&&el.closest(".nedit"))growTa(el)}
 
   async function run(k){
-    const el=cur;closeMenu();
-    if(!el||!document.contains(el))return;
+    const t=tgt;closeMenu();if(!t)return;
+    const el=document.contains(t.el)?t.el:refind(t.loc);
+    if(!el){toast("The box closed. Open it and try again.");return}
     if(!S.sample){toast("AI isn't available in this view");return}
     if(busy)return;
-    const hasSel=el.selectionStart!=null&&el.selectionStart!==el.selectionEnd;
-    const a=el.selectionStart,b=el.selectionEnd,full=el.value;
-    const src=hasSel?full.slice(a,b):full;
+    const full=t.full,hasSel=t.a!=null&&t.a!==t.b&&el.value===full,a=hasSel?t.a:0,b=hasSel?t.b:full.length;
+    const src=full.slice(a,b);
     if(!src.trim()){toast("Nothing to edit yet");return}
-    busy=true;btn.classList.add("busy");btn.textContent="…";
+    if(el.value!==full){toast("You edited the text meanwhile. Try again.");return}
+    busy=true;btn.classList.add("busy");anc.forEach(x=>x.firstChild.classList.add("busy"));
+    if(k==="light"&&multi(el))revOpen(el,full,null);else if(phone())toast(ACTS[k][0]+"…",20000);
     try{
-      const r=await S.sample(`${SYS}\n\nTask: ${ACTS[k][1]}\n\nText to edit (between the markers):\n<<<\n${src}\n>>>\n\nReply with the edited text only.`,{modelTier:(k==="format"||k==="dict"||k==="fmtedit")?"default":"quick",cache:false});
-      let out=(r.text||"").trim().replace(/^<<<\s*/,"").replace(/\s*>>>$/,"");
+      if(k==="light"){
+        const me=S.people.find(p=>p.isSelf);
+        const r=await S.sample.json(LE.prompt({text:src,multi:multi(el),owner:me?dispName(me):"",gloss:GL.promptText(S.gloss||[]),
+          people:S.people.filter(p=>!p.ignored&&!p.isSelf&&p.kind!=="group").slice(0,200).map(p=>dispName(p))}),{modelTier:"default",cache:false});
+        const e=LE.parse(r);
+        if(!e){revClose();toast("No change returned");return}
+        const cur2=document.contains(el)?el:refind(t.loc);
+        if(!cur2||cur2.value!==full){revClose();toast("You edited the text meanwhile. Try again.");return}
+        const ed={text:full.slice(0,a)+e.text+full.slice(b),slots:e.slots.map(s=>({...s,start:s.start+a,end:s.end+a}))};
+        setVal(cur2,ed.text);
+        if(multi(cur2))revOpen(cur2,full,ed);
+        else{toastUndo("Light edit done",()=>{if(document.contains(cur2))setVal(cur2,full)})}
+        return}
+      const r=await S.sample(`${SYS}\n\nTask: ${ACTS[k][1]}\n\nText to edit (between the markers):\n<<<\n${src}\n>>>\n\nReply with the edited text only.`,{modelTier:(k==="format"||k==="fmtedit")?"default":"quick",cache:false});
+      const out=(r.text||"").trim().replace(/^<<<\s*/,"").replace(/\s*>>>$/,"");
       if(!out){toast("No change returned");return}
-      if(!document.contains(el)){toast("The field changed while the AI was working. Try again.");return}
-      if(el.value!==full){toast("You edited the text meanwhile. Try again.");return}
-      const next=hasSel?full.slice(0,a)+out+full.slice(b):out;
-      el.value=next;
-      el.dispatchEvent(new Event("input",{bubbles:true}));
-      if(!el.classList.contains("qa"))el.dispatchEvent(new Event("change",{bubbles:true}));
-      if(multi(el)&&typeof growTa==="function"&&el.closest(".nedit"))growTa(el);
-      toastUndo(ACTS[k][0]+" done",()=>{if(!document.contains(el))return;el.value=full;el.dispatchEvent(new Event("input",{bubbles:true}));if(!el.classList.contains("qa"))el.dispatchEvent(new Event("change",{bubbles:true}))});
-      place();
-    }catch(e){
-      if(e&&e.code==="not_granted")toast("AI isn't allowed here");
-      else if(e&&e.code==="rate_limited")toast("AI is busy. Try again in a moment.");
-      else toast("AI edit failed");
-    }finally{busy=false;btn.classList.remove("busy");btn.textContent="✨";place()}
+      const cur2=document.contains(el)?el:refind(t.loc);
+      if(!cur2){toast("The field changed while the AI was working. Try again.");return}
+      if(cur2.value!==full){toast("You edited the text meanwhile. Try again.");return}
+      setVal(cur2,full.slice(0,a)+out+full.slice(b));
+      toastUndo(ACTS[k][0]+" done",()=>{if(document.contains(cur2))setVal(cur2,full)});
+    }catch(e){if(k==="light")revClose();aiErr(e)}
+    finally{busy=false;btn.classList.remove("busy");anc.forEach(x=>x.firstChild.classList.remove("busy"));place()}
   }
 
-  // keep focus in the field when pressing the icon or menu
-  [btn,menu].forEach(n=>n.addEventListener("mousedown",e=>e.preventDefault()));
-  btn.addEventListener("click",e=>{e.stopPropagation();if(busy)return;menu.style.display==="block"?closeMenu():openMenu()});
+  /* ---- the Light edit review, under the box ---- */
+  function revClose(){if(rev){rev.box.remove();rev=null}}
+  function revOpen(el,before,ed){
+    if(!rev||rev.el!==el){revClose();const box=document.createElement("div");box.className="aiq-rev";box.setAttribute("aria-live","polite");rev={box}}
+    Object.assign(rev,{el,loc:locOf(el),before,ed,diff:rev.diff||false,other:null});
+    const after=anc.find(x=>!x.classList.contains("top")&&x.previousSibling===el)||el;after.after(rev.box);revPaint()}
+  function revPaint(){if(!rev)return;const{ed,box}=rev;
+    if(!ed){box.innerHTML=`<div class="aiq-rh"><b>Light edit</b><span class="mute dsm">Reading your text…</span></div>`;return}
+    const d=LE.wordDiff(rev.before,rev.el.value),n=LE.changeCount(d),q=ed.slots,open=q.filter(s=>!s.done).length;
+    let h=`<div class="aiq-rh"><b>Light edit</b><span class="mute dsm">${n?n+" word"+(n===1?"":"s")+" changed":"No changes needed"}${q.length?" · "+(open?open+" to check":"all checked"):""}</span><span class="sp"></span>${n?`<button class="lnk" data-r="diff">${rev.diff?"Hide changes":"Show changes"}</button>`:""}<button class="lnk" data-r="undo">Undo</button><button class="lnk" data-r="done">Done</button></div>`;
+    h+=q.map(s=>{const o=s.options.map((v,i)=>`<button data-r="pick" data-n="${s.n}" data-i="${i}" class="${v===s.pick?"on":""}">${esc(v)||"<i>nothing</i>"}</button>`).join("");
+      const mine=s.original&&!s.options.includes(s.original)?`<button data-r="pick" data-n="${s.n}" data-i="o" class="${s.pick===s.original?"on":""}">As I wrote it</button>`:"";
+      const typed=s.pick&&!s.options.includes(s.pick)&&s.pick!==s.original?`<button data-r="pick" data-n="${s.n}" data-i="t" class="on">${esc(s.pick)}</button>`:"";
+      const oth=rev.other===s.n?`<span class="aiq-oth"><input type="text" placeholder="Type the words" value="${esc(s.pick)}" aria-label="Your words"><button data-r="otherok" data-n="${s.n}">Use</button></span>`:`<button data-r="other" data-n="${s.n}">Other…</button>`;
+      return`<div class="aiq-q${s.done?" done":""}"><p>${esc(s.ask)}</p>${s.original?`<p class="mute dsm">You wrote “${esc(s.original)}”</p>`:""}<div class="aiq-opts">${o}${mine}${typed}${oth}</div></div>`}).join("");
+    if(rev.diff&&n)h+=`<div class="aiq-diff">${LE.foldDiff(d).map(x=>x.t==="…"?`<span class="mute"> … </span>`:x.t==="="?esc(x.s):x.t==="-"?`<del>${esc(x.s)}</del>`:`<ins>${esc(x.s)}</ins>`).join("")}</div>`;
+    box.innerHTML=h;
+    const inp=box.querySelector(".aiq-oth input");if(inp){inp.focus();inp.select();inp.onkeydown=ev=>{if(ev.key==="Enter"){ev.preventDefault();revPick(rev.other,inp.value)}else if(ev.key==="Escape"){rev.other=null;revPaint()}}}}
+  function revPick(n,v){if(!rev)return;const el=document.contains(rev.el)?rev.el:refind(rev.loc);if(!el){revClose();return}rev.el=el;
+    const r=LE.choose(rev.ed,el.value,n,v);
+    if(!r){toast("That part was changed since. Edit it in the box.");return}
+    r.slots=r.slots.map(s=>s.n===n?{...s,done:true}:s);rev.ed=r;rev.other=null;setVal(el,r.text);revPaint()}
+  /* keep the box's focus (and the page undrawn) while answering, except in the Other box */
+  document.addEventListener("mousedown",e=>{if(e.target.closest&&e.target.closest(".aiq-rev button,#aiq-menu,.aiq-b"))e.preventDefault()},true);
+  document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".aiq-rev button[data-r]");if(!b||!rev)return;e.stopPropagation();const r=b.dataset.r,n=+b.dataset.n;
+    if(r==="done"){revClose();return}
+    if(r==="undo"){const el=document.contains(rev.el)?rev.el:refind(rev.loc);if(el)setVal(el,rev.before);revClose();toast("Put back as you wrote it.");return}
+    if(r==="diff"){rev.diff=!rev.diff;revPaint();return}
+    if(r==="other"){rev.other=n;revPaint();return}
+    if(r==="otherok"){const i=rev.box.querySelector(".aiq-oth input");revPick(n,i?i.value:"");return}
+    if(r==="pick"){const s=rev.ed.slots.find(x=>x.n===n);if(!s)return;const i=b.dataset.i;revPick(n,i==="o"?s.original:i==="t"?s.pick:s.options[+i])}});
+
+  document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".aiq-b");if(!b)return;e.stopPropagation();if(busy)return;
+    if(b!==btn){const a=b.parentNode;const el=a.classList.contains("top")?a.nextElementSibling:a.previousElementSibling;if(el&&el!==cur&&eligible(el))show(el)}
+    menuOpen()?closeMenu():openMenu()});
   menu.addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(!b)return;e.stopPropagation();run(b.dataset.k)});
-  document.addEventListener("focusin",e=>{const t=e.target;if(eligible(t))show(t);else if(!(t.closest&&(t.closest("#aiq-menu")||t.id==="aiq-btn")))hide()});
+  document.addEventListener("focusin",e=>{const t=e.target;if(eligible(t))show(t);else if(!(t.closest&&(t.closest("#aiq-menu,.aiq-rev")||t.classList.contains("aiq-b"))))hide()});
   document.addEventListener("focusout",e=>{if(busy)return;setTimeout(()=>{const a=document.activeElement;if(!a||!eligible(a))hide()},120)});
   document.addEventListener("input",e=>{if(e.target===cur)place()});
-  document.addEventListener("mouseup",e=>{if(menu.style.display==="block"&&!e.target.closest("#aiq-menu")&&e.target!==btn)closeMenu()});
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&menu.style.display==="block"){closeMenu()}},true);
-  addEventListener("scroll",place,true);addEventListener("resize",place);
-  new MutationObserver(()=>{if(cur&&!document.contains(cur)){hide()}}).observe(document.body,{childList:true,subtree:true});
+  document.addEventListener("mouseup",e=>{if(!phone()&&menuOpen()&&!e.target.closest("#aiq-menu")&&!e.target.closest(".aiq-b"))closeMenu()});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&menuOpen()){closeMenu()}},true);
+  addEventListener("scroll",()=>{if(!anc.length)place()},true);addEventListener("resize",place);
+  /* a page drawn again replaces the box: the review follows the same box if it still holds the edited text */
+  new MutationObserver(()=>{if(cur&&!document.contains(cur))hide();
+    if(rev&&!document.contains(rev.el)){const n=refind(rev.loc);if(n&&rev.ed&&n.value===rev.ed.text){rev.el=n;n.after(rev.box)}else if(!busy)revClose()}
+    else if(rev&&!document.contains(rev.box)&&rev.ed)rev.el.after(rev.box)}).observe(document.body,{childList:true,subtree:true});
 })();
 /* ---------- markdown (all long text is Markdown; legacy • bullets still render as lists) ---------- */
 const MN_RX=/(@\[[^\]]+\]\((?:person|event|coll|item):[^)\s]+\)|#\[[^\]]+\]\(tag:[^)\s]+\))/;

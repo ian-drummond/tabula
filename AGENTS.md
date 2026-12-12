@@ -101,6 +101,7 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - How a list's filters, words box and rules match an item (`matches`, `advTest`, `advMatch`, `advLive`, `advOps`) lives in `src/rules.ts`
   (`window.tabulaRules`, `RU` in `app.js`), which takes `fieldVals` and `tday` from `app.js` as its context. A new field goes in `fieldVals`
   and `FIELDS`; a new condition goes in `src/rules.ts` with a test.
+- The ✨ AI edit on text boxes is one block in `app.js` ("AI quick edit"); Light edit's prompt, reading of the reply, answer swaps and word diff live in `src/lightEdit.ts` (`window.tabulaLight`, `LE`), with tests. On a phone nothing about it may float with `position:fixed` while a box is focused (iOS moves fixed things with the keyboard): buttons sit in the box's corners through `.aiq-anc` holders, its menu is the bottom sheet, and its review is in the page under the box.
 - The owner's glossary (his spellings of a company, places, odd names, and the ways they are misheard) lives in `src/glossary.ts`
   (`window.tabulaGloss`, `GL` in `app.js`; stored one field per word in `meta/glossary`, `S.gloss`). Words known from the data are
   worked out by `fromData`, never copied into it. Every reading of text uses it: `smartParse` respells first, `aiLessons` carries
