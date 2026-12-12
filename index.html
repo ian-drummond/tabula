@@ -1856,6 +1856,15 @@ select{border-radius:999px;box-shadow:none}
 .tgedrow{display:flex;justify-content:flex-end;margin-bottom:var(--s2)}
 .exp .xtitle-r{cursor:text;padding:.3em 0;border-bottom:1px solid transparent;overflow-wrap:anywhere}
 .exp .xtitle-r:hover{border-bottom-color:var(--sep)}
+/* click straight into what you read (docs/DESIGN.md › Reading and editing): text cursor and a faint fill on hover are the only hint */
+.exp.xread .xce{cursor:text;border-radius:var(--r2);transition:background .12s}
+.exp.xread .xce :is(a,button,.ch,.chip,[data-act],[data-go],[data-dpick],summary){cursor:pointer}
+@media (hover:hover){.exp.xread .xce:hover{background:var(--fill2);box-shadow:0 0 0 6px var(--fill2)}}
+.exp .xcehint{margin:0;grid-column:1/-1}
+.exp .xsed{border-radius:var(--r2)}
+.pprof .pcd:is([data-pcd=about],[data-pcd=contact],[data-pcd=home],[data-pcd=work],[data-pcd=dates],[data-pcd=family]) .panel,.pprof [data-pce]{cursor:text}
+.pprof .pcd .panel :is(a,button,.ch,.chip,[data-act],[data-go]){cursor:pointer}
+@media (hover:hover){.pprof .pcd:is([data-pcd=about],[data-pcd=contact],[data-pcd=home],[data-pcd=work],[data-pcd=dates],[data-pcd=family]):not(:has(.pcd-ed)) .panel:hover{background:var(--fill2)}}
 .exp .xg.xgv{padding:12px 14px}
 .xnote{font-size:var(--t-body)}
 .xnote>:first-child{margin-top:0}.xnote>:last-child{margin-bottom:0}
