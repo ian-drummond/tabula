@@ -2,6 +2,18 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-12.
 
 ## Where we are
+- **Changed 2026-12-12, newest (owner, with a screenshot of his Anchor breakfast event: "'sensitive note' isn't helpful. I'd like to
+  always title the note descriptively and simply put the icon next to it, then when showing the note, scrub out just the part that's
+  considered sensitive and require a click to view, more like redacting a document. Unless the entire note is about something
+  sensitive…"):** sensitive items are redacted, not hidden. Rows, cards, search, hover cards and the page show the item's own title
+  with the lock (a vague "Note about Matthew" only while the title itself holds sensitive words; shown, never saved). The page and the
+  task panel open straight away with only the sentences that hold sensitive words blurred, one click per passage, and Show All and
+  Edit; Whole Text (or nothing to tell apart) is one redaction block. Card previews black the parts out. Details › Sensitive: how many
+  parts, Hide Whole Text / Hide Only Sensitive Parts, Choose Parts… (a tick per sentence), all with Undo. Rules in `src/sensitive.ts`
+  (`redactPlan`, `titleSafe`, `vagueTitle`, `markSpans`, `wrapMarked`, `blackOut`; 7 new tests); new trigger words unemployment,
+  counseling, mental health. No stored data changes. Checked in demo mode at 1300 wide and on an emulated iPhone 13. Not checked: his
+  live breakfast note (it should show James's and Matthew's sentences blurred), real iOS Safari.
+- **Built 2026-12-12 (owner: "this needs a really good search… a persistent search button on Mobile… fairly prominent on the
 - **Changed 2026-12-12, newest (owner, with a screenshot of an event's text: "shouldn't it tag people's names in the description
   text in addition to tagging them on the note?"):** names of the people tagged on a task, event, note or document are links (tap
   opens the person) in its formatted text. That already existed but was rarely seen: one click into the text kept it raw Markdown

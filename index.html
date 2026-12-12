@@ -273,6 +273,19 @@ i.av{width:16px;height:16px;border-radius:50%;overflow:hidden;color:var(--on-col
 .pickmenu .hd{font-size:var(--t-foot);color:var(--mute);text-transform:uppercase;letter-spacing:.04em;cursor:default;background:var(--soft)}.pickmenu .hd:hover{background:var(--soft)}
 .sensx{color:var(--mute);cursor:pointer;font-style:italic}.sens{cursor:help;color:var(--mute)}
 .sens .ic,.sensx .ic,.sens-tok .ic,.ic.lk{width:12px;height:12px;vertical-align:-1px}.sens-tok{color:var(--mute)}
+.ttl .sens+span{margin-left:4px}
+/* redaction: a sensitive passage is blurred on a quiet fill until clicked (docs/DESIGN.md › Sensitive) */
+.redact{filter:blur(5px);background:var(--fill);border-radius:var(--r1);cursor:pointer;user-select:none;-webkit-user-select:none;transition:filter .15s}
+a:has(>.redact:not(.shown)){filter:blur(5px);text-decoration:none;border-color:transparent}a:has(>.redact:not(.shown))>.redact{filter:none}
+.redact.shown{filter:none;background:transparent;cursor:auto;user-select:auto;-webkit-user-select:auto}
+.redact-all{display:block;width:100%;text-align:left;background:var(--fill2);border:0;border-radius:var(--r2);padding:var(--s3);cursor:pointer;color:var(--ink2);font:inherit}
+.redact-all .rbar{display:block;height:10px;margin:0 0 var(--s2);border-radius:var(--r1);background:var(--fill);filter:blur(1px)}
+.redact-all .rbar.short{width:60%}
+.redact-l{display:flex;align-items:center;gap:6px;font-size:var(--t-small);color:var(--mute)}.redact-l .ic{width:12px;height:12px}
+.sxnote{margin:var(--s2) 0 0;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.doc .sxt{white-space:pre-wrap}
+.sxpick{display:flex;flex-direction:column;gap:var(--s2);max-height:55vh;overflow:auto;margin:var(--s2) 0}
+.sxrow{display:flex;gap:var(--s2);align-items:flex-start;line-height:1.4}.sxrow input{margin-top:3px;flex:none}
 .panel.tint{background:color-mix(in srgb,var(--tc) 9%,var(--bg));border-color:color-mix(in srgb,var(--tc) 28%,var(--line))}
 .swatch{width:22px;height:18px;padding:0;border:1px solid var(--line);border-radius:4px;background:none;cursor:pointer;vertical-align:middle}
 .trbox{max-height:340px;overflow:auto;white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-size:var(--t-small);margin:6px 0 0}
