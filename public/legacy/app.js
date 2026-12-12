@@ -7021,6 +7021,14 @@ function ceTap(t){if(!t||!t.closest||t.closest(CE_FLOAT))return;
   const tl=inPage&&t.closest(".exp.xread .xtitle-r[data-act=xedit]");
   if(tl){xceOpen(tl.closest(".exp").dataset.xid,"title","");return}
   const box=inPage&&t.closest(".exp.xread .xce[data-xsec]");
+  /* redacted text: a click on the plain text around the hidden parts asks to show it (the reveal's own confirmation), then opens
+     it for typing; a click on a hidden part only shows that part */
+  const sxb=inPage&&live&&t.closest(".doc-exp .sxbody, .doc-exp .sxnote, .doc-exp .sxt");
+  if(sxb){const xid=sxb.closest(".doc-exp").dataset.xid,ttl=sxb.classList.contains("sxt");sxReveal(xid).then(()=>{const it=itemById(xid);if(!it||sxHidden(it))return;
+    setTimeout(()=>{if(ttl){const tt=document.querySelector(`.doc-exp[data-xid="${CSS.escape(xid)}"] textarea.doc-t`);if(tt){tt.focus();return}}const w=document.querySelector(`.doc-exp[data-xid="${CSS.escape(xid)}"] .doc-body .mdwrap`),ta=w&&w.querySelector("textarea[data-f=detail]"),b=w&&w.querySelector("[data-act=mdtog]");
+      if(ta&&ta.hidden&&b)b.click();if(ta){ta.focus({preventScroll:true});const L=ta.value.length;ta.setSelectionRange(L,L)}},60)});return}
+  if(box&&live&&box.dataset.xsec==="notes"){const xid=box.closest(".exp").dataset.xid,it=itemById(xid);
+    if(it&&sxHidden(it)){sxReveal(xid).then(()=>{if(!sxHidden(it))xceOpen(xid,"notes","")});return}}
   if(box&&live){const x=box.closest(".exp"),r=t.closest(".xr"),l=r&&r.querySelector(":scope>label");xceOpen(x.dataset.xid,box.dataset.xsec,l?l.textContent.trim():"");return}
   /* a button or chip elsewhere still does its job first; the section closes after, unless that opened another */
   if(openId){if(live)xceClose();else{cePend={id:openId,was:S.xedit[openId]};setTimeout(cePendClose,900)}}}
