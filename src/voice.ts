@@ -200,8 +200,10 @@ export function speechWords(gloss: string[], people: string[]): string[] {
 
 /** A recording's title from a memo's file name ("New Recording 12" says nothing; a place name or a typed name does). */
 export function titleFromName(name: string | undefined): string {
-  const n = String(name || "").replace(/\.(m4a|mp4|mp3|wav|webm|ogg|aac|caf)$/i, "").trim();
-  if (!n || /^(new recording|recording|voice memo|audio)\s*\d*$/i.test(n)) return "";
+  const n = String(name || "").replace(/\.(m4a|mp4|mp3|wav|webm|ogg|oga|opus|flac|aac|caf|amr|aiff?|weba)$/i, "").trim();
+  /* names a device made up (New Recording 12, Voice 041, AUD-20231201-WA0003, 20231201_101500) say nothing: the AI names those */
+  const words = n.toLowerCase().replace(/[\d_\-.\s()]+/g, " ").trim().split(" ").filter(Boolean);
+  if (!words.length || words.every((w) => /^(new|recording|voice|memo|note|audio|rec|aud|ptt|wa|untitled|track|sound|clip)$/.test(w))) return "";
   return n.slice(0, 60);
 }
 
@@ -243,3 +245,69 @@ export function wav(samples: Float32Array, rate: number): Uint8Array {
   for (let i = 0; i < n; i++) { const s = Math.max(-1, Math.min(1, samples[i])); v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
   return new Uint8Array(buf);
 }
+
+/* ---- importing audio from elsewhere (a dropped or picked file, an Evernote export) ---- */
+
+const IMPORT_EXT = /\.(m4a|mp4|mp3|wav|webm|ogg|oga|opus|flac|aac|caf|amr|aiff?|weba)$/i;
+/** The extension a file is stored under: its own when it has an audio one, else from its type. */
+export function extFrom(name: string | undefined, mime: string | undefined): string {
+  const m = String(name || "").match(IMPORT_EXT);
+  if (m) return m[1].toLowerCase();
+  const t = String(mime || "").toLowerCase();
+  if (t.includes("flac")) return "flac";
+  if (t.includes("amr")) return "amr";
+  if (t.includes("aiff")) return "aiff";
+  if (t.includes("aac")) return "aac";
+  return extOf(t);
+}
+
+/** A moment as the app writes it (local time, no zone): "2026-12-13T14:05:00". */
+export function isoLocal(ms: number): string {
+  const d = new Date(ms);
+  return new Date(ms - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+}
+
+/** Evernote's "20231201T120000Z" as local time, or "" when it isn't one. */
+export function enexDate(s: string | undefined): string {
+  const m = String(s || "").trim().match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/);
+  if (!m) return "";
+  return isoLocal(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
+}
+
+const unxml = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+const tagIn = (s: string, t: string) => (s.match(new RegExp("<" + t + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + t + ">", "i")) || [])[1] || "";
+
+export type EnexAudio = { title: string; at: string; name: string; mime: string; b64: string };
+/** The recordings inside an Evernote export: each audio attachment with its note's title and date. Other notes and files are left. */
+export function enexAudio(xml: string): EnexAudio[] {
+  const out: EnexAudio[] = [];
+  for (const chunk of String(xml || "").split(/<note>/i).slice(1)) {
+    const note = chunk.split(/<\/note>/i)[0];
+    const title = unxml(tagIn(note, "title")).trim();
+    const at = enexDate(tagIn(note, "created"));
+    let k = 0;
+    for (const rc of note.split(/<resource>/i).slice(1)) {
+      const res = rc.split(/<\/resource>/i)[0];
+      const mime = tagIn(res, "mime").trim().toLowerCase();
+      if (!/^audio\//.test(mime)) continue;
+      const b64 = tagIn(res, "data").replace(/\s+/g, "");
+      if (!b64) continue;
+      k++;
+      const file = unxml(tagIn(res, "file-name")).trim();
+      out.push({ title: (title || "Evernote audio") + (k > 1 ? " (" + k + ")" : ""), at, name: file || (title || "Evernote audio") + "." + extFrom("", mime), mime, b64 });
+    }
+  }
+  return out;
+}
+
+/** Base64 into bytes (Evernote keeps attachments that way). */
+export function b64Bytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/** Already in the app: a recording with the same file name and size (importing the same file twice). */
+export const isDuplicate = (list: VoiceRec[], name: string, bytes: number): boolean =>
+  !!name && list.some((r) => r.name === name && (r.pieces || []).some((p) => p.bytes === bytes));

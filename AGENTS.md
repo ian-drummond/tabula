@@ -278,7 +278,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   browser. A recording's `transcript` is written once and never changed; only `clean` is regenerated. Change an `audio` record only
   through `vMut` (snapshots replace objects, so two awaits writing the same record otherwise lose one). A new long text box gets the
   voice button through `voiceOk` and `voiceHost`, not its own recorder. Audio lives in the private `images` bucket under the
-  owner's folder (`okPath` refuses any other path).
+  owner's folder (`okPath` refuses any other path). Audio arriving from outside (dropped, picked, an Evernote export) goes
+  through `voiceImport`, never `addDocumentFiles`: a new way in for files sorts them with `sortDrop` and handles its `audio`.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 - A connection that stops feeding the app (Google ended, a connector off) is never told only in a toast: say it where the
   missing data would be (for calendars, `calOffHtml` on Today, Start the Day, Close the Day) with the button that fixes it, and

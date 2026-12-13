@@ -2,6 +2,19 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-13.
 
 ## Where we are
+- **Built 2026-12-13, newest (owner: "the ability to import voice notes… from other sources like Evernote… just like with the
+  picture, just like with the document, you can add it by dragging it in or sharing it in or clicking an add new… then it would
+  do the same thing"):** audio files dragged anywhere into the app, picked with Library › Audio › **+ Add audio**, or with an
+  item's … › **Add Audio File…** become voice notes and go through the same pipeline as a recording (stored, transcribed, tidied,
+  named). Dropped or picked on an item (a list row, its page), the words go into that item's text and the recording attaches to it;
+  elsewhere they become a note of their own. An Evernote export (.enex) dragged in or picked is read for its audio attachments,
+  each named and dated like its Evernote note (text and other files are not imported). The same file twice (name and size) is
+  skipped. Formats the speech service doesn't take (AMR, AIFF) are converted to WAV in the browser; device names like "Voice 041"
+  or "AUD-…-WA0003" get an AI title. Sharing in: the iPhone Shortcut now takes any recording (WhatsApp, Files, Evernote), with the
+  file's extension in `x-file-name`. `sortDrop` gained `audio` and `enex` buckets (50 MB and 300 MB limits); helpers `extFrom`,
+  `enexAudio`, `b64Bytes`, `isDuplicate`, `isoLocal` in `src/voice.ts`; `voiceImport`, `enexImport`, `voicePick` in `app.js`.
+  Checked in demo mode at 1300 wide: + Add audio, the same file again, a drop on the page, a drop on a note's row, an .enex drop,
+  the item menu. Not checked: real files from iPhone apps, a real Evernote export, Safari's file picker.
 - **Built 2026-12-13, newest (owner: Safari dictation is unreliable for long talking; wants Evernote-style voice notes from any long
   text box, the audio kept as an asset like photos and documents, transcribed on Stop without asking, then the Light edit +
   structure pass, and every recording keeping audio + raw transcript (never changes) + cleaned-up text (the only part regenerated);
