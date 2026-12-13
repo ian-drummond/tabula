@@ -62,6 +62,8 @@ import * as calMatch from "./calMatch";
 import * as calSkip from "./calSkip";
 import * as reviewPeek from "./reviewPeek";
 import * as lightEdit from "./lightEdit";
+import * as voice from "./voice";
+import * as recorder from "./recorder";
 import * as blockSize from "./blockSize";
 import * as doneTasks from "./doneTasks";
 import * as personDupes from "./personDupes";
@@ -162,6 +164,8 @@ import { installDatePick } from "./datePick";
 (window as unknown as { tabulaPeek: unknown }).tabulaPeek = reviewPeek;
 // the ✨ menu's Light edit: its prompt, the questions it asks, and what changed (src/lightEdit.ts)
 (window as unknown as { tabulaLight: unknown }).tabulaLight = lightEdit;
+// voice notes: recording in pieces, the transcript, the automatic clean-up and where the words go (src/voice.ts, src/recorder.ts)
+(window as unknown as { tabulaVoice: unknown }).tabulaVoice = { ...voice, ...recorder };
 // how wide a block on Today is: a third, half, two thirds or full, and where a dragged edge snaps (src/blockSize.ts)
 (window as unknown as { tabulaBlockSize: unknown }).tabulaBlockSize = blockSize;
 // relationships between people, households and the suggestions that fill them in (src/ties.ts)

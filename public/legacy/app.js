@@ -15,6 +15,8 @@ const MR=window.tabulaMorning;
 const CS=window.tabulaCalSkip;
 const RPK=window.tabulaPeek;
 const LE=window.tabulaLight;
+/* voice notes: recording in pieces, transcript, automatic clean-up (src/voice.ts, src/recorder.ts; app.js › Voice notes) */
+const VO=window.tabulaVoice;
 const BSZ=window.tabulaBlockSize;
 /* settings that follow the owner across devices (src/prefs.ts): read from localStorage as before, changed only through PREF.set.
    When another device's settings arrive, the cached ones are dropped and the page redrawn. */
@@ -95,7 +97,7 @@ function sphLabel(sp){return`<i class="dot" style="background:${tintFor("sphere:
 function sphName(sp){return String(sp).replace(/^[\p{Extended_Pictographic}️‍\s]+/u,"")||String(sp)}
 /* ---------- state ---------- */
 const BR=()=>window.tabulaBrand||{name:"Second Thoughts",slug:"second-thoughts",tagline:""};
-const S={imgs:[],assets:null,reveal:{},relTab:"event",orgs:[],items:[],people:[],events:[],colls:[],props:[],views:[],ready:false,db:null,sample:null,mcp:null,dl:null,dict:null,
+const S={imgs:[],audio:[],assets:null,reveal:{},relTab:"event",orgs:[],items:[],people:[],events:[],colls:[],props:[],views:[],ready:false,db:null,sample:null,mcp:null,dl:null,dict:null,
   view:"daily",ptabs:[],showTr:{},arg:"",date:today(),range:"day",expanded:{},moreOpen:{},detailMode:'auto',mopen:{},prioOpen:false,dgroup:null,filt:{},fq:{},adv:{},modes:{},groups:{},sorts:{},tabs:{},base:{},fields:{chips:1,detail:1,due:1},
   q:"",busy:"",loadErr:"",collapsed:{},trail:false};
 let SEED_TRIED=false,qaTarget=null;
@@ -108,7 +110,7 @@ function groupLabel(k){k=String(k==null?"":k);if(k==="later")return"Started, due
 function toast(m,ms){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display="none",ms||2800)}
 function avatar(n,cls){return`<i class="av ${cls||""}" style="background:hsl(${hue(n)} 50% 42%)">${esc(initials(n))}</i>`}
 /* ---------- data layer ---------- */
-const COLS={caps:"caps",imgs:"imgs",orgs:"orgs",items:"items",people:"people",events:"events",colls:"colls",props:"props",views:"views",tags:"tags",ties:"ties",households:"households",places:"places"};
+const COLS={caps:"caps",imgs:"imgs",audio:"audio",orgs:"orgs",items:"items",people:"people",events:"events",colls:"colls",props:"props",views:"views",tags:"tags",ties:"ties",households:"households",places:"places"};
 function ref(c,id){return S.db.doc(c+"/"+id)}
 /* A save is tried twice. If it still fails, the screen goes back to what is really stored and says so (roadmap 1.3). */
 /* tags step 5b: an item is stored with its full tag list and its sphere, without `colls` (src/tags.ts › itemRecord). If the tags
@@ -123,7 +125,7 @@ function rehydrateItems(){S._tc=null;const c=tagCat();(S.items||[]).forEach(o=>{
    ACTB holds each record as last stored (from the live snapshots and from our own saves); a save is compared with it and what it
    did goes on that day's list, kept in meta/act-<day> a few seconds later. A save with no tap or key in the last few seconds (sweeps,
    background reading, load-time repairs) is the app's own (`by: "app"`), counted but not listed. */
-const ACT_COLS=new Set(["items","people","orgs","places","imgs","ties","households","tags","colls","caps","props"]);
+const ACT_COLS=new Set(["items","people","orgs","places","imgs","audio","ties","households","tags","colls","caps","props"]);
 const ACTB=new Map(),ACT={days:{},got:{},dirty:new Set(),t:0,ask:{}};
 const actJ=o=>{try{return JSON.stringify(o)}catch(e){return""}};
 function actBase(c,o){if(!o||!o.id)return;const k=c+"/"+o.id,b=ACTB.get(k),u=o.updated||0;if(b&&(!u||b.u===u))return;ACTB.set(k,{u,j:actJ(o)})}
@@ -174,7 +176,7 @@ function subscribe(){
       if(c==="people")S.people.filter(x=>x._fix).forEach(x=>{delete x._fix;save("people",x)});
       if(c==="tags"||c==="colls")rehydrateItems();
       got.add(c);
-      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadGloss()).then(()=>googleReturn()).then(()=>{render();launchCapture();fixSpheresOnce();checkCalConn();bgEnrich();bgMine();bgFit();pullForwarded();setTimeout(()=>placePhotos(),1500)}).catch(()=>{})}
+      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadGloss()).then(()=>googleReturn()).then(()=>{render();launchCapture();fixSpheresOnce();checkCalConn();bgEnrich();bgMine();bgFit();pullForwarded();setTimeout(()=>placePhotos(),1500);setTimeout(()=>voiceResume(),2500)}).catch(()=>{})}
       bgRender();
     },err=>{S.loadErr="Database error: "+(err.code||err.message);render()});
   });
@@ -868,7 +870,7 @@ function expHtml(it,o){
     const rch=(go,label,lead)=>`<span class="ch" data-go="${go}" role="link" tabindex="0">${lead||""}${esc(label)}</span>`;
     const quiet=s=>`<span class="mute">${s}</span>`;
     /* Notes, images and files */
-    const d=String(it.detail||"").trim(),ms=imgsOf(it.id).slice().sort((a,b)=>(a.created||0)-(b.created||0)),kI=keyImg(it),fs=it.files||[];
+    const d=String(it.detail||"").trim(),ms=imgsOf(it.id).slice().sort((a,b)=>(a.created||0)-(b.created||0)),kI=keyImg(it),fs=(it.files||[]).filter(f=>!f.audio);
     const longN=d.length>360||d.split("\n").length>7,openN=!!S.moreOpen[it.id];
     const sxR=sxRead(it);
     const noteR=d?`<div class="xnote mkd${longN&&!openN&&!sxPlan(it).whole?" xclamp":""}">${sxR||inlineImgs(mdRender(it,d),1)}</div>${sxR?`<p class="mute dsm sxnote"><button type="button" class="lnk" data-act="reveal" data-id="${id}">Show All</button></p>`:""}${longN&&!(sxR&&sxPlan(it).whole)?`<button type="button" class="lnk xmorel" data-act="moretxt" data-id="${id}" aria-expanded="${openN}">${openN?"Less":"More"}</button>`:""}`:"";
@@ -925,6 +927,7 @@ function expHtml(it,o){
    ${titleR?`<div class="xhead">${titleR}${sec==="title"?"":xChips(it)}</div>`:""}
    ${o.panel?"":recSugHtml(it,"item")}
    ${notesH}
+   ${vnSec(it,o)}
    ${o.panel?"":meetH}
    ${card("When",whenR,"when")}
    ${card("Details",detR,"details")}
@@ -937,6 +940,7 @@ function expHtml(it,o){
    <div class="xhead">${o.panel?"":ED.title()}
     <div class="xg xprops">${ED.props()}</div></div>
    ${o.panel?"":`<div class="xs"><div class="xt">${k==="document"?"Saved text":"Notes"}</div>${ED.notes()}</div>`}
+   ${vnSec(it,o)}
    ${o.panel?"":meetH}
    <div class="xs"><div class="xt">When</div><div class="xg">${ED.when()}</div></div>
    <div class="xs"><div class="xt">Details</div><div class="xg">${ED.details()}</div></div>
@@ -1295,7 +1299,7 @@ window.addEventListener("scroll",e=>{if(!(e.target&&e.target.closest&&e.target.c
    where it came from. Every row carries them; index.html shows them only on a desktop list page wide enough, so they line up. */
 function rowCols(it){if(it.sensitive)return"";const k=it.kind||"task";
   const ppl=(it.people||[]).filter(p=>pLinkKind(it,p)!=="mention").slice(0,3),sp=sphereOfIt(it),src=VZ.sourceOf(it);
-  return`<span class="rcols"><span class="rc-dur">${k==="task"&&+it.minutes>0?durPill(it):""}</span><span class="rc-ppl">${ppl.map(p=>`<span data-go="person:${esc(p)}" title="${esc(pname(p))}">${avatarP(p)}</span>`).join("")}</span><span class="rc-sph">${sp?`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i><span>${esc(sphName(sp))}</span>`:""}</span><span class="rc-src">${src?`<span title="From ${esc(src.label)}">${ic(src.icon)}</span>`:""}</span></span>`}
+  return`<span class="rcols"><span class="rc-dur">${k==="task"&&+it.minutes>0?durPill(it):""}</span><span class="rc-ppl">${ppl.map(p=>`<span data-go="person:${esc(p)}" title="${esc(pname(p))}">${avatarP(p)}</span>`).join("")}</span><span class="rc-sph">${sp?`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i><span>${esc(sphName(sp))}</span>`:""}</span><span class="rc-src">${audioOfIt(it).length?`<span title="Has a voice note">${ic("wave")}</span>`:""}${src?`<span title="From ${esc(src.label)}">${ic(src.icon)}</span>`:""}</span></span>`}
 function itemRow(it,o){
   o=o||{};const k=it.kind||"task",st=it.status||"open",open=S.expanded[it.id];
   const lead=leadIcon(it);
@@ -1931,7 +1935,7 @@ async function fileFromUpload(file){return(attachMode()==="drive"&&await fileToD
 const fileHref=f=>f.where==="app"?(window.tabulaAssetUrl?window.tabulaAssetUrl(f.aid):""):f.link;
 function fileChips(files,cap,itemId){return(files||[]).map(f=>`<span class="chip"><a href="${esc(fileHref(f))}" target="_blank" rel="noopener" data-aid="${esc(f.aid||"")}">${esc(f.name)}</a> <button class="lnk" data-act="filerm" data-fid="${esc(f.id)}" ${cap?`data-cap="${esc(cap)}"`:""} aria-label="Remove ${esc(f.name)}">×</button></span>`).join("")}
 function fileAddBtns(cap){return`${attachMode()!=="link"?`<button class="lnk" data-act="fileadd">Attach File</button><input type="file" multiple hidden data-act="filepick" ${cap?`data-cap="${esc(cap)}"`:""}>`:""}<button class="lnk" data-act="linkadd" ${cap?`data-cap="${esc(cap)}"`:""}>Add Link</button>`}
-function filesRow(it){return`<label>Files</label><div class="row" style="gap:var(--s2);flex-wrap:wrap" data-id="${esc(it.id)}">${fileChips(it.files)}${fileAddBtns("")}<span class="mute dsm">${({app:"Stored in the app.",drive:"Kept in your Google Drive, in a Second Thoughts folder.",link:"Links only; nothing is stored in the app."})[attachMode()]}</span></div>`}
+function filesRow(it){return`<label>Files</label><div class="row" style="gap:var(--s2);flex-wrap:wrap" data-id="${esc(it.id)}">${fileChips((it.files||[]).filter(f=>!f.audio))}${fileAddBtns("")}<span class="mute dsm">${({app:"Stored in the app.",drive:"Kept in your Google Drive, in a Second Thoughts folder.",link:"Links only; nothing is stored in the app."})[attachMode()]}</span></div>`}
 /* ---------- approximate dates: a year, a season or a month instead of an exact day ----------
    it.date still holds a real date (the middle of the period) so sorting works; it.datePrec is "month", "season" or "year"
    (none or "day" = exact), it.dateApprox marks "around", it.dateText keeps the writer's words. */
@@ -4216,7 +4220,7 @@ async function purgeOne(c,id){if(!await ask("Delete this for good? This can't be
 /* ---------- tabs ---------- */
 function hashTitle(h){const x=h.slice(1),i=x.indexOf(":"),v=i<0?x:x.slice(0,i),a=i<0?"":x.slice(i+1);
   if(v==="obj"||v==="event"||v==="item"){const it=itemById(a);return it?safeTitle(it).slice(0,28):"Item"}
-  if(v==="img")return"Image";if(v==="images")return"Images";
+  if(v==="img")return"Image";if(v==="images")return"Images";if(v==="audio")return"Audio";
   if(v==="person"){const p=S.people.find(p=>p.id===a);return p?p.name:"Person"}
   if(v==="day")return a===today()?"Today":shortDate(a);if(v==="month")return a?monthLog(a+"-01"):"Month";
   return TITLES[v]||"Daily log"}
@@ -6453,7 +6457,7 @@ document.addEventListener("input",e=>{const t=e.target;if(!t.dataset||t.dataset.
 document.addEventListener("change",e=>{const t=e.target;if(!t.dataset||t.dataset.act!=="plcf")return;S.plf=S.plf||{};S.plf[t.dataset.k]=t.value;paintContent()});
 
 /* ---------- shell: sidebar, header, router ---------- */
-const TITLES={morning:"Start the Day",evening:"Close the Day",more:"More",img:"Image",images:"Images",captures:"Captures",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Plan the Week",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization",me:"Me",households:"Households",places:"Places",place:"Place"};
+const TITLES={morning:"Start the Day",evening:"Close the Day",more:"More",img:"Image",images:"Images",audio:"Audio",captures:"Captures",daily:"Daily log",month:"Monthly log",year:"Yearly log",people:"People",person:"Person",events:"Events",event:"Event",colls:"Collections",coll:"Collection",tags:"Tags",review:"Inbox",weekly:"Plan the Week",data:"Data",search:"Search",report:"Task report",obj:"Item",archived:"Archived",cleanup:"Review people",sweeps:"Sweeps",org:"Organization",me:"Me",households:"Households",places:"Places",place:"Place"};
 function pageTitle(){
   if(S.view==="daylog")return"Day log";
   if(S.view==="list")return(LISTS[S.arg]||{}).title||"Tasks";
@@ -6495,7 +6499,7 @@ function pinTarget(){const v=S.view,a=S.arg;
   if(v==="tag"||v==="coll"){const c=tagCat();return c.byId.has(a)&&TG.rootOf(a,c)!==TG.ROOT_SPHERES?{k:v,id:a}:null}
   if(v==="obj"||v==="event")return itemById(a)&&!itemById(a).sensitive?{k:"item",id:a}:null;
   if(v==="list"&&LISTS[a])return{k:"page",id:"list:"+a};
-  if(["people","events","tags","images","colls","review","places"].includes(v))return{k:"page",id:v+(a?":"+a:"")};
+  if(["people","events","tags","images","audio","colls","review","places"].includes(v))return{k:"page",id:v+(a?":"+a:"")};
   return null}
 /* put views in order: the moved record goes before or after the row `tid` (or last), then every changed order is saved */
 async function moveView(id,tid,z){const L=sbViews().filter(v=>v.id!==id),mv=S.views.find(v=>v.id===id);if(!mv)return;
@@ -6591,6 +6595,7 @@ function navHtml(page){
       +lk("#places",ic("place"),"Places",plAll().filter(p=>!PL.isArea(p)).length||null,S.view==="places"||S.view==="place"?"on":"")
       +lk("#tags",ic("tag"),"Tags",tagCat().tags.filter(t=>t.parent&&!t.archived).length,["tags","colls","coll","tag"].includes(S.view)?"on":"")
       +lk("#images",ic("images"),"Images",S.imgs.length||null,on("images"))
+      +((S.audio||[]).length||voiceCan()?lk("#audio",ic("wave"),"Audio",(S.audio||[]).length||null,on("audio")):"")
       +lk("#captures",ic("edit"),"Captures",null,on("captures"));
   }
   const sbc=tagCat(),sbOn=id=>{const r=sbc.byId.get(id);return!!(r&&r.rules&&r.rules.show&&r.rules.show.sidebar)};
@@ -6722,7 +6727,7 @@ function docPage(x){
    <div class="exp doc-exp" data-xid="${id}">
     <div class="doc-h">${chk}${hid&&!TS.titleSafe(x,S.maint&&S.maint.sensLearn)?`<div class="doc-t sxt" title="The title holds sensitive words. Show All to see and edit it.">${esc(safeTitle(x))}</div>`:`<textarea class="xtitle doc-t" data-f="text" rows="1" aria-label="Title">${esc(x.text)}</textarea>`}</div>
     <div class="toks">${docTokens(x)}</div>${isSrc(x)?`<p class="mute dsm srcx">${esc(SN.sourceExplain(x,true))} <button class="lnk" data-act="srcset" data-id="${id}">Not a Source Note</button></p>`:""}${docNote(x)}${recSugHtml(x,"item")}
-    <div class="doc-body">${hid?sxPageBody(x):keyHero(x)+noteEditor(x)+`<div class="doc-imgs">${imagesRow(x)}</div>`}</div>
+    <div class="doc-body">${hid?sxPageBody(x):keyHero(x)+noteEditor(x)+`<div class="doc-imgs">${imagesRow(x)}</div>`}${vnBlock(audioOfIt(x),{it:x})}</div>
     ${k==="event"&&!hid?expHtml(x,{meetOnly:1}):""}
    </div>
    ${connSection(x,cn)}
@@ -6848,7 +6853,7 @@ function paintContent(){
   else{
     switch(S.view){case"daily":body=pageDaily();break;case"month":body=pageMonth();break;case"year":body=pageYear();break;
       case"list":body=pageList(S.arg);break;case"people":body=entityList("person");break;case"events":body=entityList("event");break;case"colls":body=entityList("coll");break;case"tags":body=pageTags();break;
-      case"person":case"event":body=pageEntity(S.view);break;case"coll":body=edOn()?pageEntity(S.view):pageTag();break;case"tag":body=pageTag();break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"captures":body=pageCaptures();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;case"me":body=pageMe();break;case"households":body=pageHouseholds();break;case"places":body=pagePlaces();break;case"daylog":body=pageDayLog();break;case"place":body=pagePlace();break;case"morning":case"evening":body=pageMorning();break;default:body=pageDaily()}
+      case"person":case"event":body=pageEntity(S.view);break;case"coll":body=edOn()?pageEntity(S.view):pageTag();break;case"tag":body=pageTag();break;case"review":body=pageReview();break;case"weekly":body=pageWeekly();break;case"sweeps":body=pageSweeps();break;case"search":body=pageSearch();break;case"data":body=pageData();break;case"report":body=pageReport();break;case"obj":body=pageObj();break;case"img":body=pageImg();break;case"images":body=pageImages();break;case"audio":body=pageAudio();break;case"captures":body=pageCaptures();break;case"archived":body=pageArchived();break;case"cleanup":body=pageCleanup();break;case"org":body=pageOrg();break;case"more":body=pageMore();break;case"me":body=pageMe();break;case"households":body=pageHouseholds();break;case"places":body=pagePlaces();break;case"daylog":body=pageDayLog();break;case"place":body=pagePlace();break;case"morning":case"evening":body=pageMorning();break;default:body=pageDaily()}
   }
   const st=window.scrollY;
   {const tb=document.getElementById("tabbar");if(tb)tb.innerHTML=tabBar()}
@@ -6861,7 +6866,7 @@ function paintContent(){
 /* Phone, the iOS way (docs/DESIGN.md › Phone): a list or hub page opens with a large title at the top of the content; as it
    scrolls under the bar, the bar's own small title fades in (body.lts) and the bar gets its hairline (body.scrl). The CSS shows
    .ltitle only on a phone. Detail pages (an item, a person, a tag) keep the small title, as iOS does. */
-const LT_VIEWS=new Set(["daylog","morning","evening","daily","month","year","list","review","weekly","captures","more","people","events","colls","tags","images","search","archived","data","report","sweeps","cleanup","places"]);
+const LT_VIEWS=new Set(["daylog","morning","evening","daily","month","year","list","review","weekly","captures","more","people","events","colls","tags","images","audio","search","archived","data","report","sweeps","cleanup","places"]);
 function iosTitle(c){
   const on=LT_VIEWS.has(S.view)&&!edFull()&&!S.loadErr&&S.ready;document.body.classList.toggle("lt",on);if(!on)return;
   const cal=["daily","month","year"].includes(S.view);
@@ -6959,6 +6964,7 @@ document.addEventListener("change",e=>{
     it[f]=(f==="due"||f==="recur"||f==="end")?(v||null):f==="text"?(v.trim()||it.text):v;Promise.resolve(saveItem(it)).then(()=>{if(f==="detail"||f==="text")return autoTag(it)})}return}
   if(t.dataset.act==="filtq"){const key=t.closest("[data-vk]").dataset.vk,v=t.value.trim();const opts=[...new Set(S.base[key].flatMap(i=>fieldVals(i,t.dataset.f)))];const hit=!v?"":(opts.find(o=>o.toLowerCase()===v.toLowerCase())||opts.find(o=>o.toLowerCase().includes(v.toLowerCase()))||"");(S.filt[key]=S.filt[key]||{})[t.dataset.f]=hit;paintContent();return}
   if(t.dataset.act==="imf"){S.imf=S.imf||{};S.imf[t.dataset.k]=t.value;paintContent();return}
+  if(t.dataset.act==="auf"){S.auf=S.auf||{};S.auf[t.dataset.k]=t.value;paintContent();return}
   if(t.dataset.act==="orgtype"){const o=S.orgs.find(x=>x.id===t.dataset.id);if(!o)return;let v=t.value;(async()=>{if(v==="__new"){const n=await askText("Type of organization (for example Camp or Library):","");v=(n||"").trim();if(!v){paintContent();return}}if(v)o.type=v;else delete o.type;upsertLocal("orgs",o);await save("orgs",o);paintContent()})();return}
   if(t.dataset.act==="dashon"){const b=dash().blocks.find(x=>x.id===t.dataset.id);if(b){b.on=t.checked;if(t.checked)b.min=false;saveDash()}return}
   if(t.dataset.act==="dashsmall"){dash().small=t.checked;saveDash();return}
@@ -7296,6 +7302,13 @@ document.addEventListener("click",async e=>{
     case"ppick":photoPick(el.dataset.id);break;
     case"imgprofile":{const m=S.imgs.find(x=>x.id===el.dataset.iid),p=S.people.find(x=>x.id===el.dataset.eid);if(m&&p){p.photoImg=m.id;if(!m.people.includes(p.id)){m.people.push(p.id);upsertLocal("imgs",m);await save("imgs",m)}upsertLocal("people",p);await save("people",p);toast(p.name+": profile photo set");paintContent()}break}
     case"imgrm":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m&&await ask("Remove this image? It will be deleted for good.","Remove")){S.imgs=S.imgs.filter(x=>x.id!==m.id);S.people.filter(p=>p.photoImg===m.id).forEach(p=>{delete p.photoImg;save("people",p)});await del("imgs",m.id);try{S.assets&&S.assets.delete&&S.assets.delete(m.aid)}catch(x){}paintContent()}break}
+    /* voice notes (app.js › Voice notes) */
+    case"vndl":{const r=audioById(el.dataset.vid);if(r)await vnDownload(r);break}
+    case"vnregen":await vnRegen(el.dataset.vid);break;
+    case"vnren":{const r=audioById(el.dataset.vid);if(!r)break;const n=await askText("Name this voice note:",r.title||"");if(n===null||n===undefined)break;await vMut(r.id,x=>{x.title=String(n).trim().slice(0,60);x.titleBy="you"});render();break}
+    case"vncopy":{const r=audioById(el.dataset.vid);if(r&&typeof r.transcript==="string"){try{await navigator.clipboard.writeText(r.transcript);toast("Transcript copied.")}catch(_){toast("Couldn't copy here.")}}break}
+    case"vnretry":{const r=audioById(el.dataset.vid);if(!r)break;await vMut(r.id,x=>{if(x.status==="err")x.status="tr";delete x.err;delete x.workBy;delete x.workAt});toast("Trying again…");voiceWork(r.id);break}
+    case"vndel":await vnDelete(el.dataset.vid);break;
     case"reveal":{const rid=el.dataset.id||id;if(rid)await sxReveal(rid);break}
     case"unredact":sxUnredact(el);break;
     case"sxscope":{const m=itemById(el.dataset.id);if(m)await setSensScope(m,null,!m.sensWhole);break}
@@ -9588,7 +9601,7 @@ Pick items that belong. Each line is index|date|text. Return JSON {"matches":[{"
 }
 /* ---------- prefix search in "Search or ask" (src/search.ts): @ people, # tags and spheres, > pages; the same picker as @ and # in
    notes. Without a prefix the box works as before. "/" focuses the box. ---------- */
-const PAGE_ICONS={today:"today",inbox:"inbox",review:"review",tasks:"tasks",next:"next",waiting:"waiting",someday:"someday",notes:"notes",documents:"docs",people:"people",events:"events",tags:"tag",spheres:"tag",images:"images",captures:"edit",settings:"gear",capture:"gear",assistant:"gear"};
+const PAGE_ICONS={today:"today",inbox:"inbox",review:"review",tasks:"tasks",next:"next",waiting:"waiting",someday:"someday",notes:"notes",documents:"docs",people:"people",events:"events",tags:"tag",spheres:"tag",images:"images",audio:"wave",captures:"edit",settings:"gear",capture:"gear",assistant:"gear"};
 function prefixRows(P){const T=window.tabulaSearch,c=tagCat(),byT=(a,b)=>a.title.localeCompare(b.title);let rows;
   if(P.mode==="people"){
     rows=[...S.people.filter(p=>!p.ignored&&p.kind!=="group").map(p=>({k:"person",id:p.id,title:dispName(p),alt:[p.name,...(p.akas||[]),...nicksOf(p)].join(" "),meta:[p.rel,p.company].filter(Boolean).join(" · "),go:"#person:"+p.id})),
@@ -9970,6 +9983,10 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
   const phone=()=>matchMedia("(max-width:700px)").matches;
   const mk=c=>{const b=document.createElement("button");b.type="button";b.className="aiq-b"+(c?" "+c:"");b.title="AI edit";b.setAttribute("aria-label","AI edit");b.textContent="✨";return b};
   const btn=mk();btn.id="aiq-btn";
+  /* the voice note button sits beside the ✨ on long boxes (app.js › Voice notes; owner, 2026-12-13: "anywhere that I could type a lot
+     of text… the ability to add a voice memo") */
+  const mkV=()=>{const b=document.createElement("button");b.type="button";b.className="aiq-b aiq-v";b.title="Record a voice note";b.setAttribute("aria-label","Record a voice note");b.innerHTML=ic("wave");return b};
+  const vbtn=mkV();vbtn.id="aiq-vbtn";document.body.appendChild(vbtn);
   const menu=document.createElement("div");menu.id="aiq-menu";menu.className="menu";menu.setAttribute("role","menu");
   document.body.appendChild(btn);document.body.appendChild(menu);
 
@@ -10008,19 +10025,20 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
     if(anc.length===1&&multi(cur)&&cur.offsetHeight>=150){const top=document.createElement("div");top.className="aiq-anc top";top.appendChild(mk());cur.before(top);anc.push(top)}
     anc.forEach(a=>{const b=a.firstChild,isTop=a.classList.contains("top");
       const edge=isTop?cur.offsetTop+6:cur.offsetTop+cur.offsetHeight-6-(b.offsetHeight||28);
-      b.style.top=(edge-a.offsetTop)+"px"})}
+      [...a.children].forEach(c=>c.style.top=(edge-a.offsetTop)+"px")})}
   function showAnc(el){dropAnc();
-    const bot=document.createElement("div");bot.className="aiq-anc";bot.appendChild(mk());el.after(bot);anc.push(bot);
+    const bot=document.createElement("div");bot.className="aiq-anc";bot.appendChild(mk());if(voiceOk(el))bot.appendChild(mkV());el.after(bot);anc.push(bot);
     placeAnc();requestAnimationFrame(placeAnc)}
   function place(){
     if(!cur||!document.contains(cur)){hide();return}
-    if(anc.length){btn.style.display="none";placeAnc();return}
+    if(anc.length){btn.style.display="none";vbtn.style.display="none";placeAnc();return}
     const r=cur.getBoundingClientRect();
-    if(r.bottom<0||r.top>innerHeight||r.width<80){btn.style.display="none";return}
+    if(r.bottom<0||r.top>innerHeight||r.width<80){btn.style.display="none";vbtn.style.display="none";return}
     btn.style.display="flex";
     const x=Math.min(r.right-28,innerWidth-30);
     const y=multi(cur)?Math.min(r.bottom-28,innerHeight-30):r.top+(r.height-24)/2;
     btn.style.left=Math.max(4,x)+"px";btn.style.top=Math.max(4,y)+"px";
+    if(voiceOk(cur)){vbtn.style.display="flex";vbtn.style.left=Math.max(4,x-30)+"px";vbtn.style.top=Math.max(4,y)+"px"}else vbtn.style.display="none";
     if(menu.classList.contains("open")&&!phone()){const b=btn.getBoundingClientRect();const mh=menu.offsetHeight;
       menu.style.left=Math.max(6,Math.min(b.right-menu.offsetWidth,innerWidth-menu.offsetWidth-6))+"px";
       menu.style.top=(b.bottom+4+mh>innerHeight?Math.max(6,b.top-mh-4):b.bottom+4)+"px"}
@@ -10031,7 +10049,7 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
   }
   const menuOpen=()=>menu.classList.contains("open");
   function closeMenu(){menu.classList.remove("open");btn.classList.remove("on");tgt=null}
-  function hide(){if(!(phone()&&menuOpen()))closeMenu();btn.style.display="none";dropAnc();if(cur&&document.contains(cur))pad(cur,false);cur=null}
+  function hide(){if(!(phone()&&menuOpen()))closeMenu();btn.style.display="none";vbtn.style.display="none";dropAnc();if(cur&&document.contains(cur))pad(cur,false);cur=null}
   function show(el){if(cur&&cur!==el&&document.contains(cur))pad(cur,false);if(cur!==el)dropAnc();cur=el;pad(el,true);
     if(!menuOpen())tgt=null;if(phone()&&canHold(el)){if(!anc.length)showAnc(el);btn.style.display="none"}else{dropAnc();place()}}
 
@@ -10123,7 +10141,9 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
     if(r==="otherok"){const i=rev.box.querySelector(".aiq-oth input");revPick(n,i?i.value:"");return}
     if(r==="pick"){const s=rev.ed.slots.find(x=>x.n===n);if(!s)return;const i=b.dataset.i;revPick(n,i==="o"?s.original:i==="t"?s.pick:s.options[+i])}});
 
-  document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".aiq-b");if(!b)return;e.stopPropagation();if(busy)return;
+  document.addEventListener("click",e=>{const v=e.target.closest&&e.target.closest(".aiq-v");if(!v)return;e.stopPropagation();
+    const a=v.parentNode,el=v===vbtn?cur:a&&a.previousElementSibling;closeMenu();if(el&&voiceOk(el))voiceStart(el)},true);
+  document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".aiq-b");if(!b||b.classList.contains("aiq-v"))return;e.stopPropagation();if(busy)return;
     if(b!==btn){const a=b.parentNode;const el=a.classList.contains("top")?a.nextElementSibling:a.previousElementSibling;if(el&&el!==cur&&eligible(el))show(el)}
     menuOpen()?closeMenu():openMenu()});
   menu.addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(!b)return;e.stopPropagation();run(b.dataset.k)});
@@ -10226,6 +10246,226 @@ const wordsOf=t=>(String(t).trim().match(/\S+/g)||[]).length;
 /* a list of short lines is separate items, not an entry to keep whole (src/titles.ts listItems) */
 const journalish=t=>{if(TT.listItems(t))return false;const w=wordsOf(t),ln=String(t).trim().split(/\n+/).length;return w>=40||(ln>=3&&w>=12)};
 function toastGo(m,label,fn,ms){const t=document.getElementById("toast");t.innerHTML=esc(m)+' <button id="tgo" style="margin-left:8px">'+esc(label)+'</button>';t.style.display="block";clearTimeout(toast.t);document.getElementById("tgo").onclick=()=>{t.style.display="none";fn()};toast.t=setTimeout(()=>t.style.display="none",ms||10000)}
+/* ---------- Voice notes (owner, 2026-12-13: "I really wanna be able to talk for long periods of time… create a voice note, record it
+   and then transcribe it… it also saves the audio recording"; then: from any box where he could type a lot, the audio attached to that
+   item, an icon on items that have audio, download it, transcribed "right there without asking", then Light edit + structure
+   automatically; the transcript always stays, the cleaned-up version can be regenerated) ----------
+   Rules: src/voice.ts (VO). Recording in pieces: src/recorder.ts. Server: supabase/functions/transcribe (and capture-in for Voice
+   Memos). A recording is an `audio` record; `on` says what it is attached to ("item:<id>", "person:<id>"), and an item made from a
+   capture carries it as a file marker ({audio: id}) like any attachment. Each step reads the record again by id and saves through
+   one queue per recording (vMut), because the live snapshot replaces the objects while a long recording is worked on.
+   CSS: index.html › Voice notes. */
+const VDEV=(()=>{try{let d=localStorage.getItem("bj_dev");if(!d){d=Math.random().toString(36).slice(2,10);localStorage.setItem("bj_dev",d)}return d}catch(_){return"dev"}})();
+const audioById=id=>(S.audio||[]).find(r=>r.id===id);
+/* the recordings on an item: attached to it, or carried over from the capture it was made from */
+function audioOfIt(it){if(!it||!VO)return[];const L=VO.audioOf(S.audio,VO.linkKey("item",it.id)),ids=new Set(L.map(r=>r.id));
+  for(const f of it.files||[])if(f&&f.audio&&!ids.has(f.audio)){const r=audioById(f.audio);if(r){L.push(r);ids.add(r.id)}}return L}
+const audioOfP=p=>p&&VO?VO.audioOf(S.audio,VO.linkKey("person",p.id)):[];
+/* where a recording's words went, and the items that carry it */
+function vnLinks(r){const out=[];for(const k of r.on||[]){const i=k.indexOf(":"),kind=k.slice(0,i),id=k.slice(i+1);
+    if(kind==="item"){const it=itemById(id);if(it)out.push({k:"item",x:it})}else if(kind==="person"){const p=S.people.find(x=>x.id===id);if(p)out.push({k:"person",x:p})}}
+  for(const it of S.items||[])if(!it.archivedAt&&(it.files||[]).some(f=>f&&f.audio===r.id)&&!out.some(o=>o.x===it))out.push({k:"item",x:it});
+  return out}
+const vnSens=r=>vnLinks(r).some(l=>l.k==="item"&&l.x.sensitive);
+const vFile=r=>({id:"f-"+r.id,name:"Voice note "+VO.fmtDur(VO.totalSecs(r)),audio:r.id,where:"app",aid:((r.pieces||[])[0]||{}).aid||""});
+async function audioSave(r){r.updated=Date.now();upsertLocal("audio",r);await save("audio",r)}
+/* one queue per recording: read it again, change it, save it */
+const VMQ=new Map();
+function vMut(id,fn){const next=(VMQ.get(id)||Promise.resolve()).then(async()=>{const r=audioById(id);if(!r)return null;const out=await fn(r);if(out!==false)await audioSave(r);return r}).catch(e=>{console.warn("voice",e);return null});VMQ.set(id,next);return next}
+/* which boxes take a voice note: long ones (not a title, the transcript paste, the Revise box or the Capture box, which has its own button) */
+const voiceCan=()=>!!(VO&&VO.canRecord()&&S.assets&&S.assets.uploadAudio);
+function voiceOk(el){return !!(el&&el.tagName==="TEXTAREA"&&!el.readOnly&&!el.disabled&&!el.matches(".xtitle,.doc-t,.capfix,#trta,#cap_t,#ask_in,#aiq-menu textarea")&&voiceCan())}
+function voiceHost(el){const x=el.closest("[data-xid]");if(x&&itemById(x.dataset.xid))return{k:"item",id:x.dataset.xid,f:el.dataset.f||"detail"};
+  const p=el.closest("[data-pid]");if(p&&el.dataset.f&&S.people.some(q=>q.id===p.dataset.pid))return{k:"person",id:p.dataset.pid,f:el.dataset.f};
+  if(el.id==="cap_t"&&S.capDraft)return{k:"draft",id:S.capDraft.id};return null}
+const vLoc=el=>{const x=el.closest("[data-xid]"),p=el.closest("[data-pid]");return{id:el.id||"",xid:x?x.dataset.xid:"",pid:p?p.dataset.pid:"",f:el.dataset.f||""}};
+function vRefind(l){if(!l)return null;if(l.id)return g(l.id);if(l.xid&&l.f)return document.querySelector(`[data-xid="${CSS.escape(l.xid)}"] textarea[data-f="${CSS.escape(l.f)}"]`);
+  if(l.pid&&l.f)return document.querySelector(`[data-pid="${CSS.escape(l.pid)}"] textarea[data-f="${CSS.escape(l.f)}"]`);return null}
+function vSet(el,v){el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));if(typeof growTa==="function"&&el.closest(".nedit"))growTa(el)}
+const vWords=()=>VO.speechWords((S.gloss||[]).filter(e=>!e.gone).map(e=>e.term),S.people.filter(p=>!p.ignored&&p.kind!=="group").slice(0,40).map(p=>dispName(p)));
+
+/* ---- recording ---- */
+const VR={r:null,rec:null,box:null,ui:null,word:"",undo:null,q:Promise.resolve()};
+const voiceBusyFor=key=>!!(VR.rec&&VR.rec.host&&VO.linkKey(VR.rec.host.k,VR.rec.host.id)===key);
+function vrPill(){let p=g("vrec");if(!p){p=document.createElement("div");p.id="vrec";p.setAttribute("role","status");p.setAttribute("aria-live","polite");document.body.appendChild(p);
+    p.addEventListener("click",e=>{const b=e.target.closest("button[data-v]");if(!b)return;e.stopPropagation();const v=b.dataset.v;if(v==="stop")voiceStop();else if(v==="cancel")voiceCancel();else if(v==="go")voiceGoOn()})}
+  return p}
+function vrPaint(){const p=vrPill(),st=VR.r?VR.r.state:"idle";
+  if(!VR.rec){p.classList.remove("on");document.body.classList.remove("vrec-on");return}
+  const t=VR.r?`<span class="vr-t">${VO.fmtDur(VR.r.elapsed())}</span>`:"",x=`<button type="button" class="tbi vr-x" data-v="cancel" title="Discard this recording" aria-label="Discard this recording">${ic("close")}</button>`;
+  let h;
+  if(st==="rec"||st==="starting")h=`<i class="vr-dot" aria-hidden="true"></i>${t}<span class="vr-s">${st==="starting"?"Starting…":"Recording"}</span>${x}<button type="button" class="pri vr-b" data-v="stop">Stop</button>`;
+  else if(st==="locked"||st==="paused")h=`<i class="vr-dot off" aria-hidden="true"></i>${t}<span class="vr-s">Paused${st==="locked"?" while locked":""}</span>${x}<button type="button" class="vr-b" data-v="stop">Stop</button><button type="button" class="pri vr-b" data-v="go">Continue</button>`;
+  else h=`<i class="vr-spin" aria-hidden="true"></i><span class="vr-s">${esc(VR.word||"Saving")}…</span>`;
+  p.innerHTML=h;p.classList.add("on");document.body.classList.add("vrec-on")}
+async function voiceStart(el,o){o=o||{};
+  if(VR.rec){toast(VR.r?"A voice note is already recording.":"The last voice note is still being transcribed. One moment.");return}
+  if(!VO||!VO.canRecord()){toast("This browser can't record audio.");return}
+  if(!S.assets||!S.assets.uploadAudio){toast("Voice notes need you to be signed in.");return}
+  const host=o.host||(el?voiceHost(el):null);
+  const pos=el&&document.activeElement===el&&typeof el.selectionStart==="number"?el.selectionStart:null;
+  const rec={id:uid("au"),title:"",at:localIso(),created:Date.now(),src:"app",status:"rec",pieces:[],on:host&&host.k!=="draft"?[VO.linkKey(host.k,host.id)]:[],host:host?{...host,pos}:null,workBy:VDEV,workAt:Date.now()};
+  VR.rec=rec;VR.box=el?{el,loc:vLoc(el),pos}:null;VR.ui=o.ui||null;VR.word="";VR.undo=null;VR.q=Promise.resolve();
+  if(el)el.blur();
+  VR.r=VO.makeRecorder({onPiece:p=>{VR.q=VR.q.then(()=>voiceStore(rec.id,p)).catch(()=>{})},
+    onState:(s,why)=>{if(why==="denied")toast("Microphone access was declined. Allow it for this site to record.",7000);else if(why==="nomic")toast("No microphone was found.");else if(why==="resume")toast("Tap Continue to carry on recording.",6000);vrPaint()},
+    onTick:()=>vrPaint()});
+  vrPaint();
+  try{await VR.r.start(rec.id)}catch(e){VR.rec=null;VR.r=null;vrPaint();return}
+  upsertLocal("audio",rec);await audioSave(rec);vrPaint()}
+/* a finished piece: stored in the account, forgotten on the device, and sent to be transcribed while recording goes on. When it can't be
+   stored (no connection) it stays on the device and goes with voiceResume. */
+async function voiceStore(id,p){let aid;
+  try{aid=(await S.assets.uploadAudio(p.blob,VO.extOf(p.mime))).id}catch(e){vMut(id,x=>{x.err="offline"});return false}
+  await vMut(id,x=>{x.pieces=[...(x.pieces||[]).filter(y=>y.n!==p.n),{aid,n:p.n,mime:String(p.mime||"").split(";")[0],bytes:p.blob.size,secs:p.secs}].sort((a,b)=>(a.n||0)-(b.n||0));if(x.err==="offline")delete x.err});
+  try{await VO.dropLocal(p.key)}catch(_){}
+  voiceWords(id);return true}
+async function voiceStop(){if(!VR.r||!VR.rec)return;const id=VR.rec.id;VR.word="Saving";
+  const r=VR.r;VR.r=null;vrPaint();await r.stop();await VR.q;
+  await vMut(id,x=>{if(x.status==="rec")x.status="tr";x.workBy=VDEV;x.workAt=Date.now()});
+  voiceWork(id)}
+function voiceGoOn(){if(VR.r)VR.r.resume().catch(()=>toast("Couldn't get the microphone back. Tap Stop to keep what's recorded.",7000))}
+async function voiceCancel(){if(!VR.rec)return;if(!await ask("Discard this recording? Its audio is deleted.","Discard"))return;
+  const id=VR.rec.id;if(VR.r){await VR.r.cancel();VR.r=null}await VR.q;
+  const r=audioById(id);if(r){for(const p of r.pieces||[])try{await S.assets.delete(p.aid)}catch(_){}S.audio=S.audio.filter(x=>x.id!==id);await del("audio",id)}
+  VR.rec=null;VR.box=null;VR.ui=null;vrPaint();toast("Recording discarded.")}
+window.voiceToggle=el=>{if(VR.r&&VR.r.state!=="idle")voiceStop();else voiceStart(el)};
+
+/* ---- words: each piece transcribed on the server, then the whole cleaned up once ---- */
+const VWP=new Map();
+function voiceWords(id){if(VWP.has(id))return VWP.get(id);
+  const run=(async()=>{for(;;){const r=audioById(id);if(!r)return;const ps=r.pieces||[],i=ps.findIndex(p=>p.aid&&typeof p.text!=="string");if(i<0)return;const p=ps[i];
+      const res=await vTranscribe(id,p,i>0?String(ps[i-1].text||""):"");
+      if(!res.ok){if(res.reason==="too_big"&&!(p.parts&&p.parts.length)&&await voiceSplit(id,p.aid))continue;
+        await vMut(id,x=>{x.err=res.reason;if(!VO.retryable(res.reason))x.status="err"});
+        if(!["offline","busy","working"].includes(res.reason)&&!(VR.rec&&VR.rec.id===id&&VR.r))toast(VO.whyWords(res.reason),9000);return}
+      await vMut(id,x=>{const q=(x.pieces||[]).find(y=>y.aid===p.aid);if(q)q.text=res.text;if(x.err&&x.err!=="split")delete x.err})}})().finally(()=>VWP.delete(id));
+  VWP.set(id,run);return run}
+async function vTranscribe(id,p,before){const T=window.tabulaTranscribe;if(!T)return{ok:false,reason:"upstream"};
+  if(!(p.parts&&p.parts.length))return T(p.aid,{secs:p.secs,words:vWords(),before});
+  /* a long memo cut into parts (voiceSplit): each part's words are kept as they come */
+  let prev=before;for(const part of p.parts){if(typeof part.text!=="string"){const r=await T(part.aid,{secs:part.secs,words:vWords(),before:prev});if(!r.ok)return r;
+      await vMut(id,x=>{const q=(x.pieces||[]).find(y=>y.aid===p.aid),pt=q&&(q.parts||[]).find(y=>y.aid===part.aid);if(pt)pt.text=r.text});part.text=r.text}prev=part.text}
+  return{ok:true,text:p.parts.map(x=>String(x.text||"").trim()).filter(Boolean).join(" ")}}
+/* over the speech service's 25 MB (an hour-long memo): decoded here at 16 kHz and cut into ten-minute WAV parts to transcribe. The
+   memo itself stays as it is, for playing and downloading. */
+async function voiceSplit(id,aid){try{toast("A long memo: cutting it into parts to transcribe…",8000);
+    const AC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!AC||!S.assets.read)throw new Error("no decoder");
+    const buf=await(await S.assets.read(aid)).arrayBuffer(),ab=await new AC(1,16000,16000).decodeAudioData(buf),data=ab.getChannelData(0),rate=ab.sampleRate,parts=[];
+    for(const[s,e]of VO.cuts(ab.duration,600)){const up=await S.assets.uploadAudio(new Blob([VO.wav(data.subarray(Math.floor(s*rate),Math.floor(e*rate)),rate)],{type:"audio/wav"}),"wav");parts.push({aid:up.id,secs:Math.round(e-s)})}
+    await vMut(id,x=>{const q=(x.pieces||[]).find(y=>y.aid===aid);if(q){q.parts=parts;if(!q.secs)q.secs=Math.round(ab.duration)}});return true}
+  catch(e){await vMut(id,x=>{x.err="split";x.status="err"});toast("This memo is too long to transcribe on this device. Open Second Thoughts on a computer and it will try again.",9000);return false}}
+/* the automatic clean-up: the ✨ menu's Light edit and its structure pass in one reading, part by part for a long one; without the AI
+   the transcript stands in (cleanBy "none") */
+async function voiceClean(text,o){o=o||{};const t=String(text||"").trim();if(!t)return{text:"",title:"",by:"none"};if(!S.sample)return{text:t,title:"",by:"none"};
+  const me=S.people.find(p=>p.isSelf),ppl=S.people.filter(p=>!p.ignored&&!p.isSelf&&p.kind!=="group").slice(0,200).map(p=>dispName(p)),parts=VO.chunks(t,1500),out=[];let title="";
+  try{for(let i=0;i<parts.length;i++){const e=VO.parseClean(await S.sample.json(VO.cleanPrompt({text:parts[i],owner:me?dispName(me):"",people:ppl,gloss:GL.promptText(S.gloss||[]),title:!!o.title&&i===0}),{modelTier:"default",cache:false}));
+      if(!e)throw new Error("empty");out.push(e.text);if(i===0)title=e.title}
+    return{text:out.join("\n\n"),title,by:"ai"}}catch(e){return{text:t,title:"",by:"none"}}}
+/* stopped (or found unfinished when the app opens): words, transcript, clean-up, then the text goes where the recording was made */
+const VWK=new Set();
+async function voiceWork(id){if(VWK.has(id))return;const r0=audioById(id);if(!r0||!VO.mayWork(r0,VDEV,Date.now()))return;VWK.add(id);
+  const live=()=>VR.rec&&VR.rec.id===id&&!VR.r,say=w=>{if(live()){VR.word=w;vrPaint()}};let where="";
+  try{await vMut(id,x=>{x.workBy=VDEV;x.workAt=Date.now()});
+    say("Transcribing");await voiceWords(id);await voiceWords(id);
+    let r=audioById(id);if(!r)return;const words=VO.joinWords(r);
+    if(words===null){if(live()){VR.rec=null;vrPaint();toast(VO.whyWords(r.err),9000)}return}
+    if(typeof r.transcript!=="string")await vMut(id,x=>{if(typeof x.transcript!=="string")x.transcript=words});
+    r=audioById(id);
+    if(typeof r.clean!=="string"){say("Cleaning up");const c=await voiceClean(r.transcript,{title:!r.title});
+      await vMut(id,x=>{x.clean=c.text;x.cleanBy=c.by;x.cleanAt=Date.now();x.cleanN=(x.cleanN||0)+1;if(!x.title&&c.title)x.title=c.title})}
+    r=audioById(id);
+    if(!r.placed){say("Adding the text");where=await voicePlace(r);await vMut(id,x=>{x.placed=where;x.status="done";delete x.err;delete x.workBy;delete x.workAt})}
+  }finally{VWK.delete(id);
+    if(live()){const u=VR.undo;VR.rec=null;VR.box=null;VR.ui=null;VR.undo=null;vrPaint();
+      if(where==="none")toast("Nothing was heard in that recording. The audio is kept.",6000);
+      else if(where==="box"&&u)toastUndo("Voice note added",()=>{if(document.contains(u.el))vSet(u.el,u.before)});
+      else if(where)toast("Voice note added.")}}}
+async function voicePlace(r){const text=String(r.clean||"").trim(),h=r.host||null;
+  /* 1. the box it was recorded in, still on the page (or drawn again) */
+  const lb=VR.rec&&VR.rec.id===r.id?VR.box:null,el=lb?(document.contains(lb.el)?lb.el:vRefind(lb.loc)):null;
+  if(el){if(VR.ui&&VR.ui.addFile)VR.ui.addFile(vFile(r));if(!text)return"none";const before=el.value;vSet(el,VO.insertAt(before,text,lb.pos));VR.undo={el,before};return"box"}
+  /* 2. the record it belongs to */
+  if(h&&h.k==="item"){const it=itemById(h.id);if(it){if(!text)return"none";it[h.f||"detail"]=VO.insertAt(it[h.f||"detail"]||"",text,null);await saveItem(it);return"item"}}
+  if(h&&h.k==="person"){const p=S.people.find(x=>x.id===h.id);if(p&&h.f){if(!text)return"none";p[h.f]=VO.insertAt(p[h.f]||"",text,null);upsertLocal("people",p);await save("people",p);return"person"}}
+  if(h&&h.k==="draft"){const d=draftsAll().find(x=>x.id===h.id);if(d){d.files=[...(d.files||[]).filter(f=>f.audio!==r.id),vFile(r)];if(text)d.text=VO.insertAt(d.text||"",text,null);await draftSave(d);return text?"draft":"none"}}
+  /* 3. nowhere to go (a Voice Memo, or what it was recorded in is gone): a note of its own, processed like anything new */
+  if(!text)return"none";
+  const day=String(r.at||"").slice(0,10)||today();
+  const it={id:uid("i"),kind:"note",text:(r.title||TT.localTitle(text)||"Voice note").slice(0,60),titleAuto:true,detail:text,date:day,sphere:DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),history:[],src:{name:r.src==="Voice Memos"?"Voice Memos":"Voice note"}};
+  await saveItem(it);await vMut(r.id,x=>{VO.attach(x,VO.linkKey("item",it.id))});
+  try{await autoTag(it)}catch(_){}autoProcess(it).catch(()=>{});
+  if(r.src==="Voice Memos")toast("A voice memo became a note: “"+it.text.slice(0,40)+"”.",6000);
+  return"note"}
+/* when the app opens or the connection comes back: send pieces kept on this device, and finish any recording left half done */
+let VRES=0;
+async function voiceResume(){if(!VO||!S.assets||!S.assets.uploadAudio||Date.now()-VRES<20000)return;VRES=Date.now();
+  let left=[];try{left=await VO.leftovers()}catch(_){}
+  for(const p of left){if(VR.rec&&VR.rec.id===p.rec&&VR.r)continue;
+    if(!audioById(p.rec)){const r={id:p.rec,title:"",at:localIso(),created:Date.now(),src:"app",status:"tr",pieces:[],on:[]};upsertLocal("audio",r);await audioSave(r)}
+    await voiceStore(p.rec,p)}
+  for(const r of(S.audio||[]).slice()){if(VR.rec&&VR.rec.id===r.id)continue;const st=r.status;
+    if(st==="tr"||st==="new"||(st==="rec"&&Date.now()-(r.updated||0)>10*60*1000)||(st==="err"&&VO.retryable(r.err)&&r.err!=="split"))voiceWork(r.id)}
+  /* recordings kept before the speech key was added: once per app open, ask whether it is there now and finish them */
+  const nk=(S.audio||[]).filter(r=>r.status==="err"&&r.err==="no_key");
+  if(nk.length&&!VNK&&window.tabulaTranscribeKey){VNK=true;if(await window.tabulaTranscribeKey())for(const r of nk){await vMut(r.id,x=>{if(x.status==="err")x.status="tr";delete x.err});voiceWork(r.id)}}}
+let VNK=false;
+window.addEventListener("online",()=>setTimeout(()=>{VRES=0;voiceResume()},2000));
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.ready)setTimeout(voiceResume,1500)});
+
+/* ---- showing them: one block per recording (player, download, the transcript, the cleaned-up text, Regenerate) ---- */
+const VN_CTX={people:[],events:[],related:[],colls:[]};
+function vnSec(it,o){if(o&&o.insp)return"";const L=audioOfIt(it);return L.length?`<div class="xs xvn"><div class="xt xth"><span>Voice notes</span></div><div class="xg">${vnBlock(L,{it})}</div></div>`:""}
+function vnBlock(L,o){o=o||{};if(!VO||!L||!L.length)return"";return`<div class="vnotes">${L.map(r=>vnOne(r,o)).join("")}</div>`}
+function vnOne(r,o){o=o||{};const id=esc(r.id),sg=VO.stage(r),secs=VO.totalSecs(r),ps=(r.pieces||[]).filter(p=>p.aid),op=(S.vnOpen||{})[r.id]||{};
+  const sens=(o.it&&o.it.sensitive&&sxHidden(o.it))||(!o.it&&vnSens(r));
+  const words=typeof r.transcript==="string"?r.transcript.split(/\s+/).filter(Boolean).length:0;
+  const meta=[r.at?shortDate(String(r.at).slice(0,10)):"",secs?VO.fmtDur(secs):"",sg.key==="done"?"":sg.word+(sg.key==="err"?"":"…"),r.src==="Voice Memos"?"From Voice Memos":""].filter(Boolean).join(" · ");
+  const menu=`<span class="mwrap"><button type="button" class="tbi" data-act="imenu" aria-haspopup="menu" title="More" aria-label="More for this voice note">${ic("more")}</button><div class="menu imenu" role="menu"><button type="button" role="menuitem" data-act="vnren" data-vid="${id}">Rename…</button>${typeof r.transcript==="string"?`<button type="button" role="menuitem" data-act="vnregen" data-vid="${id}">Regenerate Cleaned-Up Text</button><button type="button" role="menuitem" data-act="vncopy" data-vid="${id}">Copy Transcript</button>`:""}${sg.key==="err"||sg.key==="tr"?`<button type="button" role="menuitem" data-act="vnretry" data-vid="${id}">Try Transcribing Again</button>`:""}<button type="button" role="menuitem" class="warn" data-act="vndel" data-vid="${id}">Delete Voice Note…</button></div></span>`;
+  const links=o.where?vnLinks(r):[];
+  return`<div class="vn" data-vid="${id}">
+   <div class="vn-h">${ic("wave")}<span class="vn-tt">${esc(r.title||"Voice note")}</span><span class="mute dsm vn-m">${esc(meta)}</span><span class="sp"></span>${ps.length?`<button type="button" class="lnk" data-act="vndl" data-vid="${id}">Download</button>`:""}${menu}</div>
+   ${ps.length?`<audio class="vn-a" controls preload="none" data-vid="${id}" data-i="0"></audio>${ps.length>1?`<div class="mute dsm">${ps.length} parts, played one after another</div>`:""}`:""}
+   ${r.err&&sg.key!=="done"?`<p class="mute dsm">${esc(VO.whyWords(r.err))}</p>`:""}
+   ${links.length?`<div class="vn-on"><span class="mute dsm">In</span>${links.map(l=>l.k==="item"?`<span class="ch" data-go="${l.x.kind==="event"?"event":"obj"}:${esc(l.x.id)}" role="link" tabindex="0">${esc(safeTitle(l.x).slice(0,50))}</span>`:`<span class="ch" data-go="person:${esc(l.x.id)}" role="link" tabindex="0">${esc(pname(l.x.id))}</span>`).join("")}</div>`:""}
+   ${sens?(typeof r.transcript==="string"?`<p class="mute dsm">${ic("lock")} The transcript is hidden with the item's sensitive text.</p>`:""):`${typeof r.transcript==="string"?`<details class="vn-d" data-vd="tr" ${op.tr?"open":""}><summary>Transcript <span class="mute dsm">${words.toLocaleString()} word${words===1?"":"s"}, as heard</span></summary><div class="vn-tx">${esc(r.transcript)||'<span class="mute">Nothing was heard.</span>'}</div></details>`:""}
+   ${typeof r.clean==="string"?`<details class="vn-d" data-vd="cl" ${op.cl?"open":""}><summary>Cleaned-up text <span class="mute dsm">${r.cleanBy==="none"?"not cleaned up yet":"Light edit and structure"}</span></summary><div class="vn-tx mkd">${r.clean?mdRender(o.it||VN_CTX,r.clean):'<span class="mute">Nothing was heard.</span>'}</div><div class="row"><button type="button" class="lnk" data-act="vnregen" data-vid="${id}">Regenerate</button><span class="mute dsm">The transcript never changes; only this is made again.</span></div></details>`:""}`}
+  </div>`}
+document.addEventListener("toggle",e=>{const d=e.target;if(!d||!d.classList||!d.classList.contains("vn-d"))return;const v=d.closest(".vn");if(!v)return;S.vnOpen=S.vnOpen||{};const o=S.vnOpen[v.dataset.vid]=S.vnOpen[v.dataset.vid]||{};o[d.dataset.vd]=d.open},true);
+/* players get their (signed, week-long) address when drawn, and play the parts one after another */
+async function vnFill(a){const r=audioById(a.dataset.vid);if(!r||!S.assets||!S.assets.url)return;const ps=(r.pieces||[]).filter(p=>p.aid),p=ps[+a.dataset.i||0];if(!p)return;
+  const u=await S.assets.url(p.aid);if(u){a.dataset.src=p.aid;a.src=u}}
+new MutationObserver(()=>{document.querySelectorAll("audio.vn-a:not([data-src])").forEach(a=>{a.dataset.src="…";vnFill(a)})}).observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener("ended",e=>{const a=e.target;if(!a||!a.classList||!a.classList.contains("vn-a"))return;const r=audioById(a.dataset.vid),n=r?(r.pieces||[]).filter(p=>p.aid).length:0,i=(+a.dataset.i||0)+1;
+  if(i<n){a.dataset.i=String(i);vnFill(a).then(()=>a.play().catch(()=>{}))}else if(n>1){a.dataset.i="0";vnFill(a)}},true);
+async function vnDownload(r){const ps=(r.pieces||[]).filter(p=>p.aid);if(!ps.length)return;if(ps.length>1)toast("Downloading "+ps.length+" parts…",4000);
+  for(let i=0;i<ps.length;i++){const p=ps[i],name=VO.fileName(r,i,VO.extOf(p.mime||p.aid.split(".").pop()));
+    try{const u=await S.assets.url(p.aid,name);if(!u)continue;const a=document.createElement("a");a.href=u;a.download=name;a.rel="noopener";document.body.appendChild(a);a.click();a.remove()}catch(_){toast("Couldn't download that.")}
+    if(i<ps.length-1)await new Promise(res=>setTimeout(res,700))}}
+/* Regenerate: a new clean-up from the transcript; where the old one still stands word for word it is swapped in (with Undo), and text
+   the owner has changed since is left alone */
+async function vnRegen(id){const r=audioById(id);if(!r||typeof r.transcript!=="string")return;if(!S.sample){toast("AI isn't available here.");return}
+  toast("Cleaning it up again…",30000);const old=r.clean||"",c=await voiceClean(r.transcript,{});
+  if(c.by!=="ai"){toast("The clean-up didn't work. Try again in a moment.");return}
+  await vMut(id,x=>{x.clean=c.text;x.cleanBy="ai";x.cleanAt=Date.now();x.cleanN=(x.cleanN||0)+1});
+  const undo=[];
+  for(const l of vnLinks(r)){if(l.k==="item"){const it=l.x,n=VO.swapClean(it.detail||"",old,c.text);if(n!==null){undo.push(["i",it,it.detail]);it.detail=n;await saveItem(it,{noRender:true})}}
+    else if(l.k==="person"&&r.host&&r.host.f){const p=l.x,f=r.host.f,n=VO.swapClean(p[f]||"",old,c.text);if(n!==null){undo.push(["p",p,p[f],f]);p[f]=n;upsertLocal("people",p);await save("people",p)}}}
+  render();
+  if(undo.length)toastUndo("Cleaned up again, and the text is updated.",async()=>{for(const[k,x,v,f]of undo){if(k==="i"){x.detail=v;await saveItem(x,{noRender:true})}else{x[f]=v;await save("people",x)}}await vMut(id,x=>{x.clean=old});render()});
+  else toast("Cleaned up again. The new version is on the voice note; your text was changed since, so it was left as it is.",8000)}
+async function vnDelete(id){const r=audioById(id);if(!r)return;if(!await ask("Delete this voice note? Its audio and transcript are deleted; the text it added stays.","Delete"))return;
+  for(const p of r.pieces||[]){try{await S.assets.delete(p.aid)}catch(_){}for(const q of p.parts||[])try{await S.assets.delete(q.aid)}catch(_){}}
+  S.audio=S.audio.filter(x=>x.id!==id);await del("audio",id);render();toast("Voice note deleted.")}
+/* the Audio page: every recording, newest first, with what it is in (docs/DESIGN.md › Voice notes) */
+function pageAudio(){const F=S.auf=S.auf||{q:"",show:"",sort:"new"},q=String(F.q||"").toLowerCase();
+  const txt=r=>[r.title,r.src,r.name,vnSens(r)?"":r.transcript,...vnLinks(r).map(l=>l.k==="item"?safeTitle(l.x):pname(l.x.id))].join(" ").toLowerCase();
+  let L=(S.audio||[]).filter(r=>(!q||txt(r).includes(q))&&(F.show===""||(F.show==="att"&&vnLinks(r).length)||(F.show==="un"&&!vnLinks(r).length)||(F.show==="err"&&(r.status==="err"||VO.stage(r).key!=="done"))));
+  const so={new:(a,b)=>(b.created||0)-(a.created||0),old:(a,b)=>(a.created||0)-(b.created||0),long:(a,b)=>VO.totalSecs(b)-VO.totalSecs(a)};L.sort(so[F.sort]||so.new);
+  const sel=(k,opts)=>`<select data-act="auf" data-k="${k}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(F[k])===String(v)?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
+  const none=(S.audio||[]).length?`<p class="mute">No voice notes match.</p>`:`<div class="panel"><p>No voice notes yet.</p><p class="mute dsm">Click into any long text box (a note, a Day note, an event's description) and press the ${ic("wave")} button beside it, or the same button in New capture. Talk as long as you like; Stop puts the words where you were, tidied up, and keeps the recording here. On an iPhone you can also send recordings from Voice Memos with a Shortcut (docs: guide-iphone-shortcut).</p></div>`;
+  return`<div class="ctlp"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="auf" data-k="q" placeholder="Search titles, transcripts, what they're in…" value="${esc(F.q)}" style="width:300px">${sel("show",[["","Show: all"],["att","In an item"],["un","Not in anything"],["err","Not finished"]])}</div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><span class="mute">Sort</span>${sel("sort",[["new","Newest"],["old","Oldest"],["long","Longest"]])}<span class="sp"></span><span class="mute">${L.length} of ${(S.audio||[]).length}</span></div></div></div>${L.length?vnBlock(L,{where:true}):none}`}
+
 function wireDict(){
   if(!S.dict||S.dictWired)return;S.dictWired=true;
   S.dict.onPartial(({text})=>{const l=g("cap_l");if(l&&S.capUi)l.textContent=text||""});
@@ -10363,7 +10603,7 @@ function openNew(kind,day,draftId){
   <div class="cap-meta"><span class="cap-hint" id="cap_h"></span><span class="sp"></span><span class="cap-hint" id="cap_n"></span></div>
   <div class="cap-files" id="cap_f"></div>
   <div class="cap-tool">
-   <div class="cap-tl">${S.dict?`<button type="button" id="cap_m" class="tbi cap-mic" title="Dictate" aria-label="Dictate">${ic("mic")}</button>`:""}${attachMode()!=="link"?`<button type="button" id="cap_att" class="tbi" title="Attach a file" aria-label="Attach a file">${ic("clip")}</button><input type="file" id="cap_fi" multiple hidden>`:""}<button type="button" id="cap_lk" class="tbi" title="Add a link" aria-label="Add a link">${ic("chain")}</button>
+   <div class="cap-tl">${S.dict?`<button type="button" id="cap_m" class="tbi cap-mic" title="Dictate" aria-label="Dictate">${ic("mic")}</button>`:""}${voiceCan()?`<button type="button" id="cap_vn" class="tbi" title="Record a voice note: the audio is kept and the words are added here, tidied up" aria-label="Record a voice note">${ic("wave")}</button>`:""}${attachMode()!=="link"?`<button type="button" id="cap_att" class="tbi" title="Attach a file" aria-label="Attach a file">${ic("clip")}</button><input type="file" id="cap_fi" multiple hidden>`:""}<button type="button" id="cap_lk" class="tbi" title="Add a link" aria-label="Add a link">${ic("chain")}</button>
     <span class="cap-opt"><span>Day</span><input type="date" id="n_d" aria-label="Day" value="${esc(D.day||d0)}"></span>
     <span class="mwrap"><button type="button" class="tbi" data-act="imenu" aria-haspopup="menu" title="Capture options" aria-label="Capture options">${ic("more")}</button><div class="menu imenu cap-menu" role="menu"><button type="button" id="cap_fmt" role="menuitemcheckbox" aria-checked="${capFmtOn()}">${ic("check","mic")}<span>Format and Light Edit</span></button><button type="button" id="cap_ent" role="menuitemcheckbox" aria-checked="${capEnterOn()}" title="Off: Enter adds a new line, and ⌘↩ or Ctrl+↩ saves. On: Enter saves, and Shift+Enter adds a new line.">${ic("check","mic")}<span>Enter to Submit</span></button></div></span></div>
    <div class="cap-go"><button type="button" id="cap_raw" class="lnk" title="Save the text exactly as a note, without processing it">Save Only</button><button class="pri" id="cap_ok">Add</button></div>
@@ -10403,7 +10643,8 @@ function openNew(kind,day,draftId){
   ta.addEventListener("input",()=>{refresh();autosave()});
   g("n_d").onchange=()=>{autosave();refresh()};
   g("cap_p").onclick=e=>{const b=e.target.closest("button[data-p]");if(!b)return;pill=b.dataset.p;[...g("cap_p").children].forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-checked",String(x===b))});refresh();autosave();ta.focus()};
-  const submit=async raw=>{if(ui.rec&&S.dict)S.dict.stop();sync();if(!D.text.trim())return;clearTimeout(tl);clearTimeout(tr);
+  const submit=async raw=>{if(voiceBusyFor("draft:"+D.id)){toast("The voice note is still being worked on. Its words go into the text in a moment.",5000);return}
+    if(ui.rec&&S.dict)S.dict.stop();sync();if(!D.text.trim())return;clearTimeout(tl);clearTimeout(tr);
     D.raw=raw;S.capDraft=null;closeModal();
     if(navigator.onLine===false){D.status="waiting";await draftSave(D);toast("No connection. It's kept in Drafts and will be processed when you're back online.",6000);return}
     draftPutLocal({...D,updated:Date.now()});
@@ -10417,6 +10658,10 @@ function openNew(kind,day,draftId){
   ta.addEventListener("keydown",e=>{if(e.key!=="Enter"||e.isComposing)return;if(e.metaKey||e.ctrlKey||(capEnterOn()&&!e.shiftKey)){e.preventDefault();submit(false)}});
   const mic=g("cap_m");
   if(mic)mic.onclick=()=>{if(ui.rec){S.dict.stop();return}ta.focus();S.dict.start().catch(err=>{const c=err&&err.code;if(c==="not_granted")toast("Microphone access was declined.");else if(c!=="dismissed")toast("Couldn't start dictation.")})};
+  /* a voice note from here: the words land in this box (or in the draft, if the sheet was closed), the recording rides along as an
+     attachment, so the items this capture becomes carry it */
+  ui.addFile=f=>{ui.files=ui.files.filter(x=>x.id!==f.id).concat([f]);paintFiles();autosave()};
+  const vn=g("cap_vn");if(vn)vn.onclick=()=>{if(VR.r){voiceStop();return}if(ui.rec&&S.dict)S.dict.stop();sync();if(D.text.trim())draftSave(D);voiceStart(ta,{host:{k:"draft",id:D.id},ui})};
   ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);
 }
 async function captureJournal(text,o){

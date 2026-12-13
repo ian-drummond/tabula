@@ -1055,6 +1055,18 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   changes (struck words grey, new words on the accent tint), Undo and Done, and one question per unsure spot with its guess already in
   the text and quick answers as small bordered buttons (the chosen one on the accent tint), As I wrote it, and Other… to type.
 
+## Voice notes
+- The record button is the wave icon (`ic("wave")`), a quiet round button just left of ✨ on any long text box (`.aiq-v`); in the
+  capture sheet it sits in the toolbar beside dictate. Never a red button in the box.
+- While recording, one glass pill at the bottom centre (`#vrec`, above the tab bar on a phone): a small red pulsing dot, the
+  time, the state ("Recording", "Paused while locked"), × to discard, and Stop (plus Continue when paused). Working on the words:
+  a spinner and a plain step. The toast rises above it.
+- The words land in the box with an Undo toast; nothing asks first.
+- A recording on an item is a bordered block (`.vn`) after the item's text: wave, title, date and length in grey, Download as a
+  text link and a … menu (Rename…, Regenerate Cleaned-Up Text, Copy Transcript, Try Transcribing Again on a failure, Delete Voice Note…); the native audio player; "In" with its links; two folded rows,
+  **Transcript** ("as heard", never editable) and **Cleaned-up text** (Light edit and structure, Regenerate). Rows with audio
+  show the wave in the source column. Library › Audio lists the same blocks, filter and sort in the `.ctlp` panel.
+
 ## Places and maps
 - A place's colour is the brown kind tile (`.k-place`); the kind's emoji sits in the tile. Map tiles are greyscale (`.pmap`), pins
   are grey with the selected one in the accent, so the map stays calm beside the page.

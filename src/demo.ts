@@ -9,6 +9,7 @@ type Doc = { id: string; exists: boolean; data: () => Data };
 type Snap = { docs: Doc[] };
 
 import { periodFrom } from "./dates";
+import { wav } from "./voice";
 
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const ymd = (d: Date) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -180,6 +181,11 @@ function seed(): Record<string, Data[]> {
         .map(([d, hm, c, kb], k): Data => ({ id: "im-imp" + k, data: "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72"><rect width="96" height="72" fill="${c}"/></svg>`),
           parent: "", src: "Shared from iPhone", name: "", desc: "", people: [], w: 96, h: 72, at: day(d) + "T20:00", created: now, place: "ask", imp: true, bytes: kb * 1000,
           ...(hm ? { taken: day(d) + "T" + hm + ":00" } : { png: true }) })))),
+    // a voice note recorded into "Weekend plans" (app.js › Voice notes): its audio, the transcript as heard and the cleaned-up text
+    audio: [{ id: "au-demo1", title: "Tide pools and the weekend", at: day(-12) + "T09:14:00", created: now - 12 * 864e5, updated: now - 12 * 864e5, src: "app", status: "done", placed: "box",
+      on: ["item:xm1"], pieces: [{ aid: "demo-tone.wav", n: 0, mime: "audio/wav", secs: 3, text: "So um Nora wants to see the tide pools again and uh we could go Saturday morning if the the tide is low enough." }],
+      transcript: "So um Nora wants to see the tide pools again and uh we could go Saturday morning if the the tide is low enough.",
+      clean: "Nora wants to see the tide pools again. We could go Saturday morning if the tide is low enough.", cleanBy: "ai", cleanAt: now - 12 * 864e5, cleanN: 1 }],
     // a restaurant kept as an organization before places existed: it becomes a place on load (src/places.ts orgsToPlaces)
     orgs: [{ id: "o1", name: "Gordon College", type: "College", created: now, place: "pl-gc" }, { id: "o2", name: "Pizza Barn", type: "Restaurant", note: "Thin crust, near the rotary.", created: now }],
     places: [
@@ -286,6 +292,14 @@ export function installDemo() {
   };
   const sample = Object.assign(async (prompt: string) => ({ text: (prompt.split("\n\n").pop() || "").trim() }),
     { json: async (prompt: string) => {
+      if (prompt.startsWith("You tidy a transcript")) { // a voice note's clean-up (src/voice.ts › cleanPrompt): fillers out, a heading, a to-do
+        const body = (prompt.split("<<<\n")[1] || "").split("\n>>>")[0];
+        const tidy = body.replace(/\b(so |um,? |uh,? )/gi, "").replace(/\b(\w+) \1\b/gi, "$1").replace(/ and also /g, ". Also ").trim();
+        const sent = tidy.split(/(?<=[.!?])\s+/).map((x) => x.charAt(0).toUpperCase() + x.slice(1));
+        const todo = sent.filter((x) => /\bneed to\b/i.test(x)).map((x) => "- [ ] " + x.replace(/^.*?need to /i, "").replace(/^\w/, (c) => c.toUpperCase()));
+        const text = (sent.length > 1 ? "## Walk with Sam\n\n" : "") + sent.filter((x) => !/\bneed to\b/i.test(x)).join(" ") + (todo.length ? "\n\n" + todo.join("\n") : "");
+        return { text, title: prompt.includes('"title"') ? "Walk with Sam and the lease" : undefined };
+      }
       if (prompt.includes("\nDESCRIPTION:\n")) { // filing a photo (src/imageTags.ts › imagePrompt): the existing tags its description names
         const body = prompt.split("\nDESCRIPTION:\n")[1] || "";
         const tags = ((prompt.split("\n").find((l) => l.startsWith("Existing tags: ")) || "").slice(15)).split(/;\s*/).map((x) => x.replace(/\s*[[(].*$/, "").trim()).filter((x) => x && x !== "(none)" && new RegExp("\\b" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b", "i").test(body));
@@ -401,7 +415,23 @@ export function installDemo() {
       throw { code: "server_not_connected", message: "demo" };
     },
   };
-  const caps: Record<string, unknown> = { db, trash, assistant, sample, assets: null, downloads: null, dictation: null, mcp };
+  /* voice notes in the demo: audio is kept in memory, and "transcription" returns made-up talk after a moment. Only the audio half of
+     assets is offered, so images still keep their small copies inline as before. */
+  const blobs = new Map<string, Blob>();
+  const tone = () => { const r = 8000, s = new Float32Array(r * 3); for (let i = 0; i < s.length; i++) s[i] = 0.2 * Math.sin((2 * Math.PI * 220 * i) / r) * Math.min(1, (s.length - i) / 800); return new Blob([wav(s, r) as BlobPart], { type: "audio/wav" }); };
+  const assets = {
+    async uploadAudio(blob: Blob, ext: string) { const id = "demo-" + Math.random().toString(36).slice(2, 10) + "." + ext; blobs.set(id, blob); return { id }; },
+    async url(id: string) { const b = blobs.get(id) || (id === "demo-tone.wav" ? tone() : null); return b ? URL.createObjectURL(b) : ""; },
+    async read(id: string) { const b = blobs.get(id); if (!b) throw new Error("missing"); return b; },
+    async delete(id: string) { blobs.delete(id); },
+  };
+  let said = 0;
+  const TALK = [
+    "So um I walked over to Cabot Street this morning with Sam and uh we talked about the lease renewal and and Sam thinks we should ask for two years.",
+    "Also I need to call Priya about the hike on Saturday and uh bring the map this time.",
+  ];
+  (window as unknown as Record<string, unknown>).tabulaTranscribe = async () => { await new Promise((r) => setTimeout(r, 700)); return { ok: true, text: TALK[said++ % TALK.length] }; };
+  const caps: Record<string, unknown> = { db, trash, assistant, sample, assets, downloads: null, dictation: null, mcp };
   const w = window as unknown as Record<string, unknown>;
   const wrapped = instrument(caps); // tap feedback and progress count the demo's saves and AI too (src/busy.ts)
   w.claude = { use: async (n: string) => wrapped[n] ?? null };
