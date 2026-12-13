@@ -274,32 +274,6 @@ export function enexDate(s: string | undefined): string {
   return isoLocal(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]));
 }
 
-const unxml = (s: string) => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
-const tagIn = (s: string, t: string) => (s.match(new RegExp("<" + t + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + t + ">", "i")) || [])[1] || "";
-
-export type EnexAudio = { title: string; at: string; name: string; mime: string; b64: string };
-/** The recordings inside an Evernote export: each audio attachment with its note's title and date. Other notes and files are left. */
-export function enexAudio(xml: string): EnexAudio[] {
-  const out: EnexAudio[] = [];
-  for (const chunk of String(xml || "").split(/<note>/i).slice(1)) {
-    const note = chunk.split(/<\/note>/i)[0];
-    const title = unxml(tagIn(note, "title")).trim();
-    const at = enexDate(tagIn(note, "created"));
-    let k = 0;
-    for (const rc of note.split(/<resource>/i).slice(1)) {
-      const res = rc.split(/<\/resource>/i)[0];
-      const mime = tagIn(res, "mime").trim().toLowerCase();
-      if (!/^audio\//.test(mime)) continue;
-      const b64 = tagIn(res, "data").replace(/\s+/g, "");
-      if (!b64) continue;
-      k++;
-      const file = unxml(tagIn(res, "file-name")).trim();
-      out.push({ title: (title || "Evernote audio") + (k > 1 ? " (" + k + ")" : ""), at, name: file || (title || "Evernote audio") + "." + extFrom("", mime), mime, b64 });
-    }
-  }
-  return out;
-}
-
 /** Base64 into bytes (Evernote keeps attachments that way). */
 export function b64Bytes(b64: string): Uint8Array {
   const bin = atob(b64);

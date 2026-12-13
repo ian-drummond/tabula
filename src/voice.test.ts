@@ -194,21 +194,6 @@ describe("importing audio", () => {
     expect(new Date(at).getTime()).toBe(Date.UTC(2023, 11, 1, 12));
     expect(V.enexDate("yesterday")).toBe("");
   });
-  it("finds the audio attachments in an Evernote export, with their note's title", () => {
-    const b64 = btoa("RIFFxxxx");
-    const xml = `<?xml version="1.0"?><en-export>
-<note><title>Call with Sam &amp; Jo</title><content><![CDATA[<en-note>hi</en-note>]]></content><created>20231201T120000Z</created>
-<resource><data encoding="base64">${b64.slice(0, 4)}
-${b64.slice(4)}</data><mime>audio/wav</mime><resource-attributes><file-name>call.wav</file-name></resource-attributes></resource>
-<resource><data encoding="base64">AAAA</data><mime>image/png</mime></resource>
-<resource><data encoding="base64">${b64}</data><mime>audio/x-m4a</mime></resource></note>
-<note><title>Just text</title><created>20231202T090000Z</created></note></en-export>`;
-    const L = V.enexAudio(xml);
-    expect(L).toHaveLength(2);
-    expect(L[0]).toMatchObject({ title: "Call with Sam & Jo", name: "call.wav", mime: "audio/wav", b64 });
-    expect(L[1]).toMatchObject({ title: "Call with Sam & Jo (2)", name: "Call with Sam & Jo.m4a" });
-    expect(new TextDecoder().decode(V.b64Bytes(L[0].b64))).toBe("RIFFxxxx");
-  });
   it("spots a file imported before", () => {
     const list = [{ id: "a", name: "Memo.m4a", pieces: [{ aid: "x", bytes: 10 }] }];
     expect(V.isDuplicate(list, "Memo.m4a", 10)).toBe(true);

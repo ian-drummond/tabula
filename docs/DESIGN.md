@@ -1068,7 +1068,8 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   show the wave in the source column. Library › Audio lists the same blocks, filter and sort in the `.ctlp` panel.
 - Bringing audio in looks like any other file: drop it anywhere (or on an item to put it there), the header's **+ Add audio** on
   the Audio page, or an item's … › Add Audio File…. Progress and the result are toasts ("Transcribing the voice note…", "Voice
-  note added to “…”"); imported recordings say "Imported" or "From Evernote" in their grey line.
+  note added to “…”"); imported recordings say "Imported" or "From Evernote" in their grey line. An Evernote export asks once with what it holds
+  ("Import 40 notes from Evernote (6 recordings, 12 pictures, 3 files)?"), then one closing message with Undo.
 
 ## Places and maps
 - A place's colour is the brown kind tile (`.k-place`); the kind's emoji sits in the tile. Map tiles are greyscale (`.pmap`), pins

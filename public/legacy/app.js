@@ -10428,14 +10428,17 @@ function vDur(blob){return new Promise(res=>{let done=false,u="";const end=v=>{i
   setTimeout(()=>end(0),6000)})}
 async function voiceImport(fs,o){o=o||{};const L=[...(fs||[])];if(!L.length)return;
   if(!VO||!S.assets||!S.assets.uploadAudio){toast("Voice notes need you to be signed in.");return}
-  const host=o.host||null,ids=[];let skip=0;
-  toast((L.length===1?"Adding the voice note":"Adding "+L.length+" voice notes")+"…",120000);
-  for(const f of L){const blob=f.blob||f,name=String(f.name||"Voice note"),bytes=blob.size||0;
+  const ids=[];let skip=0;
+  if(!o.quiet)toast((L.length===1?"Adding the voice note":"Adding "+L.length+" voice notes")+"…",120000);
+  /* each file may name its own item (an Evernote note's recordings go on that note) */
+  for(const f of L){const blob=f.blob||f,name=String(f.name||"Voice note"),bytes=blob.size||0,host=f.host||o.host||null;
     if(VO.isDuplicate(S.audio||[],name,bytes)){skip++;continue}
     let aid;try{aid=(await S.assets.uploadAudio(blob,VO.extFrom(name,blob.type))).id}catch(e){toast("Couldn't upload “"+name+"”. Check the connection and try again.",7000);continue}
     const r={id:uid("au"),title:f.title||VO.titleFromName(name),name,at:f.at||(f.lastModified?VO.isoLocal(f.lastModified):localIso()),created:Date.now(),src:o.src||"Imported",status:"tr",
       on:host&&host.k!=="draft"?[VO.linkKey(host.k,host.id)]:[],host,pieces:[{aid,n:0,mime:String(blob.type||"").split(";")[0],bytes,secs:await vDur(blob)}]};
     upsertLocal("audio",r);await audioSave(r);ids.push(r.id)}
+  if(o.quiet){for(const id of ids)await voiceWork(id);return{ok:ids.map(audioById).filter(r=>r&&r.status==="done").length,n:ids.length,skip}}
+  const host=o.host||null;
   if(!ids.length){if(skip)toast(skip===1?"That recording is already in the app (Library › Audio).":"Those recordings are already in the app (Library › Audio).",6000);return}
   paintContent();toast("Transcribing "+(ids.length===1?"the voice note":ids.length+" voice notes")+"…",120000);
   for(const id of ids)await voiceWork(id);
@@ -10446,11 +10449,43 @@ async function voiceImport(fs,o){o=o||{};const L=[...(fs||[])];if(!L.length)retu
   else if(r.placed==="none")toast("Nothing was heard in that recording. The audio is kept in Library › Audio.",6000);
   else if(it)toast("Voice note added to “"+safeTitle(it).slice(0,40)+"”.",5000);
   else toast("Voice note added as a note: “"+String(r.title||"Voice note").slice(0,40)+"”"+more+".",6000)}
-async function enexImport(files,o){const out=[];
-  for(const f of files){let txt="";try{txt=await f.text()}catch(_){toast("Couldn't read “"+f.name+"”.");continue}
-    for(const x of VO.enexAudio(txt)){try{out.push({blob:new Blob([VO.b64Bytes(x.b64)],{type:x.mime}),name:x.name,title:x.title,at:x.at})}catch(_){}}}
-  if(!out.length){toast("No recordings in that Evernote export. Only audio attachments are brought in from it.",7000);return}
-  await voiceImport(out,{...(o||{}),src:"Evernote"})}
+/* an Evernote export: every note comes in whole. Its typed text, then its recordings' cleaned-up words below it (the recordings kept
+   as voice notes on it), its pictures as its images, other files attached, its tags matched to tags here (made when missing), and
+   its own date. Notes imported before are skipped. Dropped on an item, one note goes into that item instead. A few new notes are
+   processed at once; a big import is left to the daily sweep, which reads new notes a dozen at a time. */
+async function enexImport(files,o){o=o||{};const EN=window.tabulaEnex;if(!EN)return;let notes=[];
+  for(const f of files){let txt="";try{txt=await f.text()}catch(_){toast("Couldn't read “"+f.name+"”.");continue}notes=notes.concat(EN.enexNotes(txt))}
+  if(!notes.length){toast("No notes found in that Evernote export.",6000);return}
+  const P=EN.enexPlan(notes,new Set((S.items||[]).map(i=>i.enKey).filter(Boolean))),N=P.fresh.length;
+  if(!N){toast(P.skipped===1?"That Evernote note is already here.":"All "+P.skipped+" of those Evernote notes are already here.",6000);return}
+  const into=o.host&&o.host.k==="item"&&N===1?itemById(o.host.id):null;
+  const what=[P.audio?P.audio+" recording"+(P.audio>1?"s":""):"",P.images?P.images+" picture"+(P.images>1?"s":""):"",P.files?P.files+" file"+(P.files>1?"s":""):""].filter(Boolean),wl=what.length?" ("+what.join(", ")+")":"";
+  if(N>1&&!await ask("Import "+N+" notes from Evernote"+wl+"?"+(P.skipped?" "+P.skipped+" already here are skipped.":"")+(P.audio?" Recordings are transcribed and tidied, which takes a while.":""),"Import"))return;
+  if((P.audio||P.images||P.files)&&(!S.assets||!S.assets.uploadAudio)){toast("Importing attachments needs you to be signed in.");return}
+  toast("Importing "+(N===1?"the note":N+" notes")+" from Evernote…",300000);
+  const tagId=name=>{const k=name.toLowerCase();let c=S.colls.find(x=>!x.archivedAt&&String(x.name||"").toLowerCase()===k);
+    if(!c){c={id:uid("c"),name,created:Date.now()};upsertLocal("colls",c);save("colls",c)}return c.id};
+  const made=[],audio=[];let pics=0,kept=0,unkept=0;
+  for(const n of P.fresh){const bin=r=>new File([VO.b64Bytes(r.b64)],r.name,{type:r.mime});
+    let it=into;
+    if(it){if(n.text)it.detail=VO.insertAt(it.detail||"",n.text,null)}
+    else{it={id:uid("i"),kind:"note",text:(n.title||TT.localTitle(n.text)||"Evernote note").slice(0,60),titleAuto:!n.title,detail:n.text,date:(n.created||localIso()).slice(0,10),sphere:DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:n.created?new Date(n.created).getTime():Date.now(),history:[],src:{name:"Evernote"},enKey:n.key};made.push(it)}
+    for(const t of n.tags){const id=tagId(t);if(!(it.colls||[]).includes(id))it.colls=[...(it.colls||[]),id]}
+    await saveItem(it);
+    for(const r of n.res){try{
+      if(r.mime.startsWith("audio/"))audio.push({blob:bin(r),name:r.name,title:n.title,at:n.created,host:{k:"item",id:it.id,f:"detail"}});
+      else if(r.mime.startsWith("image/")){if(await addImage(bin(r),it.id,{src:"Evernote"}))pics++}
+      else if(attachMode()==="link")unkept++;
+      else{const fr=await fileFromUpload(bin(r));if(fr){it.files=[...(it.files||[]),fr];kept++}}}catch(e){console.warn("evernote",e)}}
+    if(kept)await saveItem(it);
+    try{await autoTag(it)}catch(_){}}
+  paintContent();
+  let heard=null;if(audio.length){toast("Transcribing "+audio.length+" recording"+(audio.length>1?"s":"")+" from Evernote…",300000);heard=await voiceImport(audio,{src:"Evernote",quiet:true})}
+  if(made.length<=3)for(const it of made)autoProcess(it).catch(()=>{});
+  paintContent();
+  const bits=[heard?heard.ok+" recording"+(heard.ok===1?"":"s")+" transcribed":"",pics?pics+" picture"+(pics>1?"s":""):"",kept?kept+" file"+(kept>1?"s":""):""].filter(Boolean);
+  const msg=(into?"Added the Evernote note to “"+safeTitle(into).slice(0,40)+"”":"Imported "+made.length+" note"+(made.length===1?"":"s")+" from Evernote")+(bits.length?" ("+bits.join(", ")+")":"")+"."+(unkept?" "+unkept+" file"+(unkept>1?"s weren't":" wasn't")+" kept (Attachments is Links only).":"")+(heard&&heard.ok<heard.n?" Some recordings are still waiting to be transcribed.":"");
+  if(made.length)toastUndo(msg,async()=>{const t=Date.now();for(const it of made){it.archivedAt=t;await saveItem(it)}render();toast("Archived the imported notes.")},made.length===1?()=>openItem(made[0].id):undefined);else toast(msg,7000)}
 /* Library › Audio's + Add audio, and an item's Add Audio File… */
 function voicePick(host){const i=document.createElement("input");i.type="file";i.accept=VO_ACCEPT;i.multiple=true;
   i.onchange=()=>{const s=window.tabulaDrop.sortDrop([...i.files],attachMode()),gone=window.tabulaDrop.refusedText(s.refused);if(gone)toast(gone,8000);
