@@ -31,7 +31,7 @@ export function okPath(path: unknown, uid: string): path is string {
   return /^[A-Za-z0-9._-]{1,120}$/.test(name) && !name.includes("..") && AUDIO_EXT.test(name);
 }
 
-export const AUDIO_EXT = /\.(m4a|mp4|mp3|mpeg|mpga|wav|webm|ogg|aac|caf)$/i;
+export const AUDIO_EXT = /\.(m4a|mp4|mp3|mpeg|mpga|wav|webm|ogg|oga|opus|flac|aac|caf|amr|aiff?|weba)$/i;
 export const textPath = (path: string) => path + ".txt";
 export const workPath = (path: string) => path + ".wip";
 
@@ -39,7 +39,7 @@ export const workPath = (path: string) => path + ".wip";
  *  (Voice Memos' AAC is the same audio in an mp4 box when shared). */
 export function uploadName(path: string): string {
   const base = path.split("/").pop() || "audio.m4a";
-  return base.replace(/\.(caf|aac)$/i, ".m4a");
+  return base.replace(/\.(caf|aac)$/i, ".m4a").replace(/\.opus$/i, ".ogg").replace(/\.weba$/i, ".webm");
 }
 
 /** The audio's content type, from its extension, for storage. */

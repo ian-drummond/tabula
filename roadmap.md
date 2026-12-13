@@ -37,7 +37,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
    the Day with real data and the two notifications (`docs/product/plan-morning-review.md`).
 1. Phase 0: the README's preview URL still names the old Vercel project (`tabula-git-…`); rename the Vercel project, then the URL.
 5. Voice notes, next: look at real recordings from the iPhone (transcript quality, the clean-up, where the text lands); an
-   assistant command to search transcripts; maybe a "pocket mode" that records with the screen dimmed.
+   assistant command to search transcripts; maybe a "pocket mode" that records with the screen dimmed; if he wants it, an
+   Evernote importer for notes' text too (the .enex reader takes only audio attachments today).
 6. Offline, what's left after Phase 4: images and attachments offline (signed Storage links aren't kept on the device), the AI and
    Google work offline (they need the connection; captures already wait in Drafts), and checking it on a real iPhone in Airplane Mode.
 
@@ -96,8 +97,10 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 ## 5. Verification backlog (things Claude cannot check itself)
 - Voice notes (2026-12-13), on the iPhone after the key is added: open a note, tap in its text, tap the wave beside ✨, talk for a
   minute, Stop. The words should arrive tidied with an Undo, the row get a wave, and the Voice notes block play and download. Then
-  a 5-minute recording (two pieces), locking the phone halfway (it should pause and offer Resume), the capture sheet's wave button,
-  and a Voice Memo sent with the Shortcut (a new note should appear within a minute or two of opening the app).
+  a 5-minute recording (two pieces), locking the phone halfway (it should pause and offer Continue), the capture sheet's wave button,
+  and a Voice Memo sent with the Shortcut (a new note should appear within a minute or two of opening the app). Imports: on the Mac,
+  drag an MP3 into the app and onto a note's row; export an Evernote note that has audio as ENEX and drag it in; on the iPhone,
+  share a WhatsApp voice message through the Shortcut (it arrives as .opus).
 - Email threads (2026-12-11), on the live app: after the `google` function redeploys, Data › Google › Review Email… › Past Week › Find Threads should count real threads (archived ones too); Read them, then check the Inbox's Email group: a reply about a project should give a note or an update, newsletters nothing. If Find says Gmail can't be reached, Disconnect and Connect Google once.
 - Places (2026-12-09), on the live app and the iPhone: Library › Places should offer to convert restaurant organizations (check the
   list, Convert, then Undo works). On the phone at a restaurant: an event › Where › Choose a place: "You're near" should list it

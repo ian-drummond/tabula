@@ -1066,6 +1066,9 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   text link and a … menu (Rename…, Regenerate Cleaned-Up Text, Copy Transcript, Try Transcribing Again on a failure, Delete Voice Note…); the native audio player; "In" with its links; two folded rows,
   **Transcript** ("as heard", never editable) and **Cleaned-up text** (Light edit and structure, Regenerate). Rows with audio
   show the wave in the source column. Library › Audio lists the same blocks, filter and sort in the `.ctlp` panel.
+- Bringing audio in looks like any other file: drop it anywhere (or on an item to put it there), the header's **+ Add audio** on
+  the Audio page, or an item's … › Add Audio File…. Progress and the result are toasts ("Transcribing the voice note…", "Voice
+  note added to “…”"); imported recordings say "Imported" or "From Evernote" in their grey line.
 
 ## Places and maps
 - A place's colour is the brown kind tile (`.k-place`); the kind's emoji sits in the tile. Map tiles are greyscale (`.pmap`), pins

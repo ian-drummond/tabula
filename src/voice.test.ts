@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as V from "./voice";
 import {
   attach, audioOf, chunks, cleanPrompt, cuts, extOf, fileName, fmtDur, insertAt, joinWords, mayWork, needWords, parseClean, retryable,
   speechWords, stage, swapClean, titleFromName, totalSecs, wav, whyWords, CLAIM_MS, type VoiceRec,
@@ -176,5 +177,50 @@ describe("cleaning up a long transcript in parts", () => {
   it("keeps every word", () => {
     const t = Array.from({ length: 4321 }, (_, i) => "w" + i + (i % 17 === 0 ? "." : "")).join(" ");
     expect(chunks(t, 1500).join(" ")).toBe(t);
+  });
+});
+
+describe("importing audio", () => {
+  it("keeps a file's own audio extension, else works it out from the type", () => {
+    expect(V.extFrom("Memo.MP3", "")).toBe("mp3");
+    expect(V.extFrom("Talk.flac", "audio/flac")).toBe("flac");
+    expect(V.extFrom("file", "audio/x-m4a")).toBe("m4a");
+    expect(V.extFrom("file", "audio/mpeg")).toBe("mp3");
+    expect(V.extFrom("file", "audio/amr")).toBe("amr");
+  });
+  it("reads Evernote dates as local time", () => {
+    const at = V.enexDate("20231201T120000Z");
+    expect(at).toMatch(/^2023-12-0[12]T\d\d:00:00$/);
+    expect(new Date(at).getTime()).toBe(Date.UTC(2023, 11, 1, 12));
+    expect(V.enexDate("yesterday")).toBe("");
+  });
+  it("finds the audio attachments in an Evernote export, with their note's title", () => {
+    const b64 = btoa("RIFFxxxx");
+    const xml = `<?xml version="1.0"?><en-export>
+<note><title>Call with Sam &amp; Jo</title><content><![CDATA[<en-note>hi</en-note>]]></content><created>20231201T120000Z</created>
+<resource><data encoding="base64">${b64.slice(0, 4)}
+${b64.slice(4)}</data><mime>audio/wav</mime><resource-attributes><file-name>call.wav</file-name></resource-attributes></resource>
+<resource><data encoding="base64">AAAA</data><mime>image/png</mime></resource>
+<resource><data encoding="base64">${b64}</data><mime>audio/x-m4a</mime></resource></note>
+<note><title>Just text</title><created>20231202T090000Z</created></note></en-export>`;
+    const L = V.enexAudio(xml);
+    expect(L).toHaveLength(2);
+    expect(L[0]).toMatchObject({ title: "Call with Sam & Jo", name: "call.wav", mime: "audio/wav", b64 });
+    expect(L[1]).toMatchObject({ title: "Call with Sam & Jo (2)", name: "Call with Sam & Jo.m4a" });
+    expect(new TextDecoder().decode(V.b64Bytes(L[0].b64))).toBe("RIFFxxxx");
+  });
+  it("spots a file imported before", () => {
+    const list = [{ id: "a", name: "Memo.m4a", pieces: [{ aid: "x", bytes: 10 }] }];
+    expect(V.isDuplicate(list, "Memo.m4a", 10)).toBe(true);
+    expect(V.isDuplicate(list, "Memo.m4a", 11)).toBe(false);
+    expect(V.isDuplicate(list, "", 10)).toBe(false);
+  });
+});
+
+describe("titles from imported file names", () => {
+  it("keeps a real name and drops what a device made up", () => {
+    expect(V.titleFromName("Lunch with Priya.m4a")).toBe("Lunch with Priya");
+    for (const n of ["New Recording 12.m4a", "Voice 041.mp3", "AUD-20231201-WA0003.opus", "20231201_101500.wav", "Untitled.flac", "PTT-20240101-WA0001.ogg"])
+      expect(V.titleFromName(n)).toBe("");
   });
 });

@@ -85,7 +85,7 @@ side), **Two a Day** or **All**; Skip screenshots; Only days with events. Tap a 
 goes to the event it was taken during, or "Just the day" (it stays in Images on that date); tap that chip to Find another
 event, task or note, or to tag a person in that group's photos.
 
-## 5. Voice Memos
+## 5. Voice Memos and other recordings
 For talking with the phone in your pocket (a web app loses the microphone when the phone locks), record in Apple's Voice
 Memos, then share the memo to the app. It is stored as a voice note (Library › Audio) and transcribed on the server straight
 away; the next time the app is open it tidies the words (the same Light edit + structure pass as a recording in the app) and
@@ -94,15 +94,24 @@ the `CAPTURE_TOKEN` set up in section 2.
 
 Make a shortcut named "Send to Second Thoughts":
 1. In its settings (ⓘ), turn on **Show in Share Sheet** and set it to receive **Files** and **Media** only.
-2. **Get Details of Files**: Name (of Shortcut Input). Add a second **Get Details of Files**: Creation Date, then **Format
-   Date**: ISO 8601, include time.
+2. **Get Details of Files** three times on Shortcut Input: Name, File Extension, Creation Date. Then **Format Date** (the
+   Creation Date): ISO 8601, include time.
 3. **Get Contents of URL**: the same URL as section 2 (`…/functions/v1/capture-in`), method POST. Headers:
-   `x-capture-token` = your token, `x-file-name` = Name, `x-recorded` = Formatted Date, `Content-Type` = `audio/mp4`.
+   `x-capture-token` = your token, `x-file-name` = Name, a dot, File Extension (type the dot between the two variables),
+   `x-recorded` = Formatted Date, `Content-Type` = `audio/mp4` (the extension wins when it says otherwise).
    Request Body: **File**, set to Shortcut Input.
 4. Optional: **Show Notification** with the result (`{"ok":true,...}` when it worked).
 
-In Voice Memos, tap a memo, tap ••• › Share, then "Send to Second Thoughts". Memos up to 50 MB (about 4 hours at the
-default quality) are taken; long ones are cut into parts for the transcript and play back part by part.
+In Voice Memos, tap a memo, tap ••• › Share, then "Send to Second Thoughts". The same works for any recording another app
+can share: a voice message in WhatsApp or Messages (press and hold › Share or Save, then Files), an audio file in the Files
+app, or an audio attachment in Evernote (open it › Share). Files up to 50 MB (about 4 hours of a Voice Memo) are taken; long
+ones are cut into parts for the transcript and play back part by part; formats the speech service doesn't read (AMR, AIFF)
+are converted in the app.
+
+On a computer, drag audio files anywhere into the app, or Library › Audio › + Add audio, or an item's … › Add Audio File…
+(its words then go into that item). From Evernote on a computer: select notes, File › Export Notes… as ENEX, then drag the
+.enex file into the app; each audio attachment in it becomes a voice note named and dated like its Evernote note (the notes'
+text and other files are not brought in). A file already brought in (same name and size) is skipped.
 
 ## 6. A link that opens a new capture
 `/?capture` opens the app with a new capture; `/?capture=some%20text` fills it in. The manifest's Quick Capture and

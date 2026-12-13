@@ -1094,12 +1094,12 @@ function docNote(x){const d=x.kind==="document"&&x.doc;if(!d)return"";const DD=w
    document (the page-wide drop handler below knows the sheet is open), and so is anything chosen. Links still paste and drop as before. */
 function openNewDocument(){const m=attachMode(),kept=m==="drive"?"Files are kept in your Google Drive.":m==="link"?"Files aren't kept, only their text (Settings › Appearance).":"Files are kept in the app.";
   openModal(`<h3>New Document</h3><div class="f"><label for="nd_u">Link</label><input id="nd_u" type="url" inputmode="url" placeholder="https://" autocomplete="off" aria-label="Link to a Google Doc, a Drive file or any web page"></div>
-  <div class="ndrop" id="nd_drop">${ic("clip")}<b class="ndrop-t">Drop files here</b><span class="mute dsm">Word, PDF, web pages, text or pictures</span><button type="button" id="nd_f">Choose a File…</button></div>
+  <div class="ndrop" id="nd_drop">${ic("clip")}<b class="ndrop-t">Drop files here</b><span class="mute dsm">Word, PDF, web pages, text or pictures (audio becomes a voice note)</span><button type="button" id="nd_f">Choose a File…</button></div>
   <p class="mute">A link to a Google Doc, a Drive file or any web page, or a file from your computer. Its text is read and saved with it. ${esc(kept)}</p>
   <div class="row"><button class="pri" id="nd_ok">Add</button><button id="nd_c">Cancel</button></div>`);
   const u=g("nd_u"),z=g("nd_drop"),add=async()=>{const v=u.value.trim();if(!v||v==="https://"){u.focus();return}if(!window.tabulaDocuments.parseLink(v)){toast("That doesn't look like a web address.");u.focus();return}closeModal();await addDocument(v)};
   g("nd_c").onclick=closeModal;g("nd_ok").onclick=add;u.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();add()}};
-  g("nd_f").onclick=()=>{const i=document.createElement("input");i.type="file";i.multiple=true;i.onchange=()=>{if(i.files.length){closeModal();addDocumentFiles(i.files)}};i.click()};
+  g("nd_f").onclick=()=>{const i=document.createElement("input");i.type="file";i.multiple=true;i.onchange=()=>{if(i.files.length){closeModal();captureDrop([...i.files],true)}};i.click()};
   z.ondragover=()=>z.classList.add("over");z.ondragleave=e=>{if(!z.contains(e.relatedTarget))z.classList.remove("over")};z.ondrop=()=>z.classList.remove("over");
   setTimeout(()=>u.focus(),50)}
 const ndocOpen=()=>!!document.getElementById("nd_drop")&&document.getElementById("modal").classList.contains("on");
@@ -1114,6 +1114,8 @@ async function dropPhotos(fs){toast("Adding "+fs.length+" picture"+(fs.length>1?
   toast("Added "+n+" picture"+(n>1?"s":"")+".");await placePhotos(true)}
 async function captureDrop(fs,onDocs){const DP=window.tabulaDrop,s=DP.sortDrop(fs,attachMode()),gone=DP.refusedText(s.refused);
   if(gone)toast(gone,8000);
+  /* audio is a voice note wherever it lands (an Evernote export is read for its recordings) */
+  if(s.audio.length)voiceImport(s.audio);if(s.enex.length)enexImport(s.enex);
   if(onDocs){if(s.files.length||s.images.length)await addDocumentFiles([...s.files,...s.images]);return}
   if(s.files.length)await addDocumentFiles(s.files);
   if(s.images.length)await dropPhotos(s.images)}
@@ -2816,7 +2818,9 @@ async function addMany(files,id,src){
   /* pictures join the item's images; any other file is attached to it (kept as Settings › Appearance says), too-large ones refused */
   document.addEventListener("drop",e=>{if(!hasF(e))return;e.preventDefault();const z=zone(e.target);clr();if(!z)return;const id=idOf(z);if(!itemById(id))return;e.stopPropagation();
     const DP=window.tabulaDrop,s=DP.sortDrop([...e.dataTransfer.files],attachMode()),gone=DP.refusedText(s.refused);if(gone)toast(gone,8000);
-    if(s.images.length)addMany(s.images,id);if(s.files.length)attachFiles(s.files,id)},true);
+    if(s.images.length)addMany(s.images,id);if(s.files.length)attachFiles(s.files,id);
+    /* audio becomes a voice note on the item, its words added to the item's text, as if recorded there */
+    const vh={k:"item",id,f:"detail"};if(s.audio.length)voiceImport(s.audio,{host:vh});if(s.enex.length)enexImport(s.enex,{host:vh})},true);
 })();
 document.addEventListener("click",async e=>{
   const b=e.target.closest&&e.target.closest("[data-act^='kimg']");if(!b)return;
@@ -6673,7 +6677,7 @@ function openPanel(html){S.panel="entity";S.sel=null;const p=document.getElement
 function closePanel(){S.panel=null;paintInsp(true)}
 function itemMenu(x){const id=esc(x.id),open=isOpen(x);
   return`<span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">
-   ${x.kind==="task"&&!isDocView()?`<button data-act="openfull" data-id="${id}" role="menuitem">Open Full Page<kbd>⌘↩</kbd></button>`:""}
+   ${x.kind==="task"&&!isDocView()?`<button data-act="openfull" data-id="${id}" role="menuitem">Open Full Page<kbd>⌘↩</kbd></button>`:""}${S.assets&&S.assets.uploadAudio&&!x.archivedAt?`<button data-act="vnpick" data-id="${id}" role="menuitem">Add Audio File…</button>`:""}
    ${(x.kind==="note"||x.kind==="document")&&S.sample&&String(x.detail||"").trim()?`<button data-act="procnote" data-id="${id}" role="menuitem">${derivedFrom(x).length||(noteCap(x)&&capProc(noteCap(x)).status==="ok")?"Process Again":x.kind==="document"?"Process as a Source":"Process This Note"}</button>`:""}${(x.kind==="note"||x.kind==="document")&&S.sample&&String(x.detail||"").trim()&&S.people.some(p=>p.isSelf)?`<button data-act="mefromdoc" data-id="${id}" role="menuitem">Update Me from This…</button>`:""}${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${splitList(x)?`<button data-act="splittask" data-id="${id}" role="menuitem">Split into ${splitList(x).items.length} Tasks</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${JOINABLE.includes(x.kind)?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}
    ${JOINABLE.includes(x.kind)&&!x.dayNote?JOINABLE.filter(k=>k!==x.kind).map(k=>`<button data-act="conv" data-id="${id}" data-v="${k}" role="menuitem">Change to ${kindWord(k)}</button>`).join(""):""}${x.kind==="note"&&ntEvOf(x)?`<button data-act="intoev" data-id="${id}" role="menuitem">Move into Event Notes</button>`:""}
    ${x.sensitive?"":`<button data-act="pin" data-k="item" data-id="${id}" role="menuitem">${pinOf("item",x.id)?"Unpin from Sidebar":"Pin to Sidebar"}</button>`}
@@ -7307,6 +7311,7 @@ document.addEventListener("click",async e=>{
     case"vnregen":await vnRegen(el.dataset.vid);break;
     case"vnren":{const r=audioById(el.dataset.vid);if(!r)break;const n=await askText("Name this voice note:",r.title||"");if(n===null||n===undefined)break;await vMut(r.id,x=>{x.title=String(n).trim().slice(0,60);x.titleBy="you"});render();break}
     case"vncopy":{const r=audioById(el.dataset.vid);if(r&&typeof r.transcript==="string"){try{await navigator.clipboard.writeText(r.transcript);toast("Transcript copied.")}catch(_){toast("Couldn't copy here.")}}break}
+    case"vnpick":{const it=itemById(el.dataset.id);if(it)voicePick({k:"item",id:it.id,f:"detail"});break}
     case"vnretry":{const r=audioById(el.dataset.vid);if(!r)break;await vMut(r.id,x=>{if(x.status==="err")x.status="tr";delete x.err;delete x.workBy;delete x.workAt});toast("Trying again…");voiceWork(r.id);break}
     case"vndel":await vnDelete(el.dataset.vid);break;
     case"reveal":{const rid=el.dataset.id||id;if(rid)await sxReveal(rid);break}
@@ -7600,6 +7605,7 @@ function newSpec(){const v=S.view,a=S.arg;
   if(v==="colls")return{label:"+ New collection",go:()=>openNewEntity("coll")};
   if(v==="places"||v==="place")return{label:"+ New place",go:()=>openPlacePick({mode:"new"})};
   if(v==="tags")return{label:"+ New tag",go:()=>openNewTag()};
+  if(v==="audio")return{label:"+ Add audio",go:()=>voicePick(null)};
   if(v==="images")return{label:"+ Add images",go:()=>{const i=document.createElement("input");i.type="file";i.accept="image/*";i.multiple=true;i.onchange=async()=>{for(const f of i.files)await addImage(f,"",{});paintContent()};i.click()}};
   if(v==="month"){const ym=a||monthOf(today());return{label:"+ New",go:()=>openNew(undefined,ym===monthOf(today())?today():ym+"-01")}}
   return{label:"+ New",go:()=>openNew()}}
@@ -10336,7 +10342,8 @@ const VWP=new Map();
 function voiceWords(id){if(VWP.has(id))return VWP.get(id);
   const run=(async()=>{for(;;){const r=audioById(id);if(!r)return;const ps=r.pieces||[],i=ps.findIndex(p=>p.aid&&typeof p.text!=="string");if(i<0)return;const p=ps[i];
       const res=await vTranscribe(id,p,i>0?String(ps[i-1].text||""):"");
-      if(!res.ok){if(res.reason==="too_big"&&!(p.parts&&p.parts.length)&&await voiceSplit(id,p.aid))continue;
+      /* too long for the service, or a format it doesn't take (AMR, AIFF…): turned into WAV parts here, which it always reads */
+      if(!res.ok){if((res.reason==="too_big"||res.reason==="format")&&!(p.parts&&p.parts.length)&&await voiceSplit(id,p.aid,res.reason))continue;
         await vMut(id,x=>{x.err=res.reason;if(!VO.retryable(res.reason))x.status="err"});
         if(!["offline","busy","working"].includes(res.reason)&&!(VR.rec&&VR.rec.id===id&&VR.r))toast(VO.whyWords(res.reason),9000);return}
       await vMut(id,x=>{const q=(x.pieces||[]).find(y=>y.aid===p.aid);if(q)q.text=res.text;if(x.err&&x.err!=="split")delete x.err})}})().finally(()=>VWP.delete(id));
@@ -10349,7 +10356,7 @@ async function vTranscribe(id,p,before){const T=window.tabulaTranscribe;if(!T)re
   return{ok:true,text:p.parts.map(x=>String(x.text||"").trim()).filter(Boolean).join(" ")}}
 /* over the speech service's 25 MB (an hour-long memo): decoded here at 16 kHz and cut into ten-minute WAV parts to transcribe. The
    memo itself stays as it is, for playing and downloading. */
-async function voiceSplit(id,aid){try{toast("A long memo: cutting it into parts to transcribe…",8000);
+async function voiceSplit(id,aid,why){try{toast(why==="format"?"Converting the recording so it can be transcribed…":"A long memo: cutting it into parts to transcribe…",8000);
     const AC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!AC||!S.assets.read)throw new Error("no decoder");
     const buf=await(await S.assets.read(aid)).arrayBuffer(),ab=await new AC(1,16000,16000).decodeAudioData(buf),data=ab.getChannelData(0),rate=ab.sampleRate,parts=[];
     for(const[s,e]of VO.cuts(ab.duration,600)){const up=await S.assets.uploadAudio(new Blob([VO.wav(data.subarray(Math.floor(s*rate),Math.floor(e*rate)),rate)],{type:"audio/wav"}),"wav");parts.push({aid:up.id,secs:Math.round(e-s)})}
@@ -10392,7 +10399,7 @@ async function voicePlace(r){const text=String(r.clean||"").trim(),h=r.host||nul
   /* 3. nowhere to go (a Voice Memo, or what it was recorded in is gone): a note of its own, processed like anything new */
   if(!text)return"none";
   const day=String(r.at||"").slice(0,10)||today();
-  const it={id:uid("i"),kind:"note",text:(r.title||TT.localTitle(text)||"Voice note").slice(0,60),titleAuto:true,detail:text,date:day,sphere:DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),history:[],src:{name:r.src==="Voice Memos"?"Voice Memos":"Voice note"}};
+  const it={id:uid("i"),kind:"note",text:(r.title||TT.localTitle(text)||"Voice note").slice(0,60),titleAuto:true,detail:text,date:day,sphere:DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),history:[],src:{name:r.src==="Voice Memos"||r.src==="Evernote"?r.src:r.src==="Imported"?"Imported audio":"Voice note"}};
   await saveItem(it);await vMut(r.id,x=>{VO.attach(x,VO.linkKey("item",it.id))});
   try{await autoTag(it)}catch(_){}autoProcess(it).catch(()=>{});
   if(r.src==="Voice Memos")toast("A voice memo became a note: “"+it.text.slice(0,40)+"”.",6000);
@@ -10413,6 +10420,44 @@ let VNK=false;
 window.addEventListener("online",()=>setTimeout(()=>{VRES=0;voiceResume()},2000));
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&S.ready)setTimeout(voiceResume,1500)});
 
+/* ---- importing: audio files dropped, picked or shared in, and the recordings inside an Evernote export, go the same way as a
+   recording: stored, transcribed, cleaned up, then into the item they landed on or a note of their own ---- */
+const VO_ACCEPT="audio/*,.m4a,.mp3,.wav,.aac,.caf,.ogg,.oga,.opus,.flac,.amr,.aiff,.aif,.enex";
+function vDur(blob){return new Promise(res=>{let done=false,u="";const end=v=>{if(done)return;done=true;try{URL.revokeObjectURL(u)}catch(_){}res(v)};
+  try{const a=new Audio();a.preload="metadata";a.onloadedmetadata=()=>end(isFinite(a.duration)?Math.round(a.duration*10)/10:0);a.onerror=()=>end(0);u=URL.createObjectURL(blob);a.src=u}catch(_){end(0)}
+  setTimeout(()=>end(0),6000)})}
+async function voiceImport(fs,o){o=o||{};const L=[...(fs||[])];if(!L.length)return;
+  if(!VO||!S.assets||!S.assets.uploadAudio){toast("Voice notes need you to be signed in.");return}
+  const host=o.host||null,ids=[];let skip=0;
+  toast((L.length===1?"Adding the voice note":"Adding "+L.length+" voice notes")+"…",120000);
+  for(const f of L){const blob=f.blob||f,name=String(f.name||"Voice note"),bytes=blob.size||0;
+    if(VO.isDuplicate(S.audio||[],name,bytes)){skip++;continue}
+    let aid;try{aid=(await S.assets.uploadAudio(blob,VO.extFrom(name,blob.type))).id}catch(e){toast("Couldn't upload “"+name+"”. Check the connection and try again.",7000);continue}
+    const r={id:uid("au"),title:f.title||VO.titleFromName(name),name,at:f.at||(f.lastModified?VO.isoLocal(f.lastModified):localIso()),created:Date.now(),src:o.src||"Imported",status:"tr",
+      on:host&&host.k!=="draft"?[VO.linkKey(host.k,host.id)]:[],host,pieces:[{aid,n:0,mime:String(blob.type||"").split(";")[0],bytes,secs:await vDur(blob)}]};
+    upsertLocal("audio",r);await audioSave(r);ids.push(r.id)}
+  if(!ids.length){if(skip)toast(skip===1?"That recording is already in the app (Library › Audio).":"Those recordings are already in the app (Library › Audio).",6000);return}
+  paintContent();toast("Transcribing "+(ids.length===1?"the voice note":ids.length+" voice notes")+"…",120000);
+  for(const id of ids)await voiceWork(id);
+  const rs=ids.map(audioById).filter(Boolean),ok=rs.filter(r=>r.status==="done"),more=skip?" ("+skip+" already here)":"";paintContent();
+  if(!ok.length){const r=rs[0];toast(r&&r.err?VO.whyWords(r.err):"The voice note is saved; its words come when transcription finishes.",9000);return}
+  const r=ok[0],it=host&&host.k==="item"?itemById(host.id):null;
+  if(ok.length>1)toast(ok.length+" voice notes added"+more+". They're in Library › Audio.",6000);
+  else if(r.placed==="none")toast("Nothing was heard in that recording. The audio is kept in Library › Audio.",6000);
+  else if(it)toast("Voice note added to “"+safeTitle(it).slice(0,40)+"”.",5000);
+  else toast("Voice note added as a note: “"+String(r.title||"Voice note").slice(0,40)+"”"+more+".",6000)}
+async function enexImport(files,o){const out=[];
+  for(const f of files){let txt="";try{txt=await f.text()}catch(_){toast("Couldn't read “"+f.name+"”.");continue}
+    for(const x of VO.enexAudio(txt)){try{out.push({blob:new Blob([VO.b64Bytes(x.b64)],{type:x.mime}),name:x.name,title:x.title,at:x.at})}catch(_){}}}
+  if(!out.length){toast("No recordings in that Evernote export. Only audio attachments are brought in from it.",7000);return}
+  await voiceImport(out,{...(o||{}),src:"Evernote"})}
+/* Library › Audio's + Add audio, and an item's Add Audio File… */
+function voicePick(host){const i=document.createElement("input");i.type="file";i.accept=VO_ACCEPT;i.multiple=true;
+  i.onchange=()=>{const s=window.tabulaDrop.sortDrop([...i.files],attachMode()),gone=window.tabulaDrop.refusedText(s.refused);if(gone)toast(gone,8000);
+    if(s.files.length||s.images.length)toast("Only audio files (and Evernote exports) are added here.",6000);
+    if(s.audio.length)voiceImport(s.audio,{host});if(s.enex.length)enexImport(s.enex,{host})};
+  i.click()}
+
 /* ---- showing them: one block per recording (player, download, the transcript, the cleaned-up text, Regenerate) ---- */
 const VN_CTX={people:[],events:[],related:[],colls:[]};
 function vnSec(it,o){if(o&&o.insp)return"";const L=audioOfIt(it);return L.length?`<div class="xs xvn"><div class="xt xth"><span>Voice notes</span></div><div class="xg">${vnBlock(L,{it})}</div></div>`:""}
@@ -10420,7 +10465,7 @@ function vnBlock(L,o){o=o||{};if(!VO||!L||!L.length)return"";return`<div class="
 function vnOne(r,o){o=o||{};const id=esc(r.id),sg=VO.stage(r),secs=VO.totalSecs(r),ps=(r.pieces||[]).filter(p=>p.aid),op=(S.vnOpen||{})[r.id]||{};
   const sens=(o.it&&o.it.sensitive&&sxHidden(o.it))||(!o.it&&vnSens(r));
   const words=typeof r.transcript==="string"?r.transcript.split(/\s+/).filter(Boolean).length:0;
-  const meta=[r.at?shortDate(String(r.at).slice(0,10)):"",secs?VO.fmtDur(secs):"",sg.key==="done"?"":sg.word+(sg.key==="err"?"":"…"),r.src==="Voice Memos"?"From Voice Memos":""].filter(Boolean).join(" · ");
+  const meta=[r.at?shortDate(String(r.at).slice(0,10)):"",secs?VO.fmtDur(secs):"",sg.key==="done"?"":sg.word+(sg.key==="err"?"":"…"),r.src==="Voice Memos"||r.src==="Evernote"?"From "+r.src:r.src==="Imported"?"Imported":""].filter(Boolean).join(" · ");
   const menu=`<span class="mwrap"><button type="button" class="tbi" data-act="imenu" aria-haspopup="menu" title="More" aria-label="More for this voice note">${ic("more")}</button><div class="menu imenu" role="menu"><button type="button" role="menuitem" data-act="vnren" data-vid="${id}">Rename…</button>${typeof r.transcript==="string"?`<button type="button" role="menuitem" data-act="vnregen" data-vid="${id}">Regenerate Cleaned-Up Text</button><button type="button" role="menuitem" data-act="vncopy" data-vid="${id}">Copy Transcript</button>`:""}${sg.key==="err"||sg.key==="tr"?`<button type="button" role="menuitem" data-act="vnretry" data-vid="${id}">Try Transcribing Again</button>`:""}<button type="button" role="menuitem" class="warn" data-act="vndel" data-vid="${id}">Delete Voice Note…</button></div></span>`;
   const links=o.where?vnLinks(r):[];
   return`<div class="vn" data-vid="${id}">
@@ -10463,7 +10508,7 @@ function pageAudio(){const F=S.auf=S.auf||{q:"",show:"",sort:"new"},q=String(F.q
   let L=(S.audio||[]).filter(r=>(!q||txt(r).includes(q))&&(F.show===""||(F.show==="att"&&vnLinks(r).length)||(F.show==="un"&&!vnLinks(r).length)||(F.show==="err"&&(r.status==="err"||VO.stage(r).key!=="done"))));
   const so={new:(a,b)=>(b.created||0)-(a.created||0),old:(a,b)=>(a.created||0)-(b.created||0),long:(a,b)=>VO.totalSecs(b)-VO.totalSecs(a)};L.sort(so[F.sort]||so.new);
   const sel=(k,opts)=>`<select data-act="auf" data-k="${k}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(F[k])===String(v)?"selected":""}>${esc(l)}</option>`).join("")}</select>`;
-  const none=(S.audio||[]).length?`<p class="mute">No voice notes match.</p>`:`<div class="panel"><p>No voice notes yet.</p><p class="mute dsm">Click into any long text box (a note, a Day note, an event's description) and press the ${ic("wave")} button beside it, or the same button in New capture. Talk as long as you like; Stop puts the words where you were, tidied up, and keeps the recording here. On an iPhone you can also send recordings from Voice Memos with a Shortcut (docs: guide-iphone-shortcut).</p></div>`;
+  const none=(S.audio||[]).length?`<p class="mute">No voice notes match.</p>`:`<div class="panel"><p>No voice notes yet.</p><p class="mute dsm">Click into any long text box (a note, a Day note, an event's description) and press the ${ic("wave")} button beside it, or the same button in New capture. Talk as long as you like; Stop puts the words where you were, tidied up, and keeps the recording here. To bring in recordings made elsewhere, drag audio files (or an Evernote export) anywhere into the app, or use + Add audio; each is transcribed and tidied the same way. On an iPhone, Voice Memos and other apps can send recordings with a Shortcut (docs: guide-iphone-shortcut).</p></div>`;
   return`<div class="ctlp"><div class="ctlr"><div class="ctll">Filter</div><div class="ctlc"><input data-act="auf" data-k="q" placeholder="Search titles, transcripts, what they're in…" value="${esc(F.q)}" style="width:300px">${sel("show",[["","Show: all"],["att","In an item"],["un","Not in anything"],["err","Not finished"]])}</div></div><div class="ctlr"><div class="ctll">View</div><div class="ctlc"><span class="mute">Sort</span>${sel("sort",[["new","Newest"],["old","Oldest"],["long","Longest"]])}<span class="sp"></span><span class="mute">${L.length} of ${(S.audio||[]).length}</span></div></div></div>${L.length?vnBlock(L,{where:true}):none}`}
 
 function wireDict(){

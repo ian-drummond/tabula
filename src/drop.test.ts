@@ -70,3 +70,18 @@ describe("dropped words or a link", () => {
     expect(dropIntent({ text: "  " })).toEqual({ kind: "none" });
   });
 });
+
+describe("audio and Evernote files", () => {
+  const g = (name: string, size: number, type = "") => ({ name, size, type });
+  it("sends audio to voice notes and .enex to the Evernote reader", () => {
+    const r = sortDrop([g("memo.m4a", MB), g("talk", MB, "audio/mpeg"), g("export.enex", 3 * MB), g("doc.pdf", MB, "application/pdf")], "app");
+    expect(r.audio.map((f) => f.name)).toEqual(["memo.m4a", "talk"]);
+    expect(r.enex.map((f) => f.name)).toEqual(["export.enex"]);
+    expect(r.files.map((f) => f.name)).toEqual(["doc.pdf"]);
+  });
+  it("refuses audio over 50 MB with the reason", () => {
+    const r = sortDrop([g("long.mp3", 60 * MB, "audio/mpeg")], "drive");
+    expect(r.audio).toHaveLength(0);
+    expect(r.refused[0].why).toMatch(/too large for a voice note/);
+  });
+});
