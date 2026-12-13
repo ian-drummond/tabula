@@ -421,6 +421,7 @@ export function installDemo() {
   const tone = () => { const r = 8000, s = new Float32Array(r * 3); for (let i = 0; i < s.length; i++) s[i] = 0.2 * Math.sin((2 * Math.PI * 220 * i) / r) * Math.min(1, (s.length - i) / 800); return new Blob([wav(s, r) as BlobPart], { type: "audio/wav" }); };
   const assets = {
     async uploadAudio(blob: Blob, ext: string) { const id = "demo-" + Math.random().toString(36).slice(2, 10) + "." + ext; blobs.set(id, blob); return { id }; },
+    async uploadFile(file: File) { const id = "demo-" + Math.random().toString(36).slice(2, 10) + ((file.name.match(/\.[A-Za-z0-9]{1,8}$/) || [""])[0].toLowerCase()); blobs.set(id, file); return { id }; },
     async url(id: string) { const b = blobs.get(id) || (id === "demo-tone.wav" ? tone() : null); return b ? URL.createObjectURL(b) : ""; },
     async read(id: string) { const b = blobs.get(id); if (!b) throw new Error("missing"); return b; },
     async delete(id: string) { blobs.delete(id); },

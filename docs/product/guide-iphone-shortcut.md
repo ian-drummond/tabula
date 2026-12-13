@@ -109,9 +109,17 @@ ones are cut into parts for the transcript and play back part by part; formats t
 are converted in the app.
 
 On a computer, drag audio files anywhere into the app, or Library › Audio › + Add audio, or an item's … › Add Audio File…
-(its words then go into that item). From Evernote on a computer: select notes, File › Export Notes… as ENEX, then drag the
-.enex file into the app; each audio attachment in it becomes a voice note named and dated like its Evernote note (the notes'
-text and other files are not brought in). A file already brought in (same name and size) is skipped.
+(its words then go into that item). A file already brought in (same name and size) is skipped.
+
+## 5a. Evernote notes
+On a computer, in Evernote: select notes (or a notebook), File › Export Notes…, choose ENEX. Drag the .enex file into the app
+(or Library › Audio › + Add audio and pick it). After a confirm that counts the notes, recordings, pictures and files, every note
+comes in as a note here, whole: its title and date, its typed text (lists, checkboxes ☐ ☑ and links kept as plain text), then its
+recordings' cleaned-up words below it, with the recordings kept as voice notes on it, its pictures as its images and its other files
+attached. Its Evernote tags become tags here (an existing tag with the same name is used). Notes already imported are skipped, so
+exporting the same notebook again later brings in only what's new. Undo on the closing message archives what was imported. A few
+notes are processed straight away; a big import is processed by the daily sweep, a dozen notes a day (Settings › Sweeps can read
+more). Dropped on one item, a one-note export goes into that item instead.
 
 ## 6. A link that opens a new capture
 `/?capture` opens the app with a new capture; `/?capture=some%20text` fills it in. The manifest's Quick Capture and

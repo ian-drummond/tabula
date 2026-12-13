@@ -2,6 +2,15 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-13.
 
 ## Where we are
+- **Built 2026-12-13, newest (owner, asked whether the Evernote import should bring in each note's typed text too: "Yeah include
+  all"):** an Evernote export (.enex) now comes in whole. `src/enex.ts` (`window.tabulaEnex`) reads every note: title, created and
+  updated dates, tags, ENML as plain text with simple Markdown (lists, ☐ ☑ checkboxes, headings, links as "words (address)"), and its
+  attachments. `enexImport` in app.js confirms with counts, then makes each note a note (date and src "Evernote", `enKey` so a
+  re-import skips it), matches tags by name (makes missing ones), adds pictures as its images, other files as attachments (as
+  Settings › Appearance says), and its recordings as voice notes whose cleaned-up words go below the typed text (`voiceImport`
+  now takes a host per file and a `quiet` mode). Up to 3 new notes are processed at once; more are left to the daily sweep.
+  Undo archives the imported notes. Checked in demo mode: a two-note export (text, tags, recording, picture, PDF; text-only
+  note), the confirm, the result, the same export again skipped. Not checked: a real Evernote export (large files, odd ENML).
 - **Built 2026-12-13, newest (owner: "the ability to import voice notes… from other sources like Evernote… just like with the
   picture, just like with the document, you can add it by dragging it in or sharing it in or clicking an add new… then it would
   do the same thing"):** audio files dragged anywhere into the app, picked with Library › Audio › **+ Add audio**, or with an
