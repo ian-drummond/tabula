@@ -32,6 +32,8 @@ const QUIET = new Set([
   "updated", "created", "loggedAt", "logged", "colls", "version", "rev", "ver", "v", "at", "seen", "seenAt", "hydr",
   "ai", "aiAt", "mined", "minedAt", "proc", "procAt", "retitled", "titleBy", "scan", "scanAt", "fit", "fitAt", "lastSeen",
   "carryAck", "history", "enriched", "enrichedAt", "rehydrated", "src",
+  /* a voice note works itself out piece by piece (src/voice.ts) */
+  "pieces", "workBy", "workAt", "transcript", "cleanAt", "cleanN", "host",
 ]);
 const quiet = (k: string) => k.startsWith("_") || QUIET.has(k);
 
@@ -160,7 +162,7 @@ export function withBackfill(log: Act[], filled: Act[]): Act[] {
 
 const NOUN: Record<string, [string, string]> = {
   task: ["task", "tasks"], event: ["event", "events"], note: ["note", "notes"], document: ["document", "documents"],
-  people: ["person", "people"], orgs: ["organization", "organizations"], places: ["place", "places"], imgs: ["photo", "photos"],
+  people: ["person", "people"], orgs: ["organization", "organizations"], places: ["place", "places"], imgs: ["photo", "photos"], audio: ["voice note", "voice notes"],
   ties: ["relationship", "relationships"], households: ["household", "households"], tags: ["tag", "tags"], colls: ["collection", "collections"],
   caps: ["capture", "captures"], props: ["suggestion", "suggestions"], views: ["view", "views"], item: ["item", "items"],
 };

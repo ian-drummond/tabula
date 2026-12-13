@@ -273,6 +273,12 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   show there goes in `ACT_COLS` and gets its noun in `NOUN`; a new field gets a word in `FIELD`; a field that changes by itself goes in
   `QUIET`. Never write records around `save()`, or the log misses them. A Day note is its day: it opens as `#day:<date>` in Log and is
   never converted to another type.
+- Voice notes: pure rules live in `src/voice.ts`, recording in `src/recorder.ts` (`window.tabulaVoice`, `VO` in `app.js`), the
+  speech service only in the `transcribe` Edge Function (`_shared/transcribe.ts`, `transcribeRun.ts`); the key never reaches the
+  browser. A recording's `transcript` is written once and never changed; only `clean` is regenerated. Change an `audio` record only
+  through `vMut` (snapshots replace objects, so two awaits writing the same record otherwise lose one). A new long text box gets the
+  voice button through `voiceOk` and `voiceHost`, not its own recorder. Audio lives in the private `images` bucket under the
+  owner's folder (`okPath` refuses any other path).
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
 - A connection that stops feeding the app (Google ended, a connector off) is never told only in a toast: say it where the
   missing data would be (for calendars, `calOffHtml` on Today, Start the Day, Close the Day) with the button that fixes it, and

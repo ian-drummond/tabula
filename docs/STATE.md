@@ -1,7 +1,30 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-12.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-13.
 
 ## Where we are
+- **Built 2026-12-13, newest (owner: Safari dictation is unreliable for long talking; wants Evernote-style voice notes from any long
+  text box, the audio kept as an asset like photos and documents, transcribed on Stop without asking, then the Light edit +
+  structure pass, and every recording keeping audio + raw transcript (never changes) + cleaned-up text (the only part regenerated);
+  later also "make use of Apple's Voice Memos"):** a wave button beside ✨ on any long text box (item text and details notes, person
+  notes, Day note, event description, the capture sheet's own toolbar button). Recording shows a pill at the bottom (time, Stop);
+  the screen is kept awake; audio is saved on the device in 4 s slices and cut into 4-minute pieces (`src/recorder.ts`, IndexedDB
+  `st-voice`), each piece uploaded to the private `images` bucket as soon as it ends. A locked phone or a switch away pauses it (the
+  pill says so, Continue). On Stop each piece is transcribed by the new `transcribe` Edge Function (OpenAI gpt-4o-transcribe, whisper-1
+  over 8 minutes; text cached beside the audio as `<path>.txt`, so a retry or a second device never pays twice; work finishes
+  server-side if the app is closed), then one AI pass tidies it (`cleanPrompt` in `src/voice.ts`, doubts marked " [?]", chunked at
+  1,500 words) and names it. The cleaned text goes into the box it was recorded in (Undo), else into that item's, person's or
+  draft's field, else a new note. Records live in a new `audio` collection (`au-…`: pieces, transcript, clean, `on` links); items
+  with one show a wave in their row and a Voice notes block (player, Download, Transcript "as heard", Cleaned-up text with
+  Regenerate, Rename, Copy, Delete). Library › Audio lists them (filter, sort). Leftover pieces are sent and finished when the app
+  next opens (`voiceResume`). Voice Memos: an iOS Shortcut in the Share sheet posts the file to `capture-in` (non-JSON body), which
+  stores it and starts the transcript; the app does the clean-up and makes the note (setup in
+  `docs/product/guide-iphone-shortcut.md`). Memos over 25 MB are cut into 10-minute WAV parts in the browser. Checked in demo mode
+  with Chromium's fake microphone at 1300 wide and on an emulated iPhone 13: record on a note → pill → Stop → transcribed, cleaned,
+  inserted with Undo, row icon and block; capture sheet → Save and Process → the accepted item carries the voice note; Regenerate;
+  a recording cut off by a reload is recovered and placed. Tests in `src/voice.test.ts` and `_shared/transcribe.test.ts`.
+  **Needs the owner:** add the `OPENAI_API_KEY` Edge Function secret (until then recordings are kept and say transcription is not set up; they finish by themselves the next time the app opens after the key is added),
+  then try it on the iPhone and set up the Shortcut. Not checked: real iOS Safari's recorder, the real OpenAI service, piece
+  rotation at 4 minutes, a long Voice Memo.
 - **Fixed 2026-12-12, newest (owner, screenshot of the day page's "In the app" as squashed overlapping grey columns):** each
   activity chip in `actHtml` was missing its closing `</span>` since PR 205, so every chip nested inside the one before. Closed it;
   checked in demo mode's Log view at 1400 wide and 390 wide (a wrapping list of chips again).

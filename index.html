@@ -2797,6 +2797,38 @@ label.evnotes{display:inline-flex;align-items:center;gap:6px;font-size:var(--t-s
 .aiq-diff del+ins,.aiq-diff ins+del{margin-left:4px}
 @media (min-width:701px){#aiq-menu{max-width:300px}}
 @media (max-width:700px){.aiq-opts button{min-height:var(--tap);padding:6px 12px}.aiq-anc>button.aiq-b.aiq-b{width:34px;height:34px;min-height:0;min-width:0}.aiq-rh .lnk{min-height:var(--tap)}}
+/* Voice notes (app.js › Voice notes; docs/DESIGN.md › Voice notes): the record button beside the ✨, the recording pill, the block on items */
+.aiq-v{color:var(--ink2)}.aiq-v .ic{width:15px;height:15px}
+#aiq-vbtn{position:fixed;z-index:var(--z-card);display:none}
+.aiq-anc>.aiq-v{right:38px}
+@media (max-width:700px){.aiq-anc>.aiq-v{right:46px}}
+#vrec{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,8px);z-index:var(--z-toast);display:flex;align-items:center;gap:var(--s2);padding:5px 6px 5px 14px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:1px solid var(--sep);box-shadow:var(--sh2);font-size:var(--t-small);color:var(--ink);opacity:0;pointer-events:none;transition:opacity .18s var(--ease),transform .18s var(--ease);white-space:nowrap}
+#vrec.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#vrec .vr-t{font-variant-numeric:tabular-nums;font-weight:600}
+#vrec .vr-s{color:var(--ink2)}
+#vrec .vr-b{min-height:0;padding:4px 14px;border-radius:999px}
+#vrec .vr-x{color:var(--ink2)}
+#vrec:not(:has(button)){padding-right:14px}
+.vr-dot{width:10px;height:10px;border-radius:50%;background:var(--red);animation:capb 1.4s ease-in-out infinite}
+.vr-dot.off{background:var(--ink3);animation:none}
+.vr-spin{width:12px;height:12px;border-radius:50%;border:2px solid var(--ink3);border-right-color:transparent;animation:busyspin .8s linear infinite}
+body.vrec-on #toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+@media (max-width:700px){#vrec{bottom:calc(var(--tabbar) + 18px + env(safe-area-inset-bottom))}body.vrec-on #toast{bottom:calc(var(--tabbar) + 72px + env(safe-area-inset-bottom))!important}#vrec .vr-b{min-height:34px}}
+@media (prefers-reduced-motion:reduce){.vr-dot,.vr-spin{animation:none}#vrec{transition:none}}
+.vnotes{display:flex;flex-direction:column;gap:var(--s2);margin:var(--s2) 0}
+.vn{border:1px solid var(--sep);border-radius:var(--r3);background:var(--surface);padding:var(--s2) var(--s3)}
+.vn-h{display:flex;align-items:center;gap:var(--s2);min-width:0}
+.vn-h>.ic{color:var(--ink2);flex:none}
+.vn-tt{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.vn-m{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.vn-a{display:block;width:100%;height:36px;margin:var(--s2) 0 var(--s1)}
+.vn-on{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1);margin-top:var(--s1)}
+.vn-d{margin-top:var(--s1);border-top:1px solid var(--sep);padding-top:var(--s1)}
+.vn-d>summary{cursor:pointer;font-size:var(--t-small);padding:var(--s1) 0}
+.vn-tx{font-size:var(--t-small);line-height:1.5;white-space:pre-wrap;max-height:320px;overflow:auto;padding:var(--s1) 0}
+.vn-tx.mkd{white-space:normal}
+.vn-d .row{gap:var(--s2);align-items:center;flex-wrap:wrap}
+@media (max-width:700px){.vn-h{flex-wrap:wrap;row-gap:0}.vn-h .sp{display:none}.vn-tt{flex:1 1 0;min-width:0;white-space:normal}.vn-m{order:5;flex:1 0 100%;white-space:normal;padding-left:24px}}
 </style>
 </head>
 <body>

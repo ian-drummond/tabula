@@ -482,10 +482,51 @@ const assets = {
     await signMany([id]);
     return { id };
   },
+  /** a voice note's piece of audio (src/voice.ts): stored like any file, named with its own extension */
+  async uploadAudio(blob: Blob, ext: string) {
+    const id = crypto.randomUUID() + "." + (ext || "m4a");
+    const { error } = await supabase.storage.from("images").upload(assetPath(id), blob, { contentType: blob.type || "audio/mp4", upsert: false });
+    if (error) throw error;
+    return { id };
+  },
+  /** a link to play a stored file (for a week), or, given a file name, one that downloads it under that name (for an hour) */
+  async url(id: string, download?: string) {
+    if (download) {
+      const { data } = await supabase.storage.from("images").createSignedUrl(assetPath(id), 60 * 60, { download });
+      return data?.signedUrl || "";
+    }
+    await signMany([id]);
+    return signed.get(id) || "";
+  },
   async delete(id: string) { await supabase.storage.from("images").remove([assetPath(id)]); signed.delete(id); },
   /** the stored bytes, e.g. to read a shared photo's EXIF date (src/exif.ts) */
   async read(id: string) { const { data, error } = await supabase.storage.from("images").download(assetPath(id)); if (error) throw error; return data as Blob; },
 };
+
+/* ---------- voice notes: a stored piece of audio into words (supabase/functions/transcribe) ----------
+   Always resolves: { ok: true, text } or { ok: false, reason } ("offline" when the function can't be reached). The function keeps
+   working after the app hangs up and keeps the words beside the audio, so asking again later costs nothing. */
+type Words = { ok: true; text: string } | { ok: false; reason: string };
+async function transcribe(aid: string, o: { secs?: number; words?: string[]; before?: string } = {}): Promise<Words> {
+  if (!uid) return { ok: false, reason: "signin" };
+  try {
+    const { data, error } = await supabase.functions.invoke("transcribe", { body: { path: assetPath(aid), secs: o.secs, words: o.words, before: o.before } });
+    if (error) return { ok: false, reason: isNetErr(error) || navigator.onLine === false ? "offline" : "upstream" };
+    return (data && typeof data === "object" ? data : { ok: false, reason: "upstream" }) as Words;
+  } catch (e) {
+    return { ok: false, reason: isNetErr(e) || navigator.onLine === false ? "offline" : "upstream" };
+  }
+}
+(window as unknown as { tabulaTranscribe: typeof transcribe }).tabulaTranscribe = transcribe;
+/** whether the speech key is set on the server (true / false), or null when that can't be told */
+async function transcribeKey(): Promise<boolean | null> {
+  if (!uid) return null;
+  try {
+    const { data, error } = await supabase.functions.invoke("transcribe", { body: { op: "status" } });
+    return error || !data ? null : !!(data as { key?: boolean }).key;
+  } catch { return null; }
+}
+(window as unknown as { tabulaTranscribeKey: typeof transcribeKey }).tabulaTranscribeKey = transcribeKey;
 
 /* ---------- downloads ---------- */
 const downloads = {

@@ -8,6 +8,8 @@ export const ICONS: Record<string, string> = {
   /* hidden because it may be sensitive: an eye struck through (redacted passages) */
   eyeOff:
     '<path d="M2 8s2.2-4.2 6-4.2c1.2 0 2.2.4 3.1 1M14 8s-2.2 4.2-6 4.2c-1.2 0-2.2-.4-3.1-1"/><path d="M6.6 9.4a2 2 0 0 1 2.8-2.8M2.5 13.5l11-11"/>',
+  /* a voice note (src/voice.ts): a recording's waveform, on rows, the record button and the Audio page */
+  wave: '<path d="M2.5 7v2M5 5v6M7.5 2.5v11M10 5.5v5M12.5 7v2"/>',
   kTask: '<circle cx="8" cy="8" r="5.8"/><path d="m5.4 8.2 1.8 1.8 3.5-3.7"/>',
   kEvent: '<rect x="2" y="3" width="12" height="11" rx="2"/><path d="M2 6.5h12M5.5 1.8v2.4M10.5 1.8v2.4"/>',
   kMeet:

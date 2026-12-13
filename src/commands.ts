@@ -156,7 +156,7 @@ const saveRec = async (app: Bridge, coll: string, rec: any) => { app.upsertLocal
 const LIST_KEYS = ["all", "tasks", "today", "week", "next", "prio", "notes", "documents", "overdue", "lnext", "lwait", "lsome"];
 const VIEW_GROUPS = ["", "kinds", "sphere", "list", "due", "dueband", "date", "star", "person", "event", "coll", "carried"];
 const RULE_OPS = ["is", "not", "has", "nothas", "empty", "set", "before", "after", "on"];
-const PIN_PAGES = ["people", "events", "tags", "images", "colls", "review", ...LIST_KEYS.map((k) => "list:" + k)];
+const PIN_PAGES = ["people", "events", "tags", "images", "audio", "colls", "review", ...LIST_KEYS.map((k) => "list:" + k)];
 const PAGE_NAMES: Record<string, string> = { people: "People", events: "Events", tags: "Tags", images: "Images", colls: "Collections", review: "Inbox" };
 const sideViews = (app: Bridge) => (app.S.views || []).filter((v: any) => v && !v.lens && !v.dg);
 /* a saved view's record from the assistant's settings; rules on fields the lists don't know are dropped */

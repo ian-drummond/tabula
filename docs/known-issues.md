@@ -6,6 +6,10 @@ Remove a line when fixed.
 - iOS builds and signing need a Mac (relevant only if the phone app uses Capacitor).
 
 ## Code
+- Voice notes (2026-12-13): an iOS web app loses the microphone when the phone locks or the app goes to the background, so a
+  recording pauses there (pill says so; Resume starts a new piece). Pocket recording goes through Voice Memos instead. Long Voice
+  Memos over 25 MB are decoded in the browser to cut them into parts, which takes memory on an old phone; their parts play and
+  download one by one. The audio player restarts if the page repaints mid-playback. Only checked with Chromium's fake microphone.
 - Today's block dragging (2026-12-09): the blocks fold a moment after the drag starts (folding inside `dragstart` can cancel a
   drag), so the drag picture is the block's title row as it looked unfolded. Checked only in Chromium; Safari and Firefox not tried.
 - Pop-ups on a phone open the app's filter menu by cancelling the tap's `touchend` (app.js, type-to-filter block). Checked only in
