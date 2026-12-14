@@ -38,8 +38,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v3
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - name: Build a throwaway database from every migration
@@ -69,8 +69,8 @@ jobs:
             echo "::error::Add these repository secrets first (Settings › Secrets and variables › Actions):$missing. Nothing was changed."
             exit 1
           fi
-      - uses: actions/checkout@v4
-      - uses: supabase/setup-cli@v1
+      - uses: actions/checkout@v7
+      - uses: supabase/setup-cli@v3
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
       - name: Link the project
@@ -161,7 +161,7 @@ jobs:
           rm -rf backup backup.tgz
       - name: Keep the encrypted backup for 30 days
         if: env.ACTION == 'apply'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: db-backup-${{ github.run_id }}
           path: backup.tgz.gpg
