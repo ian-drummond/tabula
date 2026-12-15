@@ -57,6 +57,7 @@ import * as photoPick from "./photoPick";
 import * as drop from "./drop";
 import * as ties from "./ties";
 import * as updates from "./updates";
+import { installAppUpdate } from "./appUpdate";
 import * as sensitive from "./sensitive";
 import * as calMatch from "./calMatch";
 import * as calSkip from "./calSkip";
@@ -225,6 +226,7 @@ async function start() {
   document.body.appendChild(s);
 }
 
+if (!DEMO) installAppUpdate(); // a new deploy is picked up when the app comes back to the screen (src/appUpdate.ts)
 (async () => {
   if (DEMO) return start();
   if (!configured) return showGate("unconfigured");
