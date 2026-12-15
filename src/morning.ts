@@ -170,6 +170,36 @@ export function summaryLine(n: { events: number; tasks: number; inbox: number })
   return [bit(n.events, "event", "events"), bit(n.tasks, "task", "tasks"), n.inbox ? n.inbox + " new in Inbox" : ""].filter(Boolean).join(" · ") || "A clear day";
 }
 
+/* ---------- Start the Day as steps (owner, 2026-12-15: "do I click the button called start the day but then what about the
+   things I have to review?") ----------
+   The page shows one step open at a time and one button for what comes next; the last step's button starts the day. */
+export type StartStep = "carry" | "new" | "plan" | "ref";
+export const STEP_LABEL: Record<StartStep, string> = { carry: "Close yesterday", new: "Bring in what's new", plan: "Plan today", ref: "Reflect" };
+
+/** The steps this morning has, in order: yesterday (only when it wasn't closed), what's new, today's plan, reflect (only when on
+ *  and there is something to reflect on). */
+export function startSteps(o: { carry: boolean; reflect: boolean }): StartStep[] {
+  return [o.carry && "carry", "new", "plan", o.reflect && "ref"].filter(Boolean) as StartStep[];
+}
+
+/** The open step: the one picked on this page if it still exists, else the first that isn't settled (yesterday is settled once
+ *  closed, which removes its step; what's new once nothing is left to decide). */
+export function currentStep(steps: StartStep[], picked: StartStep | null | undefined, newLeft: number): StartStep {
+  if (picked && steps.includes(picked)) return picked;
+  return steps.find(s => !(s === "new" && newLeft === 0)) || steps[steps.length - 1];
+}
+
+/** The pinned bar's words: a hint and the button. The last step's button starts the day. */
+export function stepBar(steps: StartStep[], cur: StartStep, newLeft: number): { hint: string; label: string; next: StartStep | null } {
+  const i = steps.indexOf(cur), next = i >= 0 && i < steps.length - 1 ? steps[i + 1] : null, of = "Step " + (i + 1) + " of " + steps.length;
+  const left = newLeft === 1 ? "1 new thing" : newLeft + " new things";
+  const hint = cur === "new" && newLeft ? of + " · " + left + " to decide, or leave them in the Inbox"
+    : cur === "carry" ? of + " · settle yesterday, or skip it"
+    : cur === "ref" ? of + " · optional"
+    : next ? of : "All set";
+  return { hint, label: next ? "Next: " + STEP_LABEL[next] : "Start the Day", next };
+}
+
 /** Morning before 2 PM and the review not marked done today: Today's attention row offers it. */
 export const reviewDue = (doneOn: string | undefined, today: string, hour: number) => doneOn !== today && hour >= 4 && hour < 14;
 

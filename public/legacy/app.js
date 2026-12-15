@@ -431,8 +431,8 @@ function mrPropsHtml(props){
 function mrPrioHtml(day,label){
   const a=prioAdvice(day),starred=V().filter(i=>isOpen(i)&&i.star&&tday(i)===day),room=Math.max(0,CAP-starred.length),sugg=a.cand.filter(c=>!c.i.star).slice(0,room?4:0);
   return`<h3 class="mr-h">Top ${CAP} for ${esc(label)}</h3><div class="panel mr-g mr-prio">${starred.map((i,n)=>`<div class="mr-p"><span class="mr-n">${n+1}</span><span class="mr-pt">${esc(i.text)}</span><button class="lnk" data-act="mrunstar" data-id="${esc(i.id)}" title="Remove from ${esc(label)}'s priorities" aria-label="Remove from ${esc(label)}'s priorities">${ic("close")}</button></div>`).join("")}${room?`<div class="mr-p mr-add"><span class="mr-n">${starred.length+1}</span><input class="mr-pin" placeholder="Add a priority, or pick one below" aria-label="Add a priority for ${esc(label)}"><button class="lnk" data-act="mrpadd" data-d="${day}">Add</button></div>`:""}${sugg.length?`<div class="mr-sg"><span class="mute dsm">Suggested</span>${sugg.map(c=>`<button class="mr-chip" data-act="mrstar" data-d="${day}" data-id="${esc(c.i.id)}" title="${esc(c.why)}">${ic("plus")}<span>${esc(c.i.text)}</span>${c.why&&c.why!=="open on this day"?`<span class="mute"> · ${esc(c.why.split(" · ")[0])}</span>`:""}</button>`).join("")}</div>`:""}${starred.length>CAP?`<p class="mute dsm mr-empty">Over your limit of ${CAP}: remove ${starred.length-CAP}.</p>`:""}</div>`}
-/* Start the Day · Close the Day: one review page, two modes (owner's choice, 2026-12-06) */
-const mrModes=()=>`<span class="seg mr-mode" role="group" aria-label="Day review">${[["morning","Start the Day"],["evening","Close the Day"]].map(([v,l])=>`<button data-go="${v}" class="${S.view===v?"on":""}" aria-pressed="${S.view===v}">${l}</button>`).join("")}</span>`;
+/* Start the Day · Close the Day: one review page, two modes (owner's choice, 2026-12-06). The switch between them at the top read as a
+   "Start the Day" button (owner, 2026-12-15), so each page links to the other at its foot instead. */
 const mrFoot=()=>`<p class="mute dsm">${typeof openNotifSettings==="function"?`<button class="lnk" data-act="notifset">Reminder Times…</button> · `:""}<button class="lnk" data-act="planset">What Shows Here…</button></p>`;
 const mrBox=(rows,empty)=>`<div class="panel mr-g">${rows||`<p class="mute mr-empty">${empty}</p>`}</div>`;
 const mrDayEvents=d=>{const tm=i=>timeMin(cleanTitle(i).time||i.time)??-1;return dedupeShow(V().filter(i=>i.kind==="event"&&i.date===d)).sort((a,b)=>tm(a)-tm(b))};
@@ -459,9 +459,9 @@ function pageClose(){
       +calOffHtml()+mrBox(tEv.map(i=>itemRow(i,{noDrag:1})).join("")+tTasks.map(i=>itemRow(i,{noDrag:1})).join(""),S.busy?"Looking at tomorrow…":"Nothing planned yet.")
       +(tProps.length?`<div class="mr-sg2 mute dsm">New for tomorrow</div><div class="panel mr-g">${tProps.map(mrPropRow).join("")}</div>`:"")
       +mrPrioHtml(tm,"tomorrow")+`<p class="mute dsm mr-foot"><button class="lnk" data-act="ask">Change something with the assistant…</button></p>`)
-    +`<div class="mr-end">${m.closed?`<p class="mute">Day closed at ${esc(new Date(m.closed).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}.</p><a class="lnk" href="#day:${tm}">See Tomorrow</a>`:`<button class="pri mr-go" data-act="mrclose">Close the Day</button>`}${mrFoot()}</div>`;
+    +`<div class="mr-end">${m.closed?`<p class="mute">Day closed at ${esc(new Date(m.closed).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}.</p><a class="lnk" href="#day:${tm}">See Tomorrow</a>`:`<button class="pri mr-go" data-act="mrclose">Close the Day</button>`}${mrFoot()}<p class="mute dsm"><a class="lnk" href="#morning">Start the Day instead</a></p></div>`;
   const sum=[done.length+" done",open.length?open.length+" still open":"nothing left open"].join(" · ");
-  return`<div class="mr mr-eve">${mrModes()}${mrFrom("evening")}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span></p><div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
+  return`<div class="mr mr-eve">${mrFrom("evening")}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span></p><div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
 /* a line saying the page was opened by a notification tap (src/notify.ts keeps the tap for 15 minutes; owner, 2026-12-09:
    "I guess I just want it to be clear") */
 function mrFrom(v){let f=null;try{f=JSON.parse(sessionStorage.getItem("st-from")||"null")}catch(e){}
@@ -484,20 +484,36 @@ function pageMorning(){
   const box=mrBox,TMAX=6;
   /* each section is its own block so a phone can stack them in the order a morning goes: see, bring in, choose, reflect */
   const on=MR.reviewCfg(localStorage.getItem("bj_review")).start,sec=(k,h)=>on[k]===false?"":`<section class="mr-s mr-s-${k}">${h}</section>`;
-  let L=sec("today",`<h3 class="mr-h">Today<span class="sp"></span><a href="#day:${td}" class="lnk">Open Today</a></h3>`+calOffHtml()+box(evs.map(i=>itemRow(i,{noDrag:1})).join(""),"No events today."))
-    +sec("due",`<h3 class="mr-h">Due today <span class="c">${tasks.length}</span></h3>`+box(tasks.slice(0,TMAX).map(i=>itemRow(i,{showDate:1,noDrag:1})).join("")+(tasks.length>TMAX?`<a class="mr-more lnk" href="#day:${td}">${tasks.length-TMAX} more on Today</a>`:""),"Nothing due. A clear runway."))
-    +sec("prio",mrPrioHtml(td,"today"))
+  /* one step open at a time, the rest folded to a line, and a pinned bar with the one next thing to press (owner, 2026-12-15:
+     "do I click the button called start the day but then what about the things I have to review?"; src/morning.ts › steps) */
+  const refOn=MR.showsIn(mrWhere(),"morning")&&mrPrompts(0).length>0,steps=MR.startSteps({carry,reflect:refOn});
+  const cur=MR.currentStep(steps,S.mrStep&&S.mrStep.d===td?S.mrStep.s:null,nWant),bar=MR.stepBar(steps,cur,nWant);
+  const nTop=V().filter(i=>isOpen(i)&&i.star&&tday(i)===td).length;
+  const L=sec("today",`<h3 class="mr-h">Today<span class="sp"></span><a href="#day:${td}" class="lnk">Open Today</a></h3>`+calOffHtml()+box(evs.map(i=>itemRow(i,{noDrag:1})).join(""),"No events today."))
+    +sec("due",`<h3 class="mr-h">Due today <span class="c">${tasks.length}</span></h3>`+box(tasks.slice(0,TMAX).map(i=>itemRow(i,{showDate:1,noDrag:1})).join("")+(tasks.length>TMAX?`<a class="mr-more lnk" href="#day:${td}">${tasks.length-TMAX} more on Today</a>`:""),"Nothing due. A clear runway."));
+  const R=sec("prio",mrPrioHtml(td,"today"))
     +sec("int",`<h3 class="mr-h">Intention</h3><div class="panel mr-g"><input class="mr-int" data-act="mrint" value="${esc(m.intention||"")}" placeholder="What would make today good?" aria-label="Intention for today"></div>`);
-  let R=sec("new",`<h3 class="mr-h">New to bring in <span class="c">${nWant}</span><span class="sp"></span>${nWant>1||(nWant&&nSkip)?`<button class="lnk" data-act="mraccall">Confirm All</button>`:""}</h3>`
-    +(props.length?mrPropsHtml(props)+`<p class="mute dsm mr-foot">${nSkip?`${ic("ban")} ${nSkip} won't be added: someone else's or like ones you dismiss. Tap the mark to add one. `:""}To change one before adding it, <a href="#review" class="lnk">open the Inbox</a>.</p>`:box("",S.busy?"Sweeping…":"Nothing new from your calendars or mail.")))
-    +(MR.showsIn(mrWhere(),"morning")?sec("ref",mrReflectHtml("morning")):"")
-    +`<div class="mr-end">${m.done?`<p class="mute">Day started at ${esc(new Date(m.done).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}.</p><a class="lnk" href="#day:${td}">Go to Today</a>`:`<button class="pri mr-go" data-act="mrdone">Start the Day</button>`}${mrFoot()}</div>`;
+  const NEW=(props.length?mrPropsHtml(props)+`<p class="mute dsm mr-foot">Tap one to look at it; you come back here. ${nSkip?`${ic("ban")} ${nSkip} won't be added: someone else's or like ones you dismiss. Tap the mark to add one. `:""}To change one before adding it, <a href="#review" class="lnk">open the Inbox</a>.</p>`:box("",S.busy?"Looking for anything new…":"Nothing new from your calendars or mail."));
   const yb=(v,l,c)=>`<button class="mr-tb${c?" "+c:""}" data-act="mrtask" data-v="${v}">${l}</button>`;
-  const C=carry?`<section class="mr-s mr-carry"><h3 class="mr-h">${esc(relDayName(y,1))} wasn't closed<span class="sp"></span><button class="lnk" data-act="mrskipy" data-d="${y}">Skip</button></h3>
+  const C=carry?`<section class="mr-s mr-carry">
     ${yOpen.length?`<div class="panel mr-g">${yOpen.slice(0,10).map(i=>`<div class="mr-ot" data-id="${esc(i.id)}"><button type="button" class="mr-pk" data-act="mrpeek" title="Open the task"><span class="mr-prt"><span class="ttl">${i.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${esc(i.text)}</span><span class="mute dsm">${tday(i)===y?"From "+esc(relDayName(y)):"Overdue · "+esc(dueText(i))}</span></span></button><div class="mr-acts">${yb("today","Today")}${yb("day",`<span class="dsk">Pick a </span>Day…`)}${yb("someday","Someday")}${yb("done","Done")}${yb("drop","Drop","red")}</div></div>`).join("")}${yOpen.length>1?`<button class="lnk mr-more" data-act="mrresty">Move ${yOpen.length>10?"all "+yOpen.length:"them all"} to Today</button>`:""}</div>`:""}
     <div class="panel mr-g mr-how">${mrRateHtml(y,ym)}<input class="mr-int" data-act="mrhownote" data-d="${y}" value="${esc(ym.howNote||"")}" placeholder="A line about ${esc(relDayName(y))}…" aria-label="How yesterday went"></div>
     <p class="mr-cy"><button data-act="mrclosey" data-d="${y}">Close ${esc(relDayName(y))}</button></p></section>`:"";
-  return`<div class="mr">${mrModes()}${mrFrom("morning")}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></p><p class="mr-hi">${greet}</p>${C}<div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
+  const ci=steps.indexOf(cur),badge=(s,i)=>{const dn=s==="new"?!nWant:s!=="carry"&&i<ci; /* yesterday's step goes away once it is closed or skipped */return`<span class="mr-n2${s===cur?"":dn?" dn":" mt"}">${dn&&s!==cur?ic("check"):i+1}</span>`};
+  const fold={carry:"Settle what it left open and say how it went",new:nWant?nWant+" to decide":"Nothing left to decide"+(nSkip?" · "+nSkip+" won't be added":""),
+    plan:sum+(nTop?" · Top "+CAP+": "+nTop+" picked":""),ref:"Optional · "+mrPrompts(0).length+" to pick from"};
+  const title=s=>s==="carry"?"Close "+relDayName(y):MR.STEP_LABEL[s];
+  const body=s=>s==="carry"?`<h3 class="mr-h mr-sh">${badge(s,ci)}${esc(relDayName(y,1))} wasn't closed<span class="sp"></span><button class="lnk" data-act="mrskipy" data-d="${y}">Skip</button></h3>${C}`
+    :s==="new"?`<section class="mr-s mr-s-new"><h3 class="mr-h mr-sh">${badge(s,ci)}Bring in what's new <span class="c">${nWant}</span><span class="sp"></span>${nWant>1||(nWant&&nSkip)?`<button class="lnk" data-act="mraccall">Confirm All</button>`:""}</h3>${NEW}</section>`
+    :s==="plan"?`<h3 class="mr-h mr-sh">${badge(s,ci)}Plan today</h3><div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div>`
+    :`<section class="mr-s mr-s-ref">${mrReflectHtml("morning").replace('<h3 class="mr-h">Reflect','<h3 class="mr-h mr-sh">'+badge(s,ci)+'Reflect')}</section>`;
+  const rows=steps.map((s,i)=>s===cur?`<div class="mr-step on">${body(s)}</div>`
+    :`<button type="button" class="mr-step mr-fold" data-act="mrstep" data-s="${s}">${badge(s,i)}<span class="mr-ft"><b>${esc(title(s))}</b><span class="mute dsm">${esc(fold[s])}</span></span>${ic("chev")}</button>`).join("");
+  const started=m.done?`Day started at ${esc(rtTime(m.done))}`:"";
+  const barH=`<div class="mr-bar"><span class="mute dsm mr-bh">${started||esc(bar.hint)}</span>${m.done?`<a class="pri mr-go" href="#day:${td}">Go to Today</a>`
+    :bar.next?`<button class="mr-go mr-next" data-act="mrstep" data-s="${bar.next}">${esc(bar.label)}</button>`:`<button class="pri mr-go" data-act="mrdone">Start the Day</button>`}</div>`;
+  return`<div class="mr mr-steps">${mrFrom("morning")}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></p><p class="mr-hi">${greet}</p>
+    ${rows}<div class="mr-end">${mrFoot()}<p class="mute dsm"><a class="lnk" href="#evening">Close the Day instead</a></p></div>${barH}</div>`}
 /* a move chosen in Start the Day or Close the Day is a decision, not a slip: it settles the carries so far, so Plan the Week's
    "Loose ends: moved 3+ times" and the Slipped sweep don't count it (owner, 2026-12-07; the weekly review's own choices do the same) */
 async function mrAck(L){for(const i of L){const x=itemById(i.id)||i;if(isOpen(x)&&(x.carryAck||0)!==carriedN(x)){x.carryAck=carriedN(x);await saveItem(x)}}}
@@ -540,6 +556,8 @@ async function mrAct(act,el){const td=today();
   /* Confirm All adds what will be added and passes over the "won't add" ones, which are set aside (not a dismissal it learns from) */
   if(act==="mraccall"){const all=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date),sk=all.filter(skipOf),ps=all.filter(p=>!sk.includes(p));S.busy="Confirming "+ps.length+"…";render();
     try{for(const p of ps)await acceptProp(p.id,1);for(const p of sk){p.dismissReason="auto";await rejectProp(p.id,1)}}finally{S.busy=""}toast(ps.length+" confirmed"+(sk.length?", "+sk.length+" not added":""));render();return}
+  /* Start the Day's steps: open one (a folded line or the bar's Next), kept for this visit only, and show it from its top */
+  if(act==="mrstep"){S.mrStep={d:td,s:el.dataset.s};render();const o=document.querySelector(".mr-step.on");if(o)o.scrollIntoView({block:"start",behavior:"smooth"});return}
   if(act==="mrdone"){mrDay(td).done=Date.now();await mrSave();location.hash="#day:"+td;return}}
 /* ---------- the day reviews out in the open, and the Day note (owner, 2026-12-07; src/morning.ts › rituals, splitDayNote) ----------
    Start the Day and Close the Day: a small box at the foot of the sidebar and a strip at the top of Today, after Akiflow's rituals.
@@ -6859,7 +6877,7 @@ function paintContent(){
   }
   const st=window.scrollY;
   {const tb=document.getElementById("tabbar");if(tb)tb.innerHTML=tabBar()}
-  c.innerHTML=(S.loadErr?`<p class="mute">${esc(S.loadErr)}</p>`:"")+(S.busy&&S.view!=="daily"&&S.view!=="coll"?`<p class="mute">⏳ ${esc(S.busy)}</p>`:"")+body;
+  c.innerHTML=(S.loadErr?`<p class="mute">${esc(S.loadErr)}</p>`:"")+(S.busy&&!["daily","coll","morning","evening"].includes(S.view)?`<p class="mute">⏳ ${esc(S.busy)}</p>`:"")+body;
   iosTitle(c);
   if(arguments.length===0)window.scrollTo(0,st);
   const af=c.querySelector("[data-autofocus]");if(af&&!af.value)af.focus();
@@ -7458,7 +7476,7 @@ document.addEventListener("click",async e=>{
     case"prest":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){p.status="pending";delete p.snoozeUntil;await save("props",p);render()}break}
     case"isweep":runSweep(S.view==="morning");break;
     case"morning":MR.open();break;
-    case"mrskiprest":case"mrsave":case"mrlater":case"mrnever":case"mrstar":case"mrunstar":case"mrpadd":case"mraccall":case"mrdone":case"mrhow":case"mrtask":case"mrrest":case"mrclose":case"mrrate":case"mrclosey":case"mrskipy":case"mrresty":case"mrpeek":case"mrpkok":case"mrpkno":case"mrpkedit":case"mrpkgo":await mrAct(act,el);break;
+    case"mrskiprest":case"mrsave":case"mrlater":case"mrnever":case"mrstar":case"mrunstar":case"mrpadd":case"mraccall":case"mrdone":case"mrhow":case"mrtask":case"mrrest":case"mrclose":case"mrrate":case"mrclosey":case"mrskipy":case"mrresty":case"mrpeek":case"mrpkok":case"mrpkno":case"mrpkedit":case"mrpkgo":case"mrstep":await mrAct(act,el);break;
     case"dnedit":case"dncancel":case"dnmore":case"dnsave":await dnAct(act,el);break;
     case"evening":MR.openClose();break;
     case'wr':if(it)await wrApply(it,el.dataset.v);break;
@@ -8607,7 +8625,9 @@ const timeLimit=(p,ms,what)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=
 /* quiet (from the sweep): no toast and no jump to the Inbox; returns how many were added. S.busy is always cleared
    (owner, 2026-12-06: "the sweep always says one day": a failed or stalled step left the sweep unfinished, so its time was never saved) */
 async function setupDay(d,quiet){
-  if(S.busy)return 0;S.busy=(V().some(i=>i.date===d)?"Reviewing ":"Setting up ")+d+"…";render();
+  /* the day in words, never the raw date (owner, 2026-12-15: "Setting up 2026-12-16…" read as a wrong date; it was tomorrow) */
+  if(S.busy)return 0;const dw=d===today()?"today":d===addDays(today(),1)?"tomorrow":d===addDays(today(),-1)?"yesterday":shortDate(d);
+  S.busy=(V().some(i=>i.date===d)?"Checking ":"Setting up ")+dw+"…";render();
   try{return await setupDayRun(d,quiet)}finally{S.busy="";render()}}
 async function setupDayRun(d,quiet){
   let added=0;const existingTitles=V().filter(i=>i.date===d).map(i=>i.text);
