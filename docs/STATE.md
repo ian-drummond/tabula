@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-15.
 
 ## Where we are
+- **Built 2026-12-15, newest (owner: "drawer pullouts from the right should be smoothly animated"):** the desktop side panel
+  (`#insp`: a task, an Edit panel, tag details, a page's Details) slides in from the right edge (~260 ms, ease-out) and back out
+  (~200 ms), animating its right margin so the page beside it narrows in step and the panel's text never rewraps. Closing keeps its
+  content until it is off screen (no clicks meanwhile, `.insp-out`); opening while it closes turns back from where it is. Switching
+  between items with the panel open doesn't re-slide. `inspShow`/`inspHide` in app.js. No slide on the phone sheet or with reduced
+  motion. Checked in demo mode at 1400×850 (margin −400 → 0 on open, 0 → −400 then hidden on close, mid-close reopen) and at
+  phone size (no slide). Not checked in Safari.
 - **Built 2026-12-15, newest (owner, phone Inbox: "Unclear what's going to be added. I see little gray text but then clicking a
   check mark makes it seem like they would be added"):** a calendar suggestion that won't be added (src/calSkip.ts) no longer has
   the blue ✓. In the Inbox list and Start the Day's Bring in step it sits last, under a "⊘ Won't be added · N" heading (Inbox adds:
