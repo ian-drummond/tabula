@@ -1182,12 +1182,22 @@ nothing on a page adds its own.
   `#main` decides, with `:has()`, through `--page`. The toolbar is frosted glass over whatever scrolls under it.
 - **Menus, pickers and the toast** are frosted glass (a menu inside the toolbar is solid, since glass in glass shows nothing).
 - **One shadow per height:** `--sh1` for a card, `--sh2` for something that floats. Never a one-off shadow.
-- **Motion** is short (about 150 ms, `--ease`) and only says "this changed": a press, a hover, a menu opening. `prefers-reduced-motion`
-  turns all of it off. One named exception, ticking a task (as in Reminders): the circle fills the moment it is tapped with a ~300 ms
-  pop, the row stays a moment, then slides closed (~250 ms). A second: the desktop side panel (`#insp`: an item, Edit, tag
-  details, a page's Details) slides in from the right edge (~260 ms) and back out (~200 ms) while the page beside it narrows in
-  step (`inspShow`/`inspHide` in `app.js`); a new drawer on the right goes through them. Hover-only extras (the "Mark complete" tip, hover borders) sit inside
-  `@media (hover:hover)` so a phone tap never leaves them stuck on the next row.
+- **Motion** (owner, 2026-12-15: "all things should animate/move smoothly"): nothing pops in or vanishes. Things enter and leave
+  the way they sit, short and quiet (~150–360 ms, `--ease`), and `prefers-reduced-motion` turns all of it off. Enter and leave
+  motion lives in `src/motion.ts` (`window.tabulaMotion`); a new sheet, panel or drawer goes through it rather than its own keyframes.
+  - A press, a hover, a menu opening: ~150 ms. On a phone a menu rises like a sheet.
+  - The sheet (`#modal`) pops in (fade + slight grow) on a desktop, rises from the bottom on a phone, slides in from the right when it
+    is a side panel (Ask), and leaves the same way while its scrim fades; a closing sheet wears `.closing` (still drawn, no clicks)
+    and `on` already means closed. A `<dialog>` sheet pops in or rises the same way.
+  - The desktop side panel (`#insp`: an item, Edit, tag details, a page's Details) slides in from the right edge (~260 ms) and back
+    out (~200 ms) while the page beside it narrows in step (`inspShow`/`inspHide` in `app.js`); on a phone it is a sheet and rises
+    and sinks, its scrim fading.
+  - Going to another page fades it in (opacity only, so fixed bars inside it don't move); rows new since the last paint of the same
+    page fade in, unless more than a few arrive at once (a sync).
+  - Ticking a task (as in Reminders): the circle fills the moment it is tapped with a ~300 ms pop, the row stays a moment, then
+    slides closed (~250 ms).
+  Hover-only extras (the "Mark complete" tip, hover borders) sit inside `@media (hover:hover)` so a phone tap never leaves them stuck
+  on the next row.
 
 ## Appearance settings
 
