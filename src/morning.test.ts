@@ -213,3 +213,25 @@ describe("Reflect as a list to pick from", () => {
     expect(skipRest([P("a"), P("b"), P("c", "pat")], ["a"], "2026-12-06")).toEqual({ b: "2027-01-05", c: "2027-02-04" });
   });
 });
+
+import { startSteps, currentStep, stepBar } from "./morning";
+describe("Start the Day steps", () => {
+  it("has yesterday and reflect only when they apply", () => {
+    expect(startSteps({ carry: false, reflect: false })).toEqual(["new", "plan"]);
+    expect(startSteps({ carry: true, reflect: true })).toEqual(["carry", "new", "plan", "ref"]);
+  });
+  it("opens the first unsettled step, or the one picked", () => {
+    const s = startSteps({ carry: false, reflect: true });
+    expect(currentStep(s, null, 3)).toBe("new");
+    expect(currentStep(s, null, 0)).toBe("plan");
+    expect(currentStep(s, "ref", 3)).toBe("ref");
+    expect(currentStep(s, "carry", 3)).toBe("new"); // yesterday was closed, so its step is gone
+  });
+  it("names the next step, and the last one starts the day", () => {
+    const s = startSteps({ carry: false, reflect: true });
+    expect(stepBar(s, "new", 5)).toEqual({ hint: "Step 1 of 3 · 5 new things to decide, or leave them in the Inbox", label: "Next: Plan today", next: "plan" });
+    expect(stepBar(s, "plan", 0).label).toBe("Next: Reflect");
+    expect(stepBar(s, "ref", 0)).toEqual({ hint: "Step 3 of 3 · optional", label: "Start the Day", next: null });
+    expect(stepBar(["new", "plan"], "plan", 0).label).toBe("Start the Day");
+  });
+});

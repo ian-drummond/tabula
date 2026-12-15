@@ -1,7 +1,16 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-13.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-15.
 
 ## Where we are
+- **Built 2026-12-15, newest (owner, on the phone: "do I click the button called start the day but then what about the things I
+  have to review?"; picked mockup A):** Start the Day is numbered steps (Close yesterday when it wasn't closed · Bring in what's new
+  · Plan today · Reflect when there is something). One step is open, the others are folded lines you can tap; a pinned bar above
+  the phone tab bar (at the foot of the page on desktop) says which step you're on and has one button: "Next: …", then "Start the
+  Day" on the last step, then "Go to Today" once started. Pure parts in `src/morning.ts` (`startSteps`, `currentStep`, `stepBar`,
+  tested); the open step is kept for the visit (`S.mrStep`), so peeking at a suggestion and closing it comes back to the same
+  step. The Start/Close switch is gone from both reviews (it read as a button); each links to the other at its foot. The busy line
+  says "Setting up tomorrow…"/"Checking today…" instead of a raw date, and no longer shows twice on the review pages. Checked in
+  demo mode at iPhone 13 and desktop sizes (every step, Next through to Start the Day, no page errors). Not checked on iPhone Safari.
 - **Built 2026-12-13, newest (owner, asked whether the Evernote import should bring in each note's typed text too: "Yeah include
   all"):** an Evernote export (.enex) now comes in whole. `src/enex.ts` (`window.tabulaEnex`) reads every note: title, created and
   updated dates, tags, ENML as plain text with simple Markdown (lists, ☐ ☑ checkboxes, headings, links as "words (address)"), and its
