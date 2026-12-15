@@ -1,7 +1,14 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-13.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-15.
 
 ## Where we are
+- **Built 2026-12-15, newest (owner, on the "Completed: … Undo" box on phone: "large and intrusive and unnecessary… kind of
+  ugly"; Reminders just crosses items off):** ticking a task no longer toasts. `tickMark` wraps the title in `.strk` and draws a
+  line through it left to right (`.it.striking`, 0.32 s; off with reduced motion); tapping the circle again undoes it. About 35
+  toasts for changes visible in place were removed, and `src/busy.ts` no longer adds a "Saved" toast after every tap. The toast
+  that remains is a small glass pill (ink2, small text, Undo/Go as accent words, fade-up), Undo pills 4 s, Go pills at most 8 s,
+  and any pill with a button closes at the next tap elsewhere. Rule in AGENTS.md. Checked in demo mode on an emulated iPhone 13
+  (tick: no toast, strike animates 0→100% in ~300 ms; Undo pill; a two-line error pill) and at 1280×800. Not checked: Safari.
 - **Built 2026-12-13, newest (owner, asked whether the Evernote import should bring in each note's typed text too: "Yeah include
   all"):** an Evernote export (.enex) now comes in whole. `src/enex.ts` (`window.tabulaEnex`) reads every note: title, created and
   updated dates, tags, ENML as plain text with simple Markdown (lists, ☐ ☑ checkboxes, headings, links as "words (address)"), and its

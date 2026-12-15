@@ -903,7 +903,8 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
 - **Notes, events or a mix selected:** More holds Add to Collection… (pick one, or type a name to start one), Remove from this
   collection, a sphere, Link Selected, Merge Selected… (one kind at a time: tasks, notes or events; the proposal sheet first),
   Archive and Delete.
-- Every action ends with a toast and **Undo**. Delete is soft: Archived › Deleted restores for 30 days.
+- An action whose items leave the view ends with a toast and **Undo**; a change that shows in place has no toast (2026-12-15).
+  Delete is soft: Archived › Deleted restores for 30 days.
 - Task actions are already commands (`complete_task`, `move_task`, `set_priority`, `set_task_list`, `drop_task`, `archive_item`,
   `link_items`, `merge_tasks`, `merge_items`), so the assistant can do the same to many items through `apply_changes`.
 
@@ -1162,8 +1163,12 @@ nothing on a page adds its own.
   that fills toward the expected time, the word for the work (Saving…, Deleting…, Processing…) and a countdown in seconds ("3s").
   The expected time is learned on the device from how long the same kind of work took before. Past it, the ring spins and says
   "Almost done". The AI always gets the countdown.
-- **A word when it's done.** When a tap's saves end and the app said nothing itself, a short "Saved" (or "Deleted") toast confirms
-  it. The app's own toasts (Undo, errors) always win. With no connection it says "Saved on this device".
+- **No word when it's done** (2026-12-15, owner: toasts felt "large and intrusive and unnecessary"). The change shows where it was
+  made, so no "Saved" toast follows a tap. Ticking a task fills the circle with a pop, greys the title and draws a line through it
+  left to right, like Reminders; tapping the circle again undoes it.
+- **The toast** is a small glass pill above the tab bar (bottom centre on a computer), in `--ink2` at `--t-small`, with Undo or a
+  Go word as plain accent text. It is only for what the screen doesn't show: an item that left the page, an error, a result
+  somewhere else, slow work in progress. Undo pills last 4 seconds and close at the next tap elsewhere; others last at most 8.
 - **Offline** (2026-12-06): with no connection the app keeps working from the copy on the device. A quiet glass pill in the progress
   pill's place says **Offline**, **Offline · 3 changes waiting**, then **Syncing 3 changes…** (`src/netStatus.ts`); it steps aside
   while the progress pill shows and is gone when there's nothing to say. When the waiting changes are sent, a toast says "Back

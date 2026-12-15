@@ -7,7 +7,7 @@
      so a second tap does nothing; a repeat tap on the same control nudges the progress pill instead.
    - Work that lasts past a moment shows the progress pill under the toolbar: a ring that fills toward the expected time with a
      countdown ("3s"), learned from how long the same kind of work took before; past the estimate it spins and says "Almost done".
-   - When a tap's saves finish and the app said nothing itself, a short "Saved" toast confirms it.
+   - No "Saved" toast afterwards (dropped 2026-12-15): the change shows where it was made.
 
    Work is counted where it happens (`instrument`, wrapping the database and AI handed to the legacy app), never guessed from the DOM. */
 
@@ -84,21 +84,6 @@ function paint() {
 function showPill() { const p = pill(); paint(); p.classList.add("on"); clearInterval(tickTimer); tickTimer = setInterval(paint, 250); }
 function hidePill() { clearInterval(tickTimer); const p = document.getElementById("busy"); if (p) p.classList.remove("on", "over", "nudge"); }
 
-function toastShowing(): boolean { const t = document.getElementById("toast"); return !!t && t.style.display === "block"; }
-let lastToastChange = 0;
-function watchToast() {
-  const t = document.getElementById("toast");
-  if (!t || (t as HTMLElement & { _bw?: boolean })._bw) return;
-  (t as HTMLElement & { _bw?: boolean })._bw = true;
-  new MutationObserver(() => { lastToastChange = Date.now(); }).observe(t, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["style"] });
-}
-function confirmToast(text: string) {
-  const t = document.getElementById("toast");
-  if (!t) return;
-  t.textContent = text; t.style.display = "block";
-  const mine = t.textContent;
-  setTimeout(() => { if (t.textContent === mine) t.style.display = "none"; }, 1500);
-}
 
 function lock(t: Tap) {
   if (t.locked) return;
@@ -126,9 +111,8 @@ function finished() {
   clearTimeout(showTimer); hidePill();
   const t = tap;
   if (t && t.kinds.size) {
-    /* a short word when the app itself said nothing about the tap's work */
-    const said = lastToastChange > t.at || toastShowing();
-    if (!said && !t.kinds.has("ai")) confirmToast((t.kinds.has("delete") && !t.kinds.has("save") ? "Deleted" : "Saved") + (navigator.onLine === false ? " on this device" : ""));
+    /* no "Saved" toast after a tap any more (owner, 2026-12-15: toasts felt intrusive and unneeded): the change shows in
+       place, slow work has the progress pill, and with no connection the Offline pill counts what is waiting */
     release(t);
     tap = null;
   }
@@ -207,6 +191,4 @@ export function installTapFeedback() {
   document.addEventListener("pointerdown", onDown, true);
   document.addEventListener("touchstart", () => {}, { passive: true, capture: true }); // lets :active show on iOS
   document.addEventListener("click", onClick, true);
-  const w = () => watchToast();
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", w); else w();
 }
