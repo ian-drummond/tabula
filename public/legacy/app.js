@@ -241,15 +241,18 @@ async function applyMerge(p){
   const c=cleanTitle(keep);if(c.t!==keep.text&&keep.kind==="event"){keep.text=c.t;keep.time=c.time}
   await saveItem(keep);
 }
-function toastUndo(m,fn,editFn){const t=document.getElementById("toast");t.innerHTML=esc(m)+' <button id="tundo" style="margin-left:8px">Undo</button>'+(editFn?' <button id="tedit">Edit</button>':"");t.style.display="block";clearTimeout(toast.t);
-  document.getElementById("tundo").onclick=async()=>{t.style.display="none";await fn()};if(editFn)document.getElementById("tedit").onclick=()=>{t.style.display="none";editFn()};toast.t=setTimeout(()=>t.style.display="none",5000);
-  /* owner, 2026-12-02: it stayed too long. It closes after 5 seconds, or at the next click anywhere else. */
+/* The toast is a small glass pill above the tab bar (owner, 2026-12-15: the old dark box was "large, intrusive and ugly").
+   Only for what the screen doesn't already show: an item that left the page, an error, a result elsewhere. A change you can
+   see in place (a tick, a chip, a name) gets no toast. Message on one line; Undo / Edit / a Go button are plain words. */
+function toastUndo(m,fn,editFn){const t=document.getElementById("toast");t.innerHTML='<span class="tmsg">'+esc(m)+'</span><button id="tundo">Undo</button>'+(editFn?'<button id="tedit">Edit</button>':"");t.style.display="block";clearTimeout(toast.t);
+  document.getElementById("tundo").onclick=async()=>{t.style.display="none";await fn()};if(editFn)document.getElementById("tedit").onclick=()=>{t.style.display="none";editFn()};toast.t=setTimeout(()=>t.style.display="none",4000);
+  /* owner, 2026-12-02: it stayed too long. It closes after 4 seconds, or at the next click anywhere else. */
   toastUndo.at=Date.now()}
 /* Inbox: Enter in an entry's Revise box sends it; Esc closes it */
 document.addEventListener("keydown",e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains("capfix"))return;
   if(e.key==="Enter"){e.preventDefault();const b=t.closest("[data-cap]");const btn=b&&b.querySelector('[data-act="capfix"]');if(btn)btn.click()}
   else if(e.key==="Escape"){S.capFixOpen=null;paintContent()}});
-document.addEventListener("pointerdown",e=>{const t=document.getElementById("toast");if(!t||t.style.display==="none"||!t.querySelector("#tundo")||t.contains(e.target)||Date.now()-(toastUndo.at||0)<400)return;t.style.display="none"},true);
+document.addEventListener("pointerdown",e=>{const t=document.getElementById("toast");if(!t||t.style.display==="none"||!t.querySelector("button")||t.contains(e.target)||Date.now()-(toastUndo.at||0)<400)return;t.style.display="none"},true);
 function lastName(p){const n=String(p.name).trim().split(/\s+/);return(n.length>1?n[n.length-1]:n[0]).toLowerCase()}
 function firstName(p){return String(p.name).trim().split(/\s+/)[0].toLowerCase()}
 function personStats(p){
@@ -642,7 +645,7 @@ async function dnAct(act,el){
   if(act==="dnedit"){const d=el.dataset.d,n=dayNoteGet(d);S.dnBase={d,body:MR.splitDayNote(n&&n.detail).body,how:MR.splitDayNote(n&&n.detail).how,intent:(S.morning&&S.morning.days[d]&&S.morning.days[d].intention)||""};
     S.dnEdit=d;paintContent();setTimeout(()=>{const t=document.getElementById("dn_body");if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},0);return}
   if(act==="dncancel"){clearTimeout(dnT);await dnQ;const b=S.dnBase;S.dnEdit=null;S.dnBase=null;
-    if(b&&b.saved){const m=mrDay(b.d);if((m.intention||"")!==b.intent){m.intention=b.intent;await mrSave()}await dayNoteSave(b.d,b.body,b.how);toast("Put back as it was.",2000)}
+    if(b&&b.saved){const m=mrDay(b.d);if((m.intention||"")!==b.intent){m.intention=b.intent;await mrSave()}await dayNoteSave(b.d,b.body,b.how)}
     render();return}
   if(act==="dnmore"){S.dnMore=S.dnMore===el.dataset.d?null:el.dataset.d;paintContent();return}
   if(act==="dnsave"){clearTimeout(dnT);await dnQ;const d=el.dataset.d,bi=document.getElementById("dn_body"),ii=document.getElementById("dn_int"),hw=dnHowVal();const body=bi?bi.value:"";
@@ -653,7 +656,7 @@ async function dnAct(act,el){
        looks for updates to anything); what counts as new is measured from when Edit opened, since it saved as you wrote. On a
        past day the note's own date is that day, so what it finds lands there. */
     const added=base==null?r.added:MR.addedText(base+"\n"+(B.how||""),body+"\n"+(hw==null?"":hw));
-    if(r.n&&added&&added.length>12&&S.sample)await processNote(r.n.id);else toast("Saved.",2000);return}}
+    if(r.n&&added&&added.length>12&&S.sample)await processNote(r.n.id);return}}
 /* ---------- item helpers ---------- */
 const fname=id=>{const p=S.people.find(p=>p.id===id)||(S.arch_people||[]).find(p=>p.id===id)||{};return p.name?dispName(p):id};
 const pfull=id=>{const p=S.people.find(p=>p.id===id)||(S.arch_people||[]).find(p=>p.id===id)||{};return p.name||id};
@@ -1167,7 +1170,10 @@ function captureDroppedText(text){const now=Date.now(),D={id:uid("d"),text,pill:
 /* Ticking a task feels like Reminders: the circle fills at once (tickMark, before any saving), the row stays put for a moment,
    then slides away (leaveRows). The page repaints only after the tick's pop has played, never mid-animation. */
 const calmMotion=()=>window.matchMedia("(prefers-reduced-motion:reduce)").matches;
-function tickMark(el,done){const r=el.closest(".it");if(r){r.classList.remove("open","dropped");r.classList.toggle("done",done)}
+function tickMark(el,done){const r=el.closest(".it");if(r){r.classList.remove("open","dropped");r.classList.toggle("done",done);
+    /* the title is crossed off left to right, like Reminders: its words are wrapped once so a line can be drawn through them */
+    const tt=r.querySelector(".ttl");r.classList.toggle("striking",done&&!!tt);
+    if(done&&tt&&!tt.querySelector(":scope>.strk")){const s=document.createElement("span");s.className="strk";while(tt.firstChild)s.appendChild(tt.firstChild);tt.appendChild(s)}}
   el.classList.remove("open","dropped");el.classList.toggle("done",done);el.classList.toggle("tick",done);
   if(el.classList.contains("doc-chk"))el.innerHTML=done?ic("check"):"";else el.textContent=done?"✓":"";
   const lb=done?"Mark not done":"Mark complete";if(el.dataset.tip)el.dataset.tip=lb;el.setAttribute("aria-label",lb)}
@@ -1188,7 +1194,7 @@ async function completeTask(it){
     if(it.status==="done"&&it.recur&&!S.spawned[it.id]){try{S.spawned[it.id]=await spawnRecurring(it)}catch(e){}}
     if(typing())S.dirty=true;else leaveRows(it.id,paintContent)},1600);
   const t0=Date.now();await saveItem(it,{noRender:true});
-  const nm=String(it.text||"");toastUndo("Completed: "+(nm.length>40?nm.slice(0,40)+"…":nm),()=>reopenTask(it));
+  /* owner, 2026-12-15: no "Completed" toast. The tick, the grey and the strike-through show it; tapping the circle again undoes it. */
   setTimeout(()=>{if(it.status==="done"&&S.holdT[it.id])render()},Math.max(0,320-(Date.now()-t0)));
 }
 async function reopenTask(it){
@@ -1210,8 +1216,7 @@ function durMenu(it,el){closeDurMenu();const m=document.createElement("div");m.i
   m.style.left=Math.max(4,Math.min(r.left,innerWidth-w.width-6))+"px";m.style.top=(r.bottom+2+w.height>innerHeight?Math.max(4,r.top-w.height-2):r.bottom+2)+"px";
   m.addEventListener("mousedown",e=>e.preventDefault());
   m.addEventListener("click",async e=>{const o=e.target.closest("[data-dm]");if(!o)return;closeDurMenu();const n=+o.dataset.dm,was=it.minutes;
-    if(n>0)it.minutes=n;else delete it.minutes;await saveItem(it);
-    toastUndo(n>0?"Takes "+DT.fmtMinutes(n)+": "+String(it.text||"").slice(0,40):"No duration on "+String(it.text||"").slice(0,40),async()=>{if(was)it.minutes=was;else delete it.minutes;await saveItem(it)})})}
+    if(n>0)it.minutes=n;else delete it.minutes;await saveItem(it)})}
 function closeDurMenu(){const m=document.getElementById("durm");if(m)m.remove()}
 /* Reminders (owner, 2026-12-06: "could be used as a full-fledged Reminders app"). A task's `remindAt` is one moment in ms
    (src/reminders.ts); the server sends it (supabase/functions/push) to every device with notifications on (src/notify.ts,
@@ -1223,8 +1228,8 @@ function remPill(it){const R=RMD();if(!R||(it.kind||"task")!=="task"||!isOpen(it
   return`<button type="button" class="dur rem" data-act="rempick" title="Reminder ${esc(lab)}. Click to change" aria-label="Reminder ${esc(lab)}. Change">${ic("bell")}${esc(R.remindShort(it.remindAt))}</button>`}
 async function setRemind(it,at,quiet){const R=RMD(),was=it.remindAt,nm=String(it.text||"").slice(0,40);
   if(at)it.remindAt=at;else delete it.remindAt;await saveItem(it);paintContent();if(quiet)return;
-  const off=at&&S.notifyOn===false?" Turn on notifications in Settings › Notifications.":"";
-  toastUndo(at?"Reminder "+R.remindLabel(at)+": "+nm+"."+off:"No reminder on "+nm,async()=>{if(was)it.remindAt=was;else delete it.remindAt;await saveItem(it);paintContent()})}
+  /* the bell pill on the row shows the reminder; a word only when it can't ring */
+  if(at&&S.notifyOn===false)toastGo("Notifications are off on this device.","Settings",()=>openNotifSettings(),6000)}
 function openRemind(it){const R=RMD();if(!R||!it)return;blurActive();
   const due=it.due?tday(it):null,picks=R.quickPicks(Date.now(),due),cur=R.validRemind(it.remindAt)?it.remindAt:null;
   openModal(`<h3 style="margin-top:0">Reminder</h3><p class="mute dsm">${esc(it.text||"Untitled")}</p><div class="f">
@@ -1306,12 +1311,10 @@ function dueMenu(it,el){const t=today(),pk=DT.dueKindOf(it),cd=it.due||"";
 /* an event's Kind chip opens this (src/kinds.ts); picking one is the owner's choice, so it is no longer a guess */
 function evKindMenu(it,el){const ek=KN.eventKind(it),was={sub:it.sub,subAuto:it.subAuto,subAI:it.subAI,etype:it.etype,etypeAuto:it.etypeAuto,etypeAI:it.etypeAI};
   chipPop(el,KN.kindsOf("event").map(x=>copt(x.id,x.emoji+" "+x.label,!ek.by&&ek.id===x.id)).join(""),async v=>{
-    if(v===ek.id&&!ek.by)return;KN.setEventKind(it,v);await saveItem(it);
-    toastUndo(KN.kindLabel("event",v)+": "+String(it.text||"").slice(0,40),async()=>{for(const[f,x]of Object.entries(was)){if(x===undefined)delete it[f];else it[f]=x}await saveItem(it)})})}
+    if(v===ek.id&&!ek.by)return;KN.setEventKind(it,v);await saveItem(it)})}
 function listMenu(it,el){const cur=listOf(it);
   chipPop(el,copt("next","Next Action",cur==="next")+copt("waiting","Waiting For",cur==="waiting")+copt("someday","Someday",cur==="someday"),async v=>{
-    if(v===cur)return;const prev={list:it.list,due:it.due,date:it.date,dueKind:it.dueKind,monthly:it.monthly};setList(it,v);if(!it.due){delete it.dueKind;delete it.monthly}await saveItem(it);
-    toastUndo((v==="next"?"Back to next actions":v==="waiting"?"Waiting for":"Someday")+": "+String(it.text||"").slice(0,40),async()=>{for(const f of ["list","due","date","dueKind","monthly"])if(prev[f]===undefined)delete it[f];else it[f]=prev[f];await saveItem(it)})})}
+    if(v===cur)return;const prev={list:it.list,due:it.due,date:it.date,dueKind:it.dueKind,monthly:it.monthly};setList(it,v);if(!it.due){delete it.dueKind;delete it.monthly}await saveItem(it)})}
 document.addEventListener("mousedown",e=>{if(!(e.target.closest&&e.target.closest("#durm,[data-heard],[data-act=durpick],[data-act=chipdue],[data-act=chiplist],[data-act=wrmore],[data-act=chipfu]")))closeDurMenu()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDurMenu()});
 window.addEventListener("scroll",e=>{if(!(e.target&&e.target.closest&&e.target.closest("#durm")))closeDurMenu()},true);
@@ -1708,8 +1711,7 @@ const lnName=(it,id)=>(it.people||[]).includes(id)?pname(id):(()=>{const o=itemB
 async function setLinkKind(it,id,k){const o=(it.people||[]).includes(id)?null:itemById(id);
   const snap=[it,o].filter(Boolean).map(x=>[x,JSON.parse(JSON.stringify(x.plink||{}))]);
   if(o){AB.setPair(it,o,k,Date.now());await saveItem(o)}else it.plink={...(it.plink||{}),[id]:{k,by:"you",at:Date.now()}};
-  await saveItem(it);paintContent();
-  toastUndo((k==="mention"?"Mentioned: ":"Key: ")+lnName(it,id).slice(0,50)+".",async()=>{for(const[x,pl]of snap){x.plink=pl;await saveItem(x)}paintContent()})}
+  await saveItem(it);paintContent()}
 const abState={busy:0,asked:0,want:[],did:0};
 function abTerms(){const m={};nameTerms().forEach(([n,id])=>(m[id]=m[id]||[]).push(n));return m}
 function abScan(){if(!S.ready||!S.sample||!S.sample.json||abState.want.length||abState.busy||abState.asked>=40)return;const T=abTerms();
@@ -1740,7 +1742,7 @@ function openPlinkSheet(it){const ps=it.people||[],os=connOf(it).filter(o=>!AB.m
     document.querySelectorAll("#mbox select[data-p]").forEach(s=>{const p=s.dataset.p,k=s.value,o=os.find(x=>x.id===p);
       if(o){const c=AB.pairCall(it,o);if(c.k===k&&c.by)return;if(c.k===k&&!c.by)return;AB.setPair(it,o,k,now);pl[p]=it.plink[p];return}
       const e=pl[p];if(!e&&k===pLinkKind(it,p))return;if(e&&e.k===k&&e.by==="you")return;if(e&&e.k===k&&e.by==="ai"){pl[p]={...e,ok:true};return}pl[p]={k,by:"you",at:now}});
-    closeModal();it.plink=pl;for(const x of touched)await saveItem(x);paintContent();toastUndo("Saved.",async()=>{for(const[x,p]of snap){x.plink=p;await saveItem(x)}paintContent()})}}
+    closeModal();it.plink=pl;for(const x of touched)await saveItem(x);paintContent()}}
 /* the Inbox lists the AI's Mentioned calls until each is kept or changed */
 function abPending(){const out=[];for(const it of V())for(const[p,e]of Object.entries(it.plink||{}))if(e.by==="ai"&&e.k==="mention"&&!e.ok&&((it.people||[]).includes(p)||(()=>{const o=itemById(p);return o&&AB.linked(it,o)&&AB.pairCall(it,o).by==="ai"})()))out.push({it,p});return out}
 function abReviewPanel(){const L=abPending();if(!L.length)return"";const open=!!S.abOpen,show=open?L:L.slice(0,4);
@@ -2846,7 +2848,7 @@ document.addEventListener("click",async e=>{
   if(a==="kimgtog"){S.kimgOff=!S.kimgOff;try{localStorage.setItem("bj_kimgoff",S.kimgOff?"1":"0")}catch(_){}document.body.classList.toggle("nokimg",!!S.kimgOff);paintTop();return}
   if(a==="kimgpaste"){pasteImgs(b.dataset.id,b.closest("[data-kdz]"));return}
   const id=b.dataset.id,it=itemById(id),m=S.imgs.find(x=>x.id===b.dataset.iid);if(!it||!m)return;
-  if(a==="kimgkey"){it.thumb=m.id;await saveItem(it);toast("Key image set")}
+  if(a==="kimgkey"){it.thumb=m.id;await saveItem(it)}
   else if(a==="kimgdet"){
     const snap={parent:m.parent,links:[...(m.links||[])],thumb:it.thumb};
     const rest=[m.parent,...(m.links||[])].filter(x=>x&&x!==id);m.parent=rest[0]||"";m.links=rest.slice(1);
@@ -2890,7 +2892,6 @@ function sphereModal(mode,sel){
     if(SPHERES.length>=SPH_MAX){msg("That's the limit ("+SPH_MAX+" spheres).");return}
     const full=e+" "+n;SPHERES.push(full);await saveSpheres();
     if(sel&&!filterish){const op=document.createElement("option");op.value=full;op.textContent=full;sel.appendChild(op);sel.value=full;sel.dispatchEvent(new Event("change",{bubbles:true}))}
-    toast("Added sphere: "+full);
     if(mode==="edit"){q("#sphrows").innerHTML=rowsHtml();q("#sphnn").value="";q("#sphnn").focus()}else o.remove();
     render();
   }
@@ -3027,7 +3028,7 @@ const DRAGOK=window.matchMedia&&matchMedia("(pointer:fine)").matches;
 const DRAGA=DRAGOK?' draggable="true"':' data-tdrag="1"';
 function unlinkPair(a,b){for(const[x,y]of[[a,b],[b,a]]){x.events=(x.events||[]).filter(i=>i!==y.id);x.related=(x.related||[]).filter(i=>i!==y.id)}}
 async function linkTasks(a,b){const was=mLinked(a,b);await linkItems(a,b);
-  toastUndo("Linked.",async()=>{if(!was){unlinkPair(a,b);await saveItem(a);await saveItem(b)}})}
+}
 function mergeProposal(keep,others){
   others=[].concat(others);const all=[keep,...others],t=x=>String(x.text||"").trim(),ka=t(keep).toLowerCase();
   const ds=[...new Set(all.map(x=>(x.detail||"").trim()).filter(Boolean))],open=all.filter(isOpen),pool=open.length?open:all;
@@ -3748,7 +3749,7 @@ const collMark=(id,plain)=>{try{const t=tagCat().byId.get(id);if(t&&(t.img||t.ic
 const EMOJI_SET=["📚","📖","📝","✅","⭐","🎯","💡","🔥","🏠","🏫","🎓","💼","📅","✉️","📞","💬","👪","❤️","🎵","🎨","📷","🎬","🍳","🌱","🌳","✈️","🚗","🏃","💪","🧘","💰","🧾","🔧","💻","📱","🔒","🎁","🎉","🏆","🧠","🔬","🧪","⚖️","🕊️","🙏","🗂️","📌","🔖","🧭","☕","🍎","🐾"];
 function emojiPop(el,id){const x=tagCat().byId.get(id);if(!x)return;
   chipPop(el,`<div class="emogrid">${EMOJI_SET.map(e=>`<div class="opt emo${x.icon===e?" cur":""}" role="menuitem" data-cv="${e}">${e}</div>`).join("")}</div>${x.icon?copt("","No Emoji",false):""}`,async v=>{
-    const was=x.icon||"";await tgSave([{id,icon:v}]);toastUndo(v?"“"+x.name+"” is now "+v+".":"Emoji removed from “"+x.name+"”.",async()=>{await tgSave([{id,icon:was}])})})}
+    await tgSave([{id,icon:v}])})}
 /* a picture for a tag: cropped square to 256px, stored like any image (S.imgs), linked from the tag's record */
 function tgPickImage(id){const inp=document.createElement("input");inp.type="file";inp.accept="image/*";
   inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;try{
@@ -4007,7 +4008,7 @@ async function tagRename(id){const c=tagCat(),t=c.byId.get(id);if(!t)return;
   if(t.legacy&&t.legacy.sphere){sphereModal("edit");return}
   const nn=await askText("Rename “"+t.name+"”",t.name);if(!nn||!nn.trim()||nn.trim()===t.name)return;
   if(t.group){await tgSave([{id,name:nn.trim()}],"Renamed to “"+nn.trim()+"”.");return}
-  const co=S.colls.find(x=>x.id===id);if(co){const was=co.name;co.name=nn.trim();upsertLocal("colls",co);await save("colls",co);render();toastUndo("Renamed to “"+co.name+"”.",async()=>{co.name=was;upsertLocal("colls",co);await save("colls",co);render()})}}
+  const co=S.colls.find(x=>x.id===id);if(co){co.name=nn.trim();upsertLocal("colls",co);await save("colls",co);render()}}
 /* deleting a group keeps what was inside it: those tags move up one level */
 async function tagDeleteGroup(id){const c=tagCat(),t=c.byId.get(id);if(!t||!t.group)return;
   const kids=c.children.get(id)||[];
@@ -4541,11 +4542,10 @@ function famRole(p,FT){const r=relList(p).find(x=>/^(Spouse|Partner|Child|Parent
   const ts=tiesOfP(p.id).filter(t=>TI.isFamily(t.type)&&TI.isActive(t,today()));
   if(!ts.length)return FT.get(p.id)==="extended"?"Extended family":"";
   const t=ts.find(t=>FT.has(TI.other(t,p.id)))||ts[0],o=TI.other(t,p.id);return tfirst(o)+"’s "+TI.roleOf(t,o,today()).toLowerCase()}
-/* the owner says who is immediate family, extended family or not family (p.fam); Undo puts back what it was */
+/* the owner says who is immediate family, extended family or not family (p.fam); the page shows it, so no toast */
 async function famSet(id,v){const p=S.people.find(x=>x.id===id);if(!p)return;
   if((TI.familyTiers(S.people,tiesAll(),today()).get(id)||"none")===v)return;
-  const was=p.fam;p.fam=v;upsertLocal("people",p);await save("people",p);paintContent();
-  toastUndo(v==="none"?dispFirst(p)+" is no longer listed as family.":dispFirst(p)+" is now "+v+" family.",async()=>{if(was)p.fam=was;else delete p.fam;upsertLocal("people",p);await save("people",p);paintContent()})}
+  p.fam=v;upsertLocal("people",p);await save("people",p);paintContent()}
 document.addEventListener("change",async e=>{const t=e.target;if(!t||!t.classList||!t.classList.contains("famadd"))return;const v=t.value.trim().toLowerCase();if(!v)return;
   let p=S.people.find(x=>!x.ignored&&(dispName(x).toLowerCase()===v||String(x.name||"").toLowerCase()===v));
   /* a name nobody has yet becomes a new person (the box offers "Add new person") */
@@ -5012,13 +5012,11 @@ function photoPick(pid){const p=S.people.find(x=>x.id===pid);if(!p)return;const 
   const box=document.getElementById("mbox");
   g("ppk_c").onclick=closeModal;
   const q=g("ppk_q");if(q)q.oninput=()=>{g("ppk_o").innerHTML=others(q.value)};
-  const rm=g("ppk_rm");if(rm)rm.onclick=async()=>{const was=p.photoImg;delete p.photoImg;upsertLocal("people",p);await save("people",p);closeModal();paintContent();
-    toastUndo(nm+": photo removed.",async()=>{p.photoImg=was;upsertLocal("people",p);await save("people",p);paintContent()})};
+  const rm=g("ppk_rm");if(rm)rm.onclick=async()=>{delete p.photoImg;upsertLocal("people",p);await save("people",p);closeModal();paintContent()};
   box.addEventListener("click",async e=>{const b=e.target.closest&&e.target.closest("[data-ppk]");if(!b)return;e.preventDefault();e.stopPropagation();
-    const m=S.imgs.find(x=>x.id===b.dataset.ppk);if(!m)return;const was=p.photoImg;p.photoImg=m.id;
+    const m=S.imgs.find(x=>x.id===b.dataset.ppk);if(!m)return;p.photoImg=m.id;
     if(!(m.people||[]).includes(p.id)){m.people=[...(m.people||[]),p.id];upsertLocal("imgs",m);await save("imgs",m)}
-    upsertLocal("people",p);await save("people",p);closeModal();paintContent();
-    toastUndo(nm+": profile photo set.",async()=>{p.photoImg=was;if(!was)delete p.photoImg;upsertLocal("people",p);await save("people",p);paintContent()})})}
+    upsertLocal("people",p);await save("people",p);closeModal();paintContent()})}
 function cropModal(pid){
   const p=S.people.find(x=>x.id===pid),u=p&&photoUrl(p);if(!u){photoPick(pid);return}
   const old=document.getElementById("cropm");if(old)old.remove();
@@ -6198,9 +6196,9 @@ function plLocate(){return new Promise(res=>{if(S.plMe&&Date.now()-S.plMe.at<300
 /* a search result saved as a place, with the town, state and country it needs (src/places.ts › fromFound) */
 async function plFromFound(f,into){const r=PL.fromFound(f,plAll(),plNewId,Date.now(),into);for(const a of r.make)await plSave(a);await plSave(r.place);return{place:r.place,made:r.make}}
 async function plLink(it,pid,quiet){if(!it||!pid||(it.places||[]).includes(pid))return false;const was=(it.places||[]).slice();it.places=[...was,pid];await saveItem(it);
-  if(!quiet)toastUndo("At "+((plById(pid)||{}).name||"the place")+".",async()=>{it.places=was;await saveItem(it)});return true}
+  return true}
 async function plUnlink(it,pid){const was=(it.places||[]).slice(),pl0=it.plink&&it.plink[pid];it.places=was.filter(x=>x!==pid);if(pl0)delete it.plink[pid];await saveItem(it);
-  toastUndo("Removed "+((plById(pid)||{}).name||"the place")+".",async()=>{it.places=was;if(pl0)(it.plink=it.plink||{})[pid]=pl0;await saveItem(it)})}
+}
 /* an item's Where: its places as chips; words processing read but couldn't match ("whereText") wait in grey with Add as a Place */
 function plWhereRead(it){const id=esc(it.id),L=itPlaces(it),all=plAll();
   const ch=L.map(p=>`<span class="ch${plMen(it,p.id)?" pmen":""}" data-go="place:${esc(p.id)}" role="link" tabindex="0" title="${esc(PL.placeLine(p,all))}">${plTile(p,"sm")}${esc(p.name)}</span>`).join("");
@@ -6393,7 +6391,7 @@ function openPlaceEdit(p){if(!p)return;const all=plAll(),inner=new Set(PL.inside
     const a=g("pe_a").value.trim();if(a)p.address=a.slice(0,200);else delete p.address;
     const ak=g("pe_aka").value.split(",").map(x=>x.trim()).filter(Boolean);if(ak.length)p.akas=ak;else delete p.akas;
     const nt=g("pe_note").value.trim();if(nt)p.note=nt;else delete p.note;
-    closeModal();await plSave(p);paintTop();render();toastUndo("Saved.",async()=>{Object.keys(p).forEach(k=>delete p[k]);Object.assign(p,was);await plSave(p);paintTop();render()})}}
+    closeModal();await plSave(p);paintTop();render()}}
 /* + Add on a place: a new event, task or note here, a person, or something you have */
 function openPlaceAdd(p){if(!p)return;
   openModal(`<h3>Add to ${esc(p.name)}</h3><p class="mute">A new one is made here. To connect something you already have, pick Link Something I Have.</p>
@@ -6404,12 +6402,12 @@ function openPlaceAdd(p){if(!p)return;
   const go=async()=>{const t=g("pa_t").value.trim(),kk=g("pa_k").value;if(!t){g("pa_t").focus();return}closeModal();const sp=smartParse(t,kk),day=sp.when.date||today();
     const n={id:uid("i"),kind:kk,text:sp.text||t,date:day,sphere:sp.sphere||DEFAULT_SPHERE,people:sp.people,events:[],related:[],colls:sp.colls,places:[...new Set([p.id,...sp.places])],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Added from a place"}};
     if(kk==="task"){n.status="open";if(sp.when.date)n.due=sp.when.date}if(kk==="event"&&sp.when.time)n.time=sp.when.time;
-    await saveItem(n);paintContent();toastUndo("Added “"+safeTitle(n).slice(0,40)+"”.",async()=>{n.deleted_at=new Date().toISOString();await saveItem(n);paintContent()})};
+    await saveItem(n);paintContent()};
   g("pa_ok").onclick=go;g("pa_t").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}}}
 function openPlacePerson(p){const L=S.people.filter(x=>!x.ignored&&!x.isSelf&&x.kind!=="group"&&!(p.people||[]).includes(x.id)).sort((a,b)=>a.name.localeCompare(b.name));
   openModal(`<h3>Link a Person</h3><p class="mute">Someone who goes to ${esc(p.name)}, works there or lives there.</p><div class="f"><label for="pp_s">Person</label><select id="pp_s"><option value="">Pick a person…</option>${L.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("")}</select></div><div class="row"><button id="pp_c">Cancel</button><button class="pri" id="pp_ok">Link</button></div>`);
   g("pp_c").onclick=closeModal;g("pp_ok").onclick=async()=>{const v=g("pp_s").value;if(!v)return;closeModal();const was=(p.people||[]).slice();p.people=[...was,v];await plSave(p);render();
-    toastUndo("Linked "+pname(v)+".",async()=>{p.people=was;await plSave(p);render()})}}
+}}
 function openPlaceItem(p){const L=V().filter(i=>!(i.places||[]).includes(p.id)&&!i.sensitive).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
   const row=i=>`<button type="button" class="mlr" data-pi="${esc(i.id)}" style="display:block;width:100%;text-align:left">${kindTileOf(i,"sm")} <span class="ttl">${esc(shortOf(i).slice(0,70))}</span> <span class="mute dsm">${esc(kindWordOf(i))} · ${esc(shortDate(i.date||""))}</span></button>`;
   openModal(`<h3>Link Something I Have</h3><p class="mute">An event, task, note or document that happened at ${esc(p.name)} or is about it.</p><input id="pi_q" type="search" placeholder="Search" aria-label="Search your items"><div id="pi_l" style="max-height:50vh;overflow:auto;margin-top:var(--s2)">${L.slice(0,40).map(row).join("")}</div><div class="row"><button id="pi_c">Cancel</button></div>`);
@@ -6470,7 +6468,7 @@ document.addEventListener("click",e=>{const el=e.target.closest&&e.target.closes
     case"plcmerge":openPlaceMerge(plById(S.arg));break;
     case"plcdel":plDelete(plById(S.arg));break;
     case"plcpunlink":{e.preventDefault();e.stopPropagation();const p=plById(S.arg),pid=el.dataset.pid;if(!p)break;const was=(p.people||[]).slice();p.people=was.filter(x=>x!==pid);
-      plSave(p).then(()=>{render();toastUndo("Unlinked "+pname(pid)+".",async()=>{p.people=was;await plSave(p);render()})});break}
+      plSave(p).then(()=>render());break}
     case"plcconv":plConvert();break;
     case"plcconvno":localStorage.setItem("bj_plconv_no","1");paintContent();break;
   }},true);
@@ -6783,7 +6781,7 @@ function openConnAdd(x){const kw=kindWord(x.kind||"task").toLowerCase();
   setTimeout(()=>{const t=g("ca_t");if(t)t.focus()},60);
   g("ca_c").onclick=closeModal;g("ca_l").onclick=()=>{closeModal();openMergePick(x)};
   const go=async()=>{const t=g("ca_t").value.trim(),kk=g("ca_k").value;if(!t){g("ca_t").focus();return}closeModal();
-    const n=await newConnected(x,kk,t);paintContent();toastUndo("Added “"+safeTitle(n).slice(0,40)+"”.",async()=>{await removeConnected(x,n);paintContent()})};
+    await newConnected(x,kk,t);paintContent()};
   g("ca_ok").onclick=go;g("ca_t").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}}}
 /* a new item made from x: same sphere, its people and collections, the day of x, `parent` = x (From), linked both ways */
 async function newConnected(x,kk,t){const sp=smartParse(t,kk),day=sp.when.date||(x.kind==="event"?x.date:tday(x))||today();
@@ -7024,11 +7022,11 @@ document.addEventListener("change",e=>{
         if(Object.keys(sh).length)R.show=sh;else delete R.show;
         await tgSave([{id,rules:Object.keys(R).length?R:null}],({rsidebar:v?"“"+x.name+"” shows in the sidebar.":"“"+x.name+"” is off the sidebar.",rai:v?"The AI may suggest “"+x.name+"”.":"The AI won't suggest “"+x.name+"”.",rule:v==="one"?"One per item inside “"+x.name+"”.":v==="many"?"Any number per item inside “"+x.name+"”.":"“"+x.name+"” follows the rule above it."})[k]);return}
       if(k==="icon"){await tgSave([{id,icon:String(v).trim().slice(0,8)}]);return}
-      if(k==="name"){const nm=v.trim();if(!nm||nm===x.name){paintInsp(true);return}if(x.group)await tgSave([{id,name:nm}],"Renamed to “"+nm+"”.");else{const co=S.colls.find(y=>y.id===id);if(co){const was=co.name;co.name=nm;upsertLocal("colls",co);await save("colls",co);render();toastUndo("Renamed to “"+nm+"”.",async()=>{co.name=was;upsertLocal("colls",co);await save("colls",co);render()})}}}
+      if(k==="name"){const nm=v.trim();if(!nm||nm===x.name){paintInsp(true);return}if(x.group)await tgSave([{id,name:nm}],"Renamed to “"+nm+"”.");else{const co=S.colls.find(y=>y.id===id);if(co){co.name=nm;upsertLocal("colls",co);await save("colls",co);render()}}}
       else if(k==="color"&&!(x.legacy&&x.legacy.sphere))await tgSave([{id,color:v}]);
       else if(k==="sdef")await tgSave([{id,definition:v.trim()}],"Saved what “"+x.name+"” means.");
       else if(k.startsWith("sig:")){const kind=k.slice(4),list=[...new Set(v.split(",").map(s=>s.trim()).filter(Boolean))];await tgSave([{id,signals:{...(x.signals||{}),[kind]:list}}],"Signals saved for “"+x.name+"”.")}
-      else if(k==="definition"){const co=S.colls.find(y=>y.id===id);if(co){co.definition=v.trim();co.dynamic=!!co.definition;upsertLocal("colls",co);await save("colls",co);render();toast("Definition saved.")}}})();return}
+      else if(k==="definition"){const co=S.colls.find(y=>y.id===id);if(co){co.definition=v.trim();co.dynamic=!!co.definition;upsertLocal("colls",co);await save("colls",co);render()}}})();return}
   if(t.dataset.act==="tgsall"&&S.tgsel){(S.tgshown||[]).forEach(id=>{if(t.checked)S.tgsel.ids[id]=true;else delete S.tgsel.ids[id]});paintContent();return}
   if(t.dataset.act==="psall"&&S.psel){(S.pshown||[]).forEach(id=>{if(t.checked)S.psel.ids[id]=true;else delete S.psel.ids[id]});paintContent();return}
   if(t.dataset.act==="csall"&&S.csel){(S.cshown||[]).forEach(id=>{if(t.checked)S.csel.ids[id]=true;else delete S.csel.ids[id]});paintContent();return}
@@ -7177,7 +7175,7 @@ document.addEventListener("click",async e=>{
     case"tlabout":{const x=itemById(el.dataset.id),p=el.dataset.p;if(!x)break;await setLinkKind(x,p,"about");break}
     case"tlcopies":{const cp=(S._tlCopies||{})[id];if(it&&cp&&cp.length){const L=[it,...cp.map(c=>S.items.find(x=>x.id===c.id))].filter((i,n,a)=>i&&!i.deleted_at&&a.indexOf(i)===n);if(L.length>1)openMergeItemsMany(L);else paintContent()}break}
     case"tlmore":(S.tlLim=S.tlLim||{})[key]=(((S.tlLim||{})[key])||60)+200;paintContent();break;
-    case"tllink":{const t=S.items.find(i=>i.id===el.dataset.id),pid=((S.tlx||{})[key]||{}).pid;if(t&&pid&&!(t.people||[]).includes(pid)){t.people=[...(t.people||[]),pid];await saveItem(t);toastUndo("Linked to "+pname(pid)+".",async()=>{t.people=(t.people||[]).filter(p=>p!==pid);await saveItem(t)})}break}
+    case"tllink":{const t=S.items.find(i=>i.id===el.dataset.id),pid=((S.tlx||{})[key]||{}).pid;if(t&&pid&&!(t.people||[]).includes(pid)){t.people=[...(t.people||[]),pid];await saveItem(t)}break}
     case"sortdir":{const s=S.sorts[key]||{f:"date",d:1};S.sorts[key]={f:s.f,d:-s.d};paintContent();break}
     case"cycle":if(it&&it.kind==="task"){const dn=it.status==="done";tickMark(el,!dn);if(dn)await reopenTask(it);else await completeTask(it)}break;
     case"undone":if(it)await reopenTask(it);break;
@@ -7225,7 +7223,7 @@ document.addEventListener("click",async e=>{
     case"newnote":if(it){const n=await newNoteFor(it);openFull(n.id);setTimeout(()=>{const ta=document.querySelector('.doc .nedit textarea');if(ta)ta.focus()},300)}break;
     case"ed":{const box=el.closest(".nedit"),ta=box.querySelector("textarea");edCmd(ta,el.dataset.v);break}
     case"popout":if(id)popOut(id);break;
-    case"poph":{const h=location.hash||"#day:"+today();if(!S.ptabs.some(t=>t.h===h))S.ptabs.push({h});saveTabs();toast("Opened in its own tab",2000);render();break}
+    case"poph":{const h=location.hash||"#day:"+today();if(!S.ptabs.some(t=>t.h===h))S.ptabs.push({h});saveTabs();render();break}
     case"gotab":location.hash=el.dataset.h;break;
     case"closetab":{e.stopPropagation();const n=+el.dataset.n,t=S.ptabs[n];S.ptabs.splice(n,1);saveTabs();if(t&&t.h===location.hash)location.hash=S.mainHash||"#day:"+today();else paintContent();break}
     case"restore":restoreOne(el.dataset.c,el.dataset.id);break;
@@ -7314,7 +7312,7 @@ document.addEventListener("click",async e=>{
     case"mlink":{const x=itemById(el.dataset.id);if(x)openMergePick(x);break}
     case"connadd":{const x=itemById(el.dataset.id);if(x)openConnAdd(x);break}
     case"connmen":{S.connMen=S.connMen||{};S.connMen[el.dataset.id]=!S.connMen[el.dataset.id];paintContent();break}
-    case"tgunfile":{const x=itemById(el.dataset.id);if(x){const snap=JSON.parse(JSON.stringify(x));await tagUnfile(x,el.dataset.t);toastUndo("Removed the tag.",async()=>{upsertLocal("items",snap);await save("items",snap);render()});render()}break}
+    case"tgunfile":{const x=itemById(el.dataset.id);if(x){await tagUnfile(x,el.dataset.t);render()}break}
     case"conv":{const x=itemById(el.dataset.id);if(x)await convertItems([x],el.dataset.v);break}
     case"intoev":{const x=itemById(el.dataset.id);if(x)await moveIntoEvents([x]);break}
     case"ntno":S.maint.ntCardOff=Date.now()+14*864e5;await saveMaint();render();break;
@@ -7322,7 +7320,7 @@ document.addEventListener("click",async e=>{
     case"splittask":{const x=itemById(el.dataset.id);if(x)await splitTask(x);break}
     case"cropphoto":cropModal(el.dataset.id);break;
     case"ppick":photoPick(el.dataset.id);break;
-    case"imgprofile":{const m=S.imgs.find(x=>x.id===el.dataset.iid),p=S.people.find(x=>x.id===el.dataset.eid);if(m&&p){p.photoImg=m.id;if(!m.people.includes(p.id)){m.people.push(p.id);upsertLocal("imgs",m);await save("imgs",m)}upsertLocal("people",p);await save("people",p);toast(p.name+": profile photo set");paintContent()}break}
+    case"imgprofile":{const m=S.imgs.find(x=>x.id===el.dataset.iid),p=S.people.find(x=>x.id===el.dataset.eid);if(m&&p){p.photoImg=m.id;if(!m.people.includes(p.id)){m.people.push(p.id);upsertLocal("imgs",m);await save("imgs",m)}upsertLocal("people",p);await save("people",p);paintContent()}break}
     case"imgrm":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m&&await ask("Remove this image? It will be deleted for good.","Remove")){S.imgs=S.imgs.filter(x=>x.id!==m.id);S.people.filter(p=>p.photoImg===m.id).forEach(p=>{delete p.photoImg;save("people",p)});await del("imgs",m.id);try{S.assets&&S.assets.delete&&S.assets.delete(m.aid)}catch(x){}paintContent()}break}
     /* voice notes (app.js › Voice notes) */
     case"vndl":{const r=audioById(el.dataset.vid);if(r)await vnDownload(r);break}
@@ -7526,7 +7524,7 @@ document.addEventListener("click",async e=>{
     case"doclink":{const d=itemById(el.dataset.id);if(!d)break;const DD=window.tabulaDocuments,url=await askText("Link to the document (Google Doc, Drive file or any web page):",DD.docUrl(d)||"https://");if(!url)break;
       const p=DD.parseLink(url);if(!p){toast("That doesn't look like a web address.");break}
       const was=d.doc?JSON.parse(JSON.stringify(d.doc)):undefined;d.doc={...(d.doc||{}),provider:p.provider,url:p.url,label:p.label,textStatus:(d.doc&&d.doc.textStatus)||"none"};if(p.fileId)d.doc.fileId=p.fileId;else delete d.doc.fileId;
-      await saveItem(d);toastUndo("Link changed.",async()=>{if(was)d.doc=was;else delete d.doc;await saveItem(d)});break}
+      await saveItem(d);break}
     case"filerm":{const fid=el.dataset.fid;if(el.dataset.cap){const cp=(S.caps||[]).find(k=>k.id===el.dataset.cap);if(cp){cp.files=(cp.files||[]).filter(x=>x.id!==fid);await save("caps",cp);render()}}
       else if(it){it.files=(it.files||[]).filter(x=>x.id!==fid);await saveItem(it)}break}
     case"pign":{await ignorePerson(el.dataset.n);toast(el.dataset.n+" won't be suggested again. Undo in Data, Not tracked.",5000);render();break}
@@ -7898,7 +7896,7 @@ async function edCancel(){clearTimeout(edT);const E=S.ed;S.ed=null;await edQ;
   if(E&&E.saved&&E.orig){const c=E.kind==="person"?"people":E.kind==="org"?"orgs":"colls";upsertLocal(c,E.orig);await save(c,E.orig);if(E.rel)await relRestore(E.rel);
     /* people this edit made for a new relationship go again, unless something else now uses them */
     for(const pid of E.made||[]){if(V().some(i=>(i.people||[]).includes(pid))||tiesAll().some(t=>TI.touches(t,pid))||hhOfP(pid))continue;S.people=S.people.filter(z=>z.id!==pid);await del("people",pid)}
-    toast("Put back as it was.")}
+}
   paintContent()}
 async function edDone(){clearTimeout(edT);const E=S.ed;if(!E)return;edSync();await edQueue(()=>edCommit(true,E))}
 async function edCommit(close,E){E=E||S.ed;if(!E)return false;if(E===S.ed)edSync();const{kind,id,d}=E,c=kind==="person"?"people":kind==="org"?"orgs":"colls",x=S[c].find(a=>a.id===id);
@@ -7922,7 +7920,7 @@ async function edCommit(close,E){E=E||S.ed;if(!E)return false;if(E===S.ed)edSync
   else{const name=String(d.name||"").trim();if(!name){if(close)toast("A collection needs a name.");return false}Object.assign(o,{name,dynamic:!!d.dynamic,definition:d.definition})}
   if(kind!=="person"){shut();upsertLocal(c,o);await save(c,o)}
   E.saved=true;E.base=JSON.stringify(E.d);
-  if(close){render();toast("Saved.")}
+  if(close)render()
   return true}
 /* Home on Done: a household's town and address are shared, so editing them here changes them for everyone in it */
 async function edSaveHome(p,d){const want=d.hh||"",cur=hhOfP(p.id),place=String(d.place||"").trim(),addr=String(d.address||"").trim();
@@ -8009,7 +8007,7 @@ function editProp(id){const p=S.props.find(x=>x.id===id);if(!p||!p.item)return;c
       const ni={...it,text:g("pe_t").value.trim()||it.text,detail:g("pe_d").value,kind:g("pe_k").value,sphere:g("pe_s").value,date:g("pe_dt").value||p.date};
       if(ni.kind==="task"&&!ni.status)ni.status="open";
       noteCorrection(p,ni.kind);p.item=ni;p.edited=true;p.date=ni.date;p.tagPeople=[...S.peNames];const tc=(document.querySelector("#pe_cl input")||{}).value||"";if(tc.trim()&&!S.peColls.some(n=>n.toLowerCase()===tc.trim().toLowerCase()))S.peColls.push(tc.trim());p.tagColls=[...S.peColls];
-      closeModal();await save("props",p);render();toast("Saved")
+      closeModal();await save("props",p);render()
     }catch(e){toast("Couldn't save: "+(e&&e.message||e),6000)}}}
 /* ---------- people details from Google Contacts and email ---------- */
 const CONSUMER_DOM=/^(gmail|googlemail|yahoo|ymail|icloud|me|mac|outlook|hotmail|live|msn|aol|comcast|verizon|proton|protonmail|att|sbcglobal|earthlink|optonline)\./i;
@@ -9551,7 +9549,7 @@ function glossEdit(id,pre){const e=id?(S.gloss||[]).find(x=>x.id===id):null,v=e|
   g("gle_ok").onclick=async()=>{const term=g("gle_t").value.replace(/\s+/g," ").trim();if(!term){toast("Type how the word is spelled.");return}
     const clash=(S.gloss||[]).find(x=>x.term.toLowerCase()===term.toLowerCase()&&x.id!==(e&&e.id));
     const n=GL.cleanEntry(e?e.id:clash?clash.id:GL.newId(),{term,kind:g("gle_k").value,heard:g("gle_h").value,note:g("gle_n").value});if(!n)return;
-    await glossPut(n);openGlossary();toast((e||clash?"Saved ":"Added ")+n.term+" to your glossary.")};
+    await glossPut(n);openGlossary()};
   if(e)g("gle_del").onclick=async()=>{const was=await glossDel(e.id);openGlossary();if(was)toastUndo("Removed "+was.term+" from your glossary.",async()=>{await glossPut({...was,gone:false});if(g("gl_own"))openGlossary()})}}
 async function ignorePerson(name){const k=ignKey(name);if(!k)return;S.ign.people[k]={name:String(name).trim(),at:Date.now(),n:((S.ign.people[k]||{}).n||0)+1};await saveIgn();
   for(const p of S.props.filter(x=>x.status==="pending"&&(x.tagPeople||[]).some(n=>ignKey(n)===k))){p.tagPeople=p.tagPeople.filter(n=>ignKey(n)!==k);await save("props",p)}}
@@ -9924,7 +9922,7 @@ document.addEventListener("input",e=>{const t=e.target;if(!atEligible(t))return;
       /* saving may have drawn the page again: take the box as it is now */
       const t2=document.querySelector(`[data-xid="${CSS.escape(c.xid)}"] .ta-hlw>textarea`);if(t2&&t2!==t){t=t2;if(t.hidden){const tg=t.closest(".mdwrap").querySelector("[data-act=mdtog]");if(tg)mdToggle(tg)}}
       t.focus();t.setSelectionRange(c.z,c.z);
-      await refSet(it,t.value.slice(c.a,c.z),p);hlPaint(t);hlRemember(t);toast("Tagged "+p.title)}});
+      await refSet(it,t.value.slice(c.a,c.z),p);hlPaint(t);hlRemember(t)}});
     const inp=amEl&&amEl.querySelector(".ati");if(inp){inp.value=c.s;inp.select()}hide()});
 })();
 /* link these words in this item's text to a picked record: the words stay as typed ("Jen", "Mom", "Mark") and point at it
@@ -9967,7 +9965,7 @@ function refName(go){const i=go.indexOf(":"),k=go.slice(0,i),id=go.slice(i+1);
     if(btn.dataset.lp==="unlink"){hide();it.refs={...(it.refs||{}),[c.words.trim().toLowerCase()]:""};await saveItem(it,{noRender:true});const t=box();if(t){t.focus();hlPaint(t);hlRemember(t)}
       toast("Unlinked “"+c.words.trim()+"”. "+refName(c.go)[0]+" stays tagged on this item.");return}
     const r=bar.getBoundingClientRect();hide();
-    amOpen({x:r.left,y:r.bottom+4,q:c.words.trim(),input:true,sel:true,ctx:it,pick:async p=>{const t=box();if(t)t.focus();await mnAssoc(it,p.k,p.id);await refSet(it,c.words,p);const t2=box();if(t2){t2.focus();t2.setSelectionRange(c.en,c.en);hlPaint(t2);hlRemember(t2)}toast("“"+c.words.trim()+"” now links to "+p.title)}});
+    amOpen({x:r.left,y:r.bottom+4,q:c.words.trim(),input:true,sel:true,ctx:it,pick:async p=>{const t=box();if(t)t.focus();await mnAssoc(it,p.k,p.id);await refSet(it,c.words,p);const t2=box();if(t2){t2.focus();t2.setSelectionRange(c.en,c.en);hlPaint(t2);hlRemember(t2)}}});
     const inp=amEl&&amEl.querySelector(".ati");if(inp){inp.value=c.words.trim();inp.select()}});
 })();
 document.addEventListener("keydown",e=>{if(amS&&amS.o.ta&&e.target===amS.o.ta)amKey(e)},true);
@@ -9987,10 +9985,10 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
       if(!ctx)return;
       if(m==="remove"){if(!await ask("Remove the link to “"+e.title.slice(0,50)+"”? Both stay; only the link is removed.","Remove Link"))return;
         if(a.classList.contains("mn")){const rx=mnRx(k,id);for(const f of["detail","text"])if(ctx[f])ctx[f]=ctx[f].replace(rx,"$1")}
-        await mnUnassoc(ctx,k,id);await saveItem(ctx);kill();render();toast("Link removed.");return}
+        await mnUnassoc(ctx,k,id);await saveItem(ctx);kill();render();return}
       if(m==="change"){const rc=card.getBoundingClientRect();kill();amOpen({x:rc.left,y:rc.top,q:"",ctx,input:true,pick:async r=>{
         if(a.classList.contains("mn")){const rx=mnRx(k,id),ins="@["+r.title.replace(/[\[\]]/g,"")+"]("+r.k+":"+r.id+")";for(const f of["detail","text"])if(ctx[f])ctx[f]=ctx[f].replace(rx,ins)}
-        await mnUnassoc(ctx,k,id);await mnAssoc(ctx,r.k,r.id);await saveItem(ctx);render();toast("Link changed.")}})}});}
+        await mnUnassoc(ctx,k,id);await mnAssoc(ctx,r.k,r.id);await saveItem(ctx);render()}})}});}
   /* a mouse only: on a phone a card shown from a tap's hover makes Safari wait for a second tap before it follows the link */
   document.addEventListener("pointerover",e=>{if(e.pointerType!=="mouse")return;const a=e.target.closest&&e.target.closest("a.mn,a.tl[data-go]");if(!a||a===cur)return;clearTimeout(hideT);clearTimeout(showT);showT=setTimeout(()=>show(a),200)});
   document.addEventListener("mouseout",e=>{const a=e.target.closest&&e.target.closest("a.mn,a.tl[data-go]");if(a){clearTimeout(showT);later()}});
@@ -10161,7 +10159,7 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
   document.addEventListener("mousedown",e=>{if(e.target.closest&&e.target.closest(".aiq-rev button,#aiq-menu,.aiq-b"))e.preventDefault()},true);
   document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".aiq-rev button[data-r]");if(!b||!rev)return;e.stopPropagation();const r=b.dataset.r,n=+b.dataset.n;
     if(r==="done"){revClose();return}
-    if(r==="undo"){const el=document.contains(rev.el)?rev.el:refind(rev.loc);if(el)setVal(el,rev.before);revClose();toast("Put back as you wrote it.");return}
+    if(r==="undo"){const el=document.contains(rev.el)?rev.el:refind(rev.loc);if(el)setVal(el,rev.before);revClose();return}
     if(r==="diff"){rev.diff=!rev.diff;revPaint();return}
     if(r==="other"){rev.other=n;revPaint();return}
     if(r==="otherok"){const i=rev.box.querySelector(".aiq-oth input");revPick(n,i?i.value:"");return}
@@ -10271,7 +10269,7 @@ const CAPKEY="bj_capdraft";
 const wordsOf=t=>(String(t).trim().match(/\S+/g)||[]).length;
 /* a list of short lines is separate items, not an entry to keep whole (src/titles.ts listItems) */
 const journalish=t=>{if(TT.listItems(t))return false;const w=wordsOf(t),ln=String(t).trim().split(/\n+/).length;return w>=40||(ln>=3&&w>=12)};
-function toastGo(m,label,fn,ms){const t=document.getElementById("toast");t.innerHTML=esc(m)+' <button id="tgo" style="margin-left:8px">'+esc(label)+'</button>';t.style.display="block";clearTimeout(toast.t);document.getElementById("tgo").onclick=()=>{t.style.display="none";fn()};toast.t=setTimeout(()=>t.style.display="none",ms||10000)}
+function toastGo(m,label,fn,ms){const t=document.getElementById("toast");t.innerHTML='<span class="tmsg">'+esc(m)+'</span><button id="tgo">'+esc(label)+'</button>';t.style.display="block";clearTimeout(toast.t);document.getElementById("tgo").onclick=()=>{t.style.display="none";fn()};toast.t=setTimeout(()=>t.style.display="none",Math.min(ms||6000,8000));toastUndo.at=Date.now()}
 /* ---------- Voice notes (owner, 2026-12-13: "I really wanna be able to talk for long periods of time… create a voice note, record it
    and then transcribe it… it also saves the audio recording"; then: from any box where he could type a lot, the audio attached to that
    item, an icon on items that have audio, download it, transcribed "right there without asking", then Light edit + structure
