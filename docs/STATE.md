@@ -2,6 +2,11 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-15.
 
 ## Where we are
+- **Built 2026-12-15, newest (owner, after PR 237 merged: "I don't see a difference on the phone"):** the Home Screen app kept
+  the old page in memory when brought back. `src/appUpdate.ts` now, each time the app returns to the screen (at most once a
+  minute, online), fetches `/` uncached and compares its main script (new name every build) with the running one; if it differs
+  and no box is focused, no sheet is open and nothing is recording, it reloads (once per build, `sessionStorage st-upd`). Checked
+  with `vite preview`: same build no reload; after a rebuild, a return reloads into the new one. Not checked on iPhone.
 - **Built 2026-12-15, newest (owner, on the phone: "do I click the button called start the day but then what about the things I
   have to review?"; picked mockup A):** Start the Day is numbered steps (Close yesterday when it wasn't closed · Bring in what's new
   · Plan today · Reflect when there is something). One step is open, the others are folded lines you can tap; a pinned bar above
