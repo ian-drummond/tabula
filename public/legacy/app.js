@@ -6699,7 +6699,30 @@ function closeInsp(){S.sel=null;document.querySelectorAll("#content .it.sel").fo
 function togglePP(){if(!isDocView())return;S.pp=!S.pp;try{localStorage.setItem("tabula-pp",S.pp?"1":"0")}catch(e){}paintContent()}
 function openPanel(html){S.panel="entity";S.sel=null;const p=document.getElementById("insp");if(!p)return openModal(html);
   p.dataset.mode="entity";p.innerHTML=`<div class="insp-h"><span class="insp-k">Edit</span><span class="sp"></span><button class="tbi" data-act="panelclose" title="Close (Esc)" aria-label="Close">${ic("close")}</button></div><div class="insp-b pform">${html}</div>`;
-  p.hidden=false;document.body.classList.add("insp-on")}
+  inspShow(p)}
+/* On a desktop the side panel slides in from the right edge and back out when it closes (owner, 2026-12-15: "drawer pullouts from
+   the right should be smoothly animated"). Its right margin runs from minus its width to 0, so the page beside it narrows in step and
+   the panel's own text never rewraps; closing keeps the old content until it is off screen. A phone's panel is a sheet (fixed): no
+   slide there, nor with reduced motion. Opening while it is still closing turns back from where it is. */
+let inspAnim=null;
+function inspSlides(p){return typeof p.animate==="function"&&getComputedStyle(p).position!=="fixed"&&!matchMedia("(prefers-reduced-motion: reduce)").matches}
+function inspShow(p){const closing=p.classList.contains("insp-out"),from=p.hidden||closing;
+  const m=closing?parseFloat(getComputedStyle(p).marginRight)||0:null;
+  if(inspAnim){inspAnim.onfinish=null;inspAnim.cancel();inspAnim=null}
+  p.classList.remove("insp-out");p.hidden=false;document.body.classList.add("insp-on");
+  if(!from||!inspSlides(p))return;
+  const w=p.offsetWidth,start=m==null?-w:m;
+  const a=inspAnim=p.animate([{marginRight:start+"px"},{marginRight:"0px"}],{duration:Math.round(260*Math.abs(start)/(w||1))||1,easing:"cubic-bezier(.2,.8,.2,1)"});
+  a.onfinish=()=>{if(inspAnim===a)inspAnim=null}}
+function inspHide(p){
+  const done=()=>{p.classList.remove("insp-out");p.innerHTML="";p.hidden=true;document.body.classList.remove("insp-on")};
+  if(p.hidden||p.classList.contains("insp-out"))return;
+  const m=inspAnim?parseFloat(getComputedStyle(p).marginRight)||0:0;
+  if(inspAnim){inspAnim.onfinish=null;inspAnim.cancel();inspAnim=null}
+  if(!inspSlides(p))return done();
+  const w=p.offsetWidth;p.classList.add("insp-out");
+  const a=inspAnim=p.animate([{marginRight:m+"px"},{marginRight:-w+"px"}],{duration:Math.round(200*(w+m)/(w||1))||1,easing:"cubic-bezier(.4,0,.6,1)",fill:"forwards"});
+  a.onfinish=()=>{if(inspAnim!==a)return;inspAnim=null;done();a.cancel()}}
 function closePanel(){S.panel=null;paintInsp(true)}
 function itemMenu(x){const id=esc(x.id),open=isOpen(x);
   return`<span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">
@@ -6721,8 +6744,8 @@ function paintInsp(force){
   else if(S.view==="tags"&&S.tgCur&&tagCat().byId.has(S.tgCur)){mode="tag";html=tgDetails(tagCat().byId.get(S.tgCur),tagCat())}
   else if(S.sel){const x=itemById(S.sel);if(x&&!x.archivedAt){mode="task";html=`<div class="insp-h"><span class="insp-k"><span class="kchip k-${kindKey(x)}">${kindTileOf(x)}${esc(kindWordOf(x))}</span></span><span class="sp"></span><button class="tbi" data-act="openfull" data-id="${esc(x.id)}" title="Open full page (⌘↩)" aria-label="Open full page">${ic("expand")}</button>${itemMenu(x)}<button class="tbi" data-act="inspclose" title="Close (Esc)" aria-label="Close">${ic("close")}</button></div><div class="insp-b">${expHtml(x,{insp:1})}</div>`}else S.sel=null}
   p.dataset.mode=mode;
-  if(!html){p.innerHTML="";p.hidden=true;document.body.classList.remove("insp-on");return}
-  const st=p.scrollTop;p.innerHTML=html;p.hidden=false;document.body.classList.add("insp-on");p.scrollTop=st;growTitles(p);
+  if(!html){inspHide(p);return}
+  const st=p.scrollTop;p.innerHTML=html;inspShow(p);p.scrollTop=st;growTitles(p);
 }
 function growTitles(root){(root||document).querySelectorAll("textarea.xtitle").forEach(t=>{t.style.height="auto";t.style.height=t.scrollHeight+"px"})}
 function docTokens(x){

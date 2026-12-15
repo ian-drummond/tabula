@@ -1184,7 +1184,9 @@ nothing on a page adds its own.
 - **One shadow per height:** `--sh1` for a card, `--sh2` for something that floats. Never a one-off shadow.
 - **Motion** is short (about 150 ms, `--ease`) and only says "this changed": a press, a hover, a menu opening. `prefers-reduced-motion`
   turns all of it off. One named exception, ticking a task (as in Reminders): the circle fills the moment it is tapped with a ~300 ms
-  pop, the row stays a moment, then slides closed (~250 ms). Hover-only extras (the "Mark complete" tip, hover borders) sit inside
+  pop, the row stays a moment, then slides closed (~250 ms). A second: the desktop side panel (`#insp`: an item, Edit, tag
+  details, a page's Details) slides in from the right edge (~260 ms) and back out (~200 ms) while the page beside it narrows in
+  step (`inspShow`/`inspHide` in `app.js`); a new drawer on the right goes through them. Hover-only extras (the "Mark complete" tip, hover borders) sit inside
   `@media (hover:hover)` so a phone tap never leaves them stuck on the next row.
 
 ## Appearance settings
