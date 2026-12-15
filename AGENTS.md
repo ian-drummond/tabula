@@ -281,6 +281,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   owner's folder (`okPath` refuses any other path). Audio arriving from outside (dropped, picked, an Evernote export) goes
   through `voiceImport` (an Evernote export through `enexImport`, parsed only by `src/enex.ts`), never `addDocumentFiles`: a new way in for files sorts them with `sortDrop` and handles its `audio`.
 - "Journal" is only a collection name. Interface text never calls a capture, note or source a journal.
+- No toast for a change the screen already shows in place (a tick, a chip, a name, a field, a link, a photo). A toast is only
+  for what the screen doesn't show: the item left the page (moved, archived, deleted, merged), an error, a result somewhere
+  else, or work still running. Use `toast`, `toastUndo` or `toastGo` (the small glass pill); never a new kind of banner.
+  Completing a task has no toast: tapping the circle again is its undo.
 - A connection that stops feeding the app (Google ended, a connector off) is never told only in a toast: say it where the
   missing data would be (for calendars, `calOffHtml` on Today, Start the Day, Close the Day) with the button that fixes it, and
   by push when the server finds it (`googleEnded` in the push function).
