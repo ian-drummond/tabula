@@ -174,6 +174,7 @@ import { installDatePick } from "./datePick";
 (window as unknown as { tabulaBlockSize: unknown }).tabulaBlockSize = blockSize;
 // how sheets, panels, pages and new rows move in and out (src/motion.ts)
 (window as unknown as { tabulaMotion: unknown }).tabulaMotion = motion;
+motion.watchMenus();
 // relationships between people, households and the suggestions that fill them in (src/ties.ts)
 (window as unknown as { tabulaTies: unknown }).tabulaTies = ties;
 // the morning review: reflection prompts and the summary line; open() is what the morning notification calls (src/morning.ts)

@@ -6916,6 +6916,7 @@ function paintContent(){
   }
   const st=window.scrollY;
   {const tb=document.getElementById("tabbar");if(tb)tb.innerHTML=tabBar()}
+  if(window.tabulaMotion&&S.ready)window.tabulaMotion.before(c,S.view+"|"+String(S.arg==null?"":S.arg));
   c.innerHTML=(S.loadErr?`<p class="mute">${esc(S.loadErr)}</p>`:"")+(S.busy&&!["daily","coll","morning","evening"].includes(S.view)?`<p class="mute">⏳ ${esc(S.busy)}</p>`:"")+body;
   iosTitle(c);
   if(arguments.length===0)window.scrollTo(0,st);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freshIds, kindOf } from "./motion";
+import { freshIds, kindOf, moves } from "./motion";
 
 describe("motion", () => {
   it("finds rows new since the last paint of the page", () => {
@@ -16,5 +16,13 @@ describe("motion", () => {
     expect(kindOf("flow-end", "center")).toBe("sheet");
     expect(kindOf("stretch", "flex-end")).toBe("right");
     expect(kindOf("flex-start", "center")).toBe("pop");
+  });
+});
+
+describe("moves", () => {
+  it("reports rows that moved more than a pixel, by how much", () => {
+    const was = new Map([["a#1", 100], ["b#1", 150], ["c#1", 200]]);
+    const now = new Map([["a#1", 100], ["b#1", 230.5], ["c#1", 200.5], ["d#1", 300]]);
+    expect([...moves(was, now)]).toEqual([["b#1", -80.5]]);
   });
 });
