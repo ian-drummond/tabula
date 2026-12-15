@@ -8,7 +8,7 @@ The one living status file. Rewrite at the end of every session that changes cod
   rises and sinks with a fading scrim (`body.insp-closing`). `<dialog>` sheets pop or rise. A new page fades in (opacity only); rows
   new since the last paint of the same page fade in (not when more than 6 arrive). A finger-dragged sheet closes without a second
   animation. Checked in demo mode at 1300×850, on an emulated iPhone 13, and with reduced motion (nothing moves). Not checked in
-  Safari. Menus still close without motion on a desktop (roadmap).
+  Safari. Second pass the same day: menus close with motion (a `.mghost` copy fades or sinks), rows and Inbox cards glide when one above unfolds, arrives or leaves (FLIP via `before`/`painted`), the toast fades out, and `<details>` content eases in. Checked the same way (desktop, iPhone 13, reduced motion).
 - **Built 2026-12-15, newest (owner: "drawer pullouts from the right should be smoothly animated"):** the desktop side panel
   (`#insp`: a task, an Edit panel, tag details, a page's Details) slides in from the right edge (~260 ms, ease-out) and back out
   (~200 ms), animating its right margin so the page beside it narrows in step and the panel's text never rewraps. Closing keeps its

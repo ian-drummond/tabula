@@ -1185,7 +1185,9 @@ nothing on a page adds its own.
 - **Motion** (owner, 2026-12-15: "all things should animate/move smoothly"): nothing pops in or vanishes. Things enter and leave
   the way they sit, short and quiet (~150–360 ms, `--ease`), and `prefers-reduced-motion` turns all of it off. Enter and leave
   motion lives in `src/motion.ts` (`window.tabulaMotion`); a new sheet, panel or drawer goes through it rather than its own keyframes.
-  - A press, a hover, a menu opening: ~150 ms. On a phone a menu rises like a sheet.
+  - A press, a hover, a menu opening: ~150 ms. On a phone a menu rises like a sheet. A menu closes the same way back: when `.open`
+    comes off, a copy (`.mghost`, no id, no clicks) fades or sinks where it was, so menu code only ever toggles `.open`.
+  - The toast pill fades out as it faded in; a `<details>` section eases its content in when it opens.
   - The sheet (`#modal`) pops in (fade + slight grow) on a desktop, rises from the bottom on a phone, slides in from the right when it
     is a side panel (Ask), and leaves the same way while its scrim fades; a closing sheet wears `.closing` (still drawn, no clicks)
     and `on` already means closed. A `<dialog>` sheet pops in or rises the same way.
@@ -1193,7 +1195,8 @@ nothing on a page adds its own.
     out (~200 ms) while the page beside it narrows in step (`inspShow`/`inspHide` in `app.js`); on a phone it is a sheet and rises
     and sinks, its scrim fading.
   - Going to another page fades it in (opacity only, so fixed bars inside it don't move); rows new since the last paint of the same
-    page fade in, unless more than a few arrive at once (a sync).
+    page fade in, unless more than a few arrive at once (a sync). Rows and Inbox cards that move because one above unfolded,
+    arrived or left glide to their new place (~240 ms).
   - Ticking a task (as in Reminders): the circle fills the moment it is tapped with a ~300 ms pop, the row stays a moment, then
     slides closed (~250 ms).
   Hover-only extras (the "Mark complete" tip, hover borders) sit inside `@media (hover:hover)` so a phone tap never leaves them stuck
