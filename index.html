@@ -501,6 +501,15 @@ a.tl,.tl[data-go]{color:inherit;cursor:pointer;text-decoration:none;border-botto
 .mr-ban,.pc-skip{flex:none;display:inline-grid;place-items:center;border:0;box-shadow:none;background:none;color:var(--ink3);min-height:0;padding:0;cursor:pointer}
 .mr-ban{width:32px;height:32px;border-radius:50%}.mr-ban .ic{width:18px;height:18px}.mr-ban:hover,.pc-skip:hover{color:var(--ink)}
 .mr-skip .ttl{color:var(--ink3)}.mr-skip .mr-ok{background:var(--fill);color:var(--ink2)}
+/* "Add anyway": a quiet grey capsule in place of the blue ✓, so a row that won't be added never looks like it will be */
+.mr-add{flex:none;height:32px;min-height:0;padding:0 var(--s2);border-radius:999px;border:0;box-shadow:none;background:var(--fill);color:var(--ink2);font-size:var(--t-small);white-space:nowrap;cursor:pointer}
+.mr-add:hover{color:var(--ink)}
+@media (max-width:700px){.mr-add{height:44px;font-size:var(--t-label)}}
+.mr-skl{display:flex;align-items:center;gap:4px}.mr-skl .ic{flex:none;width:13px;height:13px}.mr-skl>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-skipped .ibm-t .ktile{opacity:.45}
+.ibx-skh{display:flex;flex-wrap:wrap;align-items:center;gap:2px var(--s1);margin:var(--s3) var(--s1) var(--s1);color:var(--ink2);font-size:var(--t-small)}
+.ibx-skh .ic{width:14px;height:14px}.ibx-skh>.mute{flex:1 1 100%}
+.mr-sgno .ic{width:13px;height:13px;vertical-align:-2px}
 .mr-foot .ic{width:13px;height:13px;vertical-align:-2px}
 .pc-skip{display:inline-flex;gap:4px;align-items:center;font-size:var(--t-label);white-space:nowrap}.pc-skip .ic{width:14px;height:14px}
 .pc-skipped .pc-title{color:var(--ink3)}.pmeta .pm-skip{cursor:pointer}.pmeta .pm-skip .ic{width:12px;height:12px;vertical-align:-2px}

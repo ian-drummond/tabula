@@ -56,7 +56,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Which calendar suggestions are marked "won't add" is decided only in `src/calSkip.ts` (`window.tabulaCalSkip`, `CS`; `skipOf` in
   `app.js`), from the owner's past calls; a new rule goes there with a test. Marked ones are shown, never hidden, and never counted as
   new: count waiting proposals with `wantNew()`, list them with `inboxNew()`. Setting one aside for him uses `dismissReason: "auto"`,
-  which learning ignores.
+  which learning ignores. A marked one never shows the blue ✓ or a primary Confirm: rows use `rowActs`/`skipLine` ("Add anyway"
+  + ✕), lists put them last under `skipHead`, and Select all / Confirm All leave them out.
 
 - Connected items on object pages: what a lens is and how it filters lives in `src/lens.ts`; what Story (the Digest detail level) folds, its month chapters and the
   recap prompt live in `src/digest.ts` (both tested; `app.js` only draws). A page gets lenses by registering itself in `S.lensPg`. Saved lenses and

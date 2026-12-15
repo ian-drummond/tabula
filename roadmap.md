@@ -111,9 +111,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   also heard as Double Bull). Then capture "dinner with VeraCross friends at Double Bull" with no type picked: the card should show
   one event today, "Veracross" and "Double Bowl" spelled right, and no new person. Close the card without adding: a toast should say
   it waits in the Inbox. The older dinner still in the Inbox needs Add once (and untick Vera).
-- Won't-add calendar suggestions (2026-12-08), on the live app: open Start the Day after a sweep. Jen's events should be greyed with
-  the "no" mark ("On Jen's calendar"). If not, her calendar isn't matched to her person record: dismiss three and the calendar is
-  learned. Tap the mark on one to add it.
+- Won't-add calendar suggestions (2026-12-15), on the phone: Inbox and Start the Day's Bring in step should list them last under
+  "Won't be added" with a grey "Add anyway" (no blue ✓); Select all should leave them out. (Jen's events were seen marked on 12-15.)
 - Note titles and the Notes and Documents pages (2026-12-07), on the live app: after opening, a toast should say how many notes got
   a short title. Skim Notes (List by month, then Cards): titles should name each note and the grey line show the body. A minute or two
   later the AI's better titles replace the first-words ones. If any title is worse, rename it (it then stays yours); if the sweep is

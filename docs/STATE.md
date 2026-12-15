@@ -2,6 +2,15 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-15.
 
 ## Where we are
+- **Built 2026-12-15, newest (owner, phone Inbox: "Unclear what's going to be added. I see little gray text but then clicking a
+  check mark makes it seem like they would be added"):** a calendar suggestion that won't be added (src/calSkip.ts) no longer has
+  the blue ✓. In the Inbox list and Start the Day's Bring in step it sits last, under a "⊘ Won't be added · N" heading (Inbox adds:
+  "Left alone, they're never added and clear once their day passes. Select all skips them."); its line is the ⊘ and the reason, and
+  its actions are a grey "Add anyway" capsule (adds it now, and teaches the model) and ✕ (clears it now). Select all ticks only
+  what will be added; the header says "12 waiting · 3 won't be added"; Start the Day's button reads "Confirm All N" with N the ones
+  it adds. An unfolded card shows "Add Anyway" (not blue) instead of Confirm. Helpers `skipLine`, `rowActs`, `skipHead` in app.js.
+  Checked in demo mode on an emulated iPhone 13 and at 1280×800 (Select all leaves them out; Add anyway made the event).
+  Not checked on iPhone Safari.
 - **Built 2026-12-15, newest (owner, after PR 237 merged: "I don't see a difference on the phone"):** the Home Screen app kept
   the old page in memory when brought back. `src/appUpdate.ts` now, each time the app returns to the screen (at most once a
   minute, online), fetches `/` uncached and compares its main script (new name every build) with the running one; if it differs
