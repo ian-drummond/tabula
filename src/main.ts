@@ -67,6 +67,7 @@ import * as voice from "./voice";
 import * as recorder from "./recorder";
 import * as enex from "./enex";
 import * as blockSize from "./blockSize";
+import * as motion from "./motion";
 import * as doneTasks from "./doneTasks";
 import * as personDupes from "./personDupes";
 import * as morning from "./morning";
@@ -171,6 +172,8 @@ import { installDatePick } from "./datePick";
 (window as unknown as { tabulaEnex: unknown }).tabulaEnex = enex;
 // how wide a block on Today is: a third, half, two thirds or full, and where a dragged edge snaps (src/blockSize.ts)
 (window as unknown as { tabulaBlockSize: unknown }).tabulaBlockSize = blockSize;
+// how sheets, panels, pages and new rows move in and out (src/motion.ts)
+(window as unknown as { tabulaMotion: unknown }).tabulaMotion = motion;
 // relationships between people, households and the suggestions that fill them in (src/ties.ts)
 (window as unknown as { tabulaTies: unknown }).tabulaTies = ties;
 // the morning review: reflection prompts and the summary line; open() is what the morning notification calls (src/morning.ts)

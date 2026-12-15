@@ -175,6 +175,7 @@ th{color:var(--mute);font-weight:600;font-size:var(--t-label)}
 
 #modal{position:fixed;inset:0;background:var(--scrim);display:none;align-items:flex-start;justify-content:center;padding:30px 10px;overflow:auto;z-index:var(--z-sheet)}
 #modal.on{display:flex}
+#modal.closing{display:flex;pointer-events:none}
 #modal .box.wide{max-width:900px}
 .bigta{min-height:46vh;line-height:1.5;resize:vertical}
 .pvr{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0}
@@ -988,6 +989,12 @@ body:has(#busy.on) #net{opacity:0}
 /* Settings › Appearance */
 dialog.sheet{border:0;padding:0;border-radius:var(--r4);box-shadow:var(--sh2);background:var(--surface);color:var(--ink);width:min(560px,94vw);max-height:90vh}
 dialog.sheet::backdrop{background:var(--scrim)}
+/* sheets move in and out (src/motion.ts); a <dialog> sheet pops in like #modal on a desktop and rises on a phone */
+@keyframes scrimin{from{opacity:0}}
+@keyframes scrimout{to{opacity:0}}
+dialog.sheet[open]{animation:pop .18s var(--ease)}
+dialog.sheet[open]::backdrop{animation:scrimin .2s ease-out}
+@media (max-width:700px){dialog.sheet[open]{animation:sheetup .36s cubic-bezier(.32,.72,0,1)}}
 .apx{display:flex;flex-direction:column;gap:18px;padding:0 22px 22px}
 .apx-h{position:sticky;top:0;z-index:var(--z-in);display:flex;align-items:center;justify-content:space-between;padding:16px 0 10px;background:var(--surface)}
 .apx-h h2{margin:0;font-size:var(--t-head);font-weight:700}
@@ -1252,7 +1259,8 @@ body.insp-on .cols2,body.insp-on .dpair{grid-template-columns:minmax(0,1fr)}
 @media (max-width:860px){
  #insp{position:fixed;left:0;right:0;bottom:0;top:auto;width:100%;height:auto;max-height:88vh;z-index:var(--z-panel);border:0;border-radius:var(--r4) var(--r4) 0 0;box-shadow:var(--sh2);padding-bottom:calc(24px + env(safe-area-inset-bottom))}
  .insp-h{border-radius:var(--r4) var(--r4) 0 0}
- body.insp-on::after{content:"";position:fixed;inset:0;background:var(--scrim);z-index:var(--z-scrim)}
+ body.insp-on::after{content:"";position:fixed;inset:0;background:var(--scrim);z-index:var(--z-scrim);animation:scrimin .2s ease-out}
+ body.insp-closing::after{animation:scrimout .22s ease-in forwards}
  .doc .doc-t{font-size:var(--t-title)}
 }
 /* Today: day bar and one attention banner */

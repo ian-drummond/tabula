@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-15.
 
 ## Where we are
+- **Built 2026-12-15, newest (owner: "all things should animated/move smoothly"):** `src/motion.ts` (`window.tabulaMotion`) moves
+  things in and out. The sheet (`#modal`) pops in on a desktop, rises on a phone, slides in from the right as Ask, and leaves the
+  same way with its scrim fading (`.closing` keeps it drawn for ~200 ms; `on` is already off). The phone item sheet (`#insp`)
+  rises and sinks with a fading scrim (`body.insp-closing`). `<dialog>` sheets pop or rise. A new page fades in (opacity only); rows
+  new since the last paint of the same page fade in (not when more than 6 arrive). A finger-dragged sheet closes without a second
+  animation. Checked in demo mode at 1300×850, on an emulated iPhone 13, and with reduced motion (nothing moves). Not checked in
+  Safari. Menus still close without motion on a desktop (roadmap).
 - **Built 2026-12-15, newest (owner: "drawer pullouts from the right should be smoothly animated"):** the desktop side panel
   (`#insp`: a task, an Edit panel, tag details, a page's Details) slides in from the right edge (~260 ms, ease-out) and back out
   (~200 ms), animating its right margin so the page beside it narrows in step and the panel's text never rewraps. Closing keeps its

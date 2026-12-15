@@ -6702,25 +6702,31 @@ function openPanel(html){S.panel="entity";S.sel=null;const p=document.getElement
   inspShow(p)}
 /* On a desktop the side panel slides in from the right edge and back out when it closes (owner, 2026-12-15: "drawer pullouts from
    the right should be smoothly animated"). Its right margin runs from minus its width to 0, so the page beside it narrows in step and
-   the panel's own text never rewraps; closing keeps the old content until it is off screen. A phone's panel is a sheet (fixed): no
-   slide there, nor with reduced motion. Opening while it is still closing turns back from where it is. */
-let inspAnim=null;
-function inspSlides(p){return typeof p.animate==="function"&&getComputedStyle(p).position!=="fixed"&&!matchMedia("(prefers-reduced-motion: reduce)").matches}
+   the panel's own text never rewraps; closing keeps the old content until it is off screen. A phone's panel is a sheet (fixed): it
+   rises and sinks like every sheet, its scrim fading (src/motion.ts, body.insp-closing). Nothing moves with reduced motion. Opening
+   while it is still closing turns back from where it is. */
+let inspAnim=null,inspLv=null;
+const inspMo=()=>window.tabulaMotion&&window.tabulaMotion.ok()?window.tabulaMotion:null;
+function inspSlides(p){return !!inspMo()&&getComputedStyle(p).position!=="fixed"}
 function inspShow(p){const closing=p.classList.contains("insp-out"),from=p.hidden||closing;
-  const m=closing?parseFloat(getComputedStyle(p).marginRight)||0:null;
+  const m=closing&&inspAnim?parseFloat(getComputedStyle(p).marginRight)||0:null;
   if(inspAnim){inspAnim.onfinish=null;inspAnim.cancel();inspAnim=null}
-  p.classList.remove("insp-out");p.hidden=false;document.body.classList.add("insp-on");
-  if(!from||!inspSlides(p))return;
+  if(inspLv){inspLv.cancel();inspLv=null}
+  p.classList.remove("insp-out");document.body.classList.remove("insp-closing");p.hidden=false;document.body.classList.add("insp-on");
+  if(!from||!inspMo())return;
+  if(!inspSlides(p)){inspMo().enter(p,"sheet");return}
   const w=p.offsetWidth,start=m==null?-w:m;
   const a=inspAnim=p.animate([{marginRight:start+"px"},{marginRight:"0px"}],{duration:Math.round(260*Math.abs(start)/(w||1))||1,easing:"cubic-bezier(.2,.8,.2,1)"});
   a.onfinish=()=>{if(inspAnim===a)inspAnim=null}}
 function inspHide(p){
-  const done=()=>{p.classList.remove("insp-out");p.innerHTML="";p.hidden=true;document.body.classList.remove("insp-on")};
+  const done=()=>{inspLv=null;p.classList.remove("insp-out");document.body.classList.remove("insp-closing");p.innerHTML="";p.hidden=true;document.body.classList.remove("insp-on")};
   if(p.hidden||p.classList.contains("insp-out"))return;
   const m=inspAnim?parseFloat(getComputedStyle(p).marginRight)||0:0;
   if(inspAnim){inspAnim.onfinish=null;inspAnim.cancel();inspAnim=null}
-  if(!inspSlides(p))return done();
-  const w=p.offsetWidth;p.classList.add("insp-out");
+  if(!inspMo()||p.style.transform)return done();
+  p.classList.add("insp-out");
+  if(!inspSlides(p)){document.body.classList.add("insp-closing");inspLv=inspMo().leave(p,"sheet",done);return}
+  const w=p.offsetWidth;
   const a=inspAnim=p.animate([{marginRight:m+"px"},{marginRight:-w+"px"}],{duration:Math.round(200*(w+m)/(w||1))||1,easing:"cubic-bezier(.4,0,.6,1)",fill:"forwards"});
   a.onfinish=()=>{if(inspAnim!==a)return;inspAnim=null;done();a.cancel()}}
 function closePanel(){S.panel=null;paintInsp(true)}
@@ -6915,6 +6921,7 @@ function paintContent(){
   if(arguments.length===0)window.scrollTo(0,st);
   const af=c.querySelector("[data-autofocus]");if(af&&!af.value)af.focus();
   paintTop();paintInsp();iosScroll();
+  if(window.tabulaMotion&&S.ready)window.tabulaMotion.painted(c,S.view+"|"+String(S.arg==null?"":S.arg));
 }
 /* Phone, the iOS way (docs/DESIGN.md › Phone): a list or hub page opens with a large title at the top of the content; as it
    scrolls under the bar, the bar's own small title fades in (body.lts) and the bar gets its hairline (body.scrl). The CSS shows
@@ -7635,11 +7642,11 @@ document.addEventListener("click",async e=>{
 });
 /* ---------- modal ---------- */
 function closeDrawer(){const sd=document.getElementById("side");if(sd)sd.classList.remove("open");const sm=document.getElementById("smenu");if(sm)sm.classList.remove("open");S.smenuOpen=false}
-function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.onclick=null;b.onchange=null;b.onkeydown=null;b.classList.remove("capbox","askbox","ccbox","pkbox","findbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);document.getElementById("modal").classList.add("on")}
+function openModal(html,wide){closeDrawer();const b=document.getElementById("mbox");b.onclick=null;b.onchange=null;b.onkeydown=null;b.classList.remove("capbox","askbox","ccbox","pkbox","findbox");b.innerHTML=html;b.classList.toggle("wide",!!wide);const m=document.getElementById("modal"),was=m.classList.contains("on");m.classList.add("on");if(!was&&window.tabulaMotion)window.tabulaMotion.modalOpened(m,b)}
 function closeModal(){if(!document.getElementById("modal").classList.contains("on")&&S.panel){closePanel();return}if(S.capUi&&S.capUi.rec&&S.dict){try{S.dict.stop()}catch(_){}}if(S.capDraft){const d=S.capDraft;S.capDraft=null;const t=g("cap_t");if(t)d.text=t.value;if(String(d.text||"").trim())draftSave(d)}/* the From your note card, however it is closed (Done, the scrim, Escape, a drag down), says what still waits in the Inbox (owner,
      2026-12-08: "if something that's processed goes to the inbox it should always say that") */
   const mb=document.getElementById("mbox"),wasOn=document.getElementById("modal").classList.contains("on"),ccap=wasOn&&mb&&mb.classList.contains("ccbox")&&S.capCard&&(S.caps||[]).find(k=>k.id===S.capCard.id);
-  document.getElementById("modal").classList.remove("on");if(S.pvCancel){const f=S.pvCancel;S.pvCancel=null;f()}
+  document.getElementById("modal").classList.remove("on");if(wasOn&&mb&&window.tabulaMotion)window.tabulaMotion.modalClosed(document.getElementById("modal"),mb);if(S.pvCancel){const f=S.pvCancel;S.pvCancel=null;f()}
   const quiet=S.ccQuiet;S.ccQuiet=false;
   if(ccap&&!quiet){const n=capPending(ccap);if(n)toastGo((n===1?"1 thing is":n+" things are")+" waiting in your Inbox.","Review",()=>{S.inboxTab="New";S.inboxFocus=(capProps(ccap.id).find(p=>p.status==="pending")||{}).id||S.inboxFocus;location.hash="#review";render()},10000)}}
 document.getElementById("modal").addEventListener("mousedown",e=>{if(e.target.id==="modal")closeModal()});
