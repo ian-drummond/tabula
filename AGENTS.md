@@ -314,6 +314,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Anything shown only on hover (a row's hover bar, a × or ▾ that fades in) goes inside `@media (hover:hover)`, and a hover card is
   started only by a mouse pointer. On iPhone a tap that reveals something counts as a hover, and Safari waits for a second tap before
   it clicks; a `(hover:none)` rule after it does not help, because the `:hover` selector is more specific.
+- A `<button>` styled as a whole row or as plain text needs its own `:hover{background:none}` (and `:active{transform:none}`):
+  the global `button:hover` fill outranks a single class and paints a grey pill. Add the class to the list after `button.lnk:hover`.
 - A new sheet (`openModal`) is written as plain markup: an `h3` title first, help as `p.mute`, fields as a `.f` (label, then its field),
   and the buttons as the last `.row`, with Cancel worded "Cancel". `src/sheet.ts` turns that into the iOS layout (docs/DESIGN.md › Phone ›
   The sheet). Never hand-build a nav bar, a footer or a one-off form layout in a sheet.
