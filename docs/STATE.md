@@ -1,7 +1,15 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-15.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-17.
 
 ## Where we are
+- **Built 2026-12-17, newest (owner, Veracross day list: "why did some of these come in as 'events'? They are clearly all
+  Veracross meetings"):** his Veracross calendar is shared without attendees or organizer (0 of 71 suggestions had any), and the
+  word rules missed "Check in" (space), "Ian/Greg", "catch-up" and topic titles. `src/kinds.ts` now learns meetings calendars
+  (`meetingCalendars`, ≥6 events and ≥35% meetings by words or the owner) and `guessEventKind(it, {meetingCal})` makes a plain
+  event on one a Meeting unless it is time off, in the office, a reserved room or a party. `MEETRE` in app.js is now
+  `KN.MEETING_RE`. One-time repair `fixCalKindsOnce` (maint `calKindFixV`): run on his 2026-12-17 backup, Veracross is the only
+  meetings calendar and 40 plain Events there become Meetings (rule guesses); "In the Office", PTO, the room booking and two
+  parties stay. Family calendars unchanged. Checked with vitest and in demo mode; not yet seen in his real app.
 - **Built 2026-12-15, newest (owner: "all things should animated/move smoothly"):** `src/motion.ts` (`window.tabulaMotion`) moves
   things in and out. The sheet (`#modal`) pops in on a desktop, rises on a phone, slides in from the right as Ask, and leaves the
   same way with its scrim fading (`.closing` keeps it drawn for ~200 ms; `on` is already off). The phone item sheet (`#insp`)

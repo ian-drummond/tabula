@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ETYPE_TO_KIND, KINDS, KIND_ICONS, eventKind, guessEventKind, isMeeting, isPlain, kindDef, kindHas, kindLabel, kindsOf, kindUnsure, noteKind,
+  ETYPE_TO_KIND, KINDS, KIND_ICONS, calendarOf, eventKind, guessEventKind, meetingCalendars, isMeeting, isPlain, kindDef, kindHas, kindLabel, kindsOf, kindUnsure, noteKind,
   orgKind, setEventKind, ORG_TYPES,
 } from "./kinds";
 import { ICONS } from "./visual";
@@ -107,6 +107,37 @@ describe("event kinds", () => {
     expect(g("Graduation")).toBe("milestone");
     expect(g("Coffee at Gracenote")).toBe("event");
     expect(g("Lunch", "Where: hotel restaurant")).toBe("trip");
+    expect(g("Knowledge Build Check In")).toBe("meeting");
+    expect(g("Ian & Caitlin Catch-Up")).toBe("meeting");
+    expect(g("Ian/Greg Sync")).toBe("meeting");
+    expect(g("Ian D / Mike - weekly")).toBe("meeting");
+    expect(g("Clay/Ian re: Chatbot")).toBe("meeting");
+    expect(g("Premium Support Roadmap brainstorming")).toBe("meeting");
+    expect(g("Dinner w/ Mom")).toBe("event");
+  });
+  it("on a calendar that is mostly meetings, a plain event is a meeting unless it is time off or a party", () => {
+    const w = (text: string) => guessEventKind({ text }, { meetingCal: true });
+    expect(w("Block: Veracross Identity Work")).toBe("meeting");
+    expect(w("Quick ask - photographing our NAM Awards ceremony")).toBe("meeting");
+    expect(w("Unified Community: Knowledge")).toBe("meeting");
+    expect(w("In the Office")).toBe("event");
+    expect(w("Afternoon PTO")).toBe("event");
+    expect(w("Rich - Family Vacation")).toBe("trip");
+    expect(w("Farewell Susan")).toBe("gathering");
+    expect(guessEventKind({ text: "Unified Community: Knowledge" })).toBe("event");
+  });
+  it("learns which calendars are mostly meetings from their own events", () => {
+    const ev = (cal: string, text: string) => ({ kind: "event", text, src: { name: "Google Calendar: " + cal } });
+    const items = [
+      ...["Ian/Greg Sync", "Team sync", "Check in", "Roadmap", "Planning", "Kickoff"].map((t) => ev("Work", t)),
+      ...["Gutters cleaned", "Church", "Breakfast", "Latin 1", "Team sync", "Piano"].map((t) => ev("Family", t)),
+      ev("Tiny", "Sync"),
+    ];
+    const s = meetingCalendars(items);
+    expect(s.has("Work")).toBe(true);
+    expect(s.has("Family")).toBe(false);
+    expect(s.has("Tiny")).toBe(false); // too few events to tell
+    expect(calendarOf({ src: { name: "Quick add" } })).toBe("");
   });
 });
 
