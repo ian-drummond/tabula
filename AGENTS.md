@@ -104,11 +104,14 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Whether a word in text is really someone's name (`nameHit`, `nameClash`, `NAMEWORDS`, `NAMESKIP`) lives in `src/names.ts`
   (`window.tabulaNames`, `NM` in `app.js`); `findPeople` in `app.js` uses it. A wrong name match is fixed there, with a test.
   Which words in an item's text link to the people tagged on it is `tagTerms` there (`linkTerms` in `app.js` draws them).
-- An item's long text (`noteEditor`) shows formatted whenever it isn't being typed in, so its links show; it goes back to formatted
-  on a click out. Anything that works on the raw box (like the ✨ review) must stop that while it is open (the guards check
-  `.aiq-rev`, `.aiq-b.busy`, `#aiq-menu.open`). While it is typed in, a tinted copy of its text sits behind the transparent box
-  (`.ta-hlw` / `.ta-hl`, `hlPaint` in `app.js`, the same words as `linkTerms`); anything inserted next to that textarea goes inside
-  `.ta-hlw`, and the copy must keep the box's font and padding (`hlPaint` copies them on every paint).
+- An item's long text (`noteEditor`) is the note editor `div.rte` (`src/liveText.ts` draws, `src/liveEditor.ts` edits; `LT` in
+  `app.js`): its drawn text is exactly the stored Markdown (markers in hidden `.mk` spans, widgets by `data-md`), so reading and
+  typing look the same. The read view of the same text (`rteRead`) uses the same drawing; never draw an item's notes another way.
+  The box stands in for a textarea (`value`, `selectionStart/End`, `setSelectionRange`, `setRangeText`, `input`/`change`): test for
+  a text box with `isTA(el)`, never `tagName==="TEXTAREA"`, and select it with `:is(textarea,.rte)`. Its tinted links come from
+  `linkTerms` through `rteCb` (`data-rgo`, followed only when the box isn't being typed in); `hlRanges`/`caretXY` ask `el._rte`.
+  A new formatting command is a pure function in `src/liveText.ts`, with a test. The raw Markdown setting keeps the old
+  textarea path (`.ta-hlw` / `.ta-hl` tint copy, `hlPaint`, `mdToggle`), which anything inserted next to a box must still respect.
 - Text boxes never show link markup: a box for an item's text is filled through `mnPlain`, and the @ / # pickers and the selection
   Tag button insert plain words and tag the item (`mnAssoc`, `tagFile`), so links come from the item's tags (`linkTerms`). A link's
   kind icon comes only from `refIc`. Words the owner linked or unlinked by hand in one item's text are `it.refs` (lower-cased words →

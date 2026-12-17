@@ -83,9 +83,13 @@ import { installRowSwipes, openSwipeSettings } from "./rowSwipe";
 import { installCombos } from "./combo";
 import { installTimePick } from "./timePick";
 import { installDatePick } from "./datePick";
+import * as liveText from "./liveText";
+import * as liveEditor from "./liveEditor";
 
 // the assistant layer, for the legacy app (public/legacy/app.js) to use
 (window as unknown as { tabulaAssistant: unknown }).tabulaAssistant = { ...commands, Conversation };
+// the note editor that looks like reading: Markdown drawn as lines, typed into in place (src/liveText.ts, src/liveEditor.ts)
+(window as unknown as { tabulaRte: unknown }).tabulaRte = { ...liveText, ...liveEditor };
 // the tags read layer (docs/product/plan-tags.md), for the legacy app; set before the app's script loads
 (window as unknown as { tabulaTags: unknown }).tabulaTags = { ...tags, ...imageTags }; // images file through src/imageTags.ts
 // converting an item to another kind (src/convert.ts)

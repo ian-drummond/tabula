@@ -2873,6 +2873,76 @@ body.vrec-on #toast{bottom:calc(76px + env(safe-area-inset-bottom))}
 .vn-tx.mkd{white-space:normal}
 .vn-d .row{gap:var(--s2);align-items:center;flex-wrap:wrap}
 @media (max-width:700px){.vn-h{flex-wrap:wrap;row-gap:0}.vn-h .sp{display:none}.vn-tt{flex:1 1 0;min-width:0;white-space:normal}.vn-m{order:5;flex:1 0 100%;white-space:normal;padding-left:24px}}
+/* ---------- the note editor that looks like reading (src/liveText.ts, src/liveEditor.ts; owner, 2026-12-17) ----------
+   One drawing for reading and typing: each line of the Markdown is a .rl; markers (**, ##, "- ") sit in .mk spans that stay
+   hidden, except the ones around the word being typed (.tk.on). A blank line is a paragraph's gap, not a whole empty line. */
+.rte{position:relative;font-family:var(--font-write);font-size:var(--write-size);line-height:var(--write-lh);color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere;outline:none;caret-color:var(--accent);min-height:calc(var(--write-lh) * 1em)}
+.rte[contenteditable=true]{cursor:text;min-height:8em;padding-bottom:var(--s6)}
+.nedit.sm .rte[contenteditable=true]{min-height:4.5em}
+.rte.empty::before{content:attr(data-ph);position:absolute;left:0;top:0;color:var(--ink3);pointer-events:none}
+.rte.ro.empty::before{content:none}
+.rte .rl{position:relative;min-height:calc(var(--write-lh) * 1em)}
+.rte .rl-blank{min-height:0;height:.5em}
+.rte .rl-blank>br{line-height:.5em}
+.rte[contenteditable=true] .rl-blank.on{height:auto;min-height:calc(var(--write-lh) * 1em)}
+.rte[contenteditable=true] .rl-blank.on>br{line-height:inherit}
+.rte .mk{display:none}
+.rte[contenteditable=true] .tk.on>.mk{display:inline;color:var(--ink3);font-weight:400;font-style:normal;text-decoration:none}
+.rte .rl-h{font-weight:700;line-height:1.3;margin:.7em 0 .2em;color:var(--ink)}
+.rte .rl:first-child{margin-top:0}
+.rte .rl-h1{font-size:var(--t-title)}.rte .rl-h2{font-size:var(--t-head)}.rte .rl-h3{font-size:1em}.rte .rl-h4{font-size:1em;color:var(--ink2)}
+.rte .rl-li,.rte .rl-ol{padding-left:calc(1.5em + var(--d,0) * 1.5em)}
+.rte .rl-li::before{content:"•";position:absolute;left:calc(.45em + var(--d,0) * 1.5em);color:var(--ink2)}
+.rte .rl-li[style*="--d:1"]::before,.rte .rl-li[style*="--d:3"]::before,.rte .rl-li[style*="--d:5"]::before{content:"◦"}
+.rte .rl-li.rl-ck::before{content:none}
+.rte .oln{position:absolute;left:calc(var(--d,0) * 1.5em);min-width:1.2em;color:var(--ink2);font-variant-numeric:tabular-nums}
+.rte .ck{position:absolute;left:calc(.12em + var(--d,0) * 1.5em);top:calc((var(--write-lh) * 1em - 1.05em) / 2);width:1.05em;height:1.05em;box-sizing:border-box;border:1.5px solid var(--ink3);border-radius:var(--r1);cursor:pointer;user-select:none}
+.rte .ck:hover{border-color:var(--accent)}
+.rte .rl-done .ck{background:var(--accent) var(--tick) center/75% no-repeat;border-color:var(--accent)}
+.rte .rl-done{color:var(--ink3);text-decoration:line-through;text-decoration-color:var(--ink3)}
+.rte .rl-quote{border-left:3px solid var(--fill);padding-left:.9em;color:var(--ink2)}
+.rte .rl-hr{min-height:0;height:1.4em}
+.rte .rl-hr::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--sep)}
+.rte code{font-family:ui-monospace,Menlo,monospace;font-size:var(--t-small);background:var(--fill2);border-radius:var(--r1);padding:.05em .35em}
+.rte a.rlk{color:var(--accent);text-decoration:none}
+.rte a.rlk:hover{text-decoration:underline}
+.rte[contenteditable=true] a.rlk,.rte[contenteditable=true] a.tl{cursor:text}
+.rte .rimg{display:inline-block;vertical-align:middle}
+.rte .rimg img.inl{max-width:min(100%,360px);max-height:260px;border-radius:var(--r2);border:1px solid var(--sep);margin:var(--s1) 0}
+.xnote.xnrte .rte{font-size:var(--write-size)}
+/* an item's notes opened for typing keep the card they were read in (.exp .xg.xgv) */
+.exp .xsed[data-xsec=notes]>.kwrap{background:var(--fill2);border-radius:var(--r3);padding:12px 14px}
+.exp .xsed[data-xsec=notes]>.kwrap+.xg{margin-top:var(--s2)}
+.exp .xsed[data-xsec=notes] .rte[contenteditable=true]{min-height:0}
+/* no box around the text: it reads like the page. The formatting bar shows while typing. */
+.nedit.rtew{border:0;background:none;border-radius:0;display:flex;flex-direction:column}
+.nedit.rtew .ta-hlw{order:1}
+.nedit.rtew .rtb{order:2;display:none;align-self:flex-start;position:sticky;bottom:var(--s3);margin-top:var(--s2);z-index:var(--z-float);flex-wrap:nowrap;align-items:center;gap:1px;padding:3px;max-width:100%;overflow-x:auto;background:var(--glass);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);border:0;border-radius:var(--r3);box-shadow:var(--sh2)}
+.nedit.rtew:focus-within .rtb{display:flex}
+.nedit.rtew .rtb .tbi{width:30px;height:30px;border-radius:var(--r2);color:var(--ink2);background:none;box-shadow:none;padding:0}
+.nedit.rtew .rtb .tbi:hover{background:var(--fill);color:var(--ink)}
+.nedit.rtew .rtb .tbi .ic{width:16px;height:16px}
+.nedit.rtew .rtb .tbsep{width:1px;height:18px;background:var(--sep);margin:0 var(--s1);flex:none}
+.nedit.rtew .rtb .rtb-hint{white-space:nowrap;padding:0 var(--s2) 0 var(--s1);color:var(--ink3)}
+.doc .nedit.rtew .rtb{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);align-self:auto;margin:0;max-width:min(720px,94vw)}
+.doc .nedit.rtew .rtb>.mute{display:inline}
+/* the bar over selected words: format them, or Tag them (app.js › selbar) */
+.selbar{position:absolute;z-index:var(--z-float);display:flex;align-items:center;gap:1px;padding:3px;border-radius:var(--r3);background:var(--surface);box-shadow:var(--sh2);white-space:nowrap}
+.selbar .sb-fmt{display:none;align-items:center;gap:1px}
+.selbar.fmt .sb-fmt{display:flex}
+.selbar .tbi{width:28px;height:28px;border-radius:var(--r2);padding:0}
+.selbar .tbi:hover{background:var(--fill);color:var(--ink)}
+.selbar .tbi .ic{width:15px;height:15px}
+.selbar .seltag{position:static;box-shadow:none;background:none}
+.selbar.fmt .seltag{border-left:1px solid var(--sep);border-radius:0 var(--r3) var(--r3) 0;margin-left:var(--s1)}
+.selbar:not(.fmt){padding:0;background:none;box-shadow:none}
+.selbar:not(.fmt) .seltag{box-shadow:var(--sh2);background:var(--surface)}
+@media (max-width:700px){
+ .nedit.rtew .rtb{position:static;align-self:stretch}
+ .nedit.rtew .rtb .rtb-hint{display:none}
+ .doc .nedit.rtew .rtb{position:static;transform:none;left:auto;bottom:auto;max-width:100%}
+ .nedit.rtew .rtb .tbi{width:36px;height:36px}
+}
 </style>
 </head>
 <body>
