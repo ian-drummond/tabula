@@ -109,3 +109,15 @@ describe("sweepWords", () => {
     expect(sweepWords("“Lunch” mentions “Craft fair”", "Note · Dec 5", "Lunch", "Mentions")).toEqual({ title: "“Lunch” mentions “Craft fair”", why: "Note · Dec 5" });
   });
 });
+
+describe("Part of suggestion", () => {
+  const ev = { id: "e1", kind: "event", text: "Flight to Orlando", date: "2027-01-10" };
+  it("offers the umbrella whose days hold the event", () => {
+    const s = ownRules({ it: ev, today: "2026-12-17", umbrella: { id: "fl", name: "Florida trip" } });
+    expect(s.map((x) => [x.key, x.title, x.ids])).toEqual([["rs|nest|e1|fl", "Part of Florida trip?", ["fl"]]]);
+  });
+  it("stays quiet once it is part of something, or with no umbrella", () => {
+    expect(ownRules({ it: { ...ev, within: "x" }, today: "2026-12-17", umbrella: { id: "fl", name: "Florida trip" } })).toEqual([]);
+    expect(ownRules({ it: ev, today: "2026-12-17", umbrella: null })).toEqual([]);
+  });
+});

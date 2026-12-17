@@ -43,6 +43,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
    Google work offline (they need the connection; captures already wait in Drafts), and checking it on a real iPhone in Airplane Mode.
 
 ## 3. Not built yet
+- Nested events, next: a trip or other multi-day event as a bar across its days on Month/Week/Today (children inside it); a "Part of" chip on event rows in lists; Part of on the task side panel and phone sheet; a processing step (PROC_LOG) that re-reads old captures for trips with dates (today the Suggested box covers older events without AI).
 - Email threads, next: a place to see and undo "Skip mail from" senders (today only stored in `meta/mailsweep` `ignore`); propose new people and organizations from threads the owner wrote in (today only updates to records he has); a Sweeps or Inbox view of which threads made which suggestions.
 - Places, next: "Lives in" on people as a town place (today a town matches by its words), households with a place, photo GPS offering "taken at X?" on images, a Places layer on the
   Year/Month pages. Task side panel and phone task sheet don't show Where yet.

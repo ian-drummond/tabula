@@ -33,6 +33,8 @@ export interface AboutItem {
   events?: string[];
   related?: string[];
   parent?: string;
+  /** the event this one is Part of (src/nest.ts) */
+  within?: string;
   plink?: Record<string, PLink>;
   [k: string]: unknown;
 }
@@ -52,15 +54,18 @@ export function linkKind(it: AboutItem, pid: string): LinkKind {
 /** whether two items are linked, either way round (an item's events, or related on either side) */
 export function linked(a: AboutItem, b: AboutItem): boolean {
   const has = (x: AboutItem, id: string) => (x.events || []).includes(id) || (x.related || []).includes(id);
-  return a.id !== b.id && (has(a, b.id) || has(b, a.id) || a.parent === b.id || b.parent === a.id);
+  return a.id !== b.id && (has(a, b.id) || has(b, a.id) || a.parent === b.id || b.parent === a.id || a.within === b.id || b.within === a.id);
 }
 
 /** one made the other (From) */
 export const madeOf = (a: AboutItem, b: AboutItem) => !!a.parent && a.parent === b.id || !!b.parent && b.parent === a.id;
 
+/** one is Part of the other (src/nest.ts): always Key, like From */
+export const nestedIn = (a: AboutItem, b: AboutItem) => (!!a.within && a.within === b.id) || (!!b.within && b.within === a.id);
+
 /** how two linked items are linked, and who said so: From is Key; else the owner's newest call on either side, then the AI's, then Key */
 export function pairCall(a: AboutItem, b: AboutItem): { k: LinkKind; by?: "ai" | "you" } {
-  if (madeOf(a, b)) return { k: "about" };
+  if (madeOf(a, b) || nestedIn(a, b)) return { k: "about" };
   const xs = [a.plink?.[b.id], b.plink?.[a.id]].filter((x): x is PLink => !!x && (x.k === "about" || x.k === "mention"));
   const you = xs.filter((x) => x.by === "you").sort((x, y) => (y.at || 0) - (x.at || 0))[0];
   if (you) return { k: you.k, by: "you" };

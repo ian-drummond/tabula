@@ -8,7 +8,8 @@
     people and tags), and every review sweep row about it (task moves, links, event times, things the daily scan found).
     Answering on the record answers it there too, because it is the same proposal or the same sweep row.
   - **Own rules** (`ownRules`, here): a loose-end task (overdue or moved three or more times), known people named in the text
-    but not linked, photos taken during an event and not attached anywhere, and a recent event with nothing written.
+    but not linked, photos taken during an event and not attached anywhere, a recent event with nothing written, and an event
+    that happens during a trip or other umbrella event but isn't Part of it yet.
 
   `pick` orders them and keeps a few. "Not Now" hides one for 30 days and "Not Right" for good; both are stored by the app under
   the suggestion's key (the same `ign` / `skip` maps the sweeps use).
@@ -53,6 +54,8 @@ export interface RuleItem {
   people?: string[];
   summary?: string;
   transcript?: string;
+  /** the event this one is Part of, if any */
+  within?: string;
 }
 
 export interface RuleInput {
@@ -66,6 +69,8 @@ export interface RuleInput {
   sameDayEvents?: number;
   /** how many images this item already has */
   imgCount?: number;
+  /** for an event that is part of nothing: the umbrella whose days hold it (src/nest.ts umbrellaFor) */
+  umbrella?: { id: string; name: string } | null;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -144,6 +149,19 @@ export function ownRules(inp: RuleInput): Sug[] {
     });
   }
   if (it.kind === "event") {
+    /* Part of: a trip or a weekend whose days hold it (owner, 2026-12-17: travel days and outings sit under the Florida trip) */
+    const u = inp.umbrella;
+    if (!it.within && u && u.id && u.id !== it.id) {
+      out.push({
+        key: "rs|nest|" + it.id + "|" + u.id,
+        source: "rule",
+        title: `Part of ${u.name}?`,
+        why: "Happens during it",
+        acts: [{ id: "nest", label: "Add", primary: true }],
+        no: "never",
+        ids: [u.id],
+      });
+    }
     /* photos taken during it that sit in Images, attached to nothing */
     const ph = photosDuring(it, inp.photos || [], inp.sameDayEvents || 0);
     if (ph.length) {

@@ -73,6 +73,7 @@ import * as personDupes from "./personDupes";
 import * as morning from "./morning";
 import * as keyDates from "./keyDates";
 import * as recSuggest from "./recSuggest";
+import * as nest from "./nest";
 import * as places from "./places";
 import { installMaps, pick as pickPin } from "./placeMap";
 import { installGestures } from "./gestures";
@@ -187,6 +188,8 @@ morning.takeOpenParam();
 (window as unknown as { tabulaKeyDates: unknown }).tabulaKeyDates = keyDates;
 // the Suggested box on tasks, events, notes, documents and people (src/recSuggest.ts)
 (window as unknown as { tabulaRecSuggest: unknown }).tabulaRecSuggest = recSuggest;
+// events inside events: a trip and what happens on it, a wedding and its weekend (src/nest.ts)
+(window as unknown as { tabulaNest: unknown }).tabulaNest = nest;
 // places: restaurants, churches, workplaces, towns and states, and the maps that show them (src/places.ts, src/placeMap.ts)
 (window as unknown as { tabulaPlaces: unknown }).tabulaPlaces = places;
 installMaps();

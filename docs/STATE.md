@@ -2,6 +2,15 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-17.
 
 ## Where we are
+- **Built 2026-12-17, newest (owner: a capture asking for a Florida trip event only made a Florida place; "there should be… the
+  umbrella event is the overall Florida trip with the child events… even a couple of different levels"):** events nest. `src/nest.ts`
+  (`window.tabulaNest`, `NS` in app.js): an event's `within` is the event it is Part of, any depth, never a loop (`canNest`). The
+  umbrella's page lists "Inside this trip" by day, with tasks/notes on the events inside folded under "On the events inside"; a child
+  shows "Part of A › B" at the top (tap to change); item menu › Part of an Event…; + Add › Event on an event puts it inside. Suggested
+  box rule "Part of X?" for an event whose days fall in a trip, gathering or multi-day event (`umbrellaFor`). Capture: the AI sees
+  trips and longer events a month back to a year ahead, can output `end`, `ekind`, `partOf`, and `for` (a task for a NEW event in the
+  same text links to it; accepting the task brings the event in, `withProp`). Checked with vitest, demo screenshots (desktop, iPhone 13)
+  and an engineFile run in demo mode; not yet tried with the real AI on his data. Not built: multi-day bars on the calendars.
 - **Built 2026-12-17, newest (owner, Veracross day list: "why did some of these come in as 'events'? They are clearly all
   Veracross meetings"):** his Veracross calendar is shared without attendees or organizer (0 of 71 suggestions had any), and the
   word rules missed "Check in" (space), "Ian/Greg", "catch-up" and topic titles. `src/kinds.ts` now learns meetings calendars
