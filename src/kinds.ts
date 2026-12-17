@@ -159,26 +159,36 @@ export function setEventKind<T extends EvLike>(it: T, id: string, by: KindBy = "
   return it;
 }
 
+/* the words of a work meeting, shared by MEETING_RE and MEETING_STRICT_RE ("check in" with a space and "catch-up" were missed) */
+const MEET_WORDS = "mtgs?|meetings?|1:1|1-1|1on1|one on one|sync|stand-?up|huddle|zoom|teams call|webinar|interview|office hours|open hours|check[- ]?in|catch[- ]?up|touch ?base|kick-?off|retro|demo|brainstorm\\w*|working session|work session|debrief|walk-?through|convo";
 /** Words that make an event a meeting (app.js's MEETRE). */
-export const MEETING_RE = /\b(mtg|meeting|1:1|1-1|sync|stand-?up|huddle|zoom|teams call|webinar|call w|call with|interview|office hours|check-?in|kickoff|retro|demo)\b/i;
+export const MEETING_RE = new RegExp("\\b(" + MEET_WORDS + "|call w|call with)\\b", "i");
 /* a call that is only a call (a phone, a voicemail, a message), not a meeting held on a call */
 const CALL_RE = /\b(voicemail|phone call|called|facetime|text from|texted)\b/;
 const CALLISH_RE = /\b(call w|call with|video call)\b/;
 /* MEETING_RE without "call with": a call with Mom is a call; a sync, a 1:1 or a Zoom is a meeting */
-const MEETING_STRICT_RE = /\b(mtg|meeting|1:1|1-1|sync|stand-?up|huddle|zoom|teams call|webinar|interview|office hours|check-?in|kickoff|retro|demo)\b/i;
+const MEETING_STRICT_RE = new RegExp("\\b(" + MEET_WORDS + ")\\b", "i");
+/* two people's names joined by a slash ("Ian/Greg Sync", "Ian D / Mike", "Clay/Ian re: Chatbot"): a work meeting's title.
+ *  Capitals matter, so "w/ Mom" and "and/or" are not names. */
+const NAME_PAIR_RE = /\b[A-Z][a-z]+(?: [A-Z]\.?)?\s*\/\s*[A-Z][a-z]+\b/;
+/** Words that say an event on a meetings calendar is not a meeting: being somewhere, time off, a reserved room. */
+const NOT_MEETING_RE = /\b(in the office|wfh|working from home|pto|ooo|out of office|vacation|day off|time off|holiday|save the date|reserve|commute|travel)\b/;
 /* word stems take any ending (the old list had "graduat" before a \b, so "graduation" never matched) */
 const MILESTONE_RE = /\b(?:graduat|ordain|achiev|certificat|retire|promot)\w*|\b(ordination|belt test|black belt|karate|award|diploma|marathon|triathlon|accepted|offer letter|first day|first time)\b/;
 const TRIP_RE = /\b(trip|flight|flying|airport|train to|road trip|vacation|cruise|drive to|driving to|travel|hotel|fly to|ferry)\b/;
 const VISITOR_RE = /\b(visit(?:s|ing|ors?)?|in from|house ?guests?|staying with us|come to town|coming to town)\b/;
-const GATHER_RE = /\b(birthday|party|wedding|memorial|funeral|reunion|christmas|thanksgiving|thanksmas|brunch|celebration|holiday|easter|bbq|cookout)\b/;
+const GATHER_RE = /\b(birthday|party|farewell|wedding|memorial|funeral|reunion|christmas|thanksgiving|thanksmas|brunch|celebration|holiday|easter|bbq|cookout)\b/;
 const APPT_RE = /\b(?:orthodont|dentist|pediatric|physio|dermatolog)\w*|\b(doctor|dr\.?|physical|blood|braces|surgery|x-?ray|appt|appointment|vet|therapy|checkup|check-up|clinic|haircut)\b/;
 
 /** The app's guess at a new event's kind from its words (no AI). A plain call is a Call; a call that is a meeting (with
  *  colleagues, on Zoom) is a Meeting. Most events are plain: "event". */
-export function guessEventKind(it: EvLike): string {
+export function guessEventKind(it: EvLike, ctx: { meetingCal?: boolean } = {}): string {
   const t = (String(it.text || "") + " " + String(it.detail || "").slice(0, 200)).toLowerCase();
   if (CALL_RE.test(t)) return "call";
-  if (MEETING_STRICT_RE.test(t)) return "meeting";
+  if (MEETING_STRICT_RE.test(t) || NAME_PAIR_RE.test(String(it.text || ""))) return "meeting";
+  /* on a calendar that is mostly meetings (a work calendar), an event is a meeting unless it says it is time off, being in the
+   *  office, or a party; its other words ("awards", "summit") are what the meeting is about */
+  if (ctx.meetingCal && !NOT_MEETING_RE.test(t)) return GATHER_RE.test(t) ? "gathering" : "meeting";
   if (CALLISH_RE.test(t)) return "call";
   if (MILESTONE_RE.test(t)) return "milestone";
   if (TRIP_RE.test(t)) return "trip";
@@ -186,6 +196,34 @@ export function guessEventKind(it: EvLike): string {
   if (GATHER_RE.test(t)) return "gathering";
   if (APPT_RE.test(t)) return "appointment";
   return "event";
+}
+
+/** The calendar an event came from ("Google Calendar: Veracross" → "Veracross"), or "". */
+export const calendarOf = (it: { src?: { name?: string } | null } | null | undefined): string => {
+  const m = /^Google Calendar: (.+)$/.exec(String(it?.src?.name || ""));
+  return m ? m[1] : "";
+};
+
+/** Calendars that are mostly meetings (a work calendar), learned from their own events: at least MIN events, and at least SHARE of
+ *  them read as meetings by their words or were made meetings by the owner or a transcript. Shared work calendars often come
+ *  without attendees, so the words of the calendar's events are the only sign. A personal or family calendar stays below. */
+export function meetingCalendars(
+  items: readonly (EvLike & { src?: { name?: string } | null; archived?: boolean })[],
+  min = 6, share = 0.35,
+): Set<string> {
+  const tally: Record<string, { n: number; m: number }> = {};
+  for (const it of items) {
+    if (!it || it.kind !== "event") continue;
+    const c = calendarOf(it);
+    if (!c) continue;
+    const r = (tally[c] = tally[c] || { n: 0, m: 0 });
+    r.n++;
+    const k = eventKind(it);
+    const ownerMeeting = k.id === "meeting" && !k.by;
+    const g = guessEventKind(it);
+    if (ownerMeeting || g === "meeting") r.m++;
+  }
+  return new Set(Object.keys(tally).filter((c) => tally[c].n >= min && tally[c].m / tally[c].n >= share));
 }
 
 /** The kinds as the AI is asked to choose them, one line each, for a prompt. */

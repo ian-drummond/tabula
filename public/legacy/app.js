@@ -176,7 +176,7 @@ function subscribe(){
       if(c==="people")S.people.filter(x=>x._fix).forEach(x=>{delete x._fix;save("people",x)});
       if(c==="tags"||c==="colls")rehydrateItems();
       got.add(c);
-      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadGloss()).then(()=>googleReturn()).then(()=>{render();launchCapture();fixSpheresOnce();checkCalConn();bgEnrich();bgMine();bgFit();pullForwarded();setTimeout(()=>placePhotos(),1500);setTimeout(()=>voiceResume(),2500)}).catch(()=>{})}
+      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadGloss()).then(()=>googleReturn()).then(()=>{render();launchCapture();fixSpheresOnce();fixCalKindsOnce().catch(()=>{});checkCalConn();bgEnrich();bgMine();bgFit();pullForwarded();setTimeout(()=>placePhotos(),1500);setTimeout(()=>voiceResume(),2500)}).catch(()=>{})}
       bgRender();
     },err=>{S.loadErr="Database error: "+(err.code||err.message);render()});
   });
@@ -2114,7 +2114,17 @@ function prioNudge(it){if(!it||!it.star)return;const n=V().filter(i=>isOpen(i)&&
 function dayList(range,base){if(range==="day")return[base];const ws=weekStart(base),st=range==="week"?ws:addDays(ws,7);return[0,1,2,3,4,5,6].map(n=>addDays(st,n))}
 /* An event's kind (src/kinds.ts). A new event gets the app's guess from its words, marked as a guess, unless it already has a kind
    (a meeting made from a transcript, an older event's Type). */
-function guessEvKind(it){if(it&&it.kind==="event"&&it.sub===undefined&&it.etype===undefined)KN.setEventKind(it,KN.guessEventKind(it),"rule");return it}
+/* calendars that are mostly meetings (a work calendar), learned from their events; worked out again when the item count changes */
+function meetingCals(){const n=S.items.length;if(!S._mtgCals||S._mtgCals.n!==n)S._mtgCals={n,set:KN.meetingCalendars(S.items)};return S._mtgCals.set}
+function guessEvKind(it){if(it&&it.kind==="event"&&it.sub===undefined&&it.etype===undefined){const c=KN.calendarOf(it);KN.setEventKind(it,KN.guessEventKind(it,{meetingCal:!!c&&meetingCals().has(c)}),"rule")}return it}
+/* One-time repair (2026-12-17): calendar events the app filed as a plain Event before it knew "check in", "Ian/Greg" or that a work
+ *  calendar is mostly meetings. Only the app's own guesses change: rule guesses, and plain Events from before kinds existed
+ *  (2026-12-08, when the old Type list was folded in without a mark), and only into Meeting. The owner's choices and the AI's guesses stay. */
+async function fixCalKindsOnce(){if(!S.ready||S.maint.calKindFixV>=1)return;const cals=meetingCals(),old=Date.UTC(2026,11,8);let n=0;
+  for(const it of S.items.slice()){if(it.kind!=="event"||it.sub!=="event"||it.subAI)continue;const c=KN.calendarOf(it);if(!c)continue;
+    if(!it.subAuto&&!((it.created||0)<old))continue;if(String(it.transcript||"").trim())continue;
+    const k=KN.guessEventKind(it,{meetingCal:cals.has(c)});if(k!=="meeting")continue;KN.setEventKind(it,k,"rule");upsertLocal("items",it);await save("items",it);n++}
+  S.maint.calKindFixV=1;await saveMaint();if(n){S._m=null;render()}}
 /* a kind's emoji before a title in the monthly log's small cells (they have no tile); nothing for a plain event */
 const evEmo=e=>{const s=subKindOf(e),d=s&&KN.kindDef("event",s);return d?d.emoji+" ":""};
 function evTtl(it,c,dl,o){
@@ -4330,7 +4340,7 @@ async function setSource(it,on){const was=it.source?{...it.source}:null;it.sourc
 /* ---------- picker ---------- */
 function closePick(){document.querySelectorAll(".pickmenu").forEach(m=>m.remove())}
 /* ---------- meeting section ---------- */
-const MEETRE=/\b(mtg|meeting|1:1|1-1|sync|stand-?up|huddle|zoom|teams call|webinar|call w|call with|interview|office hours|check-?in|kickoff|retro|demo)\b/i;
+const MEETRE=KN.MEETING_RE;
 function meetingSec(it){
   const tr=it.transcript||"",open=S.showTr&&S.showTr[it.id],id=esc(it.id),work=S.trWork&&S.trWork[it.id];
   const evb=S.mcp&&S.mcp.evernote?`<button data-act="trevernote" data-id="${id}" title="Search Evernote for this meeting's notes">🐘 ${tr?"Replace from":"Find in"} Evernote</button>`:"";
