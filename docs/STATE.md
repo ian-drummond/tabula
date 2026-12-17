@@ -2,6 +2,19 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-17.
 
 ## Where we are
+- **Built 2026-12-17, newest (owner, before/after screenshots of a note: "I don't like how the note displays differently when
+  editing vs not. Should be the same. Also, the editor should be more beautiful, like Slack or Evernote or Confluence"):** an item's
+  notes are typed into the same drawing they are read in. `src/liveText.ts` draws Markdown as lines (`.rl`) whose text is exactly the
+  stored Markdown (markers in hidden `.mk` spans that show faintly only around the word being typed; heading, list and quote markers
+  never show; a blank line is a paragraph's gap) and holds the formatting commands as pure, tested functions. `src/liveEditor.ts`
+  makes `div.rte` editable and gives it a textarea's face (`value`, selection offsets in the Markdown, `setRangeText`, `input`/
+  `change`), its own undo, Enter/Backspace/Tab list handling, paste as text, and click-to-tick checkboxes. In `app.js`, `noteEditor`
+  draws it (raw Markdown setting keeps the textarea), `rteRead` draws the side panel's read view the same way, `isTA` replaces
+  textarea checks (pickers, link bar, Tag, ✨, voice, pasted images, `typing()`), the selection Tag button became a bar with inline
+  formats, `/` opens a blocks menu, and an icon formatting bar shows while typing. Opening the notes in the side panel puts the caret
+  where you clicked. Checked in demo mode at 1300×850 and on an emulated iPhone 13 (read and edit screenshots identical; typing, lists,
+  ⌘B, undo, / menu, @ picker, link bar, Tag, paste, checkbox ticks, saving). Not checked in Safari (iOS text input, autocorrect and
+  dictation go through the browser's own typing, then the line is drawn again).
 - **Built 2026-12-17, newest (owner: a capture asking for a Florida trip event only made a Florida place; "there should be… the
   umbrella event is the overall Florida trip with the child events… even a couple of different levels"):** events nest. `src/nest.ts`
   (`window.tabulaNest`, `NS` in app.js): an event's `within` is the event it is Part of, any depth, never a loop (`canNest`). The

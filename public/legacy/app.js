@@ -92,6 +92,8 @@ const LB=window.tabulaLibrary;
 /* types and kinds (src/kinds.ts): an event's kind is read only through KN.eventKind (or subKindOf,
    kindKey), never it.sub or it.etype, and set only through KN.setEventKind */
 const KN=window.tabulaKinds;Object.assign(ICON,KN.KIND_ICONS);
+/* the note editor that looks like reading (src/liveText.ts, src/liveEditor.ts; noteEditor below) */
+const LT=window.tabulaRte;
 function ic(n,c){return`<svg class="ic${c?" "+c:""}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]||""}</svg>`}
 function sphLabel(sp){return`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>${esc(sphName(sp))}`}
 function sphName(sp){return String(sp).replace(/^[\p{Extended_Pictographic}️‍\s]+/u,"")||String(sp)}
@@ -525,7 +527,7 @@ async function mrAct(act,el){const td=today();
   if(act==="mrpeek"){const r=el.closest("[data-pid],[data-id]");if(!r)return;if(r.dataset.pid)mrPeek(r.dataset.pid);else openItem(r.dataset.id);return}
   if(act==="mrpkok"||act==="mrpkno"||act==="mrpkedit"){const pid=el.dataset.pid;closeModal();if(act==="mrpkok")await acceptProp(pid);else if(act==="mrpkno")await rejectProp(pid);else editProp(pid);return}
   if(act==="mrpkgo"){const h=el.dataset.h;closeModal();if(h)location.hash=h;return}
-  if(act==="mrpick"){const ae=document.activeElement;if(ae&&ae.tagName==="TEXTAREA")ae.blur(); /* Safari keeps focus in the box, and render() waits for it */
+  if(act==="mrpick"){const ae=document.activeElement;if(isTA(ae))ae.blur(); /* Safari keeps focus in the box, and render() waits for it */
     const k=el.closest("[data-mk]").dataset.mk,pk=mrPicked(),on=!pk.has(k);if(on)pk.add(k);else pk.delete(k);render();
     if(on)setTimeout(()=>{const t=[...document.querySelectorAll(".mr-q.on")].find(q=>q.dataset.mk===k);const ta=t&&t.querySelector("textarea");if(ta)ta.focus()},0);return}
   if(act==="mrskiprest"){const ps=mrPrompts(el.closest(".mr-inbox")?3:0),pk=[...mrPicked()],add=MR.skipRest(ps,pk,td),sk=mrState().skip;Object.assign(sk,add);await mrSave();
@@ -897,7 +899,8 @@ function expHtml(it,o){
     const d=String(it.detail||"").trim(),ms=imgsOf(it.id).slice().sort((a,b)=>(a.created||0)-(b.created||0)),kI=keyImg(it),fs=(it.files||[]).filter(f=>!f.audio);
     const longN=d.length>360||d.split("\n").length>7,openN=!!S.moreOpen[it.id];
     const sxR=sxRead(it);
-    const noteR=d?`<div class="xnote mkd${longN&&!openN&&!sxPlan(it).whole?" xclamp":""}">${sxR||inlineImgs(mdRender(it,d),1)}</div>${sxR?`<p class="mute dsm sxnote"><button type="button" class="lnk" data-act="reveal" data-id="${id}">Show All</button></p>`:""}${longN&&!(sxR&&sxPlan(it).whole)?`<button type="button" class="lnk xmorel" data-act="moretxt" data-id="${id}" aria-expanded="${openN}">${openN?"Less":"More"}</button>`:""}`:"";
+    /* drawn as the note's box draws it, so a click into it changes nothing but the caret (noteEditor) */
+    const noteR=d?`<div class="xnote ${sxR||S.mdMode==="markdown"?"mkd":"xnrte"}${longN&&!openN&&!sxPlan(it).whole?" xclamp":""}">${sxR||(S.mdMode==="markdown"?inlineImgs(mdRender(it,d),1):rteRead(it,d))}</div>${sxR?`<p class="mute dsm sxnote"><button type="button" class="lnk" data-act="reveal" data-id="${id}">Show All</button></p>`:""}${longN&&!(sxR&&sxPlan(it).whole)?`<button type="button" class="lnk xmorel" data-act="moretxt" data-id="${id}" aria-expanded="${openN}">${openN?"Less":"More"}</button>`:""}`:"";
     const thumbs=ms.length&&!sxHidden(it)?`<div class="kst xthumbs">${ms.map(m=>`<div class="kth${kI&&kI.id===m.id?" key":""}"><img src="${esc(imgSrc(m))}" alt="${esc(m.desc||"")}" draggable="false" data-act="imgview" data-iid="${esc(m.id)}" title="${esc(m.desc||"Open the image")}"></div>`).join("")}</div>`:"";
     const filesR=fs.length?`<div class="xfiles">${fs.map(f=>`<a class="ch" href="${esc(fileHref(f))}" target="_blank" rel="noopener" data-aid="${esc(f.aid||"")}">${ic("clip")}${esc(f.name)}</a>`).join("")}</div>`:"";
     /* a task whose notes are a list of separate things offers to become one task per line */
@@ -1808,14 +1811,16 @@ const mnPlain=s=>String(s||"").replace(/@\[([^\]]+)\]\((?:person|event|coll|item
 function hlHtml(it,raw){const s=String(raw||"");if(!it)return esc(s)+"\n";
   return s.split(MN_RX).map((seg,i)=>i%2?`<mark class="tgm">${esc(seg)}</mark>`:linkTerms(it,seg).replace(/<a class="tl" data-go="([^"]*)">/g,'<mark class="tgm" data-k="$1">').replace(/<\/a>/g,"</mark>")).join("")+"\n"}
 const HL_CSS=["paddingTop","paddingRight","paddingBottom","paddingLeft","borderTopWidth","borderRightWidth","borderBottomWidth","borderLeftWidth","fontFamily","fontSize","fontWeight","fontStyle","lineHeight","letterSpacing","wordSpacing","textIndent","tabSize"];
-function hlPaint(ta){const w=ta&&ta.parentElement;if(!w||!w.classList.contains("ta-hlw"))return;const m=w.querySelector(".ta-hl");if(!m)return;
+/* a text box: a textarea, or the note editor that stands in for one (src/liveEditor.ts) */
+function isTA(el){return!!el&&(el.tagName==="TEXTAREA"||!!el._rte)}
+function hlPaint(ta){if(ta&&ta._rte){ta._rte.render();return}const w=ta&&ta.parentElement;if(!w||!w.classList.contains("ta-hlw"))return;const m=w.querySelector(".ta-hl");if(!m)return;
   const cs=getComputedStyle(ta);HL_CSS.forEach(k=>{m.style[k]=cs[k]});m.style.borderStyle="solid";m.style.borderColor="transparent";
   m.style.top=ta.offsetTop+"px";m.style.left=ta.offsetLeft+"px";m.style.width=ta.offsetWidth+"px";m.style.height=ta.offsetHeight+"px";
   const xp=ta.closest("[data-xid]");m.innerHTML=hlHtml(xp?S.items.find(i=>i.id===xp.dataset.xid):null,ta.value);m.scrollTop=ta.scrollTop;m.classList.add("on")}
 /* the tinted spans as offsets in the box's text, read off the copy behind it (its text is the box's text plus a newline) */
-function hlRanges(ta){const m=ta.parentElement&&ta.parentElement.querySelector(".ta-hl"),out=[];if(!m)return out;let pos=0;
+function hlRanges(ta){if(ta&&ta._rte)return ta._rte.links();const m=ta.parentElement&&ta.parentElement.querySelector(".ta-hl"),out=[];if(!m)return out;let pos=0;
   m.childNodes.forEach(n=>{const len=(n.textContent||"").length;if(n.nodeType===1&&n.tagName==="MARK"&&n.dataset.k)out.push({st:pos,en:pos+len,go:n.dataset.k,words:n.textContent});pos+=len});return out}
-const hlBox=t=>t&&t.tagName==="TEXTAREA"&&t.parentElement&&t.parentElement.classList.contains("ta-hlw");
+const hlBox=t=>t&&isTA(t)&&t.parentElement&&t.parentElement.classList.contains("ta-hlw");
 const hlItem=t=>{const x=t.closest("[data-xid]");return x?S.items.find(i=>i.id===x.dataset.xid):null};
 function hlRemember(t){t._hv=t.value;t._hr=hlRanges(t)}
 /* deleting the end of a linked name keeps the link on what is left ("Sam Rivera" → "Sam"), like a Facebook mention (src/names.ts shortRef) */
@@ -1833,7 +1838,8 @@ document.addEventListener("keydown",e=>{const t=e.target;if(e.key!=="Backspace"|
   t.setSelectionRange(r.st,r.en);if(!document.execCommand||!document.execCommand("insertText",false,next)){t.setRangeText(next,r.st,r.en,"end");t.dispatchEvent(new Event("input",{bubbles:true}))}
   const k=old.toLowerCase();if(refs[k]===r.go&&!new RegExp("(^|[^a-z])"+reEsc(k)+"(?![a-z])","i").test(t.value)){delete refs[k];it.refs={...refs}}
   hlPaint(t);hlRemember(t)},true);
-["input","focusin"].forEach(n=>document.addEventListener(n,e=>{const t=e.target;if(hlBox(t)){hlPaint(t);hlRemember(t);requestAnimationFrame(()=>{hlPaint(t);hlRemember(t)})}}));
+/* the note editor (div.rte) tints its own lines as they are typed; hlPaint draws it again only when its links change */
+["input","focusin"].forEach(n=>document.addEventListener(n,e=>{const t=e.target;if(hlBox(t)){const p=t._rte?()=>{}:hlPaint;p(t);hlRemember(t);requestAnimationFrame(()=>{p(t);hlRemember(t)})}}));
 document.addEventListener("scroll",e=>{const t=e.target;if(t&&t.tagName==="TEXTAREA"&&t.parentElement&&t.parentElement.classList&&t.parentElement.classList.contains("ta-hlw")){const m=t.parentElement.querySelector(".ta-hl");if(m)m.scrollTop=t.scrollTop}},true);
 const MNL3=["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
 /* a day and a time of day in typed words live in src/when.ts (tested) */
@@ -4159,8 +4165,29 @@ function fixTime(it){
 async function sweepTimes(){let n=0;for(const i of S.items.slice()){if(fixTime(i)){upsertLocal("items",i);await save("items",i);n++}}if(n){S._m=null;render()}}
 /* ---------- notes on events, editor, auto-tagging ---------- */
 const evNotes=ev=>V().filter(i=>i.kind==="note"&&(i.events||[]).includes(ev.id)).sort((a,b)=>(a.loggedAt||"").localeCompare(b.loggedAt||"")||(a.created||0)-(b.created||0));
-function noteEditor(it){const big=it.kind!=="task",pv=mdStart(it.id,it.detail,S.mdPrev);return`<div class="nedit mdwrap ${big?"":"sm"}"><div class="tb"><button data-act="ed" data-v="bullet" title="Bulleted list for the selected lines">• List</button><button data-act="ed" data-v="num" title="Numbered list for the selected lines">1. List</button><button data-act="ed" data-v="indent" title="Indent (makes a sub-list)">⇥</button><button data-act="ed" data-v="outdent" title="Outdent">⇤</button><button data-act="ed" data-v="head" title="Make the line a heading">H</button><button data-act="ed" data-v="bold" title="Bold the selection"><b>B</b></button><button data-act="ed" data-v="time" title="Insert the current time">Time</button><button data-act="edimg" title="Insert an image here">Image</button><input type="file" accept="image/*" hidden data-act="edimgfile"><span class="mute t-foot" >Markdown. Tinted words are tagged; new people, events and collections are tagged when you click out.</span><button type="button" class="mdtog" data-act="mdtog" title="Switch between the Markdown text and the formatted view">${pv?"Markdown":"Formatted"}</button></div><div class="ta-hlw"><div class="ta-hl" aria-hidden="true"></div><textarea data-f="detail" ${pv?"hidden":""} placeholder="${it.kind==="note"?"Write your note…":"Notes"}">${esc(mnPlain(it.detail||""))}</textarea></div><div class="mdp mkd" ${pv?"":"hidden"}>${pv?(inlineImgs(mdRender(it,it.detail||""),1)||'<span class="mute">Nothing yet.</span>'):""}</div></div>`}
-function growTa(t){const h0=t.offsetHeight,min=t.closest(".nedit.sm")?140:320;t.style.height="auto";t.style.height=Math.max(t.scrollHeight+2,min,h0)+"px"}
+/* An item's text is typed into lines that look like its read view (owner, 2026-12-17: "I don't like how the note displays
+   differently when editing vs not. Should be the same… like Slack or Evernote or Confluence"): src/liveText.ts draws, and
+   src/liveEditor.ts makes the box (div.rte) act like the textarea it replaces. Raw Markdown everywhere (View › raw Markdown)
+   keeps the plain textarea below. LT is set at the top. */
+const RTE_BTNS=[["bold","fBold","Bold (⌘B)"],["italic","fItalic","Italic (⌘I)"],["strike","fStrike","Strikethrough (⇧⌘X)"],["code","fCode","Code"],0,
+  ["h2","fHead","Heading (type # and a space)"],["bullet","fUl","Bulleted list (⇧⌘8, or type - and a space)"],["num","fOl","Numbered list (⇧⌘7, or type 1. and a space)"],["check","fCheck","Checklist (type [] and a space)"],["quote","fQuote","Quote (⇧⌘9)"],0,
+  ["outdent","fOut","Outdent (⇧Tab)"],["indent","fIn","Indent (Tab)"],0];
+function rteTb(){return`<div class="tb rtb" role="toolbar" aria-label="Formatting">${RTE_BTNS.map(b=>b?`<button type="button" class="tbi" data-act="rtecmd" data-v="${b[0]}" title="${esc(b[2])}" aria-label="${esc(b[2].replace(/ \(.*$/,""))}">${ic(b[1])}</button>`:`<span class="tbsep"></span>`).join("")}<button type="button" class="tbi" data-act="edimg" title="Insert an image here" aria-label="Insert an image">${ic("images")}</button><button type="button" class="tbi" data-act="rtecmd" data-v="time" title="Insert the current time" aria-label="Insert the current time">${ic("clock")}</button><input type="file" accept="image/*" hidden data-act="edimgfile"><span class="mute t-foot rtb-hint">Type / for headings and lists, @ to link someone.</span></div>`}
+/* how the box draws plain words (the item's tinted links) and its images */
+function rteCb(it){return{plain:s=>it?linkTerms(it,s).replace(/<span class="tli"/g,'<span class="tli" contenteditable="false"'):esc(s),img:id=>inlineImgs("[img:"+id+"]",1)}}
+/* the read view of an item's text, drawn as the box draws it */
+LT.install(el=>{const x=el.closest("[data-xid]");return rteCb(x?itemById(x.dataset.xid):null)});
+/* a checklist box in the read view ticks too, and saves */
+document.addEventListener("mousedown",e=>{const ck=e.target.closest&&e.target.closest(".rte.ro .ck");if(!ck)return;e.preventDefault();e.stopPropagation();
+  const x=ck.closest("[data-xid]"),it=x&&itemById(x.dataset.xid);if(!it||sxHidden(it))return;const line=ck.closest(".rl"),i=[...line.parentNode.children].indexOf(line);
+  /* the stored text has the same lines (mnPlain only changes words inside them) */
+  const v=String(it.detail||"").replace(/\r/g,""),ls=v.split("\n").slice(0,i).reduce((s,l)=>s+l.length+1,0),nv=LT.toggleCheck(v,ls);if(nv===v)return;
+  it.detail=nv;ck.setAttribute("aria-checked",ck.getAttribute("aria-checked")==="true"?"false":"true");line.classList.toggle("rl-done");saveItem(it,{noRender:true})},true);
+function rteRead(it,md){return`<div class="rte ro">${LT.docHtml(mnPlain(md||""),rteCb(it))}</div>`}
+function noteEditor(it){const big=it.kind!=="task";
+  if(S.mdMode!=="markdown"){const md=mnPlain(it.detail||"");return`<div class="nedit rtew ${big?"":"sm"}">${rteTb()}<div class="ta-hlw"><div class="rte${md?"":" empty"}" contenteditable="true" spellcheck="true" role="textbox" aria-multiline="true" aria-label="${it.kind==="note"?"Note":"Notes"}" data-f="detail" data-ph="${it.kind==="note"?"Write your note…":"Notes"}" data-src="${esc(md)}">${LT.docHtml(md,rteCb(it))}</div></div></div>`}
+  const pv=mdStart(it.id,it.detail,S.mdPrev);return`<div class="nedit mdwrap ${big?"":"sm"}"><div class="tb"><button data-act="ed" data-v="bullet" title="Bulleted list for the selected lines">• List</button><button data-act="ed" data-v="num" title="Numbered list for the selected lines">1. List</button><button data-act="ed" data-v="indent" title="Indent (makes a sub-list)">⇥</button><button data-act="ed" data-v="outdent" title="Outdent">⇤</button><button data-act="ed" data-v="head" title="Make the line a heading">H</button><button data-act="ed" data-v="bold" title="Bold the selection"><b>B</b></button><button data-act="ed" data-v="time" title="Insert the current time">Time</button><button data-act="edimg" title="Insert an image here">Image</button><input type="file" accept="image/*" hidden data-act="edimgfile"><span class="mute t-foot" >Markdown. Tinted words are tagged; new people, events and collections are tagged when you click out.</span><button type="button" class="mdtog" data-act="mdtog" title="Switch between the Markdown text and the formatted view">${pv?"Markdown":"Formatted"}</button></div><div class="ta-hlw"><div class="ta-hl" aria-hidden="true"></div><textarea data-f="detail" ${pv?"hidden":""} placeholder="${it.kind==="note"?"Write your note…":"Notes"}">${esc(mnPlain(it.detail||""))}</textarea></div><div class="mdp mkd" ${pv?"":"hidden"}>${pv?(inlineImgs(mdRender(it,it.detail||""),1)||'<span class="mute">Nothing yet.</span>'):""}</div></div>`}
+function growTa(t){if(!t||t._rte)return;const h0=t.offsetHeight,min=t.closest(".nedit.sm")?140:320;t.style.height="auto";t.style.height=Math.max(t.scrollHeight+2,min,h0)+"px"}
 function edCmd(ta,c){
   const v=ta.value;let a=ta.selectionStart,b=ta.selectionEnd;const ls=v.lastIndexOf("\n",a-1)+1;let le=v.indexOf("\n",b);if(le<0)le=v.length;
   if(c==="time"){const t=new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});ta.setRangeText(t+" ",a,b,"end")}
@@ -4297,7 +4324,7 @@ const sxLead=n=>`<span class="redact-ic" data-act="unredact" data-r="${n}" title
 const sxWhole=it=>`<button type="button" class="redact-all" data-act="reveal" data-id="${esc(it.id)}" title="${SX_WHY}"><i class="rbar"></i><i class="rbar"></i><i class="rbar short"></i><span class="redact-l">${ic("eyeOff")}Text hidden because it may be sensitive. Click to show.</span></button>`;
 const sxAsk=what=>ask(`Show ${what}? It was hidden because it may be sensitive. It hides again in ${Math.round(SX_HIDE_MS/60e3)} minutes or when you leave the page.`,"Show");
 /* hide again later: if he is typing in the page then, wait a minute more so nothing he writes is lost */
-function sxRehide(fn){const t=setTimeout(function again(){const a=document.activeElement;if(a&&a.closest&&a.closest("#content,#insp")&&/^(TEXTAREA|INPUT)$/.test(a.tagName)){S._sxT.push(setTimeout(again,60e3));return}fn()},SX_HIDE_MS);(S._sxT=S._sxT||[]).push(t)}
+function sxRehide(fn){const t=setTimeout(function again(){const a=document.activeElement;if(a&&a.closest&&a.closest("#content,#insp")&&(/^(TEXTAREA|INPUT)$/.test(a.tagName)||a._rte)){S._sxT.push(setTimeout(again,60e3));return}fn()},SX_HIDE_MS);(S._sxT=S._sxT||[]).push(t)}
 async function sxReveal(id){const it=itemById(id);if(!it)return;if(it.sensitive&&!S.reveal[id]&&!await sxAsk("the hidden text"))return;
   S.reveal[id]=true;S.expanded[id]=true;paintContent();paintInsp(true);const h=location.hash;
   sxRehide(()=>{if(!S.reveal[id]||location.hash!==h)return;delete S.reveal[id];delete S.expanded[id];paintContent();paintInsp(true)})}
@@ -6756,7 +6783,7 @@ function paintInsp(force){
   const p=document.getElementById("insp");if(!p)return;
   if(S.panel==="entity"&&p.dataset.mode==="entity"&&!force)return;
   if(S.panel==="entity"&&force){S.panel=null}
-  const a=document.activeElement;if(!force&&a&&p.contains(a)&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&!["checkbox","date","file"].includes(a.type)))){S.dirty=true;return}
+  const a=document.activeElement;if(!force&&a&&p.contains(a)&&(isTA(a)||(a.tagName==="INPUT"&&!["checkbox","date","file"].includes(a.type)))){S.dirty=true;return}
   let html="",mode="";
   if(isDocView()&&S.pp){const x=itemById(S.arg);if(x){mode="props";html=`<div class="insp-h"><span class="insp-k">Details</span><span class="sp"></span><button class="tbi" data-act="pp" title="Hide details (⌘I)" aria-label="Hide details">${ic("close")}</button></div><div class="insp-b">${expHtml(x,{panel:1})}</div>`}}
   else if(S.view==="tags"&&S.tgCur&&tagCat().byId.has(S.tgCur)){mode="tag";html=tgDetails(tagCat().byId.get(S.tgCur),tagCat())}
@@ -6941,7 +6968,7 @@ function route(){
 const SCR=(()=>{try{return JSON.parse(sessionStorage.getItem("st-scroll")||"{}")}catch(e){return{}}})();let scrCur=null,scrT=0;
 document.addEventListener("scroll",()=>{if(!scrCur)return;SCR[scrCur]=Math.max(window.scrollY,document.body.scrollTop);
   clearTimeout(scrT);scrT=setTimeout(()=>{try{const k=Object.keys(SCR);if(k.length>200)k.slice(0,k.length-200).forEach(x=>delete SCR[x]);sessionStorage.setItem("st-scroll",JSON.stringify(SCR))}catch(e){}},300)},{passive:true,capture:true});
-function typing(){const a=document.activeElement;if(a&&a.classList&&a.classList.contains("qa")&&!a.value)return false;return a&&a.closest&&a.closest("#content,#insp")&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&!["checkbox","date","file"].includes(a.type)))}
+function typing(){const a=document.activeElement;if(a&&a.classList&&a.classList.contains("qa")&&!a.value)return false;return a&&a.closest&&a.closest("#content,#insp")&&(isTA(a)||(a.tagName==="INPUT"&&!["checkbox","date","file"].includes(a.type)))}
 function render(){
   S._tc=null;
   if(typing()){S.dirty=true;return}
@@ -6986,7 +7013,7 @@ loadTabs();loadPw();
 window.addEventListener("hashchange",route);
 document.addEventListener("focusout",()=>{if(S.dirty){setTimeout(()=>{if(!typing()&&S.dirty){S.dirty=false;render()}},80)}});
 /* ---------- events ---------- */
-document.addEventListener("paste",e=>{const ta=e.target;if(!ta||ta.tagName!=="TEXTAREA"||!ta.closest||!ta.closest(".nedit"))return;const xp=ta.closest(".exp");const f=[...(e.clipboardData&&e.clipboardData.items||[])].find(i=>i.type&&i.type.startsWith("image/"));if(!f||!xp)return;e.preventDefault();const file=f.getAsFile();(async()=>{const m=await addImage(file,xp.dataset.xid,{src:"Pasted"});if(m){ta.setRangeText("[img:"+m.id+"]\n",ta.selectionStart,ta.selectionEnd,"end");ta.dispatchEvent(new Event("change",{bubbles:true}))}})()});
+document.addEventListener("paste",e=>{const ta=e.target&&e.target.closest&&e.target.closest(".rte")||e.target;if(!ta||!isTA(ta)||!ta.closest||!ta.closest(".nedit"))return;const xp=ta.closest(".exp");const f=[...(e.clipboardData&&e.clipboardData.items||[])].find(i=>i.type&&i.type.startsWith("image/"));if(!f||!xp)return;e.preventDefault();const file=f.getAsFile();(async()=>{const m=await addImage(file,xp.dataset.xid,{src:"Pasted"});if(m){ta.setRangeText("[img:"+m.id+"]\n",ta.selectionStart,ta.selectionEnd,"end");ta.dispatchEvent(new Event("change",{bubbles:true}))}})()});
 document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.classList&&d.classList.contains("xmeet")&&d.dataset.mid){S.mtgOpen=S.mtgOpen||{};S.mtgOpen[d.dataset.mid]=d.open}
   if(d&&d.classList&&d.classList.contains("xadv")&&d.dataset.mid){S.xmore=S.xmore||{};S.xmore[d.dataset.mid]=d.open}},true);
 const PICKSEL="[data-act=pick],[data-act=relopt],[data-act=ppadd],[data-act=picknew]";
@@ -7085,7 +7112,7 @@ document.addEventListener("change",e=>{
       if(cap){const cp=(S.caps||[]).find(k=>k.id===cap);if(cp){cp.files=[...(cp.files||[]),...out];await save("caps",cp);render()}}
       else{const it2=S.items.find(i=>i.id===iid);if(it2){it2.files=[...(it2.files||[]),...out];await saveItem(it2)}}})();return}
   if(t.dataset.act==="imgfile"){const files=[...t.files],pid=t.dataset.id,isP=!!t.dataset.person;t.value="";(async()=>{for(const f of files){const m=await addImage(f,pid,isP?{people:[pid]}:{people:[]});if(m&&isP){const p=S.people.find(x=>x.id===pid);if(p&&(!p.photoImg||t.dataset.set)){p.photoImg=m.id;upsertLocal("people",p);await save("people",p)}}}if(t.closest("#mbox"))closeModal();paintContent()})();return}
-  if(t.dataset.act==="edimgfile"){const f=t.files[0],box=t.closest(".nedit"),ta=box.querySelector("textarea"),xp=t.closest(".exp");t.value="";if(f&&xp){(async()=>{const m=await addImage(f,xp.dataset.xid,{});if(m){ta.setRangeText("[img:"+m.id+"]\n",ta.selectionStart,ta.selectionEnd,"end");ta.dispatchEvent(new Event("change",{bubbles:true}));const pv=box.querySelector(".mdp");if(ta.hidden&&pv)pv.innerHTML=inlineImgs(mdRender(S.items.find(i=>i.id===xp.dataset.xid),ta.value),1)}})()}return}
+  if(t.dataset.act==="edimgfile"){const f=t.files[0],box=t.closest(".nedit"),ta=box.querySelector(".rte,textarea"),xp=t.closest(".exp");t.value="";if(f&&xp){(async()=>{const m=await addImage(f,xp.dataset.xid,{});if(m){ta.setRangeText("[img:"+m.id+"]\n",ta.selectionStart,ta.selectionEnd,"end");ta.dispatchEvent(new Event("change",{bubbles:true}));const pv=box.querySelector(".mdp");if(ta.hidden&&pv)pv.innerHTML=inlineImgs(mdRender(S.items.find(i=>i.id===xp.dataset.xid),ta.value),1)}})()}return}
   if(t.dataset.imgf){const c=t.closest(".imc"),m=c&&S.imgs.find(x=>x.id===c.dataset.iid);if(m){m[t.dataset.imgf]=t.value;upsertLocal("imgs",m);save("imgs",m)}return}
   if(t.dataset.act==="tint"){setTint(t.dataset.k,t.value);return}
   if(t.dataset.act==="trfile"){const f=t.files[0],m=S.items.find(i=>i.id===t.dataset.id);if(f&&m){f.text().then(async x=>{m.transcript=cleanTr(x);if(!m.tname)m.tname=f.name;m.trSig=null;S.showTr[m.id]=false;await saveItem(m);toast("Transcript saved.");extractActions(m,{force:1})})}return}
@@ -7149,7 +7176,7 @@ document.addEventListener("mousedown",e=>{if(e.target.closest&&e.target.closest(
    notes, the space around them) opens only that section's fields in place, with the row clicked in focus; chips, links, dates and
    buttons inside keep doing what they do. Done, Esc or a click anywhere else puts it back to reading. A person page's cards (and
    their notes) open their own group of fields the same way (S.ed.only). Redacted text is never opened this way: its Show asks first. */
-const CE_SKIP="a,button,input,textarea,select,summary,img,video,label.edchk,[data-act],[data-go],[data-dpick],[role=button],[role=link],[contenteditable],.ch,.chip,.tok,.sxr,.pcd-g";
+const CE_SKIP="a,button,input,textarea,select,summary,img,video,label.edchk,.ck,[data-act],[data-go],[data-dpick],[role=button],[role=link],[contenteditable],.ch,.chip,.tok,.sxr,.pcd-g";
 const CE_FLOAT=".selmenu,.menu,.dpick,.tpick,.tp-scrim,.dp-bub,#modal,#aiq-menu,.aiq-rev,.toast,#durm,.combomenu";
 const PCD_ONLY={about:["Name","About"],contact:["Contact"],home:["Home"],work:["Organizations"],dates:["Key Dates"],family:["Family and Relationships"],notes:["Notes"]};
 function xceOpenId(){const m=S.xedit||{};return Object.keys(m).find(k=>typeof m[k]==="string")||null}
@@ -7161,6 +7188,11 @@ function xceOpen(xid,sec,label){const it=itemById(xid);if(!it||(sec==="notes"||s
   paintContent();paintInsp(true);
   setTimeout(()=>{const box=document.querySelector(`.exp[data-xid="${CSS.escape(xid)}"] [data-xsec="${sec}"]`);if(!box)return;
     let row=null;if(label)box.querySelectorAll(".xr").forEach(r=>{const l=r.querySelector(":scope>label");if(!row&&l&&l.textContent.trim()===label)row=r});
+    /* the notes open where they were clicked: the box draws them exactly as they were read */
+    const rt=sec==="notes"&&box.querySelector(".rte");if(rt&&rt._rte){rt.focus({preventScroll:true});const xy=S.ceXY;S.ceXY=null;
+      const r=xy&&(document.caretRangeFromPoint?document.caretRangeFromPoint(xy.x,xy.y):null);
+      if(r&&rt.contains(r.startContainer)){const s=getSelection();s.removeAllRanges();s.addRange(r)}else{const L=rt.value.length;rt.setSelectionRange(L,L)}
+      (row||box).scrollIntoView({block:"nearest"});return}
     const f=(row||(sec==="notes"||sec==="title"||sec==="conn"?box:null))?.querySelector('textarea:not([hidden]),input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=date]):not([type=month]):not([type=datetime-local]):not([data-tpick]),select');
     if(f){f.focus({preventScroll:true});if(f.tagName==="TEXTAREA"){const L=f.value.length;f.setSelectionRange(L,L)}}
     (row||box).scrollIntoView({block:"nearest"})},60)}
@@ -7189,14 +7221,17 @@ function ceTap(t){if(!t||!t.closest||t.closest(CE_FLOAT))return;
      it for typing; a click on a hidden part only shows that part */
   const sxb=inPage&&live&&t.closest(".doc-exp .sxbody, .doc-exp .sxnote, .doc-exp .sxt");
   if(sxb){const xid=sxb.closest(".doc-exp").dataset.xid,ttl=sxb.classList.contains("sxt");sxReveal(xid).then(()=>{const it=itemById(xid);if(!it||sxHidden(it))return;
-    setTimeout(()=>{if(ttl){const tt=document.querySelector(`.doc-exp[data-xid="${CSS.escape(xid)}"] textarea.doc-t`);if(tt){tt.focus();return}}const w=document.querySelector(`.doc-exp[data-xid="${CSS.escape(xid)}"] .doc-body .mdwrap`),ta=w&&w.querySelector("textarea[data-f=detail]"),b=w&&w.querySelector("[data-act=mdtog]");
+    setTimeout(()=>{if(ttl){const tt=document.querySelector(`.doc-exp[data-xid="${CSS.escape(xid)}"] textarea.doc-t`);if(tt){tt.focus();return}}const rt=document.querySelector(`.doc-exp[data-xid="${CSS.escape(xid)}"] .doc-body .rte`);if(rt){rt.focus({preventScroll:true});const L=rt.value.length;rt.setSelectionRange(L,L);return}
+      const w=document.querySelector(`.doc-exp[data-xid="${CSS.escape(xid)}"] .doc-body .mdwrap`),ta=w&&w.querySelector("textarea[data-f=detail]"),b=w&&w.querySelector("[data-act=mdtog]");
       if(ta&&ta.hidden&&b)b.click();if(ta){ta.focus({preventScroll:true});const L=ta.value.length;ta.setSelectionRange(L,L)}},60)});return}
   if(box&&live&&box.dataset.xsec==="notes"){const xid=box.closest(".exp").dataset.xid,it=itemById(xid);
     if(it&&sxHidden(it)){sxReveal(xid).then(()=>{if(!sxHidden(it))xceOpen(xid,"notes","")});return}}
   if(box&&live){const x=box.closest(".exp"),r=t.closest(".xr"),l=r&&r.querySelector(":scope>label");xceOpen(x.dataset.xid,box.dataset.xsec,l?l.textContent.trim():"");return}
   /* a button or chip elsewhere still does its job first; the section closes after, unless that opened another */
   if(openId){if(live)xceClose();else{cePend={id:openId,was:S.xedit[openId]};setTimeout(cePendClose,900)}}}
-document.addEventListener("pointerdown",e=>{if(e.button)return;if(e.pointerType==="mouse"){ceTap(e.target);return}ceDown={x:e.clientX,y:e.clientY,at:Date.now(),t:e.target}});
+/* the formatting bar keeps the note's box focused (a click on it would otherwise save and redraw the page under it) */
+document.addEventListener("mousedown",e=>{if(e.target.closest&&e.target.closest(".rtb button"))e.preventDefault()},true);
+document.addEventListener("pointerdown",e=>{if(e.button)return;S.ceXY={x:e.clientX,y:e.clientY};if(e.pointerType==="mouse"){ceTap(e.target);return}ceDown={x:e.clientX,y:e.clientY,at:Date.now(),t:e.target}});
 document.addEventListener("pointerup",e=>{const d=ceDown;ceDown=null;if(!d||e.pointerType==="mouse"||Math.hypot(e.clientX-d.x,e.clientY-d.y)>10||Date.now()-d.at>700)return;ceTap(d.t)});
 document.addEventListener("click",()=>{if(cePend)setTimeout(cePendClose,0)});
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||document.querySelector(CE_FLOAT.split(",").map(s=>s+".open").join(",")+",#modal.on"))return;
@@ -7307,8 +7342,9 @@ document.addEventListener("click",async e=>{
     case"dismissall":{const ps=S.props.filter(p=>p.status==="pending");for(const p of ps)await del("props",p.id);S.props=S.props.filter(p=>p.status!=="pending");toast("Dismissed "+ps.length);render();break}
     case"pmerge":mergePeopleSet([el.dataset.from,el.dataset.to],el.dataset.to);break;
     case"mergeinto":openMergeInto(S.arg);break;
-    case"newnote":if(it){const n=await newNoteFor(it);openFull(n.id);setTimeout(()=>{const ta=document.querySelector('.doc .nedit textarea');if(ta)ta.focus()},300)}break;
+    case"newnote":if(it){const n=await newNoteFor(it);openFull(n.id);setTimeout(()=>{const ta=document.querySelector('.doc .nedit :is(textarea,.rte)');if(ta)ta.focus()},300)}break;
     case"ed":{const box=el.closest(".nedit"),ta=box.querySelector("textarea");edCmd(ta,el.dataset.v);break}
+    case"rtecmd":{const t=el.closest(".nedit").querySelector(".rte");if(t&&t._rte)t._rte.cmd(el.dataset.v);break}
     case"popout":if(id)popOut(id);break;
     case"poph":{const h=location.hash||"#day:"+today();if(!S.ptabs.some(t=>t.h===h))S.ptabs.push({h});saveTabs();render();break}
     case"gotab":location.hash=el.dataset.h;break;
@@ -9967,15 +10003,15 @@ function amKey(e){if(!amS)return false;const L=amS.rows;
   if(e.key==="Enter"||e.key==="Tab"){if(L.length){e.preventDefault();e.stopPropagation();amPick(amS.i);return true}}
   if(e.key==="Escape"){e.preventDefault();e.stopPropagation();amClose();return true}return false}
 function amPick(n){const r=amS&&amS.rows[n];if(!r)return;const o=amS.o;amClose();o.pick(r)}
-function caretXY(ta){const d=document.createElement("div"),cs=getComputedStyle(ta);["fontFamily","fontSize","fontWeight","lineHeight","letterSpacing","paddingTop","paddingRight","paddingBottom","paddingLeft","borderTopWidth","borderLeftWidth","boxSizing","width","textTransform"].forEach(k=>d.style[k]=cs[k]);
+function caretXY(ta){if(ta._rte)return ta._rte.caretXY();const d=document.createElement("div"),cs=getComputedStyle(ta);["fontFamily","fontSize","fontWeight","lineHeight","letterSpacing","paddingTop","paddingRight","paddingBottom","paddingLeft","borderTopWidth","borderLeftWidth","boxSizing","width","textTransform"].forEach(k=>d.style[k]=cs[k]);
   d.style.position="absolute";d.style.visibility="hidden";d.style.top="0";d.style.left="-9999px";d.style.whiteSpace="pre-wrap";d.style.wordWrap="break-word";d.textContent=ta.value.slice(0,ta.selectionStart);const sp=document.createElement("span");sp.textContent="x";d.appendChild(sp);document.body.appendChild(d);
   const r=ta.getBoundingClientRect(),lh=parseFloat(cs.lineHeight)||20,x=r.left+sp.offsetLeft-ta.scrollLeft,y=r.top+sp.offsetTop-ta.scrollTop+lh;document.body.removeChild(d);return{x,y}}
-const atEligible=t=>t&&t.tagName==="TEXTAREA"&&(t.closest(".nedit")||t.dataset.f==="detail"||t.dataset.f==="summary");
+const atEligible=t=>t&&isTA(t)&&(t.closest(".nedit")||t.dataset.f==="detail"||t.dataset.f==="summary");
 document.addEventListener("input",e=>{const t=e.target;if(!atEligible(t))return;
   const m=t.value.slice(0,t.selectionStart).match(/(^|[\s(])@([^\n@\[\]()]{0,30})$/);
-  if(!m){if(amS&&amS.o.ta===t&&!amS.o.tag)amClose();return}
+  if(!m){if(amS&&amS.o.ta===t&&!amS.o.tag&&!amS.o.slash)amClose();return}
   const q=m[2],ctx=(()=>{const x=t.closest("[data-xid]");return x?S.items.find(i=>i.id===x.dataset.xid)||null:null})();
-  if(amS&&amS.o.ta===t&&!amS.o.tag){amS.o.q=q;amS.rows=mnRows(q,ctx);amS.i=0;amPaint();return}
+  if(amS&&amS.o.ta===t&&!amS.o.tag&&!amS.o.slash){amS.o.q=q;amS.rows=mnRows(q,ctx);amS.i=0;amPaint();return}
   const{x,y}=caretXY(t);amOpen({x,y,q,ctx,ta:t,pick:async r=>{const start=t.value.lastIndexOf("@",t.selectionStart-1),ins=r.title.replace(/[\[\]]/g,"")+" ";/* plain words; the pick tags the item (mnAssoc) */
     t.value=t.value.slice(0,start)+ins+t.value.slice(t.selectionStart);const pos=start+ins.length;t.focus();t.setSelectionRange(pos,pos);t.dispatchEvent(new Event("input",{bubbles:true}));t.dispatchEvent(new Event("change",{bubbles:true}));
     setTimeout(async()=>{const it=ctx&&S.items.find(i=>i.id===ctx.id);if(it)await mnAssoc(it,r.k,r.id)},60)}})},true);
@@ -10004,40 +10040,59 @@ document.addEventListener("input",e=>{const t=e.target;if(!atEligible(t))return;
     const nm=r.title.replace(/[\[\]]/g,""),start=t.value.lastIndexOf("#",t.selectionStart-1),ins="#"+nm+" ";
     t.value=t.value.slice(0,start)+ins+t.value.slice(t.selectionStart);const pos=start+ins.length;t.focus();t.setSelectionRange(pos,pos);t.dispatchEvent(new Event("input",{bubbles:true}));t.dispatchEvent(new Event("change",{bubbles:true}));
     setTimeout(async()=>{const it=ctx&&S.items.find(i=>i.id===ctx.id);if(it)await tagFile(it,id)},60)}})},true);
+/* / in the note editor opens the blocks menu (docs/DESIGN.md › Writing: "/ inserts blocks"): headings, lists, a checklist, a quote,
+   a divider, an image, the time. Typing after the / filters it; no match closes it, so "and/or" is just words. */
+const slashRows=q=>LT.slashRows(q).map(r=>({k:"blk",id:r.k,title:r.title,ic:r.ic,meta:r.md}));
+document.addEventListener("input",e=>{const t=e.target;if(!t||!t._rte)return;
+  const v=t.value,c=t.selectionStart,ls=v.lastIndexOf("\n",c-1)+1,m=v.slice(ls,c).match(/(^|\s)\/([a-z0-9][a-z0-9 ]{0,18}|)$/i);
+  const own=amS&&amS.o.ta===t&&amS.o.slash;
+  const rows=m?slashRows(m[2]):[];if(!rows.length){if(own)amClose();return}
+  if(own){amS.o.q=m[2];amS.rows=rows;amS.i=0;amPaint();return}
+  const{x,y}=caretXY(t);amOpen({x,y,q:m[2],ta:t,slash:true,rows:slashRows,pick:r=>{
+    const c2=t.selectionStart,st=t.value.lastIndexOf("/",c2-1);t.focus();if(st>=0)t.setRangeText("",st,c2,"end");
+    if(r.id==="image"){t.dispatchEvent(new Event("input",{bubbles:true}));const inp=t.closest(".nedit").querySelector('input[data-act="edimgfile"]');if(inp)inp.click()}
+    else t._rte.cmd(r.id)}})},true);
 /* Select words in an item's text and a small Tag button appears by them (owner, 2026-12-12: "highlighting anything should show
    an icon… that it can be tagged as something in addition to typing @"). It opens the same picker as @ with the words filled in
    (people, places, events, notes, collections); picking tags the item. The words stay, unless they wouldn't link to what was picked
    (then they become its name), so they show tinted. The button sits inside the box's holder (.ta-hlw), never position:fixed, so
    it scrolls with the text and iOS's keyboard can't move it. */
 (function(){
-  const b=document.createElement("button");b.type="button";b.className="seltag";b.title="Tag these words as a person, place, event or collection";b.innerHTML=ic("tag")+"<span>Tag</span>";
+  /* in the note editor the same bar also formats the words (docs/DESIGN.md › Writing: "a formatting bar appears on selection") */
+  const bar=document.createElement("div");bar.className="selbar";bar.setAttribute("role","toolbar");
+  bar.innerHTML=`<span class="sb-fmt">${[["bold","fBold","Bold (⌘B)"],["italic","fItalic","Italic (⌘I)"],["strike","fStrike","Strikethrough (⇧⌘X)"],["code","fCode","Code"],["h2","fHead","Heading"],["bullet","fUl","Bulleted list"],["check","fCheck","Checklist"]].map(x=>`<button type="button" class="tbi" data-sb="${x[0]}" title="${x[2]}" aria-label="${x[2].replace(/ \(.*$/,"")}">${ic(x[1])}</button>`).join("")}</span>`;
+  const b=document.createElement("button");b.type="button";b.className="seltag";b.title="Tag these words as a person, place, event or collection";b.innerHTML=ic("tag")+"<span>Tag</span>";bar.appendChild(b);
   let cur=null;
-  const hide=()=>{if(b.parentElement)b.remove();cur=null};
+  const hide=()=>{if(bar.parentElement)bar.remove();cur=null};
   function check(){if(amS&&amS.o.sel)return;const t=document.activeElement;
-    if(!t||t.tagName!=="TEXTAREA"||t.hidden||!t.parentElement||!t.parentElement.classList.contains("ta-hlw")){hide();return}
+    if(!t||!isTA(t)||t.hidden||!t.parentElement||!t.parentElement.classList.contains("ta-hlw")){hide();return}
     const a=t.selectionStart,z=t.selectionEnd,s=t.value.slice(a,z),xp=t.closest("[data-xid]");
-    if(!xp||z-a<2||z-a>80||/\n/.test(s)||!s.trim()){hide();return}
+    const tagOk=!!xp&&z-a>=2&&z-a<=80&&!/\n/.test(s)&&!!s.trim(),fmt=!!t._rte&&z>a&&!!s.trim();
+    if(!tagOk&&!fmt){hide();return}
     const lead=s.length-s.trimStart().length,tail=s.length-s.trimEnd().length;
-    cur={xid:xp.dataset.xid,a:a+lead,z:z-tail,s:s.trim()};
+    cur=tagOk?{xid:xp.dataset.xid,a:a+lead,z:z-tail,s:s.trim()}:null;
+    bar.classList.toggle("fmt",fmt);b.hidden=!tagOk;
     const w=t.parentElement,{x,y}=caretXY(t),wr=w.getBoundingClientRect(),lh=parseFloat(getComputedStyle(t).lineHeight)||22,ph=matchMedia("(max-width:700px)").matches;
-    if(b.parentElement!==w)w.appendChild(b);
+    if(bar.parentElement!==w)w.appendChild(bar);
     /* above the words on a desktop; below them on a phone, where the system's own menu sits above */
-    const above=y-wr.top-lh-34,top=ph||above<0?y-wr.top+6:above,left=Math.max(0,Math.min(x-wr.left,w.clientWidth-b.offsetWidth));
-    b.style.left=left+"px";b.style.top=top+"px"}
+    const above=y-wr.top-lh-34,top=ph||above<0?y-wr.top+6:above,left=Math.max(0,Math.min(x-wr.left-(fmt?bar.offsetWidth/2:0),w.clientWidth-bar.offsetWidth));
+    bar.style.left=left+"px";bar.style.top=top+"px"}
   const soon=()=>setTimeout(check,0);
   ["mouseup","keyup","touchend","select"].forEach(n=>document.addEventListener(n,soon,true));
   document.addEventListener("selectionchange",soon);
-  document.addEventListener("input",e=>{if(e.target&&e.target.tagName==="TEXTAREA")hide()},true);
+  document.addEventListener("input",e=>{if(e.target&&isTA(e.target))hide()},true);
   document.addEventListener("focusout",()=>setTimeout(()=>{if(!(amS&&amS.o.sel))check()},0));
-  b.addEventListener("mousedown",e=>e.preventDefault());
+  bar.addEventListener("mousedown",e=>e.preventDefault());
+  bar.addEventListener("click",e=>{const f=e.target.closest("[data-sb]");if(!f)return;e.preventDefault();e.stopPropagation();const t=document.activeElement;if(t&&t._rte){t._rte.cmd(f.dataset.sb);soon()}});
+  const box=xid=>document.querySelector(`[data-xid="${CSS.escape(xid)}"] .ta-hlw>:is(textarea,.rte)`);
   b.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();if(!cur)return;const c=cur,r=b.getBoundingClientRect(),it0=S.items.find(i=>i.id===c.xid);
     amOpen({x:r.left,y:r.bottom+4,q:c.s,input:true,sel:true,ctx:it0,pick:async p=>{
-      let t=document.querySelector(`[data-xid="${CSS.escape(c.xid)}"] .ta-hlw>textarea`);const it=S.items.find(i=>i.id===c.xid);if(!t||!it)return;
+      let t=box(c.xid);const it=S.items.find(i=>i.id===c.xid);if(!t||!it)return;
       if(t.hidden){const tg=t.closest(".mdwrap").querySelector("[data-act=mdtog]");if(tg)mdToggle(tg)}
       t.focus();t.setSelectionRange(c.a,c.z);
       await mnAssoc(it,p.k,p.id);
       /* saving may have drawn the page again: take the box as it is now */
-      const t2=document.querySelector(`[data-xid="${CSS.escape(c.xid)}"] .ta-hlw>textarea`);if(t2&&t2!==t){t=t2;if(t.hidden){const tg=t.closest(".mdwrap").querySelector("[data-act=mdtog]");if(tg)mdToggle(tg)}}
+      const t2=box(c.xid);if(t2&&t2!==t){t=t2;if(t.hidden){const tg=t.closest(".mdwrap").querySelector("[data-act=mdtog]");if(tg)mdToggle(tg)}}
       t.focus();t.setSelectionRange(c.z,c.z);
       await refSet(it,t.value.slice(c.a,c.z),p);hlPaint(t);hlRemember(t)}});
     const inp=amEl&&amEl.querySelector(".ati");if(inp){inp.value=c.s;inp.select()}hide()});
@@ -10077,7 +10132,7 @@ function refName(go){const i=go.indexOf(":"),k=go.slice(0,i),id=go.slice(i+1);
   document.addEventListener("focusout",()=>setTimeout(()=>{if(!amS&&!hlBox(document.activeElement))hide()},0));
   bar.addEventListener("mousedown",e=>e.preventDefault());
   bar.addEventListener("click",async e=>{const btn=e.target.closest("[data-lp]");if(!btn||!cur)return;e.preventDefault();e.stopPropagation();const c=cur,it=S.items.find(i=>i.id===c.xid);if(!it)return;
-    const box=()=>document.querySelector(`[data-xid="${CSS.escape(c.xid)}"] .ta-hlw>textarea`);
+    const box=()=>document.querySelector(`[data-xid="${CSS.escape(c.xid)}"] .ta-hlw>:is(textarea,.rte)`);
     if(btn.dataset.lp==="open"){hide();location.hash="#"+c.go;return}
     if(btn.dataset.lp==="unlink"){hide();it.refs={...(it.refs||{}),[c.words.trim().toLowerCase()]:""};await saveItem(it,{noRender:true});const t=box();if(t){t.focus();hlPaint(t);hlRemember(t)}
       toast("Unlinked “"+c.words.trim()+"”. "+refName(c.go)[0]+" stays tagged on this item.");return}
@@ -10091,7 +10146,7 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
 (function(){let showT=null,hideT=null,card=null,cur=null;
   const kill=()=>{clearTimeout(showT);clearTimeout(hideT);if(card){card.remove();card=null}cur=null};
   const later=()=>{clearTimeout(hideT);hideT=setTimeout(kill,220)};
-  function show(a){const go=a.dataset.mn||a.dataset.go||"",i=go.indexOf(":"),k0=go.slice(0,i),id=go.slice(i+1),k=k0==="obj"?"item":k0;if(!["person","event","coll","item"].includes(k))return;
+  function show(a){const go=a.dataset.mn||a.dataset.go||a.dataset.rgo||"",i=go.indexOf(":"),k0=go.slice(0,i),id=go.slice(i+1),k=k0==="obj"?"item":k0;if(!["person","event","coll","item"].includes(k))return;
     const e=mnEntity(k,id);if(!e)return;kill();cur=a;a.removeAttribute("title");const ctx=mnCtx(a),mine=a.classList.contains("mn")||a.classList.contains("tl");
     card=document.createElement("div");card.className="mncard";
     card.innerHTML=`${mnCard(e)}<div class="mna"><button class="lnk" data-m="open">Open</button><span class="sp"></span>${ctx?`<button class="tbi" data-m="change" title="Change what this points to" aria-label="Change">${ic("swap")}</button><button class="tbi" data-m="remove" title="Remove this link" aria-label="Remove link">${ic("unlink")}</button>`:""}</div>`;
@@ -10107,8 +10162,8 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
         if(a.classList.contains("mn")){const rx=mnRx(k,id),ins="@["+r.title.replace(/[\[\]]/g,"")+"]("+r.k+":"+r.id+")";for(const f of["detail","text"])if(ctx[f])ctx[f]=ctx[f].replace(rx,ins)}
         await mnUnassoc(ctx,k,id);await mnAssoc(ctx,r.k,r.id);await saveItem(ctx);render()}})}});}
   /* a mouse only: on a phone a card shown from a tap's hover makes Safari wait for a second tap before it follows the link */
-  document.addEventListener("pointerover",e=>{if(e.pointerType!=="mouse")return;const a=e.target.closest&&e.target.closest("a.mn,a.tl[data-go]");if(!a||a===cur)return;clearTimeout(hideT);clearTimeout(showT);showT=setTimeout(()=>show(a),200)});
-  document.addEventListener("mouseout",e=>{const a=e.target.closest&&e.target.closest("a.mn,a.tl[data-go]");if(a){clearTimeout(showT);later()}});
+  document.addEventListener("pointerover",e=>{if(e.pointerType!=="mouse")return;const a=e.target.closest&&e.target.closest("a.mn,a.tl[data-go],a.tl[data-rgo]");if(!a||a===cur)return;clearTimeout(hideT);clearTimeout(showT);showT=setTimeout(()=>show(a),200)});
+  document.addEventListener("mouseout",e=>{const a=e.target.closest&&e.target.closest("a.mn,a.tl[data-go],a.tl[data-rgo]");if(a){clearTimeout(showT);later()}});
   document.addEventListener("scroll",kill,true);
 })();
 /* ---------- AI quick edit (✨) on text fields ----------
@@ -10143,11 +10198,11 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
   const SYS="You edit text typed into a personal planner and journal app. Preserve the writer's voice, first person, names, dates, times, numbers, URLs, #tags, @mentions, checkbox markers and any [img:...] tokens exactly as written. Never add commentary, quotes or explanations; add Markdown headings, lists or emphasis only when the task is about formatting. Reply with the edited text only.";
 
   let cur=null,busy=false,anc=[],tgt=null,rev=null;
-  const multi=el=>el.tagName==="TEXTAREA";
+  const multi=el=>isTA(el);
   function eligible(el){
     if(!el||el.readOnly||el.disabled||!el.closest)return false;
     if(el.closest(".aiq-rev,#aiq-menu"))return false;
-    if(el.tagName==="TEXTAREA")return el.id!=="trta";
+    if(isTA(el))return el.id!=="trta";
     if(el.tagName!=="INPUT")return false;
     if(el.type&&el.type!=="text")return false;
     if(el.dataset.pick||el.dataset.act||el.hasAttribute("list")||el.dataset.combo)return false;
@@ -10163,7 +10218,7 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
   function dropAnc(){anc.forEach(a=>a.remove());anc=[]}
   function placeAnc(){if(!cur||!anc.length)return;
     /* a box that has grown tall gets its top button too */
-    if(anc.length===1&&multi(cur)&&cur.offsetHeight>=150){const top=document.createElement("div");top.className="aiq-anc top";top.appendChild(mk());cur.before(top);anc.push(top)}
+    if(anc.length===1&&multi(cur)&&!cur._rte&&cur.offsetHeight>=150){const top=document.createElement("div");top.className="aiq-anc top";top.appendChild(mk());cur.before(top);anc.push(top)}
     anc.forEach(a=>{const b=a.firstChild,isTop=a.classList.contains("top");
       const edge=isTop?cur.offsetTop+6:cur.offsetTop+cur.offsetHeight-6-(b.offsetHeight||28);
       [...a.children].forEach(c=>c.style.top=(edge-a.offsetTop)+"px")})}
@@ -10185,6 +10240,8 @@ document.addEventListener("mousedown",e=>{if(amEl&&!e.target.closest(".atmenu")&
       menu.style.top=(b.bottom+4+mh>innerHeight?Math.max(6,b.top-mh-4):b.bottom+4)+"px"}
   }
   function pad(el,on){
+    /* the note editor keeps its lines where they were read; its buttons sit in the space under the text */
+    if(el._rte)return;
     if(on){if(el.dataset.aiPad===undefined){el.dataset.aiPad=el.style.paddingRight||"";el.style.paddingRight="36px"}}
     else if(el.dataset.aiPad!==undefined){el.style.paddingRight=el.dataset.aiPad;delete el.dataset.aiPad}
   }
@@ -10415,12 +10472,12 @@ const VMQ=new Map();
 function vMut(id,fn){const next=(VMQ.get(id)||Promise.resolve()).then(async()=>{const r=audioById(id);if(!r)return null;const out=await fn(r);if(out!==false)await audioSave(r);return r}).catch(e=>{console.warn("voice",e);return null});VMQ.set(id,next);return next}
 /* which boxes take a voice note: long ones (not a title, the transcript paste, the Revise box or the Capture box, which has its own button) */
 const voiceCan=()=>!!(VO&&VO.canRecord()&&S.assets&&S.assets.uploadAudio);
-function voiceOk(el){return !!(el&&el.tagName==="TEXTAREA"&&!el.readOnly&&!el.disabled&&!el.matches(".xtitle,.doc-t,.capfix,#trta,#cap_t,#ask_in,#aiq-menu textarea")&&voiceCan())}
+function voiceOk(el){return !!(el&&isTA(el)&&!el.readOnly&&!el.disabled&&!el.matches(".xtitle,.doc-t,.capfix,#trta,#cap_t,#ask_in,#aiq-menu textarea")&&voiceCan())}
 function voiceHost(el){const x=el.closest("[data-xid]");if(x&&itemById(x.dataset.xid))return{k:"item",id:x.dataset.xid,f:el.dataset.f||"detail"};
   const p=el.closest("[data-pid]");if(p&&el.dataset.f&&S.people.some(q=>q.id===p.dataset.pid))return{k:"person",id:p.dataset.pid,f:el.dataset.f};
   if(el.id==="cap_t"&&S.capDraft)return{k:"draft",id:S.capDraft.id};return null}
 const vLoc=el=>{const x=el.closest("[data-xid]"),p=el.closest("[data-pid]");return{id:el.id||"",xid:x?x.dataset.xid:"",pid:p?p.dataset.pid:"",f:el.dataset.f||""}};
-function vRefind(l){if(!l)return null;if(l.id)return g(l.id);if(l.xid&&l.f)return document.querySelector(`[data-xid="${CSS.escape(l.xid)}"] textarea[data-f="${CSS.escape(l.f)}"]`);
+function vRefind(l){if(!l)return null;if(l.id)return g(l.id);if(l.xid&&l.f)return document.querySelector(`[data-xid="${CSS.escape(l.xid)}"] :is(textarea,.rte)[data-f="${CSS.escape(l.f)}"]`);
   if(l.pid&&l.f)return document.querySelector(`[data-pid="${CSS.escape(l.pid)}"] textarea[data-f="${CSS.escape(l.f)}"]`);return null}
 function vSet(el,v){el.value=v;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));if(typeof growTa==="function"&&el.closest(".nedit"))growTa(el)}
 const vWords=()=>VO.speechWords((S.gloss||[]).filter(e=>!e.gone).map(e=>e.term),S.people.filter(p=>!p.ignored&&p.kind!=="group").slice(0,40).map(p=>dispName(p)));

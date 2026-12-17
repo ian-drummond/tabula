@@ -39,6 +39,23 @@ export const ICONS: Record<string, string> = {
   fPdf: '<path d="M4 1.8h5.3L12 4.5v9.7H4z"/><path d="M9.3 1.8v2.7H12M5.7 12c1.3-.6 3.2-3.6 2.6-5.1-.5-1.2-1.6.4-.4 2.1.9 1.3 2.4 2 2.6 1.3.2-.8-2.2-.6-4.8 1.7z"/>',
   fWeb: '<circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c1.8 1.8 2.6 3.8 2.6 6S9.8 12.2 8 14M8 2C6.2 3.8 5.4 5.8 5.4 8s.8 4.2 2.6 6"/>',
   fFile: '<path d="M4 1.8h5.3L12 4.5v9.7H4z"/><path d="M9.3 1.8v2.7H12"/>',
+  /* the note editor's formatting bar and / menu (src/liveText.ts, src/liveEditor.ts) */
+  fBold: '<path d="M4.8 2.8h3.9a2.5 2.5 0 0 1 0 5H4.8zM4.8 7.8h4.6a2.7 2.7 0 0 1 0 5.4H4.8z" stroke-width="1.9"/>',
+  fItalic: '<path d="M7 2.8h5M4 13.2h5M9.6 2.8 6.4 13.2"/>',
+  fStrike: '<path d="M2.5 8h11M11 4.4c-.5-1-1.6-1.6-3-1.6-1.8 0-3 .9-3 2.3 0 .8.4 1.4 1.1 1.8M5 11.4c.5 1.1 1.6 1.8 3.1 1.8 1.8 0 3-.9 3-2.4 0-.4-.1-.8-.3-1.1"/>',
+  fCode: '<path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/>',
+  fHead: '<path d="M4 2.8v10.4M12 2.8v10.4M4 8h8"/>',
+  fH1: '<path d="M2.5 3.5v9M8.5 3.5v9M2.5 8h6M11.3 7.6l1.7-1.1v6"/>',
+  fH2: '<path d="M2.5 3.5v9M8.5 3.5v9M2.5 8h6M10.8 7.4a1.5 1.5 0 0 1 2.9.5c0 1.2-2.9 2.6-2.9 4.6h3"/>',
+  fH3: '<path d="M2.5 3.5v9M8.5 3.5v9M2.5 8h6M10.8 6.8h2.8l-1.6 2a1.6 1.6 0 1 1-1.4 2.6"/>',
+  fUl: '<path d="M6.5 4h7.5M6.5 8h7.5M6.5 12h7.5"/><circle cx="3" cy="4" r="1" fill="currentColor" stroke="none"/><circle cx="3" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="3" cy="12" r="1" fill="currentColor" stroke="none"/>',
+  fOl: '<path d="M6.5 4h7.5M6.5 8h7.5M6.5 12h7.5M2.2 3.2 3.3 2.6v3M2.1 9.1a.9.9 0 0 1 1.8.2c0 .7-1.8 1.4-1.8 2.4h1.9" stroke-width="1.3"/>',
+  fCheck: '<rect x="1.8" y="2.2" width="4" height="4" rx="1"/><rect x="1.8" y="9.8" width="4" height="4" rx="1"/><path d="m2.7 11.8.9.9 1.6-1.8M8 4.2h6M8 11.8h6"/>',
+  fQuote: '<path d="M3 2.8v10.4M6.5 5h7M6.5 8h7M6.5 11h4.5"/>',
+  fHr: '<path d="M2 8h12"/><path d="M4 4.5h8M4 11.5h8" opacity=".4"/>',
+  fText: '<path d="M3.5 3.5h9M8 3.5v9.5"/>',
+  fIn: '<path d="M7 4h7M7 8h7M7 12h7M2 5.5 4.5 8 2 10.5"/>',
+  fOut: '<path d="M7 4h7M7 8h7M7 12h7M4.5 5.5 2 8l2.5 2.5"/>',
   /* "won't be added" on a calendar suggestion (src/calSkip.ts) */
   ban: '<circle cx="8" cy="8" r="5.8"/><path d="m3.9 3.9 8.2 8.2"/>',
 };

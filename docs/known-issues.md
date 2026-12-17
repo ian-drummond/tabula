@@ -6,6 +6,9 @@ Remove a line when fixed.
 - iOS builds and signing need a Mac (relevant only if the phone app uses Capacitor).
 
 ## Code
+- Note editor (`div.rte`, 2026-12-17): the line being typed is drawn again after each change, so the browser's own undo can't follow;
+  the box keeps its own (⌘Z / ⇧⌘Z, Edit menu Undo works through `historyUndo`). Typing with an input method (composition) is drawn
+  only when the word is finished. Not tried in Safari; Chromium only.
 - Voice notes (2026-12-13): an iOS web app loses the microphone when the phone locks or the app goes to the background, so a
   recording pauses there (pill says so; Resume starts a new piece). Pocket recording goes through Voice Memos instead. Long Voice
   Memos over 25 MB are decoded in the browser to cut them into parts, which takes memory on an old phone; their parts play and

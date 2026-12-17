@@ -626,9 +626,9 @@ formatted text." So **anything a person can edit is shown first as formatted tex
   ("Add a Time" in the accent when empty); Kind, Due and the sphere chip open their menus; "+ Tag" sits after the tags. A faint fill
   on hover is the only hint.
 - **Tagged words while typing** (owner, 2026-12-12: "when I'm in edit mode, names… don't seem to be tagged… how can I tell if they
-  are tagged correctly?"): in an item's long text box, the words that are links in its read view (names of the people tagged on it,
-  linked events and collections, written @-links) keep a soft accent tint (`--accent-bg`) behind them while you type. A name typed
-  just now is untinted until you click out and it is tagged. Not a control: the read view is where a name is tapped.
+  are tagged correctly?"): in an item's text, the words that are links in its read view stay links while you type, drawn the same
+  way (the note editor, 2026-12-17; see Writing). A name typed just now is plain until you click out and it is tagged. While
+  typing, a click on a link puts the caret in it; ⌘-click (or a click when not typing) follows it.
 - **What a reference points at** (owner, 2026-12-12: "an icon/subtle emoji for different types of references, e.g. people or tasks
   or other notes"): a link in text carries the sidebar's icon for its kind (person, task, note, document, event, place, collection,
   tag) in `--ink3` before the words; while typing it sits as a small badge on the tint's top-left corner. Never emoji. The text box
@@ -1117,8 +1117,21 @@ One set of paddings everywhere. Added after a review found closed dropdowns cram
 
 - One Markdown editor for all text: notes, descriptions, meeting summaries, About sections, event write-ups.
   Formatting shows as you type; the stored text stays plain Markdown so export never changes.
-- `/` inserts blocks, `@` links people, events, collections and items, `[ ]` makes a real task.
-- No permanent toolbar. A formatting bar appears on selection (desktop) or above the keyboard (phone).
+- **Reading and typing look the same** (owner, 2026-12-17: "I don't like how the note displays differently when editing vs not.
+  Should be the same… more beautiful, like Slack or Evernote or Confluence"). An item's notes are one drawing in both: no box,
+  no border, the writing font, a blank line is a paragraph's small gap. Clicking in only adds the caret; Markdown markers (`**`,
+  `*`, `~~`, a link's address) show faintly only around the word being typed; `#`, list and quote markers never show. Built for
+  item notes (task, event, note, document pages and the side panel); meeting summaries, the Day note and person notes still use
+  the plain box.
+- `/` at the start of a line or after a space opens the blocks menu (Heading, Subheading, Small heading, Bulleted list, Numbered list,
+  Checklist, Quote, Divider, Image, Current time, Plain text); typing filters it. `@` links people, events, collections and items.
+  Markdown typed at a line's start becomes its block (`# `, `- `, `1. `, `> `, `[] ` for a checklist). Enter continues a list and
+  ends it on an empty item; Tab and ⇧Tab nest; Backspace at an item's start takes its marker off. ⌘B, ⌘I, ⇧⌘X, ⇧⌘7, ⇧⌘8, ⇧⌘9 as in
+  Slack. A link pasted over selected words links them. A checklist box ticks with a click, also in the read view.
+- No permanent toolbar. While typing, a small frosted bar of icons (bold, italic, strike, code · heading, bullets, numbers, checklist,
+  quote · outdent, indent · image, time) floats at the bottom of a note's page, or under the box in a side panel; on a phone it sits
+  under the box (not over the keyboard: iOS moves fixed things with it). Selected words get a bar over them with the inline
+  formats and Tag.
 - Properties sit in one quiet line under the title, not in a form.
 
 ## Tokens
