@@ -1702,10 +1702,11 @@ function srcKids(){itemById("");if(S._kidsFor!==S._m){const m=new Map();for(cons
 const srcRuled=it=>it.kind==="note"&&!!(it.journal||it.dayNote)&&SN.ruleSource(it,srcKids().get(it.id)||[]);
 function isSrc(it){if(!it||(it.kind!=="note"&&it.kind!=="document"))return false;return SN.isSource(it)||(!(it.source&&it.source.by==="you")&&srcRuled(it))}
 const srcKindLabel=it=>SN.sourceLabel(it,isSrc(it));
+const NS=window.tabulaNest;/* events inside events (src/nest.ts) */
 const AB=window.tabulaAbout,pLinkKind=(it,pid)=>SN.sourceLinkKind(it,AB.linkKind(it,pid),!!(it.plink&&it.plink[pid]&&it.plink[pid].by==="you"),isSrc(it));
 /* Key or Mentioned between two items (owner, 2026-12-08: one model for every link). From (one made the other) is always Key; the
    owner's call on either side wins; otherwise a source's links are Mentioned, like its people. */
-function iLinkKind(a,b){if(!a||!b)return"about";const c=AB.pairCall(a,b);if(c.by==="you"||AB.madeOf(a,b))return c.k;return isSrc(a)||isSrc(b)?"mention":c.k}
+function iLinkKind(a,b){if(!a||!b)return"about";const c=AB.pairCall(a,b);if(c.by==="you"||AB.madeOf(a,b)||AB.nestedIn(a,b))return c.k;return isSrc(a)||isSrc(b)?"mention":c.k}
 /* everything linked to an item, either way round, still live */
 const connOf=x=>V().filter(i=>i.id!==x.id&&AB.linked(i,x));
 /* the name of the other side of a link: a person's, else an item's title */
@@ -4624,7 +4625,7 @@ function recSugs(rec,type){
     const ct=isEv?cleanTitle(it):null,sp=String((ct&&ct.time)||it.time||"").split(/\s*[–-]\s*/);
     const free=isEv?(S.imgs||[]).filter(m=>!m.parent&&!(m.links||[]).length&&m.taken).map(m=>({id:m.id,taken:String(m.taken)})):[];
     const sameDay=isEv?V().filter(e=>e.kind==="event"&&e.id!==it.id&&e.date===it.date).length:0;
-    RS.ownRules({it:{id:it.id,kind:it.kind||"task",text:it.text||"",detail:it.detail||"",date:it.date||"",time:sp[0]||"",endTime:sp[1]||"",status:it.status||"open",list:it.kind==="task"?listOf(it):"",dueDay:it.kind==="task"&&it.due?tday(it):"",moved:it.kind==="task"?carriedN(it)-(it.carryAck||0):0,people:it.people||[],summary:it.summary||"",transcript:it.transcript||""},today:today(),named:ppl,photos:free,sameDayEvents:sameDay})
+    RS.ownRules({it:{id:it.id,kind:it.kind||"task",text:it.text||"",detail:it.detail||"",date:it.date||"",time:sp[0]||"",endTime:sp[1]||"",status:it.status||"open",list:it.kind==="task"?listOf(it):"",dueDay:it.kind==="task"&&it.due?tday(it):"",moved:it.kind==="task"?carriedN(it)-(it.carryAck||0):0,people:it.people||[],summary:it.summary||"",transcript:it.transcript||"",within:it.within||""},today:today(),named:ppl,photos:free,sameDayEvents:sameDay,umbrella:isEv&&!it.within?(u=>u?{id:u.id,name:shortOf(u)}:null)(NS.umbrellaFor(it,V())):null})
       .forEach(s=>{L.push(s);R[s.key]={act:(v,txt)=>recRule(it,s,v,txt)}});
     /* a source is checked only against itself and the notes made from it (src/sourceNotes.ts sourceChecks) */
     if(isSrc(it)){const parts=SN.madeFrom(V(),it.id).filter(i=>i.kind==="note").map(i=>({id:i.id,title:shortOf(i),people:i.people||[]}));
@@ -4647,6 +4648,7 @@ async function recRule(it,s,v,txt){
     const snap=ms.map(m=>({m,place:m.place}));for(const m of ms){m.parent=it.id;delete m.place;upsertLocal("imgs",m);await save("imgs",m)}
     const th=!it.thumb;if(th){it.thumb=ms[0].id;await saveItem(it)}
     toastUndo("Attached "+ms.length+" photo"+(ms.length===1?"":"s")+".",async()=>{for(const x of snap){x.m.parent="";if(x.place)x.m.place=x.place;upsertLocal("imgs",x.m);await save("imgs",x.m)}if(th){delete it.thumb;await saveItem(it)}render()});return}
+  if(v==="nest"){const u=itemById((s.ids||[])[0]);if(!u)return false;await setNest(it,u.id);return}
   if(v==="swap"){const[from,to]=s.ids||[];if(!from||!to)return false;const before=(it.people||[]).slice();it.people=[...new Set(before.map(x=>x===from?to:x))];await saveItem(it);
     toastUndo("Swapped to "+pname(to)+".",async()=>{it.people=before;await saveItem(it);render()});return}
   if(v==="write"){if(!String(txt||"").trim())return false;const before=it.detail||"";it.detail=(before?before+"\n\n":"")+txt;await saveItem(it);toastUndo("Saved to the event's notes.",async()=>{it.detail=before;await saveItem(it);render()});return}
@@ -5853,7 +5855,7 @@ function ibxMini(p,sel,inCard){const it=p.item||{},add=p.kind==="add"&&p.item,k=
   let ttl,line,tile;
   if(add){ttl=k==="event"&&it.time?cleanTitle(it).t:it.text;tile=kindTile(k);
     const d=it.date||p.date,dl=k==="task"&&it.due?DT.dueLabel({...it,kind:"task"},td):"";
-    const when=k==="task"?(dl||"Needs a date")+(p.dueGuess&&it.due?" (guess)":""):k==="event"&&d?(d===td?"Today":d===addDays(td,1)?"Tomorrow":shortDate(d))+(it.time?" "+normTime(it.time):""):"";
+    const when=k==="task"?(dl||"Needs a date")+(p.dueGuess&&it.due?" (guess)":""):k==="event"&&d?(d===td?"Today":d===addDays(td,1)?"Tomorrow":shortDate(d))+(it.end&&it.end>d?" to "+shortDate(it.end):"")+(it.time?" "+normTime(it.time):""):"";
     const so=VZ.sourceOf(p),low=p.confidence!=null&&p.confidence<.55;
     line=[when,!inCard&&so&&so.label,low?"Not sure":""].filter(Boolean).join(" · ")}
   else{const tgt=p.targetId&&S.items.find(i=>i.id===p.targetId);tile=kindTile(tgt?kindKey(tgt):"note");
@@ -6743,7 +6745,7 @@ function closePanel(){S.panel=null;paintInsp(true)}
 function itemMenu(x){const id=esc(x.id),open=isOpen(x);
   return`<span class="mwrap"><button class="tbi" data-act="imenu" title="More" aria-label="More actions" aria-haspopup="menu">${ic("more")}</button><div class="menu imenu" role="menu">
    ${x.kind==="task"&&!isDocView()?`<button data-act="openfull" data-id="${id}" role="menuitem">Open Full Page<kbd>⌘↩</kbd></button>`:""}${S.assets&&S.assets.uploadAudio&&!x.archivedAt?`<button data-act="vnpick" data-id="${id}" role="menuitem">Add Audio File…</button>`:""}
-   ${(x.kind==="note"||x.kind==="document")&&S.sample&&String(x.detail||"").trim()?`<button data-act="procnote" data-id="${id}" role="menuitem">${derivedFrom(x).length||(noteCap(x)&&capProc(noteCap(x)).status==="ok")?"Process Again":x.kind==="document"?"Process as a Source":"Process This Note"}</button>`:""}${(x.kind==="note"||x.kind==="document")&&S.sample&&String(x.detail||"").trim()&&S.people.some(p=>p.isSelf)?`<button data-act="mefromdoc" data-id="${id}" role="menuitem">Update Me from This…</button>`:""}${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${splitList(x)?`<button data-act="splittask" data-id="${id}" role="menuitem">Split into ${splitList(x).items.length} Tasks</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${JOINABLE.includes(x.kind)?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}
+   ${(x.kind==="note"||x.kind==="document")&&S.sample&&String(x.detail||"").trim()?`<button data-act="procnote" data-id="${id}" role="menuitem">${derivedFrom(x).length||(noteCap(x)&&capProc(noteCap(x)).status==="ok")?"Process Again":x.kind==="document"?"Process as a Source":"Process This Note"}</button>`:""}${(x.kind==="note"||x.kind==="document")&&S.sample&&String(x.detail||"").trim()&&S.people.some(p=>p.isSelf)?`<button data-act="mefromdoc" data-id="${id}" role="menuitem">Update Me from This…</button>`:""}${x.kind==="note"&&derivedFrom(x).length?`<button data-act="resync" data-id="${id}" role="menuitem">Update Linked Items from This Note…</button>`:""}${splitList(x)?`<button data-act="splittask" data-id="${id}" role="menuitem">Split into ${splitList(x).items.length} Tasks</button>`:""}${open?`<button data-act="mig" data-id="${id}" role="menuitem">Migrate To…</button><button data-act="drop" data-id="${id}" role="menuitem">Drop</button>`:""}${JOINABLE.includes(x.kind)?`<button data-act="mlink" data-id="${id}" role="menuitem">Merge or Link With…</button>`:""}${x.kind==="event"?`<button data-act="nestpick" data-id="${id}" role="menuitem">Part of an Event…</button>`:""}
    ${JOINABLE.includes(x.kind)&&!x.dayNote?JOINABLE.filter(k=>k!==x.kind).map(k=>`<button data-act="conv" data-id="${id}" data-v="${k}" role="menuitem">Change to ${kindWord(k)}</button>`).join(""):""}${x.kind==="note"&&ntEvOf(x)?`<button data-act="intoev" data-id="${id}" role="menuitem">Move into Event Notes</button>`:""}
    ${x.sensitive?"":`<button data-act="pin" data-k="item" data-id="${id}" role="menuitem">${pinOf("item",x.id)?"Unpin from Sidebar":"Pin to Sidebar"}</button>`}
    ${x.kind==="note"||x.kind==="document"?`<button data-act="srcset" data-id="${id}" role="menuitem">${isSrc(x)?"Not a Source Note":"Mark as Source Note"}</button>`:""}
@@ -6773,6 +6775,8 @@ function docTokens(x){
   /* a source names everyone on purpose; what was made from it links back to it (src/sourceNotes.ts) */
   if(isSrc(x))t.push(`<span class="tok" title="Kept whole as a source: the notes, tasks and events made from it carry its parts. Its people count as mentions.">${esc(srcKindLabel(x))}</span>`);
   {const sp=x.parent&&itemById(x.parent);if(sp&&!sp.archivedAt&&!sp.deleted_at)t.push(`<a class="tok" href="#obj:${esc(sp.id)}" title="Made from ${esc(safeTitle(sp))}">From ${esc(safeTitle(sp).slice(0,48))}</a>`)}
+  /* Part of: the umbrellas above an event, top first (src/nest.ts); a tap on Part of changes it */
+  if(x.kind==="event"){const tr=NS.trail(x,itemById);if(tr.length)t.push(`<span class="tok nest-tok"><button class="lnk" data-act="nestpick" data-id="${esc(x.id)}" title="Change what this event is part of">Part of</button> ${tr.map(u=>`<a href="#event:${esc(u.id)}">${esc(safeTitle(u).slice(0,40))}</a>`).join(" › ")}</span>`)}
   t.push(...plTokens(x));
   t.push(`<a class="tok" href="#list:tasks" data-act="sphere" data-sp="${esc(x.sphere||DEFAULT_SPHERE)}"><i class="dot" style="background:${tintFor("sphere:"+(x.sphere||DEFAULT_SPHERE))}"></i>${esc(sphName(x.sphere||DEFAULT_SPHERE))}</a>`);
   (x.people||[]).forEach(pid=>t.push(`<a class="tok" href="#person:${esc(pid)}">${avatarP(pid)}${esc(pname(pid))}</a>`));
@@ -6807,16 +6811,26 @@ function docPage(x){
    From (what it was made from), Made from this, what is Key, then what is only Mentioned, folded into one line. + Add makes a new
    task, note or event from it (From this, Key) or links something you have. Holding a row offers Key / Mentioned and Unlink. */
 function connBuckets(x){const all=connOf(x),from=x.parent?all.filter(i=>i.id===x.parent):[];
+  /* an event's events inside it (Part of, src/nest.ts) come first, by day; its own umbrella shows as a token at the top instead */
+  const kids=x.kind==="event"?NS.childrenOf(x.id,V()):[],up=x.kind==="event"&&x.within?all.filter(i=>i.id===x.within):[];
   /* what was made from it, each linking back (src/sourceNotes.ts madeFrom: a source's notes per sphere first) */
-  const made=SN.madeFrom(all,x.id),used=new Set([...from,...made].map(i=>i.id)),rest=all.filter(i=>!used.has(i.id));
-  return{from,made,key:rest.filter(i=>iLinkKind(x,i)!=="mention"),men:rest.filter(i=>iLinkKind(x,i)==="mention"),n:all.length}}
+  const made=SN.madeFrom(all,x.id).filter(i=>!kids.includes(i)),used=new Set([...from,...made,...kids,...up].map(i=>i.id)),rest=all.filter(i=>!used.has(i.id));
+  /* tasks, notes and documents on the events inside, at any depth, roll up here folded */
+  const desc=kids.length?NS.descendants(x.id,V()):[],dIds=new Set(desc.map(e=>e.id)),seen=new Set([x.id,...all.map(i=>i.id),...dIds]);
+  const roll=desc.length?V().filter(i=>i.kind!=="event"&&!seen.has(i.id)&&desc.some(e=>AB.linked(i,e))):[];
+  return{from,made,kids,roll,key:rest.filter(i=>iLinkKind(x,i)!=="mention"),men:rest.filter(i=>iLinkKind(x,i)==="mention"),n:all.length-up.length}}
+/* the events inside an umbrella, one small heading per day when they cover more than one */
+function nestRows(x,kids){const g=NS.byDay(kids);if(g.length<2)return kids.map(i=>evRow(i)).join("");
+  return g.map(d=>`<div class="nest-day mute dsm">${esc(d.day?longDate(d.day):"No day")}</div>${d.items.map(i=>evRow(i)).join("")}`).join("")}
 function connSection(x,cn){const id=esc(x.id),k=x.kind||"task",open=!!(S.connMen||{})[x.id];
   const rows=L=>L.map(i=>i.kind==="event"?evRow(i):itemRow(i,{sphere:1})).join("");
   const grp=(t,L)=>L.length?`<h3 class="conn-h">${esc(t)}</h3>${rows(L)}`:"";
-  const keyH=cn.from.length||cn.made.length?"Key":"";
+  const keyH=cn.from.length||cn.made.length||cn.kids.length?"Key":"",ro=!!(S.connRoll||{})[x.id];
   let body;S._unlinkFor=x.id;
   try{body=!cn.n?`<p class="mute">Nothing connected yet. Use + Add for a new task, note or event, or to link something you have.</p>`
-    :grp("From",cn.from)+grp("Made from this "+(k==="document"?"document":kindWord(k).toLowerCase()),cn.made)
+    :(cn.kids.length?`<h3 class="conn-h">Inside this ${esc(kindWordOf(x).toLowerCase())} <span class="c">${cn.kids.length}</span></h3>${nestRows(x,cn.kids)}`
+      +(cn.roll.length?`<button class="lnk conn-fold" data-act="connroll" data-id="${id}" aria-expanded="${ro}">${ic(ro?"chevd":"chev")}On the events inside <span class="c">${cn.roll.length}</span></button>${ro?`<div class="conn-men">${rows(cn.roll)}</div>`:""}`:""):"")
+     +grp("From",cn.from)+grp("Made from this "+(k==="document"?"document":kindWord(k).toLowerCase()),cn.made)
      +(cn.key.length?(keyH?`<h3 class="conn-h">${keyH}</h3>`:"")+(k==="event"&&cn.key.length>3?itemsView(cn.key,"evl-"+x.id,""):rows(cn.key)):"")
      +(cn.men.length?`<button class="lnk conn-fold" data-act="connmen" data-id="${id}" aria-expanded="${open}">${ic(open?"chevd":"chev")}Mentioned <span class="c">${cn.men.length}</span></button>${open?`<div class="conn-men">${rows(cn.men)}</div>`:""}`:"")}
   finally{S._unlinkFor=null}
@@ -6836,7 +6850,28 @@ function openConnAdd(x){const kw=kindWord(x.kind||"task").toLowerCase();
 async function newConnected(x,kk,t){const sp=smartParse(t,kk),day=sp.when.date||(x.kind==="event"?x.date:tday(x))||today();
   const n={id:uid("i"),kind:kk,text:sp.text||t,date:day,sphere:x.sphere||DEFAULT_SPHERE,people:[...new Set([...(x.people||[]),...sp.people])],events:x.kind==="event"&&kk!=="event"?[x.id]:[],related:x.kind==="event"&&kk!=="event"?[]:[x.id],colls:[...(x.colls||[])],parent:x.id,created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Added from a linked item"}};
   if(kk==="task"){n.status="open";if(sp.when.date)n.due=sp.when.date}if(kk==="event"&&sp.when.time)n.time=sp.when.time;
+  /* a new event on an event goes inside it (Part of), not just beside it */
+  if(kk==="event"&&x.kind==="event"){n.within=x.id;n.related=[];delete n.parent;await saveItem(n);return n}
   await saveItem(n);if(!(x.kind==="event"&&kk!=="event")){x.related=[...new Set([...(x.related||[]),n.id])];await saveItem(x)}return n}
+/* Part of (src/nest.ts): pick the event this one sits inside. Events whose days hold it come first, the best fit on top; then
+   other events near its day. Never one inside it (no loops). */
+function openNestPick(x){const all=V(),best=NS.umbrellaFor(x,all),d=x.date||today();
+  const near=e=>Math.abs(pd(e.date||d)-pd(d))/864e5;
+  const ok=all.filter(e=>e.kind==="event"&&e.id!==x.id&&NS.canNest(x,e,all));
+  const holds=ok.filter(e=>NS.isUmbrella(e)&&e.date<=d&&NS.lastDay(e)>=d).sort((a,b)=>NS.spanDays(a)-NS.spanDays(b));
+  const rest=ok.filter(e=>!holds.includes(e)&&(NS.isUmbrella(e)?near(e)<=120:near(e)<=10)).sort((a,b)=>near(a)-near(b)).slice(0,60);
+  const lab=e=>safeTitle(e).slice(0,60)+" · "+shortDate(e.date)+(NS.spanDays(e)>1?" to "+shortDate(NS.lastDay(e)):"");
+  const opt=e=>`<option value="${esc(e.id)}"${x.within===e.id?" selected":""}>${esc(lab(e))}</option>`;
+  const cur=x.within&&!ok.some(e=>e.id===x.within)?itemById(x.within):null;
+  openModal(`<h3 style="margin-top:0">Part of an Event</h3><p class="mute">Pick the bigger event this one happens inside, like a trip or a wedding weekend. It then shows on that event's page, by day.</p>
+  <div class="f"><label for="np_s">Part of</label><select id="np_s"><option value="">Not part of another event</option>${cur?opt(cur):""}${holds.length?`<optgroup label="Its days hold this event">${holds.map(opt).join("")}</optgroup>`:""}${rest.length?`<optgroup label="Other events nearby">${rest.map(opt).join("")}</optgroup>`:""}</select></div>
+  <div class="row"><button class="pri" id="np_ok">Save</button><button id="np_c">Cancel</button></div>`);
+  if(!x.within&&best){const s=g("np_s");if(s)s.value=best.id}
+  g("np_c").onclick=closeModal;g("np_ok").onclick=async()=>{const v=g("np_s").value;closeModal();await setNest(x,v)}}
+async function setNest(x,pid){const was=x.within||"";if(pid===was)return;const u=pid?itemById(pid):null;
+  if(pid&&(!u||!NS.canNest(x,u,V()))){toast("That event is inside this one, so it can't hold it.");return}
+  if(pid)x.within=pid;else delete x.within;await saveItem(x);paintContent();
+  toastUndo(u?"Part of "+safeTitle(u).slice(0,40)+".":"No longer part of another event.",async()=>{if(was)x.within=was;else delete x.within;await saveItem(x);render()})}
 async function removeConnected(x,n){x.related=(x.related||[]).filter(i=>i!==n.id);await saveItem(x);n.deleted_at=new Date().toISOString();await saveItem(n)}
 document.addEventListener("keydown",e=>{
   if(document.querySelector("dialog[open]")||document.getElementById("modal").classList.contains("on"))return;
@@ -7364,6 +7399,8 @@ document.addEventListener("click",async e=>{
     case"mlink":{const x=itemById(el.dataset.id);if(x)openMergePick(x);break}
     case"connadd":{const x=itemById(el.dataset.id);if(x)openConnAdd(x);break}
     case"connmen":{S.connMen=S.connMen||{};S.connMen[el.dataset.id]=!S.connMen[el.dataset.id];paintContent();break}
+    case"connroll":{S.connRoll=S.connRoll||{};S.connRoll[el.dataset.id]=!S.connRoll[el.dataset.id];paintContent();break}
+    case"nestpick":{const x=itemById(el.dataset.id);if(x)openNestPick(x);break}
     case"tgunfile":{const x=itemById(el.dataset.id);if(x){await tagUnfile(x,el.dataset.t);render()}break}
     case"conv":{const x=itemById(el.dataset.id);if(x)await convertItems([x],el.dataset.v);break}
     case"intoev":{const x=itemById(el.dataset.id);if(x)await moveIntoEvents([x]);break}
@@ -8001,6 +8038,11 @@ function similarTo(item){if(!item||item.kind==="event")return[];const a=wtok(ite
 async function addProp(p){const o={id:uid("p"),status:"pending",created:Date.now(),...p};if(o.kind==="add"&&o.item&&o.capture){const sm=similarTo(o.item);if(sm.length)o.similar=sm}upsertLocal("props",o);await save("props",o);return o}
 async function acceptProp(id,quiet,opts){
   opts=opts||{};const p=S.props.find(x=>x.id===id);if(!p)return;
+  /* made for a new event read from the same text (a task for a new trip): that event comes in with it; if it was turned down,
+     the link to it goes */
+  if(p.kind==="add"&&p.withProp&&p.item){const w=S.props.find(x=>x.id===p.withProp);
+    if(w&&w.status==="pending"&&w.id!==p.id)await acceptProp(w.id,1,opts);
+    const wid=w&&w.item&&w.item.id;if(wid&&!itemById(wid)&&!S.items.some(i=>i.id===wid)){p.item.events=(p.item.events||[]).filter(x=>x!==wid);if(p.linkEvents)p.linkEvents=p.linkEvents.filter(x=>x!==wid);if(p.item.within===wid)delete p.item.within}}
   if(p.kind==="add"){const it={id:uid("i"),status:p.item.kind==="task"?"open":undefined,sphere:DEFAULT_SPHERE,people:[],events:[],colls:[],created:Date.now(),history:[],...p.item,date:p.item.date||p.date,src:p.item.src||p.src};
     if(!it.status)delete it.status;
     for(const n of p.tagPeople||[])it.people.push(await ensureEntity("people",n));
@@ -9030,7 +9072,7 @@ ENG_GUIDE.evernote=ENG_GUIDE.import;
 /* email threads (src/mailSweep.ts; owner, 2026-12-11: a reply about a project he cares about should be logged, "because they're
    significant updates to things that I care about") */
 ENG_GUIDE.email="This is an email thread from the owner's Gmail, oldest message first; the owner's own messages are marked \"Me\". Messages marked \"(read before)\" were already read: use them only as context and output only what the newer messages add. Be strict: most email needs nothing, and then return an empty outputs list (newsletters, receipts, notifications, marketing, automated messages, scheduling back-and-forth that ended in an event already listed, thanks and small talk). Create a task only when the owner must still do something (list \"next\"; something the owner promised in a reply counts) or someone owes the owner something (list \"waiting\", text \"Name to ...\", \"who\" = that name); never for something already done in the thread. Create an event only for a meeting, call, appointment or deadline with a stated date. Create at most one note, and only when the thread carries a significant update about something the owner cares about (a project, a person's news, a decision, a plan, an organization) that is worth keeping in their log: \"text\" says what happened (\"Sam: the beta is live\"), \"detail\" says in a few lines what was said or decided and by whom, \"date\" is the day of the message it comes from, \"people\" names who it is with. Not for routine logistics. A change to a record the owner already has (a person's new job or email, a task now done or due another day, news about an organization) goes in \"updates\". At most 4 outputs.";
-ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. A list (lines that start with -, *, • or a number, or short lines under a lead line ending in a colon) is one output per line: \"Two tasks:\\n- Send the photos to Lisa\\n- Send the photos to the band\" is two tasks; a lead line that only announces the list (\"Two tasks:\", \"To do:\") is never an output itself, and a lead that says more (\"For the AC/DC show:\") goes in each output's \"detail\". A task is something to DO, even when it mentions an event: \"Edit photos from the holiday pops show\" is a task about an event, never the event itself. An event is something that happens at a time. A meal, outing or gathering with people (\"Dinner with work friends at a restaurant\", trivia, drinks) is an event even with no day or time given; with no day given it is on the entry's day. If a task or note refers to a specific event, put that event's id from the existing events list in \"events\"; if it names a specific event that is not in the list, set \"mentionsEvent\" to the event's name. Put everything relevant that the text says about an output into its \"detail\" (repetition is fine). Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. When the entry is one short line, \"text\" is that line (without its date words) and \"detail\" may be empty; when it says more, \"text\" is a short title and \"detail\" holds the full wording.";
+ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. A list (lines that start with -, *, • or a number, or short lines under a lead line ending in a colon) is one output per line: \"Two tasks:\\n- Send the photos to Lisa\\n- Send the photos to the band\" is two tasks; a lead line that only announces the list (\"Two tasks:\", \"To do:\") is never an output itself, and a lead that says more (\"For the AC/DC show:\") goes in each output's \"detail\". A task is something to DO, even when it mentions an event: \"Edit photos from the holiday pops show\" is a task about an event, never the event itself. An event is something that happens at a time. A meal, outing or gathering with people (\"Dinner with work friends at a restaurant\", trivia, drinks) is an event even with no day or time given; with no day given it is on the entry's day. If a task or note refers to a specific event, put that event's id from the existing events list in \"events\"; if it names a specific event that is not in the list, set \"mentionsEvent\" to the event's name, unless the owner gives that event's dates or asks for it to be made (\"make an event for our Florida trip, Jan 10 to 14\"): then output the event itself too and set the task's \"for\" to its text. Put everything relevant that the text says about an output into its \"detail\" (repetition is fine). Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. When the entry is one short line, \"text\" is that line (without its date words) and \"detail\" may be empty; when it says more, \"text\" is a short title and \"detail\" holds the full wording.";
 /* extra things asked of the reader for captures: new people (with where they are from and how they relate) and new organizations */
 const entSpec=()=>`,"contacts":[{"name":"full name as spoken, only for someone NOT in Known people","org":"their organization, school, church or company if said, else empty","role":"their role if said, else empty","rel":"how they relate to the writer or to someone else, e.g. Maria's husband, a neighbour, new colleague; else empty","how":"a short phrase on how or where the writer met them or why they matter, else empty"}],"orgs":[{"name":"an organization, school, church, company or group mentioned that is NOT in Known organizations","type":"one of ${ORG_TYPES.join(", ")}, or empty","about":"a short phrase, or empty"}],"places":[{"name":"a specific place named (a restaurant, café, shop, church, park, venue, or a town) that is NOT in Known places; a restaurant or café goes here, not in orgs","kind":"one of ${KN.placeKindsForPrompt()}","town":"its town if said, else empty","about":"a short phrase, or empty"}],"moves":[{"event":"id of an EXISTING event from the list above that the writer says moved, was rescheduled or was cancelled (never a new event)","date":"YYYY-MM-DD the new day, or empty","time":"the new time, or empty","cancel":false,"confidence":0.8}],"ties":[{"person":"a name (known or new)","other":"another name (known or new)","relation":"what OTHER is to PERSON: spouse, ex-spouse, partner, child, parent, sibling, grandchild, grandparent, cousin, friend, colleague, neighbor","ended":"divorced, separated, widowed or ended when the text says it ended, else empty","start":"YYYY or YYYY-MM or YYYY-MM-DD when it began, if said","end":"when it ended, if said"}],"facts":[{"name":"a person named in the text","born":"their birth date if said (YYYY, YYYY-MM or YYYY-MM-DD; turned 40 last May gives a year; a birthday with no year, like his birthday is March 22, is --03-22), else empty","died":"their date of death if said, else empty","lives":"the town they live in now or moved to, if said, else empty"}],${TU.UPDATE_SPEC}`;
 /* what the owner taught the AI by dismissing and correcting its suggestions: Dismiss reasons, edits to what it made (in the Inbox or
@@ -9053,6 +9095,8 @@ async function engineRun(o){
   const ppl=S.people.slice(0,250).map(p=>p.name+(p.rel?" ("+p.rel+")":"")+((p.akas||[]).length?" [also heard as "+p.akas.slice(0,4).join(", ")+"]":"")).join("; ");
   const learned=aiLessons(type);
   const evl=(o.events||[]).map(e=>e.id+"|"+e.date+"|"+(e.time||"")+"|"+cleanTitle(e).t.slice(0,70)).join("\n");
+  /* trips and other umbrella events from a month back to a year ahead, so a task weeks before a trip can link to it (src/nest.ts) */
+  const umbl=NS.promptList(V(),today(),e=>cleanTitle(e).t);
   const colls=aiCollText();
   const fixEx=o.type==="quick"?((S.trust&&S.trust.fixes)||[]).filter(f=>f.text).slice(-12).map(f=>"- \""+f.text+"\" was read as "+f.from+" but the owner changed it to "+f.to).join("\n"):"";
   const text=String(o.text||""),chunks=[];for(let i=0;i<text.length;i+=12000)chunks.push(text.slice(i,i+12000));
@@ -9062,14 +9106,16 @@ async function engineRun(o){
 Spheres (one per output; return the exact string; each in ${me}'s own words, "I" is ${me}): ${aiSphereText()}.
 Known people (when someone is the same person, use this exact full name): ${ppl||"(none)"}${o.attendees&&o.attendees.length?`\nKnown attendees: ${o.attendees.join(", ")}`:""}${o.entities?`\nKnown organizations (use the exact name when it is the same one): ${S.orgs.slice(0,250).map(x=>x.name).join("; ")||"(none)"}`:""}${plAll().length?`\nKnown places (use the exact name in "where" when it is the same one): ${PL.promptList(plAll())}`:""}
 Existing events near that date (id|date|time|title):
-${evl||"(none)"}${o.entities?`
+${evl||"(none)"}${umbl?`
+Trips and longer events, any day (id|first day|last day|title):
+${umbl}`:""}${o.entities?`
 Open tasks (id|due|title):
 ${tks||"(none)"}`:""}
 Existing tags (return a tag's exact name in "collections"; where it sits and what belongs in it where known): ${colls||"(none)"}${aiTagText()?`
 Other tags you may add the same way, by name in "collections", only when one clearly fits (at most one from a branch marked one per item): ${aiTagText()}`:""}
 ${ENG_GUIDE[type]}${o.hint?"\n"+o.hint:""}${o.split?"\n"+SN.SPLIT_RULE:""}${fixEx?"\nHow the owner corrected earlier readings of similar entries (learn from these):\n"+fixEx:""}${learned?"\n"+learned:""}
-Rules for every output: link an existing event (\"match\" or \"events\") only when the text is clearly about that same occasion; never link because of a shared topic, word or person alone; when unsure, leave it unlinked. When the writer is vague about when something happened (a year, a season, a month, \"around 2011\"), set \"date\" to YYYY or YYYY-MM and add \"datePrec\":\"year|month|season\", \"dateText\":\"their words\" and \"dateApprox\":true when they say around; copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; a title never repeats its date or time (the date is its own field: "Call the plumber", not "Call the plumber tomorrow"); every "text" is a short descriptive title, 2 to 8 words and at most 60 characters, that says what the output is about (a task starts with its verb: "Ask Sam about the lease renewal"; an event names the occasion: "Lunch with Maria"; a note names its topic, and a note that covers several topics reads "Note about A, B and C"); "text" is never the whole passage or a long sentence: everything else goes in "detail", in the writer's words;${o.entities?" when the writer says an existing event moved or was cancelled, put that in \"moves\" and do not also output a new event for it; "+TU.UPDATE_RULE:""} "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted.
-Return JSON {"title":"short descriptive title for the whole text, max 8 words, never its first words copied; when it covers several unrelated topics, 'Note about A, B and C'","sphere":"best sphere or null",${o.split?`"areas":["every sphere the text covers"],`:""}"people":["people mentioned, full name if known"],"outputs":[{"kind":"task|event|note",${o.split?`"part":false,`:""}"list":"next|waiting|someday or empty","text":"short descriptive title, max 60 characters","detail":"Markdown, verbatim where it comes from the text, or empty","date":"YYYY-MM-DD or null","due":"YYYY-MM-DD or null","dueGuess":true,"time":"e.g. 7:00 AM-12:00 PM, or empty","where":"the place it happens at or is about, as named (a restaurant, café, church, shop, park, venue, workplace, or a town), else empty","sphere":"one of the spheres or null","people":["names"],"who":"for waiting tasks the owner's name as spoken, else empty","uncertain":false,"match":"id of an existing event when this output IS that event, else empty","events":["ids of existing events it relates to"],"collections":["existing or sensible new collection names"],"quote":"…","confidence":0.8}]${o.entities?entSpec():""}}. If there is nothing, return an empty outputs list.\n\nTEXT:\n${chunks[ci]}`);
+Rules for every output: link an existing event (\"match\" or \"events\") only when the text is clearly about that same occasion; never link because of a shared topic, word or person alone; when unsure, leave it unlinked. When the writer is vague about when something happened (a year, a season, a month, \"around 2011\"), set \"date\" to YYYY or YYYY-MM and add \"datePrec\":\"year|month|season\", \"dateText\":\"their words\" and \"dateApprox\":true when they say around; copy the writer's words (only fix obvious line-break or transcription artefacts); never invent content; merge near-duplicates; every task gets a due date: the stated one, else your best guess with "dueGuess": true; a title never repeats its date or time (the date is its own field: "Call the plumber", not "Call the plumber tomorrow"); every "text" is a short descriptive title, 2 to 8 words and at most 60 characters, that says what the output is about (a task starts with its verb: "Ask Sam about the lease renewal"; an event names the occasion: "Lunch with Maria"; a note names its topic, and a note that covers several topics reads "Note about A, B and C"); "text" is never the whole passage or a long sentence: everything else goes in "detail", in the writer's words;${o.entities?" when the writer says an existing event moved or was cancelled, put that in \"moves\" and do not also output a new event for it; "+TU.UPDATE_RULE:""} "quote" = a short verbatim snippet (25 words or fewer) from the text that the output comes from; "confidence" = 0 to 1, how sure you are this output is right and wanted. A trip, holiday or other occasion over several days is ONE event with "date" (first day), "end" (last day) and "ekind" (trip, gathering…), never only a place; when the writer gives a new occasion's dates or asks for it to be made while writing about something to do for it, output that event as well and set "for" on the outputs about it; an event that happens during one in Trips and longer events gets that id in "partOf", and a task or note about one gets its id in "events".
+Return JSON {"title":"short descriptive title for the whole text, max 8 words, never its first words copied; when it covers several unrelated topics, 'Note about A, B and C'","sphere":"best sphere or null",${o.split?`"areas":["every sphere the text covers"],`:""}"people":["people mentioned, full name if known"],"outputs":[{"kind":"task|event|note",${o.split?`"part":false,`:""}"list":"next|waiting|someday or empty","text":"short descriptive title, max 60 characters","detail":"Markdown, verbatim where it comes from the text, or empty","date":"YYYY-MM-DD or null","due":"YYYY-MM-DD or null","dueGuess":true,"time":"e.g. 7:00 AM-12:00 PM, or empty","end":"for an event over several days (a trip, a conference, a wedding weekend): YYYY-MM-DD its last day, else empty","ekind":"for an event: one of ${KN.eventKindsForPrompt()}","partOf":"for an event: id from Trips and longer events when it happens during that one (a flight, a dinner on the trip), else empty","for":"when this output is for or part of a NEW event output in this same reply (a task to book a car for a new trip, an outing on it): that event's exact text, else empty","where":"the place it happens at or is about, as named (a restaurant, café, church, shop, park, venue, workplace, or a town), else empty","sphere":"one of the spheres or null","people":["names"],"who":"for waiting tasks the owner's name as spoken, else empty","uncertain":false,"match":"id of an existing event when this output IS that event, else empty","events":["ids of existing events it relates to, from either list"],"collections":["existing or sensible new collection names"],"quote":"…","confidence":0.8}]${o.entities?entSpec():""}}. If there is nothing, return an empty outputs list.\n\nTEXT:\n${chunks[ci]}`);
     if(!out)continue;
     if(ci===0){res.title=String(out.title||"").trim();res.sphere=aiSphere(out.sphere)}
     if(o.split)res.areas=[...new Set([...(res.areas||[]),...SN.readAreas(out.areas,aiSphere)])];
@@ -9107,7 +9153,12 @@ function engDup(item,quote,src,parent){
 /* outs: engine outputs. o: {type, day, itemDay, taskOnDue, src, parent, sphere, mapName(name)->name|null, evIds:Set, linkEv, reason} */
 async function engineFile(outs,o){
   const r={n:0,auto:0,dup:0,matched:[]},mapName=o.mapName||engCanon;
-  for(const x of outs||[]){
+  /* trips and other umbrellas (src/nest.ts) are listed to the AI whatever their day, so their ids are good links too; a new event that
+     another output is "for" (a task for a new trip, a flight on it) is filed first and gets its id now, so the other links to it */
+  const umb=new Set(V().filter(e=>NS.isUmbrella(e)).map(e=>e.id)),evOk=id=>(o.evIds&&o.evIds.has(id))||umb.has(id);
+  const forT=new Set((outs||[]).map(x=>x&&nzT(x.for)).filter(Boolean)),newEv=new Map();
+  const ordered=(outs||[]).filter(Boolean).slice().sort((a,b)=>(a.kind==="event"?0:1)-(b.kind==="event"?0:1));
+  for(const x of ordered){
     const kind=["task","event","note"].includes(x.kind)?x.kind:"note";
     if(kind==="event"&&x.match&&o.evIds&&o.evIds.has(x.match)){r.matched.push(x.match);continue}
     let date=o.itemDay||(okDate(x.date)?x.date:(o.day||today()));
@@ -9120,20 +9171,31 @@ async function engineFile(outs,o){
     {const st=TT.splitTitle(item.text,item.detail);if(st.changed){item.text=st.text;item.detail=st.detail}}
     {const fz=kind==="task"?null:fuzzyFromOutput(x);if(fz){date=fz.date;item.date=date;item.datePrec=fz.prec;if(fz.label)item.dateText=fz.label;if(fz.approx)item.dateApprox=true}}
     if(kind==="task"){item.status=x.done?"done":"open";const due=okDate(x.due)?x.due:null;if(due){item.due=due}item.logged=o.day||today();if(x.list==="waiting"||x.list==="someday")item.list=x.list;if(o.taskOnDue&&due)item.date=date=due}
-    if(kind==="event"){const tm=normRange(x.time);if(tm)item.time=tm}
+    if(kind==="event"){const tm=normRange(x.time);if(tm)item.time=tm;
+      /* several days (a trip, a wedding weekend), its kind, and the umbrella it is Part of */
+      if(okDate(x.end)&&okDate(item.date)&&x.end>item.date)item.end=x.end;
+      {const ek=String(x.ekind||"").trim().toLowerCase();if(ek&&ek!=="event"&&KN.kindDef("event",ek))KN.setEventKind(item,ek,"ai")}
+      if(x.partOf&&umb.has(String(x.partOf)))item.within=String(x.partOf);
+      if(forT.has(nzT(x.text)))item.id=uid("i")}
+    const fr=x.for?newEv.get(nzT(x.for)):null;
     /* where: a place you have (by name, or named in the title), else the words wait as whereText for Add as a Place */
     {const wh=String(x.where||"").trim().slice(0,100),all=plAll(),pl=wh?PL.byName(all,wh)||PL.inText(all,wh)[0]:PL.inText(all,item.text)[0];
       if(pl)item.places=[pl.id];else if(wh)item.whereText=wh}
-    const evs=[...(o.linkEv?[o.linkEv]:[]),...(Array.isArray(x.events)?x.events:[]).filter(id=>o.evIds&&o.evIds.has(id))];if(evs.length)item.events=[...new Set(evs)];
+    const evs=[...(o.linkEv?[o.linkEv]:[]),...(Array.isArray(x.events)?x.events:[]).filter(evOk),...(fr&&kind!=="event"?[fr.id]:[])];if(evs.length)item.events=[...new Set(evs)];
+    if(fr&&kind==="event"&&fr.id!==item.id)item.within=fr.id;
     if(o.parent)item.parent=o.parent;
     const quote=String(x.quote||"").trim().slice(0,240);
     if(!String(item.detail||"").trim()&&quote&&kind!=="note")item.detail=quote;
-    const why=engDup(item,quote,o.src,o.parent);if(why){r.dup++;continue}
+    const why=engDup(item,quote,o.src,o.parent);if(why){r.dup++;
+      /* the event is already there: what is for it links to the one you have */
+      if(kind==="event"&&forT.has(nzT(x.text))){const had=V().find(i=>i.kind==="event"&&i.date===item.date&&sameEv(i.text,item.text));if(had)newEv.set(nzT(x.text),{id:had.id})}
+      continue}
     const key=engKey(o.type,kind,item.list),conf=Math.max(0,Math.min(1,Number(x.confidence)||0.5));
     const newPeople=people.filter(n=>!engKnown(n));
     const p=await addProp({kind:"add",date,src:o.src,parent:o.parent||null,capture:o.capture||null,...(o.origText?{original:o.origText,guessKind:kind}:{}),srcType:o.type,ruleKey:key,ai:TL.snapOf(item,people),quote,confidence:conf,dueGuess:kind==="task"&&!!item.due&&x.dueGuess!==false,
       reason:(o.reason||"From "+((o.src&&o.src.name)||"text"))+(kind==="task"&&x.list==="waiting"?" · waiting on "+(x.who||"someone"):"")+(x.uncertain?" · owner unclear, check":"")+(okDate(x.date)||kind!=="note"||o.day?"":" · day not found, check it"),
-      ignoreGuess:(o.type==='meeting'||o.type==='evernote')?people.filter(n=>!engKnown(n)):[],...(kind!=="event"&&(item.events||[]).length?{linkEvents:item.events}:{}),...(kind!=="event"&&!(item.events||[]).length&&x.mentionsEvent?{eventOffer:{title:String(x.mentionsEvent).slice(0,100)}}:{}),tagPeople:people,tagEvents:[],tagColls:(Array.isArray(x.collections)?x.collections:[]).map(String).filter(Boolean).slice(0,4),item});
+      ignoreGuess:(o.type==='meeting'||o.type==='evernote')?people.filter(n=>!engKnown(n)):[],...(kind!=="event"&&(item.events||[]).length?{linkEvents:item.events}:{}),...(kind!=="event"&&!(item.events||[]).length&&x.mentionsEvent?{eventOffer:{title:String(x.mentionsEvent).slice(0,100)}}:{}),tagPeople:people,tagEvents:[],tagColls:(Array.isArray(x.collections)?x.collections:[]).map(String).filter(Boolean).slice(0,4),...(fr&&fr.pid?{withProp:fr.pid}:{}),item});
+    if(kind==="event"&&item.id)newEv.set(nzT(x.text),{id:item.id,pid:p.id});
     /* added directly when the AI is sure enough for this kind of thing; how sure is learned from what the owner does (learnFrom) */
     if(directOn()&&!o.noDirect&&conf>=directTh(key)&&!newPeople.length&&!x.uncertain){await acceptProp(p.id,1,{auto:true});r.auto++;r.autoIds=(r.autoIds||[]).concat(p.id)}else r.n++}
   return r}
@@ -9392,10 +9454,13 @@ function capCardHtml(cap){
   const decide=(a,id,addLabel)=>cb(a+"skip",id,"close","Skip","cc-no")+cb(a+"add",id,"plus",addLabel||"Add","cc-yes");
   const stP=p=>p.status==="pending"?decide("",p.id):p.status==="accepted"?lk("undo",p.id,"Undo"):"";
   const stWord=s=>s==="accepted"||s==="added"?`<span class="cc-ok">${ic("check")}Added</span>`:s==="rejected"||s==="skipped"?`<span class="cc-st">Skipped</span>`:s==="undone"?`<span class="cc-st">Removed</span>`:"";
+  /* an event it is for or Part of: one you have, or a new one read from this same text */
+  const evNm=id=>{const e=itemById(id)||(ps.find(q=>q.item&&q.item.id===id)||{}).item;return e?shortOf(e):""};
   const detail=p=>{const it=p.item,k=it.kind||"note",b=[];
-    if(k==="event"){b.push(shortDate(it.date));if(it.time)b.push(it.time)}
+    if(k==="event"){b.push(shortDate(it.date)+(it.end&&it.end>it.date?" to "+shortDate(it.end):""));if(it.time)b.push(it.time);if(it.sub&&it.sub!=="event")b.push(KN.kindLabel("event",it.sub));if(it.within&&evNm(it.within))b.push("part of "+evNm(it.within))}
     else if(k==="task"){if(it.due)b.push("due "+rel(it.due)+(p.dueGuess?" (guessed)":""));if(it.list==="waiting")b.push("waiting on someone");else if(it.list==="someday")b.push("someday")}
     else if(it.date&&it.date!==cap.day)b.push(shortDate(it.date));
+    if(k!=="event"){const le=(p.linkEvents||it.events||[]).map(evNm).filter(Boolean)[0];if(le)b.push("for "+le)}
     (p.tagPeople||[]).slice(0,3).forEach(n=>b.push(n));return b.join(" · ")};
   /* one row, iOS-style: kind tile, then the title over one grey detail line, then the decision at the trailing edge. A pending
      item's title is a button that opens it in the Inbox to edit (the old Edit link). */

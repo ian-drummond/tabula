@@ -46,6 +46,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   with a generic agent name); never call a maps API from the page. The owner's location is read only while a sheet that needs it
   is open and never saved. A new way something learns where (a field, an import) resolves it with `PL.byName`/`PL.inText` and
   keeps unmatched words in `whereText`.
+- Events inside events (`src/nest.ts`, `window.tabulaNest`, `NS` in `app.js`): an event's `within` is the one it is Part of; only events
+  nest, any depth. Set it only through `setNest` (checks `canNest`, so no loops, and gives Undo). What counts as an umbrella, the best fit
+  for an event (`umbrellaFor`) and the capture prompt's list of trips (`promptList`) live there, with tests. `AB.linked` and `pairCall`
+  treat Part of as a Key link.
 - The Suggested box on a record (`recSugs` in `app.js`, rules in `src/recSuggest.ts`, `window.tabulaRecSuggest`, `RS`) shows what
   already waits about that record: pending Inbox proposals with its `targetId`, and any sweep row whose `go` or `itemId` points at
   it. A new sweep or proposal kind about one record therefore shows there by itself; keep its row's `go`/`itemId` and its `acts`.

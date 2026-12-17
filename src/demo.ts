@@ -92,6 +92,12 @@ function seed(): Record<string, Data[]> {
       // Sam's story for the person timeline: coming up, the past, a fuzzy date, and a note that names Sam without a link
       { id: "e4", kind: "event", text: "Hike with Sam", date: day(9), time: "08:00", sphere: P, people: ["p1"], events: [], colls: [], created: now },
       // recent things with nothing written, for the morning review's reflection prompts (src/morning.ts)
+      /* a trip with events inside it (src/nest.ts): the flight and a day out are Part of it, and one sits ready to be added */
+      { id: "e20", kind: "event", sub: "trip", text: "Florida trip", date: day(24), end: day(28), sphere: P, people: [], events: [], colls: [], created: now, detail: "Five days in Orlando with the family." },
+      { id: "e21", kind: "event", text: "Flight to Orlando", date: day(24), time: "07:10", sphere: P, people: [], events: [], colls: [], created: now, within: "e20" },
+      { id: "e22", kind: "event", text: "Day at the springs", date: day(25), time: "09:00", sphere: P, people: [], events: [], colls: [], created: now, within: "e20" },
+      { id: "e23", kind: "event", text: "Dinner at the beach house", date: day(26), time: "18:30", sphere: P, people: [], events: [], colls: [], created: now },
+      task("t20", "Book a rental car", day(10), { events: ["e21"] }),
       { id: "e6", kind: "event", text: "Jazz show at the Larcom", date: day(-2), time: "20:00", sphere: P, people: [], events: [], colls: [], created: now, places: ["pl-lt"] },
       { id: "e7", kind: "event", text: "Bagels with Sam", date: day(-7), time: "08:30", sphere: P, people: ["p1"], events: [], colls: [], created: now, places: ["pl-bw"] },
       { id: "e8", kind: "event", text: "Bagels with Sam", date: day(-14), time: "08:30", sphere: P, people: ["p1"], events: [], colls: [], created: now, places: ["pl-bw"] },
