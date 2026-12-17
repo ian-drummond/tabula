@@ -1,7 +1,10 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-15.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-17.
 
 ## Where we are
+- **Fixed 2026-12-17 (owner: "bad highlighting", screenshot of Start the Day's Bring in rows):** hovering a review row's title
+  painted the global grey button pill across the row. Row and text buttons (`.mr-pk`, `.mr-dn`, `.ibm-t`, `.stb`, `.cc-x`,
+  `.drop-open`) now only underline the title on hover and don't shrink on press. Checked in demo mode (computed styles).
 - **Built 2026-12-15, newest (owner: "all things should animated/move smoothly"):** `src/motion.ts` (`window.tabulaMotion`) moves
   things in and out. The sheet (`#modal`) pops in on a desktop, rises on a phone, slides in from the right as Ask, and leaves the
   same way with its scrim fading (`.closing` keeps it drawn for ~200 ms; `on` is already off). The phone item sheet (`#insp`)
