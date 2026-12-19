@@ -2,7 +2,18 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-19.
 
 ## Where we are
-- **Built 2026-12-19, newest (owner, screenshot of an image's "Attached to" picker saying "Nothing matches. Type to add it." for
+- **Built 2026-12-19, newest (owner: "when adding suggested people, it didn't let me remove individual people… I'd like to be able
+  to add or remove suggestions for anything on the fly before accepting them"):** a suggestion's parts are chips with × and a ＋ box
+  before it is accepted. Suggested box: "named in it" people (× remembers "not this one" for the record via `rs|nl|`; ＋ person, new
+  names made by the picker, waits in `S.rsAdd`; title becomes "Add these people?"), photos taken during an event (× on the corner,
+  `rs|phx|`), a document's People and tags proposal. Capture card: a waiting row that tags people shows them as chips with × and
+  ＋ person. Start the Day's suggestion sheet: People and Tags rows are editable while it waits. Inbox card details unchanged (already
+  had chips), now with the same × button. Fixes found on the way: typing in an Inbox card's ＋ person box and clicking away made a
+  stray tag on the page's item (`addToItem` on change; `pprop` boxes now excluded); a mouse press on a picker row could repaint the
+  page before the click landed (rows now keep focus in the box); a picker in a sheet scrolled the sheet sideways (`fitPick` keeps it
+  inside the sheet). Checked in demo mode at 1300×850 and on an emulated iPhone 13 (remove, add new, accept; capture card; sheet with
+  Enter to keep adding; document proposal; Inbox card). Not checked in Safari.
+- **Built 2026-12-19 (owner, screenshot of an image's "Attached to" picker saying "Nothing matches. Type to add it." for
   "Christmas 2026": "this should let me create a new event (or anything really). also I don't want to have to click Edit to edit
   things, just clicking on them should let me do that"):** pickers make what you type. The item/image picker (`pickMenu`) always
   ends with "＋ Add new event/task/note/person “…”" (first, so Enter picks it, when nothing matches); on an image, `createFromPick`
