@@ -409,15 +409,17 @@ function mrPeek(pid){const p=(S.props||[]).find(x=>x.id===pid);if(!p)return;
   const hrefOf=(type,id)=>!id?"":type==="person"?"#person:"+id:type==="org"?"#org:"+id:(()=>{const x=itemById(id);return x?(x.kind==="event"?"#event:":"#obj:")+id:""})();
   const go=(type,id,t)=>{const hf=hrefOf(type,id);return hf?`<button class="lnk pk-go" data-act="mrpkgo" data-h="${esc(hf)}">${esc(t||rpkTitle(id)||"Open")}</button>`:esc(t||"")};
   const kw=k=>(KIND_WORD[k]||"Note").toLowerCase(),tgt=p.targetId&&itemById(p.targetId);
+  /* while it waits, its people and tags are chips with × and a box to add more (owner, 2026-12-19: change it before accepting) */
+  const pkEd=q=>`<div class="mlr pk-r pk-stack" data-pid="${esc(q.id)}"><span class="mute">People</span><div class="sug-ed">${ppChips(q.tagPeople,true)}${ppAddBox()}</div></div><div class="mlr pk-r pk-stack" data-pid="${esc(q.id)}"><span class="mute">Tags</span><div class="sug-ed">${ppChips(q.tagColls,true,"colls")}${ppAddBox("colls")}</div></div>`;
   let head="Suggestion",rows="";
   if(p.kind==="add"){const k=it.kind||"note";head="New "+kw(k);
-    rows=R("Adds",esc(KIND_WORD[k]||"Note"))+R(k==="task"?"Due":"When",esc(C.when(p)||(it.date||p.date?shortDate(it.date||p.date):"")))+R("Sphere",it.sphere?esc(sphName(it.sphere)):"")+R("People",esc((p.tagPeople||[]).join(", ")))+R("Tags",esc((p.tagColls||[]).join(", ")))
+    rows=R("Adds",esc(KIND_WORD[k]||"Note"))+R(k==="task"?"Due":"When",esc(C.when(p)||(it.date||p.date?shortDate(it.date||p.date):"")))+R("Sphere",it.sphere?esc(sphName(it.sphere)):"")+(pend?pkEd(p):R("People",esc((p.tagPeople||[]).join(", ")))+R("Tags",esc((p.tagColls||[]).join(", "))))
       +(it.detail?`<div class="mlr pk-r pk-stack"><span class="mute">Notes</span><div class="pk-txt">${esc(it.detail)}</div></div>`:"")}
   else if(p.kind==="upd"){head="Suggested change";rows=R("Changes",go(p.targetType,p.targetId,updLabel(p.targetType,updRecOf(p))))+R("New",esc(String(p.upd&&p.upd.value||"")))+R("Before",esc(C.wasText(p).replace(/^Was /i,"")))}
   else if(p.kind==="moveEv"){const ev=tgt;head=p.cancel?"Event cancelled?":"Event moved?";rows=R("Event",go("item",p.targetId))+R("Now",ev?esc(shortDate(ev.date)+(ev.time?" · "+ev.time:"")):"")+R(p.cancel?"Change":"Moves to",esc(p.cancel?"Cancelled":[p.newDate&&shortDate(p.newDate),p.newTime].filter(Boolean).join(" · ")))}
   else if(p.kind==="merge"){head="Duplicates";rows=R("Keeps",go("item",p.keepId))+R("Folds in",(p.dropIds||[]).map(x=>go("item",x)).join(", "))}
   else if(p.kind==="migrate"){head="Move a task";rows=R("Task",go("item",p.targetId))+R("From",tgt?esc(dueText(tgt)):"")+R("To",esc(p.date?shortDate(p.date):""))}
-  else if(p.kind==="docTags"||p.kind==="collAdd"){head=p.kind==="docTags"?"People and tags":"Add to a collection";rows=R(p.kind==="docTags"?"Document":"Item",go("item",p.targetId))+R("Adds",esc([...(p.tagPeople||[]),...(p.tagColls||[]),p.collName||""].filter(Boolean).join(", ")))}
+  else if(p.kind==="docTags"||p.kind==="collAdd"){head=p.kind==="docTags"?"People and tags":"Add to a collection";rows=R(p.kind==="docTags"?"Document":"Item",go("item",p.targetId))+(pend&&p.kind==="docTags"?pkEd(p):R("Adds",esc([...(p.tagPeople||[]),...(p.tagColls||[]),p.collName||""].filter(Boolean).join(", "))))}
   else rows=R("Record",go("item",p.targetId));
   const why=String(p.reason||"").trim(),cp=p.capture&&(S.caps||[]).find(x=>x.id===p.capture);
   rows+=R("Why",why&&!RPK.GENERIC.test(why)?esc(why):"")+R("From",propSrcSays(p)||!why?propSrc(p):"")+R("Found",p.created?esc(agoText(p.created)):"")+(sk?R("Marked",esc("Won't be added · "+sk.why)):"");
@@ -4651,11 +4653,14 @@ function recSugs(rec,type){
     R[key]={yes:()=>acceptProp(p.id),no:()=>rejectProp(p.id,true)}});
   if(type==="item"&&!rec.archivedAt){const it=rec,isEv=it.kind==="event";
     const ppl=findPeople(safeTitle(it)+"\n"+String(it.detail||"")).map(pid=>S.people.find(p=>p.id===pid)).filter(p=>p&&!p.isSelf&&!p.ignored&&!mIgn("rs|nl|"+it.id+"|"+p.id)).map(p=>({id:p.id,name:dispName(p)}));
+    /* people the owner added to that suggestion before accepting it (owner, 2026-12-19: add or remove suggestions on the fly) */
+    const extra=((S.rsAdd||{})[it.id]||[]).filter(pid=>!(it.people||[]).includes(pid)&&!ppl.some(x=>x.id===pid)).map(pid=>S.people.find(p=>p.id===pid)).filter(Boolean);
+    extra.forEach(p=>ppl.push({id:p.id,name:dispName(p)}));
     const ct=isEv?cleanTitle(it):null,sp=String((ct&&ct.time)||it.time||"").split(/\s*[–-]\s*/);
-    const free=isEv?(S.imgs||[]).filter(m=>!m.parent&&!(m.links||[]).length&&m.taken).map(m=>({id:m.id,taken:String(m.taken)})):[];
+    const free=isEv?(S.imgs||[]).filter(m=>!m.parent&&!(m.links||[]).length&&m.taken&&!mIgn("rs|phx|"+it.id+"|"+m.id)).map(m=>({id:m.id,taken:String(m.taken)})):[];
     const sameDay=isEv?V().filter(e=>e.kind==="event"&&e.id!==it.id&&e.date===it.date).length:0;
     RS.ownRules({it:{id:it.id,kind:it.kind||"task",text:it.text||"",detail:it.detail||"",date:it.date||"",time:sp[0]||"",endTime:sp[1]||"",status:it.status||"open",list:it.kind==="task"?listOf(it):"",dueDay:it.kind==="task"&&it.due?tday(it):"",moved:it.kind==="task"?carriedN(it)-(it.carryAck||0):0,people:it.people||[],summary:it.summary||"",transcript:it.transcript||"",within:it.within||""},today:today(),named:ppl,photos:free,sameDayEvents:sameDay,umbrella:isEv&&!it.within?(u=>u?{id:u.id,name:shortOf(u)}:null)(NS.umbrellaFor(it,V())):null})
-      .forEach(s=>{L.push(s);R[s.key]={act:(v,txt)=>recRule(it,s,v,txt)}});
+      .forEach(s=>{if(extra.length&&s.key.startsWith("rs|ppl|"))s.why=ppl.length>extra.length?"Named in it, and "+extra.length+" you added":"You added "+(extra.length===1?"them":"these");L.push(s);R[s.key]={act:(v,txt)=>recRule(it,s,v,txt)}});
     /* a source is checked only against itself and the notes made from it (src/sourceNotes.ts sourceChecks) */
     if(isSrc(it)){const parts=SN.madeFrom(V(),it.id).filter(i=>i.kind==="note").map(i=>({id:i.id,title:shortOf(i),people:i.people||[]}));
       SN.sourceChecks(it,parts,pid=>{const p=S.people.find(x=>x.id===pid);return p?{name:dispName(p),first:p.first||dispName(p).split(" ")[0]}:null}).forEach(s=>{if(L.some(x=>x.key===s.key))return;L.push(s);R[s.key]={act:(v,txt)=>recRule(it,s,v,txt)}})}}
@@ -4670,7 +4675,7 @@ function recSugs(rec,type){
 /* what a rule's button does; each change has Undo */
 async function recRule(it,s,v,txt){
   if(s.key.startsWith("rs|loose|"))return wrApply(it,v);
-  if(v==="people"){const before=(it.people||[]).slice(),ids=(s.ids||[]).filter(x=>!before.includes(x));it.people=[...before,...ids];await saveItem(it);
+  if(v==="people"){const before=(it.people||[]).slice(),ids=(s.ids||[]).filter(x=>!before.includes(x));it.people=[...before,...ids];if(S.rsAdd)delete S.rsAdd[it.id];await saveItem(it);
     toastUndo("Added "+ids.map(pname).join(", ")+".",async()=>{it.people=before;await saveItem(it);render()});return}
   if(v==="photos"){const ms=(s.ids||[]).map(x=>(S.imgs||[]).find(m=>m.id===x)).filter(m=>m&&!m.parent);if(!ms.length)return;
     if(imgsOf(it.id).length+ms.length>MAXIMG){toast("Limit is "+MAXIMG+" images per item");return false}
@@ -4712,9 +4717,24 @@ async function recSugDo(key,v,el){if(!(S._rsRun||{})[key]){render();return}
   try{ok=await recSugAnswer(key,v,txt)}catch(e){toast("That didn't work: "+(e&&e.message||e))}
   if(!ok){el.disabled=false;return}
   render()}
+/* a suggestion made of several parts (people, tags, photos) shows each part with ×, and people or tags can be added, before it is
+   accepted (owner, 2026-12-19: "I'd like to be able to add or remove suggestions for anything on the fly before accepting them").
+   Taking a person or photo off is remembered for this record, so it doesn't come back; added people wait in S.rsAdd until accepted. */
+function sugChip(label,act,attrs,cls){return`<span class="chip sug-c${cls?" "+cls:""}">${label}<button type="button" class="sug-x" data-act="${act}" ${attrs} title="Leave out" aria-label="Leave out">${ic("close")}</button></span>`}
+function recSugEd(s,rec){const k=esc;
+  if(s.key.startsWith("rs|ppl|"))return`<div class="sug-ed" data-rsp="${k(rec.id)}">${(s.ids||[]).map(pid=>sugChip(k(pname(pid)),"rspdel",`data-p="${k(pid)}"`)).join("")}${ppAddBox()}</div>`;
+  if(s.key.startsWith("rs|ph|"))return`<div class="rsg-im">${(s.ids||[]).slice(0,6).map(x=>(S.imgs||[]).find(m=>m.id===x)).filter(Boolean).map(m=>`<span class="rsg-imw"><img src="${k(imgSrc(m))}" alt="${k(m.desc||"Photo")}" data-act="imgview" data-iid="${k(m.id)}" draggable="false"><button type="button" class="sug-x rsg-imx" data-act="rsphx" data-it="${k(rec.id)}" data-iid="${k(m.id)}" title="Leave this photo out" aria-label="Leave this photo out">${ic("close")}</button></span>`).join("")}</div>`;
+  const p=s.key.startsWith("pr|")&&(S.props||[]).find(x=>"pr|"+x.id===s.key);
+  if(p&&p.kind==="docTags")return`<div class="sug-ed" data-pid="${k(p.id)}">${ppChips(p.tagPeople,true)}${ppChips(p.tagColls,true,"colls")}${ppAddBox()}${ppAddBox("colls")}</div>`;
+  return""}
+/* after a suggestion's parts change: repaint wherever it shows (the page, the capture card, an open suggestion sheet) */
+function sugEdited(pid){closePick();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();render();paintCapCard();
+  const m=g("mbox");if(pid&&m&&m.classList.contains("pkbox")&&document.getElementById("modal").classList.contains("on")&&m.querySelector(`[data-pid="${CSS.escape(pid)}"]`)){const st=m.scrollTop;mrPeek(pid);g("mbox").scrollTop=st}}
 function recSugHtml(rec,type){let L=[];try{L=recSugs(rec,type)}catch(e){console.warn("suggestions",e);return""}if(!L.length)return"";
   const all=!!(S.rsAll&&S.rsAll[rec.id]),sh=all?L:L.slice(0,3),k=esc;
-  return`<div class="rsg" role="region" aria-label="Suggested"><div class="rsg-h"><span>Suggested</span><span class="sp"></span>${L.length>3?`<button type="button" class="lnk" data-act="rsgmore" data-id="${k(rec.id)}">${all?"Fewer":(L.length-3)+" More"}</button>`:""}</div>${sh.map(s=>`<div class="rsg-r"><div class="rsg-t">${k(s.title)}</div>${s.why?`<div class="rsg-w">${k(s.why)}</div>`:""}${s.key.startsWith("rs|ph|")?`<div class="rsg-im">${(s.ids||[]).slice(0,6).map(x=>(S.imgs||[]).find(m=>m.id===x)).filter(Boolean).map(m=>`<img src="${k(imgSrc(m))}" alt="${k(m.desc||"Photo")}" data-act="imgview" data-iid="${k(m.id)}" draggable="false">`).join("")}</div>`:""}<div class="rsg-a">${s.input?`<input type="text" placeholder="${k(s.input)}" aria-label="${k(s.input)}">`:""}${s.acts.map(a=>`<button type="button"${a.primary?' class="pri"':""} data-act="rsug" data-k="${k(s.key)}" data-v="${k(a.id)}">${k(a.label)}</button>`).join("")}<button type="button" class="lnk" data-act="rsug" data-k="${k(s.key)}" data-v="${s.no}">${k(s.noLabel||(s.no==="later"?"Not Now":"Not Right"))}</button></div></div>`).join("")}</div>`}
+  /* with the names as chips under it, a group's title doesn't list them again */
+  const ttl=s=>(s.key.startsWith("rs|ppl|")&&(s.ids||[]).length>1)?"Add these people?":s.key.startsWith("pr|")&&/^Add .*\?$/.test(s.title)&&(S.props||[]).some(x=>"pr|"+x.id===s.key&&x.kind==="docTags")?"Add these to it?":s.title;
+  return`<div class="rsg" role="region" aria-label="Suggested"><div class="rsg-h"><span>Suggested</span><span class="sp"></span>${L.length>3?`<button type="button" class="lnk" data-act="rsgmore" data-id="${k(rec.id)}">${all?"Fewer":(L.length-3)+" More"}</button>`:""}</div>${sh.map(s=>`<div class="rsg-r"><div class="rsg-t">${k(ttl(s))}</div>${s.why?`<div class="rsg-w">${k(s.why)}</div>`:""}${recSugEd(s,rec)}<div class="rsg-a">${s.input?`<input type="text" placeholder="${k(s.input)}" aria-label="${k(s.input)}">`:""}${s.acts.map(a=>`<button type="button"${a.primary?' class="pri"':""} data-act="rsug" data-k="${k(s.key)}" data-v="${k(a.id)}">${k(a.label)}</button>`).join("")}<button type="button" class="lnk" data-act="rsug" data-k="${k(s.key)}" data-v="${s.no}">${k(s.noLabel||(s.no==="later"?"Not Now":"Not Right"))}</button></div></div>`).join("")}</div>`}
 async function tieSugById(key,v){const s=tieSugs().find(x=>x.key===key);if(!s){render();return}if(v==="no"){S.maint.ign[key]=Date.now();await saveMaint();render();return}await applyTieSug(s,v)}
 /* the person page: their family and other relationships, grouped by what each person is to them, then suggestions */
 const ROLE_PL={Child:"Children",Parent:"Parents",Sibling:"Siblings",Grandchild:"Grandchildren",Grandparent:"Grandparents",Relative:"Relatives",Friend:"Friends",Colleague:"Colleagues",Neighbor:"Neighbors"};
@@ -5172,7 +5192,8 @@ function askWhich(tok,ids){return new Promise(res=>{let b=document.getElementByI
 async function resolveAmbig(it,unres){for(const u of unres){if((it.ambigSeen||[]).includes(u.tok))continue;const id=await askWhich(u.tok,u.ids);it.ambigSeen=[...(it.ambigSeen||[]),u.tok];if(id)it.people=[...new Set([...(it.people||[]),id])];await saveItem(it)}paintContent()}
 /* ---------- picker (tabs, quick filter, add new) ---------- */
 const KLAB={event:"event",person:"person",task:"task",note:"note",coll:"collection"};
-function ppHas(inp){const k=inp.dataset.kind==="colls"?"colls":"people";const box=inp.closest("#pe_ppl,#pe_cl");if(box)return(k==="colls"?S.peColls:S.peNames)||[];const c=inp.closest("[data-pid]");const pr=c&&S.props.find(x=>x.id===c.dataset.pid);return(pr&&(k==="colls"?pr.tagColls:pr.tagPeople))||[]}
+function ppHas(inp){const k=inp.dataset.kind==="colls"?"colls":"people";const box=inp.closest("#pe_ppl,#pe_cl");if(box)return(k==="colls"?S.peColls:S.peNames)||[];
+  const rs=inp.closest("[data-rsp]");if(rs){const it=itemById(rs.dataset.rsp);return[...rs.querySelectorAll("[data-act=rspdel]"),...(it?it.people||[]:[]).map(x=>({dataset:{p:x}}))].map(b=>{const p=S.people.find(x=>x.id===b.dataset.p);return p?p.name:""}).filter(Boolean)}const c=inp.closest("[data-pid]");const pr=c&&S.props.find(x=>x.id===c.dataset.pid);return(pr&&(k==="colls"?pr.tagColls:pr.tagPeople))||[]}
 function ppMenu(inp){
   const q=inp.value.trim().toLowerCase(),have=new Set(ppHas(inp).map(x=>String(x).toLowerCase()));
   if(inp.dataset.kind==="colls"){
@@ -5186,7 +5207,7 @@ function ppMenu(inp){
   if(q&&!exact)rows+=`<div data-act="ppadd" data-k="people" data-n="${esc(inp.value.trim())}" data-new="1"><span class="mute">＋ Add new person</span> “${esc(inp.value.trim())}”</div>`;
   if(!rows)rows=`<div class="hd">No other people. Type a name to add one.</div>`;
   let m=inp.parentNode.querySelector(".pickmenu");if(!m){m=document.createElement("div");m.className="pickmenu";inp.parentNode.appendChild(m)}m.innerHTML=rows}
-function ppChips(names,editable,kind){const k=kind==="colls"?"colls":"people";return(names||[]).map((n,i)=>{const known=(k==="colls"?S.colls:S.people).some(x=>x.name===n);return`<span class="chip ${known?"":"newp"}">${k==="colls"?"📁 ":""}${esc(n)}${known?"":' <span class="mute">new</span>'}${editable?` <a data-act="ppdel" data-k="${k}" data-i="${i}" title="Remove" style="cursor:pointer;margin-left:2px">×</a>`:""}</span>`}).join("")}
+function ppChips(names,editable,kind){const k=kind==="colls"?"colls":"people";return(names||[]).map((n,i)=>{const known=(k==="colls"?S.colls:S.people).some(x=>x.name===n);return`<span class="chip ${known?"":"newp"}">${k==="colls"?"📁 ":""}${esc(n)}${known?"":' <span class="mute">new</span>'}${editable?`<button type="button" class="sug-x" data-act="ppdel" data-k="${k}" data-i="${i}" title="Leave out" aria-label="Leave out ${esc(n)}">${ic("close")}</button>`:""}</span>`}).join("")}
 function ppAddBox(kind){return`<span class="pw"><input class="add" data-pick="1" autocomplete="off" data-ent="pprop" data-kind="${kind==="colls"?"colls":"people"}" placeholder="${kind==="colls"?"＋ collection":"＋ person"}" style="width:130px"></span>`}
 function pickMenu(inp){
   if(inp.dataset.ent==="pprop")return ppMenu(inp);
@@ -7048,7 +7069,9 @@ document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.classList&&d.cla
 const PICKSEL="[data-act=pick],[data-act=relopt],[data-act=ppadd],[data-act=picknew]";
 function pickRows(m){return m?[...m.querySelectorAll(PICKSEL)]:[]}
 function hlRow(m,i){const rows=pickRows(m);rows.forEach(r=>r.classList.remove("hl"));if(!rows.length)return;i=Math.max(0,Math.min(rows.length-1,i));rows[i].classList.add("hl");try{rows[i].scrollIntoView({block:"nearest"})}catch(e){}}
-function fitPick(m){m.style.left="0px";const r=m.getBoundingClientRect(),pad=12;if(r.right>innerWidth-pad)m.style.left=Math.min(0,innerWidth-pad-r.right)+"px";const r2=m.getBoundingClientRect();if(r2.left<pad)m.style.left=(parseFloat(m.style.left)||0)+(pad-r2.left)+"px"}
+/* keep a picker's menu inside the screen, or inside the sheet it opens in (a menu past a sheet's edge scrolled the sheet sideways) */
+function fitPick(m){m.style.left="0px";const sh=m.closest("#mbox"),b=sh?sh.getBoundingClientRect():{left:0,right:innerWidth},pad=sh?4:12;
+  const r=m.getBoundingClientRect();if(r.right>b.right-pad)m.style.left=Math.min(0,b.right-pad-r.right)+"px";const r2=m.getBoundingClientRect();if(r2.left<b.left+pad)m.style.left=(parseFloat(m.style.left)||0)+(b.left+pad-r2.left)+"px"}
 new MutationObserver(ms=>{for(const mu of ms){for(const n of mu.addedNodes){const m=n.nodeType===1&&(n.matches&&n.matches(".pickmenu")?n:n.querySelector&&n.querySelector(".pickmenu"));if(m){hlRow(m,0);fitPick(m)}}const t=mu.target;if(t&&t.classList&&t.classList.contains("pickmenu")&&!t.querySelector(".hl"))hlRow(t,0)}}).observe(document.body,{childList:true,subtree:true});
 document.addEventListener("keydown",e=>{const t=e.target;if(!t||!t.dataset||!t.dataset.pick)return;
   const m=t.parentNode.querySelector(".pickmenu"),rows=pickRows(m);
@@ -7064,7 +7087,9 @@ document.addEventListener("keydown",e=>{const t=e.target;if(!t||!t.dataset||!t.d
     if(sel&&e.key==="Tab"||sel&&e.key==="Enter"){let n=0;const tryFocus=()=>{const q=document.querySelector(`${sel} input[data-pick][data-ent="${ent}"]${kind?`[data-kind="${kind}"]`:""}`);if(q&&q!==t||(q&&!document.contains(t))){q.focus();return}if(++n<8)setTimeout(tryFocus,80)};setTimeout(tryFocus,60)}
   }},true);
 document.addEventListener("focusin",e=>{if(e.target.dataset&&e.target.dataset.pick)pickMenu(e.target)});
-document.addEventListener("mousedown",e=>{if(!e.target.closest(".pw"))closePick()});
+document.addEventListener("mousedown",e=>{if(!e.target.closest(".pw"))closePick();
+  /* a press on a picker's row keeps focus in its box, so the box's focusout doesn't repaint the page before the click lands */
+  else if(e.target.closest(".pickmenu"))e.preventDefault()});
 document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.pick)pickMenu(e.target);
   const t=e.target;
   if(t.id==="sq"||t.id==="msq"){const P=window.tabulaSearch.parseSearch(t.value);
@@ -7090,7 +7115,7 @@ function refreshBody(key){
 document.addEventListener("keydown",e=>{
   if(e.key==="Enter"&&e.target.classList&&e.target.classList.contains("qa")){const v=e.target.value,k=e.target.dataset.kind,hint=qaTakeHint(e.target);e.target.value="";if(k){S.addIn=null;e.target.blur()}addQuick(v,undefined,e.target.dataset.sphere||undefined,k||undefined,hint)}
   const ti=e.target;
-  if(e.key==="Enter"&&ti.classList&&ti.classList.contains("add")){e.preventDefault();addToItem(ti)}
+  if(e.key==="Enter"&&ti.classList&&ti.classList.contains("add")&&ti.dataset.ent!=="pprop"){e.preventDefault();addToItem(ti)}
   if(e.key==="Enter"&&ti.tagName==="TEXTAREA"&&ti.closest&&ti.closest(".nedit")&&!e.shiftKey&&!e.isComposing){const v=ti.value,p=ti.selectionStart,ls=v.lastIndexOf("\n",p-1)+1,line=v.slice(ls,p),m=line.match(/^(\s*)([•\-*]) /),nm=line.match(/^(\s*)(\d+)([.)]) /);if(m){e.preventDefault();if(line.trim()===m[2]){ti.setRangeText("",ls,p,"end")}else{ti.setRangeText("\n"+m[1]+m[2]+" ",p,p,"end")}growTa(ti)}else if(nm){e.preventDefault();if(line.trim()===nm[2]+nm[3]){ti.setRangeText("",ls,p,"end")}else{ti.setRangeText("\n"+nm[1]+(+nm[2]+1)+nm[3]+" ",p,p,"end")}growTa(ti)}}
   if(e.key==="Escape")closeModal();
 });
@@ -7106,7 +7131,8 @@ document.addEventListener("change",e=>{
   if(t.id==="jsonf"&&t.files[0]&&/\.zip$/i.test(t.files[0].name)&&window.tabulaImportZip){const f=t.files[0];t.value="";window.tabulaImportZip(f);return}
   if(t.id==="jsonf"&&t.files[0]){t.files[0].text().then(tx=>{try{importBundle(JSON.parse(tx),"Imported")}catch(x){toast("Not valid JSON")}});return}
   const xp=t.closest&&t.closest(".exp");
-  if(t.classList&&t.classList.contains("add")&&t.dataset.ent!=="link"&&t.value.trim().length>2){addToItem(t);return}
+  /* a suggestion's own add box (pprop) only adds through its picker, never to the page's item */
+  if(t.classList&&t.classList.contains("add")&&t.dataset.ent!=="link"&&t.dataset.ent!=="pprop"&&t.value.trim().length>2){addToItem(t);return}
   if(xp&&t.dataset.f){const it=S.items.find(i=>i.id===xp.dataset.xid);if(it){const f=t.dataset.f,v=t.value;
     /* a week or month due takes any day in it (or a month) and keeps its kind; a day due moves the task as before */
     if(f==="due"&&it.kind==="task"&&v&&DT.isPeriod(it)){setDue(it,DT.dueKindOf(it),v);saveItem(it);return}
@@ -7652,10 +7678,16 @@ document.addEventListener("click",async e=>{
     case"psnz":{const pid=el.closest("[data-pid]").dataset.pid;S.snzFor=S.snzFor===pid?null:pid;paintContent();break}
     case"ppadd":{const inp=el.closest(".pw").querySelector("input"),box=el.closest("#pe_ppl,#pe_cl"),k=el.dataset.k==="colls"?"colls":"people";closePick();const n=el.dataset.n;
       if(box){const key=k==="colls"?"peColls":"peNames";S[key]=[...new Set([...(S[key]||[]),n])];box.querySelector(".ppc").innerHTML=ppChips(S[key],true,k);inp.value="";inp.focus();break}
-      const c=el.closest("[data-pid]")||inp.closest("[data-pid]"),pr=c&&S.props.find(x=>x.id===c.dataset.pid),f=k==="colls"?"tagColls":"tagPeople";if(pr){pr[f]=[...new Set([...(pr[f]||[]),n])];await save("props",pr);paintContent()}break}
+      const rs=el.closest("[data-rsp]")||inp.closest("[data-rsp]");
+      if(rs){const pid=await ensureEntity("people",n),a=(S.rsAdd=S.rsAdd||{})[rs.dataset.rsp]=S.rsAdd[rs.dataset.rsp]||[];if(pid&&!a.includes(pid))a.push(pid);sugEdited();break}
+      const c=el.closest("[data-pid]")||inp.closest("[data-pid]"),pr=c&&S.props.find(x=>x.id===c.dataset.pid),f=k==="colls"?"tagColls":"tagPeople";if(pr){pr[f]=[...new Set([...(pr[f]||[]),n])];await save("props",pr);sugEdited(pr.id)}break}
     case"ppdel":{const box=el.closest("#pe_ppl,#pe_cl"),i=+el.dataset.i,k=el.dataset.k==="colls"?"colls":"people";
       if(box){const key=k==="colls"?"peColls":"peNames";S[key]=(S[key]||[]).filter((_,j)=>j!==i);box.querySelector(".ppc").innerHTML=ppChips(S[key],true,k);break}
-      const pr=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid),f=k==="colls"?"tagColls":"tagPeople";if(pr){pr[f]=(pr[f]||[]).filter((_,j)=>j!==i);await save("props",pr);paintContent()}break}
+      const pr=S.props.find(x=>x.id===el.closest("[data-pid]").dataset.pid),f=k==="colls"?"tagColls":"tagPeople";if(pr){pr[f]=(pr[f]||[]).filter((_,j)=>j!==i);await save("props",pr);sugEdited(pr.id)}break}
+    /* the Suggested box: a person or a photo left out of a suggestion before accepting it */
+    case"rspdel":{const rs=el.closest("[data-rsp]"),itId=rs&&rs.dataset.rsp,pid=el.dataset.p;if(!itId||!pid)break;
+      const a=(S.rsAdd||{})[itId]||[];if(a.includes(pid))S.rsAdd[itId]=a.filter(x=>x!==pid);else await recNoLink(itId,[pid]);sugEdited();break}
+    case"rsphx":{S.maint.ign["rs|phx|"+el.dataset.it+"|"+el.dataset.iid]=Date.now();await saveMaint();S._mm=null;sugEdited();break}
     case"psnzgo":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){const v=el.dataset.v,to=v==="tom"?addDays(today(),1):v==="mon"?nextMon():addDays(today(),7);p.status="snoozed";p.snoozeUntil=to;await save("props",p);S.snzFor=null;toast("Snoozed until "+shortDate(to));render()}break}
     case"prest":{const pid=el.closest("[data-pid]").dataset.pid,p=S.props.find(x=>x.id===pid);if(p){p.status="pending";delete p.snoozeUntil;await save("props",p);render()}break}
     case"isweep":runSweep(S.view==="morning");break;
@@ -9556,10 +9588,12 @@ function capCardHtml(cap){
     else if(k==="task"){if(it.due)b.push("due "+rel(it.due)+(p.dueGuess?" (guessed)":""));if(it.list==="waiting")b.push("waiting on someone");else if(it.list==="someday")b.push("someday")}
     else if(it.date&&it.date!==cap.day)b.push(shortDate(it.date));
     if(k!=="event"){const le=(p.linkEvents||it.events||[]).map(evNm).filter(Boolean)[0];if(le)b.push("for "+le)}
-    (p.tagPeople||[]).slice(0,3).forEach(n=>b.push(n));return b.join(" · ")};
+    if(p.status!=="pending")(p.tagPeople||[]).slice(0,3).forEach(n=>b.push(n));return b.join(" · ")};
+  /* while it waits, the people it tags are chips with × and a box to add someone (owner, 2026-12-19) */
+  const pplEd=p=>p.status==="pending"&&(p.tagPeople||[]).length?`<div class="sug-ed cc-ppl" data-pid="${esc(p.id)}">${ppChips(p.tagPeople,true)}${ppAddBox()}</div>`:"";
   /* one row, iOS-style: kind tile, then the title over one grey detail line, then the decision at the trailing edge. A pending
      item's title is a button that opens it in the Inbox to edit (the old Edit link). */
-  const row=(tile,main,sub,acts,o)=>{o=o||{};return`<div class="cc-row${o.off?" cc-off":""}"><span class="cc-t">${tile}</span><div class="cc-b">${o.edit?`<button type="button" class="cc-x" data-cc="edit" data-id="${esc(o.edit)}" title="Edit">${main}</button>`:`<div class="cc-x">${main}</div>`}${sub?`<div class="cc-m">${sub}</div>`:""}</div>${acts?`<div class="cc-a">${acts}</div>`:""}</div>`};
+  const row=(tile,main,sub,acts,o)=>{o=o||{};return`<div class="cc-row${o.off?" cc-off":""}"><span class="cc-t">${tile}</span><div class="cc-b">${o.edit?`<button type="button" class="cc-x" data-cc="edit" data-id="${esc(o.edit)}" title="Edit">${main}</button>`:`<div class="cc-x">${main}</div>`}${sub?`<div class="cc-m">${sub}</div>`:""}${o.extra||""}</div>${acts?`<div class="cc-a">${acts}</div>`:""}</div>`};
   /* each kind is an inset group under a small heading with its count, like Settings; the tiles carry the kind's colour */
   const block=(k,label,n,rows)=>`<section class="cc-sec k-${k}"><h4 class="cc-sh">${label}<span class="cc-n">${n}</span></h4><div class="cc-grp">${rows}</div></section>`;
   const sub=(word,...bits)=>[word,...bits].filter(Boolean).join(`<span class="cc-dot"> · </span>`);
@@ -9568,7 +9602,7 @@ function capCardHtml(cap){
   const mvRow=p=>{const ev=S.items.find(i=>i.id===p.targetId),was=p.status==="accepted"&&p.prev?p.prev:ev;return row(kindTile("event"),esc(moveText(p)),sub(mvWord(p),was?esc("was "+shortDate(was.date)+(was.time?" · "+was.time:"")):""),stM(p),{off:p.status==="rejected"})};
   /* the sphere is read for each thing (no choice on the capture sheet) and can be changed here, like any other field */
   const sphSel=p=>{if(p.status==="rejected")return"";const it=p.status==="accepted"&&p.createdId&&itemById(p.createdId);return`<select class="sphsel cc-sph" data-cc-sph="${esc(p.id)}" aria-label="Sphere">${sphereOpts((it&&it.sphere)||p.item.sphere||DEFAULT_SPHERE)}</select>`};
-  const group=(label,k)=>{const a=ps.filter(p=>(p.item.kind||"note")===k),m=k==="event"?mv:[];return a.length||m.length?block(k,label,a.length+m.length,a.map(p=>row(kindTile(k),esc(p.item.text),sub(stWord(p.status==="rejected"&&p.undone?"undone":p.status),esc(detail(p)),sphSel(p)),stP(p),{edit:p.status==="pending"&&p.id,off:p.status==="rejected"})).join("")+m.map(mvRow).join("")):""};
+  const group=(label,k)=>{const a=ps.filter(p=>(p.item.kind||"note")===k),m=k==="event"?mv:[];return a.length||m.length?block(k,label,a.length+m.length,a.map(p=>row(kindTile(k),esc(p.item.text),sub(stWord(p.status==="rejected"&&p.undone?"undone":p.status),esc(detail(p)),sphSel(p)),stP(p),{edit:p.status==="pending"&&p.id,off:p.status==="rejected",extra:pplEd(p)})).join("")+m.map(mvRow).join("")):""};
   const orgPend=F.orgs.filter(o=>o.status==="pending"),orgOf=f=>f.org&&orgPend.find(o=>o.name.toLowerCase()===f.org.toLowerCase());
   const stF=(i,kind,f,addLabel)=>f.status==="pending"?decide(kind,i,addLabel):"";
   const people=F.people.map((f,i)=>{const o=orgOf(f),s=[f.rel,f.org&&(f.org+(o?" (new organization)":"")),f.role,f.how].filter(Boolean).join(" · ");return row(`<span class="ktile k-person" aria-hidden="true">👤</span>`,esc(f.name),sub(stWord(f.status),esc(s)),stF(i,"p",f,o?"Add both":"Add"),{off:f.status==="skipped"||f.status==="undone"})}).join("");

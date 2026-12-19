@@ -54,6 +54,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   already waits about that record: pending Inbox proposals with its `targetId`, and any sweep row whose `go` or `itemId` points at
   it. A new sweep or proposal kind about one record therefore shows there by itself; keep its row's `go`/`itemId` and its `acts`.
   A new suggestion worked out from the record alone is a rule in `ownRules`, with a test, never an AI call when a page opens.
+  A suggestion made of parts (people, tags, photos) lets each part be taken off and people or tags be added before it is accepted:
+  `recSugEd` draws the chips, `ppChips`/`ppAddBox` (the `pprop` picker, which never adds to the page's item) for a proposal's
+  `tagPeople`/`tagColls`, and `sugEdited(pid)` repaints the page, the capture card and an open sheet. A part taken off a rule's
+  suggestion is remembered for that record (`rs|nl|`, `rs|phx|` in `S.maint.ign`); people added wait in `S.rsAdd` until accepted.
 - What a suggestion's row says in Start the Day and Close the Day (and a folded Inbox row for a change) comes from `propHead` in
   `src/reviewPeek.ts` (`window.tabulaPeek`, `RPK` in `app.js`): a title naming the record and the change, a line in words, never a
   bare kind or source word. A new proposal kind gets its wording there, with a test. Its rows open `mrPeek` on a tap or hold.

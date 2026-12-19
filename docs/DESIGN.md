@@ -419,6 +419,12 @@ Added with the people, organization and sweep work. Same components, no new cont
   saying what, one grey line saying why, the buttons (the first is primary) and a quiet link at the end: Not Now (30 days) or
   Not Right / Not These (for good). Photos to attach show as small thumbnails. No counts, no colour per kind. Nothing shows on a
   hidden sensitive item, or when there is nothing to suggest. Relationship suggestions stay under Family on a person's page.
+- **A suggestion made of parts can be changed before it is accepted** (2026-12-19; owner: "add or remove suggestions for anything on
+  the fly before accepting them"). Its people and tags are chips with a small round × (`.sug-x`) followed by a dashed "＋ person"
+  (or "＋ collection") box; a photo has the × on its corner. A group's title stops listing the names ("Add these people?"), since
+  the chips say them. The same line shows on a capture card's waiting row (only when it tags people), in a suggestion's sheet
+  from Start the Day (People and Tags rows), on a document's People and tags suggestion, and in an Inbox card's details. × says
+  "Leave out"; never a checkbox list.
 - **Source notes** (2026-12-07; `src/sourceNotes.ts`). A Day note, a long reflection across spheres or a source document shows one
   plain token after its date ("Day note", "Source note", "Source document"); its people tokens stay as they are. Under the tokens, one grey line says why it is treated differently ("Covers several parts of
   your life, so it is kept whole as a source. Checked only against itself and the notes made from it, never against your other

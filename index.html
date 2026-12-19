@@ -330,6 +330,14 @@ table.mt td a{font-weight:500}
 .rsg-t{font-size:var(--t-body)}.rsg-w{font-size:var(--t-small);color:var(--ink2);margin-top:2px;overflow-wrap:anywhere}
 .rsg-im{display:flex;gap:var(--s1);margin-top:var(--s2)}.rsg-im img{width:44px;height:44px;object-fit:cover;border-radius:var(--r1);cursor:pointer}
 .rsg-a{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:center;margin-top:var(--s2)}.rsg-a input{flex:1 1 180px;min-width:0}
+/* a suggestion's parts before it is accepted: chips with ×, then a quiet dashed box to add one */
+.sug-ed{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1);margin-top:var(--s2)}.sug-ed .chip{margin:0;cursor:default}
+.sug-x{display:inline-flex;align-items:center;justify-content:center;flex:none;width:18px;height:18px;min-width:0;min-height:0;padding:0;margin:0 -4px 0 0;border:0;border-radius:50%;background:transparent;color:var(--ink2);cursor:pointer;box-shadow:none}
+button.sug-x:not(.lnk):not(.mev button){min-height:0}.sug-x:hover{background:var(--line);color:var(--ink)}.sug-x svg{width:11px;height:11px}
+.sug-ed input.add{border-radius:999px;padding:.1em .8em;font-size:var(--t-small);width:120px;min-height:0;background:transparent;border:1px dashed var(--line);box-shadow:none}.sug-ed input.add:focus{border-style:solid}
+.rsg-imw{position:relative;display:inline-block;line-height:0}.rsg-imx{position:absolute;top:-6px;right:-6px;margin:0;background:var(--surface);border:.5px solid var(--line)}
+.cc-ppl{margin-top:var(--s1)}#modal .box.sh .sh-grp:has(.sug-ed){overflow:visible}
+@media (pointer:coarse){.sug-x{width:26px;height:26px;margin:-4px -8px -4px -2px}.sug-x svg{width:13px;height:13px}.rsg-im{gap:var(--s3)}.rsg-imx{top:-10px;right:-10px;margin:0}.sug-ed input.add{font-size:var(--t-body)}}
 /* People rows: name and lines on the left, four quiet facts on the right on a wide screen; the town joins the last line on a phone */
 .pmain{flex:1;min-width:0}.pfx{display:grid;grid-template-columns:210px 210px;gap:var(--s4);align-self:flex-start;padding-top:3px;font-size:var(--t-label);color:var(--ink2);flex:none}.pfx>div{min-width:0;display:flex;flex-direction:column;gap:2px}.pfx>div>div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pfl{color:var(--mute)}.pfm{display:none}
 .col .pfx{display:none}.col .pfm{display:inline}
