@@ -1,7 +1,20 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-17.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-19.
 
 ## Where we are
+- **Built 2026-12-19, newest (owner, screenshot of an image's "Attached to" picker saying "Nothing matches. Type to add it." for
+  "Christmas 2026": "this should let me create a new event (or anything really). also I don't want to have to click Edit to edit
+  things, just clicking on them should let me do that"):** pickers make what you type. The item/image picker (`pickMenu`) always
+  ends with "＋ Add new event/task/note/person “…”" (first, so Enter picks it, when nothing matches); on an image, `createFromPick`
+  makes the event, task or note on the photo's day in its sphere and attaches it. Part of an Event… has an "Or a new one" box that
+  makes the umbrella event and nests this one in it; a place's Link Something I Have offers Add new event/task/note at the place.
+  The last Edit buttons are gone: an image's page and a tag's details open in place on a click on a row (`.ce-t[data-cel]`,
+  `pgTap`/`pgEdClose`, field of the clicked row focused; Done, Esc or a click elsewhere reads again); a place's detail rows open its
+  Edit Place sheet; an organization's name or note and a collection's definition, dates or note open the edit form (`data-ced`); what
+  is written in a Day note opens its boxes (`data-dnd`, Save/Cancel kept). Empty places say "Click to…" or have an Add link.
+  Checked in demo mode at 1300×850 (image: attach a new event by Enter, description, source, outside click, Esc; tag Name; place
+  sheet; Day note; organization; Part of new event; place new event) and on an emulated iPhone 13 (image tap → picker). Not checked
+  in Safari.
 - **Built 2026-12-17, newest (owner, before/after screenshots of a note: "I don't like how the note displays differently when
   editing vs not. Should be the same. Also, the editor should be more beautiful, like Slack or Evernote or Confluence"):** an item's
   notes are typed into the same drawing they are read in. `src/liveText.ts` draws Markdown as lines (`.rl`) whose text is exactly the

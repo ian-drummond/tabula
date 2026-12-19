@@ -1932,6 +1932,10 @@ select{border-radius:999px;box-shadow:none}
 .exp.xread .xce :is(a,button,.ch,.chip,[data-act],[data-go],[data-dpick],summary){cursor:pointer}
 @media (hover:hover){.exp.xread .xce:hover{background:var(--fill2);box-shadow:0 0 0 6px var(--fill2)}}
 .exp .xcehint{margin:0;grid-column:1/-1}
+/* click to edit on pages with one set of fields: an image, a tag, a place, an organization, a collection, the Day note (2026-12-19) */
+.ce-t,[data-dnd]{cursor:text;border-radius:var(--r2);transition:background .12s}
+.ce-t :is(a,button,.ch,.chip,[data-act],[data-go],summary),[data-dnd] :is(a,button,.ch,[data-go]){cursor:pointer}
+@media (hover:hover){.ce-t:hover,[data-dnd]:hover{background:var(--fill2);box-shadow:0 0 0 4px var(--fill2)}}
 .exp .xsed{border-radius:var(--r2)}
 .pprof .pcd:is([data-pcd=about],[data-pcd=contact],[data-pcd=home],[data-pcd=work],[data-pcd=dates],[data-pcd=family]) .panel,.pprof [data-pce]{cursor:text}
 .pprof .pcd .panel :is(a,button,.ch,.chip,[data-act],[data-go]){cursor:pointer}

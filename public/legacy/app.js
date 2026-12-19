@@ -614,8 +614,9 @@ async function dayNoteSave(d,body,how,extra){let n=dayNoteGet(d);const cur=MR.sp
   await saveItem(n);const m=mrDay(d);if(m.noteId!==n.id){m.noteId=n.id;await mrSave()}
   return{n,added:body==null?"":MR.addedText(cur.body,nb)}}
 function dayNoteCard(d,head){const n=dayNoteGet(d),{body,how}=MR.splitDayNote(n&&n.detail),m=(S.morning&&S.morning.days[d])||{},ed=S.dnEdit===d;
-  const edB=ed?"":`<button type="button" class="xedb" data-act="dnedit" data-d="${d}" title="Write in the Day note">${ic("edit")}Edit</button>`;
-  let h=head(edB);
+  /* no Edit button (owner, 2026-12-19: "I don't want to have to click Edit to edit things, just clicking on them should let me do
+     that"): a click on what is written opens it for writing (ceTap, data-dnd); an empty day has its "Write about…" button */
+  let h=head("");
   /* a day gone by (owner, 2026-12-09: "for previous days, doesn't make sense to still say to set an intention… I would like to add
      back-dated info"): no intention asked for unless one was set, and Close the Day's "How it went" is editable beside the notes */
   const past=d<today(),howPre=(how.match(/^Rated \w+\.\s*/)||[""])[0],howV=how.slice(howPre.length);
@@ -623,15 +624,15 @@ function dayNoteCard(d,head){const n=dayNoteGet(d),{body,how}=MR.splitDayNote(n&
     <label class="mute dsm" for="dn_body">${past?"About this day":"Notes"}</label><textarea id="dn_body" class="dn-ta" rows="6" placeholder="${past?"What happened that day. Tasks, events and people in it come back as suggestions on that day; nothing is added without you.":"What happened, what you're thinking. Tasks and people in it come back as suggestions; nothing is added without you."}">${esc(body)}</textarea>
     ${howV||past?`<label class="mute dsm" for="dn_how">How it went</label><textarea id="dn_how" class="dn-ta dn-ta2" rows="3" data-pre="${esc(howPre)}" placeholder="How the day went, looking back.">${esc(howV)}</textarea>`:""}
     <div class="row dn-acts"><span class="edstat mute dsm" aria-live="polite"></span><span class="sp"></span><button data-act="dncancel" title="Put back what was there when you opened Edit">Cancel</button><button class="pri" data-act="dnsave" data-d="${d}">Save</button></div></div>`;
-  if(m.intention)h+=`<p class="dn-int"><span class="mute">Intention</span> <span>${esc(m.intention)}</span></p>`;
+  if(m.intention)h+=`<p class="dn-int ce-t" data-dnd="${d}"><span class="mute">Intention</span> <span>${esc(m.intention)}</span></p>`;
   {const g=wkGoals(d);if(g.length)h+=`<p class="dn-int"><span class="mute">This week</span> <span>${g.map(esc).join(" · ")}</span></p>`}
   if(body){const long=body.length>420||body.split("\n").length>7,more=S.dnMore===d;
-    h+=`<div class="dn-body mkd${long&&!more?" clamp":""}">${mdRender(n,body)}</div>${long?`<button class="lnk dn-more" data-act="dnmore" data-d="${d}">${more?"Less":"More"}</button>`:""}`}
+    h+=`<div class="dn-body mkd ce-t${long&&!more?" clamp":""}" data-dnd="${d}">${mdRender(n,body)}</div>${long?`<button class="lnk dn-more" data-act="dnmore" data-d="${d}">${more?"Less":"More"}</button>`:""}`}
   /* with nothing else written, what Close the Day kept is the day's text, not a second section under an empty one */
   else if(!(past&&howV))h+=`<button class="dn-empty" data-act="dnedit" data-d="${d}">${past?"Write about this day…":m.intention?"Write about the day…":"Set an intention, or write about the day…"}</button>`;
   /* the rating is in the heading already */
-  if(how&&!body&&past){if(howV)h+=`<div class="dn-body mkd">${mdRender(n,howV)}</div>`}
-  else if(how)h+=`<div class="dn-how"><span class="mute dsm">How it went${n&&MR.ratingLabel(n.rating)?" · "+esc(MR.ratingLabel(n.rating)):""}</span>${howV?`<div class="mkd">${mdRender(n,howV)}</div>`:""}</div>`;
+  if(how&&!body&&past){if(howV)h+=`<div class="dn-body mkd ce-t" data-dnd="${d}">${mdRender(n,howV)}</div>`}
+  else if(how)h+=`<div class="dn-how ce-t" data-dnd="${d}"><span class="mute dsm">How it went${n&&MR.ratingLabel(n.rating)?" · "+esc(MR.ratingLabel(n.rating)):""}</span>${howV?`<div class="mkd">${mdRender(n,howV)}</div>`:""}</div>`;
   return h}
 /* The Day note saves as you write (owner, 2026-12-07: "I want the auto save on all pages throughout the app"): a second after
    typing stops, quietly, with "Saved" beside the buttons. Save closes it and reads what was added since Edit opened (S.dnBase)
@@ -3872,17 +3873,18 @@ function tgDetails(t,c,o){const its=V().filter(i=>TG.hasTag(i,t.id,c)),k={task:0
   const what=["task","note","event"].filter(x=>k[x]).map(x=>k[x]+" "+x+(k[x]>1?"s":"")).join(", ")||"Nothing yet";
   /* read first, like an item's details (docs/DESIGN.md › Reading and editing): Edit in the header turns the values into fields */
   const ed=!!(S.tgEdit&&S.tgEdit[t.id]),canEd=!!(t.parent||sph||co);
-  const edB=canEd?`<button type="button" class="xedb${ed?" xdone":""}" data-act="tgedit" data-id="${id}" title="${ed?"Done editing":"Edit this tag"}">${ed?"Done":ic("edit")+"Edit"}</button>`:"";
+  /* no Edit button (owner, 2026-12-19): a click on a value opens the fields with that one in focus (ceTap, data-tgid); Done stays */
+  const edB=canEd&&ed?`<button type="button" class="xedb xdone" data-act="tgedit" data-id="${id}" title="Done editing">Done</button>`:"";
   const head=`${o&&o.bare?(edB?`<div class="tgedrow">${edB}</div>`:""):`<div class="insp-h"><span class="insp-k">${ic("tag")}${esc(tgKind(t))}</span><span class="sp"></span>${edB}${t.parent?`<button class="tbi" data-act="tgdo" data-id="${id}" title="Open its page" aria-label="Open its page">${ic("expand")}</button>`:""}<button class="tbi" data-act="tgclose" title="Close (Esc)" aria-label="Close">${ic("close")}</button></div>`}`;
   if(!ed){
-    const f=(l,v)=>v?`<div class="edf"><label>${l}</label><div class="xv">${v}</div></div>`:"";
+    const f=(l,v)=>v?`<div class="edf${canEd&&l!=="Holds"&&l!=="People and organizations"?" ce-t":""}" data-cel="${esc(l)}"><label>${l}</label><div class="xv">${v}</div></div>`:"";
     const none=s=>`<span class="mute">${s}</span>`;
     const txt=(v,key)=>{const s=String(v||"").trim();if(!s)return"";const long=s.length>220,op=!!S.moreOpen["tg:"+key];return`<div class="xnote${long&&!op?" xclamp":""}">${esc(s).replace(/\n/g,"<br>")}</div>${long?`<button type="button" class="lnk xmorel" data-act="moretxt" data-id="tg:${esc(key)}">${op?"Less":"More"}</button>`:""}`};
     const sg=t.signals||{},sgR=[["Words",sg.keywords],["Calendars",sph?sg.calendars:null],["Email domains",sph?sg.domains:null]].filter(x=>x[1]&&x[1].length).map(x=>`<div><span class="mute">${x[0]}:</span> ${esc(x[1].join(", "))}</div>`).join("");
     const kidsN=(c.children.get(t.id)||[]).length,sh=(R.show||{});
     const setR=t.parent&&TG.rootOf(t.id,c)!==TG.ROOT_SPHERES?[sh.sidebar?"Shows in the sidebar":"Not in the sidebar",R.ai!=="off"?"The AI may suggest it":"The AI doesn't suggest it",kidsN||R.perItem?"Tags inside it: "+(R.perItem==="one"?"one per item":R.perItem==="many"?"any number per item":"as above"):""].filter(Boolean).map(x=>`<div>${esc(x)}</div>`).join(""):"";
     return`${head}
-  <div class="insp-b tgdet tgread">
+  <div class="insp-b tgdet tgread"${canEd?` data-tgid="${id}"`:""}>
    ${f("Name",`<b>${esc(t.name)}</b>`)}
    ${t.parent?f("Inside",esc(TG.isBuiltInRoot(t.parent)?"Top level":TG.pathOf(t.parent,c,false))):""}
    ${t.parent&&(t.shortcuts||[]).length?f("Also shown in",(t.shortcuts||[]).map(p=>`<span class="ch" data-go="tag:${esc(p)}" role="link" tabindex="0">${esc(TG.pathOf(p,c,false))}</span>`).join("")):""}
@@ -4441,7 +4443,7 @@ const orgLink=p=>p.company?(p.org&&S.orgs.some(o=>o.id===p.org)?`<a class="tl" d
 function pageOrg(){
   const o=S.orgs.find(x=>x.id===S.arg);if(!o)return`<p>Organization not found. <a href="#people">Back to people</a></p>`;
   const ppl=S.people.filter(p=>p.org===o.id||(p.orgs||[]).some(e=>e.org===o.id)).sort((a,b)=>lastName(a).localeCompare(lastName(b)));const ent=p=>(p.orgs||[]).find(e=>e.org===o.id)||{};
-  const head=edOn()?edForm(o)+`<div class="edrel"></div>`:`<div class="row" style="align-items:center"><b class="t-head" >${esc(o.name)}</b>${o.type?`<span class="chip">${esc(o.type)}</span>`:""}<span class="sp"></span><button data-act="editent">Edit</button></div>${(()=>{const pl=plById(o.place);return`<p class="orgpl">${pl?`<a class="ch" href="#place:${esc(pl.id)}" title="${esc(PL.placeLine(pl,plAll()))}">${plTile(pl,"sm")}${esc(pl.name)}</a> <span class="mute dsm">${esc(PL.placeLine(pl,plAll()))}</span> <button class="lnk" data-act="plcpick" data-org="${esc(o.id)}">Change…</button>`:`<button class="lnk" data-act="plcpick" data-org="${esc(o.id)}">${ic("place")}Add Where It Is…</button>`}</p>`})()}${recSugHtml(o,"org")}${o.note?`<div class="panel mkd">${inlineImgs(mdRender(null,o.note),1)}</div>`:""}`;
+  const head=edOn()?edForm(o)+`<div class="edrel"></div>`:`<div class="row" style="align-items:center"><b class="t-head ce-t" data-ced="org">${esc(o.name)}</b>${o.type?`<span class="chip">${esc(o.type)}</span>`:""}<span class="sp"></span></div>${(()=>{const pl=plById(o.place);return`<p class="orgpl">${pl?`<a class="ch" href="#place:${esc(pl.id)}" title="${esc(PL.placeLine(pl,plAll()))}">${plTile(pl,"sm")}${esc(pl.name)}</a> <span class="mute dsm">${esc(PL.placeLine(pl,plAll()))}</span> <button class="lnk" data-act="plcpick" data-org="${esc(o.id)}">Change…</button>`:`<button class="lnk" data-act="plcpick" data-org="${esc(o.id)}">${ic("place")}Add Where It Is…</button>`}</p>`})()}${recSugHtml(o,"org")}${o.note?`<div class="panel mkd ce-t" data-ced="org">${inlineImgs(mdRender(null,o.note),1)}</div>`:`<p><button class="lnk" data-act="editent">Add a Note…</button></p>`}`;
   return head+`<p class="mute">${ppl.length} ${ppl.length===1?"person":"people"}</p><div class="row" style="align-items:center;gap:var(--s2);margin-bottom:var(--s3)"><span class="mute">Tags</span>${personTagsRow(o,"orgs")}</div>`+ppl.map(p=>`<div class="pcard" data-go="person:${esc(p.id)}">${pav(p)}<div style="min-width:0"><b>${esc(dispName(p))}</b><div class="mute">${esc([ent(p).rel,ent(p).role||p.role,orgRange(ent(p))||(p.org===o.id?"current":"")].filter(Boolean).join(" · "))}</div></div></div>`).join("")+(()=>{const ids=new Set(ppl.map(x=>x.id)),its=V().filter(i=>(i.people||[]).some(id=>ids.has(id)));return its.length?`<h2 class="t-body" style="margin-top:16px">Related items <span class="c">${its.length}</span></h2><p class="mute dsm">Items that tag anyone who has been here.</p>`+((S.lensPg=S.lensPg||{})["org"+o.id]={kind:"org",id:o.id,name:o.name,attrs:{type:[o.type].filter(Boolean)}},itemsView(its,"org"+o.id,"")):""})()}
 function ctxSuggest(p){const b=[];if(p.company&&(p.area==="Veracross"||/veracross/i.test(p.company)))b.push("Works with me at "+p.company+(p.role?" ("+p.role+")":""));else if(p.company)b.push("Connected through "+p.company+(p.role?" ("+p.role+")":""));
   else if(p.area==="Gordon College")b.push("Gordon College");else if(p.area==="Asbury Grove")b.push("Asbury Grove neighbor or community");else if(p.area==="Church")b.push("From church");return b[0]||""}
@@ -5104,18 +5106,20 @@ function pageImg(){const m=S.imgs.find(x=>x.id===S.arg);if(!m)return`<p>Image no
     return`<div class="imp">${chip("person:"+id,avatarP(id)+esc(dispName(p)),["imgunperson",id])} ${isP?`<span class="chip">★ Profile photo</span>`:`<button class="lnk" data-act="imgprofile" data-iid="${esc(m.id)}" data-eid="${esc(id)}">Use as ${esc(p.name.split(" ")[0])}’s profile photo</button>`}</div>`}).join("");
   const lnk=imgLinks(m).map(id=>{const i=itemById(id);return chip((i.kind==="event"?"event:":"obj:")+id,`<span class="mute">${esc(i.kind)}</span> ${esc(safeTitle(i).slice(0,40))} <span class="mute">${esc(shortDate(i.date||tday(i)))}</span>`,["imglinkrm",id])}).join("");
   /* read first (docs/DESIGN.md › Reading and editing): Edit turns description, people, attachments and source into fields */
-  const ed=!!(S.imgEdit&&S.imgEdit[m.id]),edB=`<div class="tgedrow"><button type="button" class="xedb${ed?" xdone":""}" data-act="imgedit" data-iid="${esc(m.id)}" title="${ed?"Done editing":"Edit the details"}">${ed?"Done":ic("edit")+"Edit"}</button></div>`;
-  if(!ed){const rch=(h,lab)=>`<span class="ch" data-go="${esc(h)}" role="link" tabindex="0">${lab}</span>`,d=String(m.desc||"").trim(),long=d.length>360||d.split("\n").length>7,op=!!S.moreOpen["img:"+m.id];
+  /* no Edit button (owner, 2026-12-19): a click on a row's text opens the fields with that row's field in focus (ceTap); Done, Esc
+     or a click elsewhere goes back to reading */
+  const ed=!!(S.imgEdit&&S.imgEdit[m.id]),edB=ed?`<div class="tgedrow"><button type="button" class="xedb xdone" data-act="imgedit" data-iid="${esc(m.id)}" title="Done editing">Done</button></div>`:"";
+  if(!ed){const rowE=(l,h)=>`<div class="imr ce-t" data-cel="${esc(l)}"><div class="iml">${l}</div><div>${h}</div></div>`,rch=(h,lab)=>`<span class="ch" data-go="${esc(h)}" role="link" tabindex="0">${lab}</span>`,d=String(m.desc||"").trim(),long=d.length>360||d.split("\n").length>7,op=!!S.moreOpen["img:"+m.id];
     const pplR=(m.people||[]).map(id=>{const p=S.people.find(x=>x.id===id);return p?rch("person:"+id,avatarP(id)+esc(dispName(p))+(p.photoImg===m.id?` <span class="mute dsm">· profile photo</span>`:"")):""}).join("");
     const lnkR=imgLinks(m).map(id=>{const i=itemById(id);return i?rch((i.kind==="event"?"event:":"obj:")+id,`${esc(safeTitle(i).slice(0,40))} <span class="mute">${esc(shortDate(i.date||tday(i)))}</span>`):""}).join("");
     return`<p class="mute" style="margin:0 0 8px"><a href="#images">← All images</a></p><div class="imc imgpage imread" data-iid="${esc(m.id)}">
    <div class="imgbig"><img src="${esc(imgSrc(m))}" alt="${esc(m.desc||"")}"></div>
    <div class="imeta">${edB}
-    ${row("Description",d?`<div class="xnote mkd${long&&!op?" xclamp":""}">${mdRender(null,d)}</div>${long?`<button type="button" class="lnk xmorel" data-act="moretxt" data-id="img:${esc(m.id)}">${op?"Less":"More"}</button>`:""}`:`<div class="mute">No description yet.</div><div><button class="lnk" data-act="imgredesc" data-iid="${esc(m.id)}">↻ Generate description with AI</button></div>`)}
-    ${row("People in photo",`<div class="xv">${pplR||`<span class="mute">Nobody tagged yet.</span>`}</div>`)}
-    ${row("Attached to",`<div class="xv">${lnkR||`<span class="mute">Not attached to anything.</span>`}</div>`)}
+    ${rowE("Description",d?`<div class="xnote mkd${long&&!op?" xclamp":""}">${mdRender(null,d)}</div>${long?`<button type="button" class="lnk xmorel" data-act="moretxt" data-id="img:${esc(m.id)}">${op?"Less":"More"}</button>`:""}`:`<div class="mute">No description yet. Click to write one.</div><div><button class="lnk" data-act="imgredesc" data-iid="${esc(m.id)}">↻ Generate description with AI</button></div>`)}
+    ${rowE("People in photo",`<div class="xv">${pplR||`<span class="mute">Nobody tagged yet. Click to tag someone.</span>`}</div>`)}
+    ${rowE("Attached to",`<div class="xv">${lnkR||`<span class="mute">Not attached to anything. Click to attach it or make something new.</span>`}</div>`)}
     ${row("Tags",imgTagsHtml(m))}
-    ${m.src?row("Source",`<div class="xv">${esc(m.src)}</div>`):""}
+    ${rowE("Source",m.src?`<div class="xv">${esc(m.src)}</div>`:`<div class="mute">Unknown</div>`)}
     ${row("Added",`${esc(fmtDT(m.at))}${m.w?` · ${m.w}×${m.h}px`:""}`)}
     ${row("File",`<button data-act="imgdl" data-iid="${esc(m.id)}">Download</button> ${m.orig&&m.orig.link?`<a class="lnk" href="${esc(m.orig.link)}" target="_blank" rel="noopener">Original in Drive</a> `:""}<button class="lnk warn" data-act="imgrm" data-iid="${esc(m.id)}">Remove image</button>`)}
    </div></div>`}
@@ -5208,15 +5212,23 @@ function pickMenu(inp){
     const near=pool.filter(i=>dist(i)<=3),far=pool.filter(i=>dist(i)>3).slice(0,25);
     const r=i=>`<div data-act="pick" data-t="${kind}" data-eid="${esc(i.id)}"><span class="mute" style="min-width:118px">${esc(longDate(i.date))}</span><span class="mute" style="min-width:64px">${esc(cleanTitle(i).time||"")}</span><span>${esc(safeTitle(i))}</span></div>`;
     rows=(near.length?`<div class="hd">Around ${esc(shortDate(it?tday(it):ref.date))}</div>`+near.slice(0,30).map(r).join(""):"")+(far.length?`<div class="hd">${near.length?"Other dates":"Matches"}</div>`+far.map(r).join(""):"")}
-  if(q&&!img)rows+=`<div data-act="picknew" data-t="${kind}"><span class="mute">＋ Add new ${KLAB[kind]}</span> “${esc(inp.value.trim())}”</div>`;
-  else if(q&&img&&kind==="person")rows+=`<div data-act="picknew" data-t="person"><span class="mute">＋ Add new person</span> “${esc(inp.value.trim())}”</div>`;
+  /* a typed name that isn't there is one tap from being made (owner, 2026-12-19: "this should let me create a new event (or
+     anything really)"): the add row comes first when nothing matches, last otherwise; an image can make anything but a collection */
+  const addR=q&&!(img&&kind==="coll")?`<div data-act="picknew" data-t="${kind}"><span class="mute">＋ Add new ${KLAB[kind]}</span> “${esc(inp.value.trim())}”</div>`:"";
+  rows=rows?rows+addR:addR;
   const tabs=(ent==="rel"||ent==="imglink")?`<div class="hd tabs2">${(ent==="imglink"?["event","task","note"]:["event","person","task","note"]).map(t=>`<button data-act="reltab" data-v="${t}" class="${kind===t?"on":""}">${t==="event"?"Events":t==="person"?"People":t==="task"?"Tasks":"Notes"}</button>`).join("")}</div>`:"";
   let m=inp.parentNode.querySelector(".pickmenu");if(!m){m=document.createElement("div");m.className="pickmenu";inp.parentNode.appendChild(m)}
-  m.innerHTML=tabs+(rows||`<div class="hd">Nothing matches. Type to add it.</div>`)}
+  m.innerHTML=tabs+(rows||`<div class="hd">Nothing here yet. Type a name to make one.</div>`)}
 async function createFromPick(inp,t){
   const v=inp.value.trim();if(!v)return;const img=inp.closest(".imc")?S.imgs.find(m=>m.id===inp.closest(".imc").dataset.iid):null,it=img?null:S.items.find(i=>i.id===inp.closest(".exp").dataset.xid);inp.value="";closePick();
   const mk=async(c,o)=>{upsertLocal(c,o);await save(c,o);return o};
   if(t==="person"){const p=await mk("people",{id:slug(v)+"-"+Math.random().toString(36).slice(2,5),name:v,area:"Unsorted",created:Date.now()});if(img){img.people=[...new Set([...img.people,p.id])];upsertLocal("imgs",img);await save("imgs",img)}else{it.people=[...new Set([...(it.people||[]),p.id])];await saveItem(it)}paintContent();return}
+  /* an image: a new event, task or note on the photo's day (or the day typed), in its sphere, with its people, attached to it */
+  if(img){if(!["event","task","note"].includes(t))return;
+    const sp=smartParse(v,t),wd=sp.when.date||(img.at||"").slice(0,10)||today();
+    const n={id:uid("i"),kind:t,text:sp.text||v,date:wd,sphere:imgSph(img)||DEFAULT_SPHERE,people:[...new Set([...sp.people,...(t==="event"?img.people||[]:[])])],events:[],related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Added from an image"}};
+    if(t==="task"){n.status="open";n.due=wd}if(t==="event"&&sp.when.time)n.time=sp.when.time;
+    await saveItem(n);img.links=[...new Set([...(img.links||[]),n.id])];upsertLocal("imgs",img);await save("imgs",img);paintContent();return}
   if(!it)return;
   if(t==="coll"){const c=await mk("colls",{id:slug(v)+"-"+Math.random().toString(36).slice(2,5),name:v,created:Date.now()});it.colls=[...new Set([...(it.colls||[]),c.id])];await saveItem(it);return}
   const day=it.kind==="event"?it.date:tday(it)||today();
@@ -5728,10 +5740,12 @@ function pageEntity(kind){
   if(!x)return`<p>Not found. <a href="#${kind==="person"?"people":kind==="event"?"events":"colls"}">Back</a></p>`;
   const f=kind==="person"?"people":kind==="event"?"events":"colls";const items=V().filter(i=>(i[f]||[]).includes(x.id));
   if(edFull())return edForm(x)+`<div class="row edrel"><span class="mute">${items.length} items</span></div>`+itemsView(items,kind+x.id,"month");
-  let h=kind==="person"?personHead(x)+`<div class="row"><span class="mute">${items.length} items</span></div>`:`<div class="row"><button data-act="editent">Edit</button>${kind==="coll"&&x.dynamic?`<button class="pri" data-act="sweep">✨ Refresh with AI</button>`:""}<span class="mute">${items.length} items</span><span class="sp"></span></div>`;
-  if(x.definition)h+=`<p class="mute">Definition: ${esc(x.definition)}${x.lastRun?" · last refreshed "+new Date(x.lastRun).toLocaleDateString():""}</p>`;
-  if(x.start)h+=`<p class="mute">${esc(x.start)}${x.end?" → "+esc(x.end):""}</p>`;
-  if(x.note&&!(kind==="person"&&S.ed&&S.ed.only&&S.ed.only.join()==="Notes"))h+=`<div class="panel mkd"${kind==="person"?` data-pce="notes"`:""}>${inlineImgs(mdRender(null,x.note),1)}</div>`;
+  let h=kind==="person"?personHead(x)+`<div class="row"><span class="mute">${items.length} items</span></div>`:`<div class="row">${x.definition||x.start||x.note?"":`<button class="lnk" data-act="editent">Add a Definition or Note…</button>`}${kind==="coll"&&x.dynamic?`<button class="pri" data-act="sweep">✨ Refresh with AI</button>`:""}<span class="mute">${items.length} items</span><span class="sp"></span></div>`;
+  /* no Edit button (owner, 2026-12-19): a click on the definition, dates or note opens the edit form */
+  const ced=kind==="coll"?` data-ced="coll"`:"";
+  if(x.definition)h+=`<p class="mute${ced?" ce-t":""}"${ced}>Definition: ${esc(x.definition)}${x.lastRun?" · last refreshed "+new Date(x.lastRun).toLocaleDateString():""}</p>`;
+  if(x.start)h+=`<p class="mute${ced?" ce-t":""}"${ced}>${esc(x.start)}${x.end?" → "+esc(x.end):""}</p>`;
+  if(x.note&&!(kind==="person"&&S.ed&&S.ed.only&&S.ed.only.join()==="Notes"))h+=`<div class="panel mkd${ced?" ce-t":""}"${kind==="person"?` data-pce="notes"`:ced}>${inlineImgs(mdRender(null,x.note),1)}</div>`;
   if(S.busy)h+=`<p class="mute">⏳ ${esc(S.busy)}</p>`;
   S.exView={key:kind+x.id};
   if(kind==="person"){
@@ -6325,10 +6339,11 @@ function pagePlace(){const p=plById(S.arg);if(!p)return`<p>Place not found. <a h
   if(s.last)tk.push(`<a class="tok" href="#day:${esc(s.last)}">Last here ${esc(shortDate(s.last))}</a>`);
   if(s.next)tk.push(`<a class="tok" href="#event:${esc(s.next.id)}">Next ${esc(shortDate(s.next.date))}</a>`);
   /* details, read first, with Edit */
-  const dr=(l,v)=>v?`<div class="xr xrv"><label>${l}</label><div class="xv">${v}</div></div>`:"";
+  /* no Edit button (owner, 2026-12-19): a click on a row's text opens the details sheet (the click listener by pgTap) */
+  const dr=(l,v)=>v?`<div class="xr xrv ce-t"><label>${l}</label><div class="xv">${v}</div></div>`:"";
   const det=dr("Address",p.address?esc(p.address):"")+dr("In",up.length?up.map(a=>`<a href="#place:${esc(a.id)}">${esc(a.name)}</a>`).join(" › "):"")+dr("Also called",(p.akas||[]).length?esc(p.akas.join(", ")):"")
     +dr("Note",p.note?`<div class="mkd">${mdRender(null,p.note)}</div>`:"")+dr("Found with",p.src==="google"?"Google":p.src==="osm"?"OpenStreetMap":p.src==="org"?"Moved from Organizations":"");
-  const detH=`<div class="exp xread plexp"><div class="xs plx"><div class="xt xth"><span>Details</span><button type="button" class="xedb" data-act="plcedit" title="Edit these details" aria-label="Edit details">${ic("edit")}Edit</button></div><div class="xg">${det||`<p class="mute">No address or note yet. <button class="lnk" data-act="plcfind">Find on the Map…</button></p>`}</div></div></div>`;
+  const detH=`<div class="exp xread plexp"><div class="xs plx"><div class="xt xth"><span>Details</span></div><div class="xg">${det||`<p class="mute">No address or note yet. <button class="lnk" data-act="plcedit">Add Details…</button> <button class="lnk" data-act="plcfind">Find on the Map…</button></p>`}</div></div></div>`;
   /* Connected: events here, people, organizations, tasks and notes; an area also lists the places in it and who lives there */
   const evs=s.items.filter(i=>i.kind==="event").sort((a,b)=>(b.date||"").localeCompare(a.date||"")),rest=s.items.filter(i=>i.kind!=="event").sort((a,b)=>(b.date||"").localeCompare(a.date||""));
   const key=L=>L.filter(i=>!plMen(i,p.id)),men=L=>L.filter(i=>plMen(i,p.id));
@@ -6461,8 +6476,16 @@ function openPlaceItem(p){const L=V().filter(i=>!(i.places||[]).includes(p.id)&&
   const row=i=>`<button type="button" class="mlr" data-pi="${esc(i.id)}" style="display:block;width:100%;text-align:left">${kindTileOf(i,"sm")} <span class="ttl">${esc(shortOf(i).slice(0,70))}</span> <span class="mute dsm">${esc(kindWordOf(i))} · ${esc(shortDate(i.date||""))}</span></button>`;
   openModal(`<h3>Link Something I Have</h3><p class="mute">An event, task, note or document that happened at ${esc(p.name)} or is about it.</p><input id="pi_q" type="search" placeholder="Search" aria-label="Search your items"><div id="pi_l" style="max-height:50vh;overflow:auto;margin-top:var(--s2)">${L.slice(0,40).map(row).join("")}</div><div class="row"><button id="pi_c">Cancel</button></div>`);
   g("pi_c").onclick=closeModal;
-  g("pi_q").oninput=()=>{const q=g("pi_q").value.toLowerCase().trim();g("pi_l").innerHTML=L.filter(i=>!q||(shortOf(i)+" "+String(i.detail||"").slice(0,300)).toLowerCase().includes(q)).slice(0,40).map(row).join("")||`<p class="mute">Nothing matches.</p>`};
-  g("pi_l").onclick=async e=>{const b=e.target.closest("[data-pi]");if(!b)return;closeModal();await plLink(itemById(b.dataset.pi),p.id)}}
+  /* a typed name can also be made here: a new event, task or note at this place (owner, 2026-12-19: "create a new event (or anything really)") */
+  const mkR=v=>v?["event","task","note"].map(k=>`<button type="button" class="mlr" data-pnew="${k}" style="display:block;width:100%;text-align:left"><span class="mute">＋ Add new ${k}</span> “${esc(v)}”</button>`).join(""):"";
+  g("pi_q").oninput=()=>{const v=g("pi_q").value.trim(),q=v.toLowerCase();g("pi_l").innerHTML=(L.filter(i=>!q||(shortOf(i)+" "+String(i.detail||"").slice(0,300)).toLowerCase().includes(q)).slice(0,40).map(row).join("")+mkR(v))||`<p class="mute">Nothing here yet.</p>`};
+  g("pi_q").onkeydown=e=>{if(e.key==="Enter"){const b=g("pi_l").querySelector("[data-pi],[data-pnew]");if(b){e.preventDefault();b.click()}}};
+  g("pi_l").onclick=async e=>{const nb=e.target.closest("[data-pnew]");
+    if(nb){const k=nb.dataset.pnew,v=g("pi_q").value.trim();if(!v)return;closeModal();const sp=smartParse(v,k),d=sp.when.date||today();
+      const n={id:uid("i"),kind:k,text:sp.text||v,date:d,sphere:DEFAULT_SPHERE,people:[...sp.people],events:[],related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Added from a place"}};
+      if(k==="task"){n.status="open";if(sp.when.date)n.due=sp.when.date}if(k==="event"&&sp.when.time)n.time=sp.when.time;
+      await saveItem(n);await plLink(n,p.id);return}
+    const b=e.target.closest("[data-pi]");if(!b)return;closeModal();await plLink(itemById(b.dataset.pi),p.id)}}
 /* Merge Into: everything at this place moves to the other one, and this one is marked deleted (Undo puts it all back) */
 function openPlaceMerge(p){if(!p)return;const all=plAll(),L=all.filter(x=>x.id!==p.id).sort((a,b)=>a.name.localeCompare(b.name));
   openModal(`<h3>Merge Into</h3><p class="mute">Everything at ${esc(p.name)} moves to the place you pick, and ${esc(p.name)} becomes one of its other names.</p><div class="f"><label for="pm_s">Place</label><select id="pm_s"><option value="">Pick a place…</option>${L.map(x=>`<option value="${esc(x.id)}">${esc(x.name+" · "+PL.placeLine(x,all))}</option>`).join("")}</select></div><div class="row"><button id="pm_c">Cancel</button><button class="pri" id="pm_ok">Merge</button></div>`);
@@ -6892,9 +6915,15 @@ function openNestPick(x){const all=V(),best=NS.umbrellaFor(x,all),d=x.date||toda
   const cur=x.within&&!ok.some(e=>e.id===x.within)?itemById(x.within):null;
   openModal(`<h3 style="margin-top:0">Part of an Event</h3><p class="mute">Pick the bigger event this one happens inside, like a trip or a wedding weekend. It then shows on that event's page, by day.</p>
   <div class="f"><label for="np_s">Part of</label><select id="np_s"><option value="">Not part of another event</option>${cur?opt(cur):""}${holds.length?`<optgroup label="Its days hold this event">${holds.map(opt).join("")}</optgroup>`:""}${rest.length?`<optgroup label="Other events nearby">${rest.map(opt).join("")}</optgroup>`:""}</select></div>
+  <div class="f"><label for="np_n">Or a new one</label><input id="np_n" placeholder="Name a new event, like “Christmas 2026”" autocomplete="off"></div>
   <div class="row"><button class="pri" id="np_ok">Save</button><button id="np_c">Cancel</button></div>`);
   if(!x.within&&best){const s=g("np_s");if(s)s.value=best.id}
-  g("np_c").onclick=closeModal;g("np_ok").onclick=async()=>{const v=g("np_s").value;closeModal();await setNest(x,v)}}
+  /* a name typed in "Or a new one" makes that event on this one's day (or the day typed) and puts this one inside it */
+  const go=async()=>{const nm=g("np_n").value.trim();let v=g("np_s").value;closeModal();
+    if(nm){const sp=smartParse(nm,"event"),u={id:uid("i"),kind:"event",text:sp.text||nm,date:sp.when.date||x.date||today(),sphere:x.sphere||DEFAULT_SPHERE,people:[...sp.people],events:[],related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Added from a linked item"}};
+      if(sp.when.time)u.time=sp.when.time;await saveItem(u);v=u.id}
+    await setNest(x,v)};
+  g("np_c").onclick=closeModal;g("np_ok").onclick=go;g("np_n").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}}}
 async function setNest(x,pid){const was=x.within||"";if(pid===was)return;const u=pid?itemById(pid):null;
   if(pid&&(!u||!NS.canNest(x,u,V()))){toast("That event is inside this one, so it can't hold it.");return}
   if(pid)x.within=pid;else delete x.within;await saveItem(x);paintContent();
@@ -7196,6 +7225,34 @@ function xceOpen(xid,sec,label){const it=itemById(xid);if(!it||(sec==="notes"||s
     const f=(row||(sec==="notes"||sec==="title"||sec==="conn"?box:null))?.querySelector('textarea:not([hidden]),input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=date]):not([type=month]):not([type=datetime-local]):not([data-tpick]),select');
     if(f){f.focus({preventScroll:true});if(f.tagName==="TEXTAREA"){const L=f.value.length;f.setSelectionRange(L,L)}}
     (row||box).scrollIntoView({block:"nearest"})},60)}
+/* Pages with one set of fields click to edit too (owner, 2026-12-19: "I don't want to have to click Edit to edit things, just
+   clicking on them should let me do that"). An image's page and a tag's details open in place with the field of the row clicked in
+   focus (rows marked .ce-t, data-cel names the row); Done, Esc or a click on plain text elsewhere puts them back to reading. */
+function pgEdOpen(){const f=(m,k)=>{const id=m&&Object.keys(m).find(x=>m[x]);return id?{k,id}:null};return f(S.imgEdit,"img")||f(S.tgEdit,"tg")}
+function pgEdClose(){const o=pgEdOpen();if(!o)return false;xceBlur();if(o.k==="img"){S.imgEdit[o.id]=false;if(S.mdPrev)delete S.mdPrev["img:"+o.id]}else S.tgEdit[o.id]=false;paintContent();paintInsp(true);return true}
+function pgEdFocus(sel,label){setTimeout(()=>{const box=document.querySelector(sel);if(!box)return;let row=null;
+  if(label)box.querySelectorAll(".imr,.edf").forEach(r=>{const l=r.querySelector(":scope>.iml,:scope>label");if(!row&&l&&l.textContent.trim()===label)row=r});
+  const f=row&&row.querySelector('textarea:not([hidden]),input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=color]),select');
+  if(f){f.focus({preventScroll:true});if(f.tagName==="TEXTAREA"||f.type==="text"||!f.type){try{const L=f.value.length;f.setSelectionRange(L,L)}catch(_){}}}
+  (row||box).scrollIntoView({block:"nearest"})},60)}
+function pgTap(t,live,inPage){const o=pgEdOpen();
+  if(o){if(t.closest(o.k==="img"?".imgpage .imeta,.pickmenu":".tgdet,.pickmenu"))return true;if(live)pgEdClose();return false}
+  if(!live||!inPage)return false;
+  const r=t.closest(".imread .ce-t[data-cel]");
+  if(r){const iid=r.closest(".imc").dataset.iid,l=r.dataset.cel;xceBlur();(S.imgEdit=S.imgEdit||{})[iid]=true;(S.mdPrev=S.mdPrev||{})["img:"+iid]=false;paintContent();
+    pgEdFocus(`.imgpage[data-iid="${CSS.escape(iid)}"] .imeta`,l);return true}
+  const tr=t.closest(".tgread[data-tgid] .ce-t[data-cel]");
+  if(tr){const tid=tr.closest(".tgread").dataset.tgid,l=tr.dataset.cel;xceBlur();(S.tgEdit=S.tgEdit||{})[tid]=true;const inI=!!tr.closest("#insp");paintContent();paintInsp(true);
+    pgEdFocus((inI?"#insp":"#content")+" .tgdet",l);return true}
+  return false}
+/* A place's details, an organization's or a collection's head, and what is written in a Day note open their editor (a sheet, the
+   edit form, the Day note's boxes) on a click on their plain text. Read on the click, not the press: these open a sheet, and the
+   click would otherwise land on it. */
+document.addEventListener("click",e=>{const t=e.target;if(!t||!t.closest||t.closest(CE_SKIP)||t.closest(CE_FLOAT)||!t.closest("#content,#insp"))return;
+  if(getSelection&&String(getSelection()).length)return;
+  const dn=t.closest("[data-dnd]");if(dn){if(!S.dnEdit)dnAct("dnedit",{dataset:{d:dn.dataset.dnd}});return}
+  if(t.closest(".plexp .xg .xr")){openPlaceEdit(plById(S.arg));return}
+  const ce=t.closest("[data-ced]");if(ce&&!S.ed){startEdit(ce.dataset.ced,S.arg);return}});
 async function pcdEdit(k){const only=PCD_ONLY[k];if(!only)return;if(S.ed){edLeave();await edQ}startEdit(S.view,S.arg,only)}
 /* A tap is read on the press (a mouse) or on a short touch that didn't scroll: leaving a field saves it and can redraw the page
    under the pointer before a click would land, so the click itself can't be relied on */
@@ -7212,6 +7269,8 @@ function ceTap(t){if(!t||!t.closest||t.closest(CE_FLOAT))return;
     if(live&&k&&PCD_ONLY[k]){pcdEdit(k);return}
     if(live)edDone();else{cePend={person:1,ed:S.ed};setTimeout(cePendClose,900)}return}
   if(onP&&!S.ed&&live&&inPage){const pc=t.closest(".pcd[data-pcd],[data-pce]"),k=pc&&(pc.dataset.pce||pc.dataset.pcd);if(k&&PCD_ONLY[k]){pcdEdit(k);return}}
+  /* an image's or a tag's details */
+  if(pgTap(t,live,inPage))return;
   /* an item's details */
   const openId=xceOpenId();if(t.closest(".xsed"))return;
   const tl=inPage&&t.closest(".exp.xread .xtitle-r[data-act=xedit]");
@@ -7235,7 +7294,7 @@ document.addEventListener("pointerdown",e=>{if(e.button)return;S.ceXY={x:e.clien
 document.addEventListener("pointerup",e=>{const d=ceDown;ceDown=null;if(!d||e.pointerType==="mouse"||Math.hypot(e.clientX-d.x,e.clientY-d.y)>10||Date.now()-d.at>700)return;ceTap(d.t)});
 document.addEventListener("click",()=>{if(cePend)setTimeout(cePendClose,0)});
 document.addEventListener("keydown",e=>{if(e.key!=="Escape"||document.querySelector(CE_FLOAT.split(",").map(s=>s+".open").join(",")+",#modal.on"))return;
-  if(xceOpenId()){e.preventDefault();e.stopPropagation();xceClose()}else if(S.ed&&S.ed.only&&document.querySelector("#content .pprof")){e.preventDefault();e.stopPropagation();edDone()}},true);
+  if(xceOpenId()){e.preventDefault();e.stopPropagation();xceClose()}else if(pgEdOpen()&&!document.querySelector(".pickmenu")&&!(e.target.dataset&&e.target.dataset.pick)){e.preventDefault();e.stopPropagation();pgEdClose()}else if(S.ed&&S.ed.only&&document.querySelector("#content .pprof")){e.preventDefault();e.stopPropagation();edDone()}},true);
 /* the Inbox's Review mode is driven by keys (src/visual.ts reviewKey): Enter confirm, X dismiss, E edit, ← → step, Space details */
 document.addEventListener("keydown",e=>{const box=S.view==="review"&&document.querySelector("#content .ibx-rev");if(!box)return;
   if(document.getElementById("modal").classList.contains("on")||document.querySelector(".menu.open,#durm"))return;
