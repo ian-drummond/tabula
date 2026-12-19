@@ -28,8 +28,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 ## 2. Next product work (in order)
 - Note editor (2026-12-17): try it on iPhone Safari (typing, autocorrect, dictation, selection bar under the words); move the
   other long boxes to it (meeting summary, Day note, person notes, About); a formatting bar above the phone keyboard if wanted.
-0. Click to edit, next: the pages that still have an Edit link (a tag's settings, an image's page, a place's details, the Day
-   note, organizations, collections) move to click-into-the-text like items and people; look at it on real iOS Safari.
+0. Click to edit, next: look at it on real iOS Safari (items, people, and since 2026-12-19 images, tags, places, Day note,
+   organizations, collections). Other pickers that could make a new thing from typed words if the owner wants (Merge or link with…).
 0. Note types, next: look at what the daily reading's `retype` suggests on the owner's real notes and tune `src/noteType.ts`;
    a rule for notes that are really documents (a pasted article, a file) if he wants one.
 0. Day log, next: an assistant command to read a day's log ("what did I do on Tuesday?"); look at the log on his real data and

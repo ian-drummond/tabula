@@ -657,6 +657,13 @@ formatted text." So **anything a person can edit is shown first as formatted tex
 - **Person pages** work the same way: a click on a card's text (About, Contact, Home, Work, Key dates, Family) or on the name opens
   that card's fields with Save and Cancel; a click outside or Esc saves and closes. Their notes open the same way; an empty group is
   an Add link under the cards.
+- **Pages with one set of fields** (2026-12-19) click to edit too, with no Edit button: an image's page and a tag's details swap
+  into their fields in place with the clicked row's field in focus (Done, Esc or a click elsewhere reads again); a place's detail
+  rows open the Edit Place sheet; an organization's name or note and a collection's definition, dates or note open the edit form;
+  what is written in a Day note opens its boxes (Save and Cancel kept). An empty value says "Click to…" or is an Add link.
+- **Pickers make what you type** (owner, 2026-12-19: "this should let me create a new event (or anything really)"): once something is
+  typed, a picker that links things ends with "＋ Add new event “…”" (the kind of the open tab), first when nothing matches so Enter
+  makes it. The new thing takes the day, sphere and people of what it is made from and is linked at once.
 - Where: an item's details (side panel for tasks, Details beside a full page; `expHtml` in `app.js`) and person pages click to edit.
   A tag's settings (`tgDetails`), an image's page (`pageImg`), a place's details, the Day note, organizations and collections still use
   an Edit link until they move over. Inbox cards keep their read-only summary with Edit details ▾.
