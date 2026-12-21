@@ -470,9 +470,9 @@ Added with the people, organization and sweep work. Same components, no new cont
   words are always Key and Mentioned; never "About".
 - **Connected** (2026-12-08). Every task, event, note and document page ends with one **Connected** section (it replaced Linked
   here, Notes and items for this event, and Made from this note): quiet group labels **From**, **Made from this …**, **Key**, then
-  the Mentioned ones folded into one line ("› Mentioned 2", fainter rows when open). **+ Add** in its heading opens Add to This …:
-  a new task, note or event (made from this record: same sphere, people and collections, `parent` set, Key) or **Link Something I
-  Have…** (the Merge or Link With… search). Holding a row (or right-clicking it) adds Mark as Mentioned / Make It Key and Unlink
+  the Mentioned ones folded into one line ("› Mentioned 2", fainter rows when open). **+ Add** in its heading opens the one
+  Add sheet (`openAddTo`): link something already in the app, or a new task, note or event made from this record (same sphere,
+  people and collections, `parent` set, Key). Holding a row (or right-clicking it) adds Mark as Mentioned / Make It Key and Unlink
   from This … at the top of its menu; something made from the page can't be unlinked or weakened.
 - **Story** (2026-12-07, was Digest; stored as detail `"digest"`; `src/digest.ts`) is a Detail level of the Timeline layout:
   **Story**, **Highlights** or **Everything** (every row). In Story each month is a **chapter**: the month's name (with a chevron;
@@ -668,7 +668,7 @@ formatted text." So **anything a person can edit is shown first as formatted tex
   that card's fields with Save and Cancel; a click outside or Esc saves and closes. Their notes open the same way; an empty group is
   an Add link under the cards. Organizations with none yet opens on an empty row, ready to type in.
 - **Adding from a person's page** (2026-12-21; owner: "I don't see obvious ways to add info from her person record"). Beside the item
-  count, **+ Add Event, Note or Task…** (not on Me) opens one sheet with one box, using the search everywhere's matching: rows
+  count, **+ Add…** (not on Me) opens one sheet with one box, using the search everywhere's matching: rows
   **Already in the app** put the person on that item as Key (or give them that organization), rows under **New** make a note, event,
   task or organization from the typed words. Empty, it lists recent events. An organization picked there opens its row for
   the relationship and years. A toast shows only when the changed row isn't in view.
@@ -676,6 +676,12 @@ formatted text." So **anything a person can edit is shown first as formatted tex
   into their fields in place with the clicked row's field in focus (Done, Esc or a click elsewhere reads again); a place's detail
   rows open the Edit Place sheet; an organization's name or note and a collection's definition, dates or note open the edit form;
   what is written in a Day note opens its boxes (Save and Cancel kept). An empty value says "Click to…" or is an Add link.
+- **One + Add sheet everywhere** (owner, 2026-12-21: "from anywhere, pretty much anything related can be added"): person,
+  organization, tag, collection, place and item pages, the task side panel and the phone's task sheet all open `openAddTo`, "Add to
+  …": one box, results already in the app, then New rows. It sits beside the count at the top, or in the Connected heading. An item's
+  row must tell it from its look-alikes: kind, day, time, place, people, Part of; then how its details start and which log it came
+  from (never for a sensitive item). Same-day look-alike events add one first row, "3 look like the same event", which opens a
+  tick list and then the usual merge sheet.
 - **Pickers make what you type** (owner, 2026-12-19: "this should let me create a new event (or anything really)"): once something is
   typed, a picker that links things ends with "＋ Add new event “…”" (the kind of the open tab), first when nothing matches so Enter
   makes it. The new thing takes the day, sphere and people of what it is made from and is linked at once.

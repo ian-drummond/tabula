@@ -231,6 +231,9 @@ describe("commands", () => {
       await exec("link_person", { person_id: "p2", org_id: "o1", relationship: "Employee" }, app);
       expect(person("p2").orgs).toMatchObject([{ org: "o1", role: "Dean", rel: "Employee", start: "2020" }]);
       await expect(exec("link_person", { person_id: "p1" }, app)).rejects.toThrow(/item_id or org_id/);
+      await exec("link_person", { item_id: "n1", org_id: "o1" }, app);
+      expect(app.S.items.find((i: any) => i.id === "n1").orgs).toEqual(["o1"]);
+      await expect(exec("link_person", {}, app)).rejects.toThrow();
     });
 
     it("finds people by name, tag or organization, most mentioned first, leaving out the untracked", async () => {

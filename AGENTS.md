@@ -92,6 +92,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   `function` or `const` in `app.js` may reuse a moved name.
 - Clock times in titles (`normTime`, `normRange`, `cleanTitle`, `timeMin`, `fmtMin`, `TPAT`) and spotting the same task or event
   entered twice (`evKey`, `sameEv`, `dupGroups`) live in `src/eventTime.ts` (`window.tabulaTime`, `TM` in `app.js`).
+  `lookAlikes` there is looser: only ever offer its groups to the owner, never merge from it.
+- Any page that lets things be added to a record opens `openAddTo(t, record)`; don't write another add sheet. An item's own
+  organizations are `it.orgs` (ids), read through `itOrgs`. Merging items goes through `src/mergeItems.ts` (`carryOver`,
+  `repoint`): a new field that links an item to something must be added there.
 - An event's time box is a text input with `data-tpick` (and `autocomplete="off"`); `src/timePick.ts` gives it the tap-and-slide
   picker and hands picks over as input and change events in the `normRange` form. A new place that edits an event's time uses
   that attribute, never `type="time"` or its own picker.

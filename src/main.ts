@@ -19,6 +19,7 @@ import * as find from "./find";
 import * as exportView from "./exportView";
 import * as dates from "./dates";
 import * as eventTime from "./eventTime";
+import * as mergeItems from "./mergeItems";
 import * as basics from "./basics";
 import * as roughDates from "./roughDates";
 import * as visual from "./visual";
@@ -144,6 +145,8 @@ import * as liveEditor from "./liveEditor";
 (window as unknown as { tabulaDupes: unknown }).tabulaDupes = personDupes;
 // the Timeline layout: what goes on a person's rail and in what order (src/timeline.ts)
 (window as unknown as { tabulaTimeline: unknown }).tabulaTimeline = timeline;
+// what merging items carries over, so nothing on the folded ones is lost (src/mergeItems.ts)
+(window as unknown as { tabulaMerge: unknown }).tabulaMerge = mergeItems;
 // what each day held, for the Month grid, the Year in days and the photo strips on a timeline (src/dayActivity.ts)
 (window as unknown as { tabulaDays: unknown }).tabulaDays = dayActivity;
 // the day's activity log: what was added, changed, finished in the app each day (src/activity.ts)
