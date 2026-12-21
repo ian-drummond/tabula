@@ -89,9 +89,9 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
     - **A person's page** (owner, 2026-12-07: "edit options around all fields or field areas", photos "weirdly prominent",
       "cards that can be moved around… with grab handle icons", "an option to put their info at the top"): a head (a 64 px photo
       beside the name, how they fit, round Email and Call buttons), then **cards**, one per group of fields:
-      About, Contact, Home, Work, Key dates, Family and relationships, Household, Photos. A click on a field card's text (or the name)
+      About, Contact, Home, Organizations, Key dates, Family and relationships, Household, Photos. A click on a field card's text (or the name)
       opens only its own fields in place, with Cancel and Save (`S.ed.only`); no pencils (2026-12-12, Reading and editing). An empty group is
-      an "Add Contact · Home · Work…" line under the cards, not an empty card. On a desktop a card shows a grab handle on hover
+      an "Add Contact · Home · Organizations…" line under the cards, not an empty card. On a desktop a card shows a grab handle on hover
       at its top; dragging moves it, and the order is kept per device (`VZ.cardOrder`, `bj_pcards`). Above the page: ‹ N of M ›
       (the people list as last shown, `VZ.personNav`) and a two-icon layout switch, kept per device (`bj_play`): **beside** (a
       320 px column of cards, labels above values, with Suggested and the timeline on the right, 1100+ wide) or **on top** (the
@@ -664,9 +664,14 @@ formatted text." So **anything a person can edit is shown first as formatted tex
   stops (owner, 2026-12-07: "auto save on all pages throughout the app"). On a sensitive item, a click on the text around
   the hidden parts (or its hidden title) asks once to show it (Show / Cancel), then opens it for typing; a click on a hidden part
   shows only that part. On a full page the title and body are typed into directly. An untitled new item still opens with every field, under an **Editing · Done** bar.
-- **Person pages** work the same way: a click on a card's text (About, Contact, Home, Work, Key dates, Family) or on the name opens
+- **Person pages** work the same way: a click on a card's text (About, Contact, Home, Organizations, Key dates, Family) or on the name opens
   that card's fields with Save and Cancel; a click outside or Esc saves and closes. Their notes open the same way; an empty group is
-  an Add link under the cards.
+  an Add link under the cards. Organizations with none yet opens on an empty row, ready to type in.
+- **Adding from a person's page** (2026-12-21; owner: "I don't see obvious ways to add info from her person record"). Beside the item
+  count, **+ Add Event, Note or Task…** (not on Me) opens one sheet with one box, using the search everywhere's matching: rows
+  **Already in the app** put the person on that item as Key (or give them that organization), rows under **New** make a note, event,
+  task or organization from the typed words. Empty, it lists recent events. An organization picked there opens its row for
+  the relationship and years. A toast shows only when the changed row isn't in view.
 - **Pages with one set of fields** (2026-12-19) click to edit too, with no Edit button: an image's page and a tag's details swap
   into their fields in place with the clicked row's field in focus (Done, Esc or a click elsewhere reads again); a place's detail
   rows open the Edit Place sheet; an organization's name or note and a collection's definition, dates or note open the edit form;

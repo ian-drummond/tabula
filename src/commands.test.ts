@@ -187,7 +187,7 @@ describe("commands", () => {
     expect(tools().length).toBeLessThanOrEqual(80);
     const kinds = Object.fromEntries(COMMANDS.map((c) => [c.id, c.kind]));
     expect(kinds).toMatchObject({ search_people: "read", get_person: "read", list_organizations: "read", get_organization: "read", list_collections: "read",
-      tag_person_or_org: "change", untag_person_or_org: "change", create_collection: "change", rename_collection: "change",
+      link_person: "change", tag_person_or_org: "change", untag_person_or_org: "change", create_collection: "change", rename_collection: "change",
       add_to_collection: "change", remove_from_collection: "change", archive_collection: "risky" });
   });
 
@@ -219,6 +219,19 @@ describe("commands", () => {
       };
     });
     const data = (r: { data?: unknown }) => r.data as Record<string, any>;
+
+    it("puts a person on an item, and gives a person an organization, for the assistant", async () => {
+      const r = await exec("link_person", { person_id: "p2", item_id: "n1" }, app);
+      expect(r.summary).toContain("Priya Shah");
+      expect(app.itemById("n1")).toMatchObject({ people: ["p1", "p2"], plink: { p2: { k: "about", by: "you" } } });
+      expect((await exec("link_person", { person_id: "p2", item_id: "n1" }, app)).summary).toContain("already on");
+      const person = (id: string) => app.S.people.find((p: { id: string }) => p.id === id);
+      await exec("link_person", { person_id: "p1", org_id: "o1", relationship: "Alumnus", end: "1994" }, app);
+      expect(person("p1").orgs).toMatchObject([{ org: "o1", name: "Gordon College", rel: "Alumnus", end: "1994" }]);
+      await exec("link_person", { person_id: "p2", org_id: "o1", relationship: "Employee" }, app);
+      expect(person("p2").orgs).toMatchObject([{ org: "o1", role: "Dean", rel: "Employee", start: "2020" }]);
+      await expect(exec("link_person", { person_id: "p1" }, app)).rejects.toThrow(/item_id or org_id/);
+    });
 
     it("finds people by name, tag or organization, most mentioned first, leaving out the untracked", async () => {
       expect(data(await exec("search_people", {}, app)).people.map((p: { id: string }) => p.id)).toEqual(["p1", "p2", "p4"]);
