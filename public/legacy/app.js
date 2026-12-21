@@ -2372,7 +2372,7 @@ function pageDaily(){
   /* Log | Plan: in the Sweeps row on a wide screen; a phone hides that row, so it keeps its own line, with the quiet ritual line beside it */
   if(S.range==="day")h+=logM?`<div class="dlbar">${dayLogHead(d)}<span class="sp"></span>${dayModeSeg(d)}</div>`
     :`<div class="dlbar dl-ph">${rIn}<span class="sp"></span>${dayModeSeg(d)}</div>`;
-  h+=(isTd?mailFlagHtml():"")+attStrip(d,props.length)+(S.prioOpen&&S.range==="day"&&!logM?prioPanel(d):"");
+  h+=calOffHtml(true)+(isTd?mailFlagHtml():"")+attStrip(d,props.length)+(S.prioOpen&&S.range==="day"&&!logM?prioPanel(d):"");
   if(logM)return h+dayLogBody(d);
   if(tselOn()){S.tsel.shown=tasks.map(i=>i.id);h+=tselBar("daily")}
   const blank=S.range==="day"&&d===today()&&!S.addIn&&S.dnEdit!==d&&!dayNoteGet(d)&&!(evsAll.length+tasks.length+done.length+notes.length);
@@ -5376,7 +5376,7 @@ function layoutBody(c){
       h+=`</div>`});
     return h;
   }
-  const evHtml=(S.range==="day"&&S.date>=today()?calOffHtml():"")+(evs.length?(S.range==="day"?evs.map(i=>evRow(i,{grid:1,sph:1,nonotes:1})).join(""):days.map(x=>{const q=evs.filter(e=>e.date===x);return q.length?`<div class="sub${nowc(x)}">${esc(longDate(x))}</div>`+q.map(i=>evRow(i,{grid:1,sph:1,nonotes:1})).join(""):""}).join("")):`<p class="mute">${evsAll.length?"No events match these filters.":"No events logged. Add one, or set up the day from your calendars."}</p>`);
+  const evHtml=(evs.length?(S.range==="day"?evs.map(i=>evRow(i,{grid:1,sph:1,nonotes:1})).join(""):days.map(x=>{const q=evs.filter(e=>e.date===x);return q.length?`<div class="sub${nowc(x)}">${esc(longDate(x))}</div>`+q.map(i=>evRow(i,{grid:1,sph:1,nonotes:1})).join(""):""}).join("")):`<p class="mute">${evsAll.length?"No events match these filters.":"No events logged. Add one, or set up the day from your calendars."}</p>`);
   const wideEv=evs.some(e=>S.expanded[e.id]),wideTk=[...tasks,...done].some(e=>S.expanded[e.id]);
   return layoutBlocks({evs,evsAll,tasks,done,notes,days,evHtml,wideEv,wideTk,addBtn,addRow,ctl});
 }
@@ -8617,7 +8617,7 @@ async function pullMailBg(){
   if(Date.now()-last<45*60e3||(S.lastSweep&&Date.now()-S.lastSweep.at<45*60e3))return 0;
   try{localStorage.setItem(MAILBG_K,String(Date.now()))}catch(e){}
   if(!MAILPULL)MAILST=null;
-  let n=0;try{n=await pullMail()}catch(e){return 0}
+  let n=0;try{n=await pullMail()}catch(e){gOffFrom(e);return 0}
   if(n&&S.view!=="review")toastGo(plural(n,"new suggestion")+" from your email.","Inbox",()=>{location.hash="#review"},12000);
   if(n)render();
   return n}
@@ -8852,13 +8852,21 @@ function calOwner(name){const k=normNm(name);if(!k)return null;const hit=S.peopl
 const CALOFF_K="st-caloff";
 function calOffSet(v){S.calOff=v||null;try{v?localStorage.setItem(CALOFF_K,JSON.stringify(v)):localStorage.removeItem(CALOFF_K)}catch(e){}}
 function calOffGet(){if(S.calOff===undefined){try{S.calOff=JSON.parse(localStorage.getItem(CALOFF_K)||"null")}catch(e){S.calOff=null}}return S.calOff}
-const calOffHtml=()=>{const c=S.mcp&&calOffGet();if(!c)return"";
-  return`<p class="cal-off">${ic("refresh")}<span>${c.expired?"Google ended the app's connection":"Google isn't connected"}, so events from your calendars (and mail) can't come in. <button class="lnk" data-act="gconnect">Reconnect Google</button></span></p>`};
+/* ban: Today's banner. Owner, 2026-12-21: "the 'reconnect to google' should be a persistent banner on the today view, not just on a
+   toast". It sits at the top of Today on every range and in Log mode (the old line lived inside the Events block, so a hidden or
+   minimized block, or Log mode, showed nothing), has no close, and goes only when Google works again. */
+const calOffHtml=ban=>{const c=S.mcp&&calOffGet();if(!c)return"";
+  const why=`${c.expired?"Google ended the app's connection":"Google isn't connected"}, so events from your calendars (and mail) can't come in.`;
+  if(ban)return`<div class="cal-off gban" role="status">${ic("refresh")}<span class="gb-m"><b>Reconnect Google</b><span>${c.expired?"Google ended the connection":"Google isn't connected"}. Calendar events and mail aren't coming in.</span></span><button class="pri" data-act="gconnect">Reconnect</button></div>`;
+  return`<p class="cal-off">${ic("refresh")}<span>${why} <button class="lnk" data-act="gconnect">Reconnect Google</button></span></p>`};
 /* on opening: ask Google whether the connection still works (status with check), not only whether one was ever made */
 async function checkCalConn(){const G=window.tabulaGoogle;if(!G||!S.mcp)return;let st;try{st=await G.status(true)}catch(e){return}
   if(st.connected){if(calOffGet())calOffSet(null)}else calOffSet({at:Date.now(),expired:!!st.expired||!!(calOffGet()||{}).expired});
   if(S.gs!==undefined)S.gs=st;render()}
 const calOffErr=e=>{const c=e&&(e.code||e.message);return c==="google_expired"?{expired:true}:c==="server_not_connected"||c==="Google Calendar not connected"?{expired:false}:null};
+/* a mail read that finds Google ended raises the same banner (the background mail read is often the first to find out) */
+function gOffFrom(e){const off=calOffErr(e);if(!off||!S.mcp)return false;const was=calOffGet();
+  calOffSet({at:Date.now(),expired:off.expired||!!(was||{}).expired});if(!was)render();return true}
 /* ---------- set up a day ---------- */
 /* a step that never answers (a stalled connector call) must not leave the app "busy" for good: give up after ms */
 const timeLimit=(p,ms,what)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(what+" took too long")),ms))]);
@@ -8906,7 +8914,7 @@ async function setupDayRun(d,quiet){
   })(),90000,"Calendars")}catch(e){const off=calOffErr(e);
     if(off){calOffSet({at:Date.now(),expired:off.expired||!!(calOffGet()||{}).expired});note.push("Calendars skipped: Google needs reconnecting (Data & export › Connect Google)")}
     else note.push("Calendars skipped ("+(e.code||e.message)+")")}
-  if(d===today()&&S.mcp){try{added+=await timeLimit(pullMail(),90000,"Mail")}catch(e){if(e&&e.code!=="server_not_connected")note.push("Mail skipped ("+(e.code||e.message)+")")}}
+  if(d===today()&&S.mcp){try{added+=await timeLimit(pullMail(),90000,"Mail")}catch(e){gOffFrom(e);if(e&&e.code!=="server_not_connected")note.push("Mail skipped ("+(e.code||e.message)+")")}}
   {const od=V().filter(i=>isOpen(i)&&tday(i)<d).length;if(od&&d===today())note.push(od+" overdue task"+(od>1?"s are":" is")+" already on today's list; use ↪ to move them");}
   try{added+=await proposeMerges(d)}catch(e){note.push("Duplicates skipped ("+(e.code||e.message)+")")}
   const md=d.slice(5);V().filter(i=>i.date&&i.date.slice(5)===md&&i.date<d&&i.kind!=="task").slice(0,3).forEach(i=>note.push("On this day "+i.date+": "+i.text.slice(0,50)));
