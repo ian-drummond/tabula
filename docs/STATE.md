@@ -2,6 +2,11 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-21.
 
 ## Where we are
+- **Fixed 2026-12-21, newest (owner, Events page in Safari: "doesn't let me type more than one letter"):** the search box on Events,
+  People, Places, Tags, Collections and Captures lost focus after each letter or pause. The page redraws as you type and puts focus
+  back, but the list header was then built a moment later by a MutationObserver, which moved the box and so dropped its focus.
+  `paintContent` now builds the header itself (`window.ctlFix`) before anything is focused. The caret also stays put when typing
+  mid-word on Events. Checked in Chromium in demo mode at 1300×850 and on an emulated iPhone 13; not checked in Safari.
 - **Built 2026-12-21, newest (owner, adding a reunion to Becca: "am seeing four equivalent looking things… from anywhere, pretty much
   anything related can be added"):** one Add sheet, `openAddTo(t, record)`, replaces the person, place and Connected ones and is now
   on organization, collection and tag pages, and in the task side panel and phone task sheet. It links items, people, organizations,
