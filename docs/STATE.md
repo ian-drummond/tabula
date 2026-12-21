@@ -2,6 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-21.
 
 ## Where we are
+- **Built 2026-12-21, newest (owner, on Becca's page: "not clear where I add orgs to them… I'd like to be able to directly add things
+  on her record, e.g., an event we both attended or something that occurs to me"):** a person's page has **+ Add Event, Note or
+  Task…** beside the item count (`openPersonAdd`): one box that finds something already in the app and links it as Key, or makes a new
+  note, event, task or organization from the words. The Work card and its Add link are now called **Organizations** and open on an
+  empty row; in the narrow side column the organization's name gets its own line. The assistant can do the same (`link_person`; the
+  assistant is now at its limit of 80 commands, so the next new one must replace or join another). Checked in demo mode at 1300×850
+  and on an emulated iPhone 13; not checked in Safari.
 - **Fixed 2026-12-21, newest (owner: "why is my meeting with Rebecca Oser not on my calendar for today?"):** the meeting was on his
   own (primary) Google calendar, which the calendar pull had skipped by name since v0.1; only Veracross, Drummond Family and Apple
   Personal ever came in. `setupDayRun` now reads it under the name "My Calendar" (`MYCAL`, from the `primary` flag the google

@@ -5718,7 +5718,7 @@ function personHead(x){
     about:["About",["Name","About"],(x.isSelf?"":F("How I know them",x.context)+F("Work or personal",WP.wpWhy(wpOf(x)))+F("Relationship",relList(x).join(", "))+F("Family",{immediate:"Immediate family",extended:"Extended family"}[tier]||""))+F(x.died?"Lived":"Born",lifeOf(x).replace(/^Born /,""))+F("Biography",bio,1,"pbio")+F("Also appears as",(x.akas||[]).join(", "))+`<span class="mute">Tags</span><span>${personTagsRow(x)}</span>`],
     contact:["Contact",["Contact"],F("Email",x.email?`<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>`:"",1)+F("Phone",x.phone)+F("Links",links,1)],
     home:["Home",["Home"],F("Lives in",personHome(x),1)+F("Address",hhOfP(x.id)?"":x.address)],
-    work:["Work",["Organizations"],F("Organizations",orgHist(x),1)],
+    work:["Organizations",["Organizations"],F("Work, school, groups",orgHist(x),1)],
     dates:["Key dates",["Key Dates"],F("Dates",kd,1)]};
   const ed=edOn()&&S.ed.only?S.ed.only:null,edCard=k=>ed&&ed.join()===(G[k]||[])[1].join();
   const tools=(k,t)=>`<span class="pcd-g" data-pcd-grip="${k}" title="Drag to move ${esc(t)}" aria-label="Move ${esc(t)}" role="button" tabindex="-1">${ic("grip")}</span>`;
@@ -5734,7 +5734,7 @@ function personHead(x){
   cards.photos=personPhotos(x);
   let saved=null;try{saved=JSON.parse(localStorage.getItem(VZ.PCARDS_KEY)||"null")}catch(_){}
   const order=VZ.cardOrder(saved,["about","contact","home","work","dates","family","household","photos"]).filter(k=>cards[k]);
-  const body=order.map(k=>`<section class="pcd" data-pcd="${k}">${tools(k,({about:"About",contact:"Contact",home:"Home",work:"Work",dates:"Key dates",family:"Family",household:"Household",photos:"Photos"})[k])}${cards[k]}</section>`).join("");
+  const body=order.map(k=>`<section class="pcd" data-pcd="${k}">${tools(k,({about:"About",contact:"Contact",home:"Home",work:"Organizations",dates:"Key dates",family:"Family",household:"Household",photos:"Photos"})[k])}${cards[k]}</section>`).join("");
   if(!x.note&&!(ed&&ed.join()==="Notes"))empty.push(["notes","Notes"]);
   const noteEd=ed&&ed.join()==="Notes"?`<section class="pcd" data-pce="notes">${edPanel("Notes")}</section>`:"";
   const adds=empty.length&&!ed?`<div class="pcd-add"><span class="mute dsm">Add</span>${empty.map(([k,t])=>`<button type="button" class="lnk" data-act="edsec" data-s="${k}">${esc(t)}</button>`).join("")}</div>`:"";
@@ -5769,7 +5769,7 @@ function pageEntity(kind){
   if(!x)return`<p>Not found. <a href="#${kind==="person"?"people":kind==="event"?"events":"colls"}">Back</a></p>`;
   const f=kind==="person"?"people":kind==="event"?"events":"colls";const items=V().filter(i=>(i[f]||[]).includes(x.id));
   if(edFull())return edForm(x)+`<div class="row edrel"><span class="mute">${items.length} items</span></div>`+itemsView(items,kind+x.id,"month");
-  let h=kind==="person"?personHead(x)+`<div class="row"><span class="mute">${items.length} items</span></div>`:`<div class="row">${x.definition||x.start||x.note?"":`<button class="lnk" data-act="editent">Add a Definition or Note…</button>`}${kind==="coll"&&x.dynamic?`<button class="pri" data-act="sweep">✨ Refresh with AI</button>`:""}<span class="mute">${items.length} items</span><span class="sp"></span></div>`;
+  let h=kind==="person"?personHead(x)+`<div class="row"><span class="mute">${items.length} item${items.length===1?"":"s"}</span>${x.isSelf?"":`<button type="button" class="lnk" data-act="peradd" data-id="${esc(x.id)}">+ Add Event, Note or Task…</button>`}</div>`:`<div class="row">${x.definition||x.start||x.note?"":`<button class="lnk" data-act="editent">Add a Definition or Note…</button>`}${kind==="coll"&&x.dynamic?`<button class="pri" data-act="sweep">✨ Refresh with AI</button>`:""}<span class="mute">${items.length} items</span><span class="sp"></span></div>`;
   /* no Edit button (owner, 2026-12-19): a click on the definition, dates or note opens the edit form */
   const ced=kind==="coll"?` data-ced="coll"`:"";
   if(x.definition)h+=`<p class="mute${ced?" ce-t":""}"${ced}>Definition: ${esc(x.definition)}${x.lastRun?" · last refreshed "+new Date(x.lastRun).toLocaleDateString():""}</p>`;
@@ -6914,6 +6914,40 @@ function connSection(x,cn){const id=esc(x.id),k=x.kind||"task",open=!!(S.connMen
      +(cn.men.length?`<button class="lnk conn-fold" data-act="connmen" data-id="${id}" aria-expanded="${open}">${ic(open?"chevd":"chev")}Mentioned <span class="c">${cn.men.length}</span></button>${open?`<div class="conn-men">${rows(cn.men)}</div>`:""}`:"")}
   finally{S._unlinkFor=null}
   return`<section class="doc-linked doc-conn"><h2>Connected <span class="c">${cn.n}</span><button class="lnk" data-act="connadd" data-id="${id}">+ Add</button></h2>${body}</section>`}
+/* + Add on a person's page (owner, 2026-12-21: "I'd like to be able to directly add things on her record, e.g., an event we both
+   attended or something that occurs to me"). One box: it finds what is already in the app (the search everywhere's matching) to put
+   the person on, an organization to give them, or makes a new note, event, task or organization from the typed words. */
+function openPersonAdd(p){if(!p)return;const nm=dispFirst(p)||dispName(p),onOrgs=new Set(orgsOf(p).map(o=>o.org).filter(Boolean)),KINDS=["event","note","task","document","org"];
+  const ents=findEntries().filter(e=>KINDS.includes(e.type)&&(e.type==="org"?!onOrgs.has(e.id):!((itemById(e.id)||{}).people||[]).includes(p.id))),ix=FD.buildIndex(ents);
+  const recent=ents.filter(e=>e.type==="event"&&e.date&&e.date<=today()).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,8);
+  openModal(`<h3>Add to ${esc(dispName(p))}</h3><p class="mute">Find an event, note, task or organization you already have, or type something new.</p><div class="plqw">${ic("search")}<input id="pn_q" class="plq" type="search" aria-label="Find or type something new" placeholder="Reunion, a thought, a school…" autocomplete="off" enterkeyhint="done"></div><div id="pn_l" class="plpick" aria-live="polite"></div><div class="row"><button id="pn_c">Cancel</button></div>`);
+  const row=e=>`<button type="button" class="mlr plres" data-pe="${esc(e.id)}" data-t="${e.type}">${findTile(e)}<span class="plrt"><span class="ttl">${esc(e.title)}</span><span class="mute dsm">${esc(e.meta||"")}</span></span></button>`;
+  const mk=(k,v)=>`<button type="button" class="mlr plres" data-pnew="${k}">${ic("plus")}<span class="plrt"><span class="ttl"><span class="mute">Add new ${k==="org"?"organization":k}</span> “${esc(v)}”</span></span></button>`;
+  const sec=(t,h)=>h?`<div class="plsec">${t}</div><div class="mpk">${h}</div>`:"";
+  const paint=()=>{const v=g("pn_q").value.trim(),L=v?FD.search(ix,v,{today:today(),limit:12}).map(r=>r.e):recent;
+    g("pn_l").innerHTML=sec(v?"Already in the app":"Recent events",L.map(row).join(""))+(v?sec("New",["note","event","task","org"].map(k=>mk(k,v)).join("")):"")};
+  paint();g("pn_c").onclick=closeModal;g("pn_q").oninput=paint;
+  g("pn_q").onkeydown=e=>{if(e.key!=="Enter"||e.isComposing)return;e.preventDefault();const b=g("pn_q").value.trim()&&g("pn_l").querySelector(".plres");if(b)b.click()};
+  g("pn_l").onclick=async e=>{const b=e.target.closest(".plres");if(!b)return;const v=g("pn_q").value.trim();closeModal();
+    if(b.dataset.pnew==="org"){await personAddOrg(p,v);return}
+    if(b.dataset.pnew){await personAddNew(p,b.dataset.pnew,v);return}
+    if(b.dataset.t==="org"){const o=S.orgs.find(z=>z.id===b.dataset.pe);if(o)await personAddOrg(p,o.name);return}
+    await personLink(p,itemById(b.dataset.pe))};
+  setTimeout(()=>{const q=g("pn_q");if(q)q.focus()},60)}
+/* the row is on screen: then the page itself says it worked, and no toast is needed */
+function rowInView(id){return[...document.querySelectorAll(`#content .it[data-id="${CSS.escape(id)}"]`)].some(r=>{const b=r.getBoundingClientRect();return b.height>0&&b.top>=0&&b.bottom<=innerHeight})}
+/* put a person on something they have; the owner chose it from their page, so the link is Key even on a big event */
+async function personLink(p,it){if(!p||!it||(it.people||[]).includes(p.id))return;const was=(it.people||[]).slice(),pl=it.plink?{...it.plink}:null;
+  it.people=[...was,p.id];it.plink={...(it.plink||{}),[p.id]:{k:"about",by:"you",at:Date.now()}};await saveItem(it);paintContent();
+  if(!rowInView(it.id))toastUndo(dispName(p)+" is now on “"+safeTitle(it).slice(0,40)+"”.",async()=>{it.people=was;if(pl)it.plink=pl;else delete it.plink;await saveItem(it);render()})}
+async function personAddNew(p,k,v){if(!v)return;const sp=smartParse(v,k),st=TT.splitTitle(sp.text||v,"");
+  const n={id:uid("i"),kind:k,text:st.text,date:sp.when.date||today(),sphere:sp.sphere||DEFAULT_SPHERE,people:[...new Set([p.id,...sp.people])],events:[],related:[],colls:sp.colls||[],places:sp.places||[],plink:{[p.id]:{k:"about",by:"you",at:Date.now()}},created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Added from a person"}};
+  if(st.detail)n.detail=st.detail;if(k==="task"){n.status="open";if(sp.when.date)n.due=sp.when.date}if(k==="event"&&sp.when.time)n.time=sp.when.time;
+  await saveItem(n);paintContent();if(!rowInView(n.id))toastGo("Added “"+safeTitle(n).slice(0,40)+"”.","Open",()=>openItem(n.id))}
+/* the organization goes on their record, then its row opens so the relationship (Student, Alumnus…) and years can be added */
+async function personAddOrg(p,name){const oid=await ensureOrg(name);if(!oid)return;if(!orgsOf(p).some(e=>e.org===oid)){const o={...p,orgs:[...orgsOf(p),{id:uid("po"),org:oid,name:S.orgs.find(z=>z.id===oid).name,rel:"",role:"",start:"",end:"",notes:""}]};syncCurrentOrg(o);upsertLocal("people",o);await save("people",o)}
+  if(S.view!=="person"||S.arg!==p.id){render();return}
+  await pcdEdit("work");const i=S.ed?(S.ed.d.orgs||[]).findIndex(e=>e.org===oid):-1,f=document.querySelector(`#edform .edorg[data-i="${i}"] [data-of=rel]`);if(f)f.focus()}
 /* + Add on a page's Connected section: a new task, note or event made from it, or something you have */
 function openConnAdd(x){const kw=kindWord(x.kind||"task").toLowerCase();
   openModal(`<h3 style="margin-top:0">Add to This ${esc(kindWordOf(x))}</h3><p class="mute">A new one is made from this ${esc(kw)} and shows here as Key. To connect something you already have, pick Link Something I Have.</p>
@@ -7526,6 +7560,7 @@ document.addEventListener("click",async e=>{
     case"carch":{const c=S.colls.find(x=>x.id===el.dataset.id);if(c&&await ask("Archive “"+c.name+"”? The items in it stay. "+ARCH_MSG,"Archive"))await archiveColls([c]);break}
     case"tbulkday":e.stopPropagation();openBulkDay(null,el);break;
     case"mlink":{const x=itemById(el.dataset.id);if(x)openMergePick(x);break}
+    case"peradd":openPersonAdd(S.people.find(p=>p.id===el.dataset.id));break;
     case"connadd":{const x=itemById(el.dataset.id);if(x)openConnAdd(x);break}
     case"connmen":{S.connMen=S.connMen||{};S.connMen[el.dataset.id]=!S.connMen[el.dataset.id];paintContent();break}
     case"connroll":{S.connRoll=S.connRoll||{};S.connRoll[el.dataset.id]=!S.connRoll[el.dataset.id];paintContent();break}
@@ -7984,6 +8019,8 @@ function startEdit(kind,id,only){const c=kind==="person"?"people":kind==="org"?"
       ties:tiesOfP(x.id).map(t=>({id:t.id,other:tnm(TI.other(t,x.id)),role:TI.roleKey(t,x.id),label:t.label||"",start:t.start||"",end:t.end||"",endWhy:t.endWhy||"",sp:odPrec(t.start),ep:odPrec(t.end)})),
       email:x.email||"",phone:x.phone||"",links:(x.links||[]).join(", "),orgs:orgsOf(x).map(e=>({...e,sp:odPrec(e.start),ep:odPrec(e.end)})),note:x.note||""}
     :{name:x.name||"",dynamic:!!x.dynamic,definition:x.definition||"",note:x.note||""};
+  /* Organizations with none yet opens on an empty row, ready to type in; a row left without a name is never saved */
+  if(kind==="person"&&only&&only[0]==="Organizations"&&!d.orgs.length)d.orgs.push({id:uid("po"),name:"",rel:"",role:"",start:"",end:"",notes:"",sp:"year",ep:"year"});
   S.ed={kind,id,d,open:{},only:only||null,orig:JSON.parse(JSON.stringify(x)),rel:kind==="person"?relSnap():null};paintContent();edSync();if(S.ed)S.ed.base=JSON.stringify(S.ed.d);const f=document.querySelector("#edform input");if(f)f.focus()}
 /* Leaving the page while editing keeps the draft (S.edKept, by kind:id) instead of dropping it; opening that page again
    reopens edit mode with it. A draft with no changes is simply closed. Closing or reloading the tab warns while any changed
@@ -11421,7 +11458,7 @@ document.addEventListener("click",e=>{
 /* the app's functions, for the assistant's commands (src/commands.ts) */
 window.tabulaBridge={S,V:()=>V(),isSrc:i=>isSrc(i),noteEventOf:i=>ntEvOf(i),moveIntoEvents:L=>moveIntoEvents(L),setLinkKind:(it,id,k)=>setLinkKind(it,id,k),linkKindOf:(it,id)=>{const o=(it.people||[]).includes(id)?null:itemById(id);return o?iLinkKind(it,o):pLinkKind(it,id)},isLinked:(a,b)=>AB.linked(a,b),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),skipOf:p=>skipOf(p),setPropKeep:(p,a)=>setPropKeep(p,a),glossPut:e=>glossPut(e),glossDel:id=>glossDel(id),plSave:p=>plSave(p),plStats:p=>{const s=plStats(p);return{items:s.items,visits:s.n,last:s.last,next:s.next?s.next.date:""}},
   recSugs:(type,rec)=>recSugs(rec,type),recSugDo:(key,v,txt)=>recSugAnswer(key,v,txt),
-  saveItem,save,del,upsertLocal,render,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,mailReview:(f,t)=>mailReview(f,t,{batch:uid("mb")}),uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,imgInh,imgLinks,
+  saveItem,save,del,upsertLocal,render,syncCurrentOrg,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,mailReview:(f,t)=>mailReview(f,t,{batch:uid("mb")}),uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,imgInh,imgLinks,
   get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,lensOpen,lensFields,
   pinMany,pinOf,findMore,summarizeMeeting,attachTranscript,listNames:()=>Object.fromEntries(Object.entries(LISTS).map(([k,v])=>[k,v.title])),
   openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};

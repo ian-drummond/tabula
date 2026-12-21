@@ -813,6 +813,37 @@ export const COMMANDS: Command[] = [
     async run(a, app) { const x = needItem(app, a.a), y = needItem(app, a.b); await app.linkItems(x, y); return { summary: "Linked " + label(x) + " and " + label(y) }; },
   },
   {
+    /* one command for both, since the assistant's function takes at most 80 */
+    id: "link_person", title: "Put a person on an item or in an organization", kind: "change",
+    description: "Give item_id to link a person to an event, task, note or document the owner already has (they attended it, or it is about them), as Key. Or give org_id (from list_organizations) to say they work at, studied at or belong to an organization: relationship is how (Student, Alumnus, Employee, Member…), and end stays out while it is current. An organization they already have is updated.",
+    input: { type: "object", properties: { person_id: str("The person's id."), item_id: str("The item's id."), org_id: str("The organization's id, instead of item_id."), relationship: str("With org_id: Student, Alumnus, Employee, Member…"), role: str("With org_id: job title."), start: str("With org_id, when it began: YYYY, YYYY-MM or YYYY-MM-DD."), end: str("With org_id, when it ended.") }, required: ["person_id"] },
+    touches: (a) => (a.item_id ? [["items", a.item_id]] : [["people", a.person_id]]),
+    async run(a, app) {
+      const p = needPerson(app, a.person_id);
+      if (!!a.item_id === !!a.org_id) throw new Error("Give either item_id or org_id");
+      if (a.item_id) {
+        const it = needItem(app, a.item_id);
+        if ((it.people || []).includes(p.id)) return { summary: p.name + " is already on " + label(it) };
+        it.people = [...(it.people || []), p.id];
+        it.plink = { ...(it.plink || {}), [p.id]: { k: "about", by: "you", at: Date.now() } };
+        await app.saveItem(it);
+        return { summary: "Put " + p.name + " on " + label(it) };
+      }
+      const o = needOrg(app, a.org_id);
+      const list = clone(Array.isArray(p.orgs) ? p.orgs : p.company ? [{ id: app.uid("po"), org: p.org || null, name: p.company, role: p.role || "" }] : []);
+      let e = list.find((x: any) => x.org === o.id);
+      if (!e) { e = { id: app.uid("po"), org: o.id, name: o.name, rel: "", role: "", start: "", end: "", notes: "" }; list.push(e); }
+      if (a.relationship) e.rel = String(a.relationship);
+      if (a.role) e.role = String(a.role);
+      if (a.start) e.start = parseOD(a.start);
+      if (a.end) e.end = parseOD(a.end);
+      p.orgs = list;
+      app.syncCurrentOrg?.(p);
+      await saveRec(app, "people", p);
+      return { summary: "Added " + o.name + " to " + p.name + (e.rel ? " (" + e.rel + ")" : "") };
+    },
+  },
+  {
     id: "set_link_strength", title: "Make a link Key or Mentioned", kind: "change",
     description: "Say how an item is linked to a person or to another linked item: key (a main subject: it is about them or it, or exists because of it) or mentioned (named in passing). Mentioned links are folded away on pages, left out of Highlights and Story. Something made from the other (From) is always key.",
     input: { type: "object", properties: { id: str("Item id (task, note, event or document)."), other: str("The person id, or the id of an item linked to it."), strength: str("key or mentioned.", { enum: ["key", "mentioned"] }) }, required: ["id", "other", "strength"] },
