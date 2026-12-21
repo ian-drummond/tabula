@@ -247,7 +247,10 @@ Deno.serve(async (req) => {
           singleEvents: "true", orderBy: "startTime", maxResults: String(Math.min(+p.pageSize || 50, 100)), timeZone: tz,
         });
         const j = await gget(tok, `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(String(p.calendarId))}/events?${q}`);
-        return json({ events: (j.items || []).map((e: any) => ({ summary: e.summary, status: e.status, start: e.start, end: e.end, htmlLink: e.htmlLink, location: e.location || "", organizer: e.organizer ? { name: e.organizer.displayName || "", email: e.organizer.email || "", self: !!e.organizer.self } : undefined, attendees:(e.attendees || []).map((a: any) => ({ name: a.displayName || "", email: a.email || "" })) })) });
+        // self and responseStatus let the app tell an invitation he accepted or declined (src/calSkip.ts selfReply); working-location
+        // markers ("Home", "Office") on his own calendar are not events
+        const items = (j.items || []).filter((e: any) => e.eventType !== "workingLocation");
+        return json({ events: items.map((e: any) => ({ summary: e.summary, status: e.status, start: e.start, end: e.end, htmlLink: e.htmlLink, location: e.location || "", eventType: e.eventType || "default", organizer: e.organizer ? { name: e.organizer.displayName || "", email: e.organizer.email || "", self: !!e.organizer.self } : undefined, attendees:(e.attendees || []).map((a: any) => ({ name: a.displayName || "", email: a.email || "", ...(a.self ? { self: true } : {}), responseStatus: a.responseStatus || "needsAction" })) })) });
       }
       return json({ error: "unknown calendar op" }, 400);
     }

@@ -178,7 +178,7 @@ function subscribe(){
       if(c==="people")S.people.filter(x=>x._fix).forEach(x=>{delete x._fix;save("people",x)});
       if(c==="tags"||c==="colls")rehydrateItems();
       got.add(c);
-      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadGloss()).then(()=>googleReturn()).then(()=>{render();launchCapture();fixSpheresOnce();fixCalKindsOnce().catch(()=>{});checkCalConn();bgEnrich();bgMine();bgFit();pullForwarded();setTimeout(()=>pullMailBg(),6000);setTimeout(()=>placePhotos(),1500);setTimeout(()=>voiceResume(),2500)}).catch(()=>{})}
+      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadGloss()).then(()=>googleReturn()).then(()=>{render();launchCapture();fixSpheresOnce();fixCalKindsOnce().catch(()=>{});checkCalConn();bgEnrich();bgMine();bgFit();pullForwarded();setTimeout(()=>pullMailBg(),6000);setTimeout(()=>myCalCatchUpOnce().catch(()=>{}),15000);setTimeout(()=>placePhotos(),1500);setTimeout(()=>voiceResume(),2500)}).catch(()=>{})}
       bgRender();
     },err=>{S.loadErr="Database error: "+(err.code||err.message);render()});
   });
@@ -2135,6 +2135,14 @@ async function fixCalKindsOnce(){if(!S.ready||S.maint.calKindFixV>=1)return;cons
     if(!it.subAuto&&!((it.created||0)<old))continue;if(String(it.transcript||"").trim())continue;
     const k=KN.guessEventKind(it,{meetingCal:cals.has(c)});if(k!=="meeting")continue;KN.setEventKind(it,k,"rule");upsertLocal("items",it);await save("items",it);n++}
   S.maint.calKindFixV=1;await saveMaint();if(n){S._m=null;render()}}
+/* his own Google calendar was never read until 2026-12-21: once, read it for the last two weeks and today so what he missed
+   (meetings he accepted, tickets Gmail put there) waits in the Inbox. Kept until a run reaches Google for every day. */
+async function myCalCatchUpOnce(){if(!S.ready||!S.mcp||S.maint.myCalBackV>=1||S.busy)return;
+  S.busy="Reading your own calendar…";render();let n=0,ok=true;
+  try{for(let k=-14;k<=0;k++){const r=await setupDayRun(addDays(today(),k),1,{only:c=>!!c.primary});if(r<0){ok=false;break}n+=r}}
+  finally{S.busy="";render()}
+  if(!ok)return;S.maint.myCalBackV=1;await saveMaint();
+  if(n)toast(n+" event"+(n>1?"s":"")+" from your own Google calendar "+(n>1?"are":"is")+" waiting in the Inbox.",7000)}
 /* a kind's emoji before a title in the monthly log's small cells (they have no tile); nothing for a plain event */
 const evEmo=e=>{const s=subKindOf(e),d=s&&KN.kindDef("event",s);return d?d.emoji+" ":""};
 function evTtl(it,c,dl,o){
@@ -8877,7 +8885,9 @@ async function setupDay(d,quiet){
   if(S.busy)return 0;const dw=d===today()?"today":d===addDays(today(),1)?"tomorrow":d===addDays(today(),-1)?"yesterday":shortDate(d);
   S.busy=(V().some(i=>i.date===d)?"Checking ":"Setting up ")+dw+"…";render();
   try{return await setupDayRun(d,quiet)}finally{S.busy="";render()}}
-async function setupDayRun(d,quiet){
+/* opts.only: read only the calendars it passes, and skip mail and duplicates (the one-time catch-up of his own calendar) */
+const MYCAL="My Calendar";
+async function setupDayRun(d,quiet,opts={}){
   let added=0;const existingTitles=V().filter(i=>i.date===d).map(i=>i.text);
   const rejected=S.props.filter(p=>p.status==='rejected'&&p.date===d&&p.item).map(p=>p.item.text);
   const pend=S.props.filter(p=>(p.status==="pending"||p.status==="snoozed")&&p.date===d&&p.item).map(p=>p.item.text);
@@ -8893,8 +8903,12 @@ async function setupDayRun(d,quiet){
     if(!srv)throw new Error("Google Calendar not connected");
     const cals=(await S.mcp.callTool(srv.server,"list_calendars",{})).payload;
     const list=(cals&&cals.calendars)||[];if(calOffGet())calOffSet(null);
-    for(const c of list){
-      if(/holiday/i.test(c.summary)||/^iansdrummond@gmail\.com$/i.test(c.summary))continue;
+    for(const c0 of list){
+      /* his own (primary) Google calendar was skipped since v0.1, so invitations he accepted there never came in (owner,
+         2026-12-21: "why is my meeting with Rebecca Oser not on my calendar for today?"). It is read now, under a plain name
+         instead of the email address Google gives it as a title. */
+      if(/holiday/i.test(c0.summary)||(opts.only&&!opts.only(c0)))continue;
+      const c=c0.primary?{...c0,summary:MYCAL}:c0;
       let ev;try{ev=(await S.mcp.callTool(srv.server,"list_events",{calendarId:c.id,startTime:d+"T00:00:00",endTime:d+"T23:59:59",pageSize:50,timeZone:"America/New_York"})).payload}catch(e){continue}
       for(const e of(ev&&ev.events)||[]){
         const title=(e.summary||"").trim();if(!title||e.status==="cancelled")continue;
@@ -8914,6 +8928,7 @@ async function setupDayRun(d,quiet){
   })(),90000,"Calendars")}catch(e){const off=calOffErr(e);
     if(off){calOffSet({at:Date.now(),expired:off.expired||!!(calOffGet()||{}).expired});note.push("Calendars skipped: Google needs reconnecting (Data & export › Connect Google)")}
     else note.push("Calendars skipped ("+(e.code||e.message)+")")}
+  if(opts.only)return note.some(x=>/skipped/.test(x))?-1:added;
   if(d===today()&&S.mcp){try{added+=await timeLimit(pullMail(),90000,"Mail")}catch(e){gOffFrom(e);if(e&&e.code!=="server_not_connected")note.push("Mail skipped ("+(e.code||e.message)+")")}}
   {const od=V().filter(i=>isOpen(i)&&tday(i)<d).length;if(od&&d===today())note.push(od+" overdue task"+(od>1?"s are":" is")+" already on today's list; use ↪ to move them");}
   try{added+=await proposeMerges(d)}catch(e){note.push("Duplicates skipped ("+(e.code||e.message)+")")}

@@ -2,7 +2,15 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-21.
 
 ## Where we are
-- **Built 2026-12-21, newest (owner: "the 'reconnect to google' should be a persistent banner on the today view, not just on a toast"):**
+- **Fixed 2026-12-21, newest (owner: "why is my meeting with Rebecca Oser not on my calendar for today?"):** the meeting was on his
+  own (primary) Google calendar, which the calendar pull had skipped by name since v0.1; only Veracross, Drummond Family and Apple
+  Personal ever came in. `setupDayRun` now reads it under the name "My Calendar" (`MYCAL`, from the `primary` flag the google
+  function already sent), and `myCalCatchUpOnce` (maint `myCalBackV`) reads it once for the last 14 days and today into the Inbox,
+  kept until every day reaches Google. The google function now passes each attendee's `self` and `responseStatus` (so
+  `calSkip.selfReply` finally works: "You declined it", or an accepted invitation is never marked "won't add") and the event type,
+  and drops working-location markers. Checked with vitest and in demo mode (a primary-calendar invitation arrives as "My
+  Calendar"); not yet seen on his real calendar.
+- **Built 2026-12-21 (owner: "the 'reconnect to google' should be a persistent banner on the today view, not just on a toast"):**
   the Reconnect Google line lived inside the Events block (day range, today or later), so a hidden or minimized Events block, Log
   mode or another range showed nothing but the sweep toast. It is now a light orange strip at the top of Today on every range
   (bold "Reconnect Google", one grey line, filled Reconnect button, no close). Background and sweep mail reads that hit an ended

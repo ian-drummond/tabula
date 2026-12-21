@@ -385,7 +385,7 @@ export function installDemo() {
     async callTool(server: string, tool: string, input: Data) {
       /* a stand-in Google Calendar for Set Up the Day (src/calMatch.ts): today's choir rehearsal under another title, the Case Sweeper
          proposal's own event under another title, and one event that is really new; only the last should reach the Inbox */
-      if (server === "Google Calendar" && tool === "list_calendars") return { payload: { calendars: [{ id: "fam", summary: "Family" }, { id: "sam", summary: "Sam" }, { id: "club", summary: "Soccer club" }] } };
+      if (server === "Google Calendar" && tool === "list_calendars") return { payload: { calendars: [{ id: "fam", summary: "Family" }, { id: "sam", summary: "Sam" }, { id: "club", summary: "Soccer club" }, { id: "me@example.com", summary: "me@example.com", primary: true }] } };
       if (server === "Google Calendar" && tool === "list_events") {
         const d = String(input.startTime || "").slice(0, 10);
         if (d !== day(0)) return { payload: { events: [] } };
@@ -393,6 +393,8 @@ export function installDemo() {
         /* src/calSkip.ts: Sam's own calendar isn't the owner's, and the club calendar is one he always dismisses: both come in marked
            "won't add"; so does a family event he declined */
         if (input.calendarId === "sam") return { payload: { events: [{ summary: "Sam: Book club", status: "confirmed", start: at("19:30"), end: at("21:00"), htmlLink: "https://example.com/sam-book" }] } };
+        /* his own (primary) calendar, titled with his address by Google: read as "My Calendar"; an invitation he accepted is added */
+        if (input.calendarId === "me@example.com") return { payload: { events: [{ summary: "Catch up with Robin", status: "confirmed", start: at("13:30"), end: at("14:00"), htmlLink: "https://example.com/robin", organizer: { name: "", email: "robin@example.org", self: false }, attendees: [{ email: "robin@example.org", responseStatus: "accepted" }, { email: "me@example.com", self: true, responseStatus: "accepted" }] }] } };
         if (input.calendarId === "club") return { payload: { events: [{ summary: "U12 board meeting", status: "confirmed", start: at("18:00"), end: at("19:00"), htmlLink: "https://example.com/club", location: "Danvers Indoor Sports, 150 Andover St, Danvers, MA" }] } };
         return { payload: { events: [
           { summary: "Me: Sing with the choir", status: "confirmed", start: at("19:00"), end: at("21:00"), htmlLink: "https://example.com/choir", location: "St. Mary's, 24 Conant Street, Danvers, MA" },
