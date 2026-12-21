@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addrOf, isIgnored, threadAddr, addRange, autoRange, gaps, isNoise, mergeRanges, ownWords, preset, rangeText, readState, stepBack, threadQuery, threadText, toRead, threadWith, threadSubject, trimSeen, type MailThread } from "./mailSweep";
+import { addrOf, isIgnored, threadAddr, addRange, autoRange, gaps, isNoise, isActionable, inInbox, mergeRanges, ownWords, preset, rangeText, readState, stepBack, threadQuery, threadText, toRead, threadWith, threadSubject, trimSeen, type MailThread } from "./mailSweep";
 
 describe("reviewed ranges", () => {
   it("merges overlapping and touching ranges", () => {
@@ -76,6 +76,27 @@ describe("noise", () => {
   it("keeps people, and anything the owner wrote in", () => {
     expect(isNoise(T([{ from: "Ryan Lee <ryan@example.com>" }]))).toBe(false);
     expect(isNoise(T([{ from: "support@vendor.com" }, { from: "Me <me@example.com>", labelIds: ["SENT"] }]))).toBe(false);
+  });
+  it("reads automated mail that asks the owner to act (a pickup, a bill, a form)", () => {
+    const cvs = T([{ from: "CVS <shop@mynotifications.cvs.com>", subject: "Your order is ready for store pickup!", labelIds: ["CATEGORY_UPDATES", "INBOX"] }]);
+    expect(isActionable(cvs)).toBe(true);
+    expect(isNoise(cvs)).toBe(false);
+    expect(isNoise(T([{ from: "no-reply@pharmacy.com", snippet: "Your prescription is ready at 12 Main St" }]))).toBe(false);
+    expect(isNoise(T([{ from: "notifications@library.org", subject: "A hold is ready for you" }]))).toBe(false);
+    expect(isNoise(T([{ from: "billing@power.com", subject: "Your bill is due on Jan 4" }]))).toBe(false);
+    expect(isNoise(T([{ from: "alerts@ups.com", subject: "Delivery attempt: we missed you" }]))).toBe(false);
+  });
+  it("still skips automated news that needs nothing", () => {
+    expect(isNoise(T([{ from: "no-reply@shop.com", subject: "Your order has shipped" }]))).toBe(true);
+    expect(isNoise(T([{ from: "receipts@shop.com", subject: "Your receipt", snippet: "Thanks for your order! We'll email you when it's ready." }]))).toBe(true);
+    expect(isNoise(T([{ from: "Deals", subject: "Ready for pickup today only!", labelIds: ["CATEGORY_PROMOTIONS"] }]))).toBe(true);
+  });
+  it("tells the AI whether the thread is still in the Inbox", () => {
+    expect(inInbox(T([{ from: "a@b.c", labelIds: ["INBOX"] }]))).toBe(true);
+    expect(inInbox(T([{ from: "a@b.c", labelIds: ["CATEGORY_UPDATES"] }]))).toBe(false);
+    expect(inInbox(T([{ from: "a@b.c" }]))).toBe(undefined);
+    expect(threadText(T([{ from: "a@b.c", subject: "x", labelIds: ["IMPORTANT"] }]))).toContain("archived");
+    expect(threadText(T([{ from: "a@b.c", subject: "x", labelIds: ["INBOX"] }]))).toContain("Still in the owner's Inbox");
   });
   it("skips spam and trash", () => {
     expect(isNoise(T([{ from: "Ryan <ryan@example.com>", labelIds: ["TRASH"] }]))).toBe(true);

@@ -105,14 +105,40 @@ const mine = (m: MailMsg) => (m.labelIds || []).includes("SENT");
 const NOREPLY = /(no-?reply|do-?not-?reply|notifications?|notify|mailer-daemon|bounces?|newsletters?|news|marketing|updates|alerts?|receipts?|billing|info|support|hello|team)@/i;
 const BULK = ["CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL", "CATEGORY_FORUMS"];
 
-/** A thread not worth an AI reading: Spam, Trash or a bulk category, or only automated senders and the owner never wrote in it. */
+/* Automated mail that asks the owner to do something (owner, 2026-12-21: "why didn't the inbox pick up an email… from CVS that my
+   photo order is ready to pick up? That seems like it should become a task. And others like that"). Read by the AI even from a
+   no-reply sender. Shipping news, order confirmations and receipts are not here: they need nothing. */
+const ACTION = new RegExp([
+  "ready (?:for (?:store |in-store |curbside )?)?pick[- ]?up", "ready to (?:be )?pick(?:ed)? up", "available for pick[- ]?up", "awaiting (?:your )?pick[- ]?up",
+  "prescriptions? (?:is |are )?ready", "hold (?:is |are )?(?:ready|available)", "holds? ready",
+  "action (?:is )?required", "(?:payment|bill|balance|invoice|amount) (?:is )?(?:now )?(?:due|past due|overdue)", "past due", "due (?:on|by|date)",
+  "(?:expires?|expiring|will expire) (?:on|soon|in)", "renew(?:al)? (?:by|before|now|reminder)|time to renew",
+  "please (?:sign|confirm|complete|respond|rsvp|reschedule|schedule)", "needs your signature", "(?:sign|review and sign) (?:the |your )?(?:document|form|agreement)",
+  "(?:missed|attempted) (?:a )?delivery|delivery attempt", "confirm your appointment|appointment reminder", "check in for your (?:flight|appointment)",
+].join("|"), "i");
+
+/** A thread whose subject or text asks the owner to act: an order or prescription ready for pickup, a bill due, a form to sign… */
+export function isActionable(t: MailThread): boolean {
+  return (t.messages || []).some((m) => ACTION.test(`${m.subject || ""}\n${m.snippet || ""}\n${String(m.body || "").slice(0, 1500)}`));
+}
+
+/** A thread not worth an AI reading: Spam, Trash or a bulk category, or only automated senders and the owner never wrote in it.
+ *  Automated mail that asks the owner to do something (isActionable) is read. */
 export function isNoise(t: MailThread): boolean {
   const ms = t.messages || [];
   if (!ms.length) return true;
   if (ms.some((m) => (m.labelIds || []).some((l) => l === "SPAM" || l === "TRASH"))) return true;
   if (ms.some(mine)) return false;
   if (ms.every((m) => (m.labelIds || []).some((l) => BULK.includes(l)))) return true;
+  if (isActionable(t)) return false;
   return ms.every((m) => NOREPLY.test(String(m.from || "")));
+}
+
+/** Whether any message is still in the owner's Inbox; undefined when the labels weren't sent (nothing can be said). */
+export function inInbox(t: MailThread): boolean | undefined {
+  const ms = t.messages || [];
+  if (!ms.some((m) => Array.isArray(m.labelIds))) return undefined;
+  return ms.some((m) => (m.labelIds || []).includes("INBOX"));
 }
 
 /** A reply's own words: the quoted earlier messages ("On … wrote:", "> ", an Outlook "From: … Sent:" block) are cut. */
@@ -150,7 +176,8 @@ export function threadText(t: MailThread, readBefore = 0, max = 14000, perMsg = 
     const words = ownWords(m.body || m.snippet || "").slice(0, perMsg);
     return `--- ${i < readBefore ? "(read before) " : ""}${who}, ${String(m.date || "").trim()}${!mine(m) && m.to ? "\nTo: " + m.to : ""}\n${words}`;
   });
-  let head = `Subject: ${subject}\n${ms.length} message${ms.length === 1 ? "" : "s"}${readBefore && readBefore < ms.length ? `; the first ${readBefore} were read before` : ""}.\n\n`;
+  const ib = inInbox(t);
+  let head = `Subject: ${subject}\n${ms.length} message${ms.length === 1 ? "" : "s"}${readBefore && readBefore < ms.length ? `; the first ${readBefore} were read before` : ""}.${ib === false ? " The owner has archived it (no longer in the Inbox)." : ib ? " Still in the owner's Inbox." : ""}\n\n`;
   let body = parts.join("\n\n");
   let dropped = 0;
   while (head.length + body.length > max && parts.length - dropped > 1) {
