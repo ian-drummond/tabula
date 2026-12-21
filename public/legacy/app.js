@@ -7118,6 +7118,8 @@ function paintContent(){
   {const tb=document.getElementById("tabbar");if(tb)tb.innerHTML=tabBar()}
   if(window.tabulaMotion&&S.ready)window.tabulaMotion.before(c,S.view+"|"+String(S.arg==null?"":S.arg));
   c.innerHTML=(S.loadErr?`<p class="mute">${esc(S.loadErr)}</p>`:"")+(S.busy&&!["daily","coll","morning","evening"].includes(S.view)?`<p class="mute">⏳ ${esc(S.busy)}</p>`:"")+body;
+  /* now, not when the observer gets to it: it moves the search box, and moving a box after a caller has focused it drops the focus */
+  if(window.ctlFix)window.ctlFix();
   iosTitle(c);
   if(arguments.length===0)window.scrollTo(0,st);
   const af=c.querySelector("[data-autofocus]");if(af&&!af.value)af.focus();
@@ -7182,7 +7184,7 @@ document.addEventListener("input",e=>{if(e.target.dataset&&e.target.dataset.pick
   if(t.dataset.act==="tgq"){S.tgf=S.tgf||{};S.tgf.q=t.value;clearTimeout(S.tgqt);S.tgqt=setTimeout(()=>{const pos=t.selectionStart;paintContent();const n=document.querySelector("[data-act=tgq]");if(n){n.focus();n.setSelectionRange(pos,pos)}},200);return}
   if(t.dataset.act==="cq"){S.cf=S.cf||{};S.cf.q=t.value;clearTimeout(S.cqt);S.cqt=setTimeout(()=>{const pos=t.selectionStart;paintContent();const n=document.querySelector("[data-act=cq]");if(n){n.focus();n.setSelectionRange(pos,pos)}},200);return}
   if(t.dataset.act==="cpq"){S.capf=S.capf||{};S.capf.q=t.value;clearTimeout(S.cpqt);S.cpqt=setTimeout(()=>{const pos=t.selectionStart;paintContent();const n=document.querySelector("[data-act=cpq]");if(n){n.focus();n.setSelectionRange(pos,pos)}},200);return}
-  if(t.dataset.act==="evq"){S.ev=S.ev||{};S.ev.q=t.value;paintContent();const n=document.querySelector('[data-act="evq"]');if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}return}
+  if(t.dataset.act==="evq"){S.ev=S.ev||{};S.ev.q=t.value;const pos=t.selectionStart;paintContent();const n=document.querySelector('[data-act="evq"]');if(n){n.focus();n.setSelectionRange(pos,pos)}return}
   if(t.dataset.act==="fq"){const key=t.closest("[data-vk]").dataset.vk;S.fq[key]=t.value;refreshBody(key)}
 });
 function refreshBody(key){
@@ -11483,6 +11485,7 @@ document.addEventListener("click",e=>{
       head.after(chips)}
     p.classList.toggle("fopen",!!st.f);p.classList.toggle("vopen",!!st.v);
   })};
+  window.ctlFix=fix;
   const c=document.getElementById("content");new MutationObserver(fix).observe(c,{childList:true});
   document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest('[data-act="ctlf"],[data-act="ctlv"]');if(!b)return;e.preventDefault();e.stopPropagation();
     const p=b.closest(".ctlp"),vk=p.dataset.vk||"x",st=S.copen[vk]=S.copen[vk]||{},k=b.dataset.act==="ctlf"?"f":"v";st[k]=!st[k];
