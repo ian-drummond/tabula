@@ -1,7 +1,16 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-19.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-21.
 
 ## Where we are
+- **Built 2026-12-21, newest (owner: "why didn't the inbox pick up an email… from CVS that my photo order is ready to pick up? That
+  seems like it should become a task. And others like that. Doesn't it scan my email?"):** his backup showed mail reviewed only to
+  Dec 17, because mail was read only inside a sweep and no sweep had run since then. Now `pullMailBg` reads mail on its own while
+  the app is open (on open and on return, at most every 45 minutes, not during a Review Email run; toast "N new suggestions from
+  your email" › Inbox), sharing one run with the sweep's `pullMail`. The email guide now makes a task from an automated notice that
+  asks him to act (order or prescription ready for pickup, a hold, a bill due, a renewal, something to sign, an appointment to
+  confirm, a missed delivery), one per thing, none once done or archived over two days; shipping news and receipts stay nothing.
+  `MS.isActionable` keeps such mail from the no-reply skip, and the thread text tells the AI whether it is still in the Inbox.
+  Checked with vitest and in demo mode; not yet seen with the real AI on his mail.
 - **Built 2026-12-19, newest (owner: "when adding suggested people, it didn't let me remove individual people… I'd like to be able
   to add or remove suggestions for anything on the fly before accepting them"):** a suggestion's parts are chips with × and a ＋ box
   before it is accepted. Suggested box: "named in it" people (× remembers "not this one" for the record via `rs|nl|`; ＋ person, new
