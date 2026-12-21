@@ -150,3 +150,55 @@ export function dupGroups<T extends DupItem>(list: T[]): T[][] {
   });
   return out;
 }
+
+/** Words too ordinary to say two events are the same one. */
+const COMMON = new Set(
+  ("meeting call lunch dinner breakfast brunch coffee drinks visit appointment event with from about after before " +
+    "context schedule session class work home family morning afternoon evening night time team weekly daily monthly " +
+    "check sync review party trip prep plan zoom phone next this that then have been will your their").split(" "),
+);
+const tellingWords = (t: unknown): string[] =>
+  String(t || "")
+    .toLowerCase()
+    .replace(/[’']s\b/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .split(" ")
+    .filter((w) => w.length >= 4 && !COMMON.has(w) && !/^\d+$/.test(w));
+
+export interface AlikeItem extends DupItem {
+  time?: string;
+  within?: string;
+}
+
+/** Events that may be one event entered more than once: the same day, titles that match or share a telling word ("Reunion",
+ *  "YHS 30th reunion"), and start times no more than an hour apart when both have one. Looser than `dupGroups`, so it is only
+ *  ever offered to the owner to check, never acted on. An event inside another, or beside it in the same one, is not a copy. */
+export function lookAlikes<T extends AlikeItem>(list: T[]): T[][] {
+  const evs = list.filter((i) => i.kind === "event" && i.date);
+  const words = new Map(evs.map((i) => [i.id, tellingWords(i.text)]));
+  const clock = (i: T) => {
+    const m = timeMin(i.time || normTime(i.text));
+    return m === null || m < 0 ? null : m;
+  };
+  const alike = (a: T, b: T) => {
+    if (a.date !== b.date || a.within === b.id || b.within === a.id || (a.within && a.within === b.within)) return false;
+    const ta = clock(a), tb = clock(b);
+    if (ta !== null && tb !== null && Math.abs(ta - tb) > 60) return false;
+    return sameEv(a.text, b.text) || words.get(a.id)!.some((w) => words.get(b.id)!.includes(w));
+  };
+  const used = new Set<string>(), out: T[][] = [];
+  evs.forEach((a) => {
+    if (used.has(a.id)) return;
+    const g = [a];
+    used.add(a.id);
+    for (let n = 0; n < g.length; n++)
+      evs.forEach((b) => {
+        if (!used.has(b.id) && alike(g[n], b)) {
+          g.push(b);
+          used.add(b.id);
+        }
+      });
+    if (g.length > 1) out.push(g);
+  });
+  return out;
+}

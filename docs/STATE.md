@@ -2,9 +2,18 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-21.
 
 ## Where we are
-- **Built 2026-12-21, newest (owner, on Becca's page: "not clear where I add orgs to them… I'd like to be able to directly add things
+- **Built 2026-12-21, newest (owner, adding a reunion to Becca: "am seeing four equivalent looking things… from anywhere, pretty much
+  anything related can be added"):** one Add sheet, `openAddTo(t, record)`, replaces the person, place and Connected ones and is now
+  on organization, collection and tag pages, and in the task side panel and phone task sheet. It links items, people, organizations,
+  places and tags (`ADD_TYPES`) or makes new ones (`ADD_NEW`). Rows say time, place, people, Part of, how the details start and
+  which Evernote log it came from. Same-day events with a telling word in common (`lookAlikes`, `src/eventTime.ts`) get one row that
+  compares and merges them, then links the merged one, all under one Undo. Items can link to an organization itself (`it.orgs`;
+  assistant: `link_person` with item_id and org_id). Merging now also keeps places, files, links, Key or Mentioned, Part of, From,
+  photos and recordings (`src/mergeItems.ts`); it used to drop them. Checked in demo mode at 1300×850 and on an emulated iPhone 13;
+  not in Safari. His own three Nov 14 reunion events are not merged: he does that from the sheet.
+- **Built 2026-12-21 (owner, on Becca's page: "not clear where I add orgs to them… I'd like to be able to directly add things
   on her record, e.g., an event we both attended or something that occurs to me"):** a person's page has **+ Add Event, Note or
-  Task…** beside the item count (`openPersonAdd`): one box that finds something already in the app and links it as Key, or makes a new
+  Task…** beside the item count (now `openAddTo`): one box that finds something already in the app and links it as Key, or makes a new
   note, event, task or organization from the words. The Work card and its Add link are now called **Organizations** and open on an
   empty row; in the narrow side column the organization's name gets its own line. The assistant can do the same (`link_person`; the
   assistant is now at its limit of 80 commands, so the next new one must replace or join another). Checked in demo mode at 1300×850

@@ -814,11 +814,18 @@ export const COMMANDS: Command[] = [
   },
   {
     /* one command for both, since the assistant's function takes at most 80 */
-    id: "link_person", title: "Put a person on an item or in an organization", kind: "change",
-    description: "Give item_id to link a person to an event, task, note or document the owner already has (they attended it, or it is about them), as Key. Or give org_id (from list_organizations) to say they work at, studied at or belong to an organization: relationship is how (Student, Alumnus, Employee, Member…), and end stays out while it is current. An organization they already have is updated.",
-    input: { type: "object", properties: { person_id: str("The person's id."), item_id: str("The item's id."), org_id: str("The organization's id, instead of item_id."), relationship: str("With org_id: Student, Alumnus, Employee, Member…"), role: str("With org_id: job title."), start: str("With org_id, when it began: YYYY, YYYY-MM or YYYY-MM-DD."), end: str("With org_id, when it ended.") }, required: ["person_id"] },
+    id: "link_person", title: "Link a person, item or organization", kind: "change",
+    description: "Give item_id to link a person to an event, task, note or document the owner already has (they attended it, or it is about them), as Key. Or give org_id (from list_organizations) to say they work at, studied at or belong to an organization: relationship is how (Student, Alumnus, Employee, Member…), and end stays out while it is current. An organization they already have is updated. Give item_id and org_id with no person_id to link an item to an organization itself.",
+    input: { type: "object", properties: { person_id: str("The person's id."), item_id: str("The item's id."), org_id: str("The organization's id, instead of item_id, or with it to link the two."), relationship: str("With org_id: Student, Alumnus, Employee, Member…"), role: str("With org_id: job title."), start: str("With org_id, when it began: YYYY, YYYY-MM or YYYY-MM-DD."), end: str("With org_id, when it ended.") }, required: [] },
     touches: (a) => (a.item_id ? [["items", a.item_id]] : [["people", a.person_id]]),
     async run(a, app) {
+      if (!a.person_id && a.item_id && a.org_id) {
+        const it = needItem(app, a.item_id), o = needOrg(app, a.org_id);
+        if ((it.orgs || []).includes(o.id)) return { summary: label(it) + " is already linked to " + o.name };
+        it.orgs = [...(it.orgs || []), o.id];
+        await app.saveItem(it);
+        return { summary: "Linked " + label(it) + " to " + o.name };
+      }
       const p = needPerson(app, a.person_id);
       if (!!a.item_id === !!a.org_id) throw new Error("Give either item_id or org_id");
       if (a.item_id) {

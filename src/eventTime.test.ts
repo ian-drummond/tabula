@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normTime, normRange, cleanTitle, timeMin, fmtMin, evKey, sameEv, dupGroups, TFIND } from "./eventTime";
+import { normTime, normRange, cleanTitle, timeMin, fmtMin, evKey, sameEv, dupGroups, lookAlikes, TFIND } from "./eventTime";
 
 describe("normTime", () => {
   it("reads the ways people write a time", () => {
@@ -75,5 +75,26 @@ describe("dupGroups", () => {
       { id: "e", kind: "note", date: "2026-01-01", text: "Lunch with Mom" },
     ];
     expect(dupGroups(list).map((g) => g.map((i) => i.id))).toEqual([["b", "a"]]);
+  });
+});
+
+describe("lookAlikes", () => {
+  const ids = (g: { id: string }[][]) => g.map((x) => x.map((i) => i.id));
+  const ev = (id: string, text: string, date: string, more = {}) => ({ id, kind: "event", text, date, ...more });
+  it("finds one evening written down three ways, and leaves the day before out", () => {
+    expect(ids(lookAlikes([
+      ev("a", "Yorktown '96 reunion", "2026-11-14"),
+      ev("b", "YHS 30th reunion", "2026-11-14", { time: "5:00 PM" }),
+      ev("c", "Reunion", "2026-11-14"),
+      ev("d", "Context: Yorktown '96 reunion tour", "2026-11-13"),
+    ]))).toEqual([["a", "b", "c"]]);
+  });
+  it("does not join events that only share an everyday word", () => {
+    expect(lookAlikes([ev("a", "Lunch with Dan", "2026-11-14"), ev("b", "Lunch with Priya", "2026-11-14")])).toEqual([]);
+  });
+  it("keeps events more than an hour apart, or nested in one another, separate", () => {
+    expect(lookAlikes([ev("a", "Choir rehearsal", "2026-11-14", { time: "9:00 AM" }), ev("b", "Choir concert", "2026-11-14", { time: "7:00 PM" })])).toEqual([]);
+    expect(lookAlikes([ev("a", "Reunion", "2026-11-14"), ev("b", "Reunion toast", "2026-11-14", { within: "a" })])).toEqual([]);
+    expect(lookAlikes([ev("a", "Wedding toast", "2026-11-14", { within: "w" }), ev("b", "Wedding dance", "2026-11-14", { within: "w" })])).toEqual([]);
   });
 });
