@@ -2,7 +2,13 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-21.
 
 ## Where we are
-- **Built 2026-12-21, newest (owner: "why didn't the inbox pick up an email… from CVS that my photo order is ready to pick up? That
+- **Built 2026-12-21, newest (owner: "the 'reconnect to google' should be a persistent banner on the today view, not just on a toast"):**
+  the Reconnect Google line lived inside the Events block (day range, today or later), so a hidden or minimized Events block, Log
+  mode or another range showed nothing but the sweep toast. It is now a light orange strip at the top of Today on every range
+  (bold "Reconnect Google", one grey line, filled Reconnect button, no close). Background and sweep mail reads that hit an ended
+  connection now raise it too (`gOffFrom`). Checked in demo mode at 1300×850 and iPhone 13 by setting the state by hand (demo's
+  Google always reads as connected); not seen with a real expired connection.
+- **Built 2026-12-21, (owner: "why didn't the inbox pick up an email… from CVS that my photo order is ready to pick up? That
   seems like it should become a task. And others like that. Doesn't it scan my email?"):** his backup showed mail reviewed only to
   Dec 17, because mail was read only inside a sweep and no sweep had run since then. Now `pullMailBg` reads mail on its own while
   the app is open (on open and on return, at most every 45 minutes, not during a Review Email run; toast "N new suggestions from

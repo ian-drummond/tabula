@@ -172,7 +172,11 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
     minimized or switched off), then Events, **Key dates** (birthdays, anniversaries and people's own dates, two weeks ahead or the
     range's days; the day in quiet grey, the accent only for today; hidden when there are none), Tasks, Notes. The Tasks block's head shows the priorities meter ("0 of 3
     priorities"; the cap is in Settings › Planning…).
-  Never add panels above the content; new kinds of attention become chips in the banner.
+  Never add panels above the content; new kinds of attention become chips in the banner. The one exception is a broken
+  connection that stops data coming in: while Google is disconnected or expired, a light orange **Reconnect Google** strip
+  (icon, bold name, one grey line, a filled Reconnect button; `calOffHtml(true)`) sits above the content on Today, on every
+  range and in Log mode, with no close; it goes once a calendar read works again (owner, 2026-12-21: "should be a persistent
+  banner on the today view, not just on a toast").
   - **Block sizes** (owner, 2026-12-11): on a wide screen the blocks sit on six columns and each is a third, a half (the default), two
     thirds or the full width. Drag a block's right edge (an accent line on hover); an outline with the size's name shows where it
     lands (← → on the focused edge step through the sizes; there is no width icon). Narrow screens and an open side panel stack the blocks.
