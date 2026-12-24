@@ -178,7 +178,7 @@ function subscribe(){
       if(c==="people")S.people.filter(x=>x._fix).forEach(x=>{delete x._fix;save("people",x)});
       if(c==="tags"||c==="colls")rehydrateItems();
       got.add(c);
-      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadGloss()).then(()=>googleReturn()).then(()=>{render();launchCapture();fixSpheresOnce();fixCalKindsOnce().catch(()=>{});checkCalConn();bgEnrich();bgMine();bgFit();pullForwarded();setTimeout(()=>pullMailBg(),6000);setTimeout(()=>myCalCatchUpOnce().catch(()=>{}),15000);setTimeout(()=>placePhotos(),1500);setTimeout(()=>voiceResume(),2500)}).catch(()=>{})}
+      if(got.size>=names.length&&!S.ready){S.ready=true;clearTimeout(timer);S.loadErr="";Promise.resolve(maybeSeed()).then(()=>autoDedupeTasks()).then(()=>sweepTimes()).then(()=>reassignWhose().catch(()=>{})).then(()=>sweepPeople()).then(()=>purgeArchive()).then(()=>loadColors()).then(()=>loadTrust()).then(()=>migratePeopleNames()).then(()=>loadIgn()).then(()=>loadGloss()).then(()=>googleReturn()).then(()=>{render();launchCapture();fixSpheresOnce();fixCalKindsOnce().catch(()=>{});checkCalConn();bgEnrich();bgMine();bgFit();pullForwarded();setTimeout(()=>sweepBg(),6000);setTimeout(()=>myCalCatchUpOnce().catch(()=>{}),15000);setTimeout(()=>placePhotos(),1500);setTimeout(()=>voiceResume(),2500)}).catch(()=>{})}
       bgRender();
     },err=>{S.loadErr="Database error: "+(err.code||err.message);render()});
   });
@@ -452,7 +452,7 @@ const mrRateHtml=(d,m)=>`<div class="mr-rate"><span class="mute dsm">Rate ${esc(
 function pageClose(){
   const td=today(),tm=addDays(td,1),m=mrDay(td),on=MR.reviewCfg(localStorage.getItem("bj_review")).close,sec=(k,h)=>on[k]===false?"":`<section class="mr-s mr-s-${k}">${h}</section>`;
   /* a fresh look at tomorrow's calendars once per visit, so tomorrow is set up from what is true now */
-  if(on.tom!==false&&!S.busy&&!S._mrSweptTom&&S.mcp){S._mrSweptTom=1;setTimeout(async()=>{await setupDay(tm,1);render()},0)}
+  if(on.tom!==false&&!S.busy&&S._mrSweptTom!==tm&&S.mcp){S._mrSweptTom=tm;setTimeout(async()=>{await setupDay(tm,1);render()},0)}
   const done=V().filter(i=>i.kind==="task"&&i.status==="done"&&String(i.doneAt||"").slice(0,10)===td);
   const open=V().filter(i=>isOpen(i)&&tday(i)<=td).sort((a,b)=>(b.star?1:0)-(a.star?1:0)||tday(a).localeCompare(tday(b)));
   const tEv=mrDayEvents(tm),tTasks=V().filter(i=>isOpen(i)&&tday(i)===tm),tProps=wantNew().filter(p=>p.date===tm||(p.item&&p.item.date===tm));
@@ -478,7 +478,7 @@ function pageMorning(){
   if(S.view==="evening")return pageClose();
   const td=today(),m=mrDay(td),hr=new Date().getHours();
   /* run the sweep when the review opens and the last one is over two hours old (owner: "basically be the sweep for the day") */
-  if(!S.busy&&!S._mrSwept&&(!S.lastSweep||Date.now()-S.lastSweep.at>2*36e5)&&S.mcp){S._mrSwept=1;setTimeout(()=>runSweep(1),0)}
+  if(!S.busy&&!(Date.now()-S._mrSwept<2*36e5)&&(!S.lastSweep||Date.now()-S.lastSweep.at>2*36e5)&&S.mcp){S._mrSwept=Date.now();/* a time, not a flag: the phone keeps the app loaded for days */setTimeout(()=>runSweep(1),0)}
   const evs=mrDayEvents(td);
   /* yesterday wasn't closed: it comes first, to settle what it left open and say how it went (owner, 2026-12-07, after Akiflow) */
   const y=addDays(td,-1),ym=(S.morning&&S.morning.days[y])||{},yOpen=V().filter(i=>isOpen(i)&&tday(i)<td).sort((a,b)=>(b.star?1:0)-(a.star?1:0)||tday(b).localeCompare(tday(a)));
@@ -562,7 +562,7 @@ async function mrAct(act,el){const td=today();
     await mrSave();location.hash="#day:"+addDays(td,1);toast("Day closed. Here's tomorrow.");return}
   /* Confirm All adds what will be added and passes over the "won't add" ones, which are set aside (not a dismissal it learns from) */
   if(act==="mraccall"){const all=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date),sk=all.filter(skipOf),ps=all.filter(p=>!sk.includes(p));S.busy="Confirming "+ps.length+"…";render();
-    try{for(const p of ps)await acceptProp(p.id,1);for(const p of sk){p.dismissReason="auto";await rejectProp(p.id,1)}}finally{S.busy=""}toast(ps.length+" confirmed"+(sk.length?", "+sk.length+" not added":""));render();return}
+    try{for(const p of ps)await acceptProp(p.id,1);await setAside(sk)}finally{S.busy=""}toast(ps.length+" confirmed"+(sk.length?", "+sk.length+" not added":""));render();return}
   /* Start the Day's steps: open one (a folded line or the bar's Next), kept for this visit only, and show it from its top */
   if(act==="mrstep"){S.mrStep={d:td,s:el.dataset.s};render();const o=document.querySelector(".mr-step.on");if(o)o.scrollIntoView({block:"start",behavior:"smooth"});return}
   if(act==="mrdone"){mrDay(td).done=Date.now();await mrSave();location.hash="#day:"+td;return}}
@@ -2140,7 +2140,7 @@ async function fixCalKindsOnce(){if(!S.ready||S.maint.calKindFixV>=1)return;cons
   S.maint.calKindFixV=1;await saveMaint();if(n){S._m=null;render()}}
 /* his own Google calendar was never read until 2026-12-21: once, read it for the last two weeks and today so what he missed
    (meetings he accepted, tickets Gmail put there) waits in the Inbox. Kept until a run reaches Google for every day. */
-async function myCalCatchUpOnce(){if(!S.ready||!S.mcp||S.maint.myCalBackV>=1||S.busy)return;
+async function myCalCatchUpOnce(){if(BGSW)await BGSW;if(!S.ready||!S.mcp||S.maint.myCalBackV>=1||S.busy)return;
   S.busy="Reading your own calendar…";render();let n=0,ok=true;
   try{for(let k=-14;k<=0;k++){const r=await setupDayRun(addDays(today(),k),1,{only:c=>!!c.primary});if(r<0){ok=false;break}n+=r}}
   finally{S.busy="";render()}
@@ -2334,23 +2334,23 @@ function taskGroups(tasks,days,range,doneList){
 }
 /* one header bar for pages: a card of labelled rows (Show, Sweeps...), controls at the left, extras at the right */
 const pbar=rows=>`<div class="pbar">${rows.map(r=>`<div class="pbr"><span class="pbl">${esc(r.l)}</span><div class="pbc">${r.c||""}</div>${r.x?`<div class="pbx">${r.x}</div>`:""}</div>`).join("")}</div>`;
-function sweptAgo(){if(S.busy)return esc(S.busy);if(!S.lastSweep)return"Not swept yet";const m=Math.max(0,Math.round((Date.now()-S.lastSweep.at)/6e4));return"Swept "+(m<1?"just now":m<60?m+"m ago":m<1440?Math.round(m/60)+"h ago":Math.round(m/1440)+"d ago")+(S.lastSweep.n!=null?" · "+S.lastSweep.n+" new":"")}
+function sweptAgo(){if(S.busy)return esc(S.busy);if(S.sweepBg)return"Checking for anything new…";if(!S.lastSweep)return"Not swept yet";const m=Math.max(0,Math.round((Date.now()-S.lastSweep.at)/6e4));return"Swept "+(m<1?"just now":m<60?m+"m ago":m<1440?Math.round(m/60)+"h ago":Math.round(m/1440)+"d ago")+(S.lastSweep.n!=null?" · "+S.lastSweep.n+" new":"")}
 /* turns orange when the last sweep is over a day old (replaces the old "Sweep" attention tile, owner 2026-12-06) */
-const sweepBtn=()=>{const due=!S.busy&&ATN.sweepDue(S.lastSweep&&S.lastSweep.at,Date.now());return`<button class="tbi${due?" due":""}" data-act="isweep" ${S.busy?"disabled":""} title="${due?"Sweep is due. ":""}Sweep now: check today's and tomorrow's calendars, mail and duplicates for new proposals" aria-label="Sweep now">${ic("refresh")}</button>`};
+const sweepBtn=()=>{const due=!S.busy&&!S.sweepBg&&ATN.sweepDue(S.lastSweep&&S.lastSweep.at,Date.now());return`<button class="tbi${due?" due":""}" data-act="isweep" ${S.busy?"disabled":""} title="${due?"Sweep is due. ":""}Sweep now: check today's and tomorrow's calendars, mail and duplicates for new proposals" aria-label="Sweep now">${ic("refresh")}</button>`};
 /* another device may have swept since this one loaded: re-read when the app comes back into view */
 /* Every Sweeps line (Today, Inbox, Sweeps page, morning review) repaints in place, so it stays true even while render() waits
    for a text box, and "9m ago" keeps counting on a page left open. A record read from the database only wins when it is newer
    (ATN.newerSweep): a slow read at start can't put back an older sweep (owner, 2026-12-07: "I have done a sweep very
    recently, why does it say last one 12 hours ago?"). Another device's sweep arrives live (watch), on return to the tab, and
    on return to the window (a Mac doesn't hide a window behind another app, so visibilitychange never fires). */
-function paintSweep(){const due=!S.busy&&ATN.sweepDue(S.lastSweep&&S.lastSweep.at,Date.now());
+function paintSweep(){const due=!S.busy&&!S.sweepBg&&ATN.sweepDue(S.lastSweep&&S.lastSweep.at,Date.now());
   document.querySelectorAll('[data-act="isweep"]').forEach(b=>{b.classList.toggle("due",due);b.disabled=!!S.busy;const s=b.nextElementSibling;if(s&&s.classList.contains("dsm"))s.innerHTML=sweptAgo()})}
 function takeSweep(v){const nv=ATN.newerSweep(S.lastSweep,v);if(nv!==S.lastSweep){S.lastSweep=nv;paintSweep()}}
 let _swReadAt=0;
 async function rereadSweep(){if(!S.db||Date.now()-_swReadAt<5000)return;_swReadAt=Date.now();try{const sw=await S.db.doc("meta/sweep").get();takeSweep(sw.exists?sw.data():null)}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)rereadSweep()});
 window.addEventListener("focus",()=>rereadSweep());
-setInterval(()=>{if(!document.hidden)paintSweep()},60000);
+setInterval(()=>{if(!document.hidden){paintSweep();if(S.ready)sweepBg()}},60000);
 /* Today's stepper (docs/DESIGN.md › Page header bar): earlier or later by a day or by a week. It is not the toolbar's back and forward,
    which walk your history. In the week views one step is a week. A swipe across the page (phone), a trackpad swipe or ← → (desktop) are its twins (src/gestures.ts). */
 function dayStepper(range,cls,d,title){
@@ -5821,14 +5821,18 @@ function skipOf(p){if(!p||(p.status!=="pending"&&p.status!=="snoozed")||!CS.isCa
 const wantNew=()=>inboxNew().filter(p=>!skipOf(p));
 async function setPropKeep(p,add){p.keep=!!add;await save("props",p);render()}
 /* the sweep sets aside "won't add" suggestions whose day has gone, so they don't pile up (not a dismissal it learns from) */
-async function clearPastSkips(){const td=today();for(const p of inboxNew().filter(p=>p.date&&p.date<td&&(!p.item||!p.item.date||p.item.date<td)&&skipOf(p))){p.dismissReason="auto";await rejectProp(p.id,1)}}
+async function clearPastSkips(){const td=today();let n=0;for(const p of inboxNew().filter(p=>p.date&&p.date<td&&(!p.item||!p.item.date||p.item.date<td)&&skipOf(p)))n++,await setAside([p]);return n}
 /* a one-line suggestion row's actions. One that won't be added has no blue ✓ (owner, 2026-12-15: "I see little gray text but then
    clicking a check mark makes it seem like they would be added"): its line says so with the "no" mark, and its one action is a quiet
    "Add anyway" that adds it now; ✕ clears it now. Left alone, it is never added and clears when its day has gone. */
 const skipLine=sk=>`<span class="mute dsm mr-skl" title="Won't be added: ${esc(sk.why)}">${ic("ban")}<span>${esc(sk.why)}</span></span>`;
 const rowActs=sk=>sk?`<button class="mr-add" data-act="pacc" title="Won't be added: ${esc(sk.why)}. Add it anyway.">Add anyway</button><button class="mr-no" data-act="prej" title="Clear it now" aria-label="Clear it">${ic("close")}</button>`
   :`<button class="mr-ok" data-act="pacc" title="Confirm" aria-label="Confirm">${ic("check")}</button><button class="mr-no" data-act="prej" title="Dismiss" aria-label="Dismiss">${ic("close")}</button>`;
-const skipHead=n=>`<div class="ibx-skh">${ic("ban")}<span><b>Won't be added</b> · ${n}</span><span class="mute dsm">Left alone, they're never added and clear once their day passes. Select all skips them.</span></div>`;
+const skipHead=n=>`<div class="ibx-skh">${ic("ban")}<span><b>Won't be added</b> · ${n}</span><span class="sp"></span><button class="lnk" data-act="iskipclr">Clear All</button><span class="mute dsm">Left alone, these are never added. They clear when you confirm or dismiss all the rest, or once their day has passed.</span></div>`;
+/* set aside suggestions that won't be added: not a dismissal it learns from; Undo puts them back in the Inbox */
+async function setAside(L){for(const p of L){p.dismissReason="auto";await rejectProp(p.id,1)}}
+async function clearSkips(){const L=inboxNew().filter(skipOf);if(!L.length)return;await setAside(L);render();
+  toastUndo(plural(L.length,"event")+" cleared.",async()=>{for(const p of L){p.status="pending";delete p.rejected;delete p.dismissReason;await save("props",p)}render()})}
 /* the "no" mark: a button, so one tap flips it to "add it after all" */
 const skipBtn=(p,c,cls)=>`<button class="${cls}" data-act="pflip" title="Won't be added: ${esc(c.why)}. Tap to add it after all." aria-label="Won't be added. Tap to add it after all.">${ic("ban")}</button>`;
 function propBody(p){
@@ -6017,7 +6021,7 @@ function pageReview(){
   if(tab==="New"&&ps.length){S.ibxStart=Math.max(S.ibxStart||0,ps.length);const done=S.ibxStart-ps.length;
     /* progress, sweep status and select all live in one header, not three stacked cards (owner, 2026-12-04) */
     const n0=ps.filter(p=>sel[p.id]).length,nNo=ps.filter(skipOf).length,nYes=ps.length-nNo;
-    h=`<div class="ibx-prog${lay==="review"?" ibx-revp":""}"><div class="ibx-l1">${layH}<b>Sorting the inbox</b><span class="mute">${ps.length} left</span><span class="ibx-bar"><i style="width:${Math.round(100*done/S.ibxStart)}%"></i></span>${done?`<span class="mute dsm">${done} done</span>`:""}<span class="sp"></span><span class="ibx-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>${S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}</span></div><div class="ibx-l2"><label><input type="checkbox" data-act="iall" ${n0&&n0>=nYes?"checked":""}> Select all</label><span class="mute dsm">${n0?n0+" selected":nYes+" waiting"+(nNo?" · "+nNo+" won't be added":"")}</span><span class="sp"></span>${n0?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n0}</button><button data-act="ibulk" data-v="snooze">Snooze ${n0}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n0}</button>`:""}</div></div>`+mailFlagHtml()+trustPanel()+photoSortPanel()}
+    h=`<div class="ibx-prog${lay==="review"?" ibx-revp":""}"><div class="ibx-l1">${layH}<b>${nYes?"Sorting the inbox":"Nothing left to decide"}</b>${nYes?`<span class="mute">${nYes} left</span>`:""}<span class="ibx-bar"><i style="width:${Math.round(100*done/S.ibxStart)}%"></i></span>${done?`<span class="mute dsm">${done} done</span>`:""}<span class="sp"></span><span class="ibx-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span>${S.mcp&&S.mcp.evernote?`<button class="lnk" data-go="data">Pull from Evernote…</button>`:""}</span></div><div class="ibx-l2">${nYes?`<label><input type="checkbox" data-act="iall" ${n0&&n0>=nYes?"checked":""}> Select all</label>`:""}<span class="mute dsm">${n0?n0+" selected":nYes+" waiting"+(nNo?" · "+nNo+" won't be added":"")}</span><span class="sp"></span>${n0?`<button class="pri" data-act="ibulk" data-v="confirm">Confirm ${n0}</button><button data-act="ibulk" data-v="snooze">Snooze ${n0}</button><button class="warn" data-act="ibulk" data-v="dismiss">Dismiss ${n0}</button>`:""}</div></div>`+mailFlagHtml()+trustPanel()+photoSortPanel()}
   else if(tab==="New")S.ibxStart=0;
   if(!ps.length)return fin(h+`<p class="mute">${tab==="New"?"Inbox is clear. Captures the AI is sure about are added directly, with Undo; everything else waits here until you confirm it. It learns from what you confirm, change and dismiss. Dismiss remembers your no; Snooze brings it back later.":"Nothing here."}</p>`);
   const card=(p,full)=>{
@@ -6086,16 +6090,24 @@ async function reassignWhose(){
   return n}
 /* Every step is guarded, so a failing one can't stop the sweep before its time is saved (owner, 2026-12-06:
    "the sweep always says one day"). While something else is busy, say so instead of doing nothing. */
+async function noteSweep(n){S.lastSweep={at:Date.now(),n};paintSweep();try{await S.db.doc("meta/sweep").set(S.lastSweep);return true}catch(e){return false}}
+let SWRUN=false;
 async function runSweep(stay){
+  /* one at a time with the background sweep: both would find the same things */
+  if(BGSW){await BGSW;if(stay&&S.lastSweep&&!ATN.bgSweepDue(S.lastSweep.at,Date.now()))return}
+  if(SWRUN)return;SWRUN=true;try{await runSweepNow(stay)}finally{SWRUN=false}}
+async function runSweepNow(stay){
   if(S.busy){if(stay)return;toast("Still working on: "+S.busy.replace(/…$/,"")+". Sweep again when it's done.");return}
   const before=wantNew().length;S._sweepNotes=[];
   try{await timeLimit(reassignWhose(),60000,"Mine / others'")}catch(e){S._sweepNotes.push("Mine / others' skipped")}
   try{await clearPastSkips()}catch(e){}
-  await setupDay(today(),1);await setupDay(addDays(today(),1),1);
+  /* mail last, and the time saved before it: reading mail can take a minute, and a phone put away meanwhile lost the whole sweep's time */
+  await setupDay(today(),1,{noMail:1});await setupDay(addDays(today(),1),1);await noteSweep(Math.max(0,wantNew().length-before));
+  if(!S.busy){S.busy="Reading your mail…";render();try{await sweepMail(S._sweepNotes);mailBgDone()}finally{S.busy="";render()}}
   try{await resweepSpheres()}catch(e){}
   try{await proposeMerges()}catch(e){}
   const n=Math.max(0,wantNew().length-before),notes=[...new Set(S._sweepNotes)];S._sweepNotes=null;
-  S.lastSweep={at:Date.now(),n};paintSweep();let saved=true;try{await S.db.doc("meta/sweep").set(S.lastSweep)}catch(e){saved=false}
+  const saved=await noteSweep(n);
   toast((n?n+" new in Inbox.":"Sweep done. Nothing new.")+(notes.length?" "+notes.join(" · "):"")+(saved?"":" (Couldn't save the sweep time.)"),notes.length?7000:undefined);render();
   /* the morning review shows what the sweep found on its own page; the sweep it starts by itself never moves you elsewhere
      (owner, 2026-12-09: a morning notification tap ended on the Inbox with no idea why) */
@@ -6103,10 +6115,14 @@ async function runSweep(stay){
 }
 async function inboxBulk(v){
   const ids=Object.keys(S.inboxSel||{}).filter(k=>S.inboxSel[k]&&S.props.some(p=>p.id===k&&isNew(p)));if(!ids.length)return;
-  S.busy=(v==="confirm"?"Confirming ":v==="snooze"?"Snoozing ":"Dismissing ")+ids.length+"…";render();
-  for(const id of ids){const p=S.props.find(x=>x.id===id);if(!p)continue;
-    if(v==="confirm")await acceptProp(id,1);else if(v==="dismiss")await rejectProp(id,1);else{p.status="snoozed";p.snoozeUntil=addDays(today(),1);await save("props",p)}}
-  S.busy="";S.inboxSel={};toast(ids.length+(v==="confirm"?" confirmed":v==="snooze"?" snoozed until tomorrow":" dismissed"));render();
+  /* everything he had to decide is in this one press: the ones that won't be added go with it (owner, 2026-12-24: "when I process
+     things I want them to disappear"), as Confirm All in Start the Day does. One that fails stays in the Inbox and never stops the rest. */
+  const rest=v!=="snooze"&&CS.decidesAll(ids,wantNew().map(p=>p.id))?inboxNew().filter(p=>skipOf(p)&&!ids.includes(p.id)):[];
+  S.busy=(v==="confirm"?"Confirming ":v==="snooze"?"Snoozing ":"Dismissing ")+ids.length+"…";render();let bad=0;
+  try{for(const id of ids){const p=S.props.find(x=>x.id===id);if(!p)continue;
+      try{if(v==="confirm")await acceptProp(id,1);else if(v==="dismiss")await rejectProp(id,1);else{p.status="snoozed";p.snoozeUntil=addDays(today(),1);await save("props",p)}}catch(e){bad++}}
+    await setAside(rest)}finally{S.busy="";S.inboxSel={}}
+  toast((ids.length-bad)+(v==="confirm"?" confirmed":v==="snooze"?" snoozed until tomorrow":" dismissed")+(rest.length?", "+rest.length+" not added":"")+(bad?". "+bad+" didn't work and still "+(bad===1?"waits":"wait")+" here":""),bad?7000:undefined);render();
 }
 function pageReviewOld(){
   const ps=S.props.filter(p=>p.status==="pending").sort((a,b)=>(a.date||"").localeCompare(b.date||""));
@@ -7784,6 +7800,7 @@ document.addEventListener("click",async e=>{
     case'attt':S.attOpen=!S.attOpen;paintContent();break;
     case'wrdone':{S.lastWeekly={at:Date.now()};try{await S.db.doc('meta/weekly').set(S.lastWeekly)}catch(x){}toast('Week planned');render();break}
     case'wrahead':S.range='next';location.hash='#day:'+today();break;
+    case"iskipclr":clearSkips();break;
     case"ibulk":inboxBulk(el.dataset.v);break;
     case"pacc":acceptProp(el.closest("[data-pid]").dataset.pid);break;
     case"pdet":{const pid=el.closest("[data-pid]").dataset.pid;S.pOpen=S.pOpen===pid?null:pid;paintContent();break}
@@ -8695,18 +8712,39 @@ async function pullMailOnce(){
    (owner, 2026-12-21: a CVS "ready for pickup" email never reached the Inbox; no sweep had run for four days, so no mail was read).
    It waits while a Review Email run is going or stopped, re-reads the stored state first (another device may have read some), and
    says what it found with a toast that opens the Inbox. */
-const MAILBG_K="st-mailbg";
+const MAILBG_K="st-mailbg",mailBgDone=()=>{try{localStorage.setItem(MAILBG_K,String(Date.now()))}catch(e){}};
+async function sweepMail(note){if(!S.mcp)return 0;try{return await timeLimit(pullMail(),90000,"Mail")}catch(e){gOffFrom(e);if(note&&e&&e.code!=="server_not_connected")note.push("Mail skipped ("+(e.code||e.message)+")");return 0}}
 async function pullMailBg(){
-  if(!MS||!S.ready||!S.sample||!S.mcp||!S.db||document.hidden||navigator.onLine===false||S.busy||MAILRUN||mailStopped())return 0;
+  if(!MS||!S.sample||S.busy||MAILRUN||mailStopped())return 0;
   let last=0;try{last=+localStorage.getItem(MAILBG_K)||0}catch(e){}
-  if(Date.now()-last<45*60e3||(S.lastSweep&&Date.now()-S.lastSweep.at<45*60e3))return 0;
-  try{localStorage.setItem(MAILBG_K,String(Date.now()))}catch(e){}
+  if(!ATN.bgSweepDue(last,Date.now()))return 0;
   if(!MAILPULL)MAILST=null;
-  let n=0;try{n=await pullMail()}catch(e){gOffFrom(e);return 0}
-  if(n&&S.view!=="review")toastGo(plural(n,"new suggestion")+" from your email.","Inbox",()=>{location.hash="#review"},12000);
-  if(n)render();
+  /* marked read when it ends, not when it starts: a read cut off by putting the phone away is picked up on return */
+  const n=await sweepMail(null);mailBgDone();return n}
+/* The background sweep (owner, 2026-12-24: "last swept is consistently wrong or it never is really updated"): it only ran from Start
+   the Day (once per load, and a phone keeps the app loaded for days) or the refresh button, while mail filled the Inbox without it.
+   Now, on open, on return and while the app stays open, at most every 45 minutes (ATN.bgSweepDue), it reads today's and tomorrow's
+   calendars, saves the time, then reads mail. No S.busy, so it never blocks or moves the page; one at a time with runSweep
+   and setupDay. When Google can't be read the time stays as it was. Every call also clears "won't be added" rows whose day has gone. */
+let BGSW=null,bgFailAt=0;
+function sweepBg(){if(!BGSW)BGSW=sweepBgRun().catch(()=>0).finally(()=>{BGSW=null;if(S.sweepBg){S.sweepBg=false;paintSweep()}});return BGSW}
+async function sweepBgRun(){
+  if(!S.ready||!S.db||document.hidden||S.busy||SWRUN)return 0;
+  if(await clearPastSkips())render();
+  if(!S.mcp||navigator.onLine===false)return 0;
+  const t0=Date.now(),fresh=()=>wantNew().filter(p=>(p.created||0)>=t0&&!p.capture).length;
+  if(ATN.bgSweepDue(S.lastSweep&&S.lastSweep.at,t0)&&ATN.bgSweepDue(bgFailAt,t0)){
+    await rereadSweep(); /* another device may have just swept */
+    if(ATN.bgSweepDue(S.lastSweep&&S.lastSweep.at,t0)){
+      S.sweepBg=true;paintSweep();S._sweepNotes=[];
+      await setupDayRun(today(),1,{noMail:1});await setupDayRun(addDays(today(),1),1);
+      const failed=S._sweepNotes.some(x=>/^Calendars skipped/.test(x));S._sweepNotes=null;
+      if(failed)bgFailAt=Date.now();else await noteSweep(fresh())}}
+  const before=fresh();await pullMailBg();const n=fresh();
+  if(n>before&&S.lastSweep&&S.lastSweep.at>=t0)await noteSweep(n);
+  if(n){if(S.view!=="review")toastGo(plural(n,"new suggestion")+" in your Inbox.","Open",()=>{location.hash="#review"},12000);render()}
   return n}
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>pullMailBg(),4000)});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(()=>sweepBg(),4000)});
 /* any dates, from Data › Google › Review Email… (and the assistant): find first, then read on the owner's go, with progress */
 async function mailReview(from,to,o){o=o||{};if(!S.sample||!MS)throw new Error("AI is not available here.");
   if(!/^\d{4}-\d\d-\d\d$/.test(from||"")||!/^\d{4}-\d\d-\d\d$/.test(to||"")||from>to)throw new Error("Choose a start day before the end day.");
@@ -8957,11 +8995,12 @@ function gOffFrom(e){const off=calOffErr(e);if(!off||!S.mcp)return false;const w
 const timeLimit=(p,ms,what)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(what+" took too long")),ms))]);
 /* quiet (from the sweep): no toast and no jump to the Inbox; returns how many were added. S.busy is always cleared
    (owner, 2026-12-06: "the sweep always says one day": a failed or stalled step left the sweep unfinished, so its time was never saved) */
-async function setupDay(d,quiet){
+async function setupDay(d,quiet,opts){
+  if(BGSW)await BGSW;
   /* the day in words, never the raw date (owner, 2026-12-15: "Setting up 2026-12-16…" read as a wrong date; it was tomorrow) */
   if(S.busy)return 0;const dw=d===today()?"today":d===addDays(today(),1)?"tomorrow":d===addDays(today(),-1)?"yesterday":shortDate(d);
   S.busy=(V().some(i=>i.date===d)?"Checking ":"Setting up ")+dw+"…";render();
-  try{return await setupDayRun(d,quiet)}finally{S.busy="";render()}}
+  try{return await setupDayRun(d,quiet,opts)}finally{S.busy="";render()}}
 /* opts.only: read only the calendars it passes, and skip mail and duplicates (the one-time catch-up of his own calendar) */
 const MYCAL="My Calendar";
 async function setupDayRun(d,quiet,opts={}){
@@ -9006,7 +9045,7 @@ async function setupDayRun(d,quiet,opts={}){
     if(off){calOffSet({at:Date.now(),expired:off.expired||!!(calOffGet()||{}).expired});note.push("Calendars skipped: Google needs reconnecting (Data & export › Connect Google)")}
     else note.push("Calendars skipped ("+(e.code||e.message)+")")}
   if(opts.only)return note.some(x=>/skipped/.test(x))?-1:added;
-  if(d===today()&&S.mcp){try{added+=await timeLimit(pullMail(),90000,"Mail")}catch(e){gOffFrom(e);if(e&&e.code!=="server_not_connected")note.push("Mail skipped ("+(e.code||e.message)+")")}}
+  if(d===today()&&!opts.noMail)added+=await sweepMail(note);
   {const od=V().filter(i=>isOpen(i)&&tday(i)<d).length;if(od&&d===today())note.push(od+" overdue task"+(od>1?"s are":" is")+" already on today's list; use ↪ to move them");}
   try{added+=await proposeMerges(d)}catch(e){note.push("Duplicates skipped ("+(e.code||e.message)+")")}
   const md=d.slice(5);V().filter(i=>i.date&&i.date.slice(5)===md&&i.date<d&&i.kind!=="task").slice(0,3).forEach(i=>note.push("On this day "+i.date+": "+i.text.slice(0,50)));
@@ -9688,7 +9727,7 @@ async function capAcceptAll(cap){
   for(const f of F.places.filter(f=>f.status==="pending"))await capAddPlace(cap,f);
   for(const f of(F.ties||[]).filter(f=>f.status==="pending"))await capAddTie(cap,f);
   for(const f of(F.facts||[]).filter(f=>f.status==="pending"))await capAddFact(cap,f);
-  for(const p of[...capProps(cap.id),...capMoves(cap.id),...capUpd(cap.id)].filter(p=>p.status==="pending"))await acceptProp(p.id,1);
+  for(const p of[...capProps(cap.id),...capMoves(cap.id),...capUpd(cap.id)])if(p.status==="pending")await acceptProp(p.id,1);
   await save("caps",cap)}
 function capCardHtml(cap){
   const ps=capProps(cap.id),F=capFound(cap),C=S.capCard||{},mode=capMode(),streak=(S.trust&&S.trust.cardOk)||0;
@@ -9712,27 +9751,30 @@ function capCardHtml(cap){
   const pplEd=p=>p.status==="pending"&&(p.tagPeople||[]).length?`<div class="sug-ed cc-ppl" data-pid="${esc(p.id)}">${ppChips(p.tagPeople,true)}${ppAddBox()}</div>`:"";
   /* one row, iOS-style: kind tile, then the title over one grey detail line, then the decision at the trailing edge. A pending
      item's title is a button that opens it in the Inbox to edit (the old Edit link). */
-  const row=(tile,main,sub,acts,o)=>{o=o||{};return`<div class="cc-row${o.off?" cc-off":""}"><span class="cc-t">${tile}</span><div class="cc-b">${o.edit?`<button type="button" class="cc-x" data-cc="edit" data-id="${esc(o.edit)}" title="Edit">${main}</button>`:`<div class="cc-x">${main}</div>`}${sub?`<div class="cc-m">${sub}</div>`:""}${o.extra||""}</div>${acts?`<div class="cc-a">${acts}</div>`:""}</div>`};
+  const row=(tile,main,sub,acts,o)=>{o=o||{};return`<div class="cc-row${o.off?" cc-off":""}"><span class="cc-t">${tile}</span><div class="cc-b">${o.edit?`<button type="button" class="cc-x" data-cc="edit" data-id="${esc(o.edit)}" title="Edit">${main}</button>`:o.go&&o.go[1]?`<button type="button" class="cc-x" data-cc="go" data-k="${o.go[0]}" data-id="${esc(o.go[1])}" title="Open">${main}</button>`:`<div class="cc-x">${main}</div>`}${sub?`<div class="cc-m">${sub}</div>`:""}${o.extra||""}</div>${acts||(o.go&&o.go[1])?`<div class="cc-a">${acts||""}${o.go&&o.go[1]?`<button type="button" class="cc-open" data-cc="go" data-k="${o.go[0]}" data-id="${esc(o.go[1])}" aria-label="Open" title="Open">${ic("chev")}</button>`:""}</div>`:""}</div>`};
+  /* what a row made, or changed: a tap opens it (owner, 2026-12-24: "go back to that entry… see what it created and go to them") */
+  const madeIt=p=>p.status==="accepted"&&p.createdId&&itemById(p.createdId)?["item",p.createdId]:null,madeF=(k,f)=>f.status==="added"&&f.id?[k,f.id]:null,
+    chIt=p=>p.status!=="accepted"||!p.targetId?null:p.targetType==="person"||p.targetType==="org"?[p.targetType,p.targetId]:itemById(p.targetId)?["item",p.targetId]:null;
   /* each kind is an inset group under a small heading with its count, like Settings; the tiles carry the kind's colour */
   const block=(k,label,n,rows)=>`<section class="cc-sec k-${k}"><h4 class="cc-sh">${label}<span class="cc-n">${n}</span></h4><div class="cc-grp">${rows}</div></section>`;
   const sub=(word,...bits)=>[word,...bits].filter(Boolean).join(`<span class="cc-dot"> · </span>`);
   const mv=capMoves(cap.id),stM=p=>p.status==="pending"?cb("skip",p.id,"close","Skip","cc-no")+cb("add",p.id,"check",p.cancel?"Cancel it":"Move it","cc-yes"):p.status==="accepted"?lk("undo",p.id,"Undo"):"";
   const mvWord=p=>p.status==="accepted"?`<span class="cc-ok">${ic("check")}${p.cancel?"Cancelled":"Moved"}</span>`:p.status==="pending"?"":`<span class="cc-st">${p.undone?"Put back":"Skipped"}</span>`;
-  const mvRow=p=>{const ev=S.items.find(i=>i.id===p.targetId),was=p.status==="accepted"&&p.prev?p.prev:ev;return row(kindTile("event"),esc(moveText(p)),sub(mvWord(p),was?esc("was "+shortDate(was.date)+(was.time?" · "+was.time:"")):""),stM(p),{off:p.status==="rejected"})};
+  const mvRow=p=>{const ev=S.items.find(i=>i.id===p.targetId),was=p.status==="accepted"&&p.prev?p.prev:ev;return row(kindTile("event"),esc(moveText(p)),sub(mvWord(p),was?esc("was "+shortDate(was.date)+(was.time?" · "+was.time:"")):""),stM(p),{go:chIt(p),off:p.status==="rejected"})};
   /* the sphere is read for each thing (no choice on the capture sheet) and can be changed here, like any other field */
   const sphSel=p=>{if(p.status==="rejected")return"";const it=p.status==="accepted"&&p.createdId&&itemById(p.createdId);return`<select class="sphsel cc-sph" data-cc-sph="${esc(p.id)}" aria-label="Sphere">${sphereOpts((it&&it.sphere)||p.item.sphere||DEFAULT_SPHERE)}</select>`};
-  const group=(label,k)=>{const a=ps.filter(p=>(p.item.kind||"note")===k),m=k==="event"?mv:[];return a.length||m.length?block(k,label,a.length+m.length,a.map(p=>row(kindTile(k),esc(p.item.text),sub(stWord(p.status==="rejected"&&p.undone?"undone":p.status),esc(detail(p)),sphSel(p)),stP(p),{edit:p.status==="pending"&&p.id,off:p.status==="rejected",extra:pplEd(p)})).join("")+m.map(mvRow).join("")):""};
+  const group=(label,k)=>{const a=ps.filter(p=>(p.item.kind||"note")===k),m=k==="event"?mv:[];return a.length||m.length?block(k,label,a.length+m.length,a.map(p=>row(kindTile(k),esc(p.item.text),sub(stWord(p.status==="rejected"&&p.undone?"undone":p.status),esc(detail(p)),sphSel(p)),stP(p),{edit:p.status==="pending"&&p.id,go:madeIt(p),off:p.status==="rejected",extra:pplEd(p)})).join("")+m.map(mvRow).join("")):""};
   const orgPend=F.orgs.filter(o=>o.status==="pending"),orgOf=f=>f.org&&orgPend.find(o=>o.name.toLowerCase()===f.org.toLowerCase());
   const stF=(i,kind,f,addLabel)=>f.status==="pending"?decide(kind,i,addLabel):"";
-  const people=F.people.map((f,i)=>{const o=orgOf(f),s=[f.rel,f.org&&(f.org+(o?" (new organization)":"")),f.role,f.how].filter(Boolean).join(" · ");return row(`<span class="ktile k-person" aria-hidden="true">👤</span>`,esc(f.name),sub(stWord(f.status),esc(s)),stF(i,"p",f,o?"Add both":"Add"),{off:f.status==="skipped"||f.status==="undone"})}).join("");
-  const orgs=F.orgs.map((f,i)=>({f,i})).filter(({f})=>f.status!=="pending"||!F.people.some(p=>p.status==="pending"&&p.org&&p.org.toLowerCase()===f.name.toLowerCase())).map(({f,i})=>row(`<span class="ktile k-org" aria-hidden="true">🏢</span>`,esc(f.name),sub(stWord(f.status),esc([f.type,f.about].filter(Boolean).join(" · "))),stF(i,"o",f),{off:f.status==="skipped"||f.status==="undone"})).join("");
-  const plRows=F.places.map((f,i)=>row(kindTile("place","",f.kind),esc(f.name),sub(stWord(f.status),esc([KN.kindLabel("place",f.kind||"other"),f.town,f.about].filter(Boolean).join(" · "))),stF(i,"l",f),{off:f.status==="skipped"||f.status==="undone"})).join("");
+  const people=F.people.map((f,i)=>{const o=orgOf(f),s=[f.rel,f.org&&(f.org+(o?" (new organization)":"")),f.role,f.how].filter(Boolean).join(" · ");return row(`<span class="ktile k-person" aria-hidden="true">👤</span>`,esc(f.name),sub(stWord(f.status),esc(s)),stF(i,"p",f,o?"Add both":"Add"),{go:madeF("person",f),off:f.status==="skipped"||f.status==="undone"})}).join("");
+  const orgs=F.orgs.map((f,i)=>({f,i})).filter(({f})=>f.status!=="pending"||!F.people.some(p=>p.status==="pending"&&p.org&&p.org.toLowerCase()===f.name.toLowerCase())).map(({f,i})=>row(`<span class="ktile k-org" aria-hidden="true">🏢</span>`,esc(f.name),sub(stWord(f.status),esc([f.type,f.about].filter(Boolean).join(" · "))),stF(i,"o",f),{go:madeF("org",f),off:f.status==="skipped"||f.status==="undone"})).join("");
+  const plRows=F.places.map((f,i)=>row(kindTile("place","",f.kind),esc(f.name),sub(stWord(f.status),esc([KN.kindLabel("place",f.kind||"other"),f.town,f.about].filter(Boolean).join(" · "))),stF(i,"l",f),{go:madeF("place",f),off:f.status==="skipped"||f.status==="undone"})).join("");
   /* relationships and life facts (born, died, lives in) the note states: one group, read against what is stored (src/ties.ts) */
   const relRows=(F.ties||[]).map((f,i)=>row(`<span class="ktile k-person" aria-hidden="true">👥</span>`,esc(capTieText(f)),sub(stWord(f.status),f.status==="pending"&&[f.person,f.other].some(n=>!capPerson(n))?"adds the new person too":""),stF(i,"t",f),{off:f.status==="skipped"||f.status==="undone"})).join("")
     +(F.facts||[]).map((f,i)=>row(`<span class="ktile k-person" aria-hidden="true">👤</span>`,esc(capFactText(f)),sub(stWord(f.status),f.status==="pending"&&f.kind==="place"&&capPerson(f.name)&&hhOfP(capPerson(f.name).id)&&hhOfP(capPerson(f.name).id).members.length>1?"moves out of "+esc(hhName(hhOfP(capPerson(f.name).id)).replace(/^The /,"the ")):""),stF(i,"f",f),{off:f.status==="skipped"||f.status==="undone"})).join("");
   /* updates to records already in the app: what changes, and what it was */
   const up=capUpd(cap.id),updTile=p=>p.targetType==="task"||p.targetType==="event"?kindTile(p.targetType):`<span class="ktile k-${p.targetType==="org"?"org":"person"}" aria-hidden="true">${p.targetType==="org"?"🏢":"👤"}</span>`;
-  const updRows=up.map(p=>row(updTile(p),esc(updText(p)),sub(p.status==="accepted"?`<span class="cc-ok">${ic("check")}Updated</span>`:stWord(p.status==="rejected"&&p.undone?"undone":p.status),esc(updWas(p))),p.status==="pending"?cb("skip",p.id,"close","Skip","cc-no")+cb("add",p.id,"check","Update it","cc-yes"):stP(p),{off:p.status==="rejected"})).join("");
+  const updRows=up.map(p=>row(updTile(p),esc(updText(p)),sub(p.status==="accepted"?`<span class="cc-ok">${ic("check")}Updated</span>`:stWord(p.status==="rejected"&&p.undone?"undone":p.status),esc(updWas(p))),p.status==="pending"?cb("skip",p.id,"close","Skip","cc-no")+cb("add",p.id,"check","Update it","cc-yes"):stP(p),{go:chIt(p),off:p.status==="rejected"})).join("");
   const nAcc=up.filter(p=>p.status==="accepted").length+ps.filter(p=>p.status==="accepted").length+mv.filter(p=>p.status==="accepted").length+F.people.filter(f=>f.status==="added").length+F.orgs.filter(f=>f.status==="added").length+F.places.filter(f=>f.status==="added").length+[...(F.ties||[]),...(F.facts||[])].filter(f=>f.status==="added").length;
   /* one pop-up, not three links in a row: the same choice in a line instead of three */
   const left=capPending(cap),modeLinks=`<select class="cc-modesel" data-cc-mode aria-label="For next time">${CAP_MODES.map(([v,l])=>`<option value="${v}"${mode===v?" selected":""}>${l}</option>`).join("")}</select>`;
@@ -9749,7 +9791,7 @@ function capCardHtml(cap){
   <div class="cc-head"><div class="cc-src">${esc(title)}</div><div class="cc-proc">${procTxt}${dup?" "+dup+" already there, skipped.":""}${left&&!busyP?` ${left===1?"1 thing waits":left+" things wait"} in your Inbox until you add or skip ${left===1?"it":"them"}.`:""}</div></div>
   <div class="cc-list">${group("Events","event")}${group("Tasks","task")}${group("Notes","note")}${people||orgs?block("person","New people and organizations",(people+orgs).split('class="cc-row').length-1,people+orgs):""}${plRows?block("place","New places",F.places.length,plRows):""}${relRows?block("person","Family and life",relRows.split('class="cc-row').length-1,relRows):""}${updRows?block("person","Updates to what you have",up.length,updRows):""}${!ps.length&&!mv.length&&!people&&!orgs&&!plRows&&!relRows&&!updRows?`<p class="cc-empty">${unproc?"Nothing yet. Process it to see the events, tasks and notes in it.":"Nothing new to pull out of this one."}</p>`:""}</div>
   ${S.sample&&!unproc?`<div class="cc-fix"><div class="cc-fbox"><input class="capfix" id="cc_fix" placeholder="${busy?"Reading it again…":"Tell me what to change"}" ${busy?"disabled":""} autocomplete="off" aria-label="Tell me what to change, e.g. the dentist is Tuesday">${S.dict&&!busy?`<button type="button" class="cc-mic" data-cc="mic" aria-label="Dictate" title="Dictate">${ic("mic")}</button>`:""}</div><button type="button" class="cc-send" data-cc="fix" aria-label="Revise" title="Revise" ${busy?"disabled":""}>${ic("up")}</button></div>`:""}
-  ${unproc&&!left?`<div class="cc-go"><button type="button" class="pri" data-cc="again" ${S.sample&&!busyP?"":"disabled"}>${busyP?"Processing…":"Process Now"}</button></div>`:left?`<div class="cc-go"><button type="button" class="pri" data-cc="all">Accept All${left>1?" "+left:""}</button></div>`:""}
+  ${unproc&&!left?`<div class="cc-go"><button type="button" class="pri" data-cc="again" ${S.sample&&!busyP?"":"disabled"}>${busyP?"Processing…":"Process Now"}</button></div>`:left?`<div class="cc-go"><button type="button" class="pri" data-cc="all">Accept All${left>1?" "+left:""}</button></div>`:C.acted&&!unproc?`<div class="cc-go"><button type="button" class="pri" data-cc="close">Done</button></div>`:""}
   <div class="cc-grp cc-opts">${note?`<button type="button" class="cc-opt" data-cc="note"><span>Open Note</span>${ic("chev")}</button>`:""}${!unproc&&S.sample&&!busyP?`<button type="button" class="cc-opt cc-acc" data-cc="again"><span>Process Again</span></button>`:""}<label class="cc-opt"><span>For Next Time</span>${modeLinks}</label></div>
   ${nudge?`<p class="cc-foot">${esc(nudge)}</p>`:""}`}
 function openCapCard(capId,o){
@@ -9766,7 +9808,7 @@ function paintCapCard(){const C=S.capCard,cap=C&&(S.caps||[]).find(k=>k.id===C.i
 async function capCardClick(e){
   const b=e.target.closest&&e.target.closest("[data-cc]");if(!b)return;const C=S.capCard;if(!C)return;const cap=(S.caps||[]).find(k=>k.id===C.id);if(!cap)return;
   const a=b.dataset.cc,id=b.dataset.id,F=capFound(cap),prop=id&&S.props.find(p=>p.id===id),i=+id;
-  const paint=async()=>{await save("caps",cap);const m=g("mbox"),st=m.scrollTop;m.innerHTML=capCardHtml(cap);m.scrollTop=st;render()};
+  const paint=async()=>{C.acted=true;await save("caps",cap);const m=g("mbox"),st=m.scrollTop;m.innerHTML=capCardHtml(cap);m.scrollTop=st;render()};
   const skipped=async()=>{C.skipped=true;if(S.trust){S.trust.cardOk=0;await saveTrust()}};
   switch(a){
     case"close":case"later":{closeModal();return}/* closeModal says what still waits in the Inbox */
@@ -9784,7 +9826,13 @@ async function capCardClick(e){
     case"tskip":{const f=(F.ties||[])[i];if(f){f.status="skipped";await skipped()}return paint()}
     case"fadd":{const f=(F.facts||[])[i];if(f)await capAddFact(cap,f);return paint()}
     case"fskip":{const f=(F.facts||[])[i];if(f){f.status="skipped";await skipped()}return paint()}
-    case"all":{await capAcceptAll(cap);if(S.trust){S.trust.cardOk=C.skipped?0:(S.trust.cardOk||0)+1;await saveTrust()}return paint()}
+    /* one press and it's gone (owner, 2026-12-24: "I just want to click a button and it disappears"): the sheet closes at once, the
+       adding goes on behind it, and the pill opens the card again, where each thing made opens on a tap */
+    case"all":{const n=capPending(cap);S.ccQuiet=true;closeModal();toast("Adding "+n+"…",30000);
+      try{await capAcceptAll(cap)}catch(e){}
+      if(S.trust){S.trust.cardOk=C.skipped?0:(S.trust.cardOk||0)+1;await saveTrust()}render();const left=capPending(cap);
+      toastGo(left?plural(left,"thing")+" couldn't be added and still "+(left===1?"waits":"wait")+".":"Added "+n+" from your note.",left?"Review":"See "+(n===1?"It":"Them"),()=>openCapCard(cap.id),8000);return}
+    case"go":{const k=b.dataset.k;closeModal();if(k==="item")openItem(id);else location.hash="#"+k+":"+id;return}
     case"undoall":await capUndoAll(cap);return paint();
     case"again":return processCapture(cap.id);
     case"note":{const n=capNoteOf(cap);closeModal();if(n)openItem(n.id);return}
@@ -11412,7 +11460,7 @@ const swipesOn=()=>{try{return localStorage.getItem("bj_swipe")!=="off"}catch(_)
 function paintBnav(){
   /* Phone tab bar (docs/DESIGN.md): Today, Tasks, New, Inbox, More, and Search as its own round button at the end (as in iOS 26). */
   const n=document.getElementById("bnav");if(!n)return;
-  const pend=(S.props||[]).filter(p=>p.status==="pending").length;
+  const pend=S.props?wantNew().length:0; /* the ones marked "won't be added" ask for nothing, so they are not counted */
   const v=S.view;
   const tabs=[["day:"+today(),"today","Today",["daily","month","year"].includes(v)],["list:tasks","tasks","Tasks",v==="list"&&S.arg==="tasks"],["cap","plus","New",false],["review","inbox","Inbox",v==="review",pend]];
   n.innerHTML=tabs.map(([h,i,l,a,c])=>h==="cap"?`<a href="#" class="capb" data-act="capture"><span class="i">${ic(i)}</span>${l}</a>`:`<a href="#${h}" class="${a?"on":""}"><span class="i">${ic(i)}</span>${c?`<span class="n">${c>99?"99+":c}</span>`:""}${l}</a>`).join("")+`<a href="#more" class="${v==="more"?"on":""}"><span class="i">${ic("menu")}</span>More</a><a href="#" class="srchb" data-act="find" aria-label="Search" title="Search"><span class="i">${ic("search")}</span></a>`;

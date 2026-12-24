@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attentionTiles, sweepDue, newerSweep, needsFollowUp, priorityCap, priorityMeter, priorityToast, splitPersonTasks } from "./attention";
+import { attentionTiles, bgSweepDue, sweepDue, newerSweep, needsFollowUp, priorityCap, priorityMeter, priorityToast, splitPersonTasks } from "./attention";
 
 const DAY = 864e5;
 const now = Date.parse("2026-12-02T12:00:00Z");
@@ -100,5 +100,15 @@ describe("newerSweep", () => {
     expect(newerSweep(mine, null)).toBe(mine);
     expect(newerSweep(mine, {})).toBe(mine);
     expect(newerSweep(null, { at: "yesterday" })).toBe(null);
+  });
+});
+
+describe("bgSweepDue", () => {
+  const now = Date.UTC(2026, 11, 24, 13);
+  it("runs when nothing ran in the last 45 minutes, or never", () => {
+    expect(bgSweepDue(undefined, now)).toBe(true);
+    expect(bgSweepDue(now - 3 * 24 * 36e5, now)).toBe(true);
+    expect(bgSweepDue(now - 45 * 60e3, now)).toBe(true);
+    expect(bgSweepDue(now - 10 * 60e3, now)).toBe(false);
   });
 });

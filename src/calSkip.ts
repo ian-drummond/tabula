@@ -102,3 +102,10 @@ export function skipCall(p: CalProp, m: Model, ctx: { ownerName?: string } = {})
 
 /** true when the proposal is marked "won't add" */
 export const skips = (p: CalProp, m: Model, ctx?: { ownerName?: string }): boolean => !!skipCall(p, m, ctx)?.skip;
+
+/** Did this one press decide everything the owner had to decide? Then the "won't add" rows are set aside with it. False when nothing
+ *  was waiting for him: ticking marked rows by hand touches only those. */
+export function decidesAll(chosen: readonly string[], waiting: readonly string[]): boolean {
+  const s = new Set(chosen);
+  return waiting.length > 0 && waiting.every((id) => s.has(id));
+}

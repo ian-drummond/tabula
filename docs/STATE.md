@@ -1,7 +1,18 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-21.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-24.
 
 ## Where we are
+- **Built 2026-12-24, newest (owner, on the phone: "I look at the inbox and it still shows the things that I ignored… last swept date
+  is consistently wrong… when I process things I want them to disappear"; and on a capture: "I just want to click a button and it
+  disappears"):** his backup showed six calendar rows marked "won't be added" (Dec 21 and 22) left behind: Select all skips them and
+  only a sweep cleared them, and no sweep had run since Dec 21, while mail filled the Inbox without one. Now (1) confirming or
+  dismissing everything there was to decide also sets the marked rows aside (`setAside`, `CS.decidesAll`), their heading has **Clear
+  All** with Undo, past ones clear on open, and the phone's Inbox badge and "N left" no longer count them; one failing suggestion can't
+  stop a bulk confirm. (2) `sweepBg` sweeps by itself on open, on return and while open, at most every 45 minutes: calendars, then the
+  time is saved, then mail (which can be cut off by putting the phone away). Start the Day's own sweep was once per page load, which on
+  a phone is days; it is timed now. (3) From your note: **Accept All** closes the sheet at once and adds behind it, with "Added N from
+  your note · See Them"; Done stays pinned at the top, and is the bottom button after deciding one by one; each added row opens what it
+  made. Checked in demo mode on an emulated iPhone 13 and at 1300×850 with a stand-in Google; not in Safari or on his real calendars.
 - **Fixed 2026-12-21, newest (owner, Events page in Safari: "doesn't let me type more than one letter"):** the search box on Events,
   People, Places, Tags, Collections and Captures lost focus after each letter or pause. The page redraws as you type and puts focus
   back, but the list header was then built a moment later by a MutationObserver, which moved the box and so dropped its focus.
