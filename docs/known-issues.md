@@ -31,6 +31,8 @@ Remove a line when fixed.
   (as before this change). Checked in Chromium (desktop and iPhone emulation) only, not real iOS Safari.
 - Edit mode (people, collections, organizations): a draft kept after leaving the page lives only in memory; it is gone after a reload (the browser asks first).
 - `npm run lint` passes with warnings, all in the legacy `public/legacy/app.js` (and one in `src/importZip.ts`).
+- The background sweep (`sweepBg`) runs only while the app is open on some device, so "Swept" can be old when it is first opened; it
+  updates within about ten seconds. If Google can't be read the old time stays. The server's morning count still includes rows marked "won't be added".
 - A failed save is retried once, then the screen reloads that record.
 - Synced settings (`meta/prefs`, `src/prefs.ts`: priority cap, Inbox last looked, Today blocks, Needs a look Leave, swipe actions):
   the later change wins per setting, by each device's clock, so a device whose clock runs far ahead can win a race it shouldn't.

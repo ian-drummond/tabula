@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCalEvent, learn, selfReply, skipCall, skips, titleKey, type CalProp } from "./calSkip";
+import { decidesAll, isCalEvent, learn, selfReply, skipCall, skips, titleKey, type CalProp } from "./calSkip";
 
 const ev = (o: Partial<CalProp> & { text?: string; whose?: string } = {}): CalProp => ({
   kind: "add", status: "pending", calName: o.calName ?? "Family", org: o.org, attendees: o.attendees, keep: o.keep,
@@ -78,4 +78,13 @@ describe("skipCall", () => {
     expect(skips(ev({ keep: false }), learn([]))).toBe(true);
     expect(skips(ev({ whose: "other", keep: true }), learn([]))).toBe(false);
   });
+});
+
+describe("decidesAll", () => {
+  it("is true only when every suggestion he had to decide was chosen", () => {
+    expect(decidesAll(["a", "b"], ["a", "b"])).toBe(true);
+    expect(decidesAll(["a", "b", "skipped"], ["a", "b"])).toBe(true);
+    expect(decidesAll(["a"], ["a", "b"])).toBe(false);
+  });
+  it("is false when only marked rows waited", () => expect(decidesAll(["skipped"], [])).toBe(false));
 });

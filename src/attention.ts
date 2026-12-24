@@ -111,6 +111,11 @@ export function sweepDue(lastSweepAt: number | undefined, nowMs: number): boolea
   return !lastSweepAt || nowMs - lastSweepAt > SWEEP_STALE_MS;
 }
 
+/** How often the app sweeps by itself while it is open (calendars, then mail). */
+export const BG_SWEEP_MS = 45 * 60e3;
+/** True when a background sweep may run: the last one was 45 minutes ago or more, or never. */
+export const bgSweepDue = (lastAt: number | null | undefined, nowMs: number): boolean => !lastAt || nowMs - lastAt >= BG_SWEEP_MS;
+
 export type SweepRecord = { at: number; n?: number | null };
 /** The sweep record to show: whichever of the two ran last. A record read from the database (at start, on return to the
  *  app, or from another device) never replaces a newer sweep this device has already run (owner, 2026-12-07: "I have

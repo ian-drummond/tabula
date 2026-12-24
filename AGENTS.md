@@ -62,10 +62,14 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   `src/reviewPeek.ts` (`window.tabulaPeek`, `RPK` in `app.js`): a title naming the record and the change, a line in words, never a
   bare kind or source word. A new proposal kind gets its wording there, with a test. Its rows open `mrPeek` on a tap or hold.
 - Which calendar suggestions are marked "won't add" is decided only in `src/calSkip.ts` (`window.tabulaCalSkip`, `CS`; `skipOf` in
-  `app.js`), from the owner's past calls; a new rule goes there with a test. Marked ones are shown, never hidden, and never counted as
+  `app.js`), from the owner's past calls; a new rule goes there with a test. Marked ones are shown until the owner has decided the rest (`setAside`), and never counted as
   new: count waiting proposals with `wantNew()`, list them with `inboxNew()`. Setting one aside for him uses `dismissReason: "auto"`,
   which learning ignores. A marked one never shows the blue ✓ or a primary Confirm: rows use `rowActs`/`skipLine` ("Add anyway"
   + ✕), lists put them last under `skipHead`, and Select all / Confirm All leave them out.
+
+- Anything that reads calendars or mail for new suggestions goes through `runSweep` (asked for) or `sweepBg` (by itself, paced by
+  `bgSweepDue`), which run one at a time; the time shown is saved only by `noteSweep`. Never use a once-per-load flag for something that should
+  happen daily: a phone keeps the app loaded for days, so compare a time or a day.
 
 - Connected items on object pages: what a lens is and how it filters lives in `src/lens.ts`; what Story (the Digest detail level) folds, its month chapters and the
   recap prompt live in `src/digest.ts` (both tested; `app.js` only draws). A page gets lenses by registering itself in `S.lensPg`. Saved lenses and

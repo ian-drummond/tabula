@@ -361,9 +361,11 @@ later is a translation, not a redesign. Full reasoning: `docs/product/plan-mobil
   subtitle, then one inset group per kind on the grouped background under a small grey heading with its count (the kind tiles carry
   the colour; no coloured edges). A row is the kind tile, the title over one grey line (Added or Skipped, the details, the sphere as
   a quiet pop-up), and at its trailing edge two round buttons, ✕ Skip and + Add (a ✓ for Move it or Cancel it; "Add both" for a person
-  at a new organization); once decided, Undo is the one trailing link. Tapping a pending title opens it in the Inbox to edit. Under
+  at a new organization); once decided, Undo is the one trailing link. Tapping a pending title opens it in the Inbox to edit; a row that was added
+  has a chevron, and a tap opens what it made. The navigation bar stays pinned while the list scrolls. **Accept All closes the sheet at
+  once** and the pill says "Added N from your note · See Them", which opens the card again (owner, 2026-12-24). Under
   the groups: a Messages-style field to revise (mic inside, an accent ↑ to send), **Accept All** as the one full-width primary only
-  while something waits (**Process Now** when it isn't processed), then a Settings-style group: **Open Note**, **Process Again** and
+  while something waits (**Process Now** when it isn't processed; **Done** once the last row was decided here), then a Settings-style group: **Open Note**, **Process Again** and
   **For Next Time** (a pop-up that sets how the AI is trusted, S.maint.capReview): **Ask me every time** (default),
   **Add single items for me** (a capture that gave exactly one thing and no new person), **Add what's certain for me** (confidence
   98% or more, no guessed due date, no new person). The card opens only when something is left to decide; otherwise the usual
@@ -527,6 +529,8 @@ Added with the people, organization and sweep work. Same components, no new cont
      details) and Never Suggest This Again, and **Edit…** (the full editor) at the far right. No Snooze in the Inbox: a suggestion
      comes in or it doesn't. No emoji.
   The Calendar group says under its heading that each sweep reads today's and tomorrow's events.
+  Rows marked "won't be added" sit last under their own heading with **Clear All** (Undo in the pill). They are never counted as left
+  to decide, and go when everything else is confirmed or dismissed in one press, or once their day has passed (2026-12-24).
 - **From your entries:** one card per thing the owner wrote: "You wrote · typed · 6:41 PM", attachments as chips beside it, and
   **Revise…** (a text link that opens the correction box with Dictate, Revise, Cancel, Attach File and Add Link; Enter sends,
   Esc closes). Their words appear once, plainly, and what the AI made of them is listed inside the same card as Inbox cards

@@ -114,6 +114,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
   also heard as Double Bull). Then capture "dinner with VeraCross friends at Double Bull" with no type picked: the card should show
   one event today, "Veracross" and "Double Bowl" spelled right, and no new person. Close the card without adding: a toast should say
   it waits in the Inbox. The older dinner still in the Inbox needs Add once (and untick Vera).
+- Processed things leaving the screen (2026-12-24), on the phone: open the app, wait ten seconds: Inbox should say "Swept just now". Select
+  all, Confirm: the list should be empty, "won't be added" rows included. After a long capture, Accept All should close the sheet; See Them opens it.
 - Won't-add calendar suggestions (2026-12-15), on the phone: Inbox and Start the Day's Bring in step should list them last under
   "Won't be added" with a grey "Add anyway" (no blue ✓); Select all should leave them out. (Jen's events were seen marked on 12-15.)
 - Note titles and the Notes and Documents pages (2026-12-07), on the live app: after opening, a toast should say how many notes got
