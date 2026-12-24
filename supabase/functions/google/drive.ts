@@ -20,7 +20,8 @@ export function planFor(mimeType: string, size?: number | string): Plan {
   if (m === APPS + "document" || m === APPS + "presentation") return { how: "export", mime: "text/plain" };
   if (m === APPS + "spreadsheet") return { how: "export", mime: "text/csv" }; // Drive exports the first sheet only
   if (m.startsWith(APPS)) return { how: "none" }; // folder, form, drawing, shortcut, map, site…
-  if (m === "application/pdf" || m === DOCX) return n > BIN_CAP ? { how: "too_large" } : { how: "media", kind: "bin", cap: BIN_CAP };
+  // a picture is fetched too: the browser has its text read (src/readPictures.ts)
+  if (m === "application/pdf" || m === DOCX || /^image\/(jpeg|png|gif|webp|heic|heif|bmp|avif)$/.test(m)) return n > BIN_CAP ? { how: "too_large" } : { how: "media", kind: "bin", cap: BIN_CAP };
   if (m.startsWith("text/") || m === "application/json" || m.endsWith("+json") || m === "application/xml" || m.endsWith("+xml") || m === "application/xhtml+xml") {
     return { how: "media", kind: "text", cap: TEXT_CAP }; // a larger file is cut off with a Range request
   }

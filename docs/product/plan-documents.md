@@ -38,7 +38,7 @@ An item with `kind: "document"` (saved only through `save("items", …)`):
 - **Any web page:** a new Edge Function `fetch-doc` fetches and strips it. SSRF guard: https only, no private or loopback
   addresses, redirects re-checked, byte and time caps. Pages that need a login or JavaScript come back with the title and link
   only, `textStatus: "none"`.
-- **Scans and images:** no OCR in v1; the document is saved with its link and "No text found".
+- **Scans and images:** read by the AI since 2026-12-24 (`src/readPictures.ts`).
 
 ## Title, summary, suggestions
 - Title: the Drive file name, the page's title, or the file name. If it is generic ("Untitled document", "IMG_1234", a

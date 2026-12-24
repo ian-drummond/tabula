@@ -73,8 +73,7 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
 - **Documents** (plan: `docs/product/plan-documents.md`): a `document` item kind that keeps a link and the stripped text. Drop or
   paste a link (Google Doc or any page) or a file; upload to a "Second Thoughts" Drive folder. Five pull requests, in that file.
   The owner has allowed `drive.readonly`. Pull requests 1 (the kind), 2 (text from web pages and files) and 3 (read Drive through
-  the `google` function) and 4 (upload to a "Second Thoughts" Drive folder, `where: "drive"`) are built, and 5 (AI summary and clear title, summaries on list rows, Inbox suggestions of people, tags and sphere). Left: OCR for scans,
-  a "changed in Drive since" hint.
+  the `google` function) and 4 (upload to a "Second Thoughts" Drive folder, `where: "drive"`) are built, and 5 (AI summary and clear title, summaries on list rows, Inbox suggestions of people, tags and sphere). Left: a "changed in Drive since" hint; every tab of a Google Sheet (first only today); joining several photos of one letter into one document.
 - Views leftovers (2026-12-03): nested rule groups (rules are one level today); a Rules row on the People, Events and Tags pages' own
   controls (their lists accept rules but only list pages can save a view); pin by touch on a phone (there is no sidebar to drop on; pins reorder by touch on the More page);
   a saved view's own icon or emoji; "Tag is under…" in rules.

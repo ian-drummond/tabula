@@ -38,6 +38,7 @@ import * as glossary from "./glossary";
 import * as documents from "./documents";
 import * as docText from "./docText";
 import * as docAi from "./docAi";
+import * as readPictures from "./readPictures";
 import * as titles from "./titles";
 import * as lessons from "./lessons";
 import * as timeline from "./timeline";
@@ -157,7 +158,7 @@ import * as liveEditor from "./liveEditor";
 // settings that follow the owner across devices (src/prefs.ts): the app saves them with set and redraws on the event
 (window as unknown as { tabulaPrefs: unknown }).tabulaPrefs = { set: setPref, event: PREFS_EVENT };
 // documents: reading a link or a drop, the new record, and the text read from a page or file (src/documents.ts, src/docText.ts)
-(window as unknown as { tabulaDocuments: unknown }).tabulaDocuments = { ...documents, ...docText, ...docAi };
+(window as unknown as { tabulaDocuments: unknown }).tabulaDocuments = { ...documents, ...docText, ...docAi, ...readPictures };
 
 // capture from outside the app: the forwarding address, forwarded email as capture text, and /?capture links (src/inbound.ts)
 (window as unknown as { tabulaInbound: unknown }).tabulaInbound = { ...inbound, ...exif };
