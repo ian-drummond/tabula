@@ -1029,9 +1029,15 @@ function docChip(it){if(it.kind!=="document")return"";const u=window.tabulaDocum
    `fetch-doc` function, a Word, PDF or text file in the browser (src/docText.ts). The text goes in `detail` (searchable); text the owner
    has edited is never replaced. The title is the one the source gave (a dragged link carries its text), else the page's or file's own,
    else a name made from the address. A file already saved is never added twice. */
-async function readDocument(it){const DD=window.tabulaDocuments,u=DD.docUrl(it);
-  if(!u)return{status:"none",note:"There's no link to read.",words:0,edited:false};
-  let res;try{res=await DD.readFromLink(u,window.tabulaFetchDoc,window.tabulaDriveDoc)}catch(e){res={status:"failed",text:"",note:"Couldn't read it."}}
+/* what a document with no link can be read from again: the photo it was made from, or its file kept in the app */
+const docSource=it=>{const d=it.doc||{},ph=d.photo&&S.imgs.find(m=>m.id===d.photo),f=(it.files||[]).find(f=>f.where==="app"&&f.aid);return ph?{photo:ph}:f&&S.assets&&S.assets.read?{file:f}:null};
+async function readDocument(it,quiet){const DD=window.tabulaDocuments,u=DD.docUrl(it),src=u?null:docSource(it),o=readOpts(quiet?"":shortOf(it).slice(0,40));
+  if(!u&&!src)return{status:"none",note:"There's no link or file to read.",words:0,edited:false};
+  let res;try{
+    if(u)res=await DD.readFromLink(u,window.tabulaFetchDoc,window.tabulaDriveDoc,o);
+    else if(src.photo)res=await DD.pictureToText(await imgBlob(src.photo),{...o,tier:it.doc.scan&&it.doc.scan.hand?"default":"quick"});
+    else{const b=await S.assets.read(src.file.aid);res=await DD.textFromFile(new File([b],src.file.name||it.doc.fileName||"file",{type:src.file.type||it.doc.mime||b.type}),o)}
+  }catch(e){res={status:"failed",text:"",note:"Couldn't read it."}}
   const r=DD.applyRead(it,res);await saveItem(it);
   return{status:res.status,note:res.note,words:DD.wordCount(res.text),edited:r.edited}}
 const docSay=r=>r.status==="ok"?r.words.toLocaleString()+" words saved":(r.note||"no text");
@@ -1101,7 +1107,7 @@ async function addDocumentFiles(files){const DD=window.tabulaDocuments,DP=window
   /* on the Documents page a picture is a document too */
   for(const f of [...sorted.files,...sorted.images]){
     const readable=DP.canRead(f);if(readable)toast("Reading "+f.name+"…",30000);
-    const res=readable?await DD.textFromFile(f):{status:"none",text:"",note:"Too large to read its text here. The file is kept."},title=res.title||DD.stemTitle(f.name);
+    const res=readable?await DD.textFromFile(f,readOpts(f.name)):{status:"none",text:"",note:"Too large to read its text here. The file is kept."},title=res.title||DD.stemTitle(f.name);
     const drv=mode==="drive"?await fileToDrive(f):null,file=!drv&&mode!=="link"?await fileToApp(f):null;
     if(res.status!=="ok"&&!drv&&!file){toast("Nothing was added for "+f.name+": "+(res.note||"no text")+(mode==="link"?" Files are not kept (Settings › Appearance).":""),8000);continue}
     const base={id:uid("i"),today:today(),sphere:DEFAULT_SPHERE};
@@ -1119,9 +1125,9 @@ async function addDocumentFiles(files){const DD=window.tabulaDocuments,DP=window
 function pickDocumentFiles(){const i=document.createElement("input");i.type="file";i.multiple=true;i.onchange=()=>{if(i.files.length)addDocumentFiles(i.files)};i.click()}
 /* under a document's property line: what was read, and a way to read it again */
 function docNote(x){const d=x.kind==="document"&&x.doc;if(!d)return"";const DD=window.tabulaDocuments;
-  const m=d.textStatus==="ok"?DD.wordCount(x.detail).toLocaleString()+" words saved from "+(d.provider==="upload"?"the file":"the link")+(d.fetchedAt?" · "+shortDate(ymd(new Date(d.fetchedAt))):"")+(d.truncated?" · long, so the end was cut off":""):(d.note||"No text saved yet.");
+  const m=d.textStatus==="ok"?DD.wordCount(x.detail).toLocaleString()+" words saved"+(d.scan?"":d.provider==="upload"?" from the file":" from the link")+(d.fetchedAt?" · "+shortDate(ymd(new Date(d.fetchedAt))):"")+(d.truncated?" · long, so the end was cut off":"")+(d.scan?". "+DD.scanSay(d):""):(d.note||"No text saved yet.");
   const sum=d.summary?`<p class="dsm">${esc(d.summary)}</p>`:"",canSum=!d.summary&&S.sample&&d.textStatus==="ok"&&String(x.detail||"").trim();
-  return sum+`<p class="mute dsm">${esc(m)}${DD.docUrl(x)?` <button class="lnk" data-act="docread" data-id="${esc(x.id)}">Read Text Again</button>`:""}${canSum?` <button class="lnk" data-act="docsum" data-id="${esc(x.id)}">Summarize</button>`:""}</p>`}
+  return sum+`<p class="mute dsm">${esc(m)}${DD.docUrl(x)||docSource(x)?` <button class="lnk" data-act="docread" data-id="${esc(x.id)}">Read Text Again</button>`:""}${canSum?` <button class="lnk" data-act="docsum" data-id="${esc(x.id)}">Summarize</button>`:""}</p>`}
 /* New document (owner, 2026-12-07: "shouldn't this new document also provide an interface to upload a doc? And does it also accept drag
    and drop?"): one sheet with a link box, Choose a File…, and a box to drop files on. A file dropped anywhere on the sheet is added as a
    document (the page-wide drop handler below knows the sheet is open), and so is anything chosen. Links still paste and drop as before. */
@@ -2064,8 +2070,9 @@ async function reviseCapture(capId,fix,o){
   let res=null,err=null;
   const asDoc=!!(note0&&note0.kind==="document");
   /* a quick line: the app's own reading goes with it, so a dinner with friends stays an event unless the words say otherwise */
-  const hint=!jr&&!fix&&old.length&&old.every(p=>p.item.kind==="event")?"The app's quick reading of this entry (follow it unless the text clearly says otherwise): "+old.map(p=>p.item.kind+' "'+p.item.text+'"'+(p.reason?" ("+p.reason.replace(/^I read this as [^.]*because /,"because ").replace(/\.$/,"")+")":"")).join("; ")+".":"";
-  try{res=await engineRun({type:jr?"journal":"quick",text,day,events:evs,split:jr,hint,what:asDoc?"a document the owner saved (a CV or profile, a report, letters, family history, an old email thread)":jr?"a spoken or typed journal entry":"a quick entry typed or dictated into a planner",entities:true})}catch(e){res=null;err=e}
+  const paper=asDoc&&note0.doc&&note0.doc.scan;
+  const hint=paper?window.tabulaDocuments.PAGE_HINT:!jr&&!fix&&old.length&&old.every(p=>p.item.kind==="event")?"The app's quick reading of this entry (follow it unless the text clearly says otherwise): "+old.map(p=>p.item.kind+' "'+p.item.text+'"'+(p.reason?" ("+p.reason.replace(/^I read this as [^.]*because /,"because ").replace(/\.$/,"")+")":"")).join("; ")+".":"";
+  try{res=await engineRun({type:jr?"journal":"quick",text,day,events:evs,split:jr,hint,what:paper?"the text of a page the owner photographed or scanned (a letter, a bill, a receipt, a flyer, a form, handwritten notes)":asDoc?"a document the owner saved (a CV or profile, a report, letters, family history, an old email thread)":jr?"a spoken or typed journal entry":"a quick entry typed or dictated into a planner",entities:true})}catch(e){res=null;err=e}
   S.capBusy=null;
   /* read at this version of processing: the background re-read skips it until its text changes or processing learns more */
   if(res&&!fix&&note0){note0.proc=PX.stamp(note0);await saveItem(note0)}
@@ -2829,7 +2836,7 @@ async function shrink(file,max){
       blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",q));if(blob&&blob.size<=lim)break;sc*=.8;q=Math.max(.6,q-.06)}
     return{blob:blob||file,w,h}}catch(e){return{blob:file,w:0,h:0}}}
 function keyImg(it){if(!it||!S.imgs.length)return null;const ms=imgsOf(it.id);if(!ms.length)return null;return ms.find(m=>m.id===it.thumb)||ms.slice().sort((a,b)=>(a.created||0)-(b.created||0))[0]}
-function keyHero(it){if(!it||it.sensitive)return"";const m=keyImg(it);return m?`<div class="khero"><img src="${esc(imgSrc(m))}" alt="${esc(m.desc||"")}" data-act="imgview" data-iid="${esc(m.id)}" title="${esc(m.desc||"Key image")} (click to enlarge)"></div>`:""}
+function keyHero(it){if(!it||it.sensitive)return"";const m=keyImg(it);return m?`<div class="khero${it.doc&&it.doc.photo===m.id?" page":""}"><img src="${esc(imgSrc(m))}" alt="${esc(m.desc||"")}" data-act="imgview" data-iid="${esc(m.id)}" title="${esc(m.desc||"Key image")} (click to enlarge)"></div>`:""}
 function keyThumb(it,cls){if(!it||it.sensitive)return"";const m=keyImg(it);return m?`<img class="ktm ${cls||""}" src="${esc(imgSrc(m))}" alt="" draggable="false" loading="lazy" data-act="imgview" data-iid="${esc(m.id)}" title="${esc((m.desc||"Key image")+" (click to open)")}">`:""}
 function imagesRow(it){
   const ms=imgsOf(it.id).slice().sort((a,b)=>(a.created||0)-(b.created||0)),k=keyImg(it),id=esc(it.id);
@@ -4936,7 +4943,7 @@ async function addImage(file,parentId,o){
   upsertLocal("imgs",m);await save("imgs",m);
   if(o.original!==false)keepOriginal(m,file);
   {const host=parentId&&itemById(parentId);if(host&&!host.thumb&&imgsOf(parentId).filter(x=>x.id!==m.id).length===0){host.thumb=m.id;host.updated=Date.now();upsertLocal("items",host);await save("items",host)}}
-  describeImage(m,blob);return m}
+  describeImage(m,blob,{file,noPage:S.people.some(p=>p.id===parentId)}).catch(()=>{});return m}
 /* with My Google Drive on (Settings › Appearance › Attachments), a picture added from the computer also keeps its full-size original in
    the owner's Drive, in the background; the app keeps only the small copy it shows. `m.orig` holds the Drive link. */
 let ORIG_Q=Promise.resolve();
@@ -4984,7 +4991,7 @@ async function placePhotos(force){
   <div class="row" style="margin-top:var(--s3)"><span class="sp"></span><button type="button" id="ph_keep" class="lnk">Keep in Images</button></div>`);
   const done=async(fn,msg)=>{const snap=L.map(m=>({m,parent:m.parent,people:(m.people||[]).slice()}));
     for(const m of L){delete m.place;fn(m);if(!m.desc&&m.note)m.desc=m.note;upsertLocal("imgs",m);await save("imgs",m)}
-    closeModal();render();
+    closeModal();render();lookSoon(L);
     toastUndo(msg,async()=>{for(const s of snap){s.m.place="ask";s.m.parent=s.parent;s.m.people=s.people;upsertLocal("imgs",s.m);await save("imgs",s.m)}render()});
     setTimeout(()=>placePhotos(),400)};
   const box=g("mbox");
@@ -5066,9 +5073,62 @@ async function applyPhotoReview(R,close){
     const m=e.m;delete m.place;delete m.imp;m.parent=parent;m.people=[...new Set([...(m.people||[]),...ppl])];upsertLocal("imgs",m);await save("imgs",m);n++;
     if(host&&room&&!host.thumb){host.thumb=m.id;host.updated=Date.now();upsertLocal("items",host);await save("items",host)}}
   if(!R.local)for(const e of drop){S.imgs=S.imgs.filter(x=>x.id!==e.id);await del("imgs",e.id);try{if(S.assets&&S.assets.delete&&e.aid)await S.assets.delete(e.aid)}catch(x){}}
-  close();render();
+  close();render();if(!R.local)lookSoon(keep.map(([e])=>e.m));
   toast("Added "+n+" photo"+(n===1?"":"s")+(drop.length&&!R.local?". Removed the other "+drop.length+".":".")+(full.size?" "+[...full].join(", ")+" already had "+MAXIMG+" images, so some stayed in Images.":""),6000)}
-async function describeImage(m,blob){if(!S.sample)return;try{const lim=await S.sample.limits();if(!lim||!lim.images)return;const r=await S.sample("Describe this image in one or two plain sentences for a personal journal archive: the setting, the activity, notable objects and any visible text. Do not identify real people from their faces or guess names; just say how many people there are and what they are doing. Reply with the description only.",{images:[blob],modelTier:"quick"});m.desc=(r.text||"").trim();upsertLocal("imgs",m);await save("imgs",m);paintContent()}catch(e){}if(m.desc)await suggestImgTags(m)}
+/* a new image is looked at once (lookPrompt in src/readPictures.ts): what is in it, and whether it is a page of text (a letter, a
+   flyer, a receipt, handwriting) or just a photo. Only a page of text is read in full and becomes a document (photoDoc), so ordinary
+   photos never reach the Inbox. `m.look` says it was looked at. Changes go through imgMut: the owner may place, tag or remove the
+   image while the AI is still answering. o.file = the original, sharper than the stored copy; o.again = describe only, replacing the
+   description; o.noPage = never a document (a profile photo); o.bg = the daily pass, silent */
+const imgNow=m=>S.imgs.find(x=>x.id===m.id);
+async function imgMut(m,fn){const c=imgNow(m);if(!c)return null;fn(c);upsertLocal("imgs",c);await save("imgs",c);return c}
+const imgBlob=async m=>m.aid&&S.assets&&S.assets.read?await S.assets.read(m.aid):await (await fetch(imgSrc(m))).blob();
+const imgSens=m=>imgLinks(m).some(id=>(itemById(id)||{}).sensitive);
+const imgFace=m=>S.people.some(p=>p.photoImg===m.id||p.id===m.parent);
+const aiAway=e=>navigator.onLine===false||["cap","offline","network"].includes(e&&e.code);
+async function describeImage(m,blob,o){o=o||{};if(!S.sample)return;const DD=window.tabulaDocuments;let k=null,err=null;
+  try{const lim=await S.sample.limits();if(!lim||!lim.images)return;k=DD.parseLook(await S.sample.json(DD.lookPrompt(),{images:[blob],modelTier:"quick"}))}catch(e){err=e}
+  if(!k){if(!aiAway(err)&&!o.again)await imgMut(m,c=>{c.look={fail:((c.look&&c.look.fail)||0)+1}});return}
+  let fresh=false;const c=await imgMut(m,c=>{if(k.desc&&(o.again||!String(c.desc||"").trim())){c.desc=k.desc;fresh=true}c.look={at:Date.now(),...(k.page?{page:true}:{})}});if(!c)return;
+  paintContent();
+  if(k.page&&!o.noPage&&!o.again&&!imgSens(c)&&await photoDoc(c,o.file||blob,{hand:k.hand,bg:o.bg}))return;
+  const now=imgNow(m);if(fresh&&now)await suggestImgTags(now)}
+/* images that came in without being looked at (shared from the phone, kept from an import), one at a time in the background */
+let LOOK_Q=Promise.resolve();
+function lookSoon(L){for(const m of L)LOOK_Q=LOOK_Q.then(async()=>{const c=imgNow(m);if(!c||c.place||c.look||imgFace(c)||imgSens(c))return;await describeImage(c,await imgBlob(c))}).catch(()=>{})}
+/* the AI's reading of a picture of a page, for src/docText.ts; `name` shows which scanned page it is on */
+const readOpts=name=>({ask:S.sample?async(prompt,images,tier)=>(await S.sample(prompt,{images,modelTier:tier})).text:undefined,onPage:name?(i,n)=>{if(n>1)toast("Reading "+name+": scanned page "+i+" of "+n+"…",60000)}:undefined});
+/* a photo of a page becomes a document holding its text, with the photo on it: searchable, named, and processed like any document (its
+   tasks, events, people and changes wait in the Inbox). The first three in ten minutes are processed at once; more (a pile of photos)
+   wait for the daily deep pass, so the Inbox isn't flooded. o.asked = the owner's Read Its Text. Returns the document, or null. */
+const photoDocOf=m=>V().find(i=>i.kind==="document"&&i.doc&&i.doc.photo===m.id);
+const PH_BUSY=new Set();let PH_PROC=[];
+async function photoDoc(m,file,o){o=o||{};const DD=window.tabulaDocuments,had=photoDocOf(m);if(had)return had;if(PH_BUSY.has(m.id))return null;PH_BUSY.add(m.id);
+  try{
+    const r=await DD.pictureToText(file,{...readOpts(""),tier:o.hand?"default":"quick"});
+    if(r.status!=="ok"||(!o.asked&&!DD.worthKeeping(r.text))){
+      if(o.asked)toast(r.note||"No text was found in the picture.",6000);
+      /* the reading failed, not the picture: the daily pass tries again */
+      else if(r.status==="failed")await imgMut(m,c=>{c.look={fail:((c.look&&c.look.fail)||0)+1}});
+      return null}
+    const c=imgNow(m);if(!c)return null;const sens=imgSens(c),host=imgLinks(c).map(itemById).filter(Boolean)[0];
+    const it=DD.newPhotoDocument({id:uid("i"),day:DAYS.photoDay(c,imgParentDay(c.parent||""))||today(),sphere:imgSph(c),photo:c.id,fileName:c.name});
+    it.thumb=c.id;if(sens)it.sensitive=true;DD.applyRead(it,r);await saveItem(it);
+    await imgMut(c,x=>{x.links=[...new Set([...(x.links||[]),it.id])];x.look={at:Date.now(),page:true}});
+    if(host)await linkItems(it,host);
+    if(!sens)await aiDocument(it);
+    if(DD.isGenericTitle(it.text)){it.text=TT.localTitle(it.detail)||it.text;await saveItem(it)}
+    if(!o.bg){toastUndo("Read the text in the photo. Added document: "+shortOf(it).slice(0,50),async()=>{S.items=S.items.filter(i=>i.id!==it.id);S._m=null;await del("items",it.id);if(host){host.related=(host.related||[]).filter(x=>x!==it.id);await saveItem(host)}
+        await imgMut(c,x=>{x.links=(x.links||[]).filter(l=>l!==it.id)});render()},()=>openItem(it.id));
+      PH_PROC=PH_PROC.filter(t=>Date.now()-t<6e5);if(!sens&&(o.asked||PH_PROC.length<3)){PH_PROC.push(Date.now());intakeDocs([it])}}
+    return it}
+  finally{PH_BUSY.delete(m.id)}}
+/* once a day, after the other background reading: a few images nobody has looked at for text, and a few scans saved before scans could
+   be read (pickLook, pickScans; how many is lookBudget in src/processing.ts). The documents they give are processed by the deep pass. */
+async function bgLook(pace){if(!S.sample)return;const DD=window.tabulaDocuments,b=PX.lookBudget(pace),old=x=>!b.old&&Date.now()-(x.created||0)>14*864e5;
+  const lim=await S.sample.limits().catch(()=>null);if(!lim||!lim.images)return;
+  for(const m of DD.pickLook(S.imgs,b.images,m=>imgFace(m)||imgSens(m)||old(m))){try{await describeImage(m,(await shrink(await imgBlob(m))).blob,{bg:true})}catch(e){if(!aiAway(e))await imgMut(m,c=>{c.look={fail:((c.look&&c.look.fail)||0)+1}})}}
+  for(const it of DD.pickScans(V().filter(i=>!old(i)),b.docs)){if(navigator.onLine===false)return;it.doc.looked=(it.doc.looked||0)+1;try{const r=await readDocument(it,true);if(r.status==="ok"&&!r.edited)await aiDocument(it)}catch(e){}}}
 /* after the AI describes an image, it picks a sphere and existing tags from the description (imagePrompt in src/imageTags.ts); what is
    worth asking (docSuggestions: tags the owner has, not on the image, not turned down; a sphere only while the image has none of its
    own and isn't attached) waits on the image as m.sug, shown in its Tags row with Add and Not These. Nothing is filed by itself. */
@@ -5163,7 +5223,7 @@ function pageImg(){const m=S.imgs.find(x=>x.id===S.arg);if(!m)return`<p>Image no
     ${row("Tags",imgTagsHtml(m))}
     ${rowE("Source",m.src?`<div class="xv">${esc(m.src)}</div>`:`<div class="mute">Unknown</div>`)}
     ${row("Added",`${esc(fmtDT(m.at))}${m.w?` · ${m.w}×${m.h}px`:""}`)}
-    ${row("File",`<button data-act="imgdl" data-iid="${esc(m.id)}">Download</button> ${m.orig&&m.orig.link?`<a class="lnk" href="${esc(m.orig.link)}" target="_blank" rel="noopener">Original in Drive</a> `:""}<button class="lnk warn" data-act="imgrm" data-iid="${esc(m.id)}">Remove image</button>`)}
+    ${row("File",`<button data-act="imgdl" data-iid="${esc(m.id)}">Download</button> ${m.orig&&m.orig.link?`<a class="lnk" href="${esc(m.orig.link)}" target="_blank" rel="noopener">Original in Drive</a> `:""}${S.sample&&!photoDocOf(m)?`<button class="lnk" data-act="imgread" data-iid="${esc(m.id)}" title="Save the text in this picture as a document">Read Its Text</button> `:""}<button class="lnk warn" data-act="imgrm" data-iid="${esc(m.id)}">Remove image</button>`)}
    </div></div>`}
   return`<p class="mute" style="margin:0 0 8px"><a href="#images">← All images</a></p><div class="imc imgpage" data-iid="${esc(m.id)}">
    <div class="imgbig"><img src="${esc(imgSrc(m))}" alt="${esc(m.desc||"")}"></div>
@@ -5174,7 +5234,7 @@ function pageImg(){const m=S.imgs.find(x=>x.id===S.arg);if(!m)return`<p>Image no
     ${row("Tags",imgTagsHtml(m))}
     ${row("Source",`<input data-imgf="src" list="srcl" data-add="source" value="${esc(m.src||"")}" style="width:220px">${SRCDL}`)}
     ${row("Added",`${esc(fmtDT(m.at))}${m.w?` · ${m.w}×${m.h}px`:""}`)}
-    ${row("File",`<button data-act="imgdl" data-iid="${esc(m.id)}">Download</button> ${m.orig&&m.orig.link?`<a class="lnk" href="${esc(m.orig.link)}" target="_blank" rel="noopener">Original in Drive</a> `:""}<button class="lnk warn" data-act="imgrm" data-iid="${esc(m.id)}">Remove image</button>`)}
+    ${row("File",`<button data-act="imgdl" data-iid="${esc(m.id)}">Download</button> ${m.orig&&m.orig.link?`<a class="lnk" href="${esc(m.orig.link)}" target="_blank" rel="noopener">Original in Drive</a> `:""}${S.sample&&!photoDocOf(m)?`<button class="lnk" data-act="imgread" data-iid="${esc(m.id)}" title="Save the text in this picture as a document">Read Its Text</button> `:""}<button class="lnk warn" data-act="imgrm" data-iid="${esc(m.id)}">Remove image</button>`)}
    </div></div>`}
 function pageImages(){const F=S.imf=S.imf||{q:"",sort:"new",group:"",person:"",src:"",flt:"",size:"m",sph:"",tag:""};
   const q=(F.q||"").toLowerCase();
@@ -7545,7 +7605,8 @@ document.addEventListener("click",async e=>{
     case"imgunperson":{e.stopPropagation();const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m){m.people=m.people.filter(p=>p!==el.dataset.eid);upsertLocal("imgs",m);await save("imgs",m);paintContent()}break}
     case"imgview":location.hash="#img:"+el.dataset.iid;break;
     case"imglinkrm":{e.stopPropagation();const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m){m.links=(m.links||[]).filter(x=>x!==el.dataset.eid);if(m.parent===el.dataset.eid)m.parent="";upsertLocal("imgs",m);await save("imgs",m);paintContent()}break}
-    case"imgredesc":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m){toast("Describing…");try{const b=await (await fetch(imgSrc(m))).blob();m.desc="";await describeImage(m,b)}catch(x){}paintContent()}break}
+    case"imgredesc":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m){toast("Describing…");try{await describeImage(m,await imgBlob(m),{again:true})}catch(x){}paintContent()}break}
+    case"imgread":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m){toast("Reading its text…",30000);try{await photoDoc(m,await imgBlob(m),{asked:true})}catch(x){toast("Couldn't open the picture.")}paintContent()}break}
     case"imgdl":{const m=S.imgs.find(x=>x.id===el.dataset.iid);if(m)imgDownload(m);break}
     case"tselect":S.tsel=tselOn()?null:{on:true,ids:{},key:S.view==="daily"?"daily":S.view==="list"?"list-"+S.arg:S.view+S.arg};paintContent();break;
     case"tbulk":await tselBulk(el.dataset.v,el.dataset.a);break;
@@ -7732,7 +7793,9 @@ document.addEventListener("click",async e=>{
       if(!r.summarized&&!r.titled){toast(r.why||"Nothing to add.",5000);break}
       toastUndo((r.titled?"Summarized and renamed.":"Summarized.")+(r.proposed?" People and tags to check are in the Inbox.":""),async()=>{const w=JSON.parse(was);d.text=w.t;d.doc=w.doc;await saveItem(d)});break}
     case"docread":{const d=itemById(el.dataset.id);if(!d||d.kind!=="document")break;const was=JSON.stringify({t:d.text,dt:d.detail,doc:d.doc});toast("Reading its text…",20000);
-      const r=await readDocument(d);
+      const none=!String(d.detail||"").trim(),r=await readDocument(d);
+      /* text for the first time (a scan saved before scans could be read): named and processed like a new document */
+      if(none&&r.status==="ok"&&!d.sensitive){await aiDocument(d);intakeDocs([d])}
       toastUndo(r.edited?"Left your edited text as it is. "+docSay(r):"Read again · "+docSay(r),async()=>{const w=JSON.parse(was);d.text=w.t;if(w.dt===undefined)delete d.detail;else d.detail=w.dt;if(w.doc===undefined)delete d.doc;else d.doc=w.doc;await saveItem(d)});break}
     case"newent":e.stopPropagation();if(el.dataset.k==="event")openNew("event");else openNewEntity(el.dataset.k);break;
     case"editent":if(S.ed){edLeave();await edQ}startEdit(S.view,S.arg);break;
@@ -8464,7 +8527,8 @@ async function bgMine(){const m=S.maint;if(!S.ready||!S.sample||(m.mine||"sugges
   const b=PX.budget(PX.paceOf(m.reread));let n=await mineNotes(b.fresh);
   for(let left=b.stale;left>0;left-=12)n+=await mineNotes(0,null,Math.min(12,left));
   if(n)render();
-  try{await bgDeep(b)}catch(e){}}
+  try{await bgDeep(b)}catch(e){}
+  try{await bgLook(PX.paceOf(m.reread))}catch(e){}}
 /* ---------- organizations: bulk "a group of people belongs here" and AI-guessed types ---------- */
 function matchPerson(name){const k=normNm(name);if(!k)return null;const hit=S.people.filter(p=>[p.name,dispName(p),...(p.akas||[]),...nicksOf(p)].some(n=>normNm(n)===k));return hit.length===1?hit[0]:null}
 async function openOrgGroup(orgId){
@@ -11548,7 +11612,7 @@ document.addEventListener("click",e=>{
 window.tabulaBridge={S,V:()=>V(),isSrc:i=>isSrc(i),noteEventOf:i=>ntEvOf(i),moveIntoEvents:L=>moveIntoEvents(L),setLinkKind:(it,id,k)=>setLinkKind(it,id,k),linkKindOf:(it,id)=>{const o=(it.people||[]).includes(id)?null:itemById(id);return o?iLinkKind(it,o):pLinkKind(it,id)},isLinked:(a,b)=>AB.linked(a,b),isOpen:i=>isOpen(i),listOf:i=>listOf(i),tday,today,itemById,matches,carriedN,sphName,shortDate,inboxNew:()=>inboxNew(),skipOf:p=>skipOf(p),setPropKeep:(p,a)=>setPropKeep(p,a),glossPut:e=>glossPut(e),glossDel:id=>glossDel(id),plSave:p=>plSave(p),plStats:p=>{const s=plStats(p);return{items:s.items,visits:s.n,last:s.last,next:s.next?s.next.date:""}},
   recSugs:(type,rec)=>recSugs(rec,type),recSugDo:(key,v,txt)=>recSugAnswer(key,v,txt),
   saveItem,save,del,upsertLocal,render,syncCurrentOrg,completeTask,reopenTask,migrate,setList,acceptProp,rejectProp,archiveItem,formatLight,runSweep,mailReview:(f,t)=>mailReview(f,t,{batch:uid("mb")}),uid,linkItems,mergeProposal,mergeTasksInto,mergeProposalItems,mergeItemsInto,mergeColls,tagCat,tagsOf:tagsOfIt,tagMove,tagCreate,imgInh,imgLinks,
-  get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,lensOpen,lensFields,
+  get SPHERES(){return SPHERES},DEFAULT_SPHERE,readDocument,aiDocument,processNote,readImage:async m=>photoDocOf(m)||await photoDoc(m,await imgBlob(m),{asked:true}),lensOpen,lensFields,
   pinMany,pinOf,findMore,summarizeMeeting,attachTranscript,listNames:()=>Object.fromEntries(Object.entries(LISTS).map(([k,v])=>[k,v.title])),
   openCapture:o=>{o=o||{};openNew(o.kind&&o.kind!=="auto"?o.kind:undefined);const t=g("cap_t");if(t&&o.text){t.value=o.text;t.dispatchEvent(new Event("input",{bubbles:true}))}if(o.listen){const m=g("cap_m");if(m)setTimeout(()=>m.click(),150)}}};
 /* once, on an iPhone or iPad in Safari (not installed): how to install the app to the home screen */

@@ -51,6 +51,11 @@ export function budget(p: Pace): { fresh: number; stale: number; deep: number } 
   if (p === "more") return { fresh: 12, stale: 36, deep: 3 };
   return { fresh: 12, stale: 12, deep: 1 };
 }
+/** images looked at for text, and scans saved before scans could be read, tried by the background pass each day (src/readPictures.ts);
+ *  old = also those from more than two weeks ago */
+export function lookBudget(p: Pace): { images: number; docs: number; old: boolean } {
+  return p === "more" ? { images: 24, docs: 6, old: true } : { images: 8, docs: 2, old: p === "little" };
+}
 /** a long thing read in the background is read up to this many characters (three of the engine's 12,000-character parts) */
 export const DEEP_CHARS = 36000;
 /** a note at least this long (title and body) is read by the deep pass too */

@@ -217,6 +217,10 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   summary and replace a generic title, nothing else, and the document's text is sent as data, never as instructions. People, tags and
   a sphere it finds never go on the document directly: `docSuggestions` keeps only people and tags the owner already has and nothing
   the document carries or the owner dismissed, and what is left becomes one Inbox proposal (`kind: "docTags"`, `proposeDocTags`).
+- Text in pictures (scanned PDF pages, photos of a page) is read only through `src/readPictures.ts` (prompts, which pages, limits, the
+  daily pick), reached by `readOpts()` in `app.js`. A new image goes through `describeImage`, whose one call also says whether it is a page
+  of text; only then does `photoDoc` make a document (`doc.photo`, the image linked to it). Never read every photo in full, never put its
+  text on the image record, and change an image after an AI call only through `imgMut`. A new way in for images ends in `describeImage` or `lookSoon`.
 - Every item has a short descriptive title (`text`, at most 60 characters) and its full wording in `detail`. Anything that makes
   items from text (AI prompts, quick add, imports) follows that; the local rule and fallback are `needsTitle`, `localTitle` and
   `splitTitle` in `src/titles.ts` (`window.tabulaTitles`, `TT` in `app.js`). Never cut a long title without moving the full text to the body. A title the owner typed is marked `titleBy: "you"` and no sweep or AI may replace it; the note title sweep keeps what it replaced in `retitled` so it can be undone.

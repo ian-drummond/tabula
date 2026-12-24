@@ -2,6 +2,16 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-24.
 
 ## Where we are
+- **Built 2026-12-24, newest (owner: "yeah" to reading scans and photos):** the text in pictures is read. A scanned PDF, dropped or
+  linked from Drive or the web, is drawn page by page and copied out by the AI (up to 20 scanned pages; mixed PDFs keep their own text on
+  the other pages); a picture on the Documents page is read too. Every other new image is looked at once (the description call now also
+  says whether it is a page of text): only a letter, flyer, receipt, screenshot of a message, whiteboard or handwriting becomes a
+  **document** with the photo on it, named, searchable and processed like any other, with Undo; ordinary photos cost no extra call and
+  never reach the Inbox. Handwriting goes to the better model. Photos shared from the phone are looked at once they are placed (they never
+  were before). The image page has **Read Its Text**; Read Text Again works for kept files and photos. Each day the background pass looks at
+  a few older images and scans (`lookBudget`). Logic in `src/readPictures.ts` (tested). Checked in demo mode with a stand-in AI (JPEG,
+  fax and JPEG 2000 scans drawn right in Chromium) at 1300×850 and on an emulated iPhone 13. **Not checked: the real AI's reading
+  of real scans, photos and handwriting, a real Drive scan, Safari.**
 - **Built 2026-12-24, newest (owner, on the phone: "I look at the inbox and it still shows the things that I ignored… last swept date
   is consistently wrong… when I process things I want them to disappear"; and on a capture: "I just want to click a button and it
   disappears"):** his backup showed six calendar rows marked "won't be added" (Dec 21 and 22) left behind: Select all skips them and

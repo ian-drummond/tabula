@@ -695,11 +695,19 @@ export const COMMANDS: Command[] = [
     },
   },
   {
-    id: "refresh_document", title: "Read a document's text again", kind: "change",
-    description: "Read a document's link again and save its text. Text the owner has edited is never replaced.",
-    input: { type: "object", properties: { id: str("Document id.") }, required: ["id"] },
-    touches: (a) => [["items", a.id]],
+    id: "refresh_document", title: "Read the text of a document or an image", kind: "change",
+    description: "Read a document's link, file, scan or photo again and save its text (text the owner has edited is never replaced). Given an image's id from search_images instead, reads the text in that picture (a letter, a receipt, a flyer, handwriting) into a new document; new images that are pages of text are read by themselves.",
+    input: { type: "object", properties: { id: str("Document id, or an image's id.") }, required: ["id"] },
+    touches: (a, app) => ((app.S.imgs || []).some((m: any) => m.id === a.id) ? [["imgs", a.id]] : [["items", a.id]]),
     async run(a, app) {
+      const m = (app.S.imgs || []).find((x: any) => x.id === a.id);
+      if (m) {
+        const had = app.V().find((i: any) => i.kind === "document" && i.doc?.photo === m.id);
+        if (had) return { summary: "Already read into " + label(had), data: brief(app, had) };
+        const made = await app.readImage?.(m);
+        if (!made) throw new Error("No text could be read in that image");
+        return { summary: "Read the image into document " + label(made), data: brief(app, made), created: [["items", made.id]] };
+      }
       const it = needItem(app, a.id);
       if (it.kind !== "document") throw new Error(label(it) + " is not a document");
       if (!app.readDocument) throw new Error("Reading documents isn't available here");

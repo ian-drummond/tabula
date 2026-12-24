@@ -7,7 +7,7 @@
     doc: { provider, url, fileId?, label, textStatus }
   A Drive link is built from the file id, never from a folder path, so moving the file in Drive keeps it working.
 */
-import type { ReadResult } from "./docText";
+import type { ReadResult, ScanInfo } from "./docText";
 
 export type DocProvider = "gdrive" | "web" | "upload" | "other";
 /* `titleAuto`: the title was made from the address or file name, so a better one read from the page may replace it.
@@ -16,6 +16,10 @@ export type DocInfo = {
   provider: DocProvider; url: string; fileId?: string; label: string; textStatus: "none" | "ok" | "failed";
   titleAuto?: boolean; textHash?: string; fetchedAt?: number; note?: string; truncated?: boolean;
   fileName?: string; mime?: string; bytes?: number; summary?: string;
+  /** read from pictures by the AI (src/readPictures.ts): how many pages, and which weren't */
+  scan?: ScanInfo;
+  /** the image a document was made from (a photo of a page), and when the background pass tried to read it */
+  photo?: string; looked?: number;
 };
 export type ParsedLink = { url: string; provider: DocProvider; fileId?: string; label: string; host: string };
 
@@ -116,6 +120,21 @@ export function newFileDocument(o: NewFileDocOpts): Record<string, unknown> {
   };
 }
 
+/* a document made from a photo of a page: the photo stays an image and is linked to it, so nothing is stored twice */
+export function newPhotoDocument(o: { id: string; day: string; sphere: string; title?: string; photo: string; fileName?: string; now?: number }): Record<string, unknown> {
+  const it = newFileDocument({ id: o.id, today: o.day, sphere: o.sphere, title: o.title || "Photo", fileName: o.fileName || "Photo", now: o.now });
+  Object.assign(it.doc as DocInfo, { label: "Photo", photo: o.photo, titleAuto: true });
+  it.src = { name: "Photo", loc: "" };
+  return it;
+}
+/* in words, how a document's text was read from pictures; "" for ordinary text */
+export function scanSay(d: Pick<DocInfo, "scan" | "photo">): string {
+  const s = d.scan;
+  if (!s) return "";
+  const gone = (s.missed || 0) + (s.left || 0), pg = (n: number) => n + (n === 1 ? " page" : " pages");
+  return (s.hand ? "Read from handwriting" : d.photo ? "Read from a photo" : "Read from a scan") + " by the AI, so check names and numbers." + (gone ? ` ${pg(gone)} couldn't be included${s.left ? " (the first " + s.read + " scanned pages are read)" : ""}.` : "");
+}
+
 /* a short fingerprint (FNV-1a) of some text, kept to tell whether it has been edited since it was read */
 export function hashText(s: string): string {
   let h = 0x811c9dc5;
@@ -132,6 +151,7 @@ export function applyRead(it: Record<string, any>, res: ReadResult, now = Date.n
   doc.textStatus = res.status;
   doc.fetchedAt = now;
   if (res.note) doc.note = res.note; else delete doc.note;
+  if (res.scan) doc.scan = res.scan; else if (res.status === "ok") delete doc.scan;
   if (res.truncated) doc.truncated = true; else delete doc.truncated;
   let edited = false;
   if (res.status === "ok") {

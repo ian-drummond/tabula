@@ -296,8 +296,25 @@ export function installDemo() {
     const half = text.split(/(?<=[.!?])\s+/);
     return { title: "Long capture", outputs: [{ kind: "task", text: half[0] || text, confidence: 0.6 }, { kind: "note", text: half[1] || "More", detail: half.slice(1).join(" "), confidence: 0.55 }] };
   };
-  const sample = Object.assign(async (prompt: string) => ({ text: (prompt.split("\n\n").pop() || "").trim() }),
-    { json: async (prompt: string) => {
+  /* pictures: a mostly white one stands in for a page of text (a school flyer), anything else for a photo (src/readPictures.ts) */
+  const FLYER = "Harbor School Winter Concert\n\nFriday, January 15 at 7:00 PM in the main auditorium. Doors open at 6:30 PM.\n\nPlease return the permission slip to Ms. Alvarez by January 8. Bring a dessert to share.\n\nQuestions? Call the school office at 978-555-0142.";
+  const looksWhite = async (b?: Blob) => {
+    if (!b) return false;
+    const bmp = await createImageBitmap(b), cv = document.createElement("canvas");
+    cv.width = cv.height = 24;
+    const g = cv.getContext("2d")!;
+    g.drawImage(bmp, 0, 0, 24, 24);
+    const d = g.getImageData(0, 0, 24, 24).data;
+    let white = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 200) white++;
+    return white > 24 * 24 * 0.6;
+  };
+  const sample = Object.assign(async (prompt: string, o?: { images?: Blob[] }) => {
+      if (prompt.startsWith("Copy out the text in this picture")) { await new Promise((r) => setTimeout(r, 500)); return { text: (await looksWhite(o?.images?.[0])) ? "[[print]]\n" + FLYER : "[[none]]" }; }
+      return { text: (prompt.split("\n\n").pop() || "").trim() };
+    },
+    { json: async (prompt: string, o?: { images?: Blob[] }) => {
+      if (prompt.startsWith("Look at this image")) { const page = await looksWhite(o?.images?.[0]); return { desc: page ? "A printed school flyer on white paper." : "A photo of a garden bed in the sun.", page, hand: false }; }
       if (prompt.startsWith("You tidy a transcript")) { // a voice note's clean-up (src/voice.ts › cleanPrompt): fillers out, a heading, a to-do
         const body = (prompt.split("<<<\n")[1] || "").split("\n>>>")[0];
         const tidy = body.replace(/\b(so |um,? |uh,? )/gi, "").replace(/\b(\w+) \1\b/gi, "$1").replace(/ and also /g, ". Also ").trim();
@@ -377,7 +394,7 @@ export function installDemo() {
         return out;
       }
       return null;
-    }, limits: async () => ({ images: false }) });
+    }, limits: async () => ({ images: true }) });
   /* a stand-in for Gmail: one email forwarded to the owner's +capture address (src/inbound.ts); the regular pull finds nothing */
   const mcp = {
     async listTools() { return { servers: [{ server: "Gmail" }, { server: "Google Calendar" }] }; },

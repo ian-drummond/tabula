@@ -20,8 +20,11 @@ describe("google drive_read: how a file is read", () => {
     expect(planFor("text/html")).toMatchObject({ how: "media", kind: "text" });
     expect(planFor("application/json")).toMatchObject({ how: "media", kind: "text" });
   });
-  it("leaves pictures, archives and old Word files alone", () => {
-    for (const k of ["image/png", "application/zip", "application/msword", "video/mp4", "", "application/octet-stream"]) expect(planFor(k), k).toEqual({ how: "none" });
+  it("downloads a photo or scan, so its text can be read", () => {
+    for (const k of ["image/jpeg", "image/png", "image/heic"]) expect(planFor(k, 5000), k).toEqual({ how: "media", kind: "bin", cap: BIN_CAP });
+  });
+  it("leaves odd pictures, archives and old Word files alone", () => {
+    for (const k of ["image/tiff", "application/zip", "application/msword", "video/mp4", "", "application/octet-stream"]) expect(planFor(k), k).toEqual({ how: "none" });
   });
 });
 

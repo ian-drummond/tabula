@@ -6,14 +6,20 @@
     docxToText     a Word file's paragraphs
     pdfToText      a PDF's text (the parser loads only when a PDF is read)
     textFromFile   any dropped or picked file, by its name and type
+                   (scanned pages and pictures are read by the AI when the app hands in `ask`: src/readPictures.ts)
     readFromLink   a web address, through the `fetch-doc` Edge Function (which only fetches; the stripping happens here)
 */
 import { readEntries, readFile } from "./zip";
 import { parseLink } from "./documents";
+import { MAX_SCAN_PAGES, PAGE_PX, pageInDoubt, pagesToRead, pictureParts, readPages, type Ask, type PagesRead, type PageInfo, type Tier } from "./readPictures";
 
 export type ReadStatus = "ok" | "none" | "failed";
 /* what reading something gave back: status "none" is "nothing to read here" (a scan, a photo, a kind of file we can't read) */
-export type ReadResult = { status: ReadStatus; text: string; title?: string; truncated?: boolean; note?: string };
+export type ReadResult = { status: ReadStatus; text: string; title?: string; truncated?: boolean; note?: string; scan?: ScanInfo };
+/* what the AI read from pictures: pages read, pages it couldn't, pages past the limit, and whether it was handwriting */
+export type ScanInfo = { read: number; missed?: number; left?: number; hand?: boolean };
+/* how to read pictures of text: the app's AI call, and a word on progress */
+export type ReadOpts = { ask?: Ask; tier?: Tier; onPage?: (i: number, n: number) => void };
 
 export const MAX_TEXT = 200_000;
 
@@ -89,13 +95,48 @@ export async function docxToText(bytes: Uint8Array): Promise<string> {
 }
 
 /* ---------- PDF ---------- */
-export async function pdfToText(bytes: Uint8Array): Promise<{ text: string; title?: string }> {
-  const { getDocumentProxy, extractText, getMeta } = await import("unpdf");
+/* pages that are only a picture (a scan) are drawn and read by the AI when there is an `ask`; the others keep their own text */
+export async function pdfToText(bytes: Uint8Array, o: ReadOpts = {}): Promise<{ text: string; title?: string; scan?: ScanInfo; why?: string }> {
+  const { getDocumentProxy, extractText, getMeta, inspectPages, renderPageAsImage } = await import("unpdf");
   const pdf = await getDocumentProxy(new Uint8Array(bytes));
-  const { text } = await extractText(pdf, { mergePages: true });
   let title: string | undefined;
   try { const meta = await getMeta(pdf); const t = (meta.info as { Title?: unknown } | undefined)?.Title; if (typeof t === "string" && t.trim()) title = t.trim(); } catch { /* no title */ }
+  if (o.ask) {
+    const own = (await extractText(pdf, { mergePages: false })).text;
+    let info: PageInfo[] = own.map((t) => ({ chars: t.replace(/\s+/g, "").length }));
+    if (info.some(pageInDoubt)) try { const all = (await inspectPages(pdf)).pages; info = info.map((p, i) => ({ ...p, cover: all[i]?.imageCoverage })); } catch { /* go by the text alone */ }
+    const want = pagesToRead(info), now = want.slice(0, MAX_SCAN_PAGES);
+    if (now.length) {
+      const load = async (i: number) => {
+        const page = await pdf.getPage(now[i] + 1), v = page.getViewport({ scale: 1 });
+        const png = await renderPageAsImage(pdf, now[i] + 1, { scale: PAGE_PX / Math.max(v.width, v.height), canvasImport: undefined, format: "jpeg", quality: 0.85 });
+        page.cleanup();
+        return [new Blob([png as unknown as BlobPart], { type: "image/jpeg" })];
+      };
+      const r = await readPages(now.length, load, o.ask, { tier: o.tier, onPage: o.onPage });
+      const texts = own.slice();
+      now.forEach((p, i) => { if (r.texts[i]) texts[p] = r.texts[i]; });
+      return { text: texts.map((t) => t.trim()).filter(Boolean).join("\n\n"), title, scan: scanOf(r, want.length - now.length), why: r.why };
+    }
+  }
+  const { text } = await extractText(pdf, { mergePages: true });
   return { text: Array.isArray(text) ? text.join("\n\n") : String(text || ""), title };
+}
+const scanOf = (r: PagesRead, left = 0): ScanInfo => ({ read: r.read, ...(r.missed ? { missed: r.missed } : {}), ...(left ? { left } : {}), ...(r.hand ? { hand: true } : {}) });
+
+/* ---------- a picture of a page (a photo, a scan, a screenshot) ---------- */
+export async function pictureToText(file: Blob, o: ReadOpts): Promise<ReadResult> {
+  if (!o.ask) return { status: "none", text: "", note: "The text in a picture can only be read with the AI, which isn't available here." };
+  let pics: Blob[];
+  try { pics = await pictureParts(file); } catch { return { status: "failed", text: "", note: "This browser can't open that kind of picture." }; }
+  const r = await readPages(1, async () => pics, o.ask, o);
+  return withScan(finish(r.texts[0]), scanOf(r), r.why, "picture");
+}
+/* a result with what the pictures gave: nothing read because the AI failed is "failed" (worth trying again), not "no text" */
+function withScan(f: ReadResult, scan?: ScanInfo, why?: string, what: "picture" | "scan" = "scan"): ReadResult {
+  if (!scan) return f;
+  if (f.status === "none") return scan.missed ? { ...f, status: "failed", note: `Couldn't read the ${what}: ${why || "the AI service didn't answer"}. Try again later.` } : { ...f, note: `No text was found in the ${what}.` };
+  return { ...f, scan };
 }
 
 /* a file name as a title: no extension, underscores and dashes as spaces when there are no spaces already */
@@ -110,12 +151,15 @@ const finish = (raw: string, title?: string): ReadResult => {
 };
 
 /* ---------- files from the computer ---------- */
+const IMG = /\.(jpe?g|png|gif|webp|heic|heif|bmp|avif)$/i;
+const isPicture = (name: string, type: string) => (/^image\//.test(type) && !/svg|tiff/.test(type)) || IMG.test(name);
 export type FileLike = { name: string; type?: string; size?: number; arrayBuffer(): Promise<ArrayBuffer>; text(): Promise<string> };
-export async function textFromFile(f: FileLike): Promise<ReadResult> {
+export async function textFromFile(f: FileLike, o: ReadOpts = {}): Promise<ReadResult> {
   const name = String(f.name || ""), type = String(f.type || "").toLowerCase();
   try {
     if (/\.docx$/i.test(name) || type === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") return finish(await docxToText(new Uint8Array(await f.arrayBuffer())), stemTitle(name));
-    if (/\.pdf$/i.test(name) || type === "application/pdf") { const r = await pdfToText(new Uint8Array(await f.arrayBuffer())); return finish(r.text, r.title || stemTitle(name)); }
+    if (/\.pdf$/i.test(name) || type === "application/pdf") { const r = await pdfToText(new Uint8Array(await f.arrayBuffer()), o); return withScan(finish(r.text, r.title || stemTitle(name)), r.scan, r.why); }
+    if (o.ask && isPicture(name, type)) return { ...(await pictureToText(new Blob([await f.arrayBuffer()], { type: type || "image/jpeg" }), o)), title: stemTitle(name) };
     if (/\.html?$/i.test(name) || type === "text/html" || type === "application/xhtml+xml") { const r = htmlToText(await f.text()); return finish(r.text, r.title || stemTitle(name)); }
     if (/\.(txt|md|markdown|csv|tsv|log|json|xml|ya?ml|ini|srt|vtt)$/i.test(name) || type.startsWith("text/")) return finish(await f.text(), stemTitle(name));
   } catch {
@@ -160,11 +204,12 @@ const driveKind = (ct: string) => {
 };
 
 /* turn what a function fetched into text. `named` is a file name from Drive, used when the content has no title of its own. */
-async function fromFetched(r: Fetched, what: "page" | "file", named?: string): Promise<ReadResult> {
+async function fromFetched(r: Fetched, what: "page" | "file", named?: string, o: ReadOpts = {}): Promise<ReadResult> {
   const ct = String(r.contentType || "").toLowerCase();
   const cut = (f: ReadResult, more?: boolean): ReadResult => (r.truncated || more ? { ...f, truncated: true } : f);
   try {
-    if (r.base64 && ct.includes("pdf")) { const x = await pdfToText(b64ToBytes(r.base64)); return cut(finish(x.text, named || x.title)); }
+    if (r.base64 && ct.includes("pdf")) { const x = await pdfToText(b64ToBytes(r.base64), o); return cut(withScan(finish(x.text, named || x.title), x.scan, x.why)); }
+    if (r.base64 && o.ask && ct.startsWith("image/")) return { ...(await pictureToText(new Blob([b64ToBytes(r.base64) as unknown as BlobPart], { type: ct.split(";")[0] }), o)), title: named };
     if (r.base64 && ct.includes("wordprocessingml")) return cut(finish(await docxToText(b64ToBytes(r.base64)), named));
     if (typeof r.text === "string") {
       if (ct.includes("html")) { const x = htmlToText(r.text); return cut(finish(x.text, named || x.title), x.truncated); }
@@ -177,7 +222,7 @@ async function fromFetched(r: Fetched, what: "page" | "file", named?: string): P
   return { status: "none", text: "", title: named, note: /^(folder|shortcut)$/.test(kind) ? "A " + kind + " has no text to save." : "That link is a " + kind + " file, which can't be read yet." };
 }
 
-export async function readFromLink(url: string, fetchDoc?: FetchDoc, driveDoc?: DriveDoc): Promise<ReadResult> {
+export async function readFromLink(url: string, fetchDoc?: FetchDoc, driveDoc?: DriveDoc, o: ReadOpts = {}): Promise<ReadResult> {
   const p = parseLink(url);
   if (!p) return { status: "failed", text: "", note: WHY.bad_url };
   if (p.provider === "gdrive") {
@@ -186,11 +231,11 @@ export async function readFromLink(url: string, fetchDoc?: FetchDoc, driveDoc?: 
     let d: Fetched;
     try { d = await driveDoc(p.fileId); } catch { return { status: "failed", text: "", note: WHY.network }; }
     if (!d || !d.ok) return { status: "failed", text: "", note: whyNot(d && d.reason) };
-    return fromFetched(d, "file", d.name || undefined);
+    return fromFetched(d, "file", d.name || undefined, o);
   }
   if (!fetchDoc) return { status: "failed", text: "", note: "Reading web pages isn't available here." };
   let r: Fetched;
   try { r = await fetchDoc(p.url); } catch { return { status: "failed", text: "", note: WHY.network }; }
   if (!r || !r.ok) return { status: "failed", text: "", note: whyNot(r && r.reason) };
-  return fromFetched(r, "page");
+  return fromFetched(r, "page", undefined, o);
 }
