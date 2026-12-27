@@ -6,6 +6,7 @@ Remove a line when fixed.
 - iOS builds and signing need a Mac (relevant only if the phone app uses Capacitor).
 
 ## Code
+- A task typed with a range of days ("Grade papers Jan 3-6") takes the first day and leaves "-6" in its title; only events read both days.
 - Note editor (`div.rte`, 2026-12-17): the line being typed is drawn again after each change, so the browser's own undo can't follow;
   the box keeps its own (⌘Z / ⇧⌘Z, Edit menu Undo works through `historyUndo`). Typing with an input method (composition) is drawn
   only when the word is finished. Not tried in Safari; Chromium only.

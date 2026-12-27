@@ -53,6 +53,9 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
 - Which trip or other multi-day event a text is about is decided only by `tripFor` in `src/nest.ts` (`tripOf` in `app.js`), never by the
   day alone; an event's last day is read with `NS.lastDay`, which also reads days given only in its title (`titleSpan`). A link the
   owner takes off is remembered (`rs|trip|` in `S.maint.ign`) and never put back.
+- Days an event's words give (title, details, linked items) are read only by `src/eventDates.ts` (`window.tabulaEventDates`, `EDT`).
+  On a saved event they are suggested, never set silently; a new way of making events goes through `addProp` or `smartParse`, or calls
+  `EDT.ownSpan`, so its last day isn't lost.
 - What a name nobody has most likely is (person, place, organization, event) is guessed in `src/heard.ts` (`window.tabulaHeard`, `HD`);
   the guess only sets the order. A menu for a new name always offers every kind.
 - The Suggested box on a record (`recSugs` in `app.js`, rules in `src/recSuggest.ts`, `window.tabulaRecSuggest`, `RS`) shows what

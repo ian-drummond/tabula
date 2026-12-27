@@ -2,7 +2,15 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-27.
 
 ## Where we are
-- **Built 2026-12-27, newest (owner, on a note written in Florida: "should have recognized Vero Beach in Florida as places… it should
+- **Built 2026-12-27, newest (owner: "Why didn't it set the dates correctly before?… if an event has the dates in the title or in the
+  description or if there's a note or something else attached to that event that mentions the dates"):** `src/eventDates.ts` finds days
+  an event's title, details or linked items give that differ from its saved ones, with no AI. It shows as a row in Review › Event times
+  and days for every event, old ones too, and so in the event's Suggested box: it quotes the words, and **Set the Dates** (Undo) or
+  Dates are right answers it. It replaces the earlier title-only rule. Linked items only lengthen a trip. New events get their last day as they come
+  in (`addProp`), and typed lines ("Maine trip Jan 3-6") take both days. A moved multi-day event keeps its length. Run read-only over
+  the 282 events in the backup: three hits, no false alarms seen. Cause of the original miss: the first import (2026-11-26) wrote no
+  last day for any event. **Not checked: the real AI, Safari.**
+- **Built 2026-12-27, earlier (owner, on a note written in Florida: "should have recognized Vero Beach in Florida as places… it should
   offer all options… should've figured out that this was related to my Florida trip"):** his trip was "Dec 25-30: Florida" from the old
   future log, saved with no end date, so it counted as one day. (1) An event whose title gives its days now covers them (`titleSpan`),
   and its Suggested box offers **Set the Dates**. (2) `tripFor` finds the trip a text is about (its title's words, places on it, or

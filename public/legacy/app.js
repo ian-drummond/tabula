@@ -1718,6 +1718,7 @@ const srcRuled=it=>it.kind==="note"&&!!(it.journal||it.dayNote)&&SN.ruleSource(i
 function isSrc(it){if(!it||(it.kind!=="note"&&it.kind!=="document"))return false;return SN.isSource(it)||(!(it.source&&it.source.by==="you")&&srcRuled(it))}
 const srcKindLabel=it=>SN.sourceLabel(it,isSrc(it));
 const NS=window.tabulaNest;/* events inside events (src/nest.ts) */
+const EDT=window.tabulaEventDates;/* days an event's words give that its saved days don't (src/eventDates.ts) */
 const HD=window.tabulaHeard;/* names caught while writing a capture (src/heard.ts) */
 /* the trip a text written on this day is about (src/nest.ts tripFor): its title's words, the places on it and on what is inside it */
 function tripOf(text,day){const all=V(),pl=plAll();
@@ -1874,10 +1875,12 @@ function smartParse(txt,preset,hint){
   const st0=CK.readStar(t),star=st0.star;t=st0.t;
   const people=findPeople(t);
   const cues=CK.cuesOf(t);
-  const when=parseWhen(t,preset==="event"||(cues.evWord&&!cues.taskVerb));
+  let when=parseWhen(t,preset==="event"||(cues.evWord&&!cues.taskVerb));
   if(period&&when.date)period=null;/* an exact day ("Friday this week") wins */
   let{kind,why}=CK.guessKind(t,{preset,cues,when,star,period});
   if(!preset){const L=learnedKind(t,kind);if(L){kind=L.kind;why=L.why}}
+  /* an event over several days ("Dec 25-30 Florida"): both days, and neither left in the title */
+  const span=kind==="event"?EDT.typedRange(t,today()):null;if(span){const w=parseWhen(span.clean,true);when={...w,clean:w.time?w.clean:span.clean,date:span.date,end:span.end};period=null}
   /* a sphere, organization, collection or glossary word named after "with" ("Dinner with Veracross friends") is not a new person */
   const unknown=CK.unknownNames(t,S.people,[...SPHERES.map(s=>s.replace(/^[^A-Za-z0-9]+/,"")),...(S.orgs||[]).map(o=>o.name||""),...(S.colls||[]).map(c=>c.name||""),...(S.places||[]).flatMap(p=>[p.name||"",...(p.akas||[])]),...GL.notPeople(S.gloss||[])]);
   const colls=[];S.colls.forEach(c=>{if(new RegExp("\\b"+reEsc(c.name)+"\\b","i").test(t))colls.push(c.id)});
@@ -1914,7 +1917,7 @@ async function addQuick(txt,date,sphereOverride,preset,hint){
   if(it.kind==="task"&&p.list){it.list=p.list;if(p.list==="someday")it.due=null;else if(p.list==="waiting"&&!p.when.date&&!p.period)it.due=addDays(base>today()?base:today(),7)}
   guessEvKind(it);
   if(base===today())it.loggedAt=localIso();
-  if(p.kind==="event"){it.date=p.when.date||base;if(p.when.time)it.time=p.when.time}
+  if(p.kind==="event"){it.date=p.when.date||base;if(p.when.end)it.end=p.when.end;if(p.when.time)it.time=p.when.time}
   else if(p.when.date)it.date=p.when.date;
   await saveItem(it);
   if(it.kind==="note")await autoTag(it);else{const c2={sphere:it.sphere,people:it.people,unresolved:[]};findPeople((it.text||"")+"\n"+(it.detail||""),c2);if(c2.unresolved.length)setTimeout(()=>resolveAmbig(it,c2.unresolved),400)}
@@ -1941,7 +1944,7 @@ function qaPreviewHtml(text,preset,sphere,hint,base,bare){
   if(p.kind==="task"){if(!taps){if(p.list==="someday")out.push(ch("Someday"));else if(p.period)out.push(ch(esc(DT.periodLabel(p.period.kind,p.period.due,today()))));else out.push(ch(esc(rel(p.when.date||b))))}
     else if(!hint&&b!==today()&&b!==addDays(today(),1))out.push(ch(esc(rel(b))));
     if(p.list==="waiting")out.push(ch("Waiting for"))}
-  else if(p.kind==="event"){out.push(ch(esc(rel(p.when.date||b))));if(p.when.time)out.push(ch(esc(p.when.time)))}
+  else if(p.kind==="event"){out.push(ch(esc(p.when.end?spanWords(p.when.date,p.when.end):rel(p.when.date||b))));if(p.when.time)out.push(ch(esc(p.when.time)))}
   else if(p.fuzzy)out.push(ch(esc(p.fuzzy.label)));else if(p.when.date)out.push(ch(esc(rel(p.when.date))));
   if(p.kind==="task"&&p.minutes)out.push(ch(esc(DT.fmtMinutes(p.minutes)),"",`Takes about ${DT.fmtMinutes(p.minutes)}`));
   const sp=sphere||p.sphere||(guessSphere({title:t})||{}).sphere||DEFAULT_SPHERE;if(sp)out.push(ch(`<i class="dot" style="background:${tintFor("sphere:"+sp)}"></i>${esc(sphName(sp))}`));
@@ -2021,7 +2024,7 @@ async function captureToInbox(text,day,sphere,dictated,preset,files,hint,noTrip)
   /* a lead that says something ("For the AC/DC show:") stays with each item; "Two tasks:" only announced the list */
   if(L&&!L.generic&&L.lead)item.detail=(item.detail?item.detail+"\n\n":"")+L.lead;
   if(p.kind==="task"){Object.assign(item,parsedDue(p,base));if(item.dueKind==="month")item.monthly=true;if(p.minutes)item.minutes=p.minutes;item.logged=base;if(p.list)item.list=p.list;if(p.list==="someday")item.due=null}
-  else if(p.kind==="event"){item.date=p.when.date||base;if(p.when.time)item.time=p.when.time;guessEvKind(item)}
+  else if(p.kind==="event"){item.date=p.when.date||base;if(p.when.end)item.end=p.when.end;if(p.when.time)item.time=p.when.time;guessEvKind(item)}
   else if(p.when.date)item.date=p.when.date;
   if(p.fuzzy&&item.kind!=="task"){item.date=p.fuzzy.date;item.datePrec=p.fuzzy.prec;item.dateText=p.fuzzy.label;if(p.fuzzy.approx)item.dateApprox=true}
   Object.keys(item).forEach(k=>item[k]===undefined&&delete item[k]);
@@ -3010,9 +3013,27 @@ function mmFind(){
   return{rows:rows.slice(0,500),extra};
 }
 /* 2. event times and days */
+const spanWords=(a,b)=>b&&b!==a?shortDate(a)+" to "+shortDate(b):shortDate(a);
+/* the days an event's title, details or linked items give, where they differ from the saved ones (owner, 2026-12-27; src/eventDates.ts).
+   Sensitive items are neither read nor quoted. The row also shows in the event's own Suggested box. */
+function dateRows(){
+  const all=V(),by=new Map(),add=(k,i)=>{if(k&&k!==i.id){if(!by.has(k))by.set(k,new Set());by.get(k).add(i)}},rows=[];
+  all.forEach(i=>{if(i.sensitive||isSrc(i))return;[...(i.events||[]),...(i.related||[]),i.parent,i.within].forEach(k=>add(k,i))});
+  all.forEach(e=>{if(e.kind==="event")[...(e.events||[]),...(e.related||[]),e.parent].forEach(k=>{const i=k&&itemById(k);if(i&&vis(i)&&!i.sensitive&&!isSrc(i))add(e.id,i)})});
+  all.forEach(e=>{if(e.kind!=="event"||e.sensitive)return;
+    const h=EDT.dateHint(e,[...(by.get(e.id)||[])].map(i=>({id:i.id,title:shortOf(i),text:String(i.detail||"")+(i.doc&&i.doc.summary?"\n"+i.doc.summary:""),day:i.kind==="event"?i.date:""})));
+    if(!h)return;const key="tm|"+e.id+"|dates|"+h.date+"|"+h.end;if(mIgn(key)||mIgn("rs|span|"+e.id+"|"+h.end))return;
+    const now=e.end&&e.end>e.date?spanWords(e.date,e.end):shortDate(e.date)+(h.end?" only":"");
+    rows.push({key,ev:e.id,go:"event:"+e.id,dl:"Dates are right",title:"“"+shortOf(e)+"”",
+      sub:spanWords(h.date,h.end)+"? It is saved as "+now+", but "+(h.from==="title"?"the title says":h.from==="details"?"its details say":"the linked “"+h.source.title.slice(0,60)+"” says")+" “"+h.quote.slice(0,80)+"”.",
+      acts:[{id:"set",label:"Set the Dates",cls:"pri",run:async()=>{const was={date:e.date,end:e.end,text:e.text,history:e.history};
+        if(h.date!==e.date){e.history=[...new Set([...(e.history||[]),e.date])];e.date=h.date}
+        if(h.end)e.end=h.end;else delete e.end;if(h.title)e.text=h.title;await saveItem(e);
+        toastUndo("Now "+spanWords(e.date,e.end)+".",async()=>{Object.assign(e,was);["end","history"].forEach(k=>{if(was[k]===undefined)delete e[k]});await saveItem(e);S._mm=null;render()})}}]})});
+  return rows}
 const WDIX={sun:0,mon:1,tue:2,wed:3,thu:4,fri:5,sat:6};
 function tmFind(){
-  const td=today(),recent=addDays(td,-14),rows=[];
+  const td=today(),recent=addDays(td,-14),rows=dateRows(),dated=new Set(rows.map(r=>r.ev));
   const TIMED=/\b(lunch|dinner|breakfast|brunch|coffee|meeting|mtg|appointment|appt|call|zoom|interview|dentist|doctor|checkup|class|practice|rehearsal|game|recital|concert|service|flight|haircut|lesson|session|office hours|standup|1:1|sync|check-?in)\b/i;
   const ALLDAY=/\b(birthday|holiday|trip|vacation|visit|conference|retreat|camp|day off|ooo|out of office|anniversary|wedding|funeral|reunion|deadline|due)\b/i;
   dedupeShow(V().filter(i=>i.kind==="event"&&!i.sensitive)).forEach(e=>{
@@ -3023,14 +3044,14 @@ function tmFind(){
       if(e.date>=recent&&TIMED.test(c.t||"")&&!ALLDAY.test(c.t||"")&&!e.end&&!["trip","visitor","milestone"].includes(KN.eventKind(e).id)){const key="tm|"+e.id+"|none";
         if(!mIgn(key))rows.push({key,go:"event:"+e.id,input:"e.g. 10:00 AM",dl:"No time needed",title:"“"+shortOf(e)+"” · "+shortDate(e.date),sub:"Looks like it has a time, but none is set.",acts:[{id:"set",label:"Set time",cls:"pri",run:async v=>{const t=normRange(v);if(!t||!/\d/.test(t)){toast("Enter a time like 10:00 AM");return false}e.time=t;await saveItem(e)}}]})}
     }
-    if(e.date>=addDays(td,-30)){
+    if(e.date>=addDays(td,-30)&&!dated.has(e.id)){
       const m=String(c.t||"").match(/(?:^|\bon\s+)(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/i);
       if(m){const ix=WDIX[m[1].toLowerCase()],d0=pd(e.date);if(d0.getDay()!==ix){let off=0;for(let k=-3;k<=3;k++){const d=new Date(d0);d.setDate(d.getDate()+k);if(d.getDay()===ix){off=k;break}}
         const nd=addDays(e.date,off),key="tm|"+e.id+"|day";
         if(!mIgn(key))rows.push({key,go:"event:"+e.id,dl:"Date is right",title:"“"+shortOf(e)+"” · "+longDate(e.date),sub:"The title says "+m[1]+", but the day is a "+WDL[d0.getDay()]+".",acts:[{id:"mv",label:"Move to "+longDate(nd),cls:"pri",run:async()=>{e.date=nd;await saveItem(e)}}]})}}
     }
   });
-  return{rows:rows.sort((a,b)=>a.key.localeCompare(b.key)).slice(0,500)};
+  return{rows:rows.sort((a,b)=>(b.ev?1:0)-(a.ev?1:0)||a.key.localeCompare(b.key)).slice(0,500)};/* dates that disagree come first: the list is paced */
 }
 /* 3. related items */
 async function linkItems(a,b){
@@ -3339,7 +3360,7 @@ function pdFind(){
 }
 const MAINT={
  pm:{em:"🧑‍🤝‍🧑",title:"Possible wrong person",sub:"A tagged person doesn't usually fit this sphere (work vs personal).",intro:"Each person has a work or personal “home” from their area, relationship and history. These items tag someone outside it, often two people who share a first name.",run:mmFind},
- tm:{em:"🕐",title:"Event times and days",sub:"Missing times, or a title that disagrees with the day.",intro:"Only recent and upcoming events are checked for a missing time. Older events are flagged only when their own text mentions a time. Nothing changes until you press a button.",run:tmFind},
+ tm:{em:"🕐",title:"Event times and days",sub:"Missing times, and dates in the title, details or linked items that differ from the saved ones.",intro:"Every event is checked for dates its own title, details or linked items give. Only recent and upcoming events are checked for a missing time. Older events are flagged only when their own text mentions a time. Nothing changes until you press a button.",run:tmFind},
  lk:{em:"🔗",title:"Items that look related",sub:"Notes, tasks and events sharing people and rare words.",intro:"Linking attaches a note or task to an event, or two items to each other. Skip pairs that only look alike.",run:lkFind},
  np:{em:"🆕",title:"Names not in People yet",sub:"Names after “with” that appear on several items.",intro:"Adding creates a person and tags them on those items. You'll then need their full name and relationship.",run:npFind},
  mn:{em:"",title:"Found in your data: people, organizations and links",sub:"Names, organizations over time, new people, links and collections the AI noticed.",intro:"The AI reads a few of your tasks, notes, events, people, organizations and collections each day. Nothing is added until you press Add this; it never guesses.",run:mnFind,bulk:false,scan:true},
@@ -4699,7 +4720,6 @@ function recSugs(rec,type){
     const free=isEv?(S.imgs||[]).filter(m=>!m.parent&&!(m.links||[]).length&&m.taken&&!mIgn("rs|phx|"+it.id+"|"+m.id)).map(m=>({id:m.id,taken:String(m.taken)})):[];
     const sameDay=isEv?V().filter(e=>e.kind==="event"&&e.id!==it.id&&e.date===it.date).length:0;
     RS.ownRules({it:{id:it.id,kind:it.kind||"task",text:it.text||"",detail:it.detail||"",date:it.date||"",time:sp[0]||"",endTime:sp[1]||"",status:it.status||"open",list:it.kind==="task"?listOf(it):"",dueDay:it.kind==="task"&&it.due?tday(it):"",moved:it.kind==="task"?carriedN(it)-(it.carryAck||0):0,people:it.people||[],summary:it.summary||"",transcript:it.transcript||"",within:it.within||""},today:today(),named:ppl,photos:free,sameDayEvents:sameDay,umbrella:isEv&&!it.within?(u=>u?{id:u.id,name:tripName(u)}:null)(NS.umbrellaFor(it,V())):null,
-      span:isEv&&!it.end?(s=>s?{...s,label:shortDate(s.end)}:null)(NS.titleSpan(it)):null,
       trip:it.kind==="note"||(it.kind||"task")==="task"&&isOpen(it)?(u=>u&&!(it.events||[]).some(id=>id===u.id||NS.chain(itemById(id)||{id},itemById).some(c=>c.id===u.id))?{id:u.id,name:tripName(u)}:null)(tripOf(safeTitle(it)+"\n"+String(it.detail||""),(it.kind||"task")==="task"&&it.due?tday(it):it.date)):null})
       .forEach(s=>{if(extra.length&&s.key.startsWith("rs|ppl|"))s.why=ppl.length>extra.length?"Named in it, and "+extra.length+" you added":"You added "+(extra.length===1?"them":"these");L.push(s);R[s.key]={act:(v,txt)=>recRule(it,s,v,txt)}});
     /* a source is checked only against itself and the notes made from it (src/sourceNotes.ts sourceChecks) */
@@ -4726,8 +4746,6 @@ async function recRule(it,s,v,txt){
   if(v==="nest"){const u=itemById((s.ids||[])[0]);if(!u)return false;await setNest(it,u.id);return}
   if(v==="trip"){const u=itemById((s.ids||[])[0]);if(!u)return false;const before=(it.events||[]).slice();it.events=[...new Set([...before,u.id])];await saveItem(it);
     toastUndo("Linked to "+tripName(u)+".",async()=>{it.events=before;await saveItem(it);render()});return}
-  if(v==="span"){const sp=NS.titleSpan(it);if(!sp)return false;const was={end:it.end,text:it.text};it.end=sp.end;it.text=sp.title;await saveItem(it);
-    toastUndo("Now "+shortDate(it.date)+" to "+shortDate(sp.end)+".",async()=>{it.text=was.text;if(was.end)it.end=was.end;else delete it.end;await saveItem(it);render()});return}
   if(v==="swap"){const[from,to]=s.ids||[];if(!from||!to)return false;const before=(it.people||[]).slice();it.people=[...new Set(before.map(x=>x===from?to:x))];await saveItem(it);
     toastUndo("Swapped to "+pname(to)+".",async()=>{it.people=before;await saveItem(it);render()});return}
   if(v==="write"){if(!String(txt||"").trim())return false;const before=it.detail||"";it.detail=(before?before+"\n\n":"")+txt;await saveItem(it);toastUndo("Saved to the event's notes.",async()=>{it.detail=before;await saveItem(it);render()});return}
@@ -5347,13 +5365,13 @@ async function createFromPick(inp,t){
   if(img){if(!["event","task","note"].includes(t))return;
     const sp=smartParse(v,t),wd=sp.when.date||(img.at||"").slice(0,10)||today();
     const n={id:uid("i"),kind:t,text:sp.text||v,date:wd,sphere:imgSph(img)||DEFAULT_SPHERE,people:[...new Set([...sp.people,...(t==="event"?img.people||[]:[])])],events:[],related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Added from an image"}};
-    if(t==="task"){n.status="open";n.due=wd}if(t==="event"&&sp.when.time)n.time=sp.when.time;
+    if(t==="task"){n.status="open";n.due=wd}if(t==="event"&&sp.when.end)n.end=sp.when.end;if(t==="event"&&sp.when.time)n.time=sp.when.time;
     await saveItem(n);img.links=[...new Set([...(img.links||[]),n.id])];upsertLocal("imgs",img);await save("imgs",img);paintContent();return}
   if(!it)return;
   if(t==="coll"){const c=await mk("colls",{id:slug(v)+"-"+Math.random().toString(36).slice(2,5),name:v,created:Date.now()});it.colls=[...new Set([...(it.colls||[]),c.id])];await saveItem(it);return}
   const day=it.kind==="event"?it.date:tday(it)||today();
   const sp=smartParse(v,t),wd=sp.when.date||day;
-  const n={id:uid("i"),kind:t,status:t==="task"?"open":undefined,text:sp.text,date:wd,due:t==="task"?wd:undefined,sphere:it.sphere||DEFAULT_SPHERE,people:[...sp.people],events:[],related:t==="event"?[]:[it.id],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Added from a linked item"}};if(t==="event"&&sp.when.time)n.time=sp.when.time;
+  const n={id:uid("i"),kind:t,status:t==="task"?"open":undefined,text:sp.text,date:wd,due:t==="task"?wd:undefined,sphere:it.sphere||DEFAULT_SPHERE,people:[...sp.people],events:[],related:t==="event"?[]:[it.id],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Added from a linked item"}};if(t==="event"&&sp.when.end)n.end=sp.when.end;if(t==="event"&&sp.when.time)n.time=sp.when.time;
   await saveItem(n);const f=t==="event"?"events":"related";it[f]=[...new Set([...(it[f]||[]),n.id])];await saveItem(it)}
 /* ---------- multi-select relationship ---------- */
 const relList=p=>(Array.isArray(p&&p.rels)?p.rels:String(p&&p.rel||"").split(/[;,]/).map(x=>x.trim()).filter(Boolean));
@@ -7080,7 +7098,7 @@ async function addNewTo(t,r,k,v){if(!v)return;
   if(t==="item")n=await newConnected(r,k,v);
   else{const sp=smartParse(v,k),st=TT.splitTitle(sp.text||v,"");
     n={id:uid("i"),kind:k,text:st.text,date:sp.when.date||today(),sphere:sp.sphere||DEFAULT_SPHERE,people:sp.people||[],events:[],related:[],colls:sp.colls||[],places:sp.places||[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Added from "+({org:"an organization"}[t]||"a "+t)}};
-    if(st.detail)n.detail=st.detail;if(k==="task"){n.status="open";if(sp.when.date)n.due=sp.when.date}if(k==="event"&&sp.when.time)n.time=sp.when.time;
+    if(st.detail)n.detail=st.detail;if(k==="task"){n.status="open";if(sp.when.date)n.due=sp.when.date}if(k==="event"&&sp.when.end)n.end=sp.when.end;if(k==="event"&&sp.when.time)n.time=sp.when.time;
     await addJoin(t,r,"item",n);if(!itemById(n.id))await saveItem(n)}
   render();paintContent();if(!addInView(n.id))toastGo("Added “"+safeTitle(n).slice(0,40)+"”.","Open",()=>openItem(n.id))}
 /* the organization goes on their record, then its row opens so the relationship (Student, Alumnus…) and years can be added */
@@ -7093,7 +7111,7 @@ async function personAddTie(p,name){if(S.view!=="person"||S.arg!==p.id)return;aw
 /* a new item made from x: same sphere, its people and collections, the day of x, `parent` = x (From), linked both ways */
 async function newConnected(x,kk,t){const sp=smartParse(t,kk),day=sp.when.date||(x.kind==="event"?x.date:tday(x))||today();
   const n={id:uid("i"),kind:kk,text:sp.text||t,date:day,sphere:x.sphere||DEFAULT_SPHERE,people:[...new Set([...(x.people||[]),...sp.people])],events:x.kind==="event"&&kk!=="event"?[x.id]:[],related:x.kind==="event"&&kk!=="event"?[]:[x.id],colls:[...(x.colls||[])],parent:x.id,created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Added from a linked item"}};
-  if(kk==="task"){n.status="open";if(sp.when.date)n.due=sp.when.date}if(kk==="event"&&sp.when.time)n.time=sp.when.time;
+  if(kk==="task"){n.status="open";if(sp.when.date)n.due=sp.when.date}if(kk==="event"&&sp.when.end)n.end=sp.when.end;if(kk==="event"&&sp.when.time)n.time=sp.when.time;
   /* a new event on an event goes inside it (Part of), not just beside it */
   if(kk==="event"&&x.kind==="event"){n.within=x.id;n.related=[];delete n.parent;await saveItem(n);return n}
   await saveItem(n);if(!(x.kind==="event"&&kk!=="event")){x.related=[...new Set([...(x.related||[]),n.id])];await saveItem(x)}return n}
@@ -7115,7 +7133,7 @@ function openNestPick(x){const all=V(),best=NS.umbrellaFor(x,all),d=x.date||toda
   /* a name typed in "Or a new one" makes that event on this one's day (or the day typed) and puts this one inside it */
   const go=async()=>{const nm=g("np_n").value.trim();let v=g("np_s").value;closeModal();
     if(nm){const sp=smartParse(nm,"event"),u={id:uid("i"),kind:"event",text:sp.text||nm,date:sp.when.date||x.date||today(),sphere:x.sphere||DEFAULT_SPHERE,people:[...sp.people],events:[],related:[],colls:[],created:Date.now(),loggedAt:localIso(),history:[],src:{name:"Added from a linked item"}};
-      if(sp.when.time)u.time=sp.when.time;await saveItem(u);v=u.id}
+      if(sp.when.end)u.end=sp.when.end;if(sp.when.time)u.time=sp.when.time;await saveItem(u);v=u.id}
     await setNest(x,v)};
   g("np_c").onclick=closeModal;g("np_ok").onclick=go;g("np_n").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();go()}}}
 async function setNest(x,pid){const was=x.within||"";if(pid===was)return;const u=pid?itemById(pid):null;
@@ -8093,7 +8111,7 @@ async function addToItem(inp){
     const pool=ent==="event"?V().filter(i=>i.kind==="event"&&i.id!==it.id):V().filter(i=>i.id!==it.id),lab=ent==="event"?evLabel:itemLabel,q=v.toLowerCase();
     let hit=pool.find(i=>lab(i).toLowerCase()===q)||pool.find(i=>lab(i).toLowerCase().includes(q));
     inp.value="";
-    if(!hit&&ent==="event"){const sp=smartParse(v,"event");hit={id:uid("i"),kind:"event",text:sp.text,date:sp.when.date||(it.kind==="event"?it.date:tday(it)||today()),sphere:it.sphere||DEFAULT_SPHERE,people:[...sp.people],events:[],related:[],colls:[],created:Date.now(),history:[],src:{name:"Added from a linked item"}};if(sp.when.time)hit.time=sp.when.time;await saveItem(hit)}
+    if(!hit&&ent==="event"){const sp=smartParse(v,"event");hit={id:uid("i"),kind:"event",text:sp.text,date:sp.when.date||(it.kind==="event"?it.date:tday(it)||today()),sphere:it.sphere||DEFAULT_SPHERE,people:[...sp.people],events:[],related:[],colls:[],created:Date.now(),history:[],src:{name:"Added from a linked item"}};if(sp.when.end)hit.end=sp.when.end;if(sp.when.time)hit.time=sp.when.time;await saveItem(hit)}
     if(!hit){toast("Pick an item from the list");return}
     const f=ent==="event"?"events":"related";it[f]=[...new Set([...(it[f]||[]),hit.id])];await saveItem(it);return}
   inp.value="";
@@ -8346,7 +8364,10 @@ document.addEventListener("keydown",e=>{if(e.key!=="Escape"||!edOn()||document.g
 const wtok=x=>new Set(String(x||"").toLowerCase().match(/[a-z0-9]{3,}/g)||[]);
 function similarTo(item){if(!item||item.kind==="event")return[];const a=wtok(item.text);if(a.size<2)return[];
   return V().filter(i=>i.kind===item.kind&&i.id!==item.id&&(i.kind!=="task"||isOpen(i))).map(i=>{const b=wtok(i.text),n=[...a].filter(w=>b.has(w)).length;return{id:i.id,sc:n/Math.min(a.size,b.size),n}}).filter(x=>x.n>=2&&x.sc>=0.7).sort((x,y)=>y.sc-x.sc).slice(0,2).map(x=>x.id)}
-async function addProp(p){const o={id:uid("p"),status:"pending",created:Date.now(),...p};if(o.kind==="add"&&o.item&&o.capture){const sm=similarTo(o.item);if(sm.length)o.similar=sm}upsertLocal("props",o);await save("props",o);return o}
+/* a new event whose own title or details give its last day comes in with it, whoever read it: the AI, a calendar, an import */
+async function addProp(p){const o={id:uid("p"),status:"pending",created:Date.now(),...p};
+  if(o.kind==="add"&&o.item&&o.item.kind==="event"&&!o.item.end){const end=EDT.ownSpan({...o.item,date:o.item.date||o.date});if(end)o.item={...o.item,end}}
+  if(o.kind==="add"&&o.item&&o.capture){const sm=similarTo(o.item);if(sm.length)o.similar=sm}upsertLocal("props",o);await save("props",o);return o}
 async function acceptProp(id,quiet,opts){
   opts=opts||{};const p=S.props.find(x=>x.id===id);if(!p)return;
   /* made for a new event read from the same text (a task for a new trip): that event comes in with it; if it was turned down,
@@ -8374,9 +8395,9 @@ async function acceptProp(id,quiet,opts){
     if(p.parent){const par=S.items.find(i=>i.id===p.parent);if(par&&par.id!==it.id){it.related=[...new Set([...(it.related||[]),par.id])];par.related=[...new Set([...(par.related||[]),it.id])];await saveItem(it);await saveItem(par)}}}
   else if(p.kind==="merge")await applyMerge(p);
   else if(p.kind==="moveEv"){const ev=S.items.find(i=>i.id===p.targetId);
-    if(ev){p.prev={date:ev.date,time:ev.time===undefined?null:ev.time,archivedAt:ev.archivedAt==null?null:ev.archivedAt,history:[...(ev.history||[])]};
+    if(ev){p.prev={date:ev.date,end:ev.end||"",time:ev.time===undefined?null:ev.time,archivedAt:ev.archivedAt==null?null:ev.archivedAt,history:[...(ev.history||[])]};
       if(p.cancel)ev.archivedAt=Date.now();
-      else{if(p.newDate&&p.newDate!==ev.date){ev.history=[...new Set([...(ev.history||[]),ev.date])];ev.date=p.newDate}
+      else{if(p.newDate&&p.newDate!==ev.date){ev.history=[...new Set([...(ev.history||[]),ev.date])];if(ev.end&&ev.end>ev.date)ev.end=addDays(p.newDate,EDT.daysBetween(ev.date,ev.end));/* it keeps its length */ev.date=p.newDate}
         if(p.newTime){const tm=normRange(p.newTime);if(tm)ev.time=tm}}
       await saveItem(ev)}}
   else if(p.kind==="upd"){const ok=await applyUpd(p);if(ok&&!quiet&&!opts.auto)toastUndo(updText(p)+".",()=>undoAuto(p.id))}
@@ -10083,7 +10104,7 @@ async function undoAuto(pid,quiet){
   const p=S.props.find(x=>x.id===pid);if(!p)return;
   if(p.kind==="moveEv"){/* put the event back exactly as it was */
     const ev=S.items.find(i=>i.id===p.targetId);
-    if(ev&&p.prev){ev.date=p.prev.date;if(p.prev.time==null)delete ev.time;else ev.time=p.prev.time;if(p.prev.archivedAt==null)delete ev.archivedAt;else ev.archivedAt=p.prev.archivedAt;ev.history=p.prev.history;await saveItem(ev)}
+    if(ev&&p.prev){ev.date=p.prev.date;if(p.prev.end)ev.end=p.prev.end;if(p.prev.time==null)delete ev.time;else ev.time=p.prev.time;if(p.prev.archivedAt==null)delete ev.archivedAt;else ev.archivedAt=p.prev.archivedAt;ev.history=p.prev.history;await saveItem(ev)}
     p.status="rejected";p.undone=true;await save("props",p);if(!quiet)toast("Undone.");render();return}
   if(p.kind==="upd"){await undoUpd(p);p.status="rejected";p.undone=true;p.rejected=Date.now();await save("props",p);if(!quiet)toast("Undone. It won't be suggested again.");render();return}
   const it=p.createdId&&S.items.find(i=>i.id===p.createdId);
