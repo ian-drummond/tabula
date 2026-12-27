@@ -121,3 +121,12 @@ describe("Part of suggestion", () => {
     expect(ownRules({ it: ev, today: "2026-12-17", umbrella: null })).toEqual([]);
   });
 });
+
+describe("trips", () => {
+  it("offers to set the days a title gives, and to link a note to its trip", () => {
+    const e = { id: "e1", kind: "event", text: "Dec 25-30: Florida", date: "2026-12-25" };
+    expect(ownRules({ it: e, today: "2026-12-20", span: { end: "2026-12-30", title: "Florida", label: "Dec 30" } }).map((s) => [s.key, s.title])).toEqual([["rs|span|e1|2026-12-30", "Runs through Dec 30?"]]);
+    const n = { id: "n1", kind: "note", text: "Morning at the beach", date: "2026-12-27" };
+    expect(ownRules({ it: n, today: "2026-12-27", trip: { id: "e1", name: "Florida" } }).map((s) => [s.key, s.ids])).toEqual([["rs|trip|n1|e1", ["e1"]]]);
+  });
+});

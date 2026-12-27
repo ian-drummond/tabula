@@ -71,6 +71,10 @@ export interface RuleInput {
   imgCount?: number;
   /** for an event that is part of nothing: the umbrella whose days hold it (src/nest.ts umbrellaFor) */
   umbrella?: { id: string; name: string } | null;
+  /** an event whose title gives its last day while the event has none (src/nest.ts titleSpan); `label` is that day in words */
+  span?: { end: string; title: string; label: string } | null;
+  /** for a note or task linked to no event: the trip it is about (src/nest.ts tripFor) */
+  trip?: { id: string; name: string } | null;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -148,7 +152,29 @@ export function ownRules(inp: RuleInput): Sug[] {
       ids: named.map((p) => p.id),
     });
   }
+  /* about a trip but not linked to it (owner, 2026-12-27) */
+  if (it.kind !== "event" && inp.trip && inp.trip.id) {
+    out.push({
+      key: "rs|trip|" + it.id + "|" + inp.trip.id,
+      source: "rule",
+      title: `Link to ${inp.trip.name}?`,
+      why: "It is about that trip",
+      acts: [{ id: "trip", label: "Link", primary: true }],
+      no: "never",
+      ids: [inp.trip.id],
+    });
+  }
   if (it.kind === "event") {
+    if (inp.span) {
+      out.push({
+        key: "rs|span|" + it.id + "|" + inp.span.end,
+        source: "rule",
+        title: `Runs through ${inp.span.label}?`,
+        why: "The title gives the dates, but the event is saved as one day",
+        acts: [{ id: "span", label: "Set the Dates", primary: true }],
+        no: "never",
+      });
+    }
     /* Part of: a trip or a weekend whose days hold it (owner, 2026-12-17: travel days and outings sit under the Florida trip) */
     const u = inp.umbrella;
     if (!it.within && u && u.id && u.id !== it.id) {

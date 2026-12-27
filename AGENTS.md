@@ -50,6 +50,11 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   nest, any depth. Set it only through `setNest` (checks `canNest`, so no loops, and gives Undo). What counts as an umbrella, the best fit
   for an event (`umbrellaFor`) and the capture prompt's list of trips (`promptList`) live there, with tests. `AB.linked` and `pairCall`
   treat Part of as a Key link.
+- Which trip or other multi-day event a text is about is decided only by `tripFor` in `src/nest.ts` (`tripOf` in `app.js`), never by the
+  day alone; an event's last day is read with `NS.lastDay`, which also reads days given only in its title (`titleSpan`). A link the
+  owner takes off is remembered (`rs|trip|` in `S.maint.ign`) and never put back.
+- What a name nobody has most likely is (person, place, organization, event) is guessed in `src/heard.ts` (`window.tabulaHeard`, `HD`);
+  the guess only sets the order. A menu for a new name always offers every kind.
 - The Suggested box on a record (`recSugs` in `app.js`, rules in `src/recSuggest.ts`, `window.tabulaRecSuggest`, `RS`) shows what
   already waits about that record: pending Inbox proposals with its `targetId`, and any sweep row whose `go` or `itemId` points at
   it. A new sweep or proposal kind about one record therefore shows there by itself; keep its row's `go`/`itemId` and its `acts`.

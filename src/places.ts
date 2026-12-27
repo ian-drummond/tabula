@@ -284,9 +284,35 @@ export function sameAs(f: Found, all: Place[]): Place | null {
   );
 }
 
+const STATES = new Map(
+  ("Alabama AL,Alaska AK,Arizona AZ,Arkansas AR,California CA,Colorado CO,Connecticut CT,Delaware DE,Florida FL,Georgia GA,Hawaii HI,Idaho ID," +
+    "Illinois IL,Indiana IN,Iowa IA,Kansas KS,Kentucky KY,Louisiana LA,Maine ME,Maryland MD,Massachusetts MA,Michigan MI,Minnesota MN," +
+    "Mississippi MS,Missouri MO,Montana MT,Nebraska NE,Nevada NV,New Hampshire NH,New Jersey NJ,New Mexico NM,New York NY,North Carolina NC," +
+    "North Dakota ND,Ohio OH,Oklahoma OK,Oregon OR,Pennsylvania PA,Rhode Island RI,South Carolina SC,South Dakota SD,Tennessee TN,Texas TX," +
+    "Utah UT,Vermont VT,Virginia VA,Washington WA,West Virginia WV,Wisconsin WI,Wyoming WY").split(",").map((x): [string, string] => [x.slice(0, -3).toLowerCase(), x.slice(-2)]),
+);
+const COUNTRIES = new Set(
+  ("united states,canada,mexico,england,scotland,ireland,wales,united kingdom,france,germany,italy,spain,portugal,greece,austria,switzerland,belgium," +
+    "netherlands,denmark,norway,sweden,finland,iceland,poland,hungary,croatia,turkey,egypt,israel,morocco,kenya,south africa,india,china,japan," +
+    "south korea,thailand,vietnam,singapore,indonesia,philippines,australia,new zealand,brazil,argentina,peru,colombia,costa rica,cuba,jamaica,bahamas," +
+    "puerto rico,guatemala,honduras,ukraine,russia").split(","),
+);
+/** "region" for a US state (by name, or by its two capital letters), "country" for a country, else "" */
+export function areaKindOf(name: unknown): "region" | "country" | "" {
+  const n = clean(name);
+  if (STATES.has(low(n)) || (/^[A-Z]{2}$/.test(n) && [...STATES.values()].includes(n))) return "region";
+  return COUNTRIES.has(low(n)) ? "country" : "";
+}
+/** the area of the owner's that a text means by "Florida" or "FL" */
+export function areaNamed(all: Place[], name: unknown): Place | null {
+  const n = clean(name), full = /^[A-Z]{2}$/.test(n) ? [...STATES].find(([, s]) => s === n)?.[0] || n : n;
+  return byName(all, full) || all.find((p) => !p.archivedAt && isArea(p) && !!p.short && p.short === n) || null;
+}
+
 /** The kind a name suggests, when nothing else says (a place added by name, or read from text): "Harbor Grill" is a restaurant. */
 export function kindFromName(name: unknown): string {
-  const t = low(name);
+  const t = low(name), area = areaKindOf(name);
+  if (area) return area;
   if (/\b(grill|restaurant|pizza|pizzeria|diner|bistro|kitchen|tavern|steakhouse|sushi|taqueria|bbq|burger|trattoria|ristorante|chophouse|eatery|noodle|ramen|thai|deli)\b/.test(t)) return "restaurant";
   if (/\b(caf[eé]|coffee|bakery|bar|pub|brewery|brewing|taproom|lounge|tea house|donuts?)\b/.test(t)) return "cafe";
   if (/\b(church|chapel|cathedral|parish|synagogue|temple|mosque|congregation|ministries)\b/.test(t)) return "church";
