@@ -1,7 +1,16 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-24.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-27.
 
 ## Where we are
+- **Built 2026-12-27, newest (owner, on a note written in Florida: "should have recognized Vero Beach in Florida as places… it should
+  offer all options… should've figured out that this was related to my Florida trip"):** his trip was "Dec 25-30: Florida" from the old
+  future log, saved with no end date, so it counted as one day. (1) An event whose title gives its days now covers them (`titleSpan`),
+  and its Suggested box offers **Set the Dates**. (2) `tripFor` finds the trip a text is about (its title's words, places on it, or
+  travel words during it; never the day alone). Captured notes link to it, events read from them are **Part of** it (a chip with × on
+  From your note), and older notes and tasks get "Link to … trip?" in Suggested. Work events stay out by sphere. (3) Names I caught
+  shows places you have and the trip (tap: Not About This), guesses what a new name is ("Vero Beach · new place?"), and always offers
+  person, place, organization, event and tag (`src/heard.ts`). All-day calendar events over several days keep their last day. Checked
+  in demo mode with a stand-in AI at 1300×850 and on an emulated iPhone 13. **Not checked: the real AI, Safari, his real calendar.**
 - **Built 2026-12-24, newest (owner: "yeah" to reading scans and photos):** the text in pictures is read. A scanned PDF, dropped or
   linked from Drive or the web, is drawn page by page and copied out by the AI (up to 20 scanned pages; mixed PDFs keep their own text on
   the other pages); a picture on the Documents page is read too. Every other new image is looked at once (the description call now also

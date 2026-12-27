@@ -76,8 +76,9 @@ Remove a line when fixed.
 
 ## Capture card
 - Library › Captures lists older long notes by matching the Journal note to the items whose `parent` is it. Items filed before `parent` was kept, people and organizations, and anything declined aren't counted, so an old row can show fewer things than were made. A long note with nothing left linked to it is left out.
-- "Names I caught" is a local guess: a capitalised word in the middle of a sentence that is not a person or organization you have
+- "Names I caught" is a local guess: a capitalised word in the middle of a sentence that is not something you have
   shows as a dashed "new?" chip, so a surname or product ("Hartley") can appear. The AI's own reading, not this line, decides what the card offers.
+- A trip is matched by words (2026-12-27): a note on a trip that names neither it, a place on it nor anything about travel is not linked; tag one place on the trip ("Vero Beach") and later notes naming it are.
 - A move or cancellation is only found for events near the note's day (a long note: 10 days back to 45 ahead; a short one: about a year).
 - A list capture (one item per line) is split by a local rule: a list with any prose line, or a line over 160 characters, is
   left whole for the AI. With Auto, the AI's reading wins unless it returns fewer items than lines.

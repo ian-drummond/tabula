@@ -1718,6 +1718,12 @@ const srcRuled=it=>it.kind==="note"&&!!(it.journal||it.dayNote)&&SN.ruleSource(i
 function isSrc(it){if(!it||(it.kind!=="note"&&it.kind!=="document"))return false;return SN.isSource(it)||(!(it.source&&it.source.by==="you")&&srcRuled(it))}
 const srcKindLabel=it=>SN.sourceLabel(it,isSrc(it));
 const NS=window.tabulaNest;/* events inside events (src/nest.ts) */
+const HD=window.tabulaHeard;/* names caught while writing a capture (src/heard.ts) */
+/* the trip a text written on this day is about (src/nest.ts tripFor): its title's words, the places on it and on what is inside it */
+function tripOf(text,day){const all=V(),pl=plAll();
+  return NS.tripFor(text,day||today(),all,e=>[e,...NS.descendants(e.id,all)].flatMap(x=>(x.places||[]).map(id=>(pl.find(p=>p.id===id)||{}).name||"")).filter(Boolean))}
+/* an event's name as said in a sentence: "Florida trip", not "Dec 25-30: Florida" */
+const tripName=e=>{const s=NS.titleSpan(e);return s&&!e.sensitive?s.title+(KN.eventKind(e).id==="trip"&&!/\b(trip|vacation|cruise|visit)\b/i.test(s.title)?" trip":""):safeTitle(e)};
 const AB=window.tabulaAbout,pLinkKind=(it,pid)=>SN.sourceLinkKind(it,AB.linkKind(it,pid),!!(it.plink&&it.plink[pid]&&it.plink[pid].by==="you"),isSrc(it));
 /* Key or Mentioned between two items (owner, 2026-12-08: one model for every link). From (one made the other) is always Key; the
    owner's call on either side wins; otherwise a source's links are Mentioned, like its people. */
@@ -1999,11 +2005,11 @@ function eventRefFor(text){
   V().filter(e=>e.kind==="event"&&!e.archivedAt&&Math.abs((pd(e.date)-td)/864e5)<=400).forEach(e=>{const et=new Set(tok(cleanTitle(e).t+" "+(e.detail||"").slice(0,120)));const n=pt.filter(w=>et.has(w)).length;
     if(n>=2||(pt.length===1&&n===1&&pt[0].length>=5)){const d=Math.abs((pd(e.date)-td)/864e5);if(!best||n>best.n||(n===best.n&&d<best.d))best={e,n,d}}});
   return best?{event:best.e}:{phrase:phrase.replace(/\s+(on|at|next|this|last)\s+.*$/i,"").trim()||phrase}}
-async function captureToInbox(text,day,sphere,dictated,preset,files,hint){
+async function captureToInbox(text,day,sphere,dictated,preset,files,hint,noTrip){
   const raw0=text;if(capFmtOn()&&S.sample){toast("Formatting and saving…",4000);text=await formatLight(text)}
   /* the owner's spellings (src/glossary.ts): the AI then reads "Veracross", not "VeraCross"; the exact words stay on the capture */
   text=GL.respell(text,S.gloss||[]).text;
-  const c=await saveCapture(raw0,{type:"quick",src:{name:"Quick add",loc:dictated?"dictated":"typed"},day});if(c&&(files&&files.length||text!==raw0)){if(files&&files.length)c.files=files;if(text!==raw0)c.formatted=text;await save("caps",c)}
+  const c=await saveCapture(raw0,{type:"quick",src:{name:"Quick add",loc:dictated?"dictated":"typed"},day,...(noTrip?{extra:{noTrip}}:{})});if(c&&(files&&files.length||text!==raw0)){if(files&&files.length)c.files=files;if(text!==raw0)c.formatted=text;await save("caps",c)}
   /* a list ("Two tasks:\n- Send the photos to Lisa\n- Send the photos to the band") is one item per line, not one item with the
      list in its body (owner, 2026-12-06; src/titles.ts listItems). A note keeps its list. */
   const L=preset!=="note"?TT.listItems(text):null,parts=L?L.items:[text],base=day||today(),props=[];let newPpl=0;
@@ -2072,7 +2078,7 @@ async function reviseCapture(capId,fix,o){
   /* a quick line: the app's own reading goes with it, so a dinner with friends stays an event unless the words say otherwise */
   const paper=asDoc&&note0.doc&&note0.doc.scan;
   const hint=paper?window.tabulaDocuments.PAGE_HINT:!jr&&!fix&&old.length&&old.every(p=>p.item.kind==="event")?"The app's quick reading of this entry (follow it unless the text clearly says otherwise): "+old.map(p=>p.item.kind+' "'+p.item.text+'"'+(p.reason?" ("+p.reason.replace(/^I read this as [^.]*because /,"because ").replace(/\.$/,"")+")":"")).join("; ")+".":"";
-  try{res=await engineRun({type:jr?"journal":"quick",text,day,events:evs,split:jr,hint,what:paper?"the text of a page the owner photographed or scanned (a letter, a bill, a receipt, a flyer, a form, handwritten notes)":asDoc?"a document the owner saved (a CV or profile, a report, letters, family history, an old email thread)":jr?"a spoken or typed journal entry":"a quick entry typed or dictated into a planner",entities:true})}catch(e){res=null;err=e}
+  try{res=await engineRun({type:jr?"journal":"quick",text,day,events:evs,split:jr,noTrip:!!cap.noTrip,hint,what:paper?"the text of a page the owner photographed or scanned (a letter, a bill, a receipt, a flyer, a form, handwritten notes)":asDoc?"a document the owner saved (a CV or profile, a report, letters, family history, an old email thread)":jr?"a spoken or typed journal entry":"a quick entry typed or dictated into a planner",entities:true})}catch(e){res=null;err=e}
   S.capBusy=null;
   /* read at this version of processing: the background re-read skips it until its text changes or processing learns more */
   if(res&&!fix&&note0){note0.proc=PX.stamp(note0);await saveItem(note0)}
@@ -2097,14 +2103,16 @@ async function reviseCapture(capId,fix,o){
     if(L&&outs.length<L.items.length&&old.length>=L.items.length){if(L.lead)cap.title=L.lead;res.outputs=old.map(p=>({kind:p.item.kind,text:p.item.text,detail:p.item.detail||"",date:p.item.date||null,due:p.item.due||null,list:p.item.list||"",time:p.item.time||"",people:p.tagPeople||[],collections:p.tagColls||[],confidence:0.85}))}}
   capPrepare(res);
   if(jr&&note0)await srcAfterRead(note0,res,!o.auto);
+  /* a note processed again picks up the trip it is about, unless he took it off */
+  if(res.trip&&jr&&note0&&note0.kind==="note"&&!(note0.events||[]).includes(res.trip)&&!mIgn("rs|trip|"+note0.id+"|"+res.trip)){note0.events=[...(note0.events||[]),res.trip];await saveItem(note0)}
   const keepFocus=old.find(p=>p.id===S.inboxFocus);
   for(const p of old){S.props=S.props.filter(x=>x.id!==p.id);await del("props",p.id)}
   for(const p of capMoves(capId).filter(p=>p.status!=="accepted")){S.props=S.props.filter(x=>x.id!==p.id);await del("props",p.id)}
   for(const p of capUpd(capId).filter(p=>p.status==="pending")){S.props=S.props.filter(x=>x.id!==p.id);await del("props",p.id)}
   if(cap.found){cap.found.people=cap.found.people.filter(f=>f.status!=="pending");cap.found.orgs=cap.found.orgs.filter(f=>f.status!=="pending");if(cap.found.places)cap.found.places=cap.found.places.filter(f=>f.status!=="pending")}
   const note=jr&&cap.noteId&&S.items.find(i=>i.id===cap.noteId);
-  const r=await engineFile(res.outputs,jr?{type:"journal",day,taskOnDue:true,src:{name:"Capture",loc:cap.title||""},parent:cap.noteId,sphere:note&&note.sphere,evIds:new Set(evs.map(e=>e.id)),reason:fix?"Revised with your correction":"From your capture",capture:cap.id,noDirect:true,mapName:capMapName}
-    :{type:"quick",day:cap.day,src:cap.src||{name:"Quick add"},capture:cap.id,sphere:null,reason:fix?"Revised with your correction":"Read by AI from your entry",origText:cap.text,evIds:new Set(evs.map(e=>e.id)),noDirect:!!fix||!!o.card,mapName:capMapName});
+  const r=await engineFile(res.outputs,jr?{type:"journal",day,taskOnDue:true,src:{name:"Capture",loc:cap.title||""},parent:cap.noteId,sphere:note&&note.sphere,trip:res.trip,evIds:new Set(evs.map(e=>e.id)),reason:fix?"Revised with your correction":"From your capture",capture:cap.id,noDirect:true,mapName:capMapName}
+    :{type:"quick",day:cap.day,src:cap.src||{name:"Quick add"},capture:cap.id,sphere:null,trip:res.trip,reason:fix?"Revised with your correction":"Read by AI from your entry",origText:cap.text,evIds:new Set(evs.map(e=>e.id)),noDirect:!!fix||!!o.card,mapName:capMapName});
   if(keepFocus){const np=S.props.find(p=>p.capture===capId&&p.status==="pending");if(np)S.inboxFocus=np.id}
   if(o.card&&!fix){S.capBusy=null;await capAfterRead(cap,res,r,"");return}
   await capFileMoves(cap,res);await capFileUpdates(cap,res);await capFindEntities(cap,res);
@@ -4256,6 +4264,8 @@ async function autoTag(it){
       const byTime=c.time&&tms.includes(normTime(c.time))&&e.date===it.date;
       const byPeople=e.date===it.date&&(e.people||[]).length&&(e.people||[]).some(p=>(it.people||[]).includes(p))&&hit>=1;
       if(byWords||byTime||byPeople){it.events=[...(it.events||[]),e.id];added.push(evLabel(e))}});
+    /* the trip it is about (owner, 2026-12-27), unless he took it off or said no */
+    const tr=tripOf(txt,it.date);if(tr&&tr.id!==it.id&&!(it.events||[]).includes(tr.id)&&!mIgn("rs|trip|"+it.id+"|"+tr.id)){it.events=[...(it.events||[]),tr.id];added.push(tripName(tr))}
   }
   if(pctx.unresolved.length)setTimeout(()=>resolveAmbig(it,pctx.unresolved),400);
   if(added.length){await saveItem(it);toast("Tagged: "+added.slice(0,4).join(", ")+(added.length>4?" +"+(added.length-4):""),4000);render()} /* render waits while you type */
@@ -4688,7 +4698,9 @@ function recSugs(rec,type){
     const ct=isEv?cleanTitle(it):null,sp=String((ct&&ct.time)||it.time||"").split(/\s*[–-]\s*/);
     const free=isEv?(S.imgs||[]).filter(m=>!m.parent&&!(m.links||[]).length&&m.taken&&!mIgn("rs|phx|"+it.id+"|"+m.id)).map(m=>({id:m.id,taken:String(m.taken)})):[];
     const sameDay=isEv?V().filter(e=>e.kind==="event"&&e.id!==it.id&&e.date===it.date).length:0;
-    RS.ownRules({it:{id:it.id,kind:it.kind||"task",text:it.text||"",detail:it.detail||"",date:it.date||"",time:sp[0]||"",endTime:sp[1]||"",status:it.status||"open",list:it.kind==="task"?listOf(it):"",dueDay:it.kind==="task"&&it.due?tday(it):"",moved:it.kind==="task"?carriedN(it)-(it.carryAck||0):0,people:it.people||[],summary:it.summary||"",transcript:it.transcript||"",within:it.within||""},today:today(),named:ppl,photos:free,sameDayEvents:sameDay,umbrella:isEv&&!it.within?(u=>u?{id:u.id,name:shortOf(u)}:null)(NS.umbrellaFor(it,V())):null})
+    RS.ownRules({it:{id:it.id,kind:it.kind||"task",text:it.text||"",detail:it.detail||"",date:it.date||"",time:sp[0]||"",endTime:sp[1]||"",status:it.status||"open",list:it.kind==="task"?listOf(it):"",dueDay:it.kind==="task"&&it.due?tday(it):"",moved:it.kind==="task"?carriedN(it)-(it.carryAck||0):0,people:it.people||[],summary:it.summary||"",transcript:it.transcript||"",within:it.within||""},today:today(),named:ppl,photos:free,sameDayEvents:sameDay,umbrella:isEv&&!it.within?(u=>u?{id:u.id,name:tripName(u)}:null)(NS.umbrellaFor(it,V())):null,
+      span:isEv&&!it.end?(s=>s?{...s,label:shortDate(s.end)}:null)(NS.titleSpan(it)):null,
+      trip:it.kind==="note"||(it.kind||"task")==="task"&&isOpen(it)?(u=>u&&!(it.events||[]).some(id=>id===u.id||NS.chain(itemById(id)||{id},itemById).some(c=>c.id===u.id))?{id:u.id,name:tripName(u)}:null)(tripOf(safeTitle(it)+"\n"+String(it.detail||""),(it.kind||"task")==="task"&&it.due?tday(it):it.date)):null})
       .forEach(s=>{if(extra.length&&s.key.startsWith("rs|ppl|"))s.why=ppl.length>extra.length?"Named in it, and "+extra.length+" you added":"You added "+(extra.length===1?"them":"these");L.push(s);R[s.key]={act:(v,txt)=>recRule(it,s,v,txt)}});
     /* a source is checked only against itself and the notes made from it (src/sourceNotes.ts sourceChecks) */
     if(isSrc(it)){const parts=SN.madeFrom(V(),it.id).filter(i=>i.kind==="note").map(i=>({id:i.id,title:shortOf(i),people:i.people||[]}));
@@ -4712,6 +4724,10 @@ async function recRule(it,s,v,txt){
     const th=!it.thumb;if(th){it.thumb=ms[0].id;await saveItem(it)}
     toastUndo("Attached "+ms.length+" photo"+(ms.length===1?"":"s")+".",async()=>{for(const x of snap){x.m.parent="";if(x.place)x.m.place=x.place;upsertLocal("imgs",x.m);await save("imgs",x.m)}if(th){delete it.thumb;await saveItem(it)}render()});return}
   if(v==="nest"){const u=itemById((s.ids||[])[0]);if(!u)return false;await setNest(it,u.id);return}
+  if(v==="trip"){const u=itemById((s.ids||[])[0]);if(!u)return false;const before=(it.events||[]).slice();it.events=[...new Set([...before,u.id])];await saveItem(it);
+    toastUndo("Linked to "+tripName(u)+".",async()=>{it.events=before;await saveItem(it);render()});return}
+  if(v==="span"){const sp=NS.titleSpan(it);if(!sp)return false;const was={end:it.end,text:it.text};it.end=sp.end;it.text=sp.title;await saveItem(it);
+    toastUndo("Now "+shortDate(it.date)+" to "+shortDate(sp.end)+".",async()=>{it.text=was.text;if(was.end)it.end=was.end;else delete it.end;await saveItem(it);render()});return}
   if(v==="swap"){const[from,to]=s.ids||[];if(!from||!to)return false;const before=(it.people||[]).slice();it.people=[...new Set(before.map(x=>x===from?to:x))];await saveItem(it);
     toastUndo("Swapped to "+pname(to)+".",async()=>{it.people=before;await saveItem(it);render()});return}
   if(v==="write"){if(!String(txt||"").trim())return false;const before=it.detail||"";it.detail=(before?before+"\n\n":"")+txt;await saveItem(it);toastUndo("Saved to the event's notes.",async()=>{it.detail=before;await saveItem(it);render()});return}
@@ -4723,6 +4739,7 @@ async function recNoLink(itemId,pids){if(!(pids||[]).length)return;pids.forEach(
 async function unlinkEnt(it,e,x){
   if(e==="person")await recNoLink(it.id,[x]);
   else if(e==="coll"){S.maint.ign["rs|nc|"+it.id+"|"+x]=Date.now();await saveMaint()}
+  else if(e==="event"){const ev=itemById(x);if(ev&&NS.spanDays(ev)>1){S.maint.ign["rs|trip|"+it.id+"|"+x]=Date.now();await saveMaint()}}
   if(e==="link")it.links=(it.links||[]).filter((_,n)=>n!==+x);
   else{const f=e==="person"?"people":e==="org"?"orgs":e==="event"?"events":e==="rel"?"related":"colls";it[f]=(it[f]||[]).filter(y=>y!==x)}
   await saveItem(it)}
@@ -6363,6 +6380,8 @@ const plMapHtml=(spec,cls)=>`<div class="pmap${cls?" "+cls:""}" data-map="${esc(
 const plPin=(p,on)=>({id:p.id,lat:p.lat,lng:p.lng,label:p.name,...(on?{on:true}:{})});
 async function plSave(p){p.updated=Date.now();if(!p.created)p.created=p.updated;upsertLocal("places",p);await save("places",p)}
 /* a place made by mistake (an Undo right after) goes away for good; anything older is only marked deleted */
+/* the state or country a new town sits in; one saved without its kind (Florida as "Other") gets it */
+async function plUnder(name){const up=name?PL.areaNamed(plAll(),name):null;if(up&&(!up.kind||up.kind==="other")&&PL.areaKindOf(up.name)){up.kind=PL.areaKindOf(up.name);await plSave(up)}return up}
 async function plForget(p){S.places=(S.places||[]).filter(x=>x.id!==p.id);await del("places",p.id)}
 /* which items are at each place, built once a page */
 function plIndex(){const m=new Map();for(const i of V())for(const id of i.places||[]){if(!m.has(id))m.set(id,[]);m.get(id).push(i)}return m}
@@ -9102,7 +9121,7 @@ async function setupDayRun(d,quiet,opts={}){
         const gs=guessSphere({title,cal:c.summary,attendees:e.attendees});
         const org=e.organizer&&!e.organizer.self?String(e.organizer.email||""):"";
         await addProp({kind:"add",date:d,calName:c.summary,attendees:e.attendees||[],...(org&&!/calendar\.google\.com$/i.test(org)?{org}:{}),sphereWhy:gs?gs.why:[],reason:"From calendar “"+c.summary+"”",src:{name:"Google Calendar: "+c.summary,loc:t,link:e.htmlLink||""},
-          item:{kind:"event",text:title,time:t,sphere:gs?gs.sphere:DEFAULT_SPHERE,...plWhereFrom(e.location),...(calOwner(c.summary)?{whose:"other",whoPerson:calOwner(c.summary),whoseAuto:false}:{})}});added++;
+          item:{kind:"event",text:title,time:t,...(x=>x>d?{end:x}:{})(NS.allDayEnd(e.start&&e.start.date,e.end&&e.end.date)),sphere:gs?gs.sphere:DEFAULT_SPHERE,...plWhereFrom(e.location),...(calOwner(c.summary)?{whose:"other",whoPerson:calOwner(c.summary),whoseAuto:false}:{})}});added++;
       }
     }
   })(),90000,"Calendars")}catch(e){const off=calOffErr(e);
@@ -9423,7 +9442,7 @@ ENG_GUIDE.evernote=ENG_GUIDE.import;
 ENG_GUIDE.email="This is an email thread from the owner's Gmail, oldest message first; the owner's own messages are marked \"Me\". Messages marked \"(read before)\" were already read: use them only as context and output only what the newer messages add. Be strict: most email needs nothing, and then return an empty outputs list (newsletters, receipts, notifications, marketing, automated messages, scheduling back-and-forth that ended in an event already listed, thanks and small talk). The exception: an automated notice that asks the owner to do something is a task (list \"next\", \"date\" = the day of the notice, \"detail\" = where, order or reference number, any deadline): an order or prescription ready for pickup (\"Pick up CVS photo order\"), a library hold, a bill or payment due, a renewal or expiry, something to sign, an appointment to confirm, a missed delivery to arrange. One task per thing even across several notices; nothing when a later message says it is done (picked up, paid), and nothing when the thread was archived more than two days before today (then it was most likely handled). Order confirmations, shipping and delivery news and receipts stay nothing. Otherwise create a task only when the owner must still do something (list \"next\"; something the owner promised in a reply counts) or someone owes the owner something (list \"waiting\", text \"Name to ...\", \"who\" = that name); never for something already done in the thread. Create an event only for a meeting, call, appointment or deadline with a stated date. Create at most one note, and only when the thread carries a significant update about something the owner cares about (a project, a person's news, a decision, a plan, an organization) that is worth keeping in their log: \"text\" says what happened (\"Sam: the beta is live\"), \"detail\" says in a few lines what was said or decided and by whom, \"date\" is the day of the message it comes from, \"people\" names who it is with. Not for routine logistics. A change to a record the owner already has (a person's new job or email, a task now done or due another day, news about an organization) goes in \"updates\". At most 4 outputs.";
 ENG_GUIDE.quick="This is something the owner typed or dictated into a quick capture box. It is already saved whole. Decide what it is and split it only where it really holds separate things: a note (information, a measurement, an idea, a reflection: NOT a task unless something must be done), a task (only when there is an action to take), an event (something with a date or time that belongs in a calendar log). A single line is usually exactly one output. A list (lines that start with -, *, • or a number, or short lines under a lead line ending in a colon) is one output per line: \"Two tasks:\\n- Send the photos to Lisa\\n- Send the photos to the band\" is two tasks; a lead line that only announces the list (\"Two tasks:\", \"To do:\") is never an output itself, and a lead that says more (\"For the AC/DC show:\") goes in each output's \"detail\". A task is something to DO, even when it mentions an event: \"Edit photos from the holiday pops show\" is a task about an event, never the event itself. An event is something that happens at a time. A meal, outing or gathering with people (\"Dinner with work friends at a restaurant\", trivia, drinks) is an event even with no day or time given; with no day given it is on the entry's day. If a task or note refers to a specific event, put that event's id from the existing events list in \"events\"; if it names a specific event that is not in the list, set \"mentionsEvent\" to the event's name, unless the owner gives that event's dates or asks for it to be made (\"make an event for our Florida trip, Jan 10 to 14\"): then output the event itself too and set the task's \"for\" to its text. Put everything relevant that the text says about an output into its \"detail\" (repetition is fine). Never turn a plain statement into a task. If the owner gave a correction, follow it exactly and output the full corrected set. When the entry is one short line, \"text\" is that line (without its date words) and \"detail\" may be empty; when it says more, \"text\" is a short title and \"detail\" holds the full wording.";
 /* extra things asked of the reader for captures: new people (with where they are from and how they relate) and new organizations */
-const entSpec=()=>`,"contacts":[{"name":"full name as spoken, only for someone NOT in Known people","org":"their organization, school, church or company if said, else empty","role":"their role if said, else empty","rel":"how they relate to the writer or to someone else, e.g. Maria's husband, a neighbour, new colleague; else empty","how":"a short phrase on how or where the writer met them or why they matter, else empty"}],"orgs":[{"name":"an organization, school, church, company or group mentioned that is NOT in Known organizations","type":"one of ${ORG_TYPES.join(", ")}, or empty","about":"a short phrase, or empty"}],"places":[{"name":"a specific place named (a restaurant, café, shop, church, park, venue, or a town) that is NOT in Known places; a restaurant or café goes here, not in orgs","kind":"one of ${KN.placeKindsForPrompt()}","town":"its town if said, else empty","about":"a short phrase, or empty"}],"moves":[{"event":"id of an EXISTING event from the list above that the writer says moved, was rescheduled or was cancelled (never a new event)","date":"YYYY-MM-DD the new day, or empty","time":"the new time, or empty","cancel":false,"confidence":0.8}],"ties":[{"person":"a name (known or new)","other":"another name (known or new)","relation":"what OTHER is to PERSON: spouse, ex-spouse, partner, child, parent, sibling, grandchild, grandparent, cousin, friend, colleague, neighbor","ended":"divorced, separated, widowed or ended when the text says it ended, else empty","start":"YYYY or YYYY-MM or YYYY-MM-DD when it began, if said","end":"when it ended, if said"}],"facts":[{"name":"a person named in the text","born":"their birth date if said (YYYY, YYYY-MM or YYYY-MM-DD; turned 40 last May gives a year; a birthday with no year, like his birthday is March 22, is --03-22), else empty","died":"their date of death if said, else empty","lives":"the town they live in now or moved to, if said, else empty"}],${TU.UPDATE_SPEC}`;
+const entSpec=()=>`,"contacts":[{"name":"full name as spoken, only for someone NOT in Known people","org":"their organization, school, church or company if said, else empty","role":"their role if said, else empty","rel":"how they relate to the writer or to someone else, e.g. Maria's husband, a neighbour, new colleague; else empty","how":"a short phrase on how or where the writer met them or why they matter, else empty"}],"orgs":[{"name":"an organization, school, church, company or group mentioned that is NOT in Known organizations","type":"one of ${ORG_TYPES.join(", ")}, or empty","about":"a short phrase, or empty"}],"places":[{"name":"a specific place named (a restaurant, café, shop, church, park, venue, a town, a state or a country) that is NOT in Known places; a restaurant, café, town or state goes here, never in contacts or orgs","kind":"one of ${KN.placeKindsForPrompt()}","town":"its town if said, else empty","about":"a short phrase, or empty"}],"moves":[{"event":"id of an EXISTING event from the list above that the writer says moved, was rescheduled or was cancelled (never a new event)","date":"YYYY-MM-DD the new day, or empty","time":"the new time, or empty","cancel":false,"confidence":0.8}],"ties":[{"person":"a name (known or new)","other":"another name (known or new)","relation":"what OTHER is to PERSON: spouse, ex-spouse, partner, child, parent, sibling, grandchild, grandparent, cousin, friend, colleague, neighbor","ended":"divorced, separated, widowed or ended when the text says it ended, else empty","start":"YYYY or YYYY-MM or YYYY-MM-DD when it began, if said","end":"when it ended, if said"}],"facts":[{"name":"a person named in the text","born":"their birth date if said (YYYY, YYYY-MM or YYYY-MM-DD; turned 40 last May gives a year; a birthday with no year, like his birthday is March 22, is --03-22), else empty","died":"their date of death if said, else empty","lives":"the town they live in now or moved to, if said, else empty"}],${TU.UPDATE_SPEC}`;
 /* what the owner taught the AI by dismissing and correcting its suggestions: Dismiss reasons, edits to what it made (in the Inbox or
    after Confirm), the wrong person swapped on the capture sheet, and Not a Name. Built fresh for every reading (src/lessons.ts). */
 function aiLessons(type){
@@ -9446,10 +9465,12 @@ async function engineRun(o){
   const evl=(o.events||[]).map(e=>e.id+"|"+e.date+"|"+(e.time||"")+"|"+cleanTitle(e).t.slice(0,70)).join("\n");
   /* trips and other umbrella events from a month back to a year ahead, so a task weeks before a trip can link to it (src/nest.ts) */
   const umbl=NS.promptList(V(),today(),e=>cleanTitle(e).t);
+  /* the trip this text is about, worked out here so it is never left to the AI to notice (owner, 2026-12-27) */
+  const trip=day&&type!=="meeting"&&type!=="email"&&!o.noTrip?tripOf(o.text,day):null;
   const colls=aiCollText();
   const fixEx=o.type==="quick"?((S.trust&&S.trust.fixes)||[]).filter(f=>f.text).slice(-12).map(f=>"- \""+f.text+"\" was read as "+f.from+" but the owner changed it to "+f.to).join("\n"):"";
   const text=String(o.text||""),chunks=[];for(let i=0;i<text.length;i+=12000)chunks.push(text.slice(i,i+12000));
-  const res={title:"",sphere:null,people:[],outputs:[]},seen=new Set(),tks=o.entities?updTaskList(text):"";
+  const res={title:"",sphere:null,people:[],outputs:[],trip:trip?trip.id:""},seen=new Set(),tks=o.entities?updTaskList(text):"";
   for(let ci=0;ci<chunks.length;ci++){
     const out=await S.sample.json(`You read ${o.what||"a piece of text"} for ${me}, the user, and turn it into records for their planner app, ${BR().name}.${o.title?` Source: "${o.title}".`:""} ${day?`The text belongs to ${day} (${dow}); resolve relative dates against it.`:"Infer dates from the text."} Today is ${today()}.${chunks.length>1?` This is part ${ci+1} of ${chunks.length}.`:""}
 Spheres (one per output; return the exact string; each in ${me}'s own words, "I" is ${me}): ${aiSphereText()}.
@@ -9457,7 +9478,8 @@ Known people (when someone is the same person, use this exact full name): ${ppl|
 Existing events near that date (id|date|time|title):
 ${evl||"(none)"}${umbl?`
 Trips and longer events, any day (id|first day|last day|title):
-${umbl}`:""}${o.entities?`
+${umbl}`:""}${trip?`
+This text is about the trip or longer event ${trip.id} (${cleanTitle(trip).t.slice(0,70)}, ${trip.date} to ${NS.lastDay(trip)}): an event that happens on it gets that id in "partOf"; a task or note about it gets that id in "events"; leave it off anything unrelated to it, such as work.`:""}${o.entities?`
 Open tasks (id|due|title):
 ${tks||"(none)"}`:""}
 Existing tags (return a tag's exact name in "collections"; where it sits and what belongs in it where known): ${colls||"(none)"}${aiTagText()?`
@@ -9525,6 +9547,8 @@ async function engineFile(outs,o){
       if(okDate(x.end)&&okDate(item.date)&&x.end>item.date)item.end=x.end;
       {const ek=String(x.ekind||"").trim().toLowerCase();if(ek&&ek!=="event"&&KN.kindDef("event",ek))KN.setEventKind(item,ek,"ai")}
       if(x.partOf&&umb.has(String(x.partOf)))item.within=String(x.partOf);
+      /* the text is about a trip and this happened on it, in the same part of life: it is part of that trip even when the AI didn't say so */
+      else if(o.trip&&!x.for){const u=itemById(o.trip);if(u&&okDate(item.date)&&item.date>=u.date&&(item.end||item.date)<=NS.lastDay(u)&&sphereOfIt(u)===sphere)item.within=u.id}
       if(forT.has(nzT(x.text)))item.id=uid("i")}
     const fr=x.for?newEv.get(nzT(x.for)):null;
     /* where: a place you have (by name, or named in the title), else the words wait as whereText for Add as a Place */
@@ -9694,10 +9718,11 @@ async function capFindEntities(cap,res){
   const F=capFound(cap),has=(L,n)=>L.some(z=>z.name.toLowerCase()===String(n).toLowerCase()),cs=(res&&res.contacts)||[],os=(res&&res.orgs)||[];
   const add=n=>{n=String(n||"").trim();if(!n||engKnown(n)||capMapName(n)!==n||isIgnored(n)||has(F.people,n)||F.people.length>=10)return;const c=cs.find(z=>z.name.toLowerCase()===n.toLowerCase())||{};F.people.push({name:n,org:c.org||"",role:c.role||"",rel:c.rel||"",how:c.how||"",status:"pending"})};
   const addOrg=(n,type,about)=>{n=String(n||"").trim();if(!n||orgByName(n)||(S.ign&&S.ign.orgs[ignKey(n)])||isIgnored(n)||has(F.orgs,n)||F.orgs.length>=6)return;F.orgs.push({name:n,type:type||"",about:about||"",status:"pending"})};
-  cs.forEach(c=>add(c.name));
+  const area=n=>!!PL.areaKindOf(n)&&HD.guessName(n,cap.text||"").kind==="place";
+  cs.forEach(c=>{if(!area(c.name))add(c.name)});
   capProps(cap.id).filter(p=>p.status==="pending").forEach(p=>(p.tagPeople||[]).forEach(add));
   /* a restaurant is a place, not an organization (owner, 2026-12-08) */
-  os.forEach(o=>{if(!/^restaurant/i.test(o.type||""))addOrg(o.name,o.type,o.about)});
+  os.forEach(o=>{if(!/^restaurant/i.test(o.type||"")&&!area(o.name)&&!PL.byName(plAll(),o.name))addOrg(o.name,o.type,o.about)});
   F.people.filter(f=>f.status==="pending"&&f.org).forEach(f=>{const o=os.find(z=>z.name.toLowerCase()===f.org.toLowerCase());addOrg(f.org,o&&o.type,o&&o.about)});
   /* places it names that aren't places yet: what the AI listed, and the Where of anything it found that no place matched */
   const addPlace=(n,kind,town,about)=>{n=String(n||"").trim();if(!n||n.length<3||PL.byName(plAll(),n)||has(F.places,n)||has(F.orgs,n)||orgByName(n)||isIgnored(n)||F.places.length>=6)return;
@@ -9761,7 +9786,8 @@ async function capAddOrg(cap,name){
 /* a place found on a capture becomes a place (in its town, when the town is one you have), and what the capture made there says so */
 async function capAddPlace(cap,f){const all=plAll(),low=s=>String(s||"").toLowerCase();let p=PL.byName(all,f.name);
   if(!p){const town=f.town?all.find(t=>t.kind==="town"&&low(t.name)===low(f.town.replace(/,.*$/,""))):null;
-    p={id:plNewId(),name:f.name.slice(0,120),kind:f.kind||PL.kindFromName(f.name),src:"ai",created:Date.now()};if(town&&!PL.isArea(p))p.parent=town.id;if(f.about)p.note=f.about;await plSave(p);f.created=true}
+    p={id:plNewId(),name:f.name.slice(0,120),kind:f.kind||PL.kindFromName(f.name),src:"ai",created:Date.now()};if(!f.kind||f.kind==="other"||PL.isArea(p)){const gs=HD.guessName(f.name,cap.text||"");if(gs.kind==="place"&&gs.placeKind&&(!f.kind||f.kind==="other"))p.kind=gs.placeKind;const up=await plUnder(gs.inside);if(up&&up.id!==p.id)p.parent=up.id}
+    if(town&&!PL.isArea(p))p.parent=town.id;if(f.about)p.note=f.about;await plSave(p);f.created=true}
   f.status="added";f.id=p.id;
   for(const pr of capProps(cap.id)){const it=pr.item;if(!it||!it.whereText||low(it.whereText)!==low(f.name))continue;
     if(pr.status==="pending"){it.places=[...new Set([...(it.places||[]),p.id])];await save("props",pr)}
@@ -9804,15 +9830,17 @@ function capCardHtml(cap){
   const stP=p=>p.status==="pending"?decide("",p.id):p.status==="accepted"?lk("undo",p.id,"Undo"):"";
   const stWord=s=>s==="accepted"||s==="added"?`<span class="cc-ok">${ic("check")}Added</span>`:s==="rejected"||s==="skipped"?`<span class="cc-st">Skipped</span>`:s==="undone"?`<span class="cc-st">Removed</span>`:"";
   /* an event it is for or Part of: one you have, or a new one read from this same text */
-  const evNm=id=>{const e=itemById(id)||(ps.find(q=>q.item&&q.item.id===id)||{}).item;return e?shortOf(e):""};
+  const evNm=id=>{const e=itemById(id)||(ps.find(q=>q.item&&q.item.id===id)||{}).item;return e?tripName(e):""};
+  /* while it waits, the trip an event is Part of is a chip with × too (owner, 2026-12-27) */
+  const upChip=p=>{const n=p.item.kind==="event"&&p.item.within&&evNm(p.item.within);return n?`<span class="chip">Part of ${esc(n)}<button type="button" class="sug-x" data-cc="noup" data-id="${esc(p.id)}" title="Leave out" aria-label="Not part of ${esc(n)}">${ic("close")}</button></span>`:""};
   const detail=p=>{const it=p.item,k=it.kind||"note",b=[];
-    if(k==="event"){b.push(shortDate(it.date)+(it.end&&it.end>it.date?" to "+shortDate(it.end):""));if(it.time)b.push(it.time);if(it.sub&&it.sub!=="event")b.push(KN.kindLabel("event",it.sub));if(it.within&&evNm(it.within))b.push("part of "+evNm(it.within))}
+    if(k==="event"){b.push(shortDate(it.date)+(it.end&&it.end>it.date?" to "+shortDate(it.end):""));if(it.time)b.push(it.time);if(it.sub&&it.sub!=="event")b.push(KN.kindLabel("event",it.sub));if(p.status!=="pending"&&it.within&&evNm(it.within))b.push("part of "+evNm(it.within))}
     else if(k==="task"){if(it.due)b.push("due "+rel(it.due)+(p.dueGuess?" (guessed)":""));if(it.list==="waiting")b.push("waiting on someone");else if(it.list==="someday")b.push("someday")}
     else if(it.date&&it.date!==cap.day)b.push(shortDate(it.date));
     if(k!=="event"){const le=(p.linkEvents||it.events||[]).map(evNm).filter(Boolean)[0];if(le)b.push("for "+le)}
     if(p.status!=="pending")(p.tagPeople||[]).slice(0,3).forEach(n=>b.push(n));return b.join(" · ")};
   /* while it waits, the people it tags are chips with × and a box to add someone (owner, 2026-12-19) */
-  const pplEd=p=>p.status==="pending"&&(p.tagPeople||[]).length?`<div class="sug-ed cc-ppl" data-pid="${esc(p.id)}">${ppChips(p.tagPeople,true)}${ppAddBox()}</div>`:"";
+  const pplEd=p=>{const up=upChip(p),pp=(p.tagPeople||[]).length;return p.status==="pending"&&(pp||up)?`<div class="sug-ed cc-ppl" data-pid="${esc(p.id)}">${up}${pp?ppChips(p.tagPeople,true)+ppAddBox():""}</div>`:""};
   /* one row, iOS-style: kind tile, then the title over one grey detail line, then the decision at the trailing edge. A pending
      item's title is a button that opens it in the Inbox to edit (the old Edit link). */
   const row=(tile,main,sub,acts,o)=>{o=o||{};return`<div class="cc-row${o.off?" cc-off":""}"><span class="cc-t">${tile}</span><div class="cc-b">${o.edit?`<button type="button" class="cc-x" data-cc="edit" data-id="${esc(o.edit)}" title="Edit">${main}</button>`:o.go&&o.go[1]?`<button type="button" class="cc-x" data-cc="go" data-k="${o.go[0]}" data-id="${esc(o.go[1])}" title="Open">${main}</button>`:`<div class="cc-x">${main}</div>`}${sub?`<div class="cc-m">${sub}</div>`:""}${o.extra||""}</div>${acts||(o.go&&o.go[1])?`<div class="cc-a">${acts||""}${o.go&&o.go[1]?`<button type="button" class="cc-open" data-cc="go" data-k="${o.go[0]}" data-id="${esc(o.go[1])}" aria-label="Open" title="Open">${ic("chev")}</button>`:""}</div>`:""}</div>`};
@@ -9877,6 +9905,7 @@ async function capCardClick(e){
   switch(a){
     case"close":case"later":{closeModal();return}/* closeModal says what still waits in the Inbox */
     case"add":if(prop)await acceptProp(id,1);return paint();
+    case"noup":if(prop&&prop.item){delete prop.item.within;await save("props",prop)}return paint();
     case"skip":if(prop){await rejectProp(id,1);await skipped()}return paint();
     case"undo":if(prop)await undoAuto(id,1);return paint();
     case"edit":S.ccQuiet=true;closeModal();S.inboxTab="New";S.inboxFocus=id;location.hash="#review";render();return;
@@ -11103,17 +11132,20 @@ function subscribeDrafts(){if(!S.db)return;
     sendWaiting()},()=>{})}
 /* while typing or dictating a long note: the names I can already see in it. People and organizations you have are solid chips;
    a capitalised name I don't know is dashed ("new?"): the AI checks it when the note is read. Local only, no AI call. */
-const HEARD_STOP=new Set("Mon Tue Wed Thu Fri Sat Sun Monday Tuesday Wednesday Thursday Friday Saturday Sunday Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct Nov Dec January February March April June July August September October November December Today Tomorrow Tonight Yesterday Noon Midnight Christmas Easter Thanksgiving".split(" "));
-function heardHtml(t,ok){
+function heardHtml(t,ok,ctx){
   let ids=[];try{ids=[...new Set(findPeople(t)||[])].slice(0,6)}catch(_){}
   const ppl=ids.map(id=>S.people.find(p=>p.id===id)).filter(Boolean),orgs=S.orgs.filter(o=>o.name.length>2&&new RegExp("\\b"+reEsc(o.name)+"\\b","i").test(t)).slice(0,4);
-  const known=new Set([...ppl.map(p=>p.name.toLowerCase()),...orgs.map(o=>o.name.toLowerCase())]),fresh=[];
-  for(const m of String(t).matchAll(/[a-z,;:]\s+([A-Z][a-z]{2,}(?:\s[A-Z][a-z]{2,}){0,2})/g)){
-    const n=m[1].split(" ").filter(w=>!HEARD_STOP.has(w)).join(" "),l=n.toLowerCase();
-    if(!n||known.has(l)||fresh.includes(n)||isIgnored(n)||(S.ign&&S.ign.orgs[l])||S.people.some(p=>p.name.toLowerCase()===l||p.name.split(/\s+/)[0].toLowerCase()===l||(p.akas||[]).some(a=>String(a).toLowerCase()===l))||S.orgs.some(o=>o.name.toLowerCase()===l)||GL.notPeople(S.gloss||[]).some(w=>w.toLowerCase()===l))continue;fresh.push(n)}
-  if(!ppl.length&&!orgs.length&&!fresh.length)return"";
-  const okd=id=>ok&&ok.has(id)?" ✓":"";
-  return`<div class="row heard"><span class="mute dsm">Names I caught</span>${ppl.map(p=>`<button type="button" class="chip" data-heard="p:${esc(p.id)}" aria-haspopup="menu" title="Tap to confirm or change">👤 ${esc(p.name)}${okd(p.id)}</button>`).join("")}${orgs.map(o=>`<button type="button" class="chip" data-heard="o:${esc(o.id)}" aria-haspopup="menu" title="Tap to confirm">🏢 ${esc(o.name)}${okd(o.id)}</button>`).join("")}${fresh.slice(0,5).map(n=>`<button type="button" class="chip heard-new" data-heard="n:${esc(n)}" aria-haspopup="menu" title="Not in your people or organizations yet. Tap to say who or what it is.">${esc(n)} · new?</button>`).join("")}</div>`}
+  const all=plAll(),D=(ctx&&ctx.draft)||{},trip=tripOf(t,(ctx&&ctx.day)||today()),has=(L,l)=>L.some(x=>String(x).toLowerCase()===l);
+  const fresh=HD.freshNames(t,n=>{const l=n.toLowerCase();return isIgnored(n)||!!(S.ign&&S.ign.orgs[l])||!!PL.byName(all,n)||!!orgByName(n)
+    ||S.people.some(p=>p.name.toLowerCase()===l||p.name.split(/\s+/)[0].toLowerCase()===l||has(p.akas||[],l))||has(GL.notPeople(S.gloss||[]),l)
+    ||S.colls.some(c=>c.name.toLowerCase()===l)||V().some(e=>e.kind==="event"&&String(e.text||"").toLowerCase()===l)});
+  /* places he has: named after "in" or "at", or written with a capital anywhere */
+  const plcs=[...new Set([...PL.inText(all,t),...HD.freshNames(t,n=>!PL.byName(all,n)).map(n=>PL.byName(all,n))])].filter(p=>!orgs.some(o=>o.name.toLowerCase()===p.name.toLowerCase())).slice(0,4);
+  const showTrip=trip&&D.noTrip!==trip.id;
+  if(!ppl.length&&!orgs.length&&!plcs.length&&!showTrip&&!fresh.length)return"";
+  const okd=id=>ok&&ok.has(id)?" ✓":"",chip=(k,id,emo,name,tip)=>`<button type="button" class="chip" data-heard="${k}:${esc(id)}" aria-haspopup="menu" title="${tip}">${emo} ${esc(name)}${okd(id)}</button>`;
+  const NW={place:"new place?",org:"new organization?",event:"new event?"};
+  return`<div class="row heard"><span class="mute dsm">Names I caught</span>${showTrip?chip("e",trip.id,KIND_EMO.event,tripName(trip),"This will be linked to it. Tap to change"):""}${ppl.map(p=>chip("p",p.id,"👤",p.name,"Tap to confirm or change")).join("")}${orgs.map(o=>chip("o",o.id,KIND_EMO.org,o.name,"Tap to confirm")).join("")}${plcs.map(p=>chip("l",p.id,KIND_EMO.place,p.name,"Tap to confirm")).join("")}${fresh.slice(0,6).map(n=>`<button type="button" class="chip heard-new" data-heard="n:${esc(n)}" aria-haspopup="menu" title="Not in your records yet. Tap to say who or what it is.">${esc(n)} · ${NW[HD.guessName(n,t).kind]||"new?"}</button>`).join("")}</div>`}
 /* tapping a Names I caught chip (owner, 2026-12-05: "if I see things that are wrong, I wanna fix it in the moment"). Every choice takes
    effect now, with Undo, so the reading that follows already knows: a new person or organization is created; "someone I know" keeps the
    heard spelling as that person's alias (dictation mishears the same name the same way); Don't Track and Not a Name go on the Not tracked
@@ -11129,14 +11161,24 @@ function heardMenu(el,ctx){const v=el.dataset.heard,k=v[0],id=v.slice(2);
   const picked=async c=>{if(c.startsWith("is:"))return S.people.find(x=>x.id===c.slice(3));if(!c.startsWith("in:"))return null;
     const n=c.slice(3).trim();if(!n)return null;const p=byName(n);if(p)return p;const pid=await ensureEntity("people",n);return S.people.find(x=>x.id===pid)};
   if(k==="n"){const n=id;
-    chipPop(el,copt("np","Add as a New Person")+copt("no","Add as a New Organization")+heardPicker(n)+copt("nn","Not a Name",false,"ink2")+copt("ig","Don’t Track This Person",false,"ink2"),async c=>{
+    /* every kind is offered every time, the likely one first (owner, 2026-12-27: "it should offer all options") */
+    const gs=HD.guessName(n,ctx.ta.value),W={person:["np","Person"],place:["nl","Place"],org:["no","Organization"],event:["ne","Event"]};
+    chipPop(el,HD.kindOrder(gs).map(k=>copt(W[k][0],"Add as a New "+W[k][1])).join("")+copt("nt","Add as a New Tag")+heardPicker(n)+copt("nn","Not a Name",false,"ink2")+copt("ig","Don’t Track",false,"ink2"),async c=>{
       if(c==="np"){const pid=await ensureEntity("people",n);back("Added "+n+" to your people.",async()=>{S.people=S.people.filter(x=>x.id!==pid);await del("people",pid)});return}
       if(c==="no"){const oid=await ensureOrg(n);if(oid)back("Added "+n+" to your organizations.",async()=>{S.orgs=S.orgs.filter(x=>x.id!==oid);await del("orgs",oid)});return}
+      if(c==="nl"){const up=await plUnder(gs.inside),p={id:plNewId(),name:n,kind:gs.kind==="place"&&gs.placeKind||PL.kindFromName(n),src:"you",created:Date.now(),...(up?{parent:up.id}:{})};
+        await plSave(p);back("Added "+n+" to your places"+(up?", in "+up.name:"")+".",()=>plForget(p));return}
+      if(c==="ne"){const e={id:uid("i"),kind:"event",text:n,date:ctx.day(),sphere:DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),history:[],src:{name:"Capture"}};guessEvKind(e);await saveItem(e);
+        back("Added "+n+" to your events, on "+shortDate(e.date)+".",async()=>{S.items=S.items.filter(x=>x.id!==e.id);S._m=null;await del("items",e.id)});return}
+      if(c==="nt"){const cid=await ensureEntity("colls",n);back("Added the tag "+n+".",async()=>{S.colls=S.colls.filter(x=>x.id!==cid);await del("colls",cid)});return}
       if(c==="nn"){await ignoreWord(n);back(n+" won’t be caught as a name again.",async()=>{delete S.ign.words[ignKey(n)];await saveIgn()});return}
       if(c==="ig"){await ignorePerson(n);back(n+" won’t be suggested again.",()=>unignorePerson(ignKey(n)));return}
       const p=await picked(c);if(!p){toast("I couldn’t find that person.");return}
       p.akas=[...(p.akas||[]),n];await save("people",p);
-      back(n+" means "+p.name+" from now on.",async()=>{p.akas=(p.akas||[]).filter(a=>a!==n);await save("people",p)})});return}
+      back(n+" means "+p.name+" from now on.",async()=>{p.akas=(p.akas||[]).filter(a=>a!==n);await save("people",p)})},"tall");return}
+  if(k==="l"){const p=plById(id);if(!p)return;chipPop(el,copt("ok","Yes, "+esc(p.name),ctx.ok.has(id)),c=>{if(c==="ok"){ctx.ok.add(id);ctx.after()}});return}
+  if(k==="e"){const e=itemById(id);if(!e)return;
+    chipPop(el,copt("ok","Yes, Link to "+esc(tripName(e)),ctx.ok.has(id))+copt("no","Not About This",false,"ink2"),c=>{if(c==="ok"){ctx.ok.add(id);ctx.after()}else{ctx.draft.noTrip=id;back("This won’t be linked to "+tripName(e)+".",async()=>{delete ctx.draft.noTrip})}});return}
   if(k==="o"){const o=S.orgs.find(x=>x.id===id);if(!o)return;
     chipPop(el,copt("ok","Yes, "+esc(o.name),ctx.ok.has(id)),c=>{if(c==="ok"){ctx.ok.add(id);ctx.after()}});return}
   const p=S.people.find(x=>x.id===id);if(!p)return;
@@ -11158,8 +11200,8 @@ function draftBtn(cur){const n=draftsAll().filter(d=>d.id!==cur).length;return n
 async function sendCapture(D){const text=String(D.text||"").trim();if(!text)return;
   const day=D.day||today(),sph=D.sphereSet?(D.sphere||undefined):undefined,pill=D.pill||"auto",files=D.files||[],dictated=!!D.dictated;
   const jr=pill==="journal"||(pill==="auto"&&journalish(text));
-  if(jr||(pill==="note"&&journalish(text))){await captureJournal(text,{day,sphere:sph,dictated,files,ai:!!(jr&&!D.raw&&S.sample)});return}
-  await captureToInbox(text,day,sph,dictated,pill==="auto"?undefined:pill,files,D.when||undefined)}
+  if(jr||(pill==="note"&&journalish(text))){await captureJournal(text,{day,sphere:sph,dictated,files,noTrip:D.noTrip,ai:!!(jr&&!D.raw&&S.sample)});return}
+  await captureToInbox(text,day,sph,dictated,pill==="auto"?undefined:pill,files,D.when||undefined,D.noTrip)}
 let SENDING=false;
 async function sendWaiting(){if(SENDING||navigator.onLine===false||!S.ready)return;
   /* waiting: made here with no connection. incoming: sent from outside the app (capture-in) asking to be processed;
@@ -11232,10 +11274,10 @@ function openNew(kind,day,draftId){
     /* the quick-add preview, when the parser decides: a short entry, and no AI reading it (a type picked, or no AI here) */
     clearTimeout(ui.pvT);ui.pvT=setTimeout(()=>{const pv=g("cap_pv");if(!pv)return;const on=t.trim()&&!jr&&!(S.sample&&pill==="auto");if(!t.trim())ui.when=null;
       pv._toggle=v=>{ui.when=ui.when===v?null:v;refresh();autosave();ta.focus()};
-      pv.innerHTML=on?qaPreviewHtml(t,pill==="auto"?undefined:pill,D.sphereSet&&D.sphere||undefined,ui.when||undefined,g("n_d").value||d0):(t.trim()&&(jr||(S.sample&&pill==="auto"))?heardHtml(t,ui.ok):"")},120)};
+      pv.innerHTML=on?qaPreviewHtml(t,pill==="auto"?undefined:pill,D.sphereSet&&D.sphere||undefined,ui.when||undefined,g("n_d").value||d0):(t.trim()&&(jr||(S.sample&&pill==="auto"))?heardHtml(t,ui.ok,{draft:D,day:g("n_d").value||d0}):"")},120)};
   if(D.text){ta.value=D.text;saved=true}
   refresh();
-  g("cap_pv").addEventListener("click",e=>{const b=e.target.closest("[data-heard]");if(b)heardMenu(b,{ta,ok:ui.ok,after:refresh})});
+  g("cap_pv").addEventListener("click",e=>{const b=e.target.closest("[data-heard]");if(b)heardMenu(b,{ta,ok:ui.ok,draft:D,day:()=>g("n_d")?g("n_d").value||d0:d0,after:()=>{if(g("cap_pv"))refresh()}})});
   ta.addEventListener("input",()=>{refresh();autosave()});
   g("n_d").onchange=()=>{autosave();refresh()};
   g("cap_p").onclick=e=>{const b=e.target.closest("button[data-p]");if(!b)return;pill=b.dataset.p;[...g("cap_p").children].forEach(x=>{x.classList.toggle("on",x===b);x.setAttribute("aria-checked",String(x===b))});refresh();autosave();ta.focus()};
@@ -11267,6 +11309,9 @@ async function captureJournal(text,o){
   const it={id:uid("i"),kind:"note",text:title,detail:text,date:day,sphere:o.sphere||DEFAULT_SPHERE,people:[],events:[],related:[],colls:[],created:Date.now(),history:[],journal:true,...(text!==raw?{original:raw}:{}),src:{name:"Capture",loc:o.dictated?"dictated":"typed"}};if(o.files&&o.files.length)it.files=o.files;
   if(day===today())it.loggedAt=localIso();
   try{const jc=await ensureEntity("colls","Journal");if(!it.colls.includes(jc))it.colls.push(jc)}catch(_){}
+  if(o.noTrip)S.maint.ign["rs|trip|"+it.id+"|"+o.noTrip]=Date.now(),await saveMaint();
+  /* places it names that are already places of his */
+  {const pl=PL.inText(plAll(),text).map(p=>p.id);if(pl.length)it.places=pl}
   await saveItem(it);await autoTag(it);
   const capSrc={name:"Capture",loc:o.dictated?"dictated":"typed"};
   /* Save Only (with the AI available): kept as a capture marked "saved without processing", so Captures lists it with Process */
@@ -11276,8 +11321,8 @@ async function captureJournal(text,o){
   const lo=addDays(day,-10),hi=addDays(day,45);
   const evs=V().filter(i=>i.kind==="event"&&i.date>=lo&&i.date<=hi).slice(0,120);
   let res=null;
-  const cap=await saveCapture(raw,{type:"journal",src:capSrc,day,extra:{noteId:it.id,title:it.text}});
-  try{res=await engineRun({type:"journal",text,day,events:evs,split:true,what:"a spoken or typed journal entry",entities:true})}
+  const cap=await saveCapture(raw,{type:"journal",src:capSrc,day,extra:{noteId:it.id,title:it.text,...(o.noTrip?{noTrip:o.noTrip}:{})}});
+  try{res=await engineRun({type:"journal",text,day,events:evs,split:true,noTrip:!!o.noTrip,what:"a spoken or typed journal entry",entities:true})}
   catch(e){const why=aiWhy(e);
     if(!cap){toast("Saved. Processing didn't work ("+why+"), but the note is safe.",8000);return}
     cap.titleAuto=true;setProc(cap,"failed",why);await save("caps",cap);render();
@@ -11287,7 +11332,7 @@ async function captureJournal(text,o){
   await srcAfterRead(it,res);
   if(!o.sphere&&aiSphere(res.sphere))it.sphere=aiSphere(res.sphere);
   const known=new Set(it.people||[]);(res.people||[]).forEach(n=>{const l=String(n).toLowerCase();const p=S.people.find(x=>x.name.toLowerCase()===l);if(p)known.add(p.id)});it.people=[...known];
-  const r=await engineFile(res.outputs,{type:"journal",day,taskOnDue:true,src:{name:"Capture",loc:it.text},parent:it.id,sphere:it.sphere,evIds:new Set(evs.map(e=>e.id)),reason:"From your capture “"+it.text+"”",capture:cap&&cap.id,noDirect:true,mapName:capMapName});
+  const r=await engineFile(res.outputs,{type:"journal",day,taskOnDue:true,src:{name:"Capture",loc:it.text},parent:it.id,sphere:it.sphere,trip:res.trip,evIds:new Set(evs.map(e=>e.id)),reason:"From your capture “"+it.text+"”",capture:cap&&cap.id,noDirect:true,mapName:capMapName});
   it.events=[...new Set([...(it.events||[]),...r.matched])];
   await saveItem(it);
   const m=new Set(r.matched).size;
