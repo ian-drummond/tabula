@@ -75,6 +75,7 @@ import * as personDupes from "./personDupes";
 import * as morning from "./morning";
 import * as keyDates from "./keyDates";
 import * as recSuggest from "./recSuggest";
+import * as eventDates from "./eventDates";
 import * as heard from "./heard";
 import * as nest from "./nest";
 import * as places from "./places";
@@ -199,6 +200,8 @@ morning.takeOpenParam();
 (window as unknown as { tabulaRecSuggest: unknown }).tabulaRecSuggest = recSuggest;
 // names caught while writing a capture, and what each likely is (src/heard.ts, `HD` in app.js)
 (window as unknown as { tabulaHeard: unknown }).tabulaHeard = heard;
+// days an event's title, details or linked items give that its saved days don't (src/eventDates.ts, `EDT` in app.js)
+(window as unknown as { tabulaEventDates: unknown }).tabulaEventDates = eventDates;
 // events inside events: a trip and what happens on it, a wedding and its weekend (src/nest.ts)
 (window as unknown as { tabulaNest: unknown }).tabulaNest = nest;
 // places: restaurants, churches, workplaces, towns and states, and the maps that show them (src/places.ts, src/placeMap.ts)
