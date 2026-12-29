@@ -18,8 +18,8 @@ minimum and every other section can be switched off; an evening **Close the Day*
   **Top N for today** (the priority cap; numbered; Add a priority makes a starred task today; suggestions from `prioAdvice`, a
   pick moves the task to today and stars it), **Intention** (one line), **Reflect**, then Start the Day (marks the day done and
   opens Today).
-- Desktop: two columns (Today, Due, Priorities, Intention | New, Reflect). Phone: one column in the order see, bring in, choose,
-  reflect.
+- Since 2026-12-29: New to bring in is open first, the rest is folded and optional, and Start the Day is the one pinned button
+  throughout. Pressing it keeps what was typed (intention, a reflection, how yesterday went) and leaves undecided things in the Inbox.
 - Settings › Planning…: which sections show (`bj_review`, synced; New to bring in always shows) and where reflection prompts show
   (`bj_reflect`: Start the Day, Inbox, Both, Off).
 - State: `meta/morning` `{days:{date:{intention,done}}, skip:{promptKey:askAgainOn}}`, trimmed to 60 days.
@@ -55,6 +55,6 @@ minimum and every other section can be switched off; an evening **Close the Day*
 - **Day note**: one note per day (`dayNote: true`), a block on Today: intention (from `meta/morning`), what the owner writes, and
   Close the Day's "How it went" as the last part (`MR.splitDayNote`, `joinDayNote`, `howText`). Close the Day writes there instead
   of its own "How Sunday went" note; an old one is adopted. Saving new lines runs `processNote` (suggestions only).
-- Built after (owner: "proceed"): yesterday not closed leads Start the Day (`MR.carryDue`, section `carry`); Rate the day in
+- Built after (owner: "proceed"): yesterday not closed shows in Start the Day (first until 2026-12-29, now folded and optional; `MR.carryDue`, section `carry`); Rate the day in
   Close the Day (`m.rate`, the Day note's `rating`); Plan the Week = `#weekly` with Last week, This week and goals
   (`meta/morning.weeks[sunday].goals`), in the sidebar box and Today's strip on Sundays (`MR.rituals` › week).
