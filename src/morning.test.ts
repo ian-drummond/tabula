@@ -214,24 +214,23 @@ describe("Reflect as a list to pick from", () => {
   });
 });
 
-import { startSteps, currentStep, stepBar } from "./morning";
-describe("Start the Day steps", () => {
-  it("has yesterday and reflect only when they apply", () => {
+import { startSteps, currentStep, startHint } from "./morning";
+describe("Start the Day parts", () => {
+  it("leads with what's new, and has yesterday and reflect only when they apply", () => {
     expect(startSteps({ carry: false, reflect: false })).toEqual(["new", "plan"]);
-    expect(startSteps({ carry: true, reflect: true })).toEqual(["carry", "new", "plan", "ref"]);
+    expect(startSteps({ carry: true, reflect: true })).toEqual(["new", "carry", "plan", "ref"]);
   });
-  it("opens the first unsettled step, or the one picked", () => {
-    const s = startSteps({ carry: false, reflect: true });
+  it("opens what's new, then today's plan, or the part picked", () => {
+    const s = startSteps({ carry: true, reflect: true });
     expect(currentStep(s, null, 3)).toBe("new");
-    expect(currentStep(s, null, 0)).toBe("plan");
+    expect(currentStep(s, null, 0)).toBe("plan"); // never yesterday or reflect by itself
     expect(currentStep(s, "ref", 3)).toBe("ref");
-    expect(currentStep(s, "carry", 3)).toBe("new"); // yesterday was closed, so its step is gone
+    expect(currentStep(["new", "plan"], "carry", 3)).toBe("new"); // yesterday was closed, so its part is gone
   });
-  it("names the next step, and the last one starts the day", () => {
-    const s = startSteps({ carry: false, reflect: true });
-    expect(stepBar(s, "new", 5)).toEqual({ hint: "Step 1 of 3 · 5 new things to decide, or leave them in the Inbox", label: "Next: Plan today", next: "plan" });
-    expect(stepBar(s, "plan", 0).label).toBe("Next: Reflect");
-    expect(stepBar(s, "ref", 0)).toEqual({ hint: "Step 3 of 3 · optional", label: "Start the Day", next: null });
-    expect(stepBar(["new", "plan"], "plan", 0).label).toBe("Start the Day");
+  it("says what starting now does with undecided things", () => {
+    expect(startHint(1)).toBe("1 not decided yet; it waits in the Inbox");
+    expect(startHint(5)).toBe("5 not decided yet; they wait in the Inbox");
+    expect(startHint(0, true)).toBe("Still looking for anything new…");
+    expect(startHint(0)).toBe("All set. The rest is optional.");
   });
 });

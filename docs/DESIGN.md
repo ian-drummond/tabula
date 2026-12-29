@@ -195,8 +195,10 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   it, and in the Inbox shows a Won't Add chip), Top N for today (numbered accent circles, suggestions as outlined chips), Intention (one borderless line), Reflect
   (a list to pick from: up to 8 things, one line each with a checkbox, title and a quiet when · with whom at the right, under
   the phone's title; ticking one opens its text box with a short question as placeholder, a secondary Save and Don't Ask Again;
-  Skip the Rest (Skip All) in the header sets aside what wasn't ticked), and one filled button, Start the Day. Desktop has two
-  columns; a phone stacks them as see, bring in, choose, reflect. Which sections show is in Settings › Planning…. Today offers it
+  Skip the Rest (Skip All) in the header sets aside what wasn't ticked). **One button** (owner, 2026-12-29: "There should be a single
+  click to start the day once I've chosen or confirmed the things I wanna bring in"): what's new is open; Close yesterday, Plan today
+  and Reflect are folded lines marked Optional; the filled Start the Day button is pinned at the foot the whole time, with a grey line
+  saying what happens to anything undecided (it waits in the Inbox). Never a Next button or step numbers; a toast sits above the bar. Which sections show is in Settings › Planning…. Today offers it
   as an attention tile in the morning. **Close the Day** (`#evening`) is the same page's evening mode, switched by a Start the Day ·
   Close the Day segmented control at the top (owner chose one review page, two modes): how it went (a segmented Went well · Partly ·
   Not really), done today as one quiet line of ticks, each open task with one-tap tinted capsules (Done, Tomorrow, Pick a Day…,
@@ -221,7 +223,7 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   (Start or Close). Otherwise one quiet grey line with links. Neither is repeated in the Review popover. A third row, Plan the Week
   (calendar icon, #weekly), is due on Sunday and leads the strip only when neither day review is due. Rate the day is a segmented
   control of four words (Rough, Meh, Good, Great) beside a grey "Rate today"; Plan the Week's Last week is seven equal grey cells,
-  a Good or Great day in the light accent. Yesterday not closed is a full-width section at the top of Start the Day.
+  a Good or Great day in the light accent. Yesterday not closed is a folded, optional line under what's new in Start the Day.
 - **Day note** on Today (owner, 2026-12-07, after Capacities' daily note): a full-width block right after Needs your attention, one
   note per day. Read-first: "Intention" in grey before the intention, the writing formatted (long text clamped with More), "How it
   went" under a hairline, the day's counts as one grey line at the foot; an Edit link switches to Intention and Notes fields with
