@@ -2,7 +2,10 @@
 The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-29.
 
 ## Where we are
-- **Built 2026-12-29, newest (owner: "opening the day… feels very laborious… There should be a single click to start the day once I've
+- **Built 2026-12-29, newest (owner: "Yes please" to the same for Close the Day):** tasks still open come first, How today went, Reflect
+  and Set up tomorrow are folded and optional, and **Close the Day** is pinned throughout. Closing keeps a reflection typed but not saved.
+  Checked in demo mode at 1300×850 and on an emulated iPhone 13. **Not checked: Safari, his real data.**
+- **Built 2026-12-29, earlier (owner: "opening the day… feels very laborious… There should be a single click to start the day once I've
   chosen or confirmed the things I wanna bring in"):** Start the Day has no Next button or numbered steps any more. What's new is open,
   Close yesterday, Plan today and Reflect are folded lines marked Optional, and **Start the Day** is pinned at the foot throughout.
   Undecided things stay in the Inbox. The press also keeps an intention, a reflection or a line about yesterday typed without saving.

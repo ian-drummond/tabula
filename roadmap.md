@@ -36,8 +36,8 @@ Finished work lives in CHANGELOG.md and docs/archive/. Tick an item and delete i
    with two devices; maybe Week and Month logs built the same way.
 0. Visual, next (if the owner wants it): the desktop chips, Inbox Review mode and person profile on the phone.
 0. Day reviews, next: the AI rewording reflection prompts in the owner's voice; on the live app, check Start the Day and Close
-   the Day with real data and the two notifications (`docs/product/plan-morning-review.md`); on iPhone Safari, check the Start the
-   Day bar sits just above the tab bar and one press starts the day (2026-12-29). Maybe give Close the Day the same folded layout.
+   the Day with real data and the two notifications (`docs/product/plan-morning-review.md`); on iPhone Safari, check that the
+   Start the Day and Close the Day bars sit just above the tab bar and one press finishes each (2026-12-29).
 1. Phase 0: the README's preview URL still names the old Vercel project (`tabula-git-…`); rename the Vercel project, then the URL.
 5. Voice notes, next: look at real recordings from the iPhone (transcript quality, the clean-up, where the text lands); an
    assistant command to search transcripts; maybe a "pocket mode" that records with the screen dimmed.
