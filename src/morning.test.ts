@@ -234,3 +234,23 @@ describe("Start the Day parts", () => {
     expect(startHint(0)).toBe("All set. The rest is optional.");
   });
 });
+
+import { closeSteps, closeStep, closeHint } from "./morning";
+describe("Close the Day parts", () => {
+  const all = closeSteps({ open: true, how: true, ref: true, tom: true });
+  it("leads with open tasks and leaves out what is off", () => {
+    expect(all).toEqual(["open", "how", "ref", "tom"]);
+    expect(closeSteps({ open: false, how: true, ref: false, tom: true })).toEqual(["how", "tom"]);
+  });
+  it("opens the tasks, then how today went, or the part picked", () => {
+    expect(closeStep(all, null, 2)).toBe("open");
+    expect(closeStep(all, null, 0)).toBe("how");
+    expect(closeStep(all, "tom", 2)).toBe("tom");
+    expect(closeStep(["ref", "tom"], null, 2)).toBeNull();
+  });
+  it("says what closing now does with open tasks", () => {
+    expect(closeHint(1)).toBe("1 task still open; it carries over");
+    expect(closeHint(3)).toBe("3 tasks still open; they carry over");
+    expect(closeHint(0)).toBe("All set. The rest is optional.");
+  });
+});

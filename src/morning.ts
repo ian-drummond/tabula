@@ -196,6 +196,29 @@ export function startHint(newLeft: number, looking = false): string {
   return looking ? "Still looking for anything new…" : "All set. The rest is optional.";
 }
 
+/* ---------- Close the Day, the same way (owner, 2026-12-29: "Yes please" to simplifying it like Start the Day) ----------
+   Tasks still open come first; how it went, Reflect and Tomorrow are folded and optional; Close the Day is pinned throughout. */
+export type CloseStep = "open" | "how" | "ref" | "tom";
+export const CLOSE_LABEL: Record<CloseStep, string> = { open: "Still open", how: "How today went", ref: "Reflect", tom: "Set up tomorrow" };
+
+/** The parts this evening has, in order, leaving out what is switched off (or, for Reflect, has nothing to pick from). */
+export function closeSteps(o: Record<CloseStep, boolean>): CloseStep[] {
+  return (["open", "how", "ref", "tom"] as CloseStep[]).filter(s => o[s]);
+}
+
+/** The open part: the one picked, else tasks still open while there are any, else how today went. Null when neither applies (the
+ *  rest stays folded). */
+export function closeStep(steps: CloseStep[], picked: CloseStep | null | undefined, openLeft: number): CloseStep | null {
+  if (picked && steps.includes(picked)) return picked;
+  if (openLeft > 0 && steps.includes("open")) return "open";
+  return steps.includes("how") ? "how" : null;
+}
+
+/** The line beside the Close the Day button: what pressing it now does with tasks still open. */
+export function closeHint(openLeft: number): string {
+  return openLeft > 0 ? (openLeft === 1 ? "1 task still open; it carries over" : openLeft + " tasks still open; they carry over") : "All set. The rest is optional.";
+}
+
 /** Morning before 2 PM and the review not marked done today: Today's attention row offers it. */
 export const reviewDue = (doneOn: string | undefined, today: string, hour: number) => doneOn !== today && hour >= 4 && hour < 14;
 

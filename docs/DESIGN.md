@@ -202,7 +202,8 @@ updated on purpose, in the same pull request, with a reason. Never quietly.
   as an attention tile in the morning. **Close the Day** (`#evening`) is the same page's evening mode, switched by a Start the Day ·
   Close the Day segmented control at the top (owner chose one review page, two modes): how it went (a segmented Went well · Partly ·
   Not really), done today as one quiet line of ticks, each open task with one-tap tinted capsules (Done, Tomorrow, Pick a Day…,
-  Someday; Drop in red text), Reflect, Tomorrow, and one filled button, Close the Day.
+  Someday; Drop in red text), Reflect, Tomorrow. Laid out like Start the Day (owner, 2026-12-29): Still open first, the rest folded and
+  Optional, Close the Day pinned throughout; with nothing left open, How today went opens.
 - **Pick a Day… is a dropdown, not a sheet** (owner, 2026-12-08: "just have it drop down from the button, don't open a whole
   modal"). Wherever a task is moved to a day (the review capsules, the row menu and hold sheet, a swipe, the selection bar) a small
   menu drops from the button, or from where the menu was opened: Today, Tomorrow, the day after by name, This Weekend, Next Week,

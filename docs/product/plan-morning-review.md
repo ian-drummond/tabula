@@ -49,6 +49,9 @@ minimum and every other section can be switched off; an evening **Close the Day*
   "Change something with the assistant…"), then Close the Day: saves "How Sunday went" as a note on the day when anything was
   written, marks the day closed, and opens tomorrow.
 
+- Since 2026-12-29, laid out like Start the Day: Still open first, How today went (with Done today), Reflect and Set up tomorrow folded
+  and optional, one pinned Close the Day button.
+
 ## Out in the open, and the Day note (built 2026-12-07)
 - Both reviews also open from the sidebar's foot (a box with Start the Day and Close the Day, done time or "Now") and from a strip at
   the top of Today while one is due (`ritualBox`, `ritualStrip`; `MR.rituals` gives due, done, later or missed by the hour).

@@ -449,6 +449,11 @@ const relDayName=(d,cap)=>{const td=today(),w=WDL[pd(d).getDay()],s=d===td?"toda
 const mrRateHtml=(d,m)=>`<div class="mr-rate"><span class="mute dsm">Rate ${esc(relDayName(d))}</span><span class="seg mr-rseg" role="group" aria-label="Rate the day">${MR.RATINGS.map(([v,l])=>`<button data-act="mrrate" data-d="${d}" data-v="${v}" class="${m.rate===v?"on":""}" aria-pressed="${m.rate===v}">${l}</button>`).join("")}</span></div>`;
 /* Close the Day (#evening): how the intention went, what got done, a one-tap choice for each open task, reflection on today,
    and tomorrow set up after a fresh sweep. Plan: docs/product/plan-morning-review.md */
+/* a folded, optional part of a day review; a tap opens it in place of the open one (mrstep) */
+const mrFold=(s,title,sub,done)=>`<button type="button" class="mr-step mr-fold" data-act="mrstep" data-s="${s}">${done?`<span class="mr-n2">${ic("check")}</span>`:""}<span class="mr-ft"><b>${esc(title)}</b><span class="mute dsm">${esc(sub)}</span></span>${ic("chev")}</button>`;
+const mrStepPick=()=>S.mrStep&&S.mrStep.d===today()&&S.mrStep.v===S.view?S.mrStep.s:null;
+/* open tasks come first, the rest is folded and optional, and Close the Day is pinned all along, like Start the Day (owner, 2026-12-29;
+   src/morning.ts › closeSteps) */
 function pageClose(){
   const td=today(),tm=addDays(td,1),m=mrDay(td),on=MR.reviewCfg(localStorage.getItem("bj_review")).close,sec=(k,h)=>on[k]===false?"":`<section class="mr-s mr-s-${k}">${h}</section>`;
   /* a fresh look at tomorrow's calendars once per visit, so tomorrow is set up from what is true now */
@@ -458,17 +463,22 @@ function pageClose(){
   const tEv=mrDayEvents(tm),tTasks=V().filter(i=>isOpen(i)&&tday(i)===tm),tProps=wantNew().filter(p=>p.date===tm||(p.item&&p.item.date===tm));
   const how=[["good","Went well"],["partly","Partly"],["no","Not really"]];
   const b=(v,l,c)=>`<button class="mr-tb${c?" "+c:""}" data-act="mrtask" data-v="${v}">${l}</button>`;
-  let L=sec("how",`<h3 class="mr-h">${m.intention?"Your intention":"How today went"}</h3><div class="panel mr-g mr-how">${mrRateHtml(td,m)}${m.intention?`<p class="mr-intx">${esc(m.intention)}</p><span class="seg mr-hseg" role="group" aria-label="How it went">${how.map(([v,l])=>`<button data-act="mrhow" data-v="${v}" class="${m.how===v?"on":""}" aria-pressed="${m.how===v}">${l}</button>`).join("")}</span>`:""}<input class="mr-int" data-act="mrhownote" value="${esc(m.howNote||"")}" placeholder="${m.intention?"Anything to add…":"A line about today…"}" aria-label="How today went"></div>`)
-    +sec("done",`<h3 class="mr-h">Done today <span class="c">${done.length}</span></h3>`+mrBox(done.length?`<p class="mr-done">${done.slice(0,6).map(i=>`<button type="button" class="mr-dn" data-act="mrpeek" data-id="${esc(i.id)}" title="Open the task">${ic("check")}${esc(i.text)}</button>`).join("")}${done.length>6?`<span class="mute">${done.length-6} more</span>`:""}</p>`:"","Nothing ticked off today."))
-    +sec("open",`<h3 class="mr-h">Still open <span class="c">${open.length}</span></h3>`+mrBox(open.slice(0,12).map(i=>`<div class="mr-ot" data-id="${esc(i.id)}"><button type="button" class="mr-pk" data-act="mrpeek" title="Open the task"><span class="mr-prt"><span class="ttl">${i.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${esc(i.text)}</span>${tday(i)<td?`<span class="mute dsm">Overdue · ${esc(dueText(i))}</span>`:""}</span></button><div class="mr-acts">${b("done","Done")}${b("tom","Tomorrow")}${b("day",`<span class="dsk">Pick a </span>Day…`)}${b("someday","Someday")}${b("drop","Drop","red")}</div></div>`).join("")+(open.length>1?`<button class="lnk mr-more" data-act="mrrest">Move ${open.length>12?"all "+open.length:"the rest"} to Tomorrow</button>`:""),"Nothing left open. Nicely done."));
-  let R=(MR.showsIn(mrWhere(),"morning")?sec("ref",mrReflectHtml("evening")):"")
-    +sec("tom",`<h3 class="mr-h">Tomorrow, ${esc(shortDate(tm))}<span class="sp"></span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></h3>`
+  const HOW=sec("how",`<h3 class="mr-h">${m.intention?"Your intention":"How today went"}</h3><div class="panel mr-g mr-how">${mrRateHtml(td,m)}${m.intention?`<p class="mr-intx">${esc(m.intention)}</p><span class="seg mr-hseg" role="group" aria-label="How it went">${how.map(([v,l])=>`<button data-act="mrhow" data-v="${v}" class="${m.how===v?"on":""}" aria-pressed="${m.how===v}">${l}</button>`).join("")}</span>`:""}<input class="mr-int" data-act="mrhownote" value="${esc(m.howNote||"")}" placeholder="${m.intention?"Anything to add…":"A line about today…"}" aria-label="How today went"></div>`)
+    +sec("done",`<h3 class="mr-h">Done today <span class="c">${done.length}</span></h3>`+mrBox(done.length?`<p class="mr-done">${done.slice(0,6).map(i=>`<button type="button" class="mr-dn" data-act="mrpeek" data-id="${esc(i.id)}" title="Open the task">${ic("check")}${esc(i.text)}</button>`).join("")}${done.length>6?`<span class="mute">${done.length-6} more</span>`:""}</p>`:"","Nothing ticked off today."));
+  const OPEN=sec("open",`<h3 class="mr-h mr-sh">Still open <span class="c">${open.length}</span></h3>`+mrBox(open.slice(0,12).map(i=>`<div class="mr-ot" data-id="${esc(i.id)}"><button type="button" class="mr-pk" data-act="mrpeek" title="Open the task"><span class="mr-prt"><span class="ttl">${i.star?`<span class="star prio" title="Priority">${ic("bang")}</span> `:""}${esc(i.text)}</span>${tday(i)<td?`<span class="mute dsm">Overdue · ${esc(dueText(i))}</span>`:""}</span></button><div class="mr-acts">${b("done","Done")}${b("tom","Tomorrow")}${b("day",`<span class="dsk">Pick a </span>Day…`)}${b("someday","Someday")}${b("drop","Drop","red")}</div></div>`).join("")+(open.length>1?`<button class="lnk mr-more" data-act="mrrest">Move ${open.length>12?"all "+open.length:"the rest"} to Tomorrow</button>`:""),"Nothing left open. Nicely done."));
+  const TOM=sec("tom",`<h3 class="mr-h mr-sh">Tomorrow, ${esc(shortDate(tm))}<span class="sp"></span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></h3>`
       +calOffHtml()+mrBox(tEv.map(i=>itemRow(i,{noDrag:1})).join("")+tTasks.map(i=>itemRow(i,{noDrag:1})).join(""),S.busy?"Looking at tomorrow…":"Nothing planned yet.")
       +(tProps.length?`<div class="mr-sg2 mute dsm">New for tomorrow</div><div class="panel mr-g">${tProps.map(mrPropRow).join("")}</div>`:"")
-      +mrPrioHtml(tm,"tomorrow")+`<p class="mute dsm mr-foot"><button class="lnk" data-act="ask">Change something with the assistant…</button></p>`)
-    +`<div class="mr-end">${m.closed?`<p class="mute">Day closed at ${esc(new Date(m.closed).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}))}.</p><a class="lnk" href="#day:${tm}">See Tomorrow</a>`:`<button class="pri mr-go" data-act="mrclose">Close the Day</button>`}${mrFoot()}<p class="mute dsm"><a class="lnk" href="#morning">Start the Day instead</a></p></div>`;
+      +mrPrioHtml(tm,"tomorrow")+`<p class="mute dsm mr-foot"><button class="lnk" data-act="ask">Change something with the assistant…</button></p>`);
+  const nRef=MR.showsIn(mrWhere(),"morning")?mrPrompts(0).length:0,steps=MR.closeSteps({open:on.open!==false,how:on.how!==false||on.done!==false,ref:nRef>0,tom:on.tom!==false}),cur=MR.closeStep(steps,mrStepPick(),open.length);
+  const body={open:()=>OPEN,how:()=>HOW,ref:()=>sec("ref",mrReflectHtml("evening")),tom:()=>TOM},cnt=(n,w)=>n+" "+w+(n===1?"":"s");
+  const fold={open:open.length?cnt(open.length,"task")+" to settle":"Nothing left open",how:"Optional · "+done.length+" done"+(m.rate||m.how||m.howNote?" · written":""),ref:"Optional · "+nRef+" to pick from",
+    tom:"Optional · "+(S.busy?"Looking at tomorrow…":cnt(tEv.length,"event")+" · "+cnt(tTasks.length,"task")+(tProps.length?" · "+tProps.length+" new":""))};
   const sum=[done.length+" done",open.length?open.length+" still open":"nothing left open"].join(" · ");
-  return`<div class="mr mr-eve">${mrFrom("evening")}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span></p><div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div></div>`}
+  return`<div class="mr mr-eve mr-steps">${mrFrom("evening")}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span></p>
+    ${steps.map(s=>s===cur?`<div class="mr-step on">${body[s]()}</div>`:mrFold(s,MR.CLOSE_LABEL[s],fold[s],s==="open"&&!open.length)).join("")}
+    <div class="mr-end">${mrFoot()}<p class="mute dsm"><a class="lnk" href="#morning">Start the Day instead</a></p></div>
+    <div class="mr-bar"><span class="mute dsm mr-bh">${m.closed?"Day closed at "+esc(rtTime(m.closed)):esc(MR.closeHint(on.open===false?0:open.length))}</span>${m.closed?`<a class="pri mr-go" href="#day:${tm}">See Tomorrow</a>`:`<button class="pri mr-go" data-act="mrclose">Close the Day</button>`}</div></div>`}
 /* a line saying the page was opened by a notification tap (src/notify.ts keeps the tap for 15 minutes; owner, 2026-12-09:
    "I guess I just want it to be clear") */
 function mrFrom(v){let f=null;try{f=JSON.parse(sessionStorage.getItem("st-from")||"null")}catch(e){}
@@ -494,7 +504,7 @@ function pageMorning(){
   /* what's new is open, the rest is folded and optional, and the pinned button is Start the Day all along (owner, 2026-12-29: "a single
      click to start the day once I've chosen or confirmed the things I wanna bring in"; src/morning.ts › startSteps) */
   const refOn=MR.showsIn(mrWhere(),"morning")&&mrPrompts(0).length>0,steps=MR.startSteps({carry,reflect:refOn});
-  const cur=MR.currentStep(steps,S.mrStep&&S.mrStep.d===td?S.mrStep.s:null,nWant);
+  const cur=MR.currentStep(steps,mrStepPick(),nWant);
   const nTop=V().filter(i=>isOpen(i)&&i.star&&tday(i)===td).length;
   const L=sec("today",`<h3 class="mr-h">Today<span class="sp"></span><a href="#day:${td}" class="lnk">Open Today</a></h3>`+calOffHtml()+box(evs.map(i=>itemRow(i,{noDrag:1})).join(""),"No events today."))
     +sec("due",`<h3 class="mr-h">Due today <span class="c">${tasks.length}</span></h3>`+box(tasks.slice(0,TMAX).map(i=>itemRow(i,{showDate:1,noDrag:1})).join("")+(tasks.length>TMAX?`<a class="mr-more lnk" href="#day:${td}">${tasks.length-TMAX} more on Today</a>`:""),"Nothing due. A clear runway."));
@@ -514,7 +524,7 @@ function pageMorning(){
     :s==="plan"?`<h3 class="mr-h mr-sh">Plan today</h3><div class="mr-cols"><div class="mr-c">${L}</div><div class="mr-c">${R}</div></div>`
     :`<section class="mr-s mr-s-ref">${mrReflectHtml("morning").replace('<h3 class="mr-h">','<h3 class="mr-h mr-sh">')}</section>`;
   const rows=steps.map(s=>s===cur?`<div class="mr-step on">${body(s)}</div>`
-    :`<button type="button" class="mr-step mr-fold" data-act="mrstep" data-s="${s}">${s==="new"&&!nWant?`<span class="mr-n2">${ic("check")}</span>`:""}<span class="mr-ft"><b>${esc(title(s))}</b><span class="mute dsm">${esc(fold[s])}</span></span>${ic("chev")}</button>`).join("");
+    :mrFold(s,title(s),fold[s],s==="new"&&!nWant)).join("");
   const started=m.done?`Day started at ${esc(rtTime(m.done))}`:"";
   const barH=`<div class="mr-bar"><span class="mute dsm mr-bh">${started||esc(MR.startHint(nWant,!!S.busy))}</span>${m.done?`<a class="pri mr-go" href="#day:${td}">Go to Today</a>`
     :`<button class="pri mr-go" data-act="mrdone">Start the Day</button>`}</div>`;
@@ -523,6 +533,9 @@ function pageMorning(){
 /* a move chosen in Start the Day or Close the Day is a decision, not a slip: it settles the carries so far, so Plan the Week's
    "Loose ends: moved 3+ times" and the Slipped sweep don't count it (owner, 2026-12-07; the weekly review's own choices do the same) */
 async function mrAck(L){for(const i of L){const x=itemById(i.id)||i;if(isOpen(x)&&(x.carryAck||0)!==carriedN(x)){x.carryAck=carriedN(x);await saveItem(x)}}}
+/* finishing a review keeps what was typed without its own Save: a box still in focus (Safari doesn't blur it on a click) and reflections */
+async function mrKeepTyped(){const ae=document.activeElement;if(ae&&ae.blur&&ae!==document.body)ae.blur();
+  const dr=S.mrDraft||{};for(const k of [...mrPicked()])if(String(dr[k]||"").trim())await mrAnswer(k,dr[k])}
 async function mrAct(act,el){const td=today();
   /* a review row opened: a suggestion in its sheet, a task in the inspector */
   if(act==="mrpeek"){const r=el.closest("[data-pid],[data-id]");if(!r)return;if(r.dataset.pid)mrPeek(r.dataset.pid);else openItem(r.dataset.id);return}
@@ -555,7 +568,7 @@ async function mrAct(act,el){const td=today();
   if(act==="mrclosey"||act==="mrskipy"){const y=el.dataset.d,m=mrDay(y);m.closed=Date.now();
     if(act==="mrskipy")m.skipped=true;else{const txt=MR.howText(m);if(txt&&dnWorth(y,m))await dayNoteSave(y,null,txt,{rating:m.rate||null})}
     await mrSave();toastGo(act==="mrskipy"?"Skipped yesterday.":"Yesterday closed.","Undo",async()=>{delete m.closed;delete m.skipped;await mrSave();render()},5000);render();return}
-  if(act==="mrclose"){const m=mrDay(td);m.closed=Date.now();
+  if(act==="mrclose"){await mrKeepTyped();const m=mrDay(td);m.closed=Date.now();
     /* what the owner wrote about the day goes into the day's Day note as its "How it went" part (owner, 2026-12-07) */
     const txt=MR.howText(m);if(txt&&dnWorth(td,m))await dayNoteSave(td,null,txt,{rating:m.rate||null});
     await mrSave();location.hash="#day:"+addDays(td,1);toast("Day closed. Here's tomorrow.");return}
@@ -563,11 +576,10 @@ async function mrAct(act,el){const td=today();
   if(act==="mraccall"){const all=inboxNew().filter(p=>p.date<=addDays(td,1)||!p.date),sk=all.filter(skipOf),ps=all.filter(p=>!sk.includes(p));S.busy="Confirming "+ps.length+"…";render();
     try{for(const p of ps)await acceptProp(p.id,1);await setAside(sk)}finally{S.busy=""}toast(ps.length+" confirmed"+(sk.length?", "+sk.length+" not added":""));render();return}
   /* Start the Day's parts: open one (a folded line), kept for this visit only, and show it from its top */
-  if(act==="mrstep"){S.mrStep={d:td,s:el.dataset.s};render();const o=document.querySelector(".mr-step.on");if(o)o.scrollIntoView({block:"start",behavior:"smooth"});return}
+  if(act==="mrstep"){S.mrStep={d:td,v:S.view,s:el.dataset.s};render();const o=document.querySelector(".mr-step.on");if(o)o.scrollIntoView({block:"start",behavior:"smooth"});return}
   /* one press starts the day from any part, and keeps what was typed without its own Save or Close: the intention (saved by the
      blur, which Safari doesn't do on a click), a reflection, and how yesterday went. Nothing undecided is added or dismissed. */
-  if(act==="mrdone"){const ae=document.activeElement;if(ae&&ae.blur&&ae!==document.body)ae.blur();
-    const dr=S.mrDraft||{};for(const k of [...mrPicked()])if(String(dr[k]||"").trim())await mrAnswer(k,dr[k]);
+  if(act==="mrdone"){await mrKeepTyped();
     const y=addDays(td,-1),ym=(S.morning&&S.morning.days[y])||{},yt=!ym.closed&&(ym.rate||ym.how||String(ym.howNote||"").trim())?MR.howText(ym):"";
     if(yt){if(dnWorth(y,ym))await dayNoteSave(y,null,yt,{rating:ym.rate||null});mrDay(y).closed=Date.now()}
     mrDay(td).done=Date.now();await mrSave();location.hash="#day:"+td;return}}
