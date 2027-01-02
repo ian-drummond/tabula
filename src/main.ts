@@ -188,9 +188,9 @@ import * as liveEditor from "./liveEditor";
 motion.watchMenus();
 // relationships between people, households and the suggestions that fill them in (src/ties.ts)
 (window as unknown as { tabulaTies: unknown }).tabulaTies = ties;
-// the morning review: reflection prompts and the summary line; open() is what the morning notification calls (src/morning.ts)
+// the morning review: reflection prompts and the summary line; open() opens the page (src/morning.ts)
 (window as unknown as { tabulaMorning: unknown }).tabulaMorning = morning;
-// a tap on the morning notification opens /?open=morning-review: turn it into #morning before the app reads the address
+// /?open=morning-review (and close-the-day): turn it into #morning before the app reads the address
 morning.takeOpenParam();
 // updates to records the owner has, read from what notes say (src/updates.ts)
 (window as unknown as { tabulaUpdates: unknown }).tabulaUpdates = updates;

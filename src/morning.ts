@@ -164,7 +164,7 @@ export function appendReflection(detail: string | undefined, answer: string, tod
 /** A short note title for an answer about something that keeps happening (at most 60 characters). */
 export const patternTitle = (t: string) => { const s = "What I like about " + String(t || "").trim(); return s.length > 60 ? s.slice(0, 57).trimEnd() + "…" : s; };
 
-/** One line for the morning notification and the page's header: "3 events · 5 tasks · 2 new in Inbox". */
+/** One line for the page's header: "3 events · 5 tasks · 2 new in Inbox". */
 export function summaryLine(n: { events: number; tasks: number; inbox: number }): string {
   const bit = (k: number, one: string, many: string) => (k ? k + " " + (k === 1 ? one : many) : "");
   return [bit(n.events, "event", "events"), bit(n.tasks, "task", "tasks"), n.inbox ? n.inbox + " new in Inbox" : ""].filter(Boolean).join(" · ") || "A clear day";
@@ -225,9 +225,9 @@ export const reviewDue = (doneOn: string | undefined, today: string, hour: numbe
 /** Evening from 5 PM until the day is closed: Today's attention row offers Close the Day. */
 export const closeDue = (closedOn: string | undefined, today: string, hour: number) => closedOn !== today && hour >= 17;
 
-/** Opens the review: what a notification tap (and `?open=morning-review`) calls. */
+/** Opens the review: what `?open=morning-review` calls. */
 export function open() { if (location.hash !== "#morning") location.hash = "#morning"; }
-/** Opens Close the Day: what the evening notification tap calls. */
+/** Opens Close the Day: what `?open=close-the-day` calls. */
 export function openClose() { if (location.hash !== "#evening") location.hash = "#evening"; }
 
 /** On load: `?open=morning-review` becomes `#morning`, `?open=close-the-day` becomes `#evening` (and leaves the address clean). */
@@ -236,8 +236,6 @@ export function takeOpenParam(): boolean {
     const u = new URL(location.href);
     const to = ({ "morning-review": "#morning", "close-the-day": "#evening" } as Record<string, string>)[u.searchParams.get("open") || ""];
     if (!to) return false;
-    // only a notification tap uses this address: the page says so (app.js mrFrom)
-    try { sessionStorage.setItem("st-from", JSON.stringify({ view: to.slice(1), at: Date.now() })); } catch { /* private mode */ }
     u.searchParams.delete("open"); u.hash = to;
     history.replaceState(null, "", u.pathname + (u.search || "") + u.hash);
     return true;

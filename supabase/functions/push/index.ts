@@ -1,17 +1,17 @@
-// Second Thoughts push notifications: task reminders, the morning review notification, and Done / Snooze from a notification.
+// Second Thoughts push notifications: task reminders, a lost Google connection, and Done / Snooze from a notification.
 //
 // One function, several operations (POST { op }):
 //   key     → { publicKey }: the VAPID public key a browser needs to subscribe. The keys are made on the first call and kept in
 //             push_config (service role only), so there is nothing to set up by hand.
 //   test    → sends a test notification to the caller's devices (signed-in only: the app's Authorization header).
-//   tick    → sends what is due now (reminders, the morning review, Close the Day). pg_cron calls it every minute (migration 20261206200000_push.sql). Anyone may call it: it
+//   tick    → sends what is due now (task reminders, a Google connection that ended). pg_cron calls it every minute (migration 20261206200000_push.sql). Anyone may call it: it
 //             only sends what is due and not sent yet (push_sent), and runs at most every 20 seconds.
 //   act     → { action: "done" | "snooze", t: signed token } from a notification's button, signed by `tick`, valid 7 days.
 // JWT checking is off for this function (supabase/config.toml) because pg_cron and the service worker carry no sign-in.
 // Optional secret PUSH_CONTACT: an https: or mailto: address push services may use to reach the app's owner.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { ApplicationServer, exportApplicationServerKey, exportVapidKeys, generateVapidKeys, importVapidKeys, PushMessageError, Urgency } from "jsr:@negrel/webpush@0.5.0";
-import { badgeCount, checkAct, dueReminders, eveningBody, eveningDue, googleCheckKey, googleEndedPush, localIsoIn, localParts, morningBody, morningDue, openToday, signAct, type Push, type Task } from "../_shared/remind.ts";
+import { badgeCount, checkAct, dueReminders, googleCheckKey, googleEndedPush, localIsoIn, localParts, signAct, type Push, type Task } from "../_shared/remind.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -144,21 +144,6 @@ async function tick(admin: Db, conf: Conf) {
       if (!(await claim(admin, owner, p.key))) continue;
       sent += await sendAll(admin, conf, mine, { ...p, badge, actions: true }, owner);
     }
-    // the morning review
-    const { data: pr } = await admin.from("records").select("data").eq("owner", owner).eq("coll", "meta").eq("id", "prefs").is("deleted_at", null).maybeSingle();
-    const time = pr?.data?.bj_notify_morning?.v;
-    const mk = morningDue(time, tz, now, done);
-    if (mk && (await claim(admin, owner, mk))) {
-      const events = await countEvents(admin, owner, today);
-      const inbox = await countInbox(admin, owner);
-      sent += await sendAll(admin, conf, mine, { key: mk, title: "Start the Day", body: morningBody({ events, due: badge, inbox }), tag: "morning", url: "/?open=morning-review", badge }, owner);
-    }
-    // Close the Day
-    const ek = eveningDue(pr?.data?.bj_notify_evening?.v, tz, now, done);
-    if (ek && (await claim(admin, owner, ek))) {
-      const tomorrow = await countEvents(admin, owner, addDay(today));
-      sent += await sendAll(admin, conf, mine, { key: ek, title: "Close the Day", body: eveningBody({ open: openToday(tasks, today), tomorrow }), tag: "evening", url: "/?open=close-the-day", badge }, owner);
-    }
     // the Google connection: Google ends it (Testing mode, about every 7 days) and calendars stop coming in without a word
     const gk = googleCheckKey(now, tz);
     if (gk && (await claim(admin, owner, gk)) && (await googleEnded(admin, owner))) {
@@ -188,17 +173,6 @@ async function googleEnded(admin: Db, owner: string): Promise<boolean> {
   } catch { return false; }
   await admin.from("google_tokens").delete().eq("owner", owner);
   return true;
-}
-
-const addDay = (d: string) => { const x = new Date(d + "T12:00:00Z"); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
-async function countEvents(admin: Db, owner: string, day: string): Promise<number> {
-  const { count } = await admin.from("records").select("id", { count: "exact", head: true }).eq("owner", owner).eq("coll", "items").eq("kind", "event").eq("day", day).is("deleted_at", null);
-  return count || 0;
-}
-/* the Inbox: captures and proposals still waiting (the app's own count may differ a little; this is a hint) */
-async function countInbox(admin: Db, owner: string): Promise<number> {
-  const { count } = await admin.from("records").select("id", { count: "exact", head: true }).eq("owner", owner).eq("coll", "props").eq("status", "pending").is("deleted_at", null);
-  return count || 0;
 }
 
 /* Done or Snooze pressed on a notification */

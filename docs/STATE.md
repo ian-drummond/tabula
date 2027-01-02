@@ -1,7 +1,11 @@
 # Current state
-The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2026-12-29.
+The one living status file. Rewrite at the end of every session that changes code or decisions. Last updated: 2027-01-02.
 
 ## Where we are
+- **Removed 2027-01-02, newest (owner: "remove the automatic notifications that run to remind me to reflect… I'm not really using them
+  and the notifications are a little annoying"):** the daily Start the Day (7:30 AM) and Close the Day (8 PM) notifications, with their
+  times in Settings › Notifications and the "Opened from your … notification" line. The server no longer has code to send them, so old
+  saved times do nothing. Kept: task reminders, Reconnect Google, the icon count, and both pages with their strip on Today.
 - **Built 2026-12-29, newest (owner: "Yes please" to the same for Close the Day):** tasks still open come first, How today went, Reflect
   and Set up tomorrow are folded and optional, and **Close the Day** is pinned throughout. Closing keeps a reflection typed but not saved.
   Checked in demo mode at 1300×850 and on an emulated iPhone 13. **Not checked: Safari, his real data.**

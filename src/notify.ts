@@ -9,11 +9,7 @@
 import { supabase, configured, supabaseUrl } from "./supabase";
 import { badgeFor } from "./reminders";
 
-export const MORNING_KEY = "bj_notify_morning"; // "07:30", or empty / null for off (synced, src/prefs.ts)
-export const EVENING_KEY = "bj_notify_evening"; // Close the Day: "20:00", or empty / null for off (synced)
-export const DEFAULT_EVENING = "20:00";
 export const BADGE_KEY = "bj_notify_badge"; // "off" turns the app icon's badge off (synced)
-export const DEFAULT_MORNING = "07:30";
 
 type Nav = Navigator & { standalone?: boolean; setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
 const nav = (typeof navigator === "undefined" ? {} : navigator) as Nav;
@@ -145,8 +141,8 @@ export function badgeFromDays(days: (string | null | undefined)[], today: string
   void badge(n);
 }
 
-/* What a tapped notification opens. The morning review and Close the Day belong to their own module (window.tabulaMorning.open /
-   openClose, or the ?open=morning-review / close-the-day link it reads on load); a task opens its details; "act=done" (Done on a repeating task, which the app
+/* What a tapped notification opens. ?open=morning-review / close-the-day open those pages (src/morning.ts; no notification sends
+   them since 2027-01-02, but the links still work); a task opens its details; "act=done" (Done on a repeating task, which the app
    must complete so the next copy is made) completes it here. */
 type Bridge = { itemById?: (id: string) => unknown; completeTask?: (it: unknown) => Promise<void> };
 const bridge = () => (window as unknown as { tabulaBridge?: Bridge }).tabulaBridge;
@@ -155,8 +151,6 @@ export function route(url: string, onLoad = false): void {
   try { u = new URL(url, location.origin); } catch { return; }
   const open = u.searchParams.get("open"), act = u.searchParams.get("act"), id = u.searchParams.get("id");
   if (open === "morning-review" || open === "close-the-day") {
-    // the page says it was opened from the notification (app.js mrFrom)
-    try { sessionStorage.setItem("st-from", JSON.stringify({ view: open === "morning-review" ? "morning" : "evening", at: Date.now() })); } catch { /* private mode */ }
     const m = (window as unknown as { tabulaMorning?: { open?: () => void; openClose?: () => void } }).tabulaMorning;
     const fn = open === "morning-review" ? m?.open : m?.openClose;
     if (fn) fn.call(m); else if (!onLoad) location.href = u.pathname + u.search;
