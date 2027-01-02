@@ -475,15 +475,10 @@ function pageClose(){
   const fold={open:open.length?cnt(open.length,"task")+" to settle":"Nothing left open",how:"Optional · "+done.length+" done"+(m.rate||m.how||m.howNote?" · written":""),ref:"Optional · "+nRef+" to pick from",
     tom:"Optional · "+(S.busy?"Looking at tomorrow…":cnt(tEv.length,"event")+" · "+cnt(tTasks.length,"task")+(tProps.length?" · "+tProps.length+" new":""))};
   const sum=[done.length+" done",open.length?open.length+" still open":"nothing left open"].join(" · ");
-  return`<div class="mr mr-eve mr-steps">${mrFrom("evening")}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span></p>
+  return`<div class="mr mr-eve mr-steps"><p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span></p>
     ${steps.map(s=>s===cur?`<div class="mr-step on">${body[s]()}</div>`:mrFold(s,MR.CLOSE_LABEL[s],fold[s],s==="open"&&!open.length)).join("")}
     <div class="mr-end">${mrFoot()}<p class="mute dsm"><a class="lnk" href="#morning">Start the Day instead</a></p></div>
     <div class="mr-bar"><span class="mute dsm mr-bh">${m.closed?"Day closed at "+esc(rtTime(m.closed)):esc(MR.closeHint(on.open===false?0:open.length))}</span>${m.closed?`<a class="pri mr-go" href="#day:${tm}">See Tomorrow</a>`:`<button class="pri mr-go" data-act="mrclose">Close the Day</button>`}</div></div>`}
-/* a line saying the page was opened by a notification tap (src/notify.ts keeps the tap for 15 minutes; owner, 2026-12-09:
-   "I guess I just want it to be clear") */
-function mrFrom(v){let f=null;try{f=JSON.parse(sessionStorage.getItem("st-from")||"null")}catch(e){}
-  if(!f||f.view!==v||Date.now()-f.at>9e5)return"";
-  return`<p class="mr-sub mr-from">${ic(v==="morning"?"sun":"moon")}<span>Opened from your ${v==="morning"?"Start the Day":"Close the Day"} notification: ${v==="morning"?"today's plan and anything new to bring in.":"what got done and what is still open."}</span></p>`}
 function pageMorning(){
   if(S.view==="evening")return pageClose();
   const td=today(),m=mrDay(td),hr=new Date().getHours();
@@ -528,7 +523,7 @@ function pageMorning(){
   const started=m.done?`Day started at ${esc(rtTime(m.done))}`:"";
   const barH=`<div class="mr-bar"><span class="mute dsm mr-bh">${started||esc(MR.startHint(nWant,!!S.busy))}</span>${m.done?`<a class="pri mr-go" href="#day:${td}">Go to Today</a>`
     :`<button class="pri mr-go" data-act="mrdone">Start the Day</button>`}</div>`;
-  return`<div class="mr mr-steps">${mrFrom("morning")}<p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></p><p class="mr-hi">${greet}</p>
+  return`<div class="mr mr-steps"><p class="mr-sub"><span>${esc(longDate(td))} · ${esc(sum)}</span><span class="mr-sw">${sweepBtn()}<span class="mute dsm">${sweptAgo()}</span></span></p><p class="mr-hi">${greet}</p>
     ${rows}<div class="mr-end">${mrFoot()}<p class="mute dsm"><a class="lnk" href="#evening">Close the Day instead</a></p></div>${barH}</div>`}
 /* a move chosen in Start the Day or Close the Day is a decision, not a slip: it settles the carries so far, so Plan the Week's
    "Loose ends: moved 3+ times" and the Slipped sweep don't count it (owner, 2026-12-07; the weekly review's own choices do the same) */
@@ -1280,10 +1275,10 @@ function openRemind(it){const R=RMD();if(!R||!it)return;blurActive();
 function notifyBadge(){const N=NT();if(!N||!S.items)return;N.badgeFromDays(S.items.filter(i=>i.kind==="task"&&isOpen(i)&&i.due&&!i.archivedAt).map(i=>DT.dueFrom(i)),today())} /* from a week or month task's first day, as the Due today list counts it */
 function blurActive(){const a=document.activeElement;if(a&&a.blur&&a!==document.body)a.blur()}
 setTimeout(()=>{const N=NT();if(N&&N.enabled)N.enabled().then(v=>{S.notifyOn=v}).catch(()=>{})},2500);
-/* Settings › Notifications…: this device on or off, the morning review's time, the badge, a test, and every device that gets them */
+/* Settings › Notifications…: this device on or off, the badge, a test, and every device that gets them */
 async function openNotifSettings(){const N=NT();if(!N){toast("Notifications aren't available here.");return}
   const sup=N.support(),on=await N.enabled().catch(()=>false);S.notifyOn=on;
-  const mt=localStorage.getItem(N.MORNING_KEY)||"",et=localStorage.getItem(N.EVENING_KEY)||"",badgeOn=localStorage.getItem(N.BADGE_KEY)!=="off";
+  const badgeOn=localStorage.getItem(N.BADGE_KEY)!=="off";
   const devs=await N.devices().catch(()=>[]);
   const why=sup.why==="ios-install"?"On an iPhone or iPad, notifications work once the app is on your Home Screen: in Safari tap Share, then Add to Home Screen, and open it from there."
     :sup.why==="denied"?"Notifications are blocked for this app. Allow them in the browser's site settings (on a Mac) or in Settings › Notifications (on an iPhone), then come back."
@@ -1292,26 +1287,18 @@ async function openNotifSettings(){const N=NT();if(!N){toast("Notifications aren
     :"Banners, Notification Center and sounds are set in the Mac's System Settings › Notifications, under your browser (or the app, if you added it to the Dock).";
   openModal(`<h3 style="margin-top:0">Notifications</h3>
     <div class="f"><label><input type="checkbox" id="nt_on" ${on?"checked":""} ${sup.ok||on?"":"disabled"}> On this device</label></div>
-    <div class="f"><label><input type="checkbox" id="nt_m" ${mt?"checked":""}> Morning review</label><label for="nt_mt">Time</label><input type="time" id="nt_mt" value="${esc(mt||N.DEFAULT_MORNING)}"></div>
-    <div class="f"><label><input type="checkbox" id="nt_e" ${et?"checked":""}> Close the Day</label><label for="nt_et">Time</label><input type="time" id="nt_et" value="${esc(et||N.DEFAULT_EVENING)}"></div>
     <div class="f"><label><input type="checkbox" id="nt_b" ${badgeOn?"checked":""}> Count on the app icon</label></div>
-    <p class="mute dsm">${esc(why||"Task reminders, the morning review and Close the Day arrive on every device turned on here, even when the app is closed.")} ${esc(where)} The app icon counts open tasks that are overdue or due today.</p>
+    <p class="mute dsm">${esc(why||"Task reminders, and a note when Google needs reconnecting, arrive on every device turned on here, even when the app is closed.")} ${esc(where)} The app icon counts open tasks that are overdue or due today.</p>
     ${devs.length?`<div class="f">${devs.map(d=>`<label>${esc(d.label)}${d.here?" (this one)":""}</label><button class="lnk" data-ntrm="${esc(d.endpoint)}">Remove</button>`).join("")}</div><p class="mute dsm">Devices with notifications on.</p>`:""}
     <div class="row"><button id="nt_t" ${on?"":"disabled"}>Send a Test</button><span class="sp"></span><button class="pri" id="nt_ok">Done</button></div>`);
   const busyOn=b=>{const x=g("nt_on");if(x)x.disabled=b};
   g("nt_on").onchange=async()=>{const want=g("nt_on").checked;busyOn(true);
-    try{if(want){await N.enable();S.notifyOn=true;/* the first time: the morning review and Close the Day start on, at 7:30 AM and 8 PM (never set before on any device) */
-      const never=k=>localStorage.getItem(k)===null&&!(localStorage.getItem("bj_prefs_t")||"").includes(k);
-      if(never(N.MORNING_KEY))PREF.set(N.MORNING_KEY,N.DEFAULT_MORNING);if(never(N.EVENING_KEY))PREF.set(N.EVENING_KEY,N.DEFAULT_EVENING);
+    try{if(want){await N.enable();S.notifyOn=true;
       /* send a test at once, so turning it on shows it working (owner couldn't find Send a Test below the fold) */
       try{const n=await N.test();toast(n?"Notifications are on. A test notification is on its way.":"Notifications are on for this device.",6000)}catch(e){toast("Notifications are on, but the test didn't go through: "+(e.message||"unknown error"),8000)}}
       else{await N.disable();S.notifyOn=false;toast("Notifications are off for this device.")}}
     catch(e){g("nt_on").checked=!want;toast(e.message||"That didn't work.",7000)}
     busyOn(false);if(document.getElementById("nt_on"))openNotifSettings()};
-  const putM=()=>{const v=g("nt_mt").value;PREF.set(N.MORNING_KEY,g("nt_m").checked&&v?v:null)};
-  g("nt_m").onchange=putM;g("nt_mt").onchange=()=>{if(g("nt_mt").value)g("nt_m").checked=true;putM()};
-  const putE=()=>{const v=g("nt_et").value;PREF.set(N.EVENING_KEY,g("nt_e").checked&&v?v:null)};
-  g("nt_e").onchange=putE;g("nt_et").onchange=()=>{if(g("nt_et").value)g("nt_e").checked=true;putE()};
   g("nt_b").onchange=()=>{PREF.set(N.BADGE_KEY,g("nt_b").checked?null:"off");N.badgeFromDays([],"");notifyBadge()};
   g("nt_t").onclick=async()=>{try{const n=await N.test();toast(n?"Sent. It should arrive in a few seconds.":"Nothing was sent: turn notifications on here first.")}catch(e){toast(e.message||"The test didn't go through.",7000)}};
   g("nt_ok").onclick=closeModal;

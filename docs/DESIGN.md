@@ -970,7 +970,7 @@ have no types (removed at the owner's request, 2026-12-02); the collections them
   bell pill. While a reminder is still to come, the row shows a quiet bell pill after the duration ("3:00 PM", "Tomorrow",
   "Wed, Dec 9"); the details read "Reminder · Tomorrow at 9:00 AM" (Sent once passed); the editor has an optional Reminder row
   (+ Reminder) with the same quick picks as links. Notifications themselves are set in Settings › Notifications… (this device,
-  Morning review, Close the Day, Count on the app icon, devices, Send a Test). Command: `set_reminder`.
+  Count on the app icon, devices, Send a Test). Command: `set_reminder`.
 - **The day's capacity** is one quiet line at the top of Today's Tasks block, only when the day's tasks have durations: "2h free
   between events · 3h30 of tasks planned" (orange when more is planned than there is room for). Free time is the working day minus
   the day's timed events (someone else's events don't count). Working hours (default 9:00 to 17:00) are in Settings › Planning….

@@ -190,10 +190,11 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   short touch, because a field saving on blur can redraw the page before a click lands. Opening a section never shows redacted text.
 - The app never connects to Veracross systems or apps. Veracross as a sphere is ordinary data: no special rules for it.
 - A task's reminder is `remindAt`, one moment in milliseconds (never a local time string); the app reads and writes it through
-  `src/reminders.ts`. What the server sends and when (reminders, the morning review, Close the Day, the badge count, the signed
+  `src/reminders.ts`. What the server sends and when (task reminders, a lost Google connection, the badge count, the signed
   Done / Snooze buttons) is decided in `supabase/functions/_shared/remind.ts`, which has no I/O so vitest tests it; the push
   function (`supabase/functions/push`) only reads, claims a `push_sent` key, and sends. Every message is claimed before it is sent,
   so nothing goes out twice. Notification text never shows a sensitive item's title.
+  Never send a notification that only prompts him to plan, review or reflect; the day reviews are offered inside the app only.
 - Spheres and collections are read through the tags layer (`src/tags.ts`, handed to the legacy app as `window.tabulaTags`):
   in `app.js` use `tagCat()`, `tagsOfIt(it)`, `sphereOfIt(it)` and `collsOfIt(it)`, not `it.sphere` or `it.colls`, in new code. The
   plan is `docs/product/plan-tags.md`.
@@ -270,8 +271,8 @@ Rules only; status and dates of work belong in `docs/STATE.md`.
   bare date, month or number input.
 - The day reviews (Start the Day `#morning`, Close the Day `#evening`) work out what to show and ask only in `src/morning.ts`
   (`window.tabulaMorning`, `MR` in `app.js`); `pageMorning` draws it. Their state is `meta/morning`; which sections show is the synced
-  `bj_review`, where reflection prompts show `bj_reflect`. New to bring in always shows. A notification opens them with
-  `/?open=morning-review` or `/?open=close-the-day`.
+  `bj_review`, where reflection prompts show `bj_reflect`. New to bring in always shows. The links
+  `/?open=morning-review` and `/?open=close-the-day` open them.
 - A change that text says about a record the owner already has (a new job, email or name, a task done or due another day, news) is
   an update: the AI returns it in `updates`, checked and worded only by `src/updates.ts` (`window.tabulaUpdates`, `TU` in `app.js`),
   filed by `fileUpdates` as an `upd` proposal and applied by `applyUpd` (with `undoUpd`). Never change a record from text without a

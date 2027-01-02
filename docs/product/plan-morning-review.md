@@ -9,8 +9,7 @@ minimum and every other section can be switched off; an evening **Close the Day*
 `/mnt/project-files/morning-review/close-the-day-phone.png`).
 
 ## Start the Day (`#morning`, built)
-- Opens from the notification (`/?open=morning-review`, `window.tabulaMorning.open()`; the reminders work owns the notification
-  and its time, Settings › Notifications…), from Today's attention row ("Start the day", 4 AM to 2 PM until done), Today's More
+- Opens from the link `/?open=morning-review` (its daily notification was removed 2027-01-02), from Today's attention row ("Start the day", 4 AM to 2 PM until done), Today's More
   menu, and the assistant (`open_page` morning).
 - Runs the sweep when it opens if the last one is over two hours old, and stays on the page.
 - Sections: Today (events), Due today (open tasks due or overdue, six then "N more"), **New to bring in** (what the sweep found for
@@ -40,7 +39,7 @@ minimum and every other section can be switched off; an evening **Close the Day*
 
 ## Close the Day (`#evening`, built)
 - Same page as Start the Day, the other half of a Start the Day · Close the Day segmented control (owner chose one review page with
-  two modes over views of Today). Opens from the evening notification (`/?open=close-the-day`, `openClose()`), Today's attention
+  two modes over views of Today). Opens from the link `/?open=close-the-day` (its evening notification was removed 2027-01-02), Today's attention
   tile from 5 PM until closed, Today's More menu and the assistant (`open_page` evening).
 - Sections (each can be switched off but the button): **How it went** (the morning's intention with Went well · Partly · Not
   really, and one line), **Done today**, **Still open** (today's and overdue tasks, one tap each: Done, Tomorrow, Pick a Day…,

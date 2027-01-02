@@ -4,11 +4,9 @@
   - A task reminder: an open task with `remindAt` (milliseconds since 1970, an absolute moment) that has come, sent once per
     task and moment (key "r:<id>:<remindAt>"; snoozing sets a new moment, so a new key). One missed by more than 12 hours
     (the server was down, say) is skipped rather than sent late.
-  - The morning notification: once a local day (key "m:<YYYY-MM-DD>"), at or after the owner's time, in their time zone,
-    and not more than three hours late. It opens the morning review.
-  - Close the Day: the same, in the evening (key "e:<YYYY-MM-DD>"), opening the evening review.
   - The badge: open tasks that are overdue or due today, the same tasks as the app's Overdue and Due today lists (a week or
     month task counts for every day of its period, like the app's dueOn()).
+  Nothing is sent just to open Start the Day or Close the Day (the owner had those two daily notifications removed, 2027-01-02).
 */
 export type Task = {
   id: string; kind?: string; text?: string; status?: string; list?: string; due?: string | null; dueKind?: string;
@@ -17,22 +15,10 @@ export type Task = {
 export type Push = { key: string; title: string; body: string; tag: string; url: string; id?: string; recur?: boolean };
 
 export const LATE_LIMIT_MS = 12 * 3600e3;
-export const MORNING_WINDOW_MIN = 180;
 
 const isYmd = (s: unknown): s is string => typeof s === "string" && /^\d{4}-\d\d-\d\d$/.test(s);
 const pd = (s: string) => { const [a, b, c] = s.split("-").map(Number); return new Date(Date.UTC(a, b - 1, c || 1)); };
 const ymdU = (d: Date) => d.toISOString().slice(0, 10);
-
-/** The last day a task's due covers (src/dates.ts effDay, for tasks): the day, the Saturday of its week, the month's last day. */
-export function dueEnd(t: Task): string {
-  const raw = String(t.due || "").slice(0, 10);
-  if (!isYmd(raw)) return "";
-  const kind = t.dueKind === "week" || t.dueKind === "month" ? t.dueKind : t.monthly ? "month" : "day";
-  const d = pd(raw);
-  if (kind === "week") { d.setUTCDate(d.getUTCDate() - d.getUTCDay() + 6); return ymdU(d); }
-  if (kind === "month") return ymdU(new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)));
-  return raw;
-}
 
 export const isOpenTask = (t: Task) => (t.kind || "task") === "task" && (t.status || "open") === "open" && !t.archived && !t.archivedAt;
 
@@ -79,44 +65,6 @@ export function localParts(now: number, tz: string): { day: string; min: number 
   const p: Record<string, string> = {};
   for (const x of f.formatToParts(new Date(now))) p[x.type] = x.value;
   return { day: `${p.year}-${p.month}-${p.day}`, min: (+p.hour % 24) * 60 + +p.minute };
-}
-
-/** "07:30" → 450; anything else (off, empty, nonsense) → null. */
-export function clockMin(s: unknown): number | null {
-  const m = typeof s === "string" && /^(\d{1,2}):(\d\d)$/.exec(s.trim());
-  if (!m) return null;
-  const h = +m[1], mi = +m[2];
-  return h < 24 && mi < 60 ? h * 60 + mi : null;
-}
-
-/** A daily notification's key if it is due now, else null: "m:<day>" for the morning review, "e:<day>" for Close the Day. */
-export function morningDue(time: unknown, tz: string, now: number, sent: Set<string>, prefix = "m"): string | null {
-  const at = clockMin(time);
-  if (at === null) return null;
-  const { day, min } = localParts(now, tz);
-  if (min < at || min - at > MORNING_WINDOW_MIN) return null;
-  const key = prefix + ":" + day;
-  return sent.has(key) ? null : key;
-}
-export const eveningDue = (time: unknown, tz: string, now: number, sent: Set<string>) => morningDue(time, tz, now, sent, "e");
-
-/** Open tasks due today (or the last day of their week or month): what is still open when the day closes. */
-export function openToday(tasks: Task[], today: string): number {
-  return tasks.filter((t) => isOpenTask(t) && t.list !== "someday" && dueEnd(t) === today).length;
-}
-
-/** Close the Day's line, saying what a tap opens: "3 tasks still open · 2 events tomorrow. Tap to close the day." */
-export function eveningBody(c: { open: number; tomorrow: number }): string {
-  const pl = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
-  const parts = [c.open ? pl(c.open, "task") + " still open" : "", c.tomorrow ? pl(c.tomorrow, "event") + " tomorrow" : ""].filter(Boolean);
-  return (parts.length ? parts.join(" · ") + "." : "Everything due today is done.") + " Tap to close the day.";
-}
-
-/** The morning line, saying what a tap opens and nothing sensitive: "3 events · 5 tasks due · 2 in Inbox. Tap to start the day." */
-export function morningBody(c: { events: number; due: number; inbox: number }): string {
-  const pl = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
-  const parts = [c.events ? pl(c.events, "event") : "", c.due ? pl(c.due, "task") + " due" : "", c.inbox ? c.inbox + " in Inbox" : ""].filter(Boolean);
-  return (parts.length ? parts.join(" · ") + "." : "Nothing due yet.") + " Tap to start the day.";
 }
 
 /* ---------- signed links for Done and Snooze from a notification (no sign-in in a service worker) ---------- */

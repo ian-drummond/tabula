@@ -20,7 +20,6 @@ Remove a line when fixed.
   Chromium's iPhone emulation; if Safari still opens its wheel as well, the fix is there.
 - Notifications: the iPhone shows no Done or Snooze buttons on a reminder (Safari's web push has no actions); a tap opens the task.
   A badge needs the installed app (Home Screen on iPhone, Dock or installed Chrome app on a Mac); a plain browser tab shows none.
-  The server's Inbox count in the morning notification counts pending proposals only, so it can differ a little from the app's.
   The badge refreshes when the app draws or a notification arrives, so after midnight it can be a day behind until one of those.
   The badge counts the same tasks as Overdue + Due today: a week or month task counts from its period's first day.
   A tap on iPhone reaches the app through the worker's two-minute hand-off (`/__st-open` in `public/sw.js`), because Safari drops

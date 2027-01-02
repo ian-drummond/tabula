@@ -1,16 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { badgeCount, checkAct, clockMin, dueEnd, dueStart, dueReminders, googleCheckKey, googleEndedPush, localIsoIn, localParts, morningBody, morningDue, signAct, LATE_LIMIT_MS } from "./remind";
-import { dueFrom, effDay } from "../../../src/dates";
+import { badgeCount, checkAct, dueStart, dueReminders, googleCheckKey, googleEndedPush, localIsoIn, localParts, signAct, LATE_LIMIT_MS } from "./remind";
+import { dueFrom } from "../../../src/dates";
 
 const T = (o: Record<string, unknown>) => ({ id: "t1", kind: "task", text: "Buy milk", ...o });
-
-describe("dueEnd", () => {
-  it("matches the app's effDay for days, weeks and months", () => {
-    for (const t of [T({ due: "2026-12-09" }), T({ due: "2026-12-06", dueKind: "week" }), T({ due: "2026-12-01", dueKind: "month" }), T({ due: "2026-02-01", monthly: true })])
-      expect(dueEnd(t)).toBe(effDay(t as never));
-  });
-  it("is empty without a due", () => expect(dueEnd(T({}))).toBe(""));
-});
 
 describe("dueStart", () => {
   it("matches the app's dueFrom for days, weeks and months", () => {
@@ -49,29 +41,10 @@ describe("dueReminders", () => {
   });
 });
 
-describe("morning", () => {
-  it("reads times", () => {
-    expect(clockMin("07:30")).toBe(450);
-    expect(clockMin("7:05")).toBe(425);
-    expect(clockMin("")).toBeNull();
-    expect(clockMin("25:00")).toBeNull();
-    expect(clockMin(null)).toBeNull();
-  });
-  it("is due at or after the time in the owner's zone, once a day, not hours late", () => {
-    const at = (h: number, m = 0) => Date.UTC(2026, 11, 6, h, m); // New York is UTC-5 in December
-    expect(localParts(at(12, 30), "America/New_York")).toEqual({ day: "2026-12-06", min: 450 });
-    expect(morningDue("07:30", "America/New_York", at(12, 29), new Set())).toBeNull();
-    expect(morningDue("07:30", "America/New_York", at(12, 30), new Set())).toBe("m:2026-12-06");
-    expect(morningDue("07:30", "America/New_York", at(12, 31), new Set(["m:2026-12-06"]))).toBeNull();
-    expect(morningDue("07:30", "America/New_York", at(16, 0), new Set())).toBeNull(); // 11 AM there: too late
-    expect(morningDue(null, "America/New_York", at(12, 30), new Set())).toBeNull();
-    expect(morningDue("07:30", "Not/AZone", at(7, 30), new Set())).toBe("m:2026-12-06"); // falls back to UTC
-  });
-  it("says what the day holds in one line", () => {
-    expect(morningBody({ events: 3, due: 5, inbox: 2 })).toBe("3 events · 5 tasks due · 2 in Inbox. Tap to start the day.");
-    expect(morningBody({ events: 1, due: 1, inbox: 0 })).toBe("1 event · 1 task due. Tap to start the day.");
-    expect(morningBody({ events: 0, due: 0, inbox: 0 })).toBe("Nothing due yet. Tap to start the day.");
-  });
+it("reads the owner's local day and time, falling back to UTC for a bad zone", () => {
+  const at = Date.UTC(2026, 11, 6, 12, 30); // New York is UTC-5 in December
+  expect(localParts(at, "America/New_York")).toEqual({ day: "2026-12-06", min: 450 });
+  expect(localParts(at, "Not/AZone")).toEqual({ day: "2026-12-06", min: 750 });
 });
 
 describe("signed buttons", () => {
@@ -87,16 +60,6 @@ describe("signed buttons", () => {
 
 it("writes doneAt the way the app does, in the owner's zone", () => {
   expect(localIsoIn(Date.UTC(2026, 11, 6, 12, 30, 5), "America/New_York")).toBe("2026-12-06T07:30:05");
-});
-
-describe("Close the Day", () => {
-  it("is its own daily key, with what is still open today and tomorrow's events", async () => {
-    const { eveningDue, eveningBody, openToday } = await import("./remind");
-    expect(eveningDue("20:00", "UTC", Date.UTC(2026, 11, 6, 20, 1), new Set(["m:2026-12-06"]))).toBe("e:2026-12-06");
-    expect(openToday([T({ due: "2026-12-06" }), T({ due: "2026-12-05" }), T({ due: "2026-12-06", status: "done" })], "2026-12-06")).toBe(1);
-    expect(eveningBody({ open: 3, tomorrow: 2 })).toBe("3 tasks still open · 2 events tomorrow. Tap to close the day.");
-    expect(eveningBody({ open: 0, tomorrow: 0 })).toBe("Everything due today is done. Tap to close the day.");
-  });
 });
 
 describe("googleCheckKey", () => {
